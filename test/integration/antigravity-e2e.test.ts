@@ -639,13 +639,19 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
 
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const recording = await install(
+      const recordings = await install(
         [],
         fakeCheckout(root, "v1"),
         world,
         "darwin",
       );
-      expect(recording.kind).toBe("recorded");
+      // Both statuslines are asked, and both run the staged client.
+      expect(
+        recordings.map(({ target, recording }) => [target.agent.id, recording.kind]),
+      ).toEqual([
+        ["claude-code", "recorded"],
+        ["antigravity", "recorded"],
+      ]);
     } finally {
       out.mockRestore();
     }
@@ -700,7 +706,64 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
     expect(printed.join("")).toContain("Antigravity settings");
   });
 
-  test("recordIfInstall falls back to Antigravity settings when Claude Code has no configured statusLine", async () => {
+  test("a deploy where Claude Code and Antigravity CLI run different installations records the first and reports the other", async () => {
+    const root = mkRoot("agy-record-two-");
+    const home = path.join(root, "home");
+    fs.mkdirSync(home, { recursive: true });
+    // A checkout whose client names its own bundle.
+    const checkout = (name: string) => {
+      const dist = path.join(root, name, "dist");
+      fs.mkdirSync(dist, { recursive: true });
+      const bundle = path.join(dist, "index.mjs");
+      fs.writeFileSync(bundle, "");
+      const bin = path.join(root, name, "bin");
+      fs.mkdirSync(bin, { recursive: true });
+      const client = path.join(bin, "cc-candybar");
+      fs.writeFileSync(
+        client,
+        `#!/bin/sh\n[ -n "$CC_CANDYBAR_PRINT_BUNDLE" ] && printf %s '${printedBundle(bundle)}'\n`,
+        { mode: 0o755 },
+      );
+      return { bundle: fs.realpathSync(bundle), client };
+    };
+    const ours = checkout("ours");
+    const other = checkout("other");
+    const claudeUser = path.join(home, ".claude", "settings.json");
+    const agySettings = path.join(home, ".gemini", "antigravity-cli", "settings.json");
+    for (const [file, client] of [
+      [claudeUser, ours.client],
+      [agySettings, other.client],
+    ] as const) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(
+        file,
+        JSON.stringify({ statusLine: { type: "command", command: shellWord(client) } }),
+      );
+    }
+    const host = hostOf({ ...process.env, XDG_STATE_HOME: root }, { home, tmp: root });
+    const world: RecordWorld = {
+      ...worldOf(host),
+      claudeSettings: { userFile: claudeUser, managedDir: path.join(root, "managed") },
+      antigravitySettings: agySettings,
+    };
+
+    const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      const outcome = await recordIfInstall(ours.bundle, world);
+      expect(outcome.map(({ recording }) => recording)).toMatchObject([
+        { kind: "recorded", bundle: ours.bundle },
+        { kind: "runs-another", runs: other.bundle },
+      ]);
+      expect(readHostBundle(host)).toEqual({ kind: "ok", value: ours.bundle });
+      expect(recordingMessage(outcome)).toContain(
+        `Antigravity CLI uses a separate installation.\n  Runtime   ${other.bundle}\n`,
+      );
+    } finally {
+      out.mockRestore();
+    }
+  });
+
+  test("a deploy asks every agent's statusline: Claude Code with none, Antigravity CLI's records the bundle", async () => {
     const root = mkRoot("agy-record-");
     const home = path.join(root, "home");
     fs.mkdirSync(home, { recursive: true });
@@ -748,11 +811,15 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
       const outcome = await recordIfInstall(bundle, world);
-      expect(outcome).toMatchObject({ kind: "recorded", bundle });
+      expect(outcome.map(({ recording }) => recording.kind)).toEqual([
+        "no-statusline",
+        "recorded",
+      ]);
       expect(readHostBundle(host)).toEqual({ kind: "ok", value: bundle });
-      expect(
-        recordingMessage(world.claudeSettings.userFile, outcome, agySettings),
-      ).toContain("Antigravity CLI is configured to use");
+      expect(recordingMessage(outcome)).toBe(
+        `No Claude Code statusline is configured in ${world.claudeSettings.userFile} or ${world.claudeSettings.managedDir}.\n` +
+          `Antigravity CLI is configured to use ${bundle}\n  Antigravity settings  ${agySettings}\n`,
+      );
     } finally {
       out.mockRestore();
     }

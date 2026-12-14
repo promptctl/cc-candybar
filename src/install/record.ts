@@ -3,7 +3,11 @@ import path from "node:path";
 import { hostBundleRecordText } from "../daemon/host-bundle";
 import { hostBundlePath } from "../daemon/paths";
 import type { SessionStatusLine } from "../claude-settings-read";
-import { installTargetsFor, targetDisplayFor } from "./targets";
+import {
+  currentStatusLine,
+  installTargetsFor,
+  type InstallTarget,
+} from "./targets";
 import { PRINT_BUNDLE_ENV, parseBundleAnswer } from "../cli-flags";
 import {
   INHERIT_FROM_OWNER,
@@ -176,109 +180,109 @@ async function recordingOf(
       };
 }
 
+// What asking one agent's statusline settled.
+export interface TargetRecording {
+  readonly target: InstallTarget;
+  readonly recording: Recording;
+}
+
 // [LAW:single-enforcer] Whether a recording fails the command that made it:
-// only when the statusline's client did not say which bundle it runs, since
-// then nothing says what the bar runs. The changes around the record stand,
-// as none of them rests on the answer, and the command exits non-zero, so an
-// install or a deploy that could not record is never taken for one that did.
-export function recordingFails(recording: Recording): boolean {
-  return recording.kind === "unanswered";
+// only when a statusline's client did not say which bundle it runs, since
+// then nothing says what that agent's bar runs. The changes around the record
+// stand, as none of them rests on the answer, and the command exits non-zero,
+// so an install or a deploy that could not record is never taken for one that
+// did.
+export function recordingFails(
+  recordings: readonly TargetRecording[],
+): boolean {
+  return recordings.some(({ recording }) => recording.kind === "unanswered");
 }
 
 // [LAW:single-enforcer] The one way a bundle is recorded. What it rests on is
-// read before the install changes anything (the statusline, the record as it
-// stands); the client is asked once the install has published, because only
-// then can a client the install staged answer. The record is written as a
+// read before the install changes anything (each statusline, the record as it
+// stands); the clients are asked once the install has published, because only
+// then can a client the install staged answer. Every agent's statusline is
+// asked, in the targets' order: the first that names a bundle records it, and
+// each after it is measured against that bundle, so two agents running
+// different installations are both reported. The record is written as a
 // change of that install, so a write that fails puts the install back.
 export function recordingStep(
   onlyBundle: string | null,
-  statusLine: SessionStatusLine,
+  statusLines: ReadonlyArray<{
+    readonly target: InstallTarget;
+    readonly statusLine: SessionStatusLine;
+  }>,
   world: InstallWorld,
   changes: InstallChanges,
-): Finish<Recording> {
+): Finish<readonly TargetRecording[]> {
   const record = hostBundlePath(world.host);
   const was = readTextIfPresent(record);
   return async () => {
-    const recording = await recordingOf(onlyBundle, statusLine, world);
-    if (recording.kind === "recorded")
-      changes.writeText(record, was, hostBundleRecordText(recording.bundle));
-    return recording;
+    const recordings: TargetRecording[] = [];
+    let recorded: string | null = null;
+    for (const { target, statusLine } of statusLines) {
+      // [LAW:no-ambient-temporal-coupling] In order, as each answer is
+      // measured against the bundle an earlier one recorded.
+      const recording = await recordingOf(
+        onlyBundle ?? recorded,
+        statusLine,
+        world,
+      );
+      if (recording.kind === "recorded") recorded ??= recording.bundle;
+      recordings.push({ target, recording });
+    }
+    if (recorded !== null)
+      changes.writeText(record, was, hostBundleRecordText(recorded));
+    return recordings;
   };
 }
 
 // A checkout's deploy: it stages nothing, so recording is its whole install.
-// Checks every configured InstallTarget in order so an Antigravity-only (or
-// future CLI-only) setup records its host bundle cleanly too.
+// It asks the statusline of every agent on this machine.
 export async function recordIfInstall(
   bundle: string,
   world: RecordWorld,
-): Promise<Recording> {
-  const targets = installTargetsFor(world);
-  let effectiveStatusLine: SessionStatusLine | null = null;
-  for (const target of targets) {
-    const read = target.readCurrentStatusLine();
-    if (read !== null && read.kind !== "unset") {
-      effectiveStatusLine = read;
-      break;
-    }
-    if (effectiveStatusLine === null && read !== null) {
-      effectiveStatusLine = read;
-    }
-  }
-  const statusLine = effectiveStatusLine ?? {
-    kind: "unset" as const,
-    files: world.claudeSettings,
-  };
+): Promise<readonly TargetRecording[]> {
+  const statusLines = installTargetsFor(world)
+    .filter((target) => target.present)
+    .map((target) => ({ target, statusLine: currentStatusLine(target) }));
   const outcome = await changeInstallation(world, async (changes) =>
-    recordingStep(bundle, statusLine, world, changes),
+    recordingStep(bundle, statusLines, world, changes),
   );
-  process.stdout.write(
-    recordingMessage(
-      world.claudeSettings.userFile,
-      outcome,
-      world.antigravitySettings,
-    ),
-  );
+  process.stdout.write(recordingMessage(outcome));
   return outcome;
 }
 
 export function recordingMessage(
-  userFile: string,
-  recording: Recording,
-  antigravityFile?: string,
+  recordings: readonly TargetRecording[],
 ): string {
-  const targets = installTargetsFor({
-    host: { home: "" } as InstallWorld["host"],
-    launcher: {} as InstallWorld["launcher"],
-    probe: {} as InstallWorld["probe"],
-    claudeSettings: { userFile, managedDir: "" },
-    ...(antigravityFile !== undefined && {
-      antigravitySettings: antigravityFile,
-    }),
-  });
-  const display = (file: string) => targetDisplayFor(targets, file);
+  return recordings.map(targetMessage).join("");
+}
+
+function targetMessage({ target, recording }: TargetRecording): string {
+  const agent = target.agent.displayName;
   const settingsLine = (file: string): string =>
-    `  ${display(file).settingsLabel}  ${file}\n`;
+    `  ${target.settingsLabel(file)}  ${file}\n`;
   switch (recording.kind) {
     case "recorded":
       return (
-        `${display(recording.statusLine.from).hostName} is configured to use ${recording.bundle}\n` +
+        `${agent} is configured to use ${recording.bundle}\n` +
         settingsLine(recording.statusLine.from)
       );
     case "runs-another":
       return (
-        `${display(recording.statusLine.from).hostName} uses a separate installation.\n` +
+        `${agent} uses a separate installation.\n` +
         `  Runtime   ${recording.runs}\n` +
         `  Command   ${recording.statusLine.command}\n` +
         settingsLine(recording.statusLine.from)
       );
     case "no-statusline":
       return recording.statusLine.kind === "unset"
-        ? `No Claude Code statusline is configured in ${recording.statusLine.files.userFile} or ${recording.statusLine.files.managedDir}.\n`
+        ? `No ${agent} statusline is configured in ${recording.statusLine.searched.join(" or ")}.\n`
         : `No statusline command is configured in ${recording.statusLine.from}.\n`;
     case "unanswered":
       return (
-        `Could not verify the ${display(recording.statusLine.from).hostName} statusline.\n` +
+        `Could not verify the ${agent} statusline.\n` +
         settingsLine(recording.statusLine.from) +
         `  Command   ${recording.statusLine.command}\n` +
         `  Reason    ${recording.why}\n`

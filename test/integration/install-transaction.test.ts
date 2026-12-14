@@ -135,6 +135,8 @@ function world(
       launcher,
       probe: installerProbe(),
       claudeSettings: { managedDir: managedDir(), userFile: settingsFile() },
+      // Antigravity CLI is not on this machine: its directory is never made.
+      antigravitySettings: path.join(home, ".gemini", "antigravity-cli", "settings.json"),
     },
   };
 }

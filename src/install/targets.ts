@@ -1,18 +1,20 @@
-// [LAW:locality-or-seam][LAW:dataflow-not-control-flow] Pluggable CLI
-// installation targets. Claude Code and Antigravity CLI (and any future CLI
-// host with a settings file) each implement `InstallTarget` so `install()` and
-// `recordIfInstall()` operate over a uniform list with zero agent conditionals.
+// [LAW:locality-or-seam] What install does for each coding agent whose
+// statusline it configures: one target per agent that installs, named by its
+// agent's definition. The targets read and write files, so they live with the
+// installer rather than in the definitions, which a renderer bundle carries.
 
 import fs from "node:fs";
 import path from "node:path";
-import type { ClaudeSettingsFiles } from "../claude-settings.js";
+import {
+  isJsonObject,
+  type ClaudeSettingsFiles,
+  type JsonObject,
+} from "../claude-settings.js";
 import {
   namesCommand,
-  parseAntigravityStatusLine,
   parseClaudeSettings,
-  readAntigravityStatusLine,
+  parseStatusLine,
   readClaudeSettingsText,
-  readSessionStatusLine,
   sessionStatusLine,
   settingsLevel,
   type SessionStatusLine,
@@ -26,52 +28,82 @@ import {
 } from "../config/json5-edit.js";
 import { PACKAGE_NAME } from "./currency.js";
 import { shellWord, singleQuoted } from "../shell-word.js";
-import {
-  ANTIGRAVITY_AGENT,
-  antigravityAppDataDir,
-  antigravitySettingsPath,
-} from "../agents/antigravity.js";
-import { CLAUDE_CODE_AGENT_ID } from "../agents/claude-code.js";
+import { ANTIGRAVITY_AGENT_DEF } from "../agents/antigravity.js";
+import { CLAUDE_CODE_AGENT } from "../agents/claude-code.js";
+import type { AgentDefinition } from "../agents/types.js";
 import type { RecordWorld } from "./world.js";
 
+export interface InstallTarget {
+  readonly agent: AgentDefinition;
+  // The flag that configures this agent alone, or null for the agent every
+  // install configures.
+  readonly flag: string | null;
+  // The settings file install writes the statusline command into.
+  readonly settingsFile: string;
+  // Whether the agent is on this machine, so an install without a flag
+  // configures it and a deploy asks its statusline.
+  readonly present: boolean;
+  settingsLabel(file: string): string;
+  // [LAW:parse-dont-validate] The agent's own reading of one of its settings
+  // documents: what it says of the statusline, and the `env` its command
+  // runs with.
+  level(file: string, document: JsonObject): SettingsLevel;
+  // The statusline every session of the agent runs, given what its settings
+  // file says (as it stands, or as an install will leave it; null when there
+  // is no file).
+  sessionStatusLine(own: SettingsLevel | null): SessionStatusLine;
+}
+
 // [LAW:types-are-the-program] What install does to one target's settings file,
-// decided from the one read of it before anything changes.
+// decided from the one read of it before anything changes: the bytes it read,
+// whether it sets the command or keeps the person's setting, and what the file
+// then says of the statusline.
 export interface SettingsPlan {
   readonly was: string | null;
   readonly leaves: SettingsLevel;
   readonly change:
     | { readonly kind: "set"; readonly command: string; readonly text: string }
-    | { readonly kind: "kept"; readonly command: string };
+    // `setting` says what was kept, for the report.
+    | { readonly kind: "kept"; readonly setting: string };
 }
 
 // One value spliced at one key path of settings.json.
 type SettingsEdit = readonly [keyPath: readonly string[], value: unknown];
 
+// The statusline a target's sessions run now, from its settings file as it
+// stands.
+export function currentStatusLine(target: InstallTarget): SessionStatusLine {
+  const file = target.settingsFile;
+  const text = readClaudeSettingsText(file);
+  return target.sessionStatusLine(
+    text === null
+      ? null
+      : target.level(file, parseClaudeSettings(file, text).document),
+  );
+}
+
 // [LAW:one-source-of-truth] The command install writes is the staged entry
-// alone. Install adopts the staged entry in any spelling a version of install
-// used, or the legacy `pnpm dlx` form with a package version and no arguments.
-// Any other command is the user's and is kept unless `--force`.
+// alone. The config file holds the renderer settings. Install adopts the staged
+// entry in any spelling a version of install used (a version whose quoter
+// left fewer characters bare wrote the path quoted where shellWord leaves it
+// bare), or the legacy `pnpm dlx` form with a package version and no arguments.
+// Any other command is the person's, the entry with words of theirs after it
+// included, and is kept unless `--force`; so is a statusline they switched off.
 export function planSettings(
-  settingsPath: string,
+  target: InstallTarget,
   text: string | null,
   binPath: string,
   force: boolean,
-  allowBooleanStatusLine = false,
 ): SettingsPlan {
-  const settings = parseClaudeSettings(settingsPath, text);
+  const file = target.settingsFile;
+  const settings = parseClaudeSettings(file, text);
   try {
     parseDocument(settings.edited);
   } catch (error) {
     if (!(error instanceof Json5EditError)) throw error;
-    throw new Error(`cannot edit ${settingsPath}: ${error.reason}`);
+    throw new Error(`cannot edit ${file}: ${error.reason}`);
   }
-  const level: SettingsLevel = allowBooleanStatusLine
-    ? {
-        file: settingsPath,
-        statusLine: parseAntigravityStatusLine(settingsPath, settings.document),
-        env: {},
-      }
-    : settingsLevel(settingsPath, settings.document);
+  const level = target.level(file, settings.document);
   const { statusLine } = level;
   const existing = statusLine?.command ?? null;
   const ours =
@@ -81,27 +113,36 @@ export function planSettings(
         existing.slice(`pnpm dlx ${PACKAGE_NAME}@`.length),
       )) ||
     [binPath, shellWord(binPath), singleQuoted(binPath)].includes(existing);
-  if (!ours && !force)
+  const theirs =
+    statusLine?.off === true
+      ? "the statusline switched off (statusLine: false)"
+      : ours
+        ? null
+        : "the custom statusline command";
+  if (theirs !== null && !force)
     return {
       was: text,
       leaves: level,
-      change: { kind: "kept", command: existing },
+      change: { kind: "kept", setting: theirs },
     };
 
   // [LAW:one-source-of-truth] Splices, not a rewrite, so every byte install
-  // does not own survives.
+  // does not own survives: a statusLine object is amended, so its other keys
+  // (a `refreshInterval` the person set) survive an upgrade. A statusLine
+  // that is no object (Antigravity CLI's switch) is replaced whole.
   const command = shellWord(binPath);
-  const edits: readonly SettingsEdit[] =
-    statusLine === null
-      ? [[["statusLine"], { type: "command", command }]]
-      : [
-          [["statusLine", "type"], "command"],
-          [["statusLine", "command"], command],
-        ];
+  const edits: readonly SettingsEdit[] = isJsonObject(
+    settings.document.statusLine,
+  )
+    ? [
+        [["statusLine", "type"], "command"],
+        [["statusLine", "command"], command],
+      ]
+    : [[["statusLine"], { type: "command", command }]];
   try {
     return {
       was: text,
-      leaves: { ...level, statusLine: { command } },
+      leaves: { ...level, statusLine: { command, off: false } },
       change: {
         kind: "set",
         command,
@@ -121,113 +162,65 @@ export function planSettings(
     // [LAW:no-silent-failure] JSON reads a duplicate key as its last one; the
     // splicer refuses a document whose meaning is ambiguous.
     if (!(e instanceof Json5EditError)) throw e;
-    throw new Error(`cannot edit ${settingsPath}: ${e.reason}`);
+    throw new Error(`cannot edit ${file}: ${e.reason}`);
   }
 }
 
-export interface InstallTarget {
-  readonly id: string;
-  // Optional standalone CLI flag (e.g. `"--antigravity"`).
-  readonly flag?: string;
-  readonly displayName: string;
-  readonly settingsPath: string;
-  // Secondary targets print a confirmation line when auto-configured beside
-  // the primary target.
-  readonly announceOnAutoConfigure: boolean;
-  settingsLabel(file: string): string;
-  shouldAutoConfigure(): boolean;
-  plan(binPath: string, force: boolean): SettingsPlan;
-  effectiveStatusLine(planned: SettingsPlan): SessionStatusLine;
-  readCurrentStatusLine(): SessionStatusLine | null;
-}
-
-export function claudeInstallTarget(
-  claudeSettings: ClaudeSettingsFiles,
-): InstallTarget {
-  const { userFile } = claudeSettings;
+// Claude Code reads its statusline from managed settings over the user's own
+// file, and is configured by every install.
+export function claudeInstallTarget(files: ClaudeSettingsFiles): InstallTarget {
   return {
-    id: CLAUDE_CODE_AGENT_ID,
-    displayName: "Claude Code",
-    settingsPath: userFile,
-    announceOnAutoConfigure: false,
+    agent: CLAUDE_CODE_AGENT,
+    flag: null,
+    settingsFile: files.userFile,
+    present: true,
     settingsLabel: (file) =>
-      file === userFile ? "User settings" : "Managed settings",
-    shouldAutoConfigure: () => true,
-    plan: (binPath, force) =>
-      planSettings(
-        userFile,
-        readClaudeSettingsText(userFile),
-        binPath,
-        force,
-        false,
-      ),
-    effectiveStatusLine: (planned) =>
-      sessionStatusLine(claudeSettings, [planned.leaves]),
-    readCurrentStatusLine: () => readSessionStatusLine(claudeSettings),
+      file === files.userFile ? "User settings" : "Managed settings",
+    level: settingsLevel,
+    sessionStatusLine: (own) =>
+      sessionStatusLine(files, own === null ? [] : [own]),
   };
 }
 
-export function antigravityInstallTarget(settingsPath: string): InstallTarget {
+// Antigravity CLI reads its statusline from its one settings file, where a
+// boolean `statusLine` switches its own statusline on or off. `true` sets no
+// command, so install configures it; `false` is the person's and is kept.
+export function antigravityInstallTarget(settingsFile: string): InstallTarget {
   return {
-    id: ANTIGRAVITY_AGENT,
+    agent: ANTIGRAVITY_AGENT_DEF,
     flag: "--antigravity",
-    displayName: "Antigravity CLI",
-    settingsPath,
-    announceOnAutoConfigure: true,
+    settingsFile,
+    present: fs.existsSync(path.dirname(settingsFile)),
     settingsLabel: () => "Antigravity settings",
-    shouldAutoConfigure: () => fs.existsSync(path.dirname(settingsPath)),
-    plan: (binPath, force) =>
-      planSettings(
-        settingsPath,
-        readClaudeSettingsText(settingsPath),
-        binPath,
-        force,
-        true,
-      ),
-    effectiveStatusLine: (planned) => {
-      const command = planned.leaves.statusLine?.command ?? null;
+    level: (file, document) => ({
+      file,
+      statusLine:
+        document.statusLine === false
+          ? { command: null, off: true }
+          : document.statusLine === true
+            ? null
+            : parseStatusLine(file, document),
+      env: {},
+    }),
+    sessionStatusLine: (own) => {
+      const statusLine = own === null ? null : own.statusLine;
+      if (statusLine === null)
+        return { kind: "unset", searched: [settingsFile] };
+      const { command } = statusLine;
       return namesCommand(command)
-        ? { kind: "command", command, from: settingsPath, env: {} }
-        : { kind: "no-command", from: settingsPath };
+        ? { kind: "command", command, from: settingsFile, env: {} }
+        : { kind: "no-command", from: settingsFile };
     },
-    readCurrentStatusLine: () => readAntigravityStatusLine(settingsPath),
   };
 }
 
-// [LAW:one-source-of-truth] Assemble the ordered list of install targets for
-// the given world. Claude Code is always present; Antigravity CLI is included
-// whenever its settings path is supplied on the world (or synthesized when
-// explicitly requested by flag).
+// [LAW:one-source-of-truth] Every agent install can configure, in the order
+// their statuslines are asked: the first that names a bundle records it.
 export function installTargetsFor(
   world: RecordWorld,
-  includeOptionalDefaults = false,
 ): readonly InstallTarget[] {
-  const targets: InstallTarget[] = [claudeInstallTarget(world.claudeSettings)];
-  const agyPath =
-    world.antigravitySettings ??
-    (includeOptionalDefaults
-      ? antigravitySettingsPath(
-          antigravityAppDataDir(undefined, world.host.home),
-        )
-      : undefined);
-  if (agyPath !== undefined) targets.push(antigravityInstallTarget(agyPath));
-  return targets;
-}
-
-export function targetDisplayFor(
-  targets: readonly InstallTarget[],
-  file: string,
-): { readonly hostName: string; readonly settingsLabel: string } {
-  const matched = targets.find((target) => target.settingsPath === file);
-  if (matched !== undefined) {
-    return {
-      hostName: matched.displayName,
-      settingsLabel: matched.settingsLabel(file),
-    };
-  }
-  const primary = targets[0]!;
-  return {
-    hostName: primary.displayName,
-    settingsLabel: primary.settingsLabel(file),
-  };
+  return [
+    claudeInstallTarget(world.claudeSettings),
+    antigravityInstallTarget(world.antigravitySettings),
+  ];
 }

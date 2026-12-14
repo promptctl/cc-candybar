@@ -34,12 +34,8 @@ import type { BusyPhase, FailureOutcome } from "../daemon/client-transport";
 import type { PermanentOutcome } from "../daemon/foundations/protocol";
 import { APP_NAME, URL_SCHEME } from "../click/wire";
 import { PACKAGE_VERSION } from "../version";
-import {
-  installTargetsFor,
-  planSettings,
-  type InstallTarget,
-  type SettingsPlan,
-} from "./targets";
+import { readClaudeSettingsText } from "../claude-settings-read";
+import { installTargetsFor, planSettings, type InstallTarget } from "./targets";
 import {
   assessCurrency,
   currencyReport,
@@ -57,7 +53,7 @@ import {
   recordingMessage,
   recordingStep,
   verifyStagedClient,
-  type Recording,
+  type TargetRecording,
 } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
 import {
@@ -692,101 +688,75 @@ function formatPermanent(outcome: PermanentOutcome): string {
 
 // [LAW:no-silent-failure] Report the runtime the launcher identified. A
 // higher-priority setting can point to a working installation elsewhere.
-function installMessage(
-  userFile: string,
-  recording: Recording,
-  antigravityFile?: string,
-): string {
-  const result = recordingFails(recording)
+function installMessage(recordings: readonly TargetRecording[]): string {
+  const result = recordingFails(recordings)
     ? "Runtime installed. Check the statusline command and run install again."
     : "Installation complete.";
-  return recordingMessage(userFile, recording, antigravityFile) + result + "\n";
+  return recordingMessage(recordings) + result + "\n";
 }
 
-// [LAW:effects-at-boundaries][LAW:dataflow-not-control-flow] Install flags are
-// `--force` plus any target flag declared on registered InstallTargets.
+// [LAW:effects-at-boundaries] The install's arguments, read before anything
+// changes: `--force`, and the flag of a target to configure alone. Everything
+// a bar shows is authored in the cc-candybar config, so an argument meant for
+// the bar has nowhere to go.
 function installOptions(
   args: readonly string[],
   targets: readonly InstallTarget[],
 ): {
   readonly force: boolean;
-  readonly targetFlag: string | null;
+  readonly alone: InstallTarget | null;
 } {
-  const targetFlags = targets.flatMap((t) =>
-    t.flag !== undefined ? [t.flag] : [],
-  );
-  const allowed = new Set(["--force", ...targetFlags]);
-  const unknown = args.filter((a) => !allowed.has(a));
+  const flags = ["--force", ...targets.flatMap((t) => t.flag ?? [])];
+  const unknown = args.filter((a) => !flags.includes(a));
   if (unknown.length > 0) {
-    const listed = ["--force", ...targetFlags].join(" and ");
     throw new Error(
-      `install: ${unknown.join(" ")}: install takes only ${listed}. The bar is configured in its config file, not by flags on the statusLine command.`,
+      `install: ${unknown.join(" ")}: install takes only ${flags.join(" and ")}. The bar is configured in its config file, not by flags on the statusLine command.`,
     );
   }
-  const matchedFlags = targetFlags.filter((f) => args.includes(f));
-  if (matchedFlags.length > 1) {
+  const alone = targets.filter((t) => t.flag !== null && args.includes(t.flag));
+  if (alone.length > 1) {
     throw new Error(
-      `install: pass at most one target flag (got ${matchedFlags.join(" ")}).`,
+      `install: pass at most one of ${alone.map((t) => t.flag).join(" and ")}.`,
     );
   }
-  return {
-    force: args.includes("--force"),
-    targetFlag: matchedFlags[0] ?? null,
-  };
-}
-
-function applyTargetPlan(
-  target: InstallTarget,
-  planned: SettingsPlan,
-  changes: InstallChanges,
-  announce: boolean,
-): void {
-  const { change } = planned;
-  if (change.kind === "set") {
-    changes.writeText(target.settingsPath, planned.was, change.text);
-    if (announce)
-      changes.report(
-        `Configured ${target.displayName}  ${target.settingsPath}\n`,
-      );
-  } else {
-    changes.expectText(target.settingsPath, planned.was);
-    changes.report(
-      `Kept the custom statusline command in ${target.settingsPath}. Use install --force to replace it.\n`,
-    );
-  }
+  return { force: args.includes("--force"), alone: alone[0] ?? null };
 }
 
 // The install, whole or not at all: every precondition is read before the
 // first change, and a step that fails puts back each change before it
-// (src/install/changes.ts). Operates uniformly over registered InstallTargets
-// with zero agent-name conditionals.
+// (src/install/changes.ts). It configures every agent on this machine, or the
+// one its flag names, and each configured statusline identifies the host
+// bundle. Without an answer, the existing record survives.
 export async function install(
   args: readonly string[],
   bundle: string,
   world: RecordWorld,
   platform: NodeJS.Platform,
-): Promise<Recording> {
-  const allTargets = installTargetsFor(world, true);
-  const { force, targetFlag } = installOptions(args, allTargets);
+): Promise<readonly TargetRecording[]> {
+  const targets = installTargetsFor(world);
+  const { force, alone } = installOptions(args, targets);
   return changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
     const binPath = stagedBinPath(dir);
-    const selectedTargets =
-      targetFlag !== null
-        ? allTargets.filter((t) => t.flag === targetFlag)
-        : installTargetsFor(world, false).filter((t) =>
-            t.shouldAutoConfigure(),
-          );
-    const planned = selectedTargets.map((target) => {
-      const settings = target.plan(binPath, force);
+    const planned = (
+      alone !== null ? [alone] : targets.filter((t) => t.present)
+    ).map((target) => {
+      const settings = planSettings(
+        target,
+        readClaudeSettingsText(target.settingsFile),
+        binPath,
+        force,
+      );
+      // [LAW:one-source-of-truth] The statusline every session of the agent
+      // runs once this install lands: its settings file as the install
+      // leaves it, under any file that outranks it.
       return {
         target,
         settings,
-        statusLine: target.effectiveStatusLine(settings),
+        statusLine: target.sessionStatusLine(settings.leaves),
       };
     });
-    const primary = planned[0]!;
-    const record = recordingStep(null, primary.statusLine, world, changes);
+    const record = recordingStep(null, planned, world, changes);
 
     const { verify, register } = await prepareInstallation(
       bundle,
@@ -796,17 +766,16 @@ export async function install(
     );
 
     for (const { target, settings, statusLine } of planned) {
-      if (
-        statusLine.kind !== "unset" &&
-        statusLine.from !== target.settingsPath
-      ) {
-        changes.expectText(target.settingsPath, settings.was);
+      const file = target.settingsFile;
+      const { change } = settings;
+      if (statusLine.kind !== "unset" && statusLine.from !== file) {
+        changes.expectText(file, settings.was);
+      } else if (change.kind === "set") {
+        changes.writeText(file, settings.was, change.text);
       } else {
-        applyTargetPlan(
-          target,
-          settings,
-          changes,
-          targetFlag === null && target.announceOnAutoConfigure,
+        changes.expectText(file, settings.was);
+        changes.report(
+          `Kept ${change.setting} in ${file}. Use install --force to replace it.\n`,
         );
       }
     }
@@ -831,8 +800,8 @@ export async function runInstall(
   platform: NodeJS.Platform,
 ): Promise<number> {
   process.stdout.write(`Installing cc-candybar ${PACKAGE_VERSION}…\n`);
-  const recording = await install(args, bundle, world, platform);
-  const fails = recordingFails(recording);
+  const recordings = await install(args, bundle, world, platform);
+  const fails = recordingFails(recordings);
 
   // [LAW:no-silent-failure] The staged runtime works either way; the verdict
   // is shown, and it never fails the install.
@@ -844,13 +813,7 @@ export async function runInstall(
     ),
   );
   process[report.stream].write(report.text);
-  process[fails ? "stderr" : "stdout"].write(
-    installMessage(
-      world.claudeSettings.userFile,
-      recording,
-      world.antigravitySettings,
-    ),
-  );
+  process[fails ? "stderr" : "stdout"].write(installMessage(recordings));
   return fails ? 1 : 0;
 }
 
