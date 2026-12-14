@@ -54,14 +54,16 @@ const RESTART_MAX_MS = 60_000;
 // [LAW:types-are-the-program] A session whose follower ended waits: parked
 // after its follower found Claude's pane gone, restarting until its wait is
 // over, then due to start. `ended` counts its followers in a row that ended
-// since one found Claude's pane.
-interface Wait {
+// since one found Claude's pane. `cancel` ends the wait's timer, which only a
+// restarting wait has; the others' cancel nothing.
+interface Waiting {
+  readonly kind: "parked" | "restarting" | "due";
   readonly pane: TmuxHint;
   readonly ended: number;
+  readonly cancel: () => void;
 }
-type Waiting =
-  | (Wait & { readonly kind: "parked" | "due" })
-  | (Wait & { readonly kind: "restarting"; readonly cancel: () => void });
+
+const NO_TIMER = (): void => {};
 
 interface Following {
   readonly channel: Channel;
@@ -230,7 +232,7 @@ export class WindowFollowers {
         `window follower restart ${sid}`,
         backedOffMs(RESTART, ended, RESTART_MAX_MS),
         () => {
-          this.waiting.set(sid, { kind: "due", pane, ended });
+          this.waiting.set(sid, { kind: "due", pane, ended, cancel: NO_TIMER });
           this.reconcile();
         },
         { unref: true },
@@ -279,7 +281,7 @@ export class WindowFollowers {
         want?.kind !== "follow" ||
         paneKey(want.pane) !== paneKey(wait.pane)
       ) {
-        if (wait.kind === "restarting") wait.cancel();
+        wait.cancel();
         this.waiting.delete(sid);
       }
     }
@@ -343,7 +345,8 @@ export class WindowFollowers {
       if (line.trim() !== "") heard(line);
     });
     const termination = new AbortController();
-    let cancelDeadline: (() => void) | undefined;
+    // The shutdown deadline, armed by `stop`.
+    let cancelDeadline = NO_TIMER;
     const channel = this.launcher.launchChannel({
       ...OWNER_CONTEXT,
       signal: termination.signal,
@@ -385,7 +388,7 @@ export class WindowFollowers {
     this.clock.detach(`window follower ${sid}`, async () => {
       try {
         const result = await channel.ended;
-        cancelDeadline?.();
+        cancelDeadline();
         stdout.end();
         stderr.end();
         if (!follower.stopping) this.hide(sid);
@@ -409,7 +412,12 @@ export class WindowFollowers {
           );
           const inRow = follower.found ? 1 : ended + 1;
           if (closed)
-            this.waiting.set(sid, { kind: "parked", pane, ended: inRow });
+            this.waiting.set(sid, {
+              kind: "parked",
+              pane,
+              ended: inRow,
+              cancel: NO_TIMER,
+            });
           else this.restart(sid, pane, inRow);
         }
         this.reconcile();
@@ -421,8 +429,7 @@ export class WindowFollowers {
 
   async close(): Promise<void> {
     this.closing = true;
-    for (const wait of this.waiting.values())
-      if (wait.kind === "restarting") wait.cancel();
+    for (const wait of this.waiting.values()) wait.cancel();
     for (const follower of this.active.values()) follower.stop();
     await Promise.all(
       [...this.active.values()].map((follower) => follower.gone),
