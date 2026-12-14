@@ -130,7 +130,7 @@ export function describeValue(
     return lines.filter((line) => line !== "");
   }
   // An owner's own fields, labelled; a key a proxy no longer reports is none.
-  const ownFields = (owner: object, keys: (string | symbol)[]) =>
+  const ownFields = (owner: object, keys: Array<string | symbol>) =>
     keys.flatMap((key) => {
       const field = Object.getOwnPropertyDescriptor(owner, key);
       return field === undefined ? [] : [{ key, field }];
