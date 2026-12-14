@@ -44,8 +44,6 @@ import {
   UNKNOWN_TAG,
 } from "../../src/renderer-interface/unknown";
 import { picksOf } from "../helpers/stored-state";
-import { placementSeedOf } from "../../src/config/layout-ops";
-import { VERB_RUN } from "../../src/click/wire";
 
 // A renderer held as the host holds it, its turns taking no time.
 const held = (renderer: Renderer) => hostHeld(renderer, () => 0);
@@ -1551,10 +1549,10 @@ test("a clock that fails as the renderer's answer is timed leaves the hop untime
   const turn = await host.answer(() => ({
     kind: "event",
     event: {
-      kind: "click",
-      placementSeed: placementSeedOf("timed-click"),
-      click: { scope: "session", verb: VERB_RUN, session, steps: [] },
-      context: null,
+      kind: "effect-done",
+      session,
+      of: 1 as EffectId,
+      outcome: { kind: "ok" },
     },
   }));
   expect(turn).toMatchObject({ kind: "answered", hopMs: null });
