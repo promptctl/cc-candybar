@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "4d41da87cd386835c8c5040fa861960e2fedc95b",
+      "timestamp": "2026-12-14T21:54:15.168Z",
+      "commits": [
+        {
+          "sha": "4d41da87cd386835c8c5040fa861960e2fedc95b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:51:33-07:00",
+          "message": "refactor(renderer): tabulate track clocks, fold lane readings once, resolve absent hooks at construction (#1107)\n\n* refactor(renderer): a transition track's clock is one row, asked once per track\n\n* style(renderer): format\n\n* refactor(renderer): one total fold of a lane's reading, one fold of git's outcome fields\n\n* refactor(render): absent observers and panel extras are values that do nothing, resolved once\n\n* refactor(render): trim the clock table and the observer defaults\n\n* refactor(renderer): address law review pass 1 — required observers, typed outcome fold, deal strips required, per-track clocks\n\n* refactor(renderer): a stepped file carries its layer change, so applying a step asks nothing again\n\n* refactor(renderer): address law review pass 2 — loud unreadable transitions, deal strips as lists, one target lookup per change"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "a99ef2d6372f20b03fce9749cd5b43c43fc4b352",
@@ -126,21 +141,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T14:32:32-07:00",
           "message": "fix(config): one broken config file never takes the others down\n\nA file of the chain that does not load (unreadable, unparseable, refused by\nvalidation, or holding actions that cannot gate their clicks) is left out:\nthe bar draws the largest set of the chain's files that loads together,\nkeeping lower files over higher ones on a tie, and a red ⚠ names each broken\nfile and its error, with a prompt that fixes it. The bar is a function of the\nfiles on disk, so a running session, a restarted daemon and a directory first\nopened after the break draw the same bar.\n\n- The loader judges action tables, so a conflict breaks its own file instead\n  of failing the state's build for the whole chain.\n- A click is refused only for the files it leaves broken: its own, or another\n  that loaded before it. One write rule serves the renderer's gate and the\n  host's proof of a rebased write; a neighbour neither can read is a broken\n  file, not a refusal.\n- What a click may write comes from the host's current read of each file, so\n  an unreadable file drops its own level from a save and is named as the\n  reason; every other level stays offered.\n- A broken file's error rides the load's facts about its text beside its\n  advisories, so an edit that leaves it broken keeps the state and its views.\n\nTicket: candybar-normal-app-lx3m.4w1 (absorbs candybar-normal-app-lx3m.uxb)\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4f0eb8116887862843f7f61658553e1bf1d7fb85",
-      "timestamp": "2026-12-14T21:48:39.832Z",
-      "commits": [
-        {
-          "sha": "4f0eb8116887862843f7f61658553e1bf1d7fb85",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:46:26-07:00",
-          "message": "fix(test): give the Chrome replays a timeout that covers a cold start and log each run's time (#1114)\n\n* fix(test): launch Chrome once under its own budget before the window replays\n\nEach replay is its own headless Chrome process. The first one on a runner also paid the machine's cold start inside its 30 s test budget, and on a loaded CI runner (run 49351148401) it timed out as a replay failure while the six later replays passed at ~6.5 s each. A beforeAll now launches Chrome once with a 90 s budget and fails loudly naming the launch and its elapsed time.\n\n* fix(test): run every Chrome replay through one deadline that names the launch and logs its time\n\nReplaces the beforeAll warm-up: one function builds the Chrome command line, applies one 60 s deadline whose expiry throws a launch error with the cause attached, and logs each run's duration so a CI log can separate launch from replay. The per-test budget is the deadline plus 15 s, set in the file.\n\n* fix(test): name the Chrome deadline for the whole run it bounds\n\n* fix(test): let the test's end stop Chrome and size the replay timeout for a cold start"
         }
       ]
     },

@@ -39569,7 +39569,7 @@ function describeValue(value, crossed = () => void 0) {
       path42.delete(object3);
     }
   }
-  function describe3(item2) {
+  function describe2(item2) {
     if (--remaining < 0 || path42.size >= MAX_DEPTH) return "\u2026";
     try {
       return kinds[kindOf(item2)](item2);
@@ -39577,7 +39577,7 @@ function describeValue(value, crossed = () => void 0) {
       return UNINSPECTABLE;
     }
   }
-  const descriptorText = (field2) => "value" in field2 ? describe3(field2.value) : "[Accessor]";
+  const descriptorText = (field2) => "value" in field2 ? describe2(field2.value) : "[Accessor]";
   function take(items2, text7) {
     const lines2 = [];
     for (const item2 of items2) {
@@ -39655,12 +39655,12 @@ function describeValue(value, crossed = () => void 0) {
       return Number.isNaN(Date.prototype.getTime.call(item2)) ? "Invalid Date" : Date.prototype.toISOString.call(item2);
     if (item2 instanceof RegExp) return regexpDetail(item2);
     if (item2 instanceof Map)
-      return `Map { ${take(Map.prototype.entries.call(item2), ([key, entry]) => describe3(key) + " => " + describe3(entry)).lines.join(", ")} }`;
+      return `Map { ${take(Map.prototype.entries.call(item2), ([key, entry]) => describe2(key) + " => " + describe2(entry)).lines.join(", ")} }`;
     if (item2 instanceof Set)
-      return `Set { ${take(Set.prototype.values.call(item2), describe3).lines.join(", ")} }`;
+      return `Set { ${take(Set.prototype.values.call(item2), describe2).lines.join(", ")} }`;
     return fieldsDetail(item2);
   }
-  return describe3(value);
+  return describe2(value);
 }
 
 // src/utils/integer-presentation.ts
@@ -40230,8 +40230,8 @@ var QUALIFIED_LOOK = {
 function qualifiedLook(name) {
   return Object.hasOwn(QUALIFIED_LOOK, name) ? QUALIFIED_LOOK[name] : void 0;
 }
-function placementKeyScope(identity3) {
-  return `p${escapedIdent(identity3.preset)}.d${escapedIdent(identity3.id)}.s${escapedIdent(identity3.segment)}`;
+function placementKeyScope(identity4) {
+  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
 }
 function placementOfKeyScope(scope) {
   const [preset, id3, segment, ...more] = scope.split(".");
@@ -43419,13 +43419,13 @@ function isTextIntent(name) {
   return Object.hasOwn(INTENTS, name);
 }
 var TEXT_INTENTS = Object.keys(INTENTS);
-var HELD_UNDER = TEXT_INTENTS.reduce((map, over2) => {
-  const held = INTENTS[over2].heldPast;
+var HELD_UNDER = TEXT_INTENTS.reduce((map, over3) => {
+  const held = INTENTS[over3].heldPast;
   if (held === void 0)
     return map;
   if (map.has(held))
-    throw new Error(`text-on: ${held} is held past by both ${map.get(held)} and ${over2}; writeText holds it under one`);
-  return new Map([...map, [held, over2]]);
+    throw new Error(`text-on: ${held} is held past by both ${map.get(held)} and ${over3}; writeText holds it under one`);
+  return new Map([...map, [held, over3]]);
 }, /* @__PURE__ */ new Map());
 function textTint(palette, intent, ground) {
   return INTENTS[intent].on(palette, ground.compositeOver(palette.get("background"))).miss().tint;
@@ -43479,27 +43479,27 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
   };
   const under2 = heldUnder(text7);
   if (under2 !== void 0 && fit !== asIs) {
-    const over3 = writeText(palette, under2, ground, { fit, drawnAt });
+    const over4 = writeText(palette, under2, ground, { fit, drawnAt });
     const dims = drawnAt.depth !== ColorDepth.WINDOWS;
     const shows2 = (written2) => {
       const ink = written2.color.getTruecolor(terminal, true);
       return written2.dim && dims ? dimShown(ink, groundShown) : ink;
     };
-    const above = contrastRatio(shows2(over3), groundShown) - HELD_PAST_MARGIN;
+    const above = contrastRatio(shows2(over4), groundShown) - HELD_PAST_MARGIN;
     const options = (dims ? [false, true] : [false]).flatMap((dim) => visible.map(([spec]) => dim ? { color: spec, bgcolor: groundSpec, dim } : { color: spec, bgcolor: groundSpec })).map((written2) => [written2, shows2(written2)]).filter(([, shown]) => shown.hex !== groundShown.hex);
     const chosen2 = nearestOf(options.filter((o) => contrast(o) <= above), stated(text7)) ?? options.filter((o) => contrast(o) < above + HELD_PAST_MARGIN).reduce((a, b) => a === void 0 || contrast(b) > contrast(a) ? b : a, void 0);
-    return chosen2 === void 0 ? over3 : chosen2[0];
+    return chosen2 === void 0 ? over4 : chosen2[0];
   }
   const body = recedesFrom(text7);
   if (body === void 0)
     return { color: drawn(text7)[0], bgcolor: groundSpec };
-  const over2 = drawn(body);
-  const receding = table.filter((s) => s[1].hex !== groundShown.hex && s[1].hex !== over2[1].hex && contrast(s) < contrast(over2));
+  const over3 = drawn(body);
+  const receding = table.filter((s) => s[1].hex !== groundShown.hex && s[1].hex !== over3[1].hex && contrast(s) < contrast(over3));
   const sixteen = drawnAt.depth === ColorDepth.STANDARD || drawnAt.depth === ColorDepth.WINDOWS;
   const statedText = stated(text7);
   const candidate = (sixteen ? receding.find(([spec]) => spec.number === terminal.mutedSlot) : void 0) ?? nearestOf(receding, statedText);
   const chosen = candidate === void 0 ? void 0 : write(text7, statedText, receding, candidate);
-  return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
+  return chosen === void 0 ? { color: over3[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
@@ -48729,14 +48729,14 @@ var Style = class _Style {
 };
 var NULL_STYLE = new Style();
 var STYLE_NAME_RE = pattern(/^[a-z][a-z0-9._-]*$/);
-function layerStyle(base, over2) {
+function layerStyle(base, over3) {
   if (base instanceof Style)
-    return base.add(over2);
+    return base.add(over3);
   if (base === "")
-    return over2;
+    return over3;
   if (typeof base === "string")
-    return { under: base, over: over2 };
-  return { under: base.under, over: base.over.add(over2) };
+    return { under: base, over: over3 };
+  return { under: base.under, over: base.over.add(over3) };
 }
 var Theme = class {
   styles;
@@ -60030,7 +60030,9 @@ function isTrack(track2) {
   return isChoices(track2) && "from" in track2 && typeof track2.from === "string" && track2.from !== track2.to && (!("clock" in track2) || track2.clock === "session") && "minHold" in track2 && finite(track2.minHold) && track2.minHold > 0 && Number.isFinite(2 * track2.minHold);
 }
 function isDealTrack(track2) {
-  return isChoices(track2) && "clock" in track2 && track2.clock === "wall" && (!("from" in track2) || typeof track2.from === "string") && (!("options" in track2) || Array.isArray(track2.options) && track2.options.every((option) => typeof option === "string") && track2.options.includes(track2.to) && new Set(track2.options).size === track2.options.length);
+  return isChoices(track2) && "clock" in track2 && track2.clock === "wall" && (!("from" in track2) || typeof track2.from === "string") && // [LAW:parse-dont-validate] A deal without its strip cannot spin, so a
+  // record that carries one is no deal this build reads.
+  "options" in track2 && Array.isArray(track2.options) && track2.options.every((option) => typeof option === "string") && track2.options.includes(track2.to) && new Set(track2.options).size === track2.options.length;
 }
 function hasTracks(record3, isTrack2) {
   return isPlainObject(record3) && typeof record3.origin === "string" && Array.isArray(record3.tracks) && record3.tracks.length > 0 && record3.tracks.every(isTrack2) && new Set(record3.tracks.map((t2) => t2.key)).size === record3.tracks.length;
@@ -60040,20 +60042,33 @@ function isTransition(record3) {
   const { clock } = record3;
   return isPlainObject(clock) && clock.playing === true && finite(clock.origin) && finite(clock.time) && finite(clock.rate) && clock.rate > 0;
 }
-function readRecord(raw, accepts2) {
-  if (raw === null) return null;
+function readRecord(raw, accepts2, what) {
+  if (raw === null) return { kind: "none" };
+  let parsed2;
   try {
-    const parsed2 = JSON.parse(raw);
-    return accepts2(parsed2) ? parsed2 : null;
-  } catch {
-    return null;
+    parsed2 = JSON.parse(raw);
+  } catch (e) {
+    return { kind: "unreadable", reason: `${what} is not JSON: ${String(e)}` };
   }
+  return accepts2(parsed2) ? { kind: "read", record: parsed2 } : { kind: "unreadable", reason: `${what} is no record this build reads` };
 }
-var readTransition = (raw) => readRecord(raw, isTransition);
+var readTransition = (raw) => readRecord(raw, isTransition, "the settings transition");
 var readDealTransition = (raw) => readRecord(
   raw,
-  (value) => hasTracks(value, isDealTrack)
+  (value) => hasTracks(value, isDealTrack),
+  "the deal transition"
 );
+function heldRecord(read3, log) {
+  switch (read3.kind) {
+    case "none":
+      return null;
+    case "read":
+      return read3.record;
+    case "unreadable":
+      log("warn", read3.reason);
+      return null;
+  }
+}
 var dealOrigin = (origin, hostClock) => hostClock === void 0 ? null : JSON.stringify([hostClock, origin]);
 
 // src/config-hint.ts
@@ -61387,10 +61402,10 @@ function stepDeltaIssue(domain2, by) {
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function controlOptions(domain2, perConfigDomains) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain2) return void 0;
+  if ("multiple" in domain2) return [];
   if ("min" in domain2) {
     const { min: min2, max: max2, multipleOf } = domain2;
-    if (multipleOf === void 0) return void 0;
+    if (multipleOf === void 0) return [];
     return Array.from(
       { length: (max2 - min2) / multipleOf + 1 },
       (_, i) => String(min2 + i * multipleOf)
@@ -61533,7 +61548,7 @@ function dealOptions(row, domains) {
   const options = controlOptions(row.domain, domains);
   if (row.look === void 0) return options;
   const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
-  return options?.filter((name) => name !== inherit);
+  return options.filter((name) => name !== inherit);
 }
 function memberDomainOf(row) {
   const domain2 = row?.domain;
@@ -70029,10 +70044,10 @@ function configureRefsIn(nodes) {
 }
 function configureParts(ctx, node, decls) {
   const id3 = placementId(node);
-  const identity3 = placementIdentityOf(ctx.preset, node);
+  const identity4 = placementIdentityOf(ctx.preset, node);
   const placement = escapedIdent(id3);
   const prefix2 = `${EDIT_NS}${ctx.presetIdent}`;
-  const member = configureMember(identity3);
+  const member = configureMember(identity4);
   ctx.configured.push(member);
   const enter = `${prefix2}.configure.${placement}`;
   const listKey = sharedMenuStateKey(enter);
@@ -70047,7 +70062,7 @@ function configureParts(ctx, node, decls) {
   };
   const drafts = {};
   const controls = Object.entries(decls).map(([name, decl]) => {
-    const key = placementDraftKey(identity3, name);
+    const key = placementDraftKey(identity4, name);
     const variable = key;
     const slot = {
       preset: ctx.preset,
@@ -70212,7 +70227,7 @@ function insertTerm(ctx, anchor, relation) {
   };
   const member = menuMember(applyName);
   const pageKey = menuPageKey(stateKey);
-  const identity3 = menuActionName(stateKey, member);
+  const identity4 = menuActionName(stateKey, member);
   artifacts.variables[stateKey] = {
     ...disclosureStateVar(stateKey, DISCLOSURE_CLOSED),
     within: [EDIT_MODE_REF]
@@ -70222,7 +70237,7 @@ function insertTerm(ctx, anchor, relation) {
     key: pageKey,
     default: FIRST_PAGE
   };
-  artifacts.actions[identity3] = disclosureCycleAction(stateKey, member);
+  artifacts.actions[identity4] = disclosureCycleAction(stateKey, member);
   artifacts.actions[pageKey] = { set: pageKey, int: true };
   const open2 = disclosureTerm({ variable: stateKey, key: stateKey, member });
   const add3 = `readableOn (color "success") (bgOf) ${TEXT_MIN_CONTRAST}`;
@@ -70598,22 +70613,39 @@ function catalogueFor(config) {
   }
   return catalogue;
 }
+var parses = (row, value) => row.parse(value) !== null;
+var sessionClock = (track2) => ({
+  seconds: () => reelSeconds(track2),
+  start: track2.start,
+  strip: (row, domains) => {
+    const options = controlOptions(row.domain, domains);
+    return options.length && parses(row, track2.to) ? settingReel(track2, options) : null;
+  },
+  place: (reel, session) => Timeline.run(session, reel),
+  now: (at) => at
+});
+var wallClock = (track2) => ({
+  seconds: () => dealReelSeconds(track2),
+  start: track2.received,
+  strip: (row) => [track2.to, ...track2.options].every((v) => parses(row, v)) ? dealReel(track2, track2.options) : null,
+  place: (reel) => reel,
+  now: (_at, tick) => tick
+});
+var clockOf = (track2) => track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
 function reelFor(config, track2) {
   const catalogue = catalogueFor(config);
   const known = catalogue.reels.get(track2);
   if (known !== void 0) return known;
   const row = settingTable(config).rows.get(track2.key);
-  const options = track2.clock === "wall" ? track2.options : row && controlOptions(row.domain, catalogue.domains);
-  const strip2 = row && options?.length && row.parse(track2.to) !== null && (track2.clock !== "wall" || options.every((option) => row.parse(option) !== null)) ? track2.clock === "wall" ? dealReel(track2, options) : settingReel(track2, options) : null;
-  const reel = strip2 && Timeline.run(Timeline.play(startOf(track2)), strip2);
+  const clock = clockOf(track2);
+  const strip2 = row === void 0 ? null : clock.strip(row, catalogue.domains);
+  const reel = strip2 && Timeline.run(Timeline.play(clock.start), strip2);
   catalogue.reels.set(track2, reel);
   return reel;
 }
-var secondsOf = (track2) => track2.clock === "wall" ? dealReelSeconds(track2) : reelSeconds(track2);
-var startOf = (track2) => track2.clock === "wall" ? track2.received : track2.start;
 function reelAt(config, track2, session) {
   const reel = reelFor(config, track2);
-  return reel && track2.clock !== "wall" ? Timeline.run(session, reel) : reel;
+  return reel && clockOf(track2).place(reel, session);
 }
 var recordEnds = /* @__PURE__ */ new WeakMap();
 function stillSpinning(record3, time) {
@@ -70621,8 +70653,8 @@ function stillSpinning(record3, time) {
   if (!end) {
     end = { at: -Infinity, roundedDown: false };
     for (const track2 of record3.tracks) {
-      const duration2 = secondsOf(track2);
-      const start = startOf(track2);
+      const { seconds, start } = clockOf(track2);
+      const duration2 = seconds();
       const at = start + duration2;
       const roundedDown = at - start < duration2;
       if (at > end.at || at === end.at && roundedDown)
@@ -70649,62 +70681,44 @@ function shownGlobals(settled, shown, resolve2) {
 }
 function settingsFrame(config, records, clock, { at, tick }, values2) {
   const { session, deal } = records;
-  const active2 = [
-    ...session && stillSpinning(session, Timeline.at(clock, at)) ? [session] : [],
-    ...deal && stillSpinning(deal, tick) ? [deal] : []
-  ];
-  if (!active2.length) return null;
+  const spinning = (record3, now3) => record3 !== null && stillSpinning(record3, now3) ? record3.tracks : [];
+  const sessionTracks = spinning(session, Timeline.at(clock, at));
+  const dealTracks = spinning(deal, tick);
+  if (!sessionTracks.length && !dealTracks.length) return null;
   const visible = values2();
-  const shown = /* @__PURE__ */ new Map();
-  let usesSessionClock = false;
-  let validUntil = Infinity;
-  let nextDealTick = Infinity;
-  let nextDeal;
-  for (const record3 of active2)
-    for (const track2 of record3.tracks) {
-      if (visible.get(track2.key) !== track2.to) continue;
-      const reel = reelAt(config, track2, clock);
-      if (!reel) continue;
-      const now3 = track2.clock === "wall" ? tick : at;
-      const next3 = reel.validUntil(now3);
-      if (!Number.isFinite(next3)) continue;
-      shown.set(track2.key, reel.at(now3));
-      if (track2.clock !== "wall") {
-        usesSessionClock = true;
-        validUntil = Math.min(validUntil, next3);
-      } else if (next3 < nextDealTick) {
-        nextDealTick = next3;
-        nextDeal = reel;
-      }
-    }
-  if (nextDeal) {
-    const tickClock = {
-      playing: true,
-      origin: at,
-      time: tick,
-      rate: 1
-    };
-    validUntil = Math.min(
-      validUntil,
-      Timeline.run(tickClock, nextDeal).validUntil(at)
-    );
-  }
+  const tickClock = { playing: true, origin: at, time: tick, rate: 1 };
+  const sample = (tracks, now3) => tracks.flatMap((track2) => {
+    const reel = visible.get(track2.key) === track2.to && reelAt(config, track2, clock);
+    const next3 = reel ? reel.validUntil(now3) : Infinity;
+    return reel && Number.isFinite(next3) ? [{ key: track2.key, value: reel.at(now3), next: next3, reel }] : [];
+  });
+  const sessions = sample(sessionTracks, at);
+  const deals = sample(dealTracks, tick);
+  const shown = new Map([...sessions, ...deals].map((s) => [s.key, s.value]));
+  const earliest = deals.reduce(
+    (best, d) => best !== null && best.next <= d.next ? best : d,
+    null
+  );
+  const validUntil = Math.min(
+    ...sessions.map((s) => s.next),
+    earliest ? Timeline.run(tickClock, earliest.reel).validUntil(at) : Infinity
+  );
   return shown.size ? {
     shown,
-    usesSessionClock,
-    usesDealClock: !!nextDeal,
+    usesSessionClock: sessions.length > 0,
+    usesDealClock: deals.length > 0,
     validFrom: at,
     validUntil
   } : null;
 }
-function observeTransition(store, frames, session, origin, configFor, received, readings, hostClock, animate, ruleSeeds) {
+function observeTransition(store, frames, session, origin, configFor, received, readings, hostClock, animate, log, ruleSeeds) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
   if (!animate && raw === null && rawDeal === null) return void 0;
   const id3 = originKey(origin);
   const scope = dealOrigin(id3, hostClock);
-  const oldDeal = readDealTransition(rawDeal);
-  const prior = readTransition(raw);
+  const oldDeal = heldRecord(readDealTransition(rawDeal), log);
+  const prior = heldRecord(readTransition(raw), log);
   const previous2 = prior?.origin === id3 ? prior : null;
   const wall = readings.at - (readings.tick - received);
   const held = frames.effects(session, previous2?.clock);
@@ -70720,15 +70734,15 @@ function observeTransition(store, frames, session, origin, configFor, received, 
   const alive = [
     ...previous2?.tracks ?? [],
     ...oldDeal?.origin === scope ? oldDeal.tracks : []
-  ].filter(
-    (track2) => (track2.clock === "wall" ? received : start) - startOf(track2) < secondsOf(track2)
-  );
+  ].filter((track2) => {
+    const own2 = clockOf(track2);
+    return own2.now(start, received) - own2.start < own2.seconds();
+  });
   const config = configFor();
   const sessionHold = clock.playing ? clock.rate / frames.drawingFps(session) : 0;
   return (change, values2, reselected, dealt) => {
-    const tracks = new Map(alive.map((track2) => [track2.key, track2]));
     const transitions = values2.get("transitions") === "true";
-    if (!transitions) tracks.clear();
+    const tracks = new Map(transitions ? alive.map((t2) => [t2.key, t2]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
       const value = values2.get(key) ?? null;
@@ -70739,18 +70753,15 @@ function observeTransition(store, frames, session, origin, configFor, received, 
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
-      const reel = outgoing && outgoing.to === before && reelAt(config, outgoing, clock);
-      const from = (reel ? reel.at(outgoing?.clock === "wall" ? received : wall) : before) ?? ruleSeeds?.get(key);
+      const spun = outgoing?.to === before ? reelAt(config, outgoing, clock)?.at(
+        clockOf(outgoing).now(wall, received)
+      ) : void 0;
+      const from = spun ?? before ?? ruleSeeds?.get(key);
       const endpoints = { key, to: after, received };
       let track2;
-      if (dealt.has(key)) {
-        if (scope === null) continue;
-        const signed = dealt.get(key);
-        if (signed && !signed.includes(after)) continue;
-        const row = settingTable(config).rows.get(key);
-        const offered = signed ?? (row && dealOptions(row, catalogueFor(config).domains));
-        if (!offered?.length) continue;
-        const options = offered.includes(after) ? offered : [after, ...offered];
+      const options = dealt.get(key);
+      if (options !== void 0) {
+        if (scope === null || !options.includes(after)) continue;
         track2 = { ...endpoints, from, clock: "wall", start: wall, options };
       } else {
         if (from === void 0 || from === after || !clock.playing) continue;
@@ -71042,7 +71053,7 @@ function mintPlacementId(segment, taken2, suffix) {
 
 // src/facts/source-identity.ts
 init_globals();
-var runOf = (identity3) => ({ digest: digestOf(identity3), identity: identity3 });
+var runOf = (identity4) => ({ digest: digestOf(identity4), identity: identity4 });
 function keyHashOf(value) {
   return sha256Text(value);
 }
@@ -71444,9 +71455,9 @@ function retiredBecause(key, value) {
     return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === void 0)
     return "no menu is keyed that way in this build";
-  if (key === SETTINGS_TRANSITION_KEY && !readTransition(value))
+  if (key === SETTINGS_TRANSITION_KEY && readTransition(value).kind !== "read")
     return "unreadable settings transition";
-  if (key === DEAL_TRANSITION_KEY && !readDealTransition(value))
+  if (key === DEAL_TRANSITION_KEY && readDealTransition(value).kind !== "read")
     return "unreadable deal transition";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
     return "not a record of a failed click this build reads";
@@ -78105,7 +78116,7 @@ function toolbar(o, top, width) {
         "change auto-scroll speed"
       )
     );
-    controls.push(...o.extraControls?.(compact3) ?? []);
+    controls.push(...o.extraControls(compact3));
     return controls;
   }
   const full = make(false).reduce(
@@ -78162,12 +78173,11 @@ function textPanel(content, o) {
   const inner = width - inset - gutterWidth;
   const lines2 = content.flatMap((line) => line.copy().expandTabs().split("\n"));
   if (!lines2.length) lines2.push(o.background.blankCopy());
-  const prefix2 = o.leading?.copy().truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
-  const leadWidth = prefix2?.cellLength ?? 0;
+  const prefix2 = o.leading.copy().truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
   const toolAt = (top2) => {
     const rest3 = lines2[top2.line]?.plain.slice(top2.offset) ?? "";
     const glyphWidth = rest3 && !cellFit(rest3, asCellCol(1)).length ? 2 : 1;
-    const reserve = height === 1 ? leadWidth + glyphWidth : height === 2 && inner - leadWidth < 2 ? Math.min(inner, 2) : 0;
+    const reserve = height === 1 ? prefix2.cellLength + glyphWidth : height === 2 && inner - prefix2.cellLength < 2 ? Math.min(inner, 2) : 0;
     return toolbar(o, top2, Math.max(0, inner - reserve));
   };
   const firstTools = toolAt(TEXT_START);
@@ -78177,13 +78187,13 @@ function textPanel(content, o) {
     let nextLine = start;
     for (let i = 0; i < height; ++i) {
       const from = next3;
-      const lead = i === 0 ? leadWidth : 0;
+      const lead = i === 0 ? prefix2.cellLength : 0;
       const line = lines2[from.line];
       const footerRoom = inner - lead - footer.cellLength;
       const rest3 = line?.plain.slice(from.offset) ?? "";
       const last2 = i + 1 === height || !line || from.line + 1 === lines2.length && footerRoom >= 0 && cellFit(rest3, asCellCol(footerRoom)).length === rest3.length;
       const room = last2 ? Math.max(0, footerRoom) : inner - lead;
-      const nextRoom = last2 && ordered2(from, start) > 0 ? inner - leadWidth : i === 0 && height > 2 ? inner : room;
+      const nextRoom = last2 && ordered2(from, start) > 0 ? inner - prefix2.cellLength : i === 0 && height > 2 ? inner : room;
       const read3 = line && takeRow(line, from, room, nextRoom);
       if (read3) next3 = read3.next;
       const clipped2 = !!line && room === 1 && (inner === 1 || height === 1) && ordered2(from, next3) === 0;
@@ -78191,7 +78201,7 @@ function textPanel(content, o) {
       if (ordered2(nextLine, start) === 0) nextLine = next3;
       if (paint) {
         let row = o.background.blankCopy(" ".repeat(inset));
-        if (i === 0 && prefix2) row = row.append(prefix2);
+        if (i === 0) row = row.append(prefix2);
         if (clipped2) row = row.append("\u2026");
         else if (read3) row = row.append(line.slice(from.offset, read3.end));
         row = row.padRight(Math.max(0, inset + lead + room - row.cellLength));
@@ -78808,16 +78818,16 @@ var SessionEffects = class {
         effect: fromGround(begun.effect, ground)
       };
     };
-    const over2 = ({ since, done }) => done(at - since);
+    const over3 = ({ since, done }) => done(at - since);
     const shown = (id3, drawing2, last3) => ({
       drawing: drawing2,
-      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id3, drawing2) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
+      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id3, drawing2) : last3.passage !== null && !over3(last3.passage) ? last3.passage : null
     });
     const gone = (id3, last3) => {
       if (last3 === void 0 || last3.drawing.opened || last3.drawing.own.length === 0)
         return void 0;
       if (last3.passage?.name === "dissolve")
-        return over2(last3.passage) ? void 0 : last3;
+        return over3(last3.passage) ? void 0 : last3;
       const held = { ...last3.drawing, own: last3.drawing.own.map(given.hold) };
       return { drawing: held, passage: begin("dissolve", id3, held) };
     };
@@ -83903,18 +83913,18 @@ function mergeWithDefault(raw, dflt) {
     helpers: { ...dflt.helpers, ...raw.helpers ?? {} }
   };
 }
-function segmentDeltas(base, over2) {
+function segmentDeltas(base, over3) {
   const byName = (name, field2, delta) => delta[field2] === void 0 ? delta : { ...delta, [field2]: { ...base[name]?.[field2], ...delta[field2] } };
   return Object.fromEntries(
-    Object.entries(over2).map(([name, delta]) => [
+    Object.entries(over3).map(([name, delta]) => [
       name,
       byName(name, "partials", byName(name, "settings", delta))
     ])
   );
 }
-function presetDeltas(base, over2) {
+function presetDeltas(base, over3) {
   return Object.fromEntries(
-    Object.entries(over2).map(([name, delta]) => [
+    Object.entries(over3).map(([name, delta]) => [
       name,
       {
         ...delta,
@@ -83931,11 +83941,11 @@ function presetDeltas(base, over2) {
     ])
   );
 }
-function overlayByName(base, over2) {
+function overlayByName(base, over3) {
   return {
     ...base,
     ...Object.fromEntries(
-      Object.entries(over2).map(([name, delta]) => [
+      Object.entries(over3).map(([name, delta]) => [
         name,
         { ...base[name], ...delta }
       ])
@@ -84675,18 +84685,18 @@ function synthesizePlacementMenus(config, issues) {
         const member = menuMember(apply5);
         const stateKey = menuStateKey(placement, apply5, options.key);
         const pageKey = menuPageKey(stateKey);
-        const identity3 = menuActionName(stateKey, member);
+        const identity4 = menuActionName(stateKey, member);
         const claimant = `${node.name}\0${index}`;
-        const prior = claimed.get(identity3);
+        const prior = claimed.get(identity4);
         if (prior !== void 0 && prior !== claimant) {
           issue2(
             node.name,
-            `two {{ menu }} disclosures resolve to the same identity ("${identity3}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
+            `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
           );
           continue;
         }
-        claimed.set(identity3, claimant);
-        actions[identity3] = disclosureCycleAction(stateKey, member);
+        claimed.set(identity4, claimant);
+        actions[identity4] = disclosureCycleAction(stateKey, member);
         variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
         variables[pageKey] = {
           kind: "state",
@@ -87035,9 +87045,9 @@ function dateInput(value, calendar) {
 }
 var DisplayDate = class extends Date {
   #describe;
-  constructor(instant, describe3) {
+  constructor(instant, describe2) {
     super(instant);
-    this.#describe = describe3;
+    this.#describe = describe2;
   }
   toString() {
     return Number.isNaN(this.getTime()) ? "Invalid Date" : this.#describe(this);
@@ -87174,7 +87184,7 @@ function dateFunctions(timeZone, clock) {
       validUntil: dateBoundary(until2)
     })
   );
-  const describe3 = (date) => {
+  const describe2 = (date) => {
     const zone = calendar.nameAt(date, "long");
     const local = apply4(
       sprig,
@@ -87188,7 +87198,7 @@ function dateFunctions(timeZone, clock) {
   const display = (value) => {
     if (!(value instanceof Date))
       throw new Error("Sprig date function did not return a Date");
-    return new DisplayDate(value.getTime(), describe3);
+    return new DisplayDate(value.getTime(), describe2);
   };
   const bind3 = (name, fn) => {
     const spec = sprig[name];
@@ -91397,10 +91407,10 @@ function baseOf(config, sessionPick) {
     return bases[depth === -1 ? SELECTORS.length : depth];
   };
 }
-function differing(rows, session, baseOf2, targetOf) {
+function differing(rows, session, baseOf2, targetOf2) {
   return rows.flatMap(([name, row]) => {
     const value = spelled(session, name);
-    return value === null || value === spelled(baseOf2(name), name) ? [] : [{ ...row, value, target: targetOf(row) }];
+    return value === null || value === spelled(baseOf2(name), name) ? [] : [{ ...row, value, target: targetOf2(row) }];
   });
 }
 function sessionSettingValue(config, sessionPick, name) {
@@ -97272,10 +97282,10 @@ function compileIdentityOf(config, region) {
   const input = compileInputOf(config, region);
   return { config, key: compileKey(input), input };
 }
-function registerCompiled(identity3, registry2, at, compile, scopes = EVERY_SCOPE) {
+function registerCompiled(identity4, registry2, at, compile, scopes = EVERY_SCOPE) {
   return {
-    compiled: compile(identity3.key, identity3.input),
-    loadWarnings: declareDslVariables(identity3.config, registry2, at, scopes)
+    compiled: compile(identity4.key, identity4.input),
+    loadWarnings: declareDslVariables(identity4.config, registry2, at, scopes)
   };
 }
 function compileInputOf(config, region) {
@@ -98966,7 +98976,7 @@ var RenderCache = class {
     this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
-    this.observers = opts.observers ?? {};
+    this.observers = opts.observers;
   }
   // A `config` turn: what discovery found at `origin` now. The offer is
   // recorded before its entry, when it has one, reconciles with it, so a load
@@ -99154,7 +99164,7 @@ var RenderCache = class {
         `render-cache entry projectDir=${projectDir} cwd=${cwd2} load=${entry.state.load.key.slice(0, 12)} compile=${entry.state.load.compile.key.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`
       ),
       // An entry just created was drawn by no session.
-      () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind)
+      () => this.observers.onReload(entry, [], { kind: "open" }, loaded.kind)
     ]);
     return entry;
   }
@@ -99251,7 +99261,7 @@ var RenderCache = class {
       );
     }
     this.dropOwned(sessionId2, /* @__PURE__ */ new Set([entry, entry.whole]));
-    this.observers.onViewChanged?.(sessionId2);
+    this.observers.onViewChanged(sessionId2);
   }
   // Whether `drawn` is a current load of what `session` is drawn from now,
   // read without touching an entry.
@@ -99377,7 +99387,7 @@ var RenderCache = class {
         facts,
         {
           source: this.deps.source,
-          changed: (sid) => this.observers.onViewChanged?.(sid),
+          changed: (sid) => this.observers.onViewChanged(sid),
           log: this.log,
           configAccess: () => this.accessTo(entry),
           whole: () => ({
@@ -99791,7 +99801,7 @@ var RenderCache = class {
       // and charges the views it reopened, once their predecessors are
       // retired.
       () => this.fit(entry),
-      () => this.observers.onReload?.(entry, sessions, cause, loaded.kind)
+      () => this.observers.onReload(entry, sessions, cause, loaded.kind)
     ]);
   }
   get size() {
@@ -99818,8 +99828,9 @@ var RenderCache = class {
     return runInAction(
       () => this.presentations.accept(id3, candidate, (drawn, clock) => {
         const store = this.deps.sessionState;
-        const current = readTransition(
-          store.get(session, SETTINGS_TRANSITION_KEY)
+        const current = heldRecord(
+          readTransition(store.get(session, SETTINGS_TRANSITION_KEY)),
+          this.log
         );
         if (!current || sameClock(current.clock, clock)) return clock;
         if (!sameTracks(current, drawn)) return current.clock;
@@ -101283,9 +101294,20 @@ function renderWidth(hints, sighting2) {
   );
 }
 function firstPending(...lanes) {
-  const lane = lanes.find((l) => l.kind === "pending");
-  return lane?.kind === "pending" ? PENDING : void 0;
+  return lanes.some((l) => l.kind === "pending") ? PENDING : void 0;
 }
+function over(reading, project) {
+  switch (reading.kind) {
+    case "pending":
+      return PENDING;
+    case "failed":
+    case "absent":
+      return void 0;
+    case "ok":
+      return project(reading.value);
+  }
+}
+var identity2 = (value) => value;
 var unstamped = (fact) => {
   switch (fact.kind) {
     case "pending":
@@ -101321,23 +101343,12 @@ function composePayload(facts, inputs, draw3) {
     hostName: unstamped(built.hostName),
     hostUser: unstamped(built.hostUser)
   };
-  const over2 = (reading, project) => {
-    switch (reading.kind) {
-      case "pending":
-        return PENDING;
-      case "failed":
-      case "absent":
-        return void 0;
-      case "ok":
-        return project(reading.value);
-    }
-  };
   const valueOf3 = (reading) => reading.kind === "ok" ? reading.value : void 0;
   const tmuxPane = paneHint(hints.tmux);
-  const git = lanes.git.kind === "pending" ? PENDING : lanes.git.kind === "ok" ? projectGitInfo(lanes.git.value, lanes.pr) : void 0;
-  const tmuxValue = lanes.tmux.kind === "pending" ? PENDING : valueOf3(lanes.tmux)?.session;
-  const hostName = lanes.hostName.kind === "pending" ? PENDING : valueOf3(lanes.hostName);
-  const hostUser = lanes.hostUser.kind === "pending" ? PENDING : valueOf3(lanes.hostUser);
+  const git = over(lanes.git, (info) => projectGitInfo(info, lanes.pr));
+  const tmuxValue = over(lanes.tmux, (tmux2) => tmux2.session);
+  const hostName = over(lanes.hostName, identity2);
+  const hostUser = over(lanes.hostUser, identity2);
   const autoCompactValue = lanes.autoCompact.kind === "absent" ? void 0 : firstPending(lanes.context) ?? projectAutoCompact(
     lanes.autoCompact,
     valueOf3(lanes.context)?.window?.maxTokens
@@ -101345,8 +101356,8 @@ function composePayload(facts, inputs, draw3) {
   const fiveHour = valueOf3(sections.fiveHour);
   const sevenDay = valueOf3(sections.sevenDay);
   const burn = firstPending(lanes.usage, lanes.metrics) ?? burnOf(valueOf3(lanes.usage)?.cost, valueOf3(lanes.metrics)?.sessionDuration);
-  const speedPayload = over2(lanes.speed, speedPayloadOf);
-  const sessionPayload = over2(
+  const speedPayload = over(lanes.speed, speedPayloadOf);
+  const sessionPayload = over(
     lanes.usage,
     (usage) => pickNonNull({
       cost: usage.cost,
@@ -101354,7 +101365,7 @@ function composePayload(facts, inputs, draw3) {
       tokens: usage.tokens
     })
   );
-  const metricsPayload = over2(
+  const metricsPayload = over(
     lanes.metrics,
     (metrics) => pickNonNull({
       lastResponseTime: metrics.lastResponseTime,
@@ -101366,15 +101377,15 @@ function composePayload(facts, inputs, draw3) {
       linesRemoved: metrics.linesRemoved
     })
   );
-  const activityPayload = over2(lanes.activity, projectActivity);
-  const contextPayload = over2(lanes.context, (context) => ({
+  const activityPayload = over(lanes.activity, projectActivity);
+  const contextPayload = over(lanes.context, (context) => ({
     totalTokens: context.totalTokens,
     ...context.window !== null && {
       contextLeft: context.window.contextLeftPercentage,
       maxTokens: context.window.maxTokens
     }
   }));
-  const cachePayload = over2(lanes.cache, (expiresAt) => ({
+  const cachePayload = over(lanes.cache, (expiresAt) => ({
     expiresAt
   }));
   const { home, location } = inputs;
@@ -101506,14 +101517,14 @@ function instantFacts(builtins, at, calendar) {
   return { today: todayOf(builtins.today, at, calendar) };
 }
 function todayOf(fact, at, calendar) {
-  if (fact.kind === "pending") return PENDING;
-  if (fact.kind !== "ok") return void 0;
-  const today = projectToday(fact.value, at, calendar);
-  return today.kind === "ok" ? {
-    cost: today.value.cost,
-    unpriced: today.value.unpriced,
-    tokens: today.value.tokens
-  } : void 0;
+  return over(fact, (facts) => {
+    const today = projectToday(facts, at, calendar);
+    return today.kind === "ok" ? {
+      cost: today.value.cost,
+      unpriced: today.value.unpriced,
+      tokens: today.value.tokens
+    } : void 0;
+  });
 }
 function projectAutoCompact(outcome, contextWindow) {
   switch (outcome.kind) {
@@ -101568,67 +101579,54 @@ function pickNonNull(src) {
   return any2 ? out : void 0;
 }
 function projectGitInfo(info, pullRequest) {
-  const field2 = (oc) => oc.kind === "ok" ? oc.value : void 0;
-  const aheadBehind = field2(info.aheadBehind);
-  const sha = field2(info.sha);
-  const operation = field2(info.operation);
-  const committedAt = field2(info.committedAt);
-  const stash = field2(info.stashCount);
-  const upstream = field2(info.upstream);
-  const tracking2 = field2(trackingOf(info.upstream, info.aheadBehind));
-  const repoName = field2(info.repoName);
-  const repoUrl = field2(info.repoUrl);
   const pr = pullRequest.kind === "pending" ? pullRequest : prOfHead(pullRequest, info.head);
-  let prFields = {};
-  switch (pr.kind) {
-    case "pending": {
-      const p2 = PENDING;
-      prFields = {
-        prNumber: p2,
-        prState: p2,
-        prUrl: p2,
-        prError: p2,
-        prEarlier: p2
-      };
-      break;
-    }
-    case "ok":
-      prFields = {
-        prNumber: pr.value.number,
-        prState: pr.value.state,
-        prUrl: pr.value.url
-      };
-      break;
-    case "failed":
-      prFields = { prError: pr.reason };
-      break;
-    case "earlier":
-      prFields = { prEarlier: pr.value.state };
-      break;
-    case "absent":
-      break;
-  }
   return {
     branch: info.branch,
     status: info.status,
-    ...aheadBehind !== void 0 && {
-      ahead: aheadBehind.ahead,
-      behind: aheadBehind.behind
-    },
+    ...okFields(info.aheadBehind, ({ ahead, behind: behind2 }) => ({ ahead, behind: behind2 })),
     staged: info.workingTree.staged,
     unstaged: info.workingTree.unstaged,
     untracked: info.workingTree.untracked,
     conflicts: info.workingTree.conflicts,
-    ...sha !== void 0 && { sha },
-    ...operation !== void 0 && { operation },
-    ...committedAt !== void 0 && { committedAt },
-    ...stash !== void 0 && { stash },
-    ...upstream !== void 0 && { upstream },
-    ...tracking2 !== void 0 && { tracking: tracking2 },
-    ...repoName !== void 0 && { repoName },
-    ...repoUrl !== void 0 && { repoUrl },
-    ...prFields
+    ...okFields(info.sha, (sha) => ({ sha })),
+    ...okFields(info.operation, (operation) => ({ operation })),
+    ...okFields(info.committedAt, (committedAt) => ({ committedAt })),
+    ...okFields(info.stashCount, (stash) => ({ stash })),
+    ...okFields(info.upstream, (upstream) => ({ upstream })),
+    ...okFields(trackingOf(info.upstream, info.aheadBehind), (tracking2) => ({
+      tracking: tracking2
+    })),
+    ...okFields(info.repoName, (repoName) => ({ repoName })),
+    ...okFields(info.repoUrl, (repoUrl) => ({ repoUrl })),
+    ...prFieldsOf(pr)
   };
+}
+function okFields(outcome, fields4) {
+  return outcome.kind === "ok" ? fields4(outcome.value) : {};
+}
+function prFieldsOf(pr) {
+  switch (pr.kind) {
+    case "pending":
+      return {
+        prNumber: PENDING,
+        prState: PENDING,
+        prUrl: PENDING,
+        prError: PENDING,
+        prEarlier: PENDING
+      };
+    case "ok":
+      return {
+        prNumber: pr.value.number,
+        prState: pr.value.state,
+        prUrl: pr.value.url
+      };
+    case "failed":
+      return { prError: pr.reason };
+    case "earlier":
+      return { prEarlier: pr.value.state };
+    case "absent":
+      return {};
+  }
 }
 
 // src/daemon/foundations/session-files.ts
@@ -104603,7 +104601,8 @@ var NavigationHistory = class {
 init_globals();
 var MAX_STEPS = 50;
 var EMPTY2 = { past: [], future: [] };
-var identity2 = (c) => c.kind === "session" ? `session:${c.key}` : `layer:${c.role}:${c.digest}`;
+var targetOf = (c) => c.kind === "session" ? { identity: `session:${c.key}`, what: `session setting "${c.key}"` } : { identity: `layer:${c.role}:${c.digest}`, what: `the ${c.role} layer` };
+var identity3 = (c) => targetOf(c).identity;
 var recorded = (noted2) => {
   if (noted2.kind === "session") return noted2;
   const { prepared, ...target } = noted2;
@@ -104684,9 +104683,9 @@ var SettingsHistory = class {
     const pending = /* @__PURE__ */ new Map();
     const note = (sessionId2, change) => {
       const changes = pending.get(sessionId2) ?? /* @__PURE__ */ new Map();
-      const earlier = changes.get(identity2(change));
+      const earlier = changes.get(identity3(change));
       changes.set(
-        identity2(change),
+        identity3(change),
         change.kind === "session" && earlier?.kind === "session" ? { ...change, before: earlier.before } : change
       );
       pending.set(sessionId2, changes);
@@ -104724,7 +104723,7 @@ var SettingsHistory = class {
           digest: digestOf(file)
         };
         const all2 = click2.files.land(file, before, after);
-        const earlier = pending.get(sessionId2)?.get(identity2({ ...target, prepared: all2 }));
+        const earlier = pending.get(sessionId2)?.get(identity3({ ...target, prepared: all2 }));
         const start = earlier?.kind === "layer" ? earlier.prepared.before : before;
         note(sessionId2, {
           ...target,
@@ -104745,7 +104744,7 @@ var SettingsHistory = class {
         working.clear();
         const landed = held.flush();
         for (const [sessionId2, history] of moved2) {
-          const materialize = (step5) => step5.map(current);
+          const materialize = (step5) => step5.map((c) => c.kind === "layer" ? current(c) : c);
           this.put(
             sessionId2,
             revised.size ? {
@@ -104797,9 +104796,7 @@ var SettingsHistory = class {
   // by anyone, so it passes the gate every click's write passes before it
   // lands.
   apply(click2, sessionId2, step4, to2, verb, then) {
-    const stepped2 = step4.map(
-      (c) => stepOf2(click2, sessionId2, click2.current(c), to2)
-    );
+    const stepped2 = step4.map((c) => stepOf2(click2, sessionId2, c, to2));
     const stale = stepped2.flatMap((s) => s.kind === "moved" ? [s] : []);
     if (stale.length > 0) {
       this.put(
@@ -104817,10 +104814,7 @@ var SettingsHistory = class {
       return text7 === void 0 ? click2.files.read(file) : contentOfText(text7);
     };
     for (const { file, text: text7 } of files) click2.files.prove(file, text7, read3);
-    for (const [i, s] of stepped2.entries()) {
-      if (s.kind !== "file") continue;
-      const change = step4[i];
-      if (change.kind !== "layer") throw new Error("a file step has no layer");
+    for (const { change, ...s } of files) {
       const before = requireLayerText(s.file, click2.files.read(s.file));
       const all2 = click2.files.land(s.file, before, s.text);
       const delta = before === all2.before ? all2 : preparedFile(before, s.text);
@@ -104867,13 +104861,10 @@ function afterUndo(history, step4) {
   };
 }
 function without3(steps2, gone) {
-  return steps2.map((step4) => step4.filter((c) => !gone.has(identity2(c)))).filter((step4) => step4.length > 0);
+  return steps2.map((step4) => step4.filter((c) => !gone.has(identity3(c)))).filter((step4) => step4.length > 0);
 }
 function describeStep(step4) {
-  return step4.map(describe).join(", ");
-}
-function describe(change) {
-  return change.kind === "session" ? `session setting "${change.key}"` : `the ${change.role} layer`;
+  return step4.map((c) => targetOf(c).what).join(", ");
 }
 var TOWARD = { before: invertChanges, after: (changes) => changes };
 function stepOf2(click2, sessionId2, change, to2) {
@@ -104881,26 +104872,27 @@ function stepOf2(click2, sessionId2, change, to2) {
   if (change.kind === "session")
     return click2.held.get(sessionId2, change.key) === change[from] ? { kind: "session", key: change.key, value: change[to2] } : {
       kind: "moved",
-      target: identity2(change),
-      what: `session setting "${change.key}"`
+      target: identity3(change),
+      what: targetOf(change).what
     };
-  const file = click2.files.pathOf(change.role);
-  if (file === null || digestOf(file) !== change.digest)
+  const live = click2.current(change);
+  const file = click2.files.pathOf(live.role);
+  if (file === null || digestOf(file) !== live.digest)
     return {
       kind: "moved",
-      target: identity2(change),
-      what: `the ${change.role} layer (${file === null ? "this session renders from none now" : "it is another file now"})`
+      target: identity3(live),
+      what: `${targetOf(live).what} (${file === null ? "this session renders from none now" : "it is another file now"})`
     };
   const applied3 = applyChanges(
     requireLayerText(file, click2.files.read(file)),
-    TOWARD[to2](change.changes),
+    TOWARD[to2](live.changes),
     void 0,
     true
   );
-  return applied3.kind === "applied" ? { kind: "file", file, text: applied3.text } : {
+  return applied3.kind === "applied" ? { kind: "file", change, file, text: applied3.text } : {
     kind: "moved",
-    target: identity2(change),
-    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${change.role} layer`
+    target: identity3(live),
+    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${live.role} layer`
   };
 }
 function forgotten({ past, future }, gone) {
@@ -106239,7 +106231,7 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const domains = configOptionDomains(config);
   const propose = (row, ruled = "", unavailable3 = "[]") => {
     const members = dealOptions(row, domains);
-    if (!members?.length)
+    if (!members.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable3, members);
     if (!blocked.ok)
@@ -107219,6 +107211,13 @@ var slash2 = (args, ctx) => {
     line: action2.slash
   });
 };
+function impliedStrip(config, key, after) {
+  const row = settingTable(config).rows.get(key);
+  if (row === void 0)
+    throw new Error(`deal: no setting "${key}" for an implied change to spin`);
+  const options = dealOptions(row, configOptionDomains(config));
+  return options.length === 0 || options.includes(after) ? options : [after, ...options];
+}
 function runOf3({ action: action2, capture: capture4 }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
@@ -107457,7 +107456,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   )) ? visibleSettings(scoped.configFor(origin, sid), pick2) : null;
   const dealPicks = new Map(
     [...chosen].flatMap(
-      ([key, choice2]) => choice2.options ? [[key, choice2]] : []
+      ([key, choice2]) => choice2.options ? [[key, { value: choice2.value, options: choice2.options }]] : []
     )
   );
   const dealValues = observe2 && animate && origin !== null && dealPicks.size ? visibleSettings(
@@ -107520,9 +107519,10 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
           const dealt = new Map(
             [...dealPicks].map(([key, choice2]) => [key, choice2.options])
           );
+          const config = ctx.configFor(origin, sid);
           for (const { key, after } of changes)
-            if (!chosen.has(key) && dealValues?.get(key) === after)
-              dealt.set(key, void 0);
+            if (after !== null && !chosen.has(key) && dealValues?.get(key) === after)
+              dealt.set(key, impliedStrip(config, key, after));
           observe2(change, current, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);
@@ -107948,7 +107948,11 @@ function sessionSource(deps) {
     );
     const record3 = (key, parse3) => {
       const raw = store.derive(key, "computed", () => pick2(key));
-      return store.derive(key + ".parsed", "computed", () => parse3(raw.read()));
+      return store.derive(
+        key + ".parsed",
+        "computed",
+        () => heldRecord(parse3(raw.read()), deps.log)
+      );
     };
     const sessionReels = record3(SETTINGS_TRANSITION_KEY, readTransition);
     const dealReels = record3(DEAL_TRANSITION_KEY, readDealTransition);
@@ -108728,6 +108732,7 @@ function build(booted, attached, settingsChanged) {
         sessionState: edits.view,
         worldStates,
         home: booted.locations.home,
+        log,
         history: (sessionId2) => edits.depth(sessionId2, settingsHistory),
         // Measured against the gate of the config the view draws with.
         navigation: (sessionId2, config) => (edits.draft(sessionId2)?.navigation ?? navigationHistory).depth(
@@ -108821,6 +108826,7 @@ function build(booted, attached, settingsChanged) {
       { at: time.at, tick: time.tick },
       booted.hostClock,
       animate,
+      log,
       ruleSeeds
     ),
     settingsTransactions: booted.settingsTransactions,
@@ -112373,7 +112379,7 @@ var statIdentity = (folder) => {
   }
 };
 var sameIdentity = (a, b) => a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs;
-var identityKey = (identity3) => identity3 === "gone" ? "gone" : `${identity3.dev}:${identity3.ino}:${identity3.birthtimeNs}`;
+var identityKey = (identity4) => identity4 === "gone" ? "gone" : `${identity4.dev}:${identity4.ino}:${identity4.birthtimeNs}`;
 var boundOf = (folder) => {
   try {
     return statIdentity(folder);
@@ -112530,10 +112536,10 @@ var FileEventDelivery = class {
       () => this.tick(),
       { unref: true }
     );
-    let identity3;
+    let identity4;
     try {
       fs_default.mkdirSync(folder, { recursive: true });
-      identity3 = this.identityOf(folder);
+      identity4 = this.identityOf(folder);
     } catch (e) {
       this.end(
         stopPeriod,
@@ -112541,14 +112547,14 @@ var FileEventDelivery = class {
       );
       return;
     }
-    if (identity3 === "gone") {
+    if (identity4 === "gone") {
       this.end(stopPeriod, "the probe folder was removed as it was made");
       return;
     }
     const probing = {
       kind: "probing",
       folder,
-      identity: identity3,
+      identity: identity4,
       stopPeriod,
       // [LAW:single-enforcer] The only acquirer of this registry key.
       handle: this.watchers.acquire(
@@ -113200,8 +113206,8 @@ function fileReader(files, filePath2, readMode, signal) {
     }
   };
 }
-function readerOf(files, launcher, { run: { identity: identity3 }, env: env2 }, signal) {
-  const { read: read3 } = identity3;
+function readerOf(files, launcher, { run: { identity: identity4 }, env: env2 }, signal) {
+  const { read: read3 } = identity4;
   switch (read3.kind) {
     case "shell":
       return shellReader(launcher, read3, env2, signal);
@@ -113355,10 +113361,10 @@ var SourceRuns = class {
           identity: { refresh: refresh2 }
         }
       }) => refresh2.kind === "ttl" ? { okMs: refresh2.durationMs, failedMs: refresh2.durationMs } : null,
-      watch: ({ digest: digest2, run: { identity: identity3 } }, changed) => {
-        if (identity3.refresh.kind !== "watch_file") return NO_WATCH();
+      watch: ({ digest: digest2, run: { identity: identity4 } }, changed) => {
+        if (identity4.refresh.kind !== "watch_file") return NO_WATCH();
         const unsubscribe = this.watchMgr.subscribe(
-          identity3.refresh.path,
+          identity4.refresh.path,
           changed,
           (fault) => runInAction(() => {
             if (fault === null) this.faults.delete(digest2);
@@ -114121,15 +114127,15 @@ function checkRenderRequest(req, stats, log, lookup) {
   }
   const observed2 = parseObservedHints(req);
   const parsed2 = agent.hook.parse(raw, observed2.parentPid);
-  const { identity: identity3 } = parsed2;
-  const sessionId2 = identity3.kind !== "ok" ? {
+  const { identity: identity4 } = parsed2;
+  const sessionId2 = identity4.kind !== "ok" ? {
     ok: false,
-    problem: identity3.kind === "failed" ? identity3.reason : "is absent"
-  } : parseSessionId(identity3.value.rawId);
+    problem: identity4.kind === "failed" ? identity4.reason : "is absent"
+  } : parseSessionId(identity4.value.rawId);
   if (!sessionId2.ok) {
     wireProblems.push(`field 'session_id' ${sessionId2.problem}`);
   }
-  const conversation = identity3.kind === "ok" ? identity3.value.conversation : "started";
+  const conversation = identity4.kind === "ok" ? identity4.value.conversation : "started";
   if (typeof req.cwd !== "string" || !(0, import_node_path11.isAbsolute)(req.cwd)) {
     wireProblems.push(
       `request 'cwd' is not an absolute path: ${JSON.stringify(req.cwd)}`
@@ -114772,8 +114778,8 @@ init_globals();
 var MAX_PROCESSES = 256;
 var continuityFacts = (continuity) => continuity.kind === "continues" ? { continuity: "continues", continues: continuity.session } : { continuity: continuity.why };
 var SessionContinuity = class {
-  constructor(startOf2) {
-    this.startOf = startOf2;
+  constructor(startOf) {
+    this.startOf = startOf;
   }
   startOf;
   shown = /* @__PURE__ */ new Map();
@@ -117998,9 +118004,9 @@ var GitService = class {
       this.resolveCommonGitDir(this.resolveGitDir(workingDir)),
       "config"
     );
-    const identity3 = configIdentity(configPath);
-    if (identity3 === null) return this.readRemotes(workingDir);
-    const { key, stamp } = identity3;
+    const identity4 = configIdentity(configPath);
+    if (identity4 === null) return this.readRemotes(workingDir);
+    const { key, stamp } = identity4;
     const memo = this.remotesByConfig.get(key);
     if (memo !== void 0 && memo.stamp === stamp) {
       this.remotesByConfig.delete(key);
@@ -119072,8 +119078,8 @@ var ManagedStorage = class {
   }
   readAt(folder) {
     try {
-      const identity3 = this.identityOf(folder);
-      return identity3 === "gone" ? { kind: "gone" } : { kind: "found", identity: identity3 };
+      const identity4 = this.identityOf(folder);
+      return identity4 === "gone" ? { kind: "gone" } : { kind: "found", identity: identity4 };
     } catch (e) {
       return {
         kind: "unreadable",
@@ -119089,12 +119095,12 @@ var ManagedStorage = class {
     if (changed.size > 0) this.sessions.changed((f) => changed.has(f.folder));
   }
   // Opens a folder's next generation on the folder a read found.
-  opened(folder, identity3) {
+  opened(folder, identity4) {
     const key = { folder, generation: this.generations++ };
     const watching = {
       kind: "watching",
       key,
-      identity: identity3,
+      identity: identity4,
       // [LAW:single-enforcer] The only reader of this registry key past an
       // acquire, so the slot's one lasting callback is this generation's own.
       handle: this.watchers.acquire(
@@ -119971,9 +119977,9 @@ function gapOf(reading, before) {
   const { charge, usage } = reading;
   return charge.kind === "charged" && usage.kind === "read" ? usage.sizes.rss - charge.bytes : before;
 }
-function artifactFile(dir, kind, identity3) {
+function artifactFile(dir, kind, identity4) {
   const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-  return import_node_path21.default.join(dir, `${prefix2}${identity3}${suffix}`);
+  return import_node_path21.default.join(dir, `${prefix2}${identity4}${suffix}`);
 }
 function breachArtifactOf(base) {
   for (const kind of Object.keys(BREACH_ARTIFACTS)) {
@@ -120076,9 +120082,9 @@ function makeLimits(deps) {
       "warn",
       `${who} ${why} (${usageWords(usage)}); recording its memory, then ending it`
     );
-    const identity3 = identityOf2(judged.process, deps.clock.now(), judged.pid);
+    const identity4 = identityOf2(judged.process, deps.clock.now(), judged.pid);
     await attempt3(deps.log, `${who} memory report`, async () => {
-      const file = artifactFile(deps.snapshotDir, "memoryReport", identity3);
+      const file = artifactFile(deps.snapshotDir, "memoryReport", identity4);
       const report2 = await deps.captureMemoryReport(judged.pid);
       if (disarmed) return;
       deps.writeMemoryReport(file, report2);
@@ -120097,7 +120103,7 @@ function makeLimits(deps) {
       deps.log,
       `${who} heap snapshot`,
       () => judged.writeHeap(
-        artifactFile(deps.snapshotDir, "heapSnapshot", identity3)
+        artifactFile(deps.snapshotDir, "heapSnapshot", identity4)
       )
     );
     if (closedDuring()) return null;
@@ -120194,10 +120200,10 @@ function identityOf2(process, at, pid2) {
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
 var UNNAMED = { kind: "unnamed" };
-function breachedOf(identity3) {
-  const stamp = STAMP.exec(identity3);
+function breachedOf(identity4) {
+  const stamp = STAMP.exec(identity4);
   if (stamp === null) return UNNAMED;
-  const named3 = /^(?:(.*)-)?\d+$/.exec(identity3.slice(stamp[0].length));
+  const named3 = /^(?:(.*)-)?\d+$/.exec(identity4.slice(stamp[0].length));
   if (named3 === null) return UNNAMED;
   const [, words3 = "host"] = named3;
   if (words3 === "host") return { kind: "host" };
@@ -120237,15 +120243,15 @@ function postMortemsOf(files) {
     const kind = breachArtifactOf(base);
     if (kind === null) continue;
     const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-    const identity3 = base.slice(prefix2.length, base.length - suffix.length);
-    byIdentity.set(identity3, { ...byIdentity.get(identity3), [kind]: file });
+    const identity4 = base.slice(prefix2.length, base.length - suffix.length);
+    byIdentity.set(identity4, { ...byIdentity.get(identity4), [kind]: file });
   }
   const kinds = Object.keys(BREACH_ARTIFACTS);
   return [...byIdentity].sort(
     ([a], [b]) => Number(STAMP.test(b)) - Number(STAMP.test(a)) || (laterIdentity(a, b) ? -1 : 1)
-  ).map(([identity3, found3]) => ({
-    identity: identity3,
-    process: breachedOf(identity3),
+  ).map(([identity4, found3]) => ({
+    identity: identity4,
+    process: breachedOf(identity4),
     artifacts: Object.fromEntries(
       kinds.flatMap((k) => found3[k] === void 0 ? [] : [[k, found3[k]]])
     )
@@ -120447,7 +120453,7 @@ function restamp(prior, next3, at) {
 }
 
 // src/daemon/facts-assembly.ts
-var over = (reading, project) => reading.kind === "ok" ? ok(project(reading.value)) : reading;
+var over2 = (reading, project) => reading.kind === "ok" ? ok(project(reading.value)) : reading;
 function prOf(git) {
   switch (git.kind) {
     case "pending":
@@ -120480,11 +120486,11 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
     activity: stamp(held.activity, lanes.activity),
     cache: stamp(held.cache, lanes.cache),
     autocompact: stamp(held.autocompact, lanes.autoCompact),
-    git: stamp(held.git, over(lanes.git, gitFactsOf)),
+    git: stamp(held.git, over2(lanes.git, gitFactsOf)),
     pr: stamp(held.pr, prOf(lanes.git)),
     tmux: stamp(
       held.tmux,
-      over(lanes.tmuxSession, (name) => ({ session: name }))
+      over2(lanes.tmuxSession, (name) => ({ session: name }))
     ),
     hostName: stamp(held.hostName, lanes.hostName),
     hostUser: stamp(held.hostUser, lanes.hostUser)
@@ -121948,7 +121954,7 @@ var PaneVisibility = class {
 // src/daemon/tmux-source-authority.ts
 init_globals();
 var claimKey = (claim) => JSON.stringify([claim.pid]);
-var describe2 = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
+var describe = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
 var MAX_PENDING_CLAIMS = 256;
 var TmuxSourceAuthority = class {
   constructor(deps) {
@@ -122040,7 +122046,7 @@ var TmuxSourceAuthority = class {
     this.changed(held).catch((error) => {
       this.deps.log(
         "error",
-        `source ${describe2(held.source)}: ${failureOf(error).message}`
+        `source ${describe(held.source)}: ${failureOf(error).message}`
       );
     });
   }
@@ -122070,7 +122076,7 @@ var TmuxSourceAuthority = class {
           if (held.reason !== proof.reason)
             this.deps.log(
               "warn",
-              `source ${describe2(held.source)}: ${proof.reason}`
+              `source ${describe(held.source)}: ${proof.reason}`
             );
           held.reason = proof.reason;
         } else {
@@ -125218,9 +125224,9 @@ var SessionDirs = class {
   // [LAW:no-ambient-temporal-coupling] Synchronous, so no write of another
   // store begins between the choice and the removal.
   enforce() {
-    const over2 = this.made.size - this.bound;
-    if (over2 <= 0) return;
-    const past = [...this.made].sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1)).slice(0, over2);
+    const over3 = this.made.size - this.bound;
+    if (over3 <= 0) return;
+    const past = [...this.made].sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1)).slice(0, over3);
     for (const [session] of past) this.remove(session);
   }
   remove(session) {
@@ -127020,8 +127026,8 @@ init_globals();
 var failedEntry = (code) => `error:${code}`;
 var absentPolledEntry = failedEntry("ENOENT");
 function polledEntryOf(stat3) {
-  const identity3 = `${stat3.mode}:${identityKey(stat3)}`;
-  return stat3.isDirectory() ? identity3 : `${identity3}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
+  const identity4 = `${stat3.mode}:${identityKey(stat3)}`;
+  return stat3.isDirectory() ? identity4 : `${identity4}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
 }
 function readPolledEntry(at) {
   try {
@@ -130095,15 +130101,15 @@ var ObserverServer = class {
       throw new Error("unexpected bytes on tmux observer wake channel");
   }
   async retire() {
-    const identity3 = await runTmuxAtSocket(
+    const identity4 = await runTmuxAtSocket(
       this.launcher,
       this.socket,
       "frames.visibility",
       ["-N", "display-message", "-p", "#{pid} #{" + this.live + "}"]
     );
-    if (identity3.kind === "gone") return;
-    if (identity3.kind !== "ok") throw new Error(identity3.reason);
-    if (![this.pid + " 1", this.pid + " 0"].includes(identity3.stdout.trim()))
+    if (identity4.kind === "gone") return;
+    if (identity4.kind !== "ok") throw new Error(identity4.reason);
+    if (![this.pid + " 1", this.pid + " 0"].includes(identity4.stdout.trim()))
       return;
     await this.program([command("set-option", "-s", this.live, "0")]);
     const slots = await this.tables();
