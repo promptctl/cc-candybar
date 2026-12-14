@@ -1,8 +1,10 @@
 // A session viewing its bar at one saved level clicks the bar it sees: every
-// click is gated, nested and saved against the config drawn at that level,
-// through the renderer the daemon runs (src/renderer/main.ts).
+// click is gated and nested against the config drawn at that level, and a
+// save is judged against the level it writes, through the renderer the daemon
+// runs (src/renderer/main.ts).
 
 import { linksOf } from "../../scripts/lib/drive-bar";
+import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
@@ -170,66 +172,83 @@ test("a level group renamed while its view is open lets the view go", async () =
   expect(textOf(await barOf(r, context, 3))).toContain("PROJECT-SAYS");
 });
 
-// The user's file sets padding 1 and the project's 2; the session picks 1, so
-// the whole bar draws 1. Viewed at the user level the pick matches the file,
-// but a save writes files the view leaves out, so it compares against the
-// whole bar, where the pick is still unsaved, and the save cell counts it.
-test("a save while a level is viewed compares the picks against the whole bar, never the view", async () => {
-  const user = JSON.stringify({
-    globals: { padding: 1 },
-    variables: {
-      unsaved: { kind: "input", path: "unsaved", type: "number", default: 0 },
-    },
-    actions: {
-      pickOne: { set: "padding", to: "1" },
-      saveUser: { save: true, layer: "user" },
-    },
-    segments: {
-      said: { template: "USER-SAYS" },
-      note: { template: "VIEWING" },
-      controls: {
-        template:
-          '{{ action "pickOne" "PICK" }} {{ action "saveUser" "SAVE" }} UNSAVED={{ .unsaved }}',
+// The user's file sets padding 1 and the project's 2. A save writes one
+// level, and compares the picks against the bar at that level, which is what
+// that level's view draws: whatever a more specific level sets over it.
+describe("a save compares the picks against the level it writes", () => {
+  const userWith = (pick: string) =>
+    JSON.stringify({
+      globals: { padding: 1 },
+      variables: {
+        unsaved: { kind: "input", path: "unsaved", type: "number", default: 0 },
       },
-    },
-    root: {
-      h: [
-        "said",
-        "controls",
-        { kind: "group", name: "asUser", label: "AT-USER", level: "user", children: ["note"] },
-      ],
-    },
+      actions: {
+        pick: { set: "padding", to: pick },
+        saveUser: { save: true, layer: "user" },
+      },
+      segments: {
+        controls: {
+          template:
+            '{{ action "pick" "PICK" }} {{ action "saveUser" "SAVE" }} UNSAVED={{ .unsaved }}',
+        },
+      },
+      root: { h: ["controls"] },
+    });
+
+  async function picked(pick: string) {
+    const user = userWith(pick);
+    const r = rendererOf();
+    const { context } = await openedSession(r, user);
+    const snapshot = snapshotOf(user);
+    answered(
+      await handIn(r, {
+        kind: "config",
+        origin: context.requested,
+        config: {
+          ...snapshot,
+          chain: [
+            ...snapshot.chain,
+            {
+              role: "project",
+              path: "/nowhere/project/.cc-candybar.json5",
+              content: {
+                kind: "text",
+                text: JSON.stringify({ globals: { padding: 2 } }),
+              },
+              listed: {},
+            },
+          ],
+        },
+      }),
+    );
+    answered(await clickOn(r, context, linkTo(await barOf(r, context, 1), "PICK")));
+    const bar = await barOf(r, context, 2);
+    expect(textOf(bar)).toContain("UNSAVED=1");
+    const saved = answered(await clickOn(r, context, linkTo(bar, "SAVE")));
+    return {
+      log: (saved.diagnostics ?? []).map(({ line }) => line),
+      // The roles of the files the save changes.
+      written: saved.effects.flatMap((e) =>
+        e.kind === "change" ? [e.target.role] : [],
+      ),
+      after: async () => textOf(await barOf(r, context, 3)),
+    };
+  }
+
+  test("a pick the level already holds is released unwritten, though a level above sets another", async () => {
+    const { log, written, after } = await picked("1");
+    expect(log).toContainEqual(expect.stringMatching(/^save: nothing unsaved/));
+    expect(written).toEqual([]);
+    expect(await after()).toContain("UNSAVED=0");
   });
-  const r = rendererOf();
-  const { context } = await openedSession(r, user);
-  const snapshot = snapshotOf(user);
-  answered(
-    await handIn(r, {
-      kind: "config",
-      origin: context.requested,
-      config: {
-        ...snapshot,
-        chain: [
-          ...snapshot.chain,
-          {
-            role: "project",
-            path: "/nowhere/project/.cc-candybar.json5",
-            content: { kind: "text", text: JSON.stringify({ globals: { padding: 2 } }) },
-            listed: {},
-          },
-        ],
-      },
-    }),
-  );
-  const whole = await barOf(r, context, 1);
-  answered(await clickOn(r, context, linkTo(whole, "PICK")));
-  answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
-  const atUser = await barOf(r, context, 2);
-  expect(textOf(atUser)).toContain("UNSAVED=1");
-  const saved = answered(await clickOn(r, context, linkTo(atUser, "SAVE")));
-  expect((saved.diagnostics ?? []).map(({ line }) => line)).toContainEqual(
-    expect.stringMatching(/^save: padding=1 → /),
-  );
+
+  test("a pick a level above overrides is written to the level, never refused", async () => {
+    const { log, written } = await picked("3");
+    expect(log).toContainEqual(
+      expect.stringMatching(/^save: padding=3 → \/nowhere\/config\//),
+    );
+    expect(written).toEqual(["user"]);
+  });
 });
 
 // What is open is session state, so the menus' idle close ends a menu the
@@ -395,5 +414,76 @@ describe("a persisted click while a level is viewed lands where the whole bar re
     expect(await logOf("RING-THEME")).toMatch(
       /set-config: presets\.default\.globals\.palette=gruvbox → \/nowhere\/project\//,
     );
+  });
+});
+
+// The bundled save menu over a chain of the user's file and the project's:
+// its level choices are the levels the chain can write, and a save the host
+// refuses keeps every pick and says why on the bar.
+describe("the save menu", () => {
+  const user = JSON.stringify({
+    actions: { pick: { set: "padding", to: "3" } },
+    segments: { controls: { template: '{{ action "pick" "PICK" }}' } },
+    root: { h: ["controls"] },
+  });
+
+  async function menuOpen() {
+    const r = rendererOf();
+    const { context } = await openedSession(r, user);
+    const snapshot = snapshotOf(user);
+    answered(
+      await handIn(r, {
+        kind: "config",
+        origin: context.requested,
+        config: {
+          ...snapshot,
+          chain: [
+            ...snapshot.chain,
+            {
+              role: "project",
+              path: "/nowhere/project/.cc-candybar.json5",
+              content: { kind: "text", text: JSON.stringify({ globals: { padding: 2 } }) },
+              listed: {},
+            },
+          ],
+        },
+      }),
+    );
+    let id = 0;
+    const bar = () => barOf(r, context, ++id);
+    const press = async (text: string) =>
+      answered(await clickOn(r, context, linkTo(await bar(), text)));
+    await press("PICK");
+    await press(DOOR_GLYPH);
+    await press("💾 save 1");
+    return { r, context, bar, press };
+  }
+
+  test("offers the levels the chain can write and no other", async () => {
+    const { bar } = await menuOpen();
+    const labels = linksOf(await bar()).map(({ text }) => text);
+    expect(labels).toEqual(expect.arrayContaining(["user", "project"]));
+    expect(labels).not.toContain("local");
+  });
+
+  test("a save the host refuses keeps the pick and the view, and shows why", async () => {
+    const { r, context, bar, press } = await menuOpen();
+    await press("project");
+    const saved = await press("✓ save to project");
+    const change = saved.effects.find((e) => e.kind === "change");
+    if (change === undefined) throw new Error("the save changed no file");
+    expect(textOf(await bar())).not.toContain("⚠");
+    answered(
+      await handIn(r, {
+        kind: "effect-done",
+        session: context.sighting.sessionId,
+        of: change.id,
+        outcome: { kind: "refused", reason: "padding was edited by hand since" },
+      }),
+    );
+    const after = textOf(await bar());
+    expect(after).toContain("💾 save 1");
+    expect(after).toContain("✓ save to project");
+    expect(after).toContain("⚠");
   });
 });

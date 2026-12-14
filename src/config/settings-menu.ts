@@ -67,15 +67,18 @@ import {
 import {
   DISCLOSURE_CLOSED,
   DISCLOSURE_GLYPH_OPEN,
+  DISCLOSURE_OPEN,
   DOOR_CLOSE_GLYPH,
   DOOR_GLYPH,
   disclosureCycleAction,
   disclosureNode,
   disclosureStateVar,
   disclosureTerm,
+  disclosureTrigger,
   disclosureTriggerCall,
   templateLiteral,
 } from "./disclosure.js";
+import { LEVEL_KEY, levelMember } from "./view-level.js";
 import {
   EDIT_MODE_REF,
   EDIT_TOGGLE_ACTION,
@@ -629,7 +632,11 @@ const counted = (count: SaveCount, body: string): SavePart => ({
 });
 // The save asks which layer (its declaration's `layer: "ask"`), so each link
 // binds one. A chain with one writable layer — the user's — draws the save as
-// one link; a project's chain draws a link per layer it can write.
+// one link, since the bar at that level is the whole bar. A project's chain
+// opens the save menu: one level choice per layer it can write, each drawing
+// the bar at its level with the picks on top, and a confirm under it that
+// writes there. The bar does not change at the confirm, because the save
+// compares the picks against that same level.
 const SAVE_LABEL = `(printf "💾 save %d" .${UNSAVED_VAR})`;
 const writableLayers = (roles: readonly LayerRole[]): string =>
   `(or ${roles.map((role) => `.${layerVar(role)}`).join(" ")})`;
@@ -638,14 +645,49 @@ const HAS_OTHER_LAYER = writableLayers(
   LAYER_ROLES.filter((role) => role !== DEFAULT_WRITE_LAYER),
 );
 
-// [LAW:single-enforcer] Settings Save offers exactly the layer roles the
+// [LAW:one-source-of-truth] The save menu: a disclosure on a key of its own,
+// hung on the save cell, whose body is the level choices.
+const SAVE_MENU_KEY = `${SETTINGS_NS}saveMenu`;
+const SAVE_MENU_TOGGLE = `${SAVE_MENU_KEY}.toggle`;
+const SAVE_MENU_REF: DisclosureRef = {
+  variable: SAVE_MENU_KEY,
+  key: SAVE_MENU_KEY,
+  member: DISCLOSURE_OPEN,
+};
+// A level choice asks for its level on the level key, as a level group does;
+// the save cell's name is its asker, which no group name can spell (a group
+// name holds no dot), so no group of the user's opens with it.
+const saveLevelSeg = (role: LayerRole): string => `${SAVE_SEG}.at.${role}`;
+const saveLevelToggle = (role: LayerRole): string =>
+  `${saveLevelSeg(role)}.toggle`;
+const saveConfirmSeg = (role: LayerRole): string =>
+  `${saveLevelSeg(role)}.confirm`;
+const saveLevelRef = (role: LayerRole): DisclosureRef => ({
+  variable: LEVEL_KEY,
+  key: LEVEL_KEY,
+  member: levelMember(role, SAVE_SEG),
+});
+// [LAW:single-enforcer] The save menu offers exactly the layer roles the
 // current snapshot can write.
-const SAVE_TARGETS = LAYER_ROLES.map(
-  (role) =>
-    `{{ if .${layerVar(role)} }} {{ action "${SAVE_SEG}" "${role}" "${role}" }}{{ end }}`,
-).join("");
+const SAVE_MENU_BODY: ContainerNode = {
+  kind: "container",
+  direction: "horizontal",
+  children: LAYER_ROLES.map((role) =>
+    disclosureNode(
+      saveLevelSeg(role),
+      saveLevelRef(role),
+      {
+        kind: "container",
+        direction: "horizontal",
+        children: [seg(saveConfirmSeg(role))],
+      },
+      "drop",
+      `{{ .${layerVar(role)} }}`,
+    ),
+  ),
+};
 const SAVE_BODY =
-  `{{ if ${HAS_OTHER_LAYER} }}{{ ${SAVE_LABEL} }}:${SAVE_TARGETS}` +
+  `{{ if ${HAS_OTHER_LAYER} }}{{ ${disclosureTriggerCall(SAVE_MENU_TOGGLE, SAVE_LABEL, `(print "${DISCLOSURE_GLYPH_OPEN} " ${SAVE_LABEL})`)} }}` +
   `{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
 
 const HISTORY_PARTS = [
@@ -656,9 +698,11 @@ export const ARRANGE_BACK_SEG = `${EDIT_NS}back`;
 export const ARRANGE_ISSUES_SEG = `${EDIT_NS}issues`;
 export const HISTORY_SEG = `${EDIT_NS}history`;
 const SAVE_PARTS: readonly SavePart[] = [
+  // The save menu's trigger stays while the menu is open, so a confirm that
+  // leaves nothing unsaved leaves its view's toggle in place.
   {
     body: SAVE_BODY,
-    shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`,
+    shown: `(or (and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER}) ${disclosureTerm(SAVE_MENU_REF)})`,
   },
   // Revert writes no layer, so it is offered whatever the chain can write.
   counted("picked", `{{ action "${REVERT_ACTION}" "↩ revert" }}`),
@@ -965,7 +1009,7 @@ function doorBody(): ContainerNode {
         ),
       ),
       seg(EDIT_SEG),
-      seg(SAVE_SEG),
+      disclosureNode(SAVE_SEG, SAVE_MENU_REF, SAVE_MENU_BODY, "drop"),
     ],
   };
 }
@@ -1175,6 +1219,38 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         display(label),
         display(`${DISCLOSURE_GLYPH_OPEN} ${label}`),
       )} }}`,
+    };
+  }
+  // The save menu and its level choices: each choice draws the bar at its
+  // level while open, and its confirm writes there.
+  artifacts.variables[SAVE_MENU_KEY] = disclosureStateVar(
+    SAVE_MENU_KEY,
+    DISCLOSURE_CLOSED,
+  );
+  artifacts.actions[SAVE_MENU_TOGGLE] = disclosureCycleAction(
+    SAVE_MENU_KEY,
+    DISCLOSURE_OPEN,
+  );
+  artifacts.variables[LEVEL_KEY] = disclosureStateVar(
+    LEVEL_KEY,
+    DISCLOSURE_CLOSED,
+  );
+  for (const role of LAYER_ROLES) {
+    artifacts.actions[saveLevelToggle(role)] = disclosureCycleAction(
+      LEVEL_KEY,
+      saveLevelRef(role).member,
+    );
+    artifacts.segments[saveLevelSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: disclosureTrigger(
+        saveLevelToggle(role),
+        role,
+        `${DISCLOSURE_GLYPH_OPEN} ${role}`,
+      ),
+    };
+    artifacts.segments[saveConfirmSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: `{{ action "${SAVE_SEG}" "✓ save to ${role}" "${role}" }}`,
     };
   }
   Object.assign(artifacts.variables, COMMANDS.variables, RESET_ALL.variables);

@@ -34,11 +34,11 @@ export function viewHeld(level: ViewLevel): boolean {
 }
 
 // [LAW:types-are-the-program] What the key holds while a level group is open:
-// the level and the group that asked, so two groups asking for one level are
-// two members, and closing one group's enclosing body closes that group alone.
-// A group name is an identifier, so it holds no dot and the level parses back.
-export function levelMember(level: LayerRole, group: string): string {
-  return `${level}.${group}`;
+// the level and what asked for it, so two askers of one level are two
+// members, and closing one asker's enclosing body closes that asker alone. A
+// role holds no dot, so the level parses back whatever the asker's name.
+export function levelMember(level: LayerRole, asker: string): string {
+  return `${level}.${asker}`;
 }
 
 // [LAW:one-source-of-truth] The level a session draws at: the level of the
@@ -69,3 +69,19 @@ export type WholeBar = DslConfig & { readonly [WHOLE]: true };
 // The one way a config becomes a whole bar: it was loaded from a chain no
 // view cut (the render cache's whole entry, a write's own load).
 export const wholeBar = (config: DslConfig): WholeBar => config as WholeBar;
+
+// [LAW:types-are-the-program] The bar at the saved level a save writes: the
+// files up to that level, as its view draws them. A save compares the picks
+// against it and releases by it, so Confirm writes what the view showed and
+// leaves the bar it showed in place, whatever a more specific level sets.
+declare const AT_LEVEL: unique symbol;
+export type LevelBar = DslConfig & { readonly [AT_LEVEL]: true };
+
+// The one way a config becomes a level's bar: a save's own load of the chain
+// cut at the level it writes.
+export const levelBar = (config: DslConfig): LevelBar => config as LevelBar;
+
+// What a save compares the session's picks against: the bar at the level it
+// writes, or the whole bar for a write the whole bar reads (an edit's save, a
+// preset's, a theme default's).
+export type Baseline = WholeBar | LevelBar;

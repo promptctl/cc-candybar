@@ -15,7 +15,7 @@
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import { isPlacementSetting } from "../config/placement-identity.js";
-import type { WholeBar } from "../config/view-level.js";
+import type { Baseline, WholeBar } from "../config/view-level.js";
 import {
   rangeOf,
   settingOrderProblems,
@@ -213,7 +213,7 @@ export function visibleSettings(
 // it — and lands in that preset's own globals when its fragment names the
 // field, where a top-level value would be shadowed.
 export function settingDrafts(
-  config: WholeBar,
+  config: Baseline,
   sessionPick: (key: string) => string | null,
 ): readonly SettingDraft[] {
   const session = sessionGlobals(config, sessionPick);
@@ -279,7 +279,7 @@ export interface PlacementDraft {
 // file gives that placement, in one preset's layout. A stale pick is no draft:
 // the fold draws the file's value for it.
 export function placementDraftsIn(
-  config: WholeBar,
+  config: Baseline,
   preset: string,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
@@ -296,7 +296,7 @@ export function placementDraftsIn(
 // so a preset switched away from mid-edit still has its drafts, and an ended
 // edit drops what a save did not write.
 export function placementDrafts(
-  config: WholeBar,
+  config: Baseline,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
   return presetNames(config.presets).flatMap((preset) =>

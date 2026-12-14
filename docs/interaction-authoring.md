@@ -233,8 +233,10 @@ the user layer, with approved project and local layers still available.
 A project layer in a session with no approved project is refused. When the
 file does not exist yet, the first write creates it, and a local file it
 creates is added to the repository's `info/exclude` so git never shows it. A
-click whose change a layer above would hide (that file sets the same value) is
-refused, naming the file, rather than writing a value the bar would not show.
+`persist` click whose change a layer above would hide (that file sets the same
+value) is refused, naming the file, rather than writing a value the bar would
+not show. A `save` is not: it writes its layer whatever a layer above sets
+(see "Drafts and `save`").
 The payload's `layers.user`, `layers.project` and `layers.local` say which
 layers this session can write. Use these flags to gate layer choices in
 authored menus. If a click needs the session's config before its first render,
@@ -355,9 +357,18 @@ Gate the button with `gt`, which renders `true` or `false`: a `when` hides
 only on the literal text `false`, so a bare `{{ .unsaved }}` would leave an
 empty cell at zero.
 
+A save writes one layer, and judges your picks against the bar that layer's
+files draw with the layers above it left out: a pick that layer already gives
+is not written, every other pick is, and afterwards the session holds none of
+them. A layer above that sets its own value still wins on the bar, and the save
+is never refused for it. In a session that can write more than your own file,
+the settings menu's `💾 save N` opens a choice of layer: choosing one draws the
+bar as that layer would with your picks on top, and its `✓ save to <layer>`
+writes there without changing the bar. Closing the menu draws every layer
+again.
+
 The click carries nothing but your session id and the layer — which settings are drafts, and
-their values, are read at the moment of the click, so the save writes what the
-button counted. The file is the layer the link binds, resolved as any write's
+their values, are read at the moment of the click. The file is the layer the link binds, resolved as any write's
 is (below). Each
 value is checked again against the gate that admitted it as a pick; a value
 that gate no longer accepts, or a file that cannot be written, refuses the
@@ -1708,7 +1719,9 @@ there is nothing to go back to), and the bar's row closes up where the door was.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and
-  the part disappears (see "Drafts and `save`" above). `↩ revert`, shown
+  the part disappears. In a project it first offers the layers this session can
+  write, each drawing the bar as that layer would, with `✓ save to <layer>`
+  beneath the one chosen (see "Drafts and `save`" above). `↩ revert`, shown
   while this session holds any pick at all, drops every one of them, so the
   bar draws what your files give. Beside them, `↶` and `↷`
   undo and redo every one of those changes, saves included, and `⟲` resets

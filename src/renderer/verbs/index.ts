@@ -79,7 +79,7 @@ import {
   type DisclosureNest,
 } from "../../config/disclosure-nest";
 import { DISCLOSURE_CLOSED } from "../../config/disclosure";
-import type { WholeBar } from "../../config/view-level.js";
+import type { Baseline, WholeBar } from "../../config/view-level.js";
 import {
   CLICK_MODE_KEY,
   DEFAULT_CLICK_MODE,
@@ -102,6 +102,7 @@ import {
   proveLoads,
   readDeclared,
   writePreset,
+  levelBarOf,
   writeDrafts,
   writeThemeDefault,
   writeValues,
@@ -1486,33 +1487,44 @@ const turnPage: VerbHandler = (args, ctx) => {
 // [LAW:single-enforcer] Each value re-crosses the gate that admitted it as a
 // session pick (the session's stateGate): a value the gate no longer admits is
 // refused loudly here, never written to the file.
+//
+// [LAW:one-source-of-truth] A save writes one level, and the picks are judged
+// against the bar at that level, which is what its view drew: a pick that
+// level already resolves to is no draft, and once the write lands every pick
+// is one that level resolves to, so nothing is left unsaved and the view does
+// not change. A more specific level setting its own value shows once the view
+// is let go.
 const save: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.wholeConfigFor(origin, ctx.session);
+  const store = editStore(ctx, sid);
+  const into = heldLayer(ctx, origin, role);
+  const level = levelBarOf(store, into);
   const pick = (key: string) => ctx.sessionState.get(sid, key);
-  const drafts = settingDrafts(config, pick);
-  const placements = placementDrafts(config, pick);
+  const drafts = settingDrafts(level, pick);
+  const placements = placementDrafts(level, pick);
   // Nothing unsaved writes nothing — a second click on a bar drawn before the
   // first save released its picks — so it is never a failure the bar reports,
   // and the bar draws what the file holds. It still settles the session: a
   // pick that is no draft (a stale one) is released, as any save releases it.
   if (drafts.length + placements.length === 0) {
     ctx.log("info", `save: nothing unsaved (session=${sid})`);
-    releaseSaved(ctx, config);
+    releaseSaved(ctx, level);
     ctx.finishEdit("save");
     return;
   }
-  const gate = ctx.gates.state.gateFor(config);
+  // [LAW:one-source-of-truth] The gate of the bar the drafts were judged
+  // against: a value lands in the level's file, so it is one that level's
+  // config admits.
+  const gate = ctx.gates.state.gateFor(level);
   const pairs = drafts.map((d): readonly [string, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
     return [d.target, result.value];
   });
   gatePlacements("save", gate, placements);
-  const into = heldLayer(ctx, origin, role);
-  releaseSaved(ctx, writeDrafts(editStore(ctx, sid), into, pairs, placements));
+  releaseSaved(ctx, writeDrafts(store, into, pairs, placements));
   ctx.finishEdit("save");
   ctx.log(
     "info",
@@ -1540,7 +1552,7 @@ const save: VerbHandler = (args, ctx) => {
 // release never depends on whether that write has landed.
 function releaseSaved(
   ctx: ClickContext,
-  written: WholeBar,
+  written: Baseline,
   settled: {
     readonly read?: (key: string) => string | null;
     readonly movedOn?: readonly string[];

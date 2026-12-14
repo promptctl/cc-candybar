@@ -293,35 +293,31 @@ test("an inherited fixed style must exist in the final catalogue", () => {
   expect(() => loaded("{styles:{projectStyle:{}}}")).not.toThrow();
 });
 
-test("a user shade is visible under a project theme, and refused under a project shade", () => {
-  const user = "{presets:{default:{}}}";
-  const pin = {
-    preset: "default",
-    id: SETTINGS_ANCHOR,
-    setting: "shade",
-    value: "muted",
-  };
-  const saved = click([
-    [USER, user],
-    [PROJECT, presetLook({ theme: "nord" })],
-  ]);
-  const config = writeDrafts(saved.store, saved.layer(USER), [], [pin]);
-  expect(config.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
-    theme: "nord",
-    shade: "muted",
-  });
-  expect(JSON5.parse(saved.recorded[0]![1])).toEqual(
-    JSON.parse(presetLook({ shade: "muted" })),
-  );
-  const shadow = click([
-    [USER, user],
-    [PROJECT, presetLook({ shade: "deepest" })],
-  ]);
-  expect(() =>
-    writeDrafts(shadow.store, shadow.layer(USER), [], [pin]),
-  ).toThrow(/sets .*shade/);
-  expect(shadow.recorded).toEqual([]);
-});
+// A save writes its level, and returns the bar at that level: what a more
+// specific level sets over it is the whole bar's to draw, never a refusal.
+test.each([{ theme: "nord" }, { shade: "deepest" }])(
+  "a save lands a user shade in the user's file under a project preset holding %j",
+  (project) => {
+    const pin = {
+      preset: "default",
+      id: SETTINGS_ANCHOR,
+      setting: "shade",
+      value: "muted",
+    };
+    const saved = click([
+      [USER, "{presets:{default:{}}}"],
+      [PROJECT, presetLook(project)],
+    ]);
+    const level = writeDrafts(saved.store, saved.layer(USER), [], [pin]);
+    expect(level.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+      shade: "muted",
+    });
+    expect(saved.recorded.map(([file]) => file)).toEqual([USER]);
+    expect(JSON5.parse(saved.recorded[0]![1])).toEqual(
+      JSON.parse(presetLook({ shade: "muted" })),
+    );
+  },
+);
 
 test.each([
   null,

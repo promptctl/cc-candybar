@@ -38,7 +38,12 @@ import {
 } from "../config/config-snapshot.js";
 import { requireLayerText } from "./config-writes.js";
 import { layerRank, type LayerRole } from "../config/layer-role.js";
-import { wholeBar, type WholeBar } from "../config/view-level.js";
+import {
+  levelBar,
+  wholeBar,
+  type LevelBar,
+  type WholeBar,
+} from "../config/view-level.js";
 import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
 import type {
   DslConfig,
@@ -520,7 +525,8 @@ function heldSnapshot(
 // and the file — and everything the verb does after its write — stays as it
 // was. `refuse` is what else the click promised: a value or layout click
 // promises the bar changes (refuseHidden); a reset promises only that the
-// written layer stops holding what it held, which a layer above cannot hide.
+// written layer stops holding what it held, and a save only that its level
+// holds the picks, which a layer above cannot hide (ownLevelOnly).
 function commit(
   store: EditStore,
   into: Seen,
@@ -563,7 +569,7 @@ function refuseHidden(into: Seen, was: Was, will: LoadedChain): void {
   }
 }
 
-const releases = (): void => {};
+const ownLevelOnly = (): void => {};
 
 // [LAW:no-silent-failure] A structural read finds only what the written layer and the
 // layers beneath it declare; what it misses may be a layer above's, which a
@@ -771,10 +777,18 @@ export function readDeclared(
  */
 export function writeValues(
   store: EditStore,
-  into: WriteLayer,
+  layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
 ): void {
-  writeDrafts(store, into, pairs, []);
+  const into = seenBy(layer, (file) => store.read(file));
+  const before = requireLayerText(into.path, store.read(into.path));
+  commit(
+    store,
+    into,
+    before,
+    draftedText(into, before, pairs, []),
+    refuseHidden,
+  );
 }
 
 // One placement's setting as a save writes it: the value, and the placement
@@ -788,16 +802,59 @@ export interface PlacementValue {
 
 /**
  * `save`'s write: every value key and every placement setting, as ONE tracked
- * write. Returns the config the written file loads as.
+ * write, to one level. Returns the bar at that level once it holds them,
+ * which is what the save's view drew before the write.
  */
 export function writeDrafts(
   store: EditStore,
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
   placements: readonly PlacementValue[],
-): WholeBar {
+): LevelBar {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
+  const after = draftedText(into, before, pairs, placements);
+  // [LAW:one-source-of-truth] A save promises what its level draws, which
+  // its view showed; a more specific level drawing its own value over it is
+  // what the whole bar shows once the view is let go, never a refusal.
+  commit(store, into, before, after, ownLevelOnly);
+  return levelBarOver(into, after);
+}
+
+/**
+ * The bar at the level `layer` holds, as its files stand: what a save to it
+ * compares the session's picks against.
+ */
+export function levelBarOf(store: EditStore, layer: WriteLayer): LevelBar {
+  const into = seenBy(layer, (file) => store.read(file));
+  return levelBarOver(into, requireLayerText(into.path, store.read(into.path)));
+}
+
+// [LAW:types-are-the-program] The chain cut at the written level, loaded: the
+// layers beneath it and its own text, as the level's view loads them (an
+// absent layer is no layer of a load, so leaving out the layers above is the
+// view's cut).
+// [LAW:no-silent-failure] Files up to the level that do not load refuse the
+// save, naming why, as the view at that level shows the same error.
+function levelBarOver(into: Seen, text: string | null): LevelBar {
+  try {
+    return levelBar(chainOver({ ...into, above: [] }, text).config);
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e;
+    throw new BadVerbArgs(
+      `refused: the files up to the ${into.role} level do not load — ${e.message}`,
+    );
+  }
+}
+
+// Every value and placement laid into the written file's text, each where the
+// files up to it resolve it.
+function draftedText(
+  into: Seen,
+  before: string | null,
+  pairs: ReadonlyArray<readonly [key: string, raw: string]>,
+  placements: readonly PlacementValue[],
+): string {
   const { text } = editedText(into.path, before);
   const under = inheritedOf(into);
   const valued = pairs.reduce(
@@ -810,14 +867,8 @@ export function writeDrafts(
       ),
     text,
   );
-  return commit(
-    store,
-    into,
-    before,
-    writtenOnly(into, () =>
-      withPlacements(valued, under, into.path, placements, (text) => text),
-    ),
-    refuseHidden,
+  return writtenOnly(into, () =>
+    withPlacements(valued, under, into.path, placements, (text) => text),
   );
 }
 
@@ -952,7 +1003,7 @@ export function deleteValues(
     text,
   );
   if (after === text) return;
-  commit(store, into, before, after, releases);
+  commit(store, into, before, after, ownLevelOnly);
 }
 
 const SAVED_PRESET_PREFIX = "custom-";
@@ -1166,7 +1217,7 @@ export function deletePreset(
     into,
     before,
     paths.reduce((text, at) => deleteAtPath(text, under, at), text),
-    releases,
+    ownLevelOnly,
   );
 }
 

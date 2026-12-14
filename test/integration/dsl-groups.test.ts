@@ -390,7 +390,11 @@ describe("level groups", () => {
       key: LEVEL_KEY,
       spec: {
         kind: "allow-list",
-        allowed: ["closed", "user.toGlobal", "project.toProject"],
+        allowed: expect.arrayContaining([
+          "closed",
+          "user.toGlobal",
+          "project.toProject",
+        ]),
       },
     });
   });
