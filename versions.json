@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1103",
+      "ref": "refs/pull/1103/merge",
+      "sha": "1096c1a1c77cbdc21b07556a23060de06c84f49b",
+      "timestamp": "2026-12-14T17:46:28.955Z",
+      "commits": [
+        {
+          "sha": "1096c1a1c77cbdc21b07556a23060de06c84f49b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:43:09Z",
+          "message": "Merge f8152aeb3cfa6d212aa6ff3a0de193f0b10f7a95 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "f8152aeb3cfa6d212aa6ff3a0de193f0b10f7a95",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:42:57-07:00",
+          "message": "refactor(daemon): one kind parser and one row per reply kind, closing included; a reply's exit is an after-flush action; a click's target says why none takes it\n"
+        },
+        {
+          "sha": "50f2bf45d699aceb1d83bb12920e623b2eeab6df",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:23:47-07:00",
+          "message": "refactor(daemon): each held-event owner carries its kind, and one registry answers and lists them\n"
+        },
+        {
+          "sha": "4d954f2bcb11e6dfea5faa1869b5ab15569f216b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:32-07:00",
+          "message": "refactor(daemon): one row per reply kind holds its event and its reply\n"
+        },
+        {
+          "sha": "93bffa6663c81ed58cd6ec7624e883b17a1ffa5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:01:07-07:00",
+          "message": "refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n"
+        },
+        {
+          "sha": "16ab460419ef99e398b327fb6c9e6d37693bd941",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:43-07:00",
+          "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1110",
       "ref": "refs/pull/1110/merge",
       "sha": "b106f9d6e9c021f4ee48ccaaccefb7f279bbcf5c",
@@ -744,42 +794,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T10:07:49-07:00",
           "message": "feat(settings): draw a session's bar at one saved level\n\nA layout group may declare `level: \"user\" | \"project\" | \"local\"`. While it\nis open, that session's bar is drawn from the saved files up to that level\nwith its unsaved picks on top, so it shows what the level would draw were\nthe picks saved there. Closing it, closing whatever encloses it, Back, or\nthe menus' idle close lets the view go and the bar draws every level again.\n\nThe level is session state. A view writes no file, moves no other\nsession's bar, and keeps what the session may write and the lanes it is\ndrawn on, which are read from the whole bar's entry at every level. A level\nview is one more render-cache entry, shared per directory and level,\ncharged as an entry, sharing its compile and, where the files beneath the\ncut are the same, its load, and evicted with the directory's entry. Every\nsession's view follows what it is drawn from through one settle as each\nturn ends and before a due turn draws, which replaces the edit-only\nrefresh.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1103",
-      "ref": "refs/pull/1103/merge",
-      "sha": "07b33a09a581adb65feb3395752ceed96cc69c77",
-      "timestamp": "2026-12-14T17:06:23.030Z",
-      "commits": [
-        {
-          "sha": "07b33a09a581adb65feb3395752ceed96cc69c77",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:05:05-07:00",
-          "message": "Merge 4d954f2bcb11e6dfea5faa1869b5ab15569f216b into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "4d954f2bcb11e6dfea5faa1869b5ab15569f216b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:04:32-07:00",
-          "message": "refactor(daemon): one row per reply kind holds its event and its reply\n"
-        },
-        {
-          "sha": "93bffa6663c81ed58cd6ec7624e883b17a1ffa5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:01:07-07:00",
-          "message": "refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n"
-        },
-        {
-          "sha": "16ab460419ef99e398b327fb6c9e6d37693bd941",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:59:43-07:00",
-          "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
         }
       ]
     },
