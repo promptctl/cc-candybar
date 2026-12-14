@@ -660,6 +660,17 @@ function groupKeySpec(): FieldSpec<string> {
         });
         return undefined;
       }
+      // [LAW:single-enforcer] The level key is held by level groups alone,
+      // whose rules (a file the level draws, starting closed) are checked
+      // where `level` is.
+      if (v === LEVEL_KEY) {
+        ctx.issues.push({
+          path: `${path}.${field}`,
+          message: `a group "key" cannot be the level key "${LEVEL_KEY}" — a group that asks for a level declares "level" instead`,
+          line: findKeyLine(ctx.source, ["root"]),
+        });
+        return undefined;
+      }
       return v;
     },
   };

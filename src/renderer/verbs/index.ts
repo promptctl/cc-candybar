@@ -279,9 +279,16 @@ export interface DaemonContext {
   readonly clickLanded: (sessionId: SessionId) => void;
   // [LAW:effects-at-boundaries] The config `session` renders with at `origin`
   // (the render cache owns it): its open edit's draft, at the level it views,
-  // so every click gates, nests and saves against the config the bar was
-  // drawn from.
+  // so a click is gated, nested and dispatched by the bar it was drawn on.
   readonly configFor: (origin: RenderOrigin, session: SessionId) => DslConfig;
+  // [LAW:one-source-of-truth] The same session's bar at every level: what a
+  // save, a release and an edit's unsaved work compare picks against, since
+  // a write lands in files a view may leave out. A view changes what is drawn
+  // and nothing else.
+  readonly wholeConfigFor: (
+    origin: RenderOrigin,
+    session: SessionId,
+  ) => DslConfig;
   // [LAW:single-enforcer] Where every click's config writes go: changes its
   // turn returns, and its consequence held until they land
   // (src/renderer/config-writes.ts).
@@ -908,13 +915,10 @@ function menuContext(
 // What the session's config nests; a session the context names nothing of
 // has no config, so nothing nested.
 function nestOf(
-  ctx: DaemonContext,
   origin: RenderOrigin | null,
-  session: SessionId,
+  config: (origin: RenderOrigin) => DslConfig,
 ): DisclosureNest {
-  return origin === null
-    ? NO_NEST
-    : disclosureNest(ctx.configFor(origin, session));
+  return origin === null ? NO_NEST : disclosureNest(config(origin));
 }
 
 // [LAW:single-enforcer] The layer a config write names in the session's
@@ -1483,7 +1487,7 @@ const save: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin, ctx.session);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const pick = (key: string) => ctx.sessionState.get(sid, key);
   const drafts = settingDrafts(config, pick);
   const placements = placementDrafts(config, pick);
@@ -1593,7 +1597,7 @@ const savePreset: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-preset", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin, ctx.session);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const snapshot = presetSnapshot(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
@@ -1643,7 +1647,7 @@ const saveThemeDefault: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-theme-default", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin, ctx.session);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const save = themeDefaultSave(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
@@ -2080,7 +2084,10 @@ function journaled<C extends DaemonContext>(
   const failures: unknown[] = [];
   const sessionState = closingView(
     writes,
-    (target) => (target === sid ? nestOf(scoped, origin, sid) : NO_NEST),
+    (target) =>
+      target === sid
+        ? nestOf(origin, (of) => scoped.configFor(of, sid))
+        : NO_NEST,
     (line) => ctx.log("info", line),
   );
   // [LAW:single-enforcer] Choosing a menu uses the same disclosure rules as
@@ -2128,7 +2135,7 @@ function journaled<C extends DaemonContext>(
           destination,
           files,
           ctx.snapshotFor(origin),
-          settingTable(scoped.configFor(origin, sid)).rows,
+          settingTable(scoped.wholeConfigFor(origin, sid)).rows,
         );
         proveSettingPicks(
           {
@@ -2189,7 +2196,7 @@ function journaled<C extends DaemonContext>(
     if (origin !== null && picks.some((p) => isPlacementDraftKey(p.key))) {
       const touched = new Set(picks.map((p) => p.key));
       const guards = new Set<string>();
-      for (const row of settingTable(scoped.configFor(origin, sid))
+      for (const row of settingTable(scoped.wholeConfigFor(origin, sid))
         .placements) {
         const floor = rangeOf(row.decl)?.atLeast;
         if (floor === undefined) continue;
@@ -2409,7 +2416,14 @@ export function closeIdleMenus(
   effects: Effect[],
 ): void {
   journaled("menu-idle", sid, context, ctx, effects, (c) => {
-    const nest = nestOf(c, c.context?.durable.origin ?? null, sid);
+    const origin = c.context?.durable.origin ?? null;
+    // [LAW:no-ambient-temporal-coupling] What is open is session state, so
+    // the close ends what either bar nests: the one drawn at the view's
+    // level, and the whole one a view leaves files of out.
+    const nests = [
+      nestOf(origin, (of) => c.configFor(of, sid)),
+      nestOf(origin, (of) => c.wholeConfigFor(of, sid)),
+    ];
     // An edit's work is what the save cell counts (the files it changed and
     // the drafts a save would write) and redo besides, which the cell does not
     // show but a timer must not discard.
@@ -2418,16 +2432,20 @@ export function closeIdleMenus(
       depth !== undefined &&
       depth.sinceEdit +
         depth.redo +
-        unsavedCount(sessionConfig(c), (key) => c.sessionState.get(sid, key)) >
+        unsavedCount(c.wholeConfigFor(sessionOrigin(c), sid), (key) =>
+          c.sessionState.get(sid, key),
+        ) >
         0;
-    const roots = openRoots(nest, (key) => c.sessionState.get(sid, key))
-      // [LAW:no-ambient-temporal-coupling] A timer cannot abandon an
-      // edit with work to keep or redo. Other disclosures still time out.
-      .filter(
-        (root) =>
-          !hasWork ||
-          !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY),
-      );
+    const roots = nests.flatMap((nest) =>
+      openRoots(nest, (key) => c.sessionState.get(sid, key))
+        // [LAW:no-ambient-temporal-coupling] A timer cannot abandon an
+        // edit with work to keep or redo. Other disclosures still time out.
+        .filter(
+          (root) =>
+            !hasWork ||
+            !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY),
+        ),
+    );
     // [LAW:no-ambient-temporal-coupling] A click mode left on ends with the
     // menus, and the region it made hovered with it.
     const modeOpen = modeIsOpen(
@@ -2437,7 +2455,8 @@ export function closeIdleMenus(
     // as any open state does.
     const levelHeld = viewHeld(viewLevelOf(c.sessionState.get(sid, LEVEL_KEY)));
     // [LAW:nothing-unseen] What the choice closes is what the log names, each
-    // key once: a level group drawn as a root holds the level key too.
+    // key once: both bars nest most of the same roots, and a level group
+    // drawn as a root holds the level key too.
     const closing = new Set([
       ...roots.map(({ key }) => key),
       ...(levelHeld ? [LEVEL_KEY] : []),

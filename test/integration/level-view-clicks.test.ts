@@ -18,12 +18,14 @@ import {
   type CheckedRenderRequest,
 } from "../../src/renderer-interface/request-context";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
+import type { Instant, Tick } from "../../src/utils/instant";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import {
   answered,
   handIn,
   openedSession,
   presentOf,
+  READ,
   rendererOf,
   snapshotOf,
 } from "../helpers/main-renderer";
@@ -68,12 +70,23 @@ const withProject = (user: ConfigSnapshot): ConfigSnapshot => ({
   ],
 });
 
+// A request's bar, acknowledged as the host does once it is shown: what the
+// menus' idle clock starts from.
 async function barOf(r: Renderer, context: CheckedRenderRequest, id: number) {
-  const { frame } = presentOf(
+  const present = presentOf(
     answered(
       await handIn(r, { kind: "request", id: id as RequestId, context }),
     ).effects,
   );
+  answered(
+    await handIn(r, {
+      kind: "effect-done",
+      of: present.id,
+      session: context.sighting.sessionId,
+      outcome: { kind: "ok" },
+    }),
+  );
+  const { frame } = present;
   return publishingFrames(TEST_SIGNER)(frame, {
     renderer: DEFAULT_RENDERER_NAME,
     session: context.sighting.sessionId,
@@ -127,4 +140,130 @@ test("a click the level's bar does not draw is refused, as the bar a session see
   // the user level does not declare.
   const refused = await clickOn(r, context, extra);
   expect(refused.kind).toBe("threw");
+});
+
+// The user's file sets padding 1 and the project's 2; the session picks 1, so
+// the whole bar draws 1. Viewed at the user level the pick matches the file,
+// but a save writes files the view leaves out, so it compares against the
+// whole bar, where the pick is still unsaved.
+test("a save while a level is viewed compares the picks against the whole bar, never the view", async () => {
+  const user = JSON.stringify({
+    globals: { padding: 1 },
+    actions: {
+      pickOne: { set: "padding", to: "1" },
+      saveUser: { save: true, layer: "user" },
+    },
+    segments: {
+      said: { template: "USER-SAYS" },
+      note: { template: "VIEWING" },
+      controls: {
+        template: '{{ action "pickOne" "PICK" }} {{ action "saveUser" "SAVE" }}',
+      },
+    },
+    root: {
+      h: [
+        "said",
+        "controls",
+        { kind: "group", name: "asUser", label: "AT-USER", level: "user", children: ["note"] },
+      ],
+    },
+  });
+  const r = rendererOf();
+  const { context } = await openedSession(r, user);
+  const snapshot = snapshotOf(user);
+  answered(
+    await handIn(r, {
+      kind: "config",
+      origin: context.requested,
+      config: {
+        ...snapshot,
+        chain: [
+          ...snapshot.chain,
+          {
+            role: "project",
+            path: "/nowhere/project/.cc-candybar.json5",
+            content: { kind: "text", text: JSON.stringify({ globals: { padding: 2 } }) },
+            listed: {},
+          },
+        ],
+      },
+    }),
+  );
+  const whole = await barOf(r, context, 1);
+  answered(await clickOn(r, context, linkTo(whole, "PICK")));
+  answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
+  const atUser = await barOf(r, context, 2);
+  const saved = answered(await clickOn(r, context, linkTo(atUser, "SAVE")));
+  expect((saved.diagnostics ?? []).map(({ line }) => line)).toContainEqual(
+    expect.stringMatching(/^save: padding=1 → /),
+  );
+});
+
+// What is open is session state, so the menus' idle close ends a menu the
+// project file declares even while a view at the user level leaves it out.
+test("the idle close ends a menu the view leaves out, so letting the view go finds it closed", async () => {
+  const user = JSON.stringify({
+    globals: { menuTimeout: 15 },
+    segments: { said: { template: "USER-SAYS" }, note: { template: "VIEWING" } },
+    root: {
+      rows: {
+        main: {
+          h: [
+            "said",
+            { kind: "group", name: "asUser", label: "AT-USER", level: "user", children: ["note"] },
+          ],
+        },
+      },
+    },
+  });
+  const project = JSON.stringify({
+    segments: { inner: { template: "PROJECT-MENU-BODY" } },
+    root: {
+      rows: {
+        extra: { h: [{ kind: "group", name: "pm", label: "PROJECT-MENU", children: ["inner"] }] },
+      },
+    },
+  });
+  const r = rendererOf();
+  const { context } = await openedSession(r, user);
+  const snapshot = snapshotOf(user);
+  answered(
+    await handIn(r, {
+      kind: "config",
+      origin: context.requested,
+      config: {
+        ...snapshot,
+        chain: [
+          ...snapshot.chain,
+          {
+            role: "project",
+            path: "/nowhere/project/.cc-candybar.json5",
+            content: { kind: "text", text: project },
+            listed: {},
+          },
+        ],
+      },
+    }),
+  );
+  const whole = await barOf(r, context, 1);
+  answered(await clickOn(r, context, linkTo(whole, "PROJECT-MENU")));
+  const opened = await barOf(r, context, 2);
+  expect(textOf(opened)).toContain("PROJECT-MENU-BODY");
+  answered(await clickOn(r, context, linkTo(opened, "AT-USER")));
+  const atUser = await barOf(r, context, 3);
+  expect(textOf(atUser)).not.toContain("PROJECT-MENU");
+
+  answered(
+    await r.answer({
+      kind: "event",
+      at: (READ.at + 15) as Instant,
+      tick: 15 as Tick,
+      event: { kind: "due" },
+      handed: [],
+      released: [],
+    }),
+  );
+  const after = await barOf(r, context, 4);
+  expect(textOf(after)).toContain("PROJECT-MENU");
+  expect(textOf(after)).not.toContain("PROJECT-MENU-BODY");
 });

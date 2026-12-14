@@ -329,6 +329,12 @@ export function testVerbContext(
       }
       return config;
     },
+    // No view is held here, so the whole bar is the bar drawn: whatever
+    // config a test hands in for the session is also what a save compares
+    // against.
+    wholeConfigFor(origin, session) {
+      return this.configFor(origin, session);
+    },
     // A test that drives a run click hands in its own run owner and the
     // storage keys of its config's sources.
     sourcesFor: () => {

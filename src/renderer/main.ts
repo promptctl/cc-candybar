@@ -973,6 +973,9 @@ function build(
     // config the bar draws next, never one a newer offer replaced.
     configFor: (origin, sid) =>
       renderCache.getOrCreate(origin, sid).state.config,
+    // The whole bar that entry is a level of, or the entry itself.
+    wholeConfigFor: (origin, sid) =>
+      renderCache.getOrCreate(origin, sid).whole.state.config,
     // The storage folders of the same entry `configFor` reads the config of.
     sourcesFor: (origin, sid) =>
       renderCache.getOrCreate(origin, sid).state.sources,

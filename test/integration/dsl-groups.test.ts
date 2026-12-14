@@ -427,6 +427,13 @@ describe("level groups", () => {
     expectIssue(levelGroup(`key: 'mine',`), /both "level" and "key"/);
   });
 
+  test("a plain group cannot hold the level key", () => {
+    expectIssue(
+      levelGroup(`key: '${LEVEL_KEY}',`).replace("level: 'user', ", ""),
+      /cannot be the level key/,
+    );
+  });
+
   test("a level group starts closed", () => {
     expectIssue(levelGroup(`open: true,`), /both "level" and open: true/);
   });

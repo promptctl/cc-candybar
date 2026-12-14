@@ -56,7 +56,7 @@ A session new to the host starts from a copy of the session its Claude Code proc
 
 Every globals field is one row of the fields table. The schema, the resolved globals, the menu control, the option domain, the payload field and the save format all derive from that row. A new setting is a row, the code that uses its value, and its tests. Controls are generated from the row's domain. A field no control fits is text-only. A field only the file sets has no control and no session pick; colour depth is one of these.
 
-A level a session views its bar at is that session's state, never the config's: the config only offers a way to ask for one. So asking writes no file and moves no other session's bar, and every way a menu is let go (closing what encloses it, Back, the idle close) lets the view go with it. The view draws the files up to the level with the session's picks on top, so it shows what the bar would draw were the picks saved there.
+A level a session views its bar at is that session's state, never the config's: the config only offers a way to ask for one. So asking writes no file and moves no other session's bar, and every way a menu is let go (closing what encloses it, Back, the idle close) lets the view go with it. The view draws the files up to the level with the session's picks on top, so it shows what the bar would draw were the picks saved there. A click is judged by the bar it was drawn on, but a save, a release and an edit's unsaved work compare the picks against the whole bar, because they write files the view leaves out: compared against the view, a pick that matches the viewed level reads as saved and is released unwritten.
 
 ## Drafts, save, reset
 

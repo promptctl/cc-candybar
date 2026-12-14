@@ -95,6 +95,9 @@ export function clickParts(
       ...verbCtx,
       configFor: (origin, session) =>
         delivered.get(originKey(origin)) ?? verbCtx.configFor(origin, session),
+      wholeConfigFor: (origin, session) =>
+        delivered.get(originKey(origin)) ??
+        verbCtx.wholeConfigFor(origin, session),
       log: turnLog.add,
       clickLanded: (sessionId) => {
         verbCtx.clickLanded(sessionId);
