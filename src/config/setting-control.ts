@@ -76,10 +76,29 @@ export function stepDeltaIssue(
     : null;
 }
 
-// The option domain a control over named options ranges.
-const optionsOf = (
-  domain: { readonly from: OptionDomain } | { readonly themes: ThemeDomain },
-): OptionDomain => ("from" in domain ? domain.from : domain.themes);
+// Each arm of a control domain by name, so what varies by arm is a table
+// the compiler holds to every arm.
+interface ControlArms {
+  readonly bool: "bool";
+  readonly range: Extract<ControlDomain, SettingRange>;
+  readonly from: { readonly from: OptionDomain };
+  readonly themes: { readonly themes: ThemeDomain };
+  readonly multiple: { readonly multiple: MemberDomain };
+}
+type ControlArm = keyof ControlArms;
+type ByArm<R> = { readonly [K in ControlArm]: (domain: ControlArms[K]) => R };
+
+// [LAW:single-enforcer] The one place a control domain's arm is asked.
+function armOf(domain: ControlDomain): ControlArm {
+  if (domain === "bool") return "bool";
+  if ("min" in domain) return "range";
+  if ("from" in domain) return "from";
+  return "themes" in domain ? "themes" : "multiple";
+}
+
+// [LAW:dataflow-not-control-flow] A per-arm table read at a domain's arm.
+const byArm = <R>(table: ByArm<R>, domain: ControlDomain): R =>
+  (table[armOf(domain)] as (d: ControlDomain) => R)(domain);
 
 export interface ControlDecl {
   readonly label: string;
@@ -120,16 +139,24 @@ export function controlOptions(
   domain: ControlDomain,
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
 ): readonly string[] | undefined {
-  if (domain === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain) return undefined;
-  if ("min" in domain) {
-    const { min, max, multipleOf } = domain;
-    if (multipleOf === undefined) return undefined;
-    return Array.from({ length: (max - min) / multipleOf + 1 }, (_, i) =>
-      String(min + i * multipleOf),
-    );
-  }
-  return resolveOptionDomain(optionsOf(domain), perConfigDomains).members;
+  const members = (options: OptionDomain): readonly string[] =>
+    resolveOptionDomain(options, perConfigDomains).members;
+  return byArm<readonly string[] | undefined>(
+    {
+      bool: () => BOOLEAN_MEMBERS,
+      multiple: () => undefined,
+      // A range lists its options only on a declared grid.
+      range: ({ min, max, multipleOf }) =>
+        multipleOf === undefined
+          ? undefined
+          : Array.from({ length: (max - min) / multipleOf + 1 }, (_, i) =>
+              String(min + i * multipleOf),
+            ),
+      from: (d) => members(d.from),
+      themes: (d) => members(d.themes),
+    },
+    domain,
+  );
 }
 
 // How a control's domain reads in a message.
@@ -138,16 +165,18 @@ export function describeControlDomain(
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
   listing: (members: readonly string[]) => string = oneOf,
 ): string {
-  if (domain === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("multiple" in domain) return domain.multiple.description;
-  if (!("min" in domain)) {
-    const { members } = resolveOptionDomain(
-      optionsOf(domain),
-      perConfigDomains,
-    );
-    return listing(members);
-  }
-  return `an integer from ${domain.min} to ${domain.max}`;
+  const listed = (options: OptionDomain): string =>
+    listing(resolveOptionDomain(options, perConfigDomains).members);
+  return byArm<string>(
+    {
+      bool: () => BOOLEAN_MEMBERS.join(" or "),
+      multiple: (d) => d.multiple.description,
+      range: (d) => `an integer from ${d.min} to ${d.max}`,
+      from: (d) => listed(d.from),
+      themes: (d) => listed(d.themes),
+    },
+    domain,
+  );
 }
 
 // A placement setting's declaration as a control: a word list is an inline
@@ -187,7 +216,6 @@ export function settingControl(
   projections?: ReadonlyMap<string, string>,
 ): Affordance {
   const label = escapeTemplateLiteral(decl.label);
-  const { domain } = decl;
   // [LAW:single-enforcer] Every pick of the setting is built here, so this is
   // where each one names what it needs (the menu's ↺ names it beside the
   // reset it builds).
@@ -195,99 +223,104 @@ export function settingControl(
     decl.unavailable === undefined
       ? action
       : { ...action, unavailable: decl.unavailable };
-  if (domain === "bool") {
-    // The displays match BOOLEAN_MEMBERS position by position: ☑ is true.
-    return {
-      kind: "inline",
-      template: `{{ action "${name}" "☑ ${label}" "☐ ${label}" }}`,
-      actions: { [name]: writes({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
-      variables: {},
-    };
-  }
-  if ("multiple" in domain) {
-    const { empty, inherit } = domain.multiple;
-    const ref: DisclosureRef = {
-      variable: listKey,
-      key: listKey,
-      member: name,
-    };
-    const open = menuActionName(listKey, name);
-    const actions: Record<string, ActionDecl> = {
-      [open]: disclosureCycleAction(listKey, name),
-      [name]: writes({ set: key, toggleMember: true }),
-    };
-    const box = (value: string, label: string) => {
-      const pick = `${name}.${value}`;
-      actions[pick] = writes({ set: key, to: value });
-      return `{{ action "${pick}" $checks.${label} }}`;
-    };
-    const fixed = [
-      ...(inherit ? [box(inherit.value, "follow")] : []),
-      box(empty, "empty"),
-    ];
-    const parentRead = inherit
-      ? (projections?.get(inherit.key) ?? inherit.key)
-      : readVar;
-    return {
-      kind: "picker",
-      template: `{{ action "${open}" "${label}" }}`,
-      actions,
-      variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
-      list: {
-        ref,
-        rows: [
-          `{{ $checks := memberChecks "${name}" .${readVar} .${parentRead} }}` +
-            fixed.join(" ") +
-            `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`,
-        ],
+  return byArm<Affordance>(
+    {
+      // The displays match BOOLEAN_MEMBERS position by position: ☑ is true.
+      bool: () => ({
+        kind: "inline",
+        template: `{{ action "${name}" "☑ ${label}" "☐ ${label}" }}`,
+        actions: { [name]: writes({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
+        variables: {},
+      }),
+      multiple: (d) => {
+        const { empty, inherit } = d.multiple;
+        const ref: DisclosureRef = {
+          variable: listKey,
+          key: listKey,
+          member: name,
+        };
+        const open = menuActionName(listKey, name);
+        const actions: Record<string, ActionDecl> = {
+          [open]: disclosureCycleAction(listKey, name),
+          [name]: writes({ set: key, toggleMember: true }),
+        };
+        const box = (value: string, label: string) => {
+          const pick = `${name}.${value}`;
+          actions[pick] = writes({ set: key, to: value });
+          return `{{ action "${pick}" $checks.${label} }}`;
+        };
+        const fixed = [
+          ...(inherit ? [box(inherit.value, "follow")] : []),
+          box(empty, "empty"),
+        ];
+        const parentRead = inherit
+          ? (projections?.get(inherit.key) ?? inherit.key)
+          : readVar;
+        return {
+          kind: "picker",
+          template: `{{ action "${open}" "${label}" }}`,
+          actions,
+          variables: {
+            [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
+          },
+          list: {
+            ref,
+            rows: [
+              `{{ $checks := memberChecks "${name}" .${readVar} .${parentRead} }}` +
+                fixed.join(" ") +
+                `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`,
+            ],
+          },
+        };
       },
-    };
-  }
-  if ("from" in domain) {
-    return optionPicker(
-      writes({ set: key, from: domain.from }),
-      name,
-      listKey,
-      (n) => ({
-        template: `{{ carousel "${n.apply}" "${n.open}" "${label}" }}`,
-        rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`],
-      }),
-    );
-  }
-  if ("themes" in domain) {
-    // The theme picker (design-docs/PROPOSAL-ui-pickers.md, "Theme picker"):
-    // closed, the setting's label and the swatch of the theme in force; open,
-    // that theme's name and swatch, over the row of swatches and the two-row
-    // demo of the theme selected. Brandon: "The name loses its styling and
-    // the swatch carries the colour." The name and the swatch are one button
-    // (`[Theme [=]]`): each is a link to the same open.
-    return optionPicker(
-      writes({ set: key, from: domain.themes }),
-      name,
-      listKey,
-      (n) => ({
-        template: `{{ action "${n.open}" "${label}" .${readVar} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
-        rows: [
-          `{{ swatches "${n.apply}" "${n.page}" }}`,
-          `{{ themePreview "${n.apply}" }}`,
-        ],
-      }),
-    );
-  }
-  const step = (by: number): ActionDecl =>
-    writes({ set: key, min: domain.min, max: domain.max, by });
-  return {
-    kind: "inline",
-    template:
-      `{{ action "${name}.down" "◀" }} ` +
-      `{{ "${label}" }} {{ .${readVar} }} ` +
-      `{{ action "${name}.up" "▶" }}`,
-    actions: {
-      [`${name}.down`]: step(-domain.step),
-      [`${name}.up`]: step(domain.step),
+      from: (d) =>
+        optionPicker(
+          writes({ set: key, from: d.from }),
+          name,
+          listKey,
+          (n) => ({
+            template: `{{ carousel "${n.apply}" "${n.open}" "${label}" }}`,
+            rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`],
+          }),
+        ),
+      // The theme picker (design-docs/PROPOSAL-ui-pickers.md, "Theme
+      // picker"): closed, the setting's label and the swatch of the theme in
+      // force; open, that theme's name and swatch, over the row of swatches
+      // and the two-row demo of the theme selected. The name loses its
+      // styling and the swatch carries the colour. The name and the swatch
+      // are one button (`[Theme [=]]`): each is a link to the same open.
+      themes: (d) =>
+        optionPicker(
+          writes({ set: key, from: d.themes }),
+          name,
+          listKey,
+          (n) => ({
+            template: `{{ action "${n.open}" "${label}" .${readVar} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
+            rows: [
+              `{{ swatches "${n.apply}" "${n.page}" }}`,
+              `{{ themePreview "${n.apply}" }}`,
+            ],
+          }),
+        ),
+      range: (d) => {
+        const step = (by: number): ActionDecl =>
+          writes({ set: key, min: d.min, max: d.max, by });
+        return {
+          kind: "inline",
+          template:
+            `{{ action "${name}.down" "◀" }} ` +
+            `{{ "${label}" }} {{ .${readVar} }} ` +
+            `{{ action "${name}.up" "▶" }}`,
+          actions: {
+            [`${name}.down`]: step(-d.step),
+            [`${name}.up`]: step(d.step),
+          },
+          variables: {},
+        };
+      },
     },
-    variables: {},
-  };
+    decl.domain,
+  );
 }
 
 // The names a picker's templates bind: the action applying an option, the one
