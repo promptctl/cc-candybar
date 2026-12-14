@@ -68,9 +68,9 @@ function recolorBar() {
   // [LAW:one-source-of-truth] Resolve the theme per render the SAME way the
   // daemon does — the session's chosen theme over the config default. This is
   // the line that makes a click recolor the bar; freezing it would silently
-  // pass while the real daemon recolors. (draw-bar.ts hands drawDsl
-  // `theme: resolveSelection(staged, sessionState.get(sid,'theme'),
-  // globals.palette, <the theme slot's domain>)`, and the SELECTION carries the palette, so there is no
+  // pass while the real daemon recolors. (effective-globals.ts resolves
+  // `theme: resolveSelection(<session's palette pick>, globals.palette,
+  // <the theme slot's domain>)`, and the SELECTION carries the palette, so there is no
   // separate base palette here to fall out of step with the name.)
   const render = (): Painted => {
     const drawn = rig.draw({ payload: { session_id: SID } });

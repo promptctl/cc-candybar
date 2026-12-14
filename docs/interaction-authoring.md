@@ -521,8 +521,8 @@ top-level `themeDefaults:` block gives each theme its own: keyed by theme
 name, each entry names any of `shade`, `variation` and `style`. The entry for
 the theme the bar wears fills in what nothing above it says. Above it are your
 config's own `globals` (and the active preset's), so a theme's default never
-overrides a value you set yourself. Above those are the session's pick and edit
-mode, as for every setting. Under it are the floors: `middle`, `accent`,
+overrides a value you set yourself. Above those is the session's pick, as for
+every setting. Under it are the floors: `middle`, `accent`,
 `none`. Your file's entries merge over the bundled ones by theme name, then
 field by field.
 

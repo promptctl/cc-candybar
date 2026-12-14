@@ -191,7 +191,7 @@ export function visibleSettings(
   pick: (key: string) => string | null,
 ) {
   const { blocked } = placementOrder(config, pick);
-  const globals = resolveEffectiveGlobals(config, pick, NOT_CUSTOMIZED);
+  const globals = sessionGlobals(config, pick);
   const values = new Map<string, string | null>();
   for (const [name, row] of SETTING_ROWS)
     values.set(row.sessionKey, spelled(globals, name));

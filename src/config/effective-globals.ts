@@ -200,7 +200,8 @@ export function resolveEffectiveGlobals(
       [settingNameOf("style")]: style.decidedBy,
       [settingNameOf("effect")]: effect.decidedBy,
     },
-    // The separator has no session half: the config's value is the whole chain.
+    // [LAW:one-source-of-truth] The separator has no session half: the
+    // config's value is the whole chain.
     separator: globals.default_separator,
   };
 }
