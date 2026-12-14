@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1104",
+      "ref": "refs/pull/1104/merge",
+      "sha": "c1362a4b5d0c5ac87ccef01de4af94120fed9432",
+      "timestamp": "2026-12-14T17:33:43.943Z",
+      "commits": [
+        {
+          "sha": "c1362a4b5d0c5ac87ccef01de4af94120fed9432",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:30:57Z",
+          "message": "Merge 97b1fbe90788f46ffca8a6faac6d8f487e2aa25c into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "97b1fbe90788f46ffca8a6faac6d8f487e2aa25c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:30:36-07:00",
+          "message": "refactor(var-system): one derived-node type held by the store; drop comments that restate code or narrate history\n"
+        },
+        {
+          "sha": "51a946acbc30118220f37076931a29b01d6c4492",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:24:33-07:00",
+          "message": "refactor(var-system): view registries and stores as their own cases; one clock context; cast-free declaration dispatch\n"
+        },
+        {
+          "sha": "870db481046e198d8a603e68ebc9202a75fd6b38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:37-07:00",
+          "message": "refactor(var-system): a store always reads through to what is beneath it; clock reads land in one sink\n"
+        },
+        {
+          "sha": "26bf6841e8e73cc6453254461e0fce48fc1d21a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:34-07:00",
+          "message": "refactor(var-system): a registry always holds a home and a session state; tabulate duration units\n"
+        },
+        {
+          "sha": "279f0722836ba23c7e099f8b8c62e5e91395ac2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:53-07:00",
+          "message": "refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1107",
       "ref": "refs/pull/1107/merge",
       "sha": "b6e4f7697f70b7657f4e0a52623b7c85ddd01081",
@@ -552,42 +602,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T10:07:49-07:00",
           "message": "feat(settings): draw a session's bar at one saved level\n\nA layout group may declare `level: \"user\" | \"project\" | \"local\"`. While it\nis open, that session's bar is drawn from the saved files up to that level\nwith its unsaved picks on top, so it shows what the level would draw were\nthe picks saved there. Closing it, closing whatever encloses it, Back, or\nthe menus' idle close lets the view go and the bar draws every level again.\n\nThe level is session state. A view writes no file, moves no other\nsession's bar, and keeps what the session may write and the lanes it is\ndrawn on, which are read from the whole bar's entry at every level. A level\nview is one more render-cache entry, shared per directory and level,\ncharged as an entry, sharing its compile and, where the files beneath the\ncut are the same, its load, and evicted with the directory's entry. Every\nsession's view follows what it is drawn from through one settle as each\nturn ends and before a due turn draws, which replaces the edit-only\nrefresh.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1104",
-      "ref": "refs/pull/1104/merge",
-      "sha": "e2f016df05d8e0591483e61cf3d840e33f5f8f57",
-      "timestamp": "2026-12-14T17:09:08.959Z",
-      "commits": [
-        {
-          "sha": "e2f016df05d8e0591483e61cf3d840e33f5f8f57",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:07:38-07:00",
-          "message": "Merge 870db481046e198d8a603e68ebc9202a75fd6b38 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "870db481046e198d8a603e68ebc9202a75fd6b38",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:05:37-07:00",
-          "message": "refactor(var-system): a store always reads through to what is beneath it; clock reads land in one sink\n"
-        },
-        {
-          "sha": "26bf6841e8e73cc6453254461e0fce48fc1d21a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:03:34-07:00",
-          "message": "refactor(var-system): a registry always holds a home and a session state; tabulate duration units\n"
-        },
-        {
-          "sha": "279f0722836ba23c7e099f8b8c62e5e91395ac2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:59:53-07:00",
-          "message": "refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n"
         }
       ]
     },

@@ -11394,14 +11394,14 @@ function __esDecorate(ctor, descriptorIn, decorators, contextIn, initializers, e
   var descriptor = descriptorIn || (target ? Object.getOwnPropertyDescriptor(target, contextIn.name) : {});
   var _, done = false;
   for (var i = decorators.length - 1; i >= 0; i--) {
-    var context = {};
-    for (var p2 in contextIn) context[p2] = p2 === "access" ? {} : contextIn[p2];
-    for (var p2 in contextIn.access) context.access[p2] = contextIn.access[p2];
-    context.addInitializer = function(f) {
+    var context2 = {};
+    for (var p2 in contextIn) context2[p2] = p2 === "access" ? {} : contextIn[p2];
+    for (var p2 in contextIn.access) context2.access[p2] = contextIn.access[p2];
+    context2.addInitializer = function(f) {
       if (done) throw new TypeError("Cannot add initializers after decoration has completed");
       extraInitializers.push(accept(f || null));
     };
-    var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context);
+    var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context2);
     if (kind === "accessor") {
       if (result === void 0) continue;
       if (result === null || typeof result !== "object") throw new TypeError("Object expected");
@@ -28863,9 +28863,9 @@ function variadic(fn, cache2, serializer) {
   }
   return computedValue;
 }
-function assemble(fn, context, strategy, cache2, serialize) {
+function assemble(fn, context2, strategy, cache2, serialize) {
   return apply(bind, strategy, [
-    context,
+    context2,
     fn,
     cache2,
     serialize
@@ -32567,9 +32567,9 @@ function variadic2(fn, cache2, serializer) {
   }
   return computedValue;
 }
-function assemble2(fn, context, strategy, cache2, serialize) {
+function assemble2(fn, context2, strategy, cache2, serialize) {
   return apply$22(bind2, strategy, [
-    context,
+    context2,
     fn,
     cache2,
     serialize
@@ -35083,7 +35083,7 @@ var DateTimeFormat = new Proxy(function DateTimeFormat2(locales = void 0, option
     return formatter;
   }
 });
-function initialize(dtf, locales, options, context) {
+function initialize(dtf, locales, options, context2) {
   InitializeDateTimeFormat(dtf, locales, options, {
     tzData: DateTimeFormat.tzData,
     uppercaseLinks: UPPERCASED_LINKS,
@@ -35094,7 +35094,7 @@ function initialize(dtf, locales, options, context) {
     getDefaultTimeZone,
     getInternalSlots: (dtf2) => getInternalSlots(dtf2, true),
     localeData: DateTimeFormat.localeData
-  }, context);
+  }, context2);
 }
 Object.defineProperty(DateTimeFormat, "prototype", { writable: false });
 defineProperty3(DateTimeFormat.prototype, "constructor", { value: DateTimeFormat });
@@ -49148,10 +49148,10 @@ var ITERATOR_PROTOTYPE = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.i
 function render(renderable, options) {
   const opens = active === void 0;
   const visibility = drawsNothing(options) ? "hidden" : "visible";
-  const { phase, drawing: drawing2 } = visibility === "visible" ? { phase: phaseHere(), drawing: options } : hiding(options);
+  const { phase, drawing } = visibility === "visible" ? { phase: phaseHere(), drawing: options } : hiding(options);
   const drawn = runIn(phase, () => {
     options.onVisibility?.(renderable, visibility);
-    return renderable.render(drawing2);
+    return renderable.render(drawing);
   });
   if (visibility === "hidden") {
     runIn(phase, () => {
@@ -49901,7 +49901,7 @@ function* placed(animation3, options, draw3) {
   yield* stampValidityFrame(segments, validityOf(shown, t2, (at, key) => said3.get(at)?.get(key)));
 }
 function placedRender(animation3, options) {
-  return placed(animation3, options, (value, drawing2) => render(drawable2(value), drawing2));
+  return placed(animation3, options, (value, drawing) => render(drawable2(value), drawing));
 }
 function placedMeasure(animation3, options) {
   const t2 = frameTimeOf(options);
@@ -54244,8 +54244,8 @@ function clustered(draft) {
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
-function drawJoin(separator, left, right, context) {
-  const join4 = separator.join(left, right, context);
+function drawJoin(separator, left, right, context2) {
+  const join4 = separator.join(left, right, context2);
   return { render: (options) => Segment.anchorLines([[...render(join4, options)]], JOIN)[0] };
 }
 function drawItem(item2) {
@@ -55565,7 +55565,7 @@ function retainedLayout(element, options) {
   const inputs = fields2.map((name) => options[name]);
   inputs.push(options.frame?.host, !!options.onVisibility, !!options.onStyleError, !!options.declare);
   let hit = true;
-  const drawing2 = layouts.get(element, () => {
+  const drawing = layouts.get(element, () => {
     hit = false;
     const current = element.layoutSnapshot();
     if (!current)
@@ -55613,9 +55613,9 @@ function retainedLayout(element, options) {
     return previous2 instanceof WeakRef ? value !== void 0 && previous2.deref() === value : previous2 === value;
   }) && (time === old.time || time >= old.validity.validFrom && time < old.validity.validUntil) && old.current());
   if (hit)
-    for (const report2 of drawing2.reports)
+    for (const report2 of drawing.reports)
       replay(report2, options);
-  return drawing2.segments;
+  return drawing.segments;
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
@@ -55679,21 +55679,21 @@ var Recolored = class {
       return { painted: handedCells[i].map((cell3) => cell3 === void 0 ? from : returned(frame2(from, cell3))) };
     });
     const painted = ({ look, segment, glyph }) => {
-      const drawing2 = drawings[segment];
-      if (drawing2 === void 0 || !("painted" in drawing2))
+      const drawing = drawings[segment];
+      if (drawing === void 0 || !("painted" in drawing))
         throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
-      return onScreen(drawing2.painted[glyph], look.pair.reverse);
+      return onScreen(drawing.painted[glyph], look.pair.reverse);
     };
     for (const [i, { look, glyphs: glyphs2 }] of walked.entries()) {
       const segment = current[i];
-      const drawing2 = drawings[i];
+      const drawing = drawings[i];
       const sides = neighbours.get(i);
-      if (look === void 0 || drawing2 === void 0)
+      if (look === void 0 || drawing === void 0)
         yield segment;
-      else if ("joined" in drawing2)
-        yield sides === void 0 ? segment : this._rejoined(segment, look, drawing2.joined, sides, painted, frame2, drawn);
+      else if ("joined" in drawing)
+        yield sides === void 0 ? segment : this._rejoined(segment, look, drawing.joined, sides, painted, frame2, drawn);
       else
-        yield* this._repainted(segment, look, glyphs2, drawing2.painted, drawn);
+        yield* this._repainted(segment, look, glyphs2, drawing.painted, drawn);
     }
   }
   /** `segment`'s cells drawn in the looks the effect painted them. */
@@ -56583,8 +56583,8 @@ function lightLoop(what, curve, glow, z, level) {
   return { touch: light(glow), field: field2 };
 }
 function bounds(drawn) {
-  return extents.get(drawn, (drawing2) => {
-    const cells = drawing2.cells();
+  return extents.get(drawn, (drawing) => {
+    const cells = drawing.cells();
     const [left, right] = extent(cells.map((cell3) => cell3.col));
     const [top, bottom] = extent(cells.map((cell3) => cell3.row));
     return { left, top, width: right - left + 1, height: bottom - top + 1 };
@@ -60266,7 +60266,7 @@ var declaredRenderer = ({ lane }) => lane === null ? LANELESS : rendererOf(lane)
 var drawingRenderer = ({ lane }, following) => lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
 var MOVING_FPS = 30;
-var runsEffects = (drawing2, drawnBy2) => drawing2.by === "feed" || DRAWS_BAR_ITSELF[drawing2.client] || RENDERERS[drawnBy2].lane === null;
+var runsEffects = (drawing, drawnBy2) => drawing.by === "feed" || DRAWS_BAR_ITSELF[drawing.client] || RENDERERS[drawnBy2].lane === null;
 var DRAWING_VAR = "drawing";
 var drawingVar = (field2) => `${DRAWING_VAR}.${field2}`;
 var UNFOLLOWED = { subscribers: 0, fps: 0, shown: true };
@@ -64143,11 +64143,11 @@ var Parser = class {
     });
     return decodeStringLiteral(t2.value, t2.pos, this.source);
   }
-  parsePipeline(context) {
+  parsePipeline(context2) {
     const startPos = this.peek().pos;
-    const decls = this.tryParseDecls(context);
+    const decls = this.tryParseDecls(context2);
     const end = this.peek();
-    if (end.type === "RightDelim" || end.type === "RightParen") throw this.errAt(end, `missing value for ${context}`, { expected: "command" });
+    if (end.type === "RightDelim" || end.type === "RightParen") throw this.errAt(end, `missing value for ${context2}`, { expected: "command" });
     const cmds = [this.parseCommand()];
     while (this.peek().type === "Pipe") {
       this.next();
@@ -64166,7 +64166,7 @@ var Parser = class {
       cmds
     };
   }
-  tryParseDecls(context) {
+  tryParseDecls(context2) {
     if (!isDeclTarget(this.peek())) return void 0;
     let n = 1;
     while (this.peek(n).type === "Comma") {
@@ -64178,7 +64178,7 @@ var Parser = class {
     const vars = [varFromToken(this.next())];
     while (this.peek().type === "Comma") {
       const comma = this.next();
-      if (vars.length === (context === "range" ? 2 : 1)) throw this.errAt(comma, `too many declarations in ${context}`);
+      if (vars.length === (context2 === "range" ? 2 : 1)) throw this.errAt(comma, `too many declarations in ${context2}`);
       vars.push(varFromToken(this.expect("Variable", "$variable")));
     }
     return {
@@ -78652,9 +78652,9 @@ var SessionEffects = class {
       };
     };
     const over2 = ({ since, done }) => done(at - since);
-    const shown = (id2, drawing2, last3) => ({
-      drawing: drawing2,
-      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id2, drawing2) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
+    const shown = (id2, drawing, last3) => ({
+      drawing,
+      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id2, drawing) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
     });
     const gone = (id2, last3) => {
       if (last3 === void 0 || last3.drawing.opened || last3.drawing.own.length === 0)
@@ -78669,8 +78669,8 @@ var SessionEffects = class {
         throw new Error(`placement "${id2}" was reached twice in one frame`);
       reachedIds.add(id2);
       const last3 = before?.(id2);
-      const { drawing: drawing2, deeper } = given.returned(id2, lines2);
-      const now3 = drawing2 === null ? gone(id2, last3) : shown(id2, drawing2, last3);
+      const { drawing, deeper } = given.returned(id2, lines2);
+      const now3 = drawing === null ? gone(id2, last3) : shown(id2, drawing, last3);
       if (now3 === void 0) return lines2;
       if (now3.passage !== null) {
         passages.set(id2, now3.passage);
@@ -78679,7 +78679,7 @@ var SessionEffects = class {
           t: at - now3.passage.since
         });
       }
-      return drawing2 === null ? [...now3.drawing.own, ...deeper] : lines2;
+      return drawing === null ? [...now3.drawing.own, ...deeper] : lines2;
     };
     const ownPart = (placement, name2) => {
       let selection2 = placements.get(placement);
@@ -79064,9 +79064,9 @@ function setFlag(flags, mask2, newValue) {
   }
   return flags;
 }
-function assert20223DecoratorType(context, types2) {
-  if (__MOBX_DEV__ && !types2.includes(context.kind)) {
-    die(`The decorator applied to '${String(context.name)}' cannot be used on a ${context.kind} element`);
+function assert20223DecoratorType(context2, types2) {
+  if (__MOBX_DEV__ && !types2.includes(context2.kind)) {
+    die(`The decorator applied to '${String(context2.name)}' cannot be used on a ${context2.kind} element`);
   }
 }
 var $mobx = /* @__PURE__ */ Symbol("mobx administration");
@@ -79233,15 +79233,15 @@ function extend_$4(adm, key, descriptor, proxyTrap) {
   const actionDescriptor = createActionDescriptor(adm, this, key, descriptor);
   return adm.defineProperty_(key, actionDescriptor, proxyTrap);
 }
-function decorateAction20223_(annotation, mthd, context) {
+function decorateAction20223_(annotation, mthd, context2) {
   if (__MOBX_DEV__) {
-    assert20223DecoratorType(context, ["method", "field"]);
+    assert20223DecoratorType(context2, ["method", "field"]);
   }
   const {
     kind,
     name,
     addInitializer
-  } = context;
+  } = context2;
   const ann = annotation;
   const _createAction = (m) => {
     var _ann$options_$name, _ann$options_, _ann$options_$autoAct, _ann$options_2;
@@ -79346,15 +79346,15 @@ function extend_$3(adm, key, descriptor, proxyTrap) {
   const flowDescriptor = createFlowDescriptor(adm, this, key, descriptor, (_this$options_2 = this.options_) == null ? void 0 : _this$options_2.bound);
   return adm.defineProperty_(key, flowDescriptor, proxyTrap);
 }
-function decorateFlow20223_(annotation, mthd, context) {
+function decorateFlow20223_(annotation, mthd, context2) {
   var _annotation$options_;
   if (__MOBX_DEV__) {
-    assert20223DecoratorType(context, ["method"]);
+    assert20223DecoratorType(context2, ["method"]);
   }
   const {
     name,
     addInitializer
-  } = context;
+  } = context2;
   if (!isFlow(mthd)) {
     mthd = flow(mthd);
   }
@@ -79421,15 +79421,15 @@ function extend_$2(adm, key, descriptor, proxyTrap) {
     set: descriptor.set
   }), proxyTrap);
 }
-function decorateComputed20223_(annotation, get3, context) {
+function decorateComputed20223_(annotation, get3, context2) {
   if (__MOBX_DEV__) {
-    assert20223DecoratorType(context, ["getter"]);
+    assert20223DecoratorType(context2, ["getter"]);
   }
   const ann = annotation;
   const {
     name: key,
     addInitializer
-  } = context;
+  } = context2;
   let computedValues;
   function createComputedValue(target, adm) {
     const options = assign({}, ann.options_, {
@@ -79491,18 +79491,18 @@ function extend_$1(adm, key, descriptor, proxyTrap) {
   assertObservableDescriptor(adm, this, key, descriptor);
   return adm.defineObservableProperty_(key, descriptor.value, (_this$options_$enhanc = (_this$options_ = this.options_) == null ? void 0 : _this$options_.enhancer_) != null ? _this$options_$enhanc : deepEnhancer, proxyTrap);
 }
-function decorateObservable20223_(annotation, desc, context) {
+function decorateObservable20223_(annotation, desc, context2) {
   if (__MOBX_DEV__) {
-    if (context.kind === "field") {
-      throw die(`Please use \`@observable accessor ${String(context.name)}\` instead of \`@observable ${String(context.name)}\``);
+    if (context2.kind === "field") {
+      throw die(`Please use \`@observable accessor ${String(context2.name)}\` instead of \`@observable ${String(context2.name)}\``);
     }
-    assert20223DecoratorType(context, ["accessor"]);
+    assert20223DecoratorType(context2, ["accessor"]);
   }
   const ann = annotation;
   const {
     kind,
     name
-  } = context;
+  } = context2;
   if (kind !== "accessor") {
     return;
   }
@@ -79616,9 +79616,9 @@ function extend_(adm, key, descriptor, proxyTrap) {
   return observableAnnotation2.extend_(adm, key, descriptor, proxyTrap);
 }
 function createDecoratorAnnotation(annotation, decorate) {
-  return assign(function decoratorAnnotation(value, context) {
-    if (context && typeof context.kind === "string") {
-      return decorate(annotation, value, context);
+  return assign(function decoratorAnnotation(value, context2) {
+    if (context2 && typeof context2.kind === "string") {
+      return decorate(annotation, value, context2);
     }
     if (__MOBX_DEV__) {
       die(`Invalid arguments for \`${annotation.annotationType_}\``);
@@ -80253,7 +80253,7 @@ function checkIfStateReadsAreAllowed(observable2) {
     console.warn(`[mobx] Observable '${observable2.name_}' being read outside a reactive context.`);
   }
 }
-function trackDerivedFunction(derivation, f, context) {
+function trackDerivedFunction(derivation, f, context2) {
   const prevAllowStateReads = __MOBX_DEV__ ? allowStateReadsStart(true) : true;
   changeDependenciesStateTo0(derivation);
   derivation.newObserving_ = new Array(
@@ -80268,10 +80268,10 @@ function trackDerivedFunction(derivation, f, context) {
   globalState.inBatch++;
   let result;
   if (globalState.disableErrorBoundaries === true) {
-    result = f.call(context);
+    result = f.call(context2);
   } else {
     try {
-      result = f.call(context);
+      result = f.call(context2);
     } catch (e) {
       result = new CaughtException(e);
     }
@@ -85799,15 +85799,7 @@ init_globals();
 // src/template-engine/scope.ts
 init_globals();
 function buildScope(store) {
-  const names = new Set(store.names());
-  return makeProxy(store, { names, namespaces: namespacesOf(names) }, "");
-}
-function namespacesOf(names) {
-  return new Set(
-    [...names].flatMap(
-      (name) => name.split(".").slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join("."))
-    )
-  );
+  return makeProxy(store, store.scopeShape(), "");
 }
 var BAR_ROOT = /* @__PURE__ */ Symbol("Candybar template root");
 function isBarRoot(data) {
@@ -87013,19 +87005,16 @@ var forever = () => ({
   validFrom: -Infinity,
   validUntil: Infinity
 });
-var drawing = null;
-var NO_DERIVATION = /* @__PURE__ */ Symbol("no derivation");
-var IDLE = { reads: forever(), derivation: NO_DERIVATION };
-var sink = IDLE;
+var context = null;
 var tracking = () => getGlobalState().trackingDerivation;
 function timedAnswer(evaluate) {
-  const previous2 = sink;
+  const outer = drawInProgress("timed answer");
   const reads = forever();
-  sink = { reads, derivation: tracking() };
+  context = { ...outer, collector: { reads, derivation: tracking() } };
   try {
     return { value: evaluate(), reads };
   } finally {
-    sink = previous2;
+    context = outer;
   }
 }
 function hear(into, mark3) {
@@ -87033,7 +87022,7 @@ function hear(into, mark3) {
   into.validUntil = Math.min(into.validUntil, mark3.validUntil);
 }
 function hearClockReads(reads) {
-  const into = sink.reads;
+  const into = drawInProgress("cached clock reads").collector.reads;
   hear(into, reads);
   if (reads.instant !== void 0) into.instant = reads.instant;
   if (reads.requiresDate) into.requiresDate = true;
@@ -87044,7 +87033,7 @@ function validClockReads(reads, at, timeline) {
   return (reads.instant === void 0 || reads.instant === at) && (!reads.requiresDate || isDateInstant(at)) && at >= reads.validFrom && at < reads.validUntil && (!old || timeline.playing === old.playing && timeline.time === old.time && timeline.rate === old.rate && (!old.playing || timeline.playing && timeline.origin === old.origin));
 }
 function bindClock(at, timeline) {
-  if (drawing !== null) {
+  if (context !== null) {
     throw new Error("a draw is already in progress: draws do not nest");
   }
   const bound = {
@@ -87053,20 +87042,25 @@ function bindClock(at, timeline) {
     frame: {
       time: at,
       onValidity: (interval) => {
-        hear(sink.reads, interval);
+        hear(drawInProgress("validity").collector.reads, interval);
       }
     },
     reads: forever()
   };
-  drawing = bound;
-  const outer = sink;
-  sink = { reads: bound.reads, derivation: NO_DERIVATION };
+  const own2 = {
+    drawing: bound,
+    collector: { reads: bound.reads, derivation: null }
+  };
+  context = own2;
   return {
     heard: () => bound.reads.instant ?? bound.reads.validUntil,
     validAt: (next3) => validClockReads(bound.reads, next3, timeline),
+    // [LAW:no-silent-failure] A draw ends only from its own scope, with no
+    // timed answer open inside it.
     [disposeSymbol]: () => {
-      drawing = null;
-      sink = outer;
+      if (context !== own2)
+        throw new Error("a draw ended inside a timed answer or another draw");
+      context = null;
     }
   };
 }
@@ -87082,41 +87076,44 @@ function withDrawInputs(read3) {
 }
 function requireDrawInput(path42) {
   const derivation = tracking();
-  if (derivation && derivation !== sink.derivation && derivation !== drawInputReader)
+  if (derivation && derivation !== context?.collector.derivation && derivation !== drawInputReader)
     throw new Error(
       `draw input ${path42} was read by a value that keeps its answer; a source cache key must read stored inputs`
     );
 }
 function drawInProgress(read3) {
+  if (context === null) {
+    throw new Error(`the clock was read outside a draw (${read3})`);
+  }
+  return context;
+}
+function clockRead(read3) {
   const derivation = tracking();
-  if (derivation && derivation !== sink.derivation) {
+  if (derivation && derivation !== context?.collector.derivation) {
     throw new Error(
       `the clock was read by a value that keeps its answer (${read3}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant \u2014 name it: {{ .clock }}`
     );
   }
-  if (drawing === null) {
-    throw new Error(`the clock was read outside a draw (${read3})`);
-  }
-  return drawing;
+  return drawInProgress(read3);
 }
 var CLOCK = {
   civilDate: () => {
-    const bound = drawInProgress("civil date");
-    const reads = sink.reads;
+    const { drawing: bound, collector } = clockRead("civil date");
+    const { reads } = collector;
     const date = dateOf(bound.at);
     if (Number.isNaN(date.getTime())) reads.instant = bound.at;
     else reads.requiresDate = true;
     return date;
   },
   now: () => {
-    const bound = drawInProgress("now");
-    sink.reads.instant = bound.at;
+    const { drawing: bound, collector } = clockRead("now");
+    collector.reads.instant = bound.at;
     return dateOf(bound.at);
   },
-  frame: () => drawInProgress("frame").frame,
+  frame: () => clockRead("frame").drawing.frame,
   timeline: () => {
-    const bound = drawInProgress("timeline");
-    sink.reads.timeline = bound.timeline;
+    const { drawing: bound, collector } = clockRead("timeline");
+    collector.reads.timeline = bound.timeline;
     return bound.timeline;
   }
 };
@@ -91686,7 +91683,7 @@ var PresentedFrames = class {
     this.configs.set(config, token);
     return token;
   }
-  accept(id2, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
+  accept(id2, { session, by, target, frame: frame2, drawing, transition: transition2 }, checkpoint) {
     const prior = this.sessions.get(session) ?? { surfaces: {} };
     const previous2 = prior.surfaces[by];
     if (previous2 !== void 0 && id2 <= previous2.id) return null;
@@ -91702,7 +91699,7 @@ var PresentedFrames = class {
       }
       motion = {
         id: id2,
-        drawing: drawing2,
+        drawing,
         motion: anchor === handed2.anchor ? handed2 : { ...handed2, anchor }
       };
     }
@@ -91751,8 +91748,8 @@ var PresentedFrames = class {
     );
   }
   drawingFps(session) {
-    const drawing2 = this.sessions.get(session)?.motion?.drawing;
-    return drawing2?.by === "feed" ? drawing2.fps : 1;
+    const drawing = this.sessions.get(session)?.motion?.drawing;
+    return drawing?.by === "feed" ? drawing.fps : 1;
   }
   effects(session, fallback) {
     return new SessionEffects(
@@ -91995,461 +91992,6 @@ function shellEnvOf(declared = []) {
 // src/var-system/sources.ts
 init_globals();
 
-// src/var-system/store.ts
-init_globals();
-var unwritten = (value) => isPending(value);
-var BoxNode = class {
-  constructor(name, type3, initial2, clock) {
-    this.name = name;
-    this.type = type3;
-    this.clock = clock;
-    if (!unwritten(initial2)) assertType(name, type3, initial2, "initial value");
-    this.cell = observable.box(initial2, { deep: false });
-    this.lastChangedAt = unwritten(initial2) ? null : clock.now();
-  }
-  name;
-  type;
-  clock;
-  kind = "box";
-  cell;
-  // [LAW:single-enforcer] One write path (`set`) updates both the value and
-  // the timestamp; introspection reads from the same place renderers do.
-  //
-  // It records when the value last CHANGED, which is what debug.ts calls the
-  // node's age and what anyone reading that age is asking (brandon-var-system-
-  // 1tl). Stamping every write instead reported attempts, and reported them most
-  // misleadingly in the one situation where the age is consulted: a source
-  // re-running with no effect.
-  lastChangedAt;
-  // [LAW:types-are-the-program] Not written yet is not a value: it is read as
-  // THE pending signal, which every place a template is evaluated takes as its
-  // own outcome.
-  read() {
-    const value = this.cell.get();
-    if (unwritten(value)) {
-      throw new PendingValueError(
-        this.name,
-        `variable "${this.name}" has no value yet: nothing has written it`
-      );
-    }
-    return value;
-  }
-  // A box written pending is not answered yet again: what its payload holds
-  // is a source that has not answered (src/renderer/render-payload.ts).
-  set(value) {
-    if (!unwritten(value)) assertType(this.name, this.type, value, "set value");
-    if (compareStructural(this.cell.get(), value)) return;
-    this.cell.set(value);
-    this.lastChangedAt = this.clock.now();
-  }
-  lastUpdatedMs() {
-    return this.lastChangedAt;
-  }
-  // The cell as written, pending included: what `stored` reads.
-  stored() {
-    return this.cell.get();
-  }
-};
-var Kept = class {
-  cell;
-  // `what` names the value in a refusal: `Variable "x"`, `Derived value "x"`.
-  // `equals` is what counts as a change: MobX's own comparison unless given.
-  constructor(what, deriver, equals) {
-    this.cell = computed(deriver, {
-      keepAlive: true,
-      ...equals !== void 0 && { equals }
-    });
-    if (typeof this.cell.suspend_ !== "function") {
-      throw new TypeError(
-        `${what}: this MobX's computed has no suspend_; release() cannot unsubscribe it`
-      );
-    }
-    if (typeof this.cell.keepAlive_ !== "boolean") {
-      throw new TypeError(
-        `${what}: this MobX's computed has no keepAlive_ flag; release() cannot lift it`
-      );
-    }
-  }
-  read() {
-    return this.cell.get();
-  }
-  // Unsubscribe from every dependency and drop the cached value. A keepAlive
-  // computed never does this on its own — MobX keeps it subscribed to whatever
-  // it read for as long as those observables live, which for a daemon-wide
-  // observable (the SessionState atom) is the life of the daemon, and that
-  // subscription kept every disposed config's whole store reachable
-  // (brandon-unfiled-3248.t14). MobX offers no public release for a keepAlive
-  // computed, so this lifts the guard its own teardown checks and runs that
-  // teardown. Must run inside an action: the unobservation it cascades is
-  // settled when the outermost batch ends.
-  // [LAW:single-enforcer] exception: two MobX internals (`keepAlive_`,
-  // `suspend_`) are reached here and nowhere else; the constructor refuses a
-  // MobX without them, and test/integration/var-store-dispose.test.ts pins the effect.
-  release() {
-    this.cell.keepAlive_ = false;
-    this.cell.suspend_();
-  }
-};
-var Projected = class {
-  constructor(deriver) {
-    this.deriver = deriver;
-  }
-  deriver;
-  read() {
-    return this.deriver();
-  }
-};
-var ComputedNode = class {
-  constructor(name, type3, deriver) {
-    this.name = name;
-    this.type = type3;
-    this.cell = new Kept(`Variable "${name}"`, () => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "computed result");
-      return v;
-    });
-  }
-  name;
-  type;
-  kind = "computed";
-  cell;
-  read() {
-    return this.cell.read();
-  }
-  release() {
-    this.cell.release();
-  }
-  lastUpdatedMs() {
-    return null;
-  }
-};
-var ProjectionNode = class {
-  constructor(name, type3, deriver) {
-    this.name = name;
-    this.type = type3;
-    this.cell = new Projected(() => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "projection result");
-      return v;
-    });
-  }
-  name;
-  type;
-  kind = "projection";
-  cell;
-  read() {
-    return this.cell.read();
-  }
-  lastUpdatedMs() {
-    return null;
-  }
-};
-var DocumentCell = class {
-  constructor(name, initial2, clock) {
-    this.name = name;
-    this.clock = clock;
-    this.cell = observable.box(shaped2(initial2), { deep: false });
-    this.lastChangedAt = initial2.kind === "pending" ? null : clock.now();
-  }
-  name;
-  clock;
-  kind = "document";
-  cell;
-  lastChangedAt;
-  read() {
-    return this.cell.get();
-  }
-  set(value) {
-    const next3 = shaped2(value);
-    if (sameDocument(this.cell.get(), next3)) return;
-    this.cell.set(next3);
-    this.lastChangedAt = this.clock.now();
-  }
-  lastUpdatedMs() {
-    return this.lastChangedAt;
-  }
-};
-var DerivedDocument = class {
-  constructor(name, deriver) {
-    this.name = name;
-    this.cell = new Kept(
-      `Variable "${name}"`,
-      () => shaped2(deriver()),
-      sameDocument
-    );
-  }
-  name;
-  kind = "document";
-  cell;
-  read() {
-    return this.cell.read();
-  }
-  release() {
-    this.cell.release();
-  }
-  lastUpdatedMs() {
-    return null;
-  }
-};
-function documentKey(outcome) {
-  return JSON.stringify(outcome);
-}
-function sameDocument(a, b) {
-  return documentKey(a) === documentKey(b);
-}
-function shaped2(outcome) {
-  return outcome.kind === "ok" ? { kind: "ok", value: toDocument(outcome.value) } : outcome;
-}
-function assertType(name, declared, value, context) {
-  const actual = typeOf(value);
-  if (actual !== declared) {
-    throw new TypeError(
-      `Variable "${name}": ${context} type ${actual} does not match declared type ${declared}`
-    );
-  }
-}
-var NOTHING_BENEATH = {
-  has: () => false,
-  names: () => [],
-  find: () => void 0
-};
-var VariableStore = class {
-  // [LAW:one-source-of-truth] `clock` stamps when each box and document last
-  // changed; a child store reads the same one as its parent.
-  constructor(clock, parent = NOTHING_BENEATH) {
-    this.clock = clock;
-    this.parent = parent;
-  }
-  clock;
-  parent;
-  // [LAW:no-ambient-temporal-coupling] Which names are declared is itself
-  // observable: a reaction that read a name before its declaration (a cache
-  // key over a variable declared after it) re-runs when it is declared, so
-  // what it sees does not depend on the order the config lists variables in.
-  // `deep: false` keeps each node the object it was declared as.
-  nodes = observable.map(void 0, {
-    deep: false
-  });
-  defineBox(name, type3, initial2) {
-    this.declare(name, new BoxNode(name, type3, initial2, this.clock));
-  }
-  defineDocument(name, initial2) {
-    this.declare(name, new DocumentCell(name, initial2, this.clock));
-  }
-  // A document whose reading the deriver computes from what it reads.
-  defineDerivedDocument(name, deriver) {
-    this.declare(name, new DerivedDocument(name, deriver));
-  }
-  // Computed deriver receives a `read` function that returns the value
-  // of any variable in the store. Calling `read(other)` from inside the
-  // deriver is what registers the dependency with MobX — the deriver's
-  // body is the dep graph.
-  defineComputed(name, type3, deriver) {
-    this.defineDerived(name, type3, "computed", deriver);
-  }
-  defineDerived(name, type3, derivation, deriver) {
-    const reader = (other) => this.read(other);
-    const Node = derivation === "computed" ? ComputedNode : ProjectionNode;
-    this.declare(name, new Node(name, type3, () => deriver(reader)));
-  }
-  // A derived value of this store that is no variable — a template a draw
-  // evaluates (src/dsl/parts.ts) — held as a variable's would be: kept until
-  // what it read changes, or derived at every read, and released with them.
-  derive(name, derivation, deriver) {
-    this.refuseDisposed(`Derived value "${name}"`);
-    if (derivation === "projection") return new Projected(deriver);
-    const kept2 = new Kept(`Derived value "${name}"`, deriver);
-    this.kept.push(kept2);
-    return kept2;
-  }
-  kept = [];
-  read(name) {
-    return this.requireVar(name).read();
-  }
-  readDocument(name) {
-    const node = this.requireNode(name);
-    if (node.kind !== "document") {
-      throw new TypeError(
-        `Variable "${name}" is a ${node.kind}, not a document`
-      );
-    }
-    return node.read();
-  }
-  // A written node's value as stored, pending included and nothing
-  // serialized: a box's value or a document's reading. Read in a reaction, it
-  // moves exactly when the node is written, which its own compare decides.
-  stored(name) {
-    const node = this.requireNode(name);
-    if (node.kind === "document") return node.read();
-    if (node.kind !== "box") {
-      throw new TypeError(
-        `Variable "${name}" is a ${node.kind}, not a written node`
-      );
-    }
-    return node.stored();
-  }
-  setDocument(name, value) {
-    const node = this.requireOwn(name);
-    if (!(node instanceof DocumentCell)) {
-      throw new TypeError(
-        node.kind === "document" ? `Variable "${name}" is a derived document: what it reads decides it, and nothing writes it` : `Variable "${name}" is a ${node.kind}, not a document (use defineDocument to create one)`
-      );
-    }
-    runInAction(() => node.set(value));
-  }
-  setBox(name, value) {
-    const node = this.requireOwn(name);
-    if (node.kind !== "box") {
-      throw new TypeError(
-        `Variable "${name}" is a ${node.kind}, not a box (use defineBox to create a settable variable)`
-      );
-    }
-    runInAction(() => node.set(value));
-  }
-  // Wrap multi-variable updates so dependents only invalidate once per
-  // batch. Used by the render path to push a whole input payload before
-  // any computed re-evaluates.
-  runInAction(fn) {
-    runInAction(fn);
-  }
-  has(name) {
-    return this.nodes.has(name) || this.parent.has(name);
-  }
-  getType(name) {
-    return this.requireVar(name).type;
-  }
-  getKind(name) {
-    return this.requireNode(name).kind;
-  }
-  // [LAW:one-source-of-truth] A dependant sees the same change a node's own
-  // observers see, with pending blocking a first run and failures counting
-  // as changes. A document key uses the store's own structural comparison.
-  //
-  // [LAW:types-are-the-program] Pending passes through: a key over a value not
-  // answered yet is not answered yet either.
-  changeKey(name) {
-    const node = this.requireNode(name);
-    if (node.kind === "document") {
-      const doc = node.read();
-      return doc.kind === "pending" ? doc : ok(["document", documentKey(doc)]);
-    }
-    try {
-      return ok(["scalar", node.type, String(node.read())]);
-    } catch (e) {
-      const pending = readPending(e);
-      return pending !== void 0 ? PENDING : ok(["failed", e instanceof Error ? e.message : String(e)]);
-    }
-  }
-  // [LAW:types-are-the-program] Introspection (src/renderer/debug.ts) needs
-  // the whole node — type, kind, lastUpdatedMs — in one lookup, but
-  // returning the BoxNode directly would leak `.set` structurally even
-  // though VarNode does not advertise it. The returned wrapper is a fresh
-  // object exposing only the VarNode surface — `.set` is unreachable at
-  // any level (no structural escape, no plain-JS reach-through). The
-  // mutation path remains gated behind `setBox`, which wraps in
-  // runInAction to satisfy MobX strict-mode.
-  //
-  // [LAW:single-enforcer] One requireNode call per consumer-row — the
-  // round-1 dedup fix in introspectVars relies on the caller getting both
-  // type/kind and a read() in one go without paying for a second
-  // requireNode. The wrapper preserves that.
-  getNode(name) {
-    const node = this.requireNode(name);
-    return node.kind === "document" ? {
-      name: node.name,
-      kind: node.kind,
-      read: () => node.read(),
-      lastUpdatedMs: () => node.lastUpdatedMs()
-    } : {
-      name: node.name,
-      type: node.type,
-      kind: node.kind,
-      read: () => node.read(),
-      lastUpdatedMs: () => node.lastUpdatedMs()
-    };
-  }
-  names() {
-    return [...this.parent.names(), ...this.nodes.keys()];
-  }
-  // Release every computed's subscriptions, so nothing outliving this store
-  // (the daemon-wide SessionState atom) keeps it reachable. The store's own
-  // boxes and documents die with it; only the computeds hold references
-  // outward. Reads after dispose still answer — a released computed recomputes
-  // uncached, and outside a batch subscribes to nothing (inside one, MobX
-  // tracks it for the batch and unobserves again as the batch ends) — so a
-  // late reader cannot resubscribe the store to the world for good. A
-  // declaration after dispose would: it would mint a keepAlive computed with
-  // no release to come, so `declare` and `derive` refuse it. Returns how many computeds it
-  // released, the fact the caller's log line carries (0 on a second call). One action, so the
-  // cascading unobservation settles once, when it ends. [LAW:single-enforcer]
-  // called by SourceRegistry.dispose, the one teardown of everything a config
-  // holds.
-  dispose() {
-    if (this.disposed) return 0;
-    this.disposed = true;
-    let released = 0;
-    runInAction(() => {
-      for (const node of this.nodes.values()) {
-        if (node instanceof ComputedNode || node instanceof DerivedDocument) {
-          node.release();
-          released++;
-        }
-      }
-      for (const kept2 of this.kept) kept2.release();
-    });
-    return released + this.kept.length;
-  }
-  disposed = false;
-  // The node `name` names here or beneath, or none.
-  find(name) {
-    return this.nodes.get(name) ?? this.parent.find(name);
-  }
-  requireNode(name) {
-    const node = this.find(name);
-    if (!node) throw new ReferenceError(`Unknown variable "${name}"`);
-    return node;
-  }
-  // [LAW:single-enforcer] The one door a write takes: a node of this store.
-  // A view writing its directory's node would write every session's value.
-  requireOwn(name) {
-    const node = this.nodes.get(name);
-    if (node !== void 0) return node;
-    if (this.parent.has(name)) {
-      throw new Error(
-        `Variable "${name}" lives in the directory's store; a session's view cannot write it`
-      );
-    }
-    throw new ReferenceError(`Unknown variable "${name}"`);
-  }
-  // [LAW:parse-dont-validate] The scalar reads (`read`, `getType`) demand a
-  // VarNode; a document reached through them is a caller asking a namespace
-  // for a scalar, said so by name rather than coerced to text.
-  requireVar(name) {
-    const node = this.requireNode(name);
-    if (node.kind === "document") {
-      throw new TypeError(
-        `Variable "${name}" is a document; read its fields by path (.${name}.<field>)`
-      );
-    }
-    return node;
-  }
-  // [LAW:no-silent-failure] A computed declared after dispose has no release
-  // to come: it would subscribe to the world and hold this store exactly as
-  // before brandon-unfiled-3248.t14.
-  refuseDisposed(what) {
-    if (this.disposed) {
-      throw new Error(`${what}: cannot declare on a disposed store`);
-    }
-  }
-  declare(name, node) {
-    this.refuseDisposed(`Variable "${name}"`);
-    if (this.has(name)) {
-      throw new Error(`Variable "${name}" is already declared`);
-    }
-    runInAction(() => this.nodes.set(name, node));
-  }
-};
-
 // src/facts/world-state.ts
 init_globals();
 var UNREAD_ENV = PENDING;
@@ -92470,30 +92012,22 @@ var SHORT_DIGEST_LENGTH = 7;
 var shortDigest = (digest2) => digest2.slice(0, SHORT_DIGEST_LENGTH);
 
 // src/var-system/sources.ts
-var NO_SESSION_STATE = {
-  get: (_session, key) => {
-    throw new Error(
-      `state key "${key}": SourceRegistry was constructed without a SessionState \u2014 state-kind variables require a SessionState (the daemon provides one; tests must supply one)`
-    );
-  },
-  revision: () => 0
-};
-var NO_HOME = {
-  getLastError: () => void 0,
-  cachePolicyFaults: () => /* @__PURE__ */ new Map(),
-  holds: () => false
-};
 var TORN_WRITE_SETTLE_MS = 250;
-var DURATION_UNIT_MS = {
-  ms: 1,
-  s: 1e3,
-  m: 6e4,
-  h: 36e5
-};
+var DURATION_UNIT_MS = /* @__PURE__ */ new Map([
+  ["ms", 1],
+  ["s", 1e3],
+  ["m", 6e4],
+  ["h", 36e5]
+]);
+var DURATION = new RegExp(
+  `^(\\d+(?:\\.\\d+)?)(${[...DURATION_UNIT_MS.keys()].join("|")})$`
+);
 function parseDuration(s) {
-  const m = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(s);
-  if (!m) throw new RangeError(`Invalid duration: "${s}"`);
-  return parseFloat(m[1]) * DURATION_UNIT_MS[m[2]];
+  const [, amount, unit] = DURATION.exec(s) ?? [];
+  const ms = DURATION_UNIT_MS.get(unit ?? "");
+  if (amount === void 0 || ms === void 0)
+    throw new RangeError(`Invalid duration: "${s}"`);
+  return parseFloat(amount) * ms;
 }
 function parserIdOf(parse3) {
   switch (parse3.kind) {
@@ -92567,18 +92101,15 @@ function coerceToType(raw, type3) {
   return toBool(raw);
 }
 var EMPTY_INPUT = { string: "", number: 0, boolean: false };
-var SourceRegistry = class _SourceRegistry {
-  // defaultEmptyValue is the config's cosmetic `default_empty_value`.
-  //
-  // sessionState lets the daemon inject its singleton so state-kind variables
-  // share one MobX atom and one disk-persistence layer with the click verbs.
-  // Omitted in tests that don't exercise state vars.
-  constructor(store, region, defaultEmptyValue = EMPTY_INPUT.string, sessionState = NO_SESSION_STATE, home = NO_HOME) {
-    this.store = store;
-    this.region = region;
-    this.defaultEmptyValue = defaultEmptyValue;
-    this.sessionState = sessionState;
-    this.home = home;
+var SourceRegistry = class {
+  constructor(options) {
+    this.options = options;
+    const { store, region, defaultEmptyValue, sessionState } = options;
+    [this.store, this.region] = [store, region];
+    [this.defaultEmptyValue, this.sessionState] = [
+      defaultEmptyValue,
+      sessionState
+    ];
     this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
     this.cleanups.push(observe(this.subscriptionsNow, () => {
@@ -92586,11 +92117,7 @@ var SourceRegistry = class _SourceRegistry {
     this.cleanups.push(observe(this.envNow, () => {
     }));
   }
-  store;
-  region;
-  defaultEmptyValue;
-  sessionState;
-  home;
+  options;
   calendar;
   lastErrors = /* @__PURE__ */ new Map();
   // A cache policy that cannot fire is a STANDING fault, not a read's
@@ -92704,21 +92231,20 @@ var SourceRegistry = class _SourceRegistry {
   published() {
     return this.publishedNow.get();
   }
-  // [LAW:one-source-of-truth] A session's view of this directory home
-  // (brandon-unfiled-3248.8ro6, step 2): a registry of its own over a store of
-  // its own, which reads through to this one. The session's values are
-  // declared there, so its inputs, its state and its derivations are its own,
-  // and what its sources fail with is recorded there; a directory value it
-  // reads is this home's one node, and its failure this home's one record. It
-  // shares the daemon's session state, and is disposed on its
-  // own: a session leaving the directory disposes nothing of it.
+  store;
+  region;
+  defaultEmptyValue;
+  sessionState;
+  // [LAW:one-source-of-truth] A session's view of this directory home: a
+  // registry over a store of its own that reads through to this one. Its
+  // inputs, state, derivations and failures are its own; a directory value it
+  // reads is this home's one node and one record. It shares the session state
+  // and is disposed on its own.
   view() {
-    return new _SourceRegistry(
-      new VariableStore(this.store.clock, this.store),
-      this.region,
-      this.defaultEmptyValue,
-      this.sessionState,
-      this
+    return new ViewRegistry(
+      { ...this.options, store: this.store.view() },
+      this,
+      this.store
     );
   }
   // [LAW:one-source-of-truth] The registry IS the owner of its store — every
@@ -92959,8 +92485,7 @@ var SourceRegistry = class _SourceRegistry {
   // The default stands in for a run that had nothing to READ — a missing
   // file, a command that failed, blank output — never for text that was read
   // and is not a document (failed in its parse phase): that is a broken
-  // writer, and reads as its failure (⚠) whatever the default says
-  // (brandon-plugins-ktag.8fv).
+  // writer, and reads as its failure (⚠) whatever the default says.
   //
   // [LAW:no-ambient-temporal-coupling] A writer rewriting a file in place
   // (truncate, then write) is caught mid-update by any read that lands
@@ -93097,7 +92622,6 @@ var SourceRegistry = class _SourceRegistry {
   // Returns the recorded error for a variable, or undefined if the last
   // resolution succeeded (or the variable has never been resolved).
   getLastError(name) {
-    if (!this.declaredHere(name)) return this.home.getLastError(name);
     const read3 = this.lastErrors.get(name);
     const fault = this.standingFault(name);
     if (fault === void 0) return read3;
@@ -93116,7 +92640,6 @@ var SourceRegistry = class _SourceRegistry {
       ...this.runFaults.keys()
     ]);
     return new Map([
-      ...this.home.cachePolicyFaults(),
       ...[...names].map((name) => [name, this.standingFault(name)])
     ]);
   }
@@ -93129,14 +92652,6 @@ var SourceRegistry = class _SourceRegistry {
       timestamp: policy.timestamp,
       message: `${policy.message}; ${run2.message}`
     };
-  }
-  // Whether `name` lives in this registry's own store, not its directory's.
-  declaredHere(name) {
-    return this.store.has(name) && !this.home.holds(name);
-  }
-  // Whether `name` lives in this registry's store.
-  holds(name) {
-    return this.store.has(name);
   }
   // ─── Lifecycle ────────────────────────────────────────────────────────────
   // Tear down all TTL timers, fs watchers, MobX reactions, and in-flight
@@ -93268,6 +92783,25 @@ var SourceRegistry = class _SourceRegistry {
         name,
         outcome.kind === "failed" ? outcome.reason : absentReason
       );
+  }
+};
+var ViewRegistry = class extends SourceRegistry {
+  constructor(options, directory, directoryStore) {
+    super(options);
+    this.directory = directory;
+    this.directoryStore = directoryStore;
+  }
+  directory;
+  directoryStore;
+  // A directory value's record is the directory's.
+  getLastError(name) {
+    return this.directoryStore.has(name) ? this.directory.getLastError(name) : super.getLastError(name);
+  }
+  cachePolicyFaults() {
+    return new Map([
+      ...this.directory.cachePolicyFaults(),
+      ...super.cachePolicyFaults()
+    ]);
   }
 };
 
@@ -93447,10 +92981,10 @@ function beginRecord(source2, returned2) {
   const placements = /* @__PURE__ */ new Map();
   return {
     placed: (id2, lines2) => {
-      const { drawing: drawing2 } = returned2(id2, lines2);
+      const { drawing } = returned2(id2, lines2);
       placements.set(
         id2,
-        drawing2 === null ? HIDDEN_RECORD : { kind: "drew", drawing: drawing2 }
+        drawing === null ? HIDDEN_RECORD : { kind: "drew", drawing }
       );
       return lines2;
     },
@@ -97041,11 +96575,8 @@ var DECLARE = {
     });
   }
 };
-function declareOne(decl, d) {
-  DECLARE[decl.kind](
-    decl,
-    d
-  );
+function declareOne(kind, decl, d) {
+  DECLARE[kind](decl, d);
 }
 var compileAlone = (_key, input) => compileDslConfig(input);
 function compileIdentityOf(config, region) {
@@ -97099,7 +96630,7 @@ function declareDslVariables(config, registry2, at, scopes) {
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf3.get(name))) continue;
     try {
-      declareOne(decl, {
+      declareOne(decl.kind, decl, {
         registry: registry2,
         name,
         at,
@@ -98180,6 +97711,458 @@ function createGates(held = { state: [], config: [] }) {
 // src/dsl/view-source.ts
 init_globals();
 
+// src/var-system/store.ts
+init_globals();
+var BoxNode = class {
+  constructor(name, type3, initial2, clock) {
+    this.name = name;
+    this.type = type3;
+    this.clock = clock;
+    if (!isPending(initial2)) assertType(name, type3, initial2, "initial value");
+    this.cell = observable.box(initial2, { deep: false });
+    this.lastChangedAt = isPending(initial2) ? null : clock.now();
+  }
+  name;
+  type;
+  clock;
+  kind = "box";
+  cell;
+  // [LAW:single-enforcer] One write path (`set`) updates both the value and
+  // the timestamp; introspection reads from the same place renderers do.
+  //
+  // It records when the value last CHANGED: the node's age, which a source
+  // re-running with no effect must not move.
+  lastChangedAt;
+  // [LAW:types-are-the-program] Not written yet is not a value: it is read as
+  // THE pending signal, which every place a template is evaluated takes as its
+  // own outcome.
+  read() {
+    const value = this.cell.get();
+    if (isPending(value)) {
+      throw new PendingValueError(
+        this.name,
+        `variable "${this.name}" has no value yet: nothing has written it`
+      );
+    }
+    return value;
+  }
+  // A box written pending is not answered yet again: what its payload holds
+  // is a source that has not answered (src/renderer/render-payload.ts).
+  set(value) {
+    if (!isPending(value)) assertType(this.name, this.type, value, "set value");
+    if (compareStructural(this.cell.get(), value)) return;
+    this.cell.set(value);
+    this.lastChangedAt = this.clock.now();
+  }
+  lastUpdatedMs() {
+    return this.lastChangedAt;
+  }
+  // The cell as written, pending included: what `stored` reads.
+  stored() {
+    return this.cell.get();
+  }
+};
+var Kept = class {
+  cell;
+  // `what` names the value in a refusal: `Variable "x"`, `Derived value "x"`.
+  // `equals` is what counts as a change: MobX's own comparison unless given.
+  constructor(what, deriver, equals) {
+    this.cell = computed(deriver, {
+      keepAlive: true,
+      ...equals !== void 0 && { equals }
+    });
+    if (typeof this.cell.suspend_ !== "function") {
+      throw new TypeError(
+        `${what}: this MobX's computed has no suspend_; release() cannot unsubscribe it`
+      );
+    }
+    if (typeof this.cell.keepAlive_ !== "boolean") {
+      throw new TypeError(
+        `${what}: this MobX's computed has no keepAlive_ flag; release() cannot lift it`
+      );
+    }
+  }
+  read() {
+    return this.cell.get();
+  }
+  // Unsubscribe from every dependency and drop the cached value. A keepAlive
+  // computed never does this on its own — MobX keeps it subscribed to whatever
+  // it read for as long as those observables live, which for a daemon-wide
+  // observable (the SessionState atom) is the life of the daemon, and that
+  // subscription would keep every disposed config's whole store reachable.
+  // MobX offers no public release for a keepAlive
+  // computed, so this lifts the guard its own teardown checks and runs that
+  // teardown. Must run inside an action: the unobservation it cascades is
+  // settled when the outermost batch ends.
+  // [LAW:single-enforcer] exception: two MobX internals (`keepAlive_`,
+  // `suspend_`) are reached here and nowhere else; the constructor refuses a
+  // MobX without them, and test/integration/var-store-dispose.test.ts pins the effect.
+  release() {
+    this.cell.keepAlive_ = false;
+    this.cell.suspend_();
+  }
+};
+var Projected = class {
+  constructor(deriver) {
+    this.deriver = deriver;
+  }
+  deriver;
+  read() {
+    return this.deriver();
+  }
+};
+var DerivedNode = class {
+  constructor(name, type3, kind, cell3) {
+    this.name = name;
+    this.type = type3;
+    this.kind = kind;
+    this.cell = cell3;
+  }
+  name;
+  type;
+  kind;
+  cell;
+  read() {
+    return this.cell.read();
+  }
+  lastUpdatedMs() {
+    return null;
+  }
+};
+var DocumentCell = class {
+  constructor(name, initial2, clock) {
+    this.name = name;
+    this.clock = clock;
+    this.cell = observable.box(shaped2(initial2), { deep: false });
+    this.lastChangedAt = initial2.kind === "pending" ? null : clock.now();
+  }
+  name;
+  clock;
+  kind = "document";
+  cell;
+  lastChangedAt;
+  read() {
+    return this.cell.get();
+  }
+  set(value) {
+    const next3 = shaped2(value);
+    if (sameDocument(this.cell.get(), next3)) return;
+    this.cell.set(next3);
+    this.lastChangedAt = this.clock.now();
+  }
+  lastUpdatedMs() {
+    return this.lastChangedAt;
+  }
+};
+var DerivedDocument = class {
+  constructor(name, cell3) {
+    this.name = name;
+    this.cell = cell3;
+  }
+  name;
+  cell;
+  kind = "document";
+  read() {
+    return this.cell.read();
+  }
+  lastUpdatedMs() {
+    return null;
+  }
+};
+function documentKey(outcome) {
+  return JSON.stringify(outcome);
+}
+function sameDocument(a, b) {
+  return documentKey(a) === documentKey(b);
+}
+function shaped2(outcome) {
+  return outcome.kind === "ok" ? { kind: "ok", value: toDocument(outcome.value) } : outcome;
+}
+function assertType(name, declared, value, context2) {
+  const actual = typeOf(value);
+  if (actual !== declared) {
+    throw new TypeError(
+      `Variable "${name}": ${context2} type ${actual} does not match declared type ${declared}`
+    );
+  }
+}
+function shapeOf2(names) {
+  return {
+    names: new Set(names),
+    namespaces: new Set(
+      names.flatMap(
+        (name) => name.split(".").slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join("."))
+      )
+    )
+  };
+}
+var VariableStore = class _VariableStore {
+  // [LAW:one-source-of-truth] `clock` stamps when each box and document last
+  // changed; a view reads the same one as its directory. `beneath` is the
+  // node layers a view reads through to, nearest first; a directory has none.
+  constructor(clock, beneath = []) {
+    this.clock = clock;
+    this.beneath = beneath;
+    this.layers = [this.nodes, ...beneath];
+    this.shape = new Kept("Scope shape", () => shapeOf2(this.names()));
+  }
+  clock;
+  beneath;
+  // [LAW:no-ambient-temporal-coupling] Which names are declared is itself
+  // observable: a reaction that read a name before its declaration (a cache
+  // key over a variable declared after it) re-runs when it is declared, so
+  // what it sees does not depend on the order the config lists variables in.
+  // `deep: false` keeps each node the object it was declared as.
+  nodes = observable.map(void 0, {
+    deep: false
+  });
+  // Every layer a read searches: this store's own nodes, then beneath.
+  layers;
+  // A session's view over this store: its own nodes, reading through to these.
+  view() {
+    return new _VariableStore(this.clock, this.layers);
+  }
+  defineBox(name, type3, initial2) {
+    this.declare(name, () => new BoxNode(name, type3, initial2, this.clock));
+  }
+  defineDocument(name, initial2) {
+    this.declare(name, () => new DocumentCell(name, initial2, this.clock));
+  }
+  // A document whose reading the deriver computes from what it reads.
+  defineDerivedDocument(name, deriver) {
+    this.declare(
+      name,
+      () => new DerivedDocument(
+        name,
+        this.hold(
+          `Variable "${name}"`,
+          "computed",
+          () => shaped2(deriver()),
+          sameDocument
+        )
+      )
+    );
+  }
+  // Computed deriver receives a `read` function that returns the value
+  // of any variable in the store. Calling `read(other)` from inside the
+  // deriver is what registers the dependency with MobX — the deriver's
+  // body is the dep graph.
+  defineComputed(name, type3, deriver) {
+    this.defineDerived(name, type3, "computed", deriver);
+  }
+  defineDerived(name, type3, derivation, deriver) {
+    const reader = (other) => this.read(other);
+    const checked = () => {
+      const v = deriver(reader);
+      assertType(name, type3, v, `${derivation} result`);
+      return v;
+    };
+    this.declare(
+      name,
+      () => new DerivedNode(
+        name,
+        type3,
+        derivation,
+        this.hold(`Variable "${name}"`, derivation, checked)
+      )
+    );
+  }
+  // A derived value of this store that is no variable — a template a draw
+  // evaluates (src/dsl/parts.ts) — held as a variable's would be: kept until
+  // what it read changes, or derived at every read, and released with them.
+  derive(name, derivation, deriver) {
+    return this.hold(`Derived value "${name}"`, derivation, deriver);
+  }
+  // Every derived value the store holds: a kept one is released with it; a
+  // projection holds nothing to release.
+  hold(what, derivation, deriver, equals) {
+    this.refuseDisposed(what);
+    if (derivation === "projection") return new Projected(deriver);
+    const kept2 = new Kept(what, deriver, equals);
+    this.kept.push(kept2);
+    return kept2;
+  }
+  kept = [];
+  read(name) {
+    return this.requireVar(name).read();
+  }
+  readDocument(name) {
+    const node = this.requireNode(name);
+    if (node.kind !== "document") {
+      throw new TypeError(
+        `Variable "${name}" is a ${node.kind}, not a document`
+      );
+    }
+    return node.read();
+  }
+  // A written node's value as stored, pending included and nothing
+  // serialized: a box's value or a document's reading. Read in a reaction, it
+  // moves exactly when the node is written, which its own compare decides.
+  stored(name) {
+    const node = this.requireNode(name);
+    if (node.kind === "document") return node.read();
+    if (node.kind !== "box") {
+      throw new TypeError(
+        `Variable "${name}" is a ${node.kind}, not a written node`
+      );
+    }
+    return node.stored();
+  }
+  setDocument(name, value) {
+    const node = this.requireOwn(name);
+    if (!(node instanceof DocumentCell)) {
+      throw new TypeError(
+        node.kind === "document" ? `Variable "${name}" is a derived document: what it reads decides it, and nothing writes it` : `Variable "${name}" is a ${node.kind}, not a document (use defineDocument to create one)`
+      );
+    }
+    runInAction(() => node.set(value));
+  }
+  setBox(name, value) {
+    const node = this.requireOwn(name);
+    if (node.kind !== "box") {
+      throw new TypeError(
+        `Variable "${name}" is a ${node.kind}, not a box (use defineBox to create a settable variable)`
+      );
+    }
+    runInAction(() => node.set(value));
+  }
+  // Wrap multi-variable updates so dependents only invalidate once per
+  // batch. Used by the render path to push a whole input payload before
+  // any computed re-evaluates.
+  runInAction(fn) {
+    runInAction(fn);
+  }
+  has(name) {
+    return this.layers.some((layer) => layer.has(name));
+  }
+  getType(name) {
+    return this.requireVar(name).type;
+  }
+  getKind(name) {
+    return this.requireNode(name).kind;
+  }
+  // [LAW:one-source-of-truth] A dependant sees the same change a node's own
+  // observers see, with pending blocking a first run and failures counting
+  // as changes. A document key uses the store's own structural comparison.
+  //
+  // [LAW:types-are-the-program] Pending passes through: a key over a value not
+  // answered yet is not answered yet either.
+  changeKey(name) {
+    const node = this.requireNode(name);
+    if (node.kind === "document") {
+      const doc = node.read();
+      return doc.kind === "pending" ? doc : ok(["document", documentKey(doc)]);
+    }
+    try {
+      return ok(["scalar", node.type, String(node.read())]);
+    } catch (e) {
+      const pending = readPending(e);
+      return pending !== void 0 ? PENDING : ok(["failed", e instanceof Error ? e.message : String(e)]);
+    }
+  }
+  // [LAW:types-are-the-program] Introspection (src/renderer/debug.ts) needs
+  // the whole node — type, kind, lastUpdatedMs — in one lookup, but
+  // returning the BoxNode directly would leak `.set` structurally even
+  // though VarNode does not advertise it. The returned wrapper is a fresh
+  // object exposing only the VarNode surface — `.set` is unreachable at
+  // any level (no structural escape, no plain-JS reach-through). The
+  // mutation path remains gated behind `setBox`, which wraps in
+  // runInAction to satisfy MobX strict-mode.
+  getNode(name) {
+    const node = this.requireNode(name);
+    return node.kind === "document" ? {
+      name: node.name,
+      kind: node.kind,
+      read: () => node.read(),
+      lastUpdatedMs: () => node.lastUpdatedMs()
+    } : {
+      name: node.name,
+      type: node.type,
+      kind: node.kind,
+      read: () => node.read(),
+      lastUpdatedMs: () => node.lastUpdatedMs()
+    };
+  }
+  names() {
+    return this.layers.toReversed().flatMap((layer) => [...layer.keys()]);
+  }
+  // The names a template scope navigates, recomputed only when a declaration
+  // moves them rather than at every scope a render builds.
+  scopeShape() {
+    return this.shape.read();
+  }
+  shape;
+  // Release every computed's subscriptions, so nothing outliving this store
+  // (the daemon-wide SessionState atom) keeps it reachable. The store's own
+  // boxes and documents die with it; only the computeds hold references
+  // outward. Reads after dispose still answer — a released computed recomputes
+  // uncached, and outside a batch subscribes to nothing (inside one, MobX
+  // tracks it for the batch and unobserves again as the batch ends) — so a
+  // late reader cannot resubscribe the store to the world for good. A
+  // declaration after dispose would: it would mint a keepAlive computed with
+  // no release to come, so `declare` and `derive` refuse it. Returns how many computeds it
+  // released, the fact the caller's log line carries (0 on a second call). One action, so the
+  // cascading unobservation settles once, when it ends. [LAW:single-enforcer]
+  // called by SourceRegistry.dispose, the one teardown of everything a config
+  // holds.
+  dispose() {
+    if (this.disposed) return 0;
+    this.disposed = true;
+    runInAction(() => {
+      for (const kept2 of this.kept) kept2.release();
+      this.shape.release();
+    });
+    return this.kept.length;
+  }
+  disposed = false;
+  // The nearest layer's node for `name`.
+  requireNode(name) {
+    for (const layer of this.layers) {
+      const node = layer.get(name);
+      if (node !== void 0) return node;
+    }
+    throw new ReferenceError(`Unknown variable "${name}"`);
+  }
+  // [LAW:single-enforcer] The one door a write takes: a node of this store.
+  // A view writing its directory's node would write every session's value.
+  requireOwn(name) {
+    const node = this.nodes.get(name);
+    if (node !== void 0) return node;
+    if (this.beneath.some((layer) => layer.has(name))) {
+      throw new Error(
+        `Variable "${name}" lives in the directory's store; a session's view cannot write it`
+      );
+    }
+    throw new ReferenceError(`Unknown variable "${name}"`);
+  }
+  // [LAW:parse-dont-validate] The scalar reads (`read`, `getType`) demand a
+  // VarNode; a document reached through them is a caller asking a namespace
+  // for a scalar, said so by name rather than coerced to text.
+  requireVar(name) {
+    const node = this.requireNode(name);
+    if (node.kind === "document") {
+      throw new TypeError(
+        `Variable "${name}" is a document; read its fields by path (.${name}.<field>)`
+      );
+    }
+    return node;
+  }
+  // [LAW:no-silent-failure] A computed declared after dispose has no release
+  // to come: it would subscribe to the world and hold this store.
+  refuseDisposed(what) {
+    if (this.disposed) {
+      throw new Error(`${what}: cannot declare on a disposed store`);
+    }
+  }
+  declare(name, node) {
+    this.refuseDisposed(`Variable "${name}"`);
+    if (this.has(name)) {
+      throw new Error(`Variable "${name}" is already declared`);
+    }
+    runInAction(() => this.nodes.set(name, node()));
+  }
+};
+
 // src/utils/logger.ts
 init_globals();
 var debugEnabled = false;
@@ -98484,12 +98467,12 @@ function buildRenderState(load, at, deps) {
   const warnings = [];
   const store = new VariableStore(deps.clock);
   const checked = placementReader(config, deps.sessionState);
-  const registry2 = new SourceRegistry(
+  const registry2 = new SourceRegistry({
     store,
-    load.compile.input.region,
-    config.globals.default_empty_value ?? "",
-    checked
-  );
+    region: load.compile.input.region,
+    defaultEmptyValue: config.globals.default_empty_value ?? "",
+    sessionState: checked
+  });
   let registration;
   try {
     registration = registerCompiled(
@@ -100957,11 +100940,11 @@ function composePayload(facts, inputs, draw3) {
     })
   );
   const activityPayload = over2(lanes.activity, projectActivity);
-  const contextPayload = over2(lanes.context, (context) => ({
-    totalTokens: context.totalTokens,
-    ...context.window !== null && {
-      contextLeft: context.window.contextLeftPercentage,
-      maxTokens: context.window.maxTokens
+  const contextPayload = over2(lanes.context, (context2) => ({
+    totalTokens: context2.totalTokens,
+    ...context2.window !== null && {
+      contextLeft: context2.window.contextLeftPercentage,
+      maxTokens: context2.window.maxTokens
     }
   }));
   const cachePayload = over2(lanes.cache, (expiresAt) => ({
@@ -101590,7 +101573,7 @@ function setUpDraw(parts, reference, req, hintsError, readings, facts, terminal)
     throw e;
   }
 }
-function drawRender(parts, setup, drawing2, following, feeds, pointer, retainScene = false) {
+function drawRender(parts, setup, drawing, following, feeds, pointer, retainScene = false) {
   const {
     sessionState,
     renderCache: { presentations }
@@ -101605,7 +101588,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const document = view.source.facts();
   const declared = declaredLane(settled);
   const drawnBy2 = drawingRenderer(declared, following);
-  const runs = runsEffects(drawing2, drawnBy2);
+  const runs = runsEffects(drawing, drawnBy2);
   const transition2 = settled.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
   const origin = originKey(entry.origin);
   const record3 = transition2?.session?.origin === origin ? transition2.session : null;
@@ -101652,12 +101635,12 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     terminal === void 0 ? view.source.hints().termRows : terminal.termRows
   );
   noteFacts(facts, { width: String(width) });
-  const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
+  const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
   const said3 = (kind, text7) => text7 == null ? [] : [{ about: aboutText(kind, text7), text: text7, copy: text7 }];
   const { daemon: daemon2 } = document;
-  const daemonEvents = daemonEventsAt(daemon2.held, at, drawing2.by);
+  const daemonEvents = daemonEventsAt(daemon2.held, at, drawing.by);
   const threw2 = daemonEvents.filter(atLevel("error"));
   const errors2 = [
     ...said3("refused-args", refusedArgsError(req.refusedArgs)),
@@ -101785,7 +101768,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     )
   ];
   const config = presentations.configOf(state.config);
-  const target = view.presentationTargets[drawing2.by];
+  const target = view.presentationTargets[drawing.by];
   const plainTexts = [
     ...errors2.map((error) => ({ ...error, level: "error" })),
     ...unclassified.map((said4) => ({
@@ -101799,7 +101782,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       copy: warning.message
     })),
     // A render warning is about its whole description.
-    ...presentations.warnings(sessionId2, drawing2.by, config).map(({ key, warning }) => ({
+    ...presentations.warnings(sessionId2, drawing.by, config).map(({ key, warning }) => ({
       level: "warning",
       about: aboutText(warning.kind, key),
       text: warning.message,
@@ -101808,7 +101791,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   ];
   const diagnostics = collectDiagnostics(
     sessionId2,
-    drawing2.by,
+    drawing.by,
     plainTexts,
     questions
   );
@@ -101818,7 +101801,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),
-    drawing: drawing2,
+    drawing,
     feeds,
     ...pointerFacts(pointer, mode, sessionState.get(sessionId2, HOVER_KEY)),
     ...instantFacts(document.builtins, at, view.registry.calendar)
@@ -101837,7 +101820,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     feeds: feedsFact(projected.feeds)
   });
   const renderOpts = renderOptionsOf(effective, width);
-  const layout = presentations.layout(sessionId2, drawing2.by, target);
+  const layout = presentations.layout(sessionId2, drawing.by, target);
   const viewParts = partsOf(state.compiled, view.store);
   const retain = shown?.usesDealClock ? false : retainScene;
   const prior = retain ? layout?.feedScene : void 0;
@@ -101911,7 +101894,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     diagnostics,
     viewing,
     sessionId2,
-    drawing2.by,
+    drawing.by,
     geometry,
     readings
   );
@@ -101942,7 +101925,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const diagnosticsRecord = frameWarnings(warnings, faults);
   const warningsNew = warningsMoved(
     diagnosticsRecord,
-    presentations.diagnostics(sessionId2, drawing2.by)
+    presentations.diagnostics(sessionId2, drawing.by)
   );
   noteFacts(facts, {
     effect: fx.effect,
@@ -102015,8 +101998,8 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     },
     candidate: {
       session: sessionId2,
-      by: drawing2.by,
-      drawing: drawing2,
+      by: drawing.by,
+      drawing,
       // [LAW:no-ambient-temporal-coupling] Only active session reels need
       // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
       transition: shown?.usesSessionClock && record3 ? record3 : void 0,
@@ -102307,7 +102290,7 @@ function holdingMoveOf(event) {
       return {
         kind: "restart",
         sessions: event.sessions.map(
-          ({ context }) => context.sighting.sessionId
+          ({ context: context2 }) => context2.sighting.sessionId
         )
       };
     case "retire":
@@ -102710,9 +102693,9 @@ var lanesOf = (viewers) => Object.entries(viewers.lanes).map(([lane, seen]) => `
 
 // src/renderer/click.ts
 init_globals();
-function clickTurn({ verbs }, { click: click2, context, placementSeed, received }, effects, record3) {
+function clickTurn({ verbs }, { click: click2, context: context2, placementSeed, received }, effects, record3) {
   verbs.click(click2, {
-    context,
+    context: context2,
     received,
     effects,
     record: record3,
@@ -104023,7 +104006,7 @@ function movedKeys(from, to2) {
     (key) => from.values.get(key) !== to2.values.get(key)
   );
 }
-function previous(timeline, current, context) {
+function previous(timeline, current, context2) {
   const invalid = /* @__PURE__ */ new Set();
   const values2 = new Map(current.values);
   let destination = null;
@@ -104036,7 +104019,7 @@ function previous(timeline, current, context) {
       to: visit.to.values.get(key)
     }));
     if (!step4.every(
-      ({ key, from, to: to2 }) => values2.get(key) === to2 && (from === void 0 || context.gate.validate(key, from).ok)
+      ({ key, from, to: to2 }) => values2.get(key) === to2 && (from === void 0 || context2.gate.validate(key, from).ok)
     )) {
       invalid.add(visit);
       continue;
@@ -104091,9 +104074,9 @@ var NavigationHistory = class {
       })
     );
   }
-  depth(sessionId2, store, context) {
+  depth(sessionId2, store, context2) {
     const timeline = this.timelines.get(sessionId2);
-    return timeline === void 0 || timeline.cursor === 0 ? 0 : previous(timeline, capture2(store, sessionId2, context), context).depth;
+    return timeline === void 0 || timeline.cursor === 0 ? 0 : previous(timeline, capture2(store, sessionId2, context2), context2).depth;
   }
   // [LAW:no-ambient-temporal-coupling] The transition and its navigation
   // cursor are staged alongside the click's settings. A guarded write that
@@ -104118,16 +104101,16 @@ var NavigationHistory = class {
     return {
       choose: (sid, writes2, contextOf) => {
         if (!before.has(sid) && writes2.some(({ key }) => isNavigationKey(key))) {
-          const context = contextOf();
-          before.set(sid, { view: capture2(store, sid, context), context });
+          const context2 = contextOf();
+          before.set(sid, { view: capture2(store, sid, context2), context: context2 });
         }
         choose(sid, writes2);
       },
-      back: (sid, context) => {
+      back: (sid, context2) => {
         endVisit(sid);
         const timeline = timelineOf2(sid);
-        const at = capture2(store, sid, context);
-        const { destination, invalid } = previous(timeline, at, context);
+        const at = capture2(store, sid, context2);
+        const { destination, invalid } = previous(timeline, at, context2);
         const discarded = invalid.size;
         const cursor = Math.max(0, timeline.cursor - discarded - 1);
         next3.set(sid, {
@@ -106833,8 +106816,8 @@ function foldEffects(steps2, log, perform, recordErrors) {
     throw operational ? new Error(message) : new BadVerbArgs(message);
   }
 }
-function journaled(verb, sid, context, ctx, effects, handler, received, animate = false, ruleSeeds) {
-  const held = context?.session === sid ? context : null;
+function journaled(verb, sid, context2, ctx, effects, handler, received, animate = false, ruleSeeds) {
+  const held = context2?.session === sid ? context2 : null;
   const origin = held?.durable.origin ?? null;
   ctx.configWrites.begin(verb, () => {
     if (origin === null)
@@ -107139,8 +107122,8 @@ function runClick(click2, ctx) {
     click2.ruleSeeds && new Map(Object.entries(click2.ruleSeeds))
   );
 }
-function closeIdleMenus(sid, context, idle, ctx, effects) {
-  journaled("menu-idle", sid, context, ctx, effects, (c) => {
+function closeIdleMenus(sid, context2, idle, ctx, effects) {
+  journaled("menu-idle", sid, context2, ctx, effects, (c) => {
     const nest = nestOf(c, c.context?.durable.origin ?? null);
     const depth = c.edits.draft(sid)?.depth();
     const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(sessionConfig(c), (key) => c.sessionState.get(sid, key)) > 0;
@@ -107169,7 +107152,7 @@ function closeIdleMenus(sid, context, idle, ctx, effects) {
 function verbsOver(ctx) {
   return {
     click: (click2, facts) => runClick(click2, { ...ctx, ...facts }),
-    closeIdle: (sessionId2, context, idle, effects) => closeIdleMenus(sessionId2, context, idle, ctx, effects),
+    closeIdle: (sessionId2, context2, idle, effects) => closeIdleMenus(sessionId2, context2, idle, ctx, effects),
     changeDone: (id2, outcome, effects) => changeDone(ctx, id2, outcome, effects),
     landing: () => ctx.configWrites.landing()
   };
@@ -107389,26 +107372,26 @@ function sectionsOfSighting(sighting2) {
 }
 
 // src/renderer/world-states.ts
-var takenRequestOf = (context) => ({
-  ...context,
-  sections: sectionsOfSighting(context.sighting)
+var takenRequestOf = (context2) => ({
+  ...context2,
+  sections: sectionsOfSighting(context2.sighting)
 });
 var WorldStates = class {
   live = observable.map(void 0, {
     deep: false
   });
-  open(context, document) {
-    const session = context.sighting.sessionId;
+  open(context2, document) {
+    const session = context2.sighting.sessionId;
     if (document.session !== session)
       throw new Error(
         `world state for session ${JSON.stringify(document.session)} arrived with context for ${JSON.stringify(session)}`
       );
     const held = this.live.get(session);
     const next3 = nextDocument(document, held?.document);
-    if (held?.context === context && held.document === next3) return;
-    const request2 = held?.context === context ? held.request : takenRequestOf(context);
+    if (held?.context === context2 && held.document === next3) return;
+    const request2 = held?.context === context2 ? held.request : takenRequestOf(context2);
     runInAction(
-      () => this.live.set(session, { context, request: request2, document: next3 })
+      () => this.live.set(session, { context: context2, request: request2, document: next3 })
     );
   }
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.
@@ -107842,10 +107825,10 @@ function mainRenderer(parts, stores) {
           // A session's offer and its opening are steps of their own: an
           // offer that throws still records the latest config, and the
           // session's context still opens over it.
-          ...event.sessions.flatMap(({ context, worldState }) => [
-            () => offered(context.requested),
+          ...event.sessions.flatMap(({ context: context2, worldState }) => [
+            () => offered(context2.requested),
             () => notify2(
-              { kind: "context", context, worldState },
+              { kind: "context", context: context2, worldState },
               record3,
               effects,
               frames
@@ -107864,14 +107847,14 @@ function mainRenderer(parts, stores) {
         return;
       }
       case "context": {
-        const { context, worldState } = event;
-        const session = context.sighting.sessionId;
+        const { context: context2, worldState } = event;
+        const session = context2.sighting.sessionId;
         const previous2 = parts.worldStates.contextOf(session);
-        const origin = context.requested;
+        const origin = context2.requested;
         runInAction(() => {
-          parts.worldStates.open(context, worldState);
+          parts.worldStates.open(context2, worldState);
           contextFacts(parts.worldStates.requestOf(session), record3);
-          noteFacts(record3, { encoding: context.encoding });
+          noteFacts(record3, { encoding: context2.encoding });
           const editMoved = parts.edits.moved(session, origin);
           if (editMoved || previous2 !== null && originKey(previous2.durable.origin) !== originKey(origin))
             parts.renderCache.retireSession(session);
@@ -107970,9 +107953,9 @@ function mainRenderer(parts, stores) {
       case "click": {
         const { click: click2 } = event;
         const live = click2.scope === "session" ? parts.worldStates.contextOf(click2.session) : null;
-        const context = click2.scope === "session" ? live ?? event.context : null;
-        if (context !== null) {
-          const { origin } = context.durable;
+        const context2 = click2.scope === "session" ? live ?? event.context : null;
+        if (context2 !== null) {
+          const { origin } = context2.durable;
           if (event.coldConfig !== void 0) {
             const offered = event.context?.durable.origin;
             if (offered !== void 0 && originKey(offered) === originKey(origin))
@@ -107982,11 +107965,11 @@ function mainRenderer(parts, stores) {
             throw new Error(
               `no configuration for this click's origin ${originKey(origin)}`
             );
-          if (parts.edits.moved(context.session, origin))
-            parts.renderCache.retireSession(context.session);
+          if (parts.edits.moved(context2.session, origin))
+            parts.renderCache.retireSession(context2.session);
         }
         const prior = click2.scope === "session" ? parts.edits.view.revision(click2.session) : void 0;
-        clickTurn(parts, { ...event, context }, effects, record3);
+        clickTurn(parts, { ...event, context: context2 }, effects, record3);
         if (click2.scope === "session" && prior !== parts.edits.view.revision(click2.session))
           feeds.wake(click2.session, "interaction", time.tick);
         return;
@@ -108049,8 +108032,8 @@ function mainRenderer(parts, stores) {
       const landing2 = parts.verbs.landing();
       for (const origin of [
         ...parts.worldStates.sessions().flatMap((session) => {
-          const context = parts.worldStates.contextOf(session);
-          return context === null ? [] : [context.durable.origin];
+          const context2 = parts.worldStates.contextOf(session);
+          return context2 === null ? [] : [context2.durable.origin];
         }),
         ...landing2 === null ? [] : [landing2]
       ])
@@ -108997,8 +108980,8 @@ var OWNER_CONTEXT = Object.freeze({
   cwd: INHERIT_FROM_OWNER,
   environment: INHERIT_FROM_OWNER
 });
-function launcherIn(launcher, context) {
-  return { launch: (opts) => launcher.launch({ ...opts, ...context }) };
+function launcherIn(launcher, context2) {
+  return { launch: (opts) => launcher.launch({ ...opts, ...context2 }) };
 }
 function whyFailed(r) {
   switch (r.reason) {
@@ -111800,8 +111783,8 @@ init_globals();
 var INSTANCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 var PANE_ID = /^%[0-9]+$/;
 function parsePaneHello(raw) {
-  const { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } = raw;
-  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } : null;
+  const { socket, source: source2, drawing, serverPid, followerPid, instance } = raw;
+  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing === "string" && PANE_ID.test(drawing) && drawing !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing, serverPid, followerPid, instance } : null;
 }
 
 // src/daemon/readings.ts
@@ -113359,12 +113342,12 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     };
     let ending;
     try {
-      const context = unlessClosing(() => ({
+      const context2 = unlessClosing(() => ({
         kind: "context",
         context: req,
         worldState: collector.documentOf(session)
       }));
-      configured = await host.answer(context);
+      configured = await host.answer(context2);
       if (selectedAfterContext && !closing2.aborted) {
         ({ host, configured } = await selectedAfterContext(
           session,
@@ -120240,9 +120223,9 @@ var Collector = class {
   // alone. A request for a retiring session makes it live again. Nothing is
   // returned: the document a renderer takes is read at its slot by
   // `documentOf`, never carried from here.
-  requested(context, environment2) {
-    const request2 = { context, environment: environment2 };
-    const sessionId2 = context.sighting.sessionId;
+  requested(context2, environment2) {
+    const request2 = { context: context2, environment: environment2 };
+    const sessionId2 = context2.sighting.sessionId;
     this.named(sessionId2);
     runInAction(() => {
       const held = this.records.get(sessionId2);
@@ -122413,8 +122396,8 @@ var DeclaredSurfaces = class {
       return () => {
       };
     }
-    const drawing2 = seen.kind === "current" ? seen.view.panes.get(hello.drawing) : void 0;
-    if (drawing2 && drawing2.process?.pid !== hello.followerPid) {
+    const drawing = seen.kind === "current" ? seen.view.panes.get(hello.drawing) : void 0;
+    if (drawing && drawing.process?.pid !== hello.followerPid) {
       stream.refused("tmux drawing pane does not run this follower");
       return () => {
       };
@@ -123613,8 +123596,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   const prepareStart = (event, borrow) => {
     const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
     for (const origin of origins ?? []) wanted.set(originKey(origin), origin);
-    for (const { context } of event.sessions)
-      wanted.set(originKey(context.requested), context.requested);
+    for (const { context: context2 } of event.sessions)
+      wanted.set(originKey(context2.requested), context2.requested);
     if (wanted.size > followedOrigins.length || followFailure !== null)
       borrow([...wanted.values()]);
     const configs2 = [...wanted].map(([key, origin]) => {
@@ -125405,8 +125388,8 @@ function recordingInputProblem({
 function eventProblem(event) {
   switch (event.kind) {
     case "start":
-      for (const { context, worldState } of event.sessions) {
-        const problem = worldProblem(worldState) ?? contextProblem(context);
+      for (const { context: context2, worldState } of event.sessions) {
+        const problem = worldProblem(worldState) ?? contextProblem(context2);
         if (problem !== null) return problem;
       }
       for (const { config, retained } of event.configs) {
@@ -127138,9 +127121,9 @@ function createDaemon(inputs) {
   const acts = new Acts({
     detach: clock.detach,
     programsFor: (session) => {
-      const context = session === null ? null : sessionBook.programContextOf(session);
-      if (context === null) return desktopPrograms;
-      return programs2(launcherIn(launcher, context));
+      const context2 = session === null ? null : sessionBook.programContextOf(session);
+      if (context2 === null) return desktopPrograms;
+      return programs2(launcherIn(launcher, context2));
     },
     run: (run2) => runs.start(run2),
     // [LAW:single-enforcer] The pane queue reads the same phase as ingress
@@ -127774,8 +127757,8 @@ function createDaemon(inputs) {
       const latest = () => frameFeeds.latest(sid);
       const req = latest();
       const hint = req && paneHint(req.hints.tmux);
-      const context = sessionBook.programContextOf(sid);
-      if (!hint || !context)
+      const context2 = sessionBook.programContextOf(sid);
+      if (!hint || !context2)
         throw new BadVerbArgs("The session no longer reports a tmux pane");
       await acts.inPaneTurn(
         hint,
@@ -127790,7 +127773,7 @@ function createDaemon(inputs) {
             bundle.path
           ),
           home: host.home,
-          environment: context.environment,
+          environment: context2.environment,
           launcher,
           input: desktopPrograms.claudeInput,
           sources: tmuxSourceEdges,
@@ -129623,13 +129606,13 @@ function productionBarPaneEdge(launcher) {
       const found3 = /* @__PURE__ */ new Map();
       const rows = text7.trimEnd();
       for (const line of rows === "" ? [] : rows.split("\n")) {
-        const [drawing2, , ...rest3] = line.split(" ");
-        if (!drawing2 || !PANE_ID.test(drawing2))
+        const [drawing, , ...rest3] = line.split(" ");
+        if (!drawing || !PANE_ID.test(drawing))
           throw new Error("tmux returned incomplete managed-pane metadata");
         const cmd = rest3.join(" ");
         if (!cmd.startsWith(prefix2)) continue;
         const instance = cmd.slice(prefix2.length);
-        if (INSTANCE.test(instance)) found3.set(drawing2, { drawing: drawing2, instance });
+        if (INSTANCE.test(instance)) found3.set(drawing, { drawing, instance });
       }
       if (found3.size > 1)
         throw new Error("multiple managed bar panes claim this source");
@@ -129645,7 +129628,7 @@ function productionBarPaneEdge(launcher) {
         "bar-pane",
         ...barPaneArgv(source2, instance)
       ];
-      const drawing2 = (await run2(source2, [
+      const drawing = (await run2(source2, [
         [
           "split-window",
           "-d",
@@ -129672,9 +129655,9 @@ function productionBarPaneEdge(launcher) {
           instance
         ]
       ])).trim();
-      if (!PANE_ID.test(drawing2) || drawing2 === source2.pane)
+      if (!PANE_ID.test(drawing) || drawing === source2.pane)
         throw new Error("tmux split returned no distinct drawing pane ID");
-      return { drawing: drawing2, instance };
+      return { drawing, instance };
     },
     async retire(source2, host, pane) {
       if (!PANE_ID.test(pane.drawing))
@@ -130068,7 +130051,7 @@ var STEPS = [
     transcript: [{ kind: "reply", output: 700, text: "The storage layer now uses the new cache." }]
   }
 ];
-var DURATION = 90;
+var DURATION2 = 90;
 
 // site/world.ts
 init_globals();
@@ -130419,21 +130402,21 @@ var notify = () => {
   const state = {
     index: Math.max(0, applied2 - 1),
     playing,
-    progress: Math.min(1, t / DURATION)
+    progress: Math.min(1, t / DURATION2)
   };
   for (const l of listeners) l(state);
 };
 var lastNotified = 0;
 var lastTick = Date.now();
 function advance2(elapsed) {
-  if (t >= DURATION) {
+  if (t >= DURATION2) {
     endedAt ??= Date.now();
     if (Date.now() - endedAt < PAUSE_AT_END_MS) return false;
     endedAt = null;
     startAt(0);
     return true;
   }
-  t = Math.min(DURATION, t + elapsed * speed);
+  t = Math.min(DURATION2, t + elapsed * speed);
   const before = applied2;
   while (applied2 < STEPS.length && STEPS[applied2].at <= t)
     happen(STEPS[applied2++]);
@@ -130469,7 +130452,7 @@ var transport = {
     steps: STEPS.map((s) => ({
       turn: s.turn,
       caption: s.caption,
-      at: s.at / DURATION
+      at: s.at / DURATION2
     })),
     subscribe: (l) => {
       listeners.push(l);
@@ -130490,7 +130473,7 @@ var transport = {
       notify();
     },
     seek: (fraction) => {
-      startAt(fraction * DURATION);
+      startAt(fraction * DURATION2);
       notify();
     },
     setSpeed: (n) => {
