@@ -59,6 +59,42 @@ function remainOnExitOf(said: string): RemainOnExit {
   );
 }
 
+// [LAW:single-enforcer] The attach runtime, decided once from the session's
+// environment: the bun it configured, which the version probe carries and the
+// supervisor runs with bun's flags, or else node on the session's PATH.
+type AttachRuntime =
+  | { readonly kind: "bun"; readonly bin: string }
+  | { readonly kind: "node"; readonly bin: string };
+
+function attachRuntimeOf(environment: Environment): AttachRuntime {
+  const bun = environment[ATTACH_BUN];
+  if (bun === undefined) {
+    const node = executableOn("node", environment.PATH, (f) =>
+      regularFileWith(f, constants.X_OK),
+    );
+    if (!node) refuse("Could not locate the configured attach runtime");
+    return { kind: "node", bin: node };
+  }
+  if (bun === "") refuse("Could not locate the configured attach runtime");
+  return { kind: "bun", bin: bun };
+}
+
+// [LAW:one-type-per-behavior] What each runtime kind adds to the version
+// probe's environment and to the supervisor's command line.
+const RUNTIME_KIND: Record<
+  AttachRuntime["kind"],
+  {
+    readonly flags: readonly string[];
+    readonly environment: (bin: string) => Record<string, string>;
+  }
+> = {
+  bun: {
+    flags: SUPERVISOR_BUN_FLAGS,
+    environment: (bin) => ({ [ATTACH_BUN]: bin }),
+  },
+  node: { flags: [], environment: () => ({}) },
+};
+
 interface Relaunch {
   sid: SessionId;
   pid: number;
@@ -123,11 +159,9 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   }
   async function source() {
     const req = task.latest();
-    const driver = req && relaunchDriverOf(req.sighting.agent);
     if (
       !task.active() ||
       req === null ||
-      driver === null ||
       !fromPane(req, hint) ||
       req.sighting.sessionId !== sid ||
       req.sighting.pid !== pid ||
@@ -137,6 +171,8 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       refuse(
         "This renderer link has expired. Open the renderer picker in the current session.",
       );
+    const driver = relaunchDriverOf(req.sighting.agent);
+    if (driver === null) refuse("This session's agent cannot be relaunched");
     // The session's own process records, from the data directory its
     // environment named at the checkpoint.
     const dir = agentOf(req.sighting.agent).processRecordDir(
@@ -236,31 +272,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       "Claude reported an additional working directory that is not absolute",
     );
   const option = preloadOption(preload);
-  // [LAW:single-enforcer] The attach runtime, decided once: the bun the
-  // session configured, which its probe carries and its supervisor runs with
-  // bun's flags, or else node on the session's PATH.
-  const bun = environment[ATTACH_BUN];
-  const noRuntime = () =>
-    refuse("Could not locate the configured attach runtime");
-  const runtime: {
-    bin: string;
-    flags: readonly string[];
-    environment: Record<string, string>;
-  } =
-    bun === undefined
-      ? {
-          bin:
-            executableOn("node", environment.PATH, (f) =>
-              regularFileWith(f, constants.X_OK),
-            ) ?? noRuntime(),
-          flags: [],
-          environment: {},
-        }
-      : {
-          bin: bun || noRuntime(),
-          flags: SUPERVISOR_BUN_FLAGS,
-          environment: { [ATTACH_BUN]: bun },
-        };
+  const runtime = attachRuntimeOf(environment);
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = path.join(directory, "launch");
   const client = new AbortController();
@@ -328,7 +340,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           HOME: task.home,
           PATH: environment.PATH ?? "",
           BUN_OPTIONS: option,
-          ...runtime.environment,
+          ...RUNTIME_KIND[runtime.kind].environment(runtime.bin),
         },
         bin: executable,
         args: ["--print", "--version"],
@@ -344,7 +356,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         environment: {},
         bin: runtime.bin,
         args: [
-          ...runtime.flags,
+          ...RUNTIME_KIND[runtime.kind].flags,
           bunSupervisorOf(bundle),
           "--check",
           executable,
@@ -394,6 +406,19 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       )
         refuse("The Claude workspace changed. Reopen the renderer picker.");
       if (!task.active()) refuse("The click expired before relaunch");
+      // Read before arming, so a value tmux reports that this cannot parse
+      // refuses while nothing is armed.
+      const kept = remainOnExitOf(
+        await tmux([
+          "show-options",
+          "-A",
+          "-p",
+          "-v",
+          "-t",
+          hint.pane,
+          "remain-on-exit",
+        ]),
+      );
       // The helper must own recovery before the first key can reach Claude.
       // Once armed, losing the controller cannot strand an exiting session.
       timeout();
@@ -408,16 +433,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         refuse("The click expired before relaunch");
       }
       // Startup diagnostics belong to the user's terminal once Claude may exit.
-      const remain = await tmux([
-        "show-options",
-        "-A",
-        "-p",
-        "-v",
-        "-t",
-        hint.pane,
-        "remain-on-exit",
-      ]);
-      await remainOnExit(remainOnExitOf(remain));
+      await remainOnExit(kept);
       // Called off once the replacement keeps its pane on exit. The pane stops
       // keeping it before the helper is told, because a cancelled helper exits,
       // and a pane kept on exit would stay behind as a dead window.

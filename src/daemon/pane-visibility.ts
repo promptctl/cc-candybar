@@ -80,7 +80,7 @@ export function readServer(raw: string): ServerRead {
   }
   // [LAW:types-are-the-program] A physical pane is the set of its window
   // memberships: linked windows each list it once.
-  const memberships = new Map<string, PaneFacts[]>();
+  const memberships = new Map<string, [PaneFacts, ...PaneFacts[]]>();
   for (const row of rowsOfPanes) {
     const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
       row;
@@ -93,11 +93,13 @@ export function readServer(raw: string): ServerRead {
       mouse: mouse === "1",
       process: pid === "-" ? null : { pid: Number(pid), tty: tty! },
     };
-    memberships.set(id!, [...(memberships.get(id!) ?? []), membership]);
+    const group = memberships.get(id!);
+    if (group) group.push(membership);
+    else memberships.set(id!, [membership]);
   }
   const panes = new Map(
     [...memberships].map(([id, all]): [string, PaneFacts] => {
-      const [first] = all as [PaneFacts];
+      const [first] = all;
       if (!all.every((m) => samePane(m, first)))
         throw new Error("inconsistent tmux pane identity or zoom");
       // The pane is shown when any membership is. Visible memberships decide
