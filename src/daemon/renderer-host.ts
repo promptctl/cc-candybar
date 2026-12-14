@@ -51,6 +51,8 @@ import {
   type TurnRecord,
 } from "../renderer-interface/interface.js";
 import { eventLine } from "../utils/logfmt.js";
+import type { Release } from "../utils/references.js";
+import { NO_WATCH } from "../utils/keyed-source.js";
 import { readingsAt } from "../utils/instant.js";
 import type { DaemonEvent } from "../utils/event-hold.js";
 import type { StoreReport } from "./foundations/stored-file.js";
@@ -172,7 +174,9 @@ export interface HostWorld {
   readonly perform: (act: HostAct, actsOn: ActsOn) => Promise<HostOutcome>;
   readonly stateDir: string;
   readonly configs: RendererConfigs;
-  readonly writeConfigFile?: WriteConfigFile;
+  readonly writeConfigFile: WriteConfigFile;
+  // [LAW:one-source-of-truth] One recovery for every renderer: a restoration
+  // one host failed is one any host's next click retries.
   readonly recovery: RewriteRecovery;
   readonly closing: () => boolean;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
@@ -301,6 +305,8 @@ const deliveredOf = (turn: TurnOutcome): Delivered => ({
 
 // A turn as its slot leaves it: what the renderer answered, and its effects'
 // outcomes, which settle once its acts have, after the slot.
+// [LAW:types-are-the-program] Only a turn that threw can go unreceived, so
+// an unreceived turn always carries its failure.
 type Slotted = {
   readonly settled: Promise<readonly HostOutcome[]>;
 } & (
@@ -311,13 +317,30 @@ type Slotted = {
     }
 );
 
-type ConfigDelivery =
-  | { readonly kind: "unfollowed" | "scheduled" | "unreceived" }
+// [LAW:types-are-the-program] Delivery of an origin the generation follows:
+// scheduled, its delivery failed, or received. An origin the generation does
+// not follow has no delivery, so the held kinds exclude it.
+type Delivery =
+  | { readonly kind: "scheduled" | "unreceived" }
   // The immutable observation actually offered to this worker. Discovery
   // may publish a newer observation before the worker selects this one.
   | { readonly kind: "received"; readonly config: ConfigSnapshot };
-
+type ConfigDelivery = Delivery | { readonly kind: "unfollowed" };
 const UNFOLLOWED: ConfigDelivery = { kind: "unfollowed" };
+
+// A part of the generation's declaration as the host adopted it. A
+// generation's renderer has declared nothing until its first output is
+// taken, so its first declaration of each part is taken whole.
+type Declared<T> =
+  | { readonly kind: "undeclared" }
+  | { readonly kind: "declared"; readonly value: T };
+const UNDECLARED = { kind: "undeclared" } as const;
+// [LAW:one-source-of-truth] The renderer's pipe holds one declaration and
+// hands back the part it already held when a line declares it again
+// (src/renderer-interface/wire.ts), so a part that did not move is the same
+// value.
+const moves = <T>(held: Declared<T>, next: T): boolean =>
+  held.kind === "undeclared" || held.value !== next;
 
 type ConfigFollowing =
   | { readonly kind: "following"; readonly named: readonly RenderOrigin[] }
@@ -396,7 +419,7 @@ export function rendererHost(
   // whose slots have yet to land. Outliving effects do not keep a menu busy.
   const pendingClicks = new Map<SessionId, { count: number }>();
   const pendingClick =
-    (session: SessionId): Pending =>
+    (session: SessionId): (() => Release) =>
     () => {
       const held = pendingClicks.get(session) ?? { count: 0 };
       held.count++;
@@ -408,18 +431,21 @@ export function rendererHost(
   // [LAW:one-source-of-truth] Delivery for the origins in the renderer's
   // latest subscriptions. Reserve a batch before entering its config turns,
   // which can publish subscriptions of their own. A start clears delivery.
-  let configs = new Map<string, ConfigDelivery>();
+  let configs = new Map<string, Delivery>();
+  // [LAW:one-source-of-truth] An origin the latest declaration does not name
+  // is unfollowed: it is the one delivery no entry holds.
+  const deliveryOf = (key: string): ConfigDelivery =>
+    configs.get(key) ?? UNFOLLOWED;
   // A declaration can name origins that discovery failed to acquire. Keep
   // the last applied holds so an unsuccessful START can restore them.
   let followedOrigins: Subscriptions["configs"] = [];
-  // [LAW:one-source-of-truth] What the generation last declared, compared by
-  // identity: a start resets it to values no output holds, so a fresh
-  // generation's first declaration is taken whole, and its origins until then
-  // are the ones discovery follows for it.
-  let declared: Subscriptions = undeclared(followedOrigins);
-  const deliveryOf = (key: string): ConfigDelivery =>
-    configs.get(key) ?? UNFOLLOWED;
-  let selected = declared.configSelections;
+  // [LAW:one-source-of-truth] The generation's declaration, each part as the
+  // host adopted it: its origins once their delivery is planned, its
+  // selections once resolved, its demand once published. Discovery follows
+  // apart from it, so the origins it holds are not the ones followed.
+  let origins: Declared<Subscriptions["configs"]> = UNDECLARED;
+  let selected: Declared<Subscriptions["configSelections"]> = UNDECLARED;
+  let demand: Declared<Subscriptions> = UNDECLARED;
   let followFailure: Failure | null = null;
   // [LAW:no-ambient-temporal-coupling] Only a complete replacement can
   // publish over the predecessor's declaration. Later inputs stay out of a
@@ -436,8 +462,9 @@ export function rendererHost(
     configs.clear();
     for (const { origin, config } of result.event.configs)
       configs.set(originKey(origin), { kind: "received", config });
-    declared = undeclared(followedOrigins);
-    selected = declared.configSelections;
+    origins = UNDECLARED;
+    selected = UNDECLARED;
+    demand = UNDECLARED;
     followFailure = null;
   };
 
@@ -454,7 +481,7 @@ export function rendererHost(
     borrow: (wanted: Subscriptions["configs"]) => void,
   ): StartEvent => {
     const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
-    for (const origin of declared.configs)
+    for (const origin of origins.kind === "declared" ? origins.value : [])
       wanted.set(originKey(origin), origin);
     for (const { context } of event.sessions)
       wanted.set(originKey(context.requested), context.requested);
@@ -611,7 +638,15 @@ export function rendererHost(
       settlePresentation: receipt,
       queuedMs,
       turnMs,
-      hopMs: turnMs === null ? null : elapsedMs(clock, sentAt) - turnMs,
+      // [LAW:no-silent-failure] A clock that cannot be read leaves the hop
+      // untimed and the turn, which the renderer answered, goes on.
+      hopMs:
+        turnMs === null
+          ? null
+          : recordTaken(
+              "renderer round-trip timing",
+              () => elapsedMs(clock, sentAt) - turnMs,
+            ),
     };
     // [LAW:nothing-unseen] The turn's own time first, then the landing's.
     stages.add("turn", turn.turnMs);
@@ -652,9 +687,39 @@ export function rendererHost(
     };
   };
 
+  // [LAW:types-are-the-program] What each way a landing ends means for the
+  // turn: the files discovery observes, and what becomes of its acts. One arm
+  // per kind, so a new kind fails to compile. A landing that is not ok
+  // performs none of the turn's acts.
+  const landingFor = (
+    landed: ConfigLanding,
+    actsOn: ActsOn,
+  ): {
+    readonly files: readonly string[];
+    readonly perform: (act: HostAct) => Promise<HostOutcome>;
+  } => {
+    const skipped = (reason: string) => async (): Promise<HostOutcome> => ({
+      kind: "skipped",
+      reason: `not performed: ${reason}`,
+    });
+    switch (landed.kind) {
+      case "ok":
+        return {
+          files: landed.files,
+          perform: (act) => world.perform(act, actsOn),
+        };
+      case "incomplete":
+        return { files: landed.files, perform: skipped(landed.reason) };
+      case "refused":
+      case "failed":
+        return { files: [], perform: skipped(landed.reason) };
+      case "closing":
+        return { files: [], perform: async () => landed };
+    }
+  };
+
   // [LAW:single-enforcer] After an answer, the host lands the configuration
-  // batch, publishes the output, and settles every effect. Only acts that
-  // depend on a refused configuration landing are skipped.
+  // batch, publishes the output, and settles every effect.
   const landInSlot = async (
     event: Event,
     output: RendererOutput,
@@ -676,15 +741,20 @@ export function rendererHost(
     let sessionConfig: { text: string | null } | undefined;
     const landed = stages.time("land", (): ConfigLanding => {
       const [commit, ...others] = commits;
-      if (commit === undefined) return landConfig(changes, answers);
-      if (
-        others.length > 0 ||
-        event.kind !== "click" ||
-        event.click.session !== commit.session
-      )
+      if (commit === undefined) return landConfig(changes, answers, () => {});
+      // [LAW:single-enforcer] A settings commit is its click's session's, one
+      // per turn: each way a turn breaks that is refused by its own reason.
+      if (others.length > 0)
+        return { kind: "refused", reason: "a turn makes one settings commit" };
+      if (event.kind !== "click")
         return {
           kind: "refused",
-          reason: "a settings commit must belong to its click",
+          reason: `a settings commit belongs to a click, not a ${event.kind} turn`,
+        };
+      if (event.click.session !== commit.session)
+        return {
+          kind: "refused",
+          reason: "a settings commit belongs to its click's session",
         };
       try {
         const prepared = collector.stores.prepareSettings(
@@ -727,14 +797,15 @@ export function rendererHost(
     }
     // [LAW:dataflow-not-control-flow] Observe a successful write or an
     // unrestored file through the same discovery path before effect-done.
+    const afterLanding = landingFor(landed, actsOn);
     const moved =
-      "files" in landed && landed.files.length > 0
-        ? (stages.time("discovery", () =>
+      afterLanding.files.length === 0
+        ? []
+        : (stages.time("discovery", () =>
             recordTaken("landed config discovery", () =>
-              world.configs.landed(landed.files),
+              world.configs.landed(afterLanding.files),
             ),
-          ) ?? [])
-        : [];
+          ) ?? []);
     const reloaded: Array<Promise<readonly HostOutcome[]>> = [];
     for (const origin of moved) {
       const reload = await configInSlot(origin, "config-landed", stages);
@@ -750,6 +821,8 @@ export function rendererHost(
       void owed.push((await settleInSlot(effect, outcome, stages)).settled);
     for (const effect of output.effects)
       switch (effect.kind) {
+        // [LAW:single-enforcer] On a request turn the present effect is the
+        // reply, so it owes no outcome; any other turn answers no request.
         case "present":
           if (event.kind !== "request")
             await owe(effect, {
@@ -793,31 +866,25 @@ export function rendererHost(
           acts.push(effect);
           break;
         default:
-          throw new Error(`unhandled effect ${effect satisfies never}`);
+          throw new Error(
+            `unhandled effect ${JSON.stringify(effect satisfies never)}`,
+          );
       }
 
     // [LAW:single-enforcer] The performer decides what the destination means
     // for an act (src/daemon/acts.ts); the host only says which one this turn
-    // acts on, and the config landing whether its acts are performed at all.
-    // Only the acts of this writer's click can leave in its reply.
-    const perform: (act: HostAct) => Promise<HostOutcome> =
-      configOutcome.kind === "ok"
-        ? (act) =>
-            world.perform(act, actsOn).catch(
-              (error: unknown): EffectOutcome => ({
-                kind: "failed",
-                reason: failureOf(error).detail,
-              }),
-            )
-        : configOutcome.kind === "closing"
-          ? async () => configOutcome
-          : async () => ({
-              kind: "skipped",
-              reason: `not performed: ${configOutcome.reason}`,
-            });
+    // acts on. Only the acts of this writer's click can leave in its reply.
+    // A performer that throws, at once or later, fails only its own act.
     let before: Promise<unknown> = Promise.resolve();
     for (const act of acts) {
-      const acted = before.then(() => perform(act));
+      const acted = before
+        .then(() => afterLanding.perform(act))
+        .catch(
+          (error: unknown): EffectOutcome => ({
+            kind: "failed",
+            reason: failureOf(error).detail,
+          }),
+        );
       const settled = acted.then((outcome) => settleAct(act, outcome));
       if (outlives(act)) unawaited("act", () => settled);
       else {
@@ -838,13 +905,11 @@ export function rendererHost(
   const landConfig = (
     changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
     answers: readonly ApproveRepo[],
-    finish?: () => void,
+    finish: () => void,
   ): ConfigLanding => {
     try {
       if (world.closing())
         return { kind: "closing", reason: "the daemon is closing" };
-      if (changes.length + answers.length === 0 && !finish)
-        return { kind: "ok", files: [], reports: [] };
       return performChanges(
         changes,
         {
@@ -953,9 +1018,9 @@ export function rendererHost(
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named: RenderOrigin[] = [];
-    const moved = declared.configs !== subscriptions.configs;
+    const moved = moves(origins, subscriptions.configs);
     if (moved) {
-      const next = new Map<string, ConfigDelivery>();
+      const next = new Map<string, Delivery>();
       for (const origin of subscriptions.configs) {
         const key = originKey(origin);
         const before = deliveryOf(key);
@@ -967,7 +1032,7 @@ export function rendererHost(
       // A renderer has already dropped any unlisted config, even when the
       // host cannot update its discovery subscriptions.
       configs = next;
-      declared = { ...declared, configs: subscriptions.configs };
+      origins = { kind: "declared", value: subscriptions.configs };
     }
     // [LAW:no-ambient-temporal-coupling] A context or cold click retries its
     // undelivered config while the renderer still asks for that origin.
@@ -992,24 +1057,25 @@ export function rendererHost(
       if (followFailure !== null)
         return { kind: "failed", failure: followFailure };
       const entries = subscriptions.configSelections;
-      if (selected !== entries) {
+      if (moves(selected, entries)) {
         world.configs.selected(entries, (origin) => {
           const delivered = deliveryOf(originKey(origin));
           return delivered.kind === "received" ? delivered.config : undefined;
         });
-        selected = entries;
+        selected = { kind: "declared", value: entries };
       }
       // Plugin sources and folders can only refer to origins the host now
       // follows. Publish demand after resolving the selected observations.
       if (
-        (declared.sources !== subscriptions.sources ||
-          declared.managedFolders !== subscriptions.managedFolders ||
-          declared.lanes !== subscriptions.lanes) &&
+        (demand.kind === "undeclared" ||
+          demand.value.sources !== subscriptions.sources ||
+          demand.value.managedFolders !== subscriptions.managedFolders ||
+          demand.value.lanes !== subscriptions.lanes) &&
         recordTaken("subscriptions", () =>
           collector.subscribed(subscriptions),
         ) !== null
       )
-        declared = subscriptions;
+        demand = { kind: "declared", value: subscriptions };
       return { kind: "following", named };
     } catch (thrown) {
       for (const origin of named) markUnreceived(origin);
@@ -1194,10 +1260,10 @@ export function rendererHost(
         ? ([["input", "-"]] as const)
         : [
             ["input", event.kind] as const,
-            ...fieldOf("sid", sessionOfEvent(event)),
+            ...factOf("sid", sessionOfEvent(event)),
           ]),
       ...about,
-      ...fieldOf("took", tookOf(delivered.turnMs)),
+      ...factOf("took", tookOf(delivered.turnMs)),
     ];
     switch (delivered.kind) {
       case "answered":
@@ -1245,11 +1311,15 @@ export function rendererHost(
   ): Promise<{ readonly event: Event | null; readonly slotted: Slotted }> => {
     const release = pending();
     return inMailbox(async (queuedMs, holds) => {
-      let restore: Subscriptions["configs"] | undefined;
+      // Discovery a slot borrowed for its input, and what it gives back.
+      let borrowed: Borrowed = KEPT;
+      const borrow = (wanted: Subscriptions["configs"]): void => {
+        borrowed = { kind: "borrowed", restore: followedOrigins };
+        follow(wanted);
+      };
       try {
         // [LAW:no-silent-failure] A make that threw is the turn's failure.
         let made: Made<Event>;
-        let starting = at === "first";
         try {
           const captured = make();
           if (captured.kind === "event") {
@@ -1268,12 +1338,8 @@ export function rendererHost(
               }
             }
             if (event.kind === "start") {
-              starting = true;
-              const ready = prepareStart(event, (wanted) => {
-                // Discovery can acquire some watches before it fails.
-                restore = followedOrigins;
-                follow(wanted);
-              });
+              // Discovery can acquire some watches before it fails.
+              const ready = prepareStart(event, borrow);
               made = { ...captured, event: ready };
             } else if (
               event.kind === "click" &&
@@ -1288,10 +1354,8 @@ export function rendererHost(
                 !followedOrigins.some(
                   (held) => originKey(held) === originKey(origin),
                 )
-              ) {
-                restore = followedOrigins;
-                follow([...followedOrigins, origin]);
-              }
+              )
+                borrow([...followedOrigins, origin]);
               const config = configMade(origin)();
               if (config.kind !== "event") made = config;
               else
@@ -1305,12 +1369,13 @@ export function rendererHost(
           made = failureOf(thrown);
         }
         if (made.kind !== "event") {
-          if (starting) endedStart({ kind: "threw", failure: made });
+          // A start that was never made is known by its place alone.
+          if (at === "first") endedStart({ kind: "threw", failure: made });
           return { event: null, slotted: unanswered(made, queuedMs) };
         }
         if (
-          !starting &&
           startFailure !== null &&
+          made.event.kind !== "start" &&
           made.event.kind !== "effect-done"
         )
           return { event: null, slotted: unanswered(startFailure, queuedMs) };
@@ -1322,16 +1387,23 @@ export function rendererHost(
           stages,
           made.event.kind === "click" ? made.runEvidence : undefined,
         );
-        if (starting && slotted.turn.kind === "answered") restore = undefined;
-        if (made.event.kind === "click" && restore !== undefined)
-          restore = declared.configs;
+        // An answered start keeps what it borrowed. A click gives back to
+        // what its generation declares, or what it found when none.
+        if (made.event.kind === "start" && slotted.turn.kind === "answered")
+          borrowed = KEPT;
+        if (
+          made.event.kind === "click" &&
+          borrowed.kind === "borrowed" &&
+          origins.kind === "declared"
+        )
+          borrowed = { kind: "borrowed", restore: origins.value };
         return { event: made.event, slotted };
       } finally {
         // Config effects land inside the slot. Keep their discovery holds
         // until then, and restore previous demand before another input.
-        if (restore !== undefined) {
-          const previous = restore;
-          recordTaken("restore config demand", () => follow(previous));
+        if (borrowed.kind === "borrowed") {
+          const { restore } = borrowed;
+          recordTaken("restore config demand", () => follow(restore));
         }
         // [LAW:no-ambient-temporal-coupling] Release before the mailbox can
         // select another slot, including when this click was refused.
@@ -1365,7 +1437,7 @@ export function rendererHost(
     const { turn } = await taken(make, {
       actsOn,
       at: "last",
-      pending: session === null ? NOT_PENDING : pendingClick(session),
+      pending: session === null ? NO_WATCH : pendingClick(session),
       stages: stager,
     });
     return { ...turn, stages: stages() };
@@ -1416,7 +1488,7 @@ export function rendererHost(
     if (turn.kind === "threw") {
       const label = commandLabel(event);
       const fields: TurnRecord = [
-        ...fieldOf("took", tookOf(turn.turnMs)),
+        ...factOf("took", tookOf(turn.turnMs)),
         ...finalizationFields(turn),
         ["error", turn.failure.detail],
       ];
@@ -1500,37 +1572,31 @@ export function rendererHost(
   };
 }
 
-const fieldOf = (name: string, value: string | null): TurnRecord =>
+const factOf = (name: string, value: string | null): TurnRecord =>
   value === null ? [] : [[name, value]];
 const tookOf = (turnMs: number | null): string | null =>
   turnMs === null ? null : `${turnMs}ms`;
 const listOf = (name: string, values: readonly string[]): TurnRecord =>
   values.length === 0 ? [] : [[name, values.join(",")]];
 
-// What an input holds until its slot ends: taking it returns its release.
-type Pending = () => () => void;
-const NOT_PENDING: Pending = () => () => {};
-
 interface Admission {
   readonly actsOn: ActsOn;
   readonly at: Place;
-  readonly pending: Pending;
+  // What the input holds until its slot ends: taking it returns its release.
+  readonly pending: () => Release;
   readonly stages: Stager;
 }
 const daemonInput = (at: Place): Admission => ({
   actsOn: ACTS_ON_DAEMON,
   at,
-  pending: NOT_PENDING,
+  pending: NO_WATCH,
   stages: UNTIMED,
 });
 
-const undeclared = (configs: Subscriptions["configs"]): Subscriptions => ({
-  sources: {},
-  managedFolders: [],
-  lanes: {},
-  configs: [...configs],
-  configSelections: [],
-});
+type Borrowed =
+  | { readonly kind: "kept" }
+  | { readonly kind: "borrowed"; readonly restore: Subscriptions["configs"] };
+const KEPT: Borrowed = { kind: "kept" };
 
 // [LAW:nothing-unseen] What an input moved of the sessions its renderer
 // holds, on its turn's line: a bar that comes up without its settings reads

@@ -44,6 +44,8 @@ import {
   UNKNOWN_TAG,
 } from "../../src/renderer-interface/unknown";
 import { picksOf } from "../helpers/stored-state";
+import { placementSeedOf } from "../../src/config/layout-ops";
+import { VERB_RUN } from "../../src/click/wire";
 
 // A renderer held as the host holds it, its turns taking no time.
 const held = (renderer: Renderer) => hostHeld(renderer, () => 0);
@@ -1513,4 +1515,55 @@ test("an input refused in its slot moves nothing", async () => {
     [],
   );
   expect(moves).toEqual(["restart "]);
+});
+
+test("a clock that fails as the renderer's answer is timed leaves the hop untimed: the turn answers, says so on every bar, and lets its session go", async () => {
+  const session = sessionIdOf("timed-session");
+  const unheard: string[] = [];
+  const released: SessionId[] = [];
+  let failNextRead = false;
+  const host = rendererHost(
+    DEFAULT_RENDERER_NAME,
+    handClock({
+      now: () => 0,
+      monotonic: () => {
+        if (!failNextRead) return 0 as Monotonic;
+        failNextRead = false;
+        throw new Error("the clock broke");
+      },
+    }),
+    held({
+      answer: async () => {
+        failNextRead = true;
+        return answered();
+      },
+    }),
+    () => {},
+    {
+      subscribed: () => {},
+      frames: () => {},
+      stores: NO_STORES,
+      recorded: () => {},
+      referenceSession: (held) => () => void released.push(held),
+    },
+    { ...NO_ACTS, unheard: (line) => void unheard.push(line) },
+  );
+  const turn = await host.answer(() => ({
+    kind: "event",
+    event: {
+      kind: "click",
+      placementSeed: placementSeedOf("timed-click"),
+      click: { scope: "session", verb: VERB_RUN, session, steps: [] },
+      context: null,
+    },
+  }));
+  expect(turn).toMatchObject({ kind: "answered", hopMs: null });
+  expect(unheard).toEqual([
+    expect.stringContaining("renderer round-trip timing could not be taken"),
+  ]);
+  expect(released).toEqual([session]);
+  // The generation goes on: the next input is answered.
+  expect(
+    await host.answer(() => ({ kind: "event", event: { kind: "due" } })),
+  ).toMatchObject({ kind: "answered" });
 });

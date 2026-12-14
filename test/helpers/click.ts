@@ -67,8 +67,9 @@ import type { DslConfig } from "../../src/config/dsl-types";
 import type { ActionDecl } from "../../src/config/action";
 import { instantAt, tickAt } from "../../src/utils/instant";
 import { locations, stateDir } from "../../src/daemon/paths";
+import { RewriteRecovery, writeConfigFile } from "../../src/daemon/file-rewrites";
 import { heldClock } from "./held-clock";
-import { NO_CONFIGS } from "./renderers";
+import { missing, NO_CONFIGS } from "./renderers";
 
 // [LAW:one-source-of-truth] A rig's host book: each session's context, kept
 // beside the rig's session state, which a click reads its own session's from
@@ -419,9 +420,6 @@ export function testActs(
   log: VerbContext["log"],
   deps: TestActDeps = {},
 ): Acts {
-  const missing = (part: string) => async (): Promise<never> => {
-    throw new Error(`${part}: no host part in this test`);
-  };
   const { launch = missing("launch"), claudeInput = {
     read: missing("claude input read"), type: missing("claude input type"),
   }, ...rest } = deps;
@@ -449,6 +447,8 @@ export function actingWorld(
     authorizeRun: (request, captures) => authorizeRun(TEST_SIGNER, request, captures),
     perform: (act, actsOn) => acts.perform(act, actsOn),
     stateDir: stateDir(HOST),
+    writeConfigFile,
+    recovery: new RewriteRecovery(stateDir(HOST), writeConfigFile),
     configs: { ...NO_CONFIGS, ...discoveryNow(HOST) },
     closing: () => false,
     acknowledgeDisplayed: () => {},
