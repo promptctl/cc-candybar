@@ -116,6 +116,13 @@ test("a regexp's own properties never stand in for its flags", () => {
   expect(describeValue(shadowed)).toBe("/x/g");
 });
 
+test("an object that names itself an Error by its tag is no error", () => {
+  const spoof = { [Symbol.toStringTag]: "Error", message: "m" };
+  expect(diagnosticMessage(spoof)).toBe(
+    "{ message: 'm', Symbol(Symbol.toStringTag): 'Error' }",
+  );
+});
+
 test("an error whose name is empty shows no name, never 'Error'", () => {
   expect(describeValue(Object.assign(new Error("m"), { name: "" }))).toBe("m");
 });

@@ -1,5 +1,3 @@
-import { types } from "node:util";
-
 // [LAW:effects-at-boundaries] Diagnostics preserve data without running a
 // domain getter or depending on an engine's stack or object inspector.
 // An error's own text under `key`, or none when no string stands there.
@@ -23,10 +21,19 @@ function errorText(error: Error, key: "name" | "message"): string | undefined {
 }
 
 // [LAW:parse-dont-validate] An error is known by its internal slot, never by
-// `instanceof` or a spoofable tag: a rejection from another realm (a Jest
-// test's vm context, where fs errors come from) is no `instanceof Error` here.
+// `instanceof`: a rejection from another realm (a Jest test's vm context,
+// where fs errors come from) is no `instanceof Error` here. With no
+// `Symbol.toStringTag` to speak for it, `Object.prototype.toString` names
+// "Error" only for a value holding the slot, and it imports nothing, as the
+// portable renderer requires.
 export function isReportedError(value: unknown): value is Error {
-  return types.isNativeError(value) || value instanceof DOMException;
+  return (
+    value instanceof DOMException ||
+    (typeof value === "object" &&
+      value !== null &&
+      !(Symbol.toStringTag in value) &&
+      Object.prototype.toString.call(value) === "[object Error]")
+  );
 }
 export function errorMessage(error: Error): string {
   return errorText(error, "message") ?? "";
