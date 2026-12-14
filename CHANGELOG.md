@@ -1,3 +1,9 @@
+## [1.280.1](https://github.com/promptctl/cc-candybar/compare/v1.280.0...v1.280.1) (2026-12-14)
+
+### Bug Fixes
+
+* **settings:** no mode ranks above the user's own click ([#1094](https://github.com/promptctl/cc-candybar/issues/1094)) ([176ddf7](https://github.com/promptctl/cc-candybar/commit/176ddf73fc76a64eb9d36073b780a14ae48c4fee))
+
 ## [1.280.0](https://github.com/promptctl/cc-candybar/compare/v1.279.0...v1.280.0) (2026-12-11)
 
 ### Features
