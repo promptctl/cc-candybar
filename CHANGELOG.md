@@ -1,3 +1,9 @@
+## [1.283.0](https://github.com/promptctl/cc-candybar/compare/v1.282.0...v1.283.0) (2026-12-14)
+
+### Features
+
+* **settings:** draw a session's bar at one saved level ([#1106](https://github.com/promptctl/cc-candybar/issues/1106)) ([bc40fb9](https://github.com/promptctl/cc-candybar/commit/bc40fb9db51eff0481d4baa772e5f7d36a72ae9d))
+
 ## [1.282.0](https://github.com/promptctl/cc-candybar/compare/v1.281.0...v1.282.0) (2026-12-14)
 
 ### Features
