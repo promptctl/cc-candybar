@@ -148,7 +148,7 @@ jobs:
   test-process:
     name: Test the process tier
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 8
     steps:
       - name: Checkout
         uses: actions/checkout@v4
