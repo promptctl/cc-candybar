@@ -13,6 +13,7 @@
 // accounting tools DO report it, so the capture is their output, verbatim
 // (design-docs/peer-exploration/3-mechanisms/jemalloc-rss-accounting.md).
 
+import { span } from "../proc/launcher.js";
 import fs from "node:fs";
 import type { RendererEngine } from "../config/lanes.js";
 
@@ -40,7 +41,7 @@ export interface MemoryProbe {
 
 // The capture runs on a path where the daemon is already dying, so it gets a
 // bounded wait rather than the operator's patience.
-const PROBE_TIMEOUT_MS = 5000;
+const PROBE_TIMEOUT_MS = span(5000);
 
 // [LAW:no-silent-failure] Total by construction: the first probe that answers,
 // else a report naming every probe that did not and why. It never throws — its

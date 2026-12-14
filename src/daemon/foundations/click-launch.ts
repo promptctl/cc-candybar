@@ -1,5 +1,6 @@
 // The bounded launches an awaited clipboard or editor act makes.
 
+import { span } from "../../proc/launcher.js";
 import {
   failureText,
   type LaunchCategory,
@@ -19,7 +20,7 @@ export interface ClickLaunch {
 }
 
 // How long an awaited click program has before its effect fails.
-export const CLICK_PROGRAM_TIMEOUT_MS = 5000;
+export const CLICK_PROGRAM_TIMEOUT_MS = span(5000);
 
 // [LAW:no-ambient-temporal-coupling] A click's launch through `launcher`: the
 // click is answered only once its act has ended, so the bound is no option.

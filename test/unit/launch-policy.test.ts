@@ -1,3 +1,4 @@
+import { span, type Span } from "../../src/proc/launcher";
 import { PROCESS_MAIN } from "../helpers/process-main";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { createLauncher, MAX_CAPTURED_BYTES } from "../../src/proc/launch";
@@ -67,7 +68,7 @@ function rig() {
 
 const sh = (
   command: string,
-  extra: { timeoutMs?: number; signal?: AbortSignal } = {},
+  extra: { timeoutMs?: Span; signal?: AbortSignal } = {},
 ) => ({
   ...OWNER_CONTEXT,
   bin: "/bin/sh",
@@ -133,7 +134,7 @@ describe("a launch over a scripted OS", () => {
   test("a program that outlives its timeout is ended and the reason is the timeout", async () => {
     const r = rig();
     r.spawner.program(shell("sleep 60"), hangs());
-    const launch = r.launcher.launch(sh("sleep 60", { timeoutMs: 1000 }));
+    const launch = r.launcher.launch(sh("sleep 60", { timeoutMs: span(1000) }));
     await r.advance(999);
     let early = false;
     void launch.then(() => (early = true));
@@ -150,7 +151,7 @@ describe("a launch over a scripted OS", () => {
   test("a program that ignores the timeout's signal is killed after the grace", async () => {
     const r = rig();
     r.spawner.program(shell("stubborn"), ignoring(["SIGTERM"], hangs()));
-    const launch = r.launcher.launch(sh("stubborn", { timeoutMs: 100 }));
+    const launch = r.launcher.launch(sh("stubborn", { timeoutMs: span(100) }));
     expect(await settled(r, launch, 10)).toMatchObject({
       ok: false,
       reason: "timeout",
@@ -230,16 +231,10 @@ describe("a launch over a scripted OS", () => {
 });
 
 describe("an owner's launcher over a scripted OS", () => {
-  test.each([0, -1, Number.NaN])(
-    "a stated timeout of %s is the launch's failed result, and nothing starts",
-    async (timeoutMs) => {
-      const r = rig();
-      expect(await r.launcher.launch(sh("true", { timeoutMs }))).toMatchObject({
-        ok: false,
-        reason: "spawn-error",
-        error: expect.stringContaining("positive span"),
-      });
-      expect(r.spawner.spawned).toEqual([]);
+  test.each([0, -1, Number.NaN, Infinity])(
+    "a launch bound of %s is refused where it is made",
+    (ms) => {
+      expect(() => span(ms)).toThrow(/positive span/);
     },
   );
 

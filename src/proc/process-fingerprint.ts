@@ -1,9 +1,12 @@
+import { span } from "./launcher.js";
 import {
   OWNER_CONTEXT,
   type Launcher,
   type LaunchOpts,
   type LaunchResult,
 } from "./launcher";
+
+const PS_BOUND = span(2000);
 
 // ─── Process start-time fingerprint ──────────────────────────────────────────
 //
@@ -81,7 +84,7 @@ function startTimeCommand(pid: number): LaunchOpts {
     bin: "ps",
     args: ["-o", "lstart=", "-p", String(pid)],
     category: "process-fingerprint",
-    timeoutMs: 2000,
+    timeoutMs: PS_BOUND,
     // [FRAMING:representation] Pin BOTH locale and timezone so the token is
     // deterministic across daemons — the writer and reader must render the same
     // process identically for opaque string equality to be sound. LC_ALL=C fixes

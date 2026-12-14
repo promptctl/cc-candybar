@@ -1,5 +1,6 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
+import { span } from "../proc/launcher.js";
 import { attachBundleOf } from "./build-currency.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
@@ -150,6 +151,8 @@ import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { checkoutObservations } from "./checkout-observations.js";
 import type { CheckoutFiles } from "../utils/git-root.js";
 import { RewriteRecovery, type WriteConfigFile } from "./file-rewrites.js";
+
+const PANE_READ_BOUND = span(2000);
 
 // How this daemon's node runs the bundle it was loaded from.
 export interface RunningBundle {
@@ -1207,7 +1210,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
                   bin: "/usr/bin/open",
                   args: ["-u", url.href],
                   category: "click.open",
-                  timeoutMs: 2000,
+                  timeoutMs: PANE_READ_BOUND,
                 });
                 if (!result.ok && result.reason !== "rate-limited")
                   throw new Error(whyFailed(result));

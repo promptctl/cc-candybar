@@ -99,12 +99,24 @@ export const OWNER_CONTEXT = Object.freeze({
   environment: INHERIT_FROM_OWNER,
 } as const);
 
+// [LAW:parse-dont-validate] A launch's bound: a positive, finite number of
+// milliseconds, made only by `span`, which throws where a bound is defined.
+declare const SPAN: unique symbol;
+export type Span = number & { readonly [SPAN]: true };
+export function span(ms: number): Span {
+  if (!(ms > 0 && ms < Infinity))
+    throw new RangeError(`a launch bound must be a positive span: ${ms}`);
+  // [LAW:types-are-the-program] exception: the brand's one constructor.
+  return ms as Span;
+}
+
 export interface LaunchOpts extends LaunchContext {
   bin: string;
   args: readonly string[];
   // Set over the environment the child starts from, as given; null unsets.
   envOverlay?: Readonly<Record<string, string | null>>;
-  timeoutMs?: number;
+  // Absent: the launch runs until it ends.
+  timeoutMs?: Span;
   stdinInput?: string | Buffer;
   category: LaunchCategory;
 }

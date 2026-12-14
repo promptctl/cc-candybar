@@ -1,3 +1,4 @@
+import { span } from "../proc/launcher.js";
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import path from "node:path";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
@@ -6,6 +7,8 @@ import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
 import { PROCESS_START_ENV } from "../proc/process-fingerprint.js";
+
+const TMUX_READ_BOUND = span(2000);
 
 interface Member {
   readonly pid: number;
@@ -177,7 +180,7 @@ export function createTmuxSourceEdges(
           "pid=,ppid=,pgid=,tpgid=,tty=,lstart=",
         ],
         category: "process-fingerprint",
-        timeoutMs: 2000,
+        timeoutMs: TMUX_READ_BOUND,
         envOverlay: PROCESS_START_ENV,
       });
       if (!result.ok)

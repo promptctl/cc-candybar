@@ -21,6 +21,7 @@
 // The collector references a session's runs across each whole set of
 // subscriptions, so a view reopened within a turn's output keeps its runs.
 
+import { span } from "../proc/launcher.js";
 import { SourceFiles } from "./source-files.js";
 import { environmentOutput } from "./environment-output.js";
 import { observable, runInAction } from "mobx";
@@ -72,7 +73,7 @@ import type { SourceRunsStats } from "./foundations/stats-snapshot";
 // of the daemon, and so for every declaration sharing it. A run past it is
 // failed in its read phase, naming the bound.
 // [LAW:no-mode-explosion] Not a config knob: one bound, named where chosen.
-export const SHELL_READ_TIMEOUT_MS = 10_000;
+export const SHELL_READ_TIMEOUT_MS = span(10_000);
 
 // ─── Readers ─────────────────────────────────────────────────────────────────
 

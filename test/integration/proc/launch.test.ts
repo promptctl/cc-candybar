@@ -1,3 +1,4 @@
+import { span } from "../../../src/proc/launcher";
 import { PROCESS_MAIN } from "../../helpers/process-main";
 import { getEventListeners } from "node:events";
 import fs from "node:fs";
@@ -290,7 +291,7 @@ describe("launch (async)", () => {
         ...OWNER_CONTEXT,
         bin: "/bin/sh",
         args: ["-c", "sleep 5"],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
       });
       expect(r).toMatchObject({ ok: false, reason: "timeout" });
@@ -365,7 +366,7 @@ describe("launch (async)", () => {
         ...OWNER_CONTEXT,
         bin: "/bin/sh",
         args: ["-c", "sleep 5"],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
         signal: controller.signal,
       });
@@ -385,7 +386,7 @@ describe("launch (async)", () => {
       ...OWNER_CONTEXT,
       bin: "/bin/sh",
       args: ["-c", "sleep 5"],
-      timeoutMs: 5000,
+      timeoutMs: span(5000),
       category: "user-shell",
       signal: controller.signal,
     });
@@ -405,7 +406,7 @@ describe("launch (async)", () => {
         ...OWNER_CONTEXT,
         bin: "/bin/sh",
         args: ["-c", "sleep 0.4"],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
       });
       expect(r).toMatchObject({
@@ -435,7 +436,7 @@ describe("launch (async)", () => {
           "sh",
           survived,
         ],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
       });
       expect(r).toMatchObject({ ok: false, reason: "signal-refused" });
@@ -1194,7 +1195,7 @@ describe("launch input a child does not read", () => {
       bin: "sleep",
       args: ["5"],
       stdinInput: unread,
-      timeoutMs: 100,
+      timeoutMs: span(100),
     });
     // The error names the bound, not the unread input.
     expect(r).toMatchObject({

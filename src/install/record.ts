@@ -1,3 +1,4 @@
+import { span } from "../proc/launcher.js";
 import fs from "node:fs";
 import path from "node:path";
 import { hostBundleRecordText } from "../daemon/host-bundle";
@@ -74,7 +75,7 @@ export type Recording =
 
 // Room for a client that starts Node to answer, and an end for a statusline
 // that never does.
-const ANSWER_TIMEOUT_MS = 10_000;
+const ANSWER_TIMEOUT_MS = span(10_000);
 
 // Claude Code runs the command in a shell, with its settings `env` over its own
 // environment. Three things stand in for a session's own context: the

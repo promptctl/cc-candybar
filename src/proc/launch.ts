@@ -707,14 +707,7 @@ async function launchPiped(
   pipes: Pipes,
 ): Promise<LaunchResult> {
   const { stats, clock } = state.scope;
-  // [LAW:no-silent-failure] A launch with no bound runs until it ends; a
-  // stated bound that is no positive span is refused, never read as none.
   const deadline = opts.timeoutMs;
-  if (deadline !== undefined && !(deadline > 0 && deadline < Infinity))
-    return unstarted(
-      "spawn-error",
-      `launch timeout must be a positive span: ${deadline}`,
-    );
   const refused = admit(state, opts.category, opts.signal);
   if (refused !== null) return refused;
   const t0 = clock.monotonic();

@@ -4,6 +4,7 @@
 // process records, its executable and version, its arguments and session
 // variables), so an agent's definition allows it with a flag rather than
 // supplying steps: no other agent's relaunch would share them.
+import { span } from "../proc/launcher.js";
 import {
   constants,
   lstatSync,
@@ -46,6 +47,9 @@ import type { SessionId } from "./foundations/session-id.js";
 import { BadVerbArgs } from "./foundations/verb-error.js";
 import type { SourceEdges } from "./tmux-source-authority.js";
 import { claudeSessionMatches } from "./tmux-source-edge.js";
+
+const PROBE_BOUND = span(2000);
+const RELAUNCH_BOUND = span(5000);
 
 const NATIVE_HANDOFF = "candybar-attach-session-v2";
 
@@ -211,7 +215,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     bin: helper,
     args: ["attach-session", "--capability"],
     category: "lane.tmux",
-    timeoutMs: 2000,
+    timeoutMs: PROBE_BOUND,
   });
   if (!capability.ok || capability.stdout.trim() !== NATIVE_HANDOFF)
     refuse(
@@ -302,7 +306,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         bin: executable,
         args: ["--print", "--version"],
         category: "lane.tmux",
-        timeoutMs: 5000,
+        timeoutMs: RELAUNCH_BOUND,
       });
       if (!probe.ok || !/^\d+\.\d+\.\d+.*Claude Code/m.test(probe.stdout))
         refuse(
@@ -326,7 +330,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           executable,
         ],
         category: "lane.tmux",
-        timeoutMs: 5000,
+        timeoutMs: RELAUNCH_BOUND,
       });
       if (!check.ok || check.stdout.trim() !== "supported")
         refuse(

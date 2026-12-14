@@ -1,3 +1,4 @@
+import { span, type Span } from "../../../src/proc/launcher";
 import { PROCESS_MAIN } from "../../helpers/process-main";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -74,7 +75,7 @@ afterEach(async () => {
   expect(await launcher.settled()).toEqual({ unreaped: [] });
 });
 
-const launch = (run: { bin: string; args: string[] }, timeoutMs?: number) =>
+const launch = (run: { bin: string; args: string[] }, timeoutMs?: Span) =>
   launcher.launch({
     ...OWNER_CONTEXT,
     category: "user-shell",
@@ -84,7 +85,7 @@ const launch = (run: { bin: string; args: string[] }, timeoutMs?: number) =>
   });
 
 describe("a launch whose child ends with a descendant outside its group", () => {
-  it.each([[undefined], [2000]])(
+  it.each([[undefined], [span(2000)]])(
     "resolves on the child's exit code (timeoutMs %s)",
     async (timeoutMs) => {
       const t0 = Date.now();
@@ -137,7 +138,7 @@ describe("a launch whose child ends with a descendant outside its group", () => 
           `${SET}${FORK_HOLDER}`,
         ],
       },
-      1450,
+      span(1450),
     );
     expect(r).toMatchObject({ ok: true, exitCode: 0 });
   });
@@ -179,7 +180,7 @@ describe("a launch whose child ends with a descendant outside its group", () => 
       python(
         `${SET}import signal\nsignal.signal(signal.SIGTERM,signal.SIG_IGN)\n${FORK_HOLDER}time.sleep(10)\n`,
       ),
-      200,
+      span(200),
     );
     expect(r).toMatchObject({ ok: false, reason: "timeout" });
   });
@@ -207,7 +208,7 @@ describe("a launch whose child ends with a descendant outside its group", () => 
       python(
         `${SET}if os.fork()==0:\n  if os.fork()==0:\n    os._exit(0)\n  os.setsid()\n  time.sleep(3)\n  os._exit(0)\nos._exit(0)\n`,
       ),
-      300,
+      span(300),
     );
     expect(r).toMatchObject({ ok: false, reason: "timeout" });
     expect(Date.now() - t0).toBeLessThan(2000);
@@ -219,7 +220,7 @@ describe("a launch whose group outlives its child", () => {
     const t0 = Date.now();
     const r = await launch(
       { bin: "sh", args: ["-c", "sleep 5 & exit 0"] },
-      200,
+      span(200),
     );
     expect(r).toMatchObject({ ok: false, reason: "timeout" });
     expect(Date.now() - t0).toBeGreaterThanOrEqual(200);
