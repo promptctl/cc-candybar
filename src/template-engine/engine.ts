@@ -46,19 +46,14 @@ import { dateOf, isDateInstant, type Instant } from "../utils/instant.js";
 import { inputText } from "./input-text.js";
 import { authoredLinks } from "../render/link-style.js";
 
-// [LAW:no-shared-mutable-globals] The draw in progress: the one record every
-// clock function reads, owned here and written only by `bindClock`, which binds
-// it for a draw's synchronous walk and unbinds it on every exit (`using`, a
-// throw included). Process-wide because a draw is: JS draws one frame at a
-// time, and both engines (a registry's and a compile's) read the frame being
-// drawn. A read with no draw bound is a read outside any frame, and throws
-// [LAW:no-silent-failure] — only a projection reads the clock, and only a draw
-// evaluates one (brandon-unfiled-3248.8ro6, step 6).
+// [LAW:no-shared-mutable-globals] The draw in progress, written only by
+// `bindClock` for a draw's synchronous walk. Process-wide because a draw is:
+// JS draws one frame at a time. [LAW:no-silent-failure] A clock read with no
+// draw bound throws.
 interface Drawing {
   readonly at: Instant;
   readonly timeline: Timeline;
   readonly frame: TemplateFrame;
-  readonly reads: ClockReads;
 }
 
 // The validity of everything the active template actually consumed. A raw
@@ -75,28 +70,21 @@ const forever = (): ClockReads => ({
   validFrom: -Infinity,
   validUntil: Infinity,
 });
-// Where clock reads land: the innermost timed answer's reads, else the draw's
-// own. `derivation` is the MobX derivation allowed to read the clock into
-// them; the draw's own is none.
+// Where clock reads land, and the MobX derivation allowed to make them (the
+// draw's own collector allows none).
 interface Collector {
   readonly reads: ClockReads;
   readonly derivation: unknown;
 }
 
-// The innermost collector, and the draw in progress if there is one. A kept
-// globals rule settles outside any draw (src/dsl/parts.ts): its timed answer
-// collects with no draw, and a clock read inside it throws. With no context,
-// nothing collects.
-interface ClockContext {
-  readonly drawing: Drawing | null;
+// The innermost collector, and the draw if one is in progress: a kept globals
+// rule settles outside any draw (src/dsl/parts.ts). With none, nothing collects.
+interface ClockContext<D = Drawing | null> {
+  readonly drawing: D;
   readonly collector: Collector;
 }
 let context: ClockContext | null = null;
-
-// The draw in progress with the collector its reads land in.
-interface DrawContext extends ClockContext {
-  readonly drawing: Drawing;
-}
+type DrawContext = ClockContext<Drawing>;
 
 // A projected variable executes inside its caller's derivation. An
 // intervening ordinary computed has its own identity and may never read the
@@ -183,16 +171,16 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
         hear(drawInProgress("validity").collector.reads, interval);
       },
     },
-    reads: forever(),
   };
+  const reads = forever();
   const own: DrawContext = {
     drawing: bound,
-    collector: { reads: bound.reads, derivation: null },
+    collector: { reads, derivation: null },
   };
   context = own;
   return {
-    heard: () => bound.reads.instant ?? bound.reads.validUntil,
-    validAt: (next) => validClockReads(bound.reads, next, timeline),
+    heard: () => reads.instant ?? reads.validUntil,
+    validAt: (next) => validClockReads(reads, next, timeline),
     // [LAW:no-silent-failure] A draw ends only from its own scope, with no
     // timed answer open inside it.
     [disposeSymbol]: () => {

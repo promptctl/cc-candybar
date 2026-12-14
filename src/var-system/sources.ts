@@ -80,10 +80,8 @@ import type { Fact } from "../facts/fact.js";
 // A `state` variable reads one key, so the registry takes the keyed reads.
 type StateKeyReader = Pick<SessionStateReader, "get" | "revision">;
 
-// What a registry is built from. [LAW:locality-or-seam] `sessionState` is
-// injected, so tests substitute a fake and the daemon shares its singleton
-// (one MobX atom, one disk-persistence layer with the click verbs).
-// `defaultEmptyValue` is the config's cosmetic `default_empty_value`.
+// [LAW:locality-or-seam] `sessionState` is injected, so tests substitute a
+// fake and the daemon shares its singleton with the click verbs.
 export interface RegistryOptions {
   readonly store: VariableStore;
   readonly region: RegionalSettings;
@@ -517,8 +515,7 @@ export class SourceRegistry {
     return this.options.region;
   }
 
-  // Whether `name` lives in `registry`'s store: a view asks it of its
-  // directory.
+  // Whether `name` lives in `registry`'s own store.
   protected static owns(registry: SourceRegistry, name: string): boolean {
     return registry.options.store.has(name);
   }
@@ -1249,9 +1246,8 @@ export class SourceRegistry {
   }
 }
 
-// A session's view of a directory home (`SourceRegistry.view`): its own
-// records, beside the directory's, whose values and records stay the
-// directory's.
+// A session's view of a directory home (`SourceRegistry.view`): a directory
+// value's records stay the directory's.
 class ViewRegistry extends SourceRegistry {
   constructor(
     options: RegistryOptions,

@@ -306,21 +306,19 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
 // ─── CacheDecl → CachePolicy ─────────────────────────────────────────────────
 
 // Every key any CacheDecl arm is spelled by.
-type CacheArm = CacheDecl extends infer D
-  ? D extends unknown
-    ? keyof D
-    : never
-  : never;
+type KeysOf<T> = T extends unknown ? keyof T : never;
+type CacheArm = KeysOf<CacheDecl>;
+
+type Lower<C> = (
+  c: C,
+  helpers: HelperScope,
+  at: WorkingDirectory,
+) => CachePolicy;
 
 // [LAW:dataflow-not-control-flow] One row per CacheDecl arm, keyed by the one
-// property that spells it; the mapped type makes the compiler demand a row for
-// every arm.
+// property that spells it; the mapped type demands a row for every arm.
 const CACHE_POLICY: {
-  readonly [K in CacheArm]: (
-    cache: Extract<CacheDecl, Record<K, unknown>>,
-    helpers: HelperScope,
-    at: WorkingDirectory,
-  ) => CachePolicy;
+  readonly [K in CacheArm]: Lower<Extract<CacheDecl, Record<K, unknown>>>;
 } = {
   ttl: (cache) => ({ kind: "ttl", durationMs: parseDuration(cache.ttl) }),
   watch_file: (cache, _helpers, at) => ({
@@ -337,8 +335,7 @@ function toCachePolicy(
   helpers: HelperScope,
   at: WorkingDirectory,
 ): CachePolicy {
-  // CacheDecl carries no discriminator yet, so its arm is the key the table
-  // has a row for; a declaration with none is a loader invariant broken.
+  // CacheDecl has no discriminator yet: its arm is the key with a row.
   const arm = Object.keys(cache).find((key): key is CacheArm =>
     Object.hasOwn(CACHE_POLICY, key),
   );
@@ -346,12 +343,7 @@ function toCachePolicy(
     throw new Error(
       `Unknown CacheDecl arm — loader invariant violated: ${JSON.stringify(cache)}`,
     );
-  const lower = CACHE_POLICY[arm] as (
-    cache: CacheDecl,
-    helpers: HelperScope,
-    at: WorkingDirectory,
-  ) => CachePolicy;
-  return lower(cache, helpers, at);
+  return (CACHE_POLICY[arm] as Lower<CacheDecl>)(cache, helpers, at);
 }
 
 // [LAW:one-source-of-truth] The authored parse step lowered onto the runtime
@@ -596,7 +588,7 @@ export interface RegisteredConfig extends CompiledConfig {
 // and directory are joined where it is declared, and a compile captures
 // nothing that differs per directory. Plain JSON data by type — `stateReads` is entries sorted by key,
 // never a Map, which JSON.stringify writes as `{}` — so its serialization is
-// the identity of every compile it can produce (brandon-unfiled-3248.8yp).
+// the identity of every compile it can produce.
 export interface CompileInput {
   readonly region: RegionalSettings;
   // [LAW:one-source-of-truth] Only the fields a compile reads, so a field it
@@ -1159,7 +1151,7 @@ const layoutGates =
     ]);
   };
 
-// ─── A globals slot holding a rule (brandon-looks-pe6, brandon-themes-dzl) ───
+// ─── A globals slot holding a rule ───────────────────────────────────────────
 
 // [LAW:no-silent-failure] Re-thrown with the slot attached: the engine knows the
 // template is malformed, only cc-candybar knows which config field it came from.
@@ -1306,7 +1298,7 @@ export type RenderWarning =
     }
   // A variable whose cache policy cannot fire — its key template throws, or
   // the OS refused its watch — so the bar draws its last value with no cell of
-  // its own to say it has stopped refreshing (brandon-var-system-7wl9).
+  // its own to say it has stopped refreshing.
   | {
       readonly kind: "refresh";
       readonly variable: string;
@@ -1384,8 +1376,8 @@ export function drawDsl(
   const segmentCells = new Map<string, readonly LaidCell[]>();
   // [LAW:one-source-of-truth] The session's animation clock, read once at the
   // render's instant: its templates' `frames` run through this timeline, and
-  // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
-  // at the speed of the renderer drawing the session.
+  // the effects below through the same one, at the speed of the renderer
+  // drawing the session.
   const { effects } = selection;
   const clock =
     selection.frameClock ??
@@ -1674,7 +1666,7 @@ export function drawDsl(
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
     // A row fits its width here and nowhere else: this is the one place a
-    // composed row and that width are both in hand (brandon-layout-0c2).
+    // composed row and that width are both in hand.
     // [LAW:one-source-of-truth] A row's motion follows the row, not its line
     // number, so a menu opening over it does not move it onto another's.
     // Its items are what the strip stamps their cells with, each beside the
