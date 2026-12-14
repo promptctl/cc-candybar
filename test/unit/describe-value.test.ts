@@ -39,11 +39,7 @@ test.each<[string, unknown, string]>([
     new AggregateError([new Error("a"), "b"], "many"),
     "AggregateError: many\nerrors[0]: Error: a\nerrors[1]: 'b'",
   ],
-  [
-    "a DOMException",
-    new DOMException("dm", "AbortError"),
-    "AbortError: dm",
-  ],
+  ["a DOMException", new DOMException("dm", "AbortError"), "AbortError: dm"],
   ["a date", new Date(0), "1970-01-01T00:00:00.000Z"],
   ["an invalid date", new Date(NaN), "Invalid Date"],
   ["a regexp", /a.b/gi, "/a.b/gi"],
@@ -87,7 +83,11 @@ test.each<[string, unknown, string]>([
   ],
   [
     "nesting past ten levels",
-    { a: { b: { c: { d: { e: { f: { g: { h: { i: { j: { k: 1 } } } } } } } } } } },
+    {
+      a: {
+        b: { c: { d: { e: { f: { g: { h: { i: { j: { k: 1 } } } } } } } } },
+      },
+    },
     "{ a: { b: { c: { d: { e: { f: { g: { h: { i: { j: … } } } } } } } } } }",
   ],
 ])("describes %s", (_, value, text) => {
