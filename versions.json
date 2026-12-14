@@ -2,6 +2,98 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1108",
+      "ref": "refs/pull/1108/merge",
+      "sha": "ff060e35c410313b90fdfc78d34177c1b653e578",
+      "timestamp": "2026-12-14T17:17:37.155Z",
+      "commits": [
+        {
+          "sha": "ff060e35c410313b90fdfc78d34177c1b653e578",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:15:04-07:00",
+          "message": "Merge b45cc5fc769f029b915a75fa339520a79d8ea5f0 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "b45cc5fc769f029b915a75fa339520a79d8ea5f0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:14:12-07:00",
+          "message": "style(proc): format\n"
+        },
+        {
+          "sha": "5c9ecd3c008fe05ff967277ced8c69f59290989f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:12:57-07:00",
+          "message": "refactor(window-app): the canvas painter owns whether it paints, and one tick is scheduled at a time\n"
+        },
+        {
+          "sha": "1a33ac680d435203a591853e907dfe56554bf4bf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:10:47-07:00",
+          "message": "refactor(attach): read BUN_OPTIONS words as one pattern of escaped or non-space characters\n"
+        },
+        {
+          "sha": "6584cf8b597d8b874734d8bae5b805980ff7e74e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:09:56-07:00",
+          "message": "refactor(proc): the fake's streams always exist and only the piped reach the child, and a pid with no group is an ended one\n"
+        },
+        {
+          "sha": "a727dc82ef8bc2e3f2416c4bda44770e80628bf9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:21-07:00",
+          "message": "refactor(proc): a launch timer not armed clears nothing\n"
+        },
+        {
+          "sha": "fda8b9aa1db2d7aa80ccff95bda95209ec25963a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:03-07:00",
+          "message": "refactor(bar-pane): a pane not yet placed is an ordinary placement that shows nothing, and no hits is an empty map\n"
+        },
+        {
+          "sha": "2e2b34265adc2557f0fb5ba0dfead53d2589b789",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:33-07:00",
+          "message": "refactor(window-app): a run with no attributes has an empty list, and the currentColor decorations are one set\n"
+        },
+        {
+          "sha": "693c0882e1d74811eb4cf9e1d8616643c6910802",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:27-07:00",
+          "message": "refactor(click): one ordered step list per click, and a direct link as one with no params\n"
+        },
+        {
+          "sha": "2716665bbe8d5135ed60d814f3f7a91d7fd87833",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:14-07:00",
+          "message": "refactor(bar-window): read tmux's pane and client rows once into named fields, and an unheard client as one still locating\n"
+        },
+        {
+          "sha": "e11f8f1a44fbaf71e2dbd4a01203e8305e92c83b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:00:10-07:00",
+          "message": "refactor(segments): read every forge's PR answer and every porcelain line through one table\n"
+        },
+        {
+          "sha": "0f859c25a6a68735f544e8801cbd6584ae386d27",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:58:29-07:00",
+          "message": "refactor(proc): meter every launch the same way and carry each termination's error from where it happens\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1107",
       "ref": "refs/pull/1107/merge",
       "sha": "c999eab490d16b1b5792cd9646e0dd99c80efdca",
