@@ -584,7 +584,7 @@ export type ResolvedVariableDecl =
     });
 
 export type ResolvedSegmentDecl = Omit<SegmentDecl, "vars"> & {
-  readonly vars?: Readonly<Record<string, ResolvedVariableDecl>>;
+  readonly vars: Readonly<Record<string, ResolvedVariableDecl>>;
 };
 
 // What a config may write under `variables:`.
@@ -871,8 +871,6 @@ export interface SegmentDecl {
   // it was given: when the other cells already fill it every share is zero and
   // the strip's own wrap owns the overflow exactly as before. A cell of any width
   // wider than a line wraps across lines, unless `autoWrap` is off.
-  // Resolved at load (SEGMENT_LAYOUT_DEFAULTS), so a loaded segment always
-  // carries all three; a file may leave them unset (AuthoredSegmentDecl).
   readonly width: "auto" | number | "fill";
   readonly justify: JustifyMode;
   readonly truncate: TruncateMode;
@@ -888,7 +886,7 @@ export interface SegmentDecl {
   // segment local ONLY via that namespaced form (`.<segment>.local`), from any
   // segment including the owning one; the loader rejects bare refs at load
   // with a diagnostic naming the namespaced form. [LAW:one-source-of-truth]
-  readonly vars?: Readonly<Record<string, VariableDecl>>;
+  readonly vars: Readonly<Record<string, VariableDecl>>;
   // The settings each PLACEMENT of this segment may set
   // (brandon-segment-settings-i4n): name → what the value may be and what it
   // is when a placement says nothing. The segment's templates read the
@@ -905,7 +903,7 @@ export interface SegmentDecl {
   // (cross-ref.ts), never a silent shadow: the chain's redefinition check
   // would otherwise throw uncaught at compile for a config that validated
   // clean. [LAW:one-source-of-truth]
-  readonly partials?: Readonly<Record<string, string>>;
+  readonly partials: Readonly<Record<string, string>>;
 }
 
 // [LAW:one-source-of-truth] Every `state` variable a config declares, by the
@@ -1228,19 +1226,15 @@ export type RawSegmentDecl = Omit<AuthoredSegmentDecl, "template"> & {
   readonly template?: string;
 };
 
-type SegmentLayout = Pick<SegmentDecl, "width" | "justify" | "truncate">;
+// The fields a file may leave unset and a merged segment always carries.
+type SegmentResolved = Pick<
+  SegmentDecl,
+  "width" | "justify" | "truncate" | "vars" | "partials"
+>;
 
-// A segment as a file writes it: its layout fields may be unset.
-export type AuthoredSegmentDecl = Omit<SegmentDecl, keyof SegmentLayout> &
-  Partial<SegmentLayout>;
-
-// [LAW:one-source-of-truth] What an unset layout field is, resolved once as a
-// merged segment is made, so nothing that draws one asks again.
-export const SEGMENT_LAYOUT_DEFAULTS: SegmentLayout = {
-  width: "auto",
-  justify: "left",
-  truncate: "right",
-};
+// A segment as a file writes it.
+export type AuthoredSegmentDecl = Omit<SegmentDecl, keyof SegmentResolved> &
+  Partial<SegmentResolved>;
 
 export type JustifyMode = "left" | "center" | "right";
 export type TruncateMode = "right" | "left" | "middle";
@@ -1256,15 +1250,22 @@ export const TRUNCATE_MODES: readonly TruncateMode[] = [
   "middle",
 ];
 
-// Segments with every unset layout field resolved.
-export const resolveSegments = <S extends AuthoredSegmentDecl>(
-  segments: Readonly<Record<string, S>>,
-): Record<string, S & SegmentLayout> =>
+// [LAW:single-enforcer] The one place a merged segment asks whether its
+// author set a field, so nothing that reads one asks again.
+export const resolveSegment = (seg: AuthoredSegmentDecl): SegmentDecl => ({
+  ...seg,
+  width: seg.width ?? "auto",
+  justify: seg.justify ?? "left",
+  truncate: seg.truncate ?? "right",
+  vars: seg.vars ?? {},
+  partials: seg.partials ?? {},
+});
+
+export const resolveSegments = (
+  segments: Readonly<Record<string, AuthoredSegmentDecl>>,
+): Record<string, SegmentDecl> =>
   Object.fromEntries(
-    Object.entries(segments).map(([name, seg]) => [
-      name,
-      { ...SEGMENT_LAYOUT_DEFAULTS, ...seg },
-    ]),
+    Object.entries(segments).map(([name, seg]) => [name, resolveSegment(seg)]),
   );
 
 // A config whose segments may leave layout fields unset: the base a file

@@ -4840,9 +4840,9 @@ function read_SegmentDecl(v: unknown): SegmentDecl {
     ...w.optional(o, "fg", w.string),
     ...w.optional(o, "when", w.string),
     ...w.optional(o, "palette", w.string),
-    ...w.optional(o, "vars", read_Readonly_Record_string_VariableDecl),
+    vars: w.field(o, "vars", read_Readonly_Record_string_VariableDecl),
     ...w.optional(o, "settings", read_Readonly_Record_string_SettingDecl),
-    ...w.optional(o, "partials", read_Readonly_Record_string_string),
+    partials: w.field(o, "partials", read_Readonly_Record_string_string),
   };
 }
 function read_Readonly_Record_string_SegmentDecl(v: unknown) {

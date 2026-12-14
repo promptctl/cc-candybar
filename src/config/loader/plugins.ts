@@ -25,7 +25,8 @@ import {
   type DslConfig,
   type RawDslConfig,
   type RawSegmentDecl,
-  SEGMENT_LAYOUT_DEFAULTS,
+  resolveSegments,
+  type AuthoredSegmentDecl,
   type SourcePath,
   type SourceVarDecl,
   type VariableDecl,
@@ -522,7 +523,7 @@ export function withDroppedPlacements(
         // A partial can bind an action exactly as template/bg/fg/when can —
         // its own calls must stand in for a dropped plugin's action too
         // (candybar-templates-zh8b.53s).
-        ...Object.values(seg.partials ?? {}),
+        ...Object.values(seg.partials),
       ])
     : [];
   const doMembers = anyTombstone
@@ -577,7 +578,7 @@ export function withDroppedPlacements(
   return {
     config: {
       ...config,
-      segments: { ...config.segments, ...standIns },
+      segments: { ...config.segments, ...resolveSegments(standIns) },
       // An action's copy reads the tombstone: the cell binding it renders ⚠
       // with the drop.
       actions: {
@@ -612,7 +613,7 @@ function standIn(
   name: string,
   cause: readonly string[],
   placements: readonly SegmentNode[],
-): DslConfig["segments"][string] {
+): AuthoredSegmentDecl {
   const text = `⚠ ${name}: ${cause.join("; ")}`;
   const values = new Map<string, NonEmpty<SettingValue>>();
   for (const n of placements) {
@@ -625,7 +626,6 @@ function standIn(
     [...values].map(([key, vs]) => [key, settingFor(key, vs)]),
   );
   return {
-    ...SEGMENT_LAYOUT_DEFAULTS,
     template: `{{ ${JSON.stringify(text)} }}`,
     bg: "error",
     description: "stands in for a segment whose plugin did not load",

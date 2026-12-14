@@ -1521,7 +1521,7 @@ export function validateDeclarations(
     // keys them. The segment name is a diagnostic hint only: a bare ref to an
     // own local is rejected with a message naming the namespaced form.
     const varSite: TemplateSite = { kind: "segment-var", segment: segName };
-    for (const [vName, vDecl] of Object.entries(seg.vars ?? {})) {
+    for (const [vName, vDecl] of Object.entries(seg.vars)) {
       checkVarRefs(
         ctx,
         `segments.${segName}.vars.${vName}`,
@@ -1541,7 +1541,7 @@ export function validateDeclarations(
     const settings = settingsOf(seg, cfg.styles);
     checkSettingOrder(ctx, segName, settings);
     // A segment without partials has none: the empty set, read like any other.
-    const partials = seg.partials ?? {};
+    const partials = seg.partials;
     // [LAW:one-source-of-truth] A segment's own `partials` are visible to its
     // own `{{ template "name" ctx }}`/action-ref checks, same as a helper —
     // the compile scopes them the same way (chained onto the shared helpers
@@ -1594,7 +1594,7 @@ export function validateDeclarations(
   checkRuleSlotReads(ctx, cfg);
   for (const [segName, seg] of subjects(cfg.segments, subject)) {
     const varSite: TemplateSite = { kind: "segment-var", segment: segName };
-    for (const [vName, vDecl] of Object.entries(seg.vars ?? {})) {
+    for (const [vName, vDecl] of Object.entries(seg.vars)) {
       const declPath = `segments.${segName}.vars.${vName}`;
       checkDependsOn(ctx, declPath, vDecl, templateScope, varSite);
       checkPolicyInstant(ctx, declPath, vDecl, cfg);

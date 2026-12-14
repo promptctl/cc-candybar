@@ -12,15 +12,13 @@ import {
   ConfigError,
 } from "../../src/config/dsl-loader";
 import { rootNode, rootOf } from "../../src/config/root";
-import {
-  resolveSegments,
-  SEGMENT_LAYOUT_DEFAULTS,
-  type BaseDslConfig,
-  type ContainerNode,
-  type DslConfig,
-  type LayoutNode,
-  type RawDslConfig,
-  type SegmentDecl,
+import type {
+  BaseDslConfig,
+  ContainerNode,
+  DslConfig,
+  LayoutNode,
+  RawDslConfig,
+  SegmentDecl,
 } from "../../src/config/dsl-types";
 
 // A horizontal row of segment refs, and a vertical stack of them —
@@ -68,11 +66,22 @@ const DFLT: BaseDslConfig = {
   themeDefaults: {},
 };
 
+// What a merge makes of a segment that sets nothing but its template.
+const merged = (template: string): SegmentDecl => ({
+  template,
+  width: "auto",
+  justify: "left",
+  truncate: "right",
+  vars: {},
+  partials: {},
+});
+const MERGED_SEGMENTS = { a: merged(" A "), b: merged(" B ") };
+
 describe("mergeWithDefault", () => {
   test("empty raw equals the default", () => {
     expect(mergeWithDefault({}, DFLT)).toEqual({
       ...DFLT,
-      segments: resolveSegments(DFLT.segments),
+      segments: MERGED_SEGMENTS,
     });
   });
 
@@ -120,12 +129,8 @@ describe("mergeWithDefault", () => {
   test("segments: a delta over a bundled name merges by field", () => {
     const raw: RawDslConfig = { segments: { a: { palette: "nord" } } };
     const out = mergeWithDefault(raw, DFLT);
-    expect(out.segments.a).toEqual({
-      ...SEGMENT_LAYOUT_DEFAULTS,
-      template: " A ",
-      palette: "nord",
-    });
-    expect(out.segments.b).toEqual(resolveSegments(DFLT.segments).b);
+    expect(out.segments.a).toEqual({ ...merged(" A "), palette: "nord" });
+    expect(out.segments.b).toEqual(merged(" B "));
   });
 
   test("presets: a delta over a bundled name merges by field", () => {
@@ -310,7 +315,7 @@ describe("validateConfig", () => {
   test("throws ConfigError when a merged layout references an unknown segment", () => {
     const merged: DslConfig = {
       ...DFLT,
-      segments: resolveSegments(DFLT.segments),
+      segments: MERGED_SEGMENTS,
       root: rootOf(vert(["does-not-exist"])),
     };
     expect(() => validateConfig(unauthored(merged), "<test>")).toThrow(

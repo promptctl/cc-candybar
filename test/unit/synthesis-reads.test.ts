@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { SEGMENT_LAYOUT_DEFAULTS, type DslConfig } from "../../src/config/dsl-types";
+import type { DslConfig } from "../../src/config/dsl-types";
 import { EMPTY_DEFAULT, parseAndPlace } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { unresolvedReads } from "../helpers/synthesis-reads";
 
@@ -72,7 +72,7 @@ describe("unresolvedReads", () => {
     const { config, placed } = parseAndPlace("<t>", "{}");
     const broken: DslConfig = {
       ...config,
-      segments: { ...config.segments, minted: { ...SEGMENT_LAYOUT_DEFAULTS, template: "{{ .ghost }}" } },
+      segments: { ...config.segments, minted: { width: "auto", justify: "left", truncate: "right", vars: {}, partials: {}, template: "{{ .ghost }}" } },
     };
     expect(unresolvedReads(broken, placed)).toEqual(["ghost"]);
   });

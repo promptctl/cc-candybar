@@ -15,7 +15,11 @@ import {
   type AuthoredConfig,
   type Renderable,
 } from "../../../src/config/dsl-loader";
-import type { DslConfig, ValidatedConfig } from "../../../src/config/dsl-types";
+import type {
+  BaseDslConfig,
+  DslConfig,
+  ValidatedConfig,
+} from "../../../src/config/dsl-types";
 import { IDENTITY } from "@promptctl/rich-js";
 import { STYLE_FLOOR } from "../../../src/themes/policy";
 
@@ -56,7 +60,7 @@ function authoredOf(
   filePath: string,
   source: string,
   allowedPalettes: ReadonlySet<string> | undefined,
-  dflt: DslConfig,
+  dflt: BaseDslConfig,
 ): AuthoredConfig {
   const raw = parseDslConfig(
     filePath,
@@ -73,7 +77,7 @@ export function parseAndPlace(
   filePath: string,
   source: string,
   allowedPalettes?: ReadonlySet<string>,
-  dflt: DslConfig = EMPTY_DEFAULT,
+  dflt: BaseDslConfig = EMPTY_DEFAULT,
 ): Renderable {
   return validateRenderable(
     authoredOf(filePath, source, allowedPalettes, dflt),
@@ -87,7 +91,7 @@ export function parseAndValidate(
   filePath: string,
   source: string,
   allowedPalettes?: ReadonlySet<string>,
-  dflt: DslConfig = EMPTY_DEFAULT,
+  dflt: BaseDslConfig = EMPTY_DEFAULT,
 ): ValidatedConfig {
   return validateConfig(
     authoredOf(filePath, source, allowedPalettes, dflt),

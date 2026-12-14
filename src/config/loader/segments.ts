@@ -16,7 +16,7 @@ import { layoutComponent } from "../../click/wire-value.js";
 import {
   JUSTIFY_MODES,
   TRUNCATE_MODES,
-  type DslConfig,
+  type BaseDslConfig,
   type RawSegmentDecl,
   type AuthoredSegmentDecl,
   type VariableDecl,
@@ -51,7 +51,7 @@ import { settingsDeclSpec } from "./settings.js";
 // loadConfig, so the loader's acceptance and the published schema's cannot
 // name different sets.
 export function inheritableSegmentNames(
-  base: Pick<DslConfig, "segments">,
+  base: Pick<BaseDslConfig, "segments">,
 ): ReadonlySet<string> {
   return new Set(
     Object.keys(base.segments).filter((name) => !isReservedName(name)),
