@@ -4,6 +4,34 @@ const CLAUDE_MODEL_PATTERN =
 const FRIENDLY_MODEL_PATTERN =
   /^(?<family>opus|sonnet|haiku)\s+(?<major>\d+)(?:\.(?<minor>\d))?$/i;
 
+// A model's family and version, whichever spelling named it.
+interface ModelVersion {
+  readonly family: string;
+  readonly major: string;
+  readonly minor: string | undefined;
+}
+
+// The id spellings put family and version in either order; the pattern's
+// two alternatives name them apart, and exactly one alternative matched.
+function idVersion(name: string): ModelVersion | undefined {
+  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups;
+  return (
+    g && {
+      family: (g.family ?? g.oldFamily)!,
+      major: (g.newMajor ?? g.oldMajor)!,
+      minor: g.newMinor ?? g.oldMinor,
+    }
+  );
+}
+
+function friendlyVersion(name: string): ModelVersion | undefined {
+  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups;
+  return g && { family: g.family!, major: g.major!, minor: g.minor };
+}
+
+const versionText = ({ major, minor }: ModelVersion) =>
+  [major, minor].filter((part) => part !== undefined).join(".");
+
 export function formatModelName(rawName: string): string {
   if (!rawName) {
     return "Claude";
@@ -18,49 +46,19 @@ export function formatModelName(rawName: string): string {
     .replace(/\s*\[[^\]]*\]\s*$/, "")
     .trim();
 
-  const match = stripped.match(CLAUDE_MODEL_PATTERN);
-  if (match?.groups) {
-    const { family, newMajor, newMinor, oldMajor, oldMinor, oldFamily } =
-      match.groups;
-
-    const modelFamily = family || oldFamily;
-    const major = newMajor || oldMajor;
-    const minor = newMinor || oldMinor;
-
-    if (modelFamily && major) {
-      const capitalizedFamily =
-        modelFamily.charAt(0).toUpperCase() +
-        modelFamily.slice(1).toLowerCase();
-      const version = minor ? `${major}.${minor}` : major;
-      return `${capitalizedFamily} ${version}`;
-    }
-  }
-
-  const friendly = stripped.match(FRIENDLY_MODEL_PATTERN);
-  if (friendly?.groups) {
-    const family = friendly.groups.family!;
-    const major = friendly.groups.major!;
-    const minor = friendly.groups.minor;
-    const capitalizedFamily =
-      family.charAt(0).toUpperCase() + family.slice(1).toLowerCase();
-    const version = minor ? `${major}.${minor}` : major;
-    return `${capitalizedFamily} ${version}`;
-  }
-
-  return stripped || rawName;
+  const version = idVersion(stripped) ?? friendlyVersion(stripped);
+  if (version === undefined) return stripped || rawName;
+  const { family } = version;
+  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${versionText(version)}`;
 }
 
 export function shortenModelName(formatted: string): string {
   // [LAW:one-type-per-behavior] same parser, different rendering — operates on
   // the canonical output of formatModelName so callers don't reparse raw IDs.
-  const match = formatted.match(FRIENDLY_MODEL_PATTERN);
-  if (!match?.groups) return formatted;
-  const family = match.groups.family!;
-  const major = match.groups.major!;
-  const minor = match.groups.minor;
-  const initial = family.charAt(0).toUpperCase();
-  const version = minor ? `${major}.${minor}` : major;
-  return `${initial}${version}`;
+  const version = friendlyVersion(formatted);
+  return version === undefined
+    ? formatted
+    : `${version.family.charAt(0).toUpperCase()}${versionText(version)}`;
 }
 
 // [LAW:decomposition] Fish-shell `prompt_pwd` abbreviation: collapse every path
@@ -72,15 +70,10 @@ export function shortenModelName(formatted: string): string {
 // the empty pre-slash segment abbreviates to empty (`/usr/local/bin` → `/u/l/bin`).
 export function abbreviatePath(path: string): string {
   const segments = path.split("/");
-  const lastIndex = segments.length - 1;
-  return segments
-    .map((seg, i) => {
-      if (i === lastIndex) return seg;
-      // Leading dot-run plus the first following char (fish keeps dotfiles
-      // legible: `.config` → `.c`, `..` → `..`). No following char (empty
-      // segment) means no match — return it unchanged.
-      const abbreviated = seg.match(/^\.*./);
-      return abbreviated ? abbreviated[0] : seg;
-    })
-    .join("/");
+  // Leading dot-run plus the first following char (fish keeps dotfiles
+  // legible: `.config` → `.c`, `..` → `..`); an empty segment stays empty.
+  const abbreviated = segments
+    .slice(0, -1)
+    .map((seg) => seg.replace(/^(\.*.)[^]*$/, "$1"));
+  return [...abbreviated, segments.at(-1)].join("/");
 }
