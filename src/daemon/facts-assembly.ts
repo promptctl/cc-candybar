@@ -49,6 +49,12 @@ const sameFacts = <T extends object>(now: T, held: T): boolean => {
   );
 };
 
+// The facts a stamp restamps against.
+type Held = {
+  readonly builtins: Partial<BuiltinFacts>;
+} & Pick<WorldState, "sources" | "runs" | "env">;
+const NOTHING_HELD: Held = { builtins: {}, sources: {}, runs: {}, env: {} };
+
 function gitFactsOf({ pullRequest: _pullRequest, ...git }: GitInfo): GitRead {
   return git;
 }
@@ -71,32 +77,35 @@ export function assembleFacts(
   const { lanes } = readings;
   const stamp = <T>(held: Fact<T> | undefined, reading: Reading<T>): Fact<T> =>
     restamp(held, reading, at);
-  const held = prior?.builtins;
+  // [LAW:dataflow-not-control-flow] The first document restamps against a
+  // document that holds no fact, so every key below is read one way.
+  const was: Held = prior ?? NOTHING_HELD;
+  const held = was.builtins;
 
   const builtins: BuiltinFacts = {
-    session: stamp(held?.session, lanes.usage),
-    today: stamp(held?.today, readings.today),
-    speed: stamp(held?.speed, lanes.speed),
-    context: stamp(held?.context, lanes.context),
-    metrics: stamp(held?.metrics, lanes.metrics),
-    activity: stamp(held?.activity, lanes.activity),
-    cache: stamp(held?.cache, lanes.cache),
-    autocompact: stamp(held?.autocompact, lanes.autoCompact),
-    git: stamp(held?.git, over(lanes.git, gitFactsOf)),
-    pr: stamp(held?.pr, prOf(lanes.git)),
+    session: stamp(held.session, lanes.usage),
+    today: stamp(held.today, readings.today),
+    speed: stamp(held.speed, lanes.speed),
+    context: stamp(held.context, lanes.context),
+    metrics: stamp(held.metrics, lanes.metrics),
+    activity: stamp(held.activity, lanes.activity),
+    cache: stamp(held.cache, lanes.cache),
+    autocompact: stamp(held.autocompact, lanes.autoCompact),
+    git: stamp(held.git, over(lanes.git, gitFactsOf)),
+    pr: stamp(held.pr, prOf(lanes.git)),
     tmux: stamp(
-      held?.tmux,
+      held.tmux,
       over(lanes.tmuxSession, (name) => ({ session: name })),
     ),
-    hostName: stamp(held?.hostName, lanes.hostName),
-    hostUser: stamp(held?.hostUser, lanes.hostUser),
+    hostName: stamp(held.hostName, lanes.hostName),
+    hostUser: stamp(held.hostUser, lanes.hostUser),
   };
   // [LAW:dataflow-not-control-flow] Every source the config declares has a
   // lane, and so a key.
   const sources: Record<string, Fact<SourceValue>> = Object.fromEntries(
     [...lanes.sources].map(([name, reading]) => [
       name,
-      stamp(prior?.sources[name], reading),
+      stamp(ownValue(was.sources, name), reading),
     ]),
   );
 
@@ -105,7 +114,7 @@ export function assembleFacts(
   const runs: Record<string, RunFact> = Object.fromEntries(
     [...lanes.runs].map(([digest, observation]) => {
       const { reading, fault } = observation;
-      const held = prior?.runs[digest];
+      const held = ownValue(was.runs, digest);
       const fact = stamp(held?.reading, reading);
       const privateOutput = isEnvironmentOutput(observation);
       return [
@@ -123,7 +132,7 @@ export function assembleFacts(
   const env: Record<string, Fact<string>> = Object.fromEntries(
     [...lanes.env].map(([name, reading]) => [
       name,
-      stamp(prior && ownValue(prior.env, name), reading),
+      stamp(ownValue(was.env, name), reading),
     ]),
   );
 
