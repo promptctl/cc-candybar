@@ -13,15 +13,10 @@ import {
   dropped,
   type LineRead,
   type TranscriptFormat,
+  MALFORMED_USAGE,
+  tokenCountsOf,
   type UsageCounts,
 } from "../utils/transcript-types.js";
-
-type Usage =
-  | { readonly kind: "counts"; readonly counts: UsageCounts }
-  | { readonly kind: "none" }
-  | { readonly kind: "malformed" };
-
-const NO_USAGE: Usage = { kind: "none" };
 
 // Antigravity CLI transcript step types written to
 // `<appDataDir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`.
@@ -114,26 +109,13 @@ function antigravityCallsOf(toolCalls: unknown, stepIndex: number): Calls {
   return { kind: "read", started, todos };
 }
 
-function antigravityUsageOf(parsed: Record<string, unknown>): Usage {
-  const fields: ReadonlyArray<
-    readonly [source: string, target: keyof UsageCounts]
-  > = [
-    ["input_tokens", "input_tokens"],
-    ["output_tokens", "output_tokens"],
-    ["cache_read_tokens", "cache_read_input_tokens"],
-  ];
-  const counts: { -readonly [K in keyof UsageCounts]: UsageCounts[K] } = {};
-  for (const [source, target] of fields) {
-    const value = parsed[source];
-    if (value === undefined || value === null) continue;
-    if (typeof value !== "number" || !Number.isFinite(value))
-      return { kind: "malformed" };
-    counts[target] = value;
-  }
-  return Object.keys(counts).length === 0
-    ? NO_USAGE
-    : { kind: "counts", counts };
-}
+// Antigravity's spelling of each count; it writes no cache creation count.
+const ANTIGRAVITY_COUNTS: Record<keyof UsageCounts, string | undefined> = {
+  input_tokens: "input_tokens",
+  output_tokens: "output_tokens",
+  cache_creation_input_tokens: undefined,
+  cache_read_input_tokens: "cache_read_tokens",
+};
 
 // [LAW:parse-dont-validate][LAW:one-source-of-truth] Parse one Antigravity CLI
 // transcript step into the exact same pruned ParsedEntry every fold consumes.
@@ -194,10 +176,12 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
       };
     }
     case "PLANNER_RESPONSE": {
-      const read = antigravityUsageOf(parsed);
-      if (read.kind === "malformed")
+      const usage = tokenCountsOf((key) => {
+        const source = ANTIGRAVITY_COUNTS[key];
+        return source === undefined ? undefined : parsed[source];
+      });
+      if (usage === MALFORMED_USAGE)
         return dropped("has usage whose counts are not numbers");
-      const usage = read.kind === "counts" ? read.counts : undefined;
       // A planner step the person cancelled made none of its calls: no result
       // will ever close them, and its plan was never applied.
       const made = parsed.status === "CANCELED" ? undefined : parsed.tool_calls;

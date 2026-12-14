@@ -1,23 +1,22 @@
 // [LAW:parse-dont-validate][LAW:one-source-of-truth] The one RFC 3339
-// timestamp parser: pure and locale-independent (Date.UTC, never the ambient
-// Date.parse), so the portable renderer bundle may hold it. A timestamp that
-// names no real instant — month 13, 30 February, hour 24 — is no timestamp,
-// never the instant Date.UTC would roll it over to.
+// timestamp parser: pure and locale-independent (the UTC calendar, never the
+// ambient Date.parse), so the portable renderer bundle may hold it. A
+// timestamp that names no real instant — month 13, 30 February, hour 24 — is
+// no timestamp, never the instant the calendar would roll it over to.
 const RFC3339 =
   /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))$/;
 
-const isLeap = (year: number): boolean =>
-  (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-
-function daysIn(year: number, month: number): number {
-  return month === 2
-    ? isLeap(year)
-      ? 29
-      : 28
-    : [4, 6, 9, 11].includes(month)
-      ? 30
-      : 31;
+// A UTC calendar day. `setUTCFullYear` takes a year as written, where
+// `Date.UTC` reads years 0 to 99 as 1900 to 1999.
+function utcDay(year: number, monthIndex: number, day: number): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  return date;
 }
+
+// Day 0 of the next month is the month's last day.
+const daysIn = (year: number, month: number) =>
+  utcDay(year, month, 0).getUTCDate();
 
 // Milliseconds since the epoch, or null for text that is no RFC 3339 instant.
 export function rfc3339Ms(text: string): number | null {
@@ -43,7 +42,6 @@ export function rfc3339Ms(text: string): number | null {
   const fraction = Math.floor(Number(`0.${m[7] ?? "0"}`) * 1000);
   const offsetMs =
     (m[9] === "-" ? -1 : 1) * (offsetHours * 60 + offsetMinutes) * 60_000;
-  return (
-    Date.UTC(year, month - 1, day, hour, minute, second, fraction) - offsetMs
-  );
+  const date = utcDay(year, month - 1, day);
+  return date.setUTCHours(hour, minute, second, fraction) - offsetMs;
 }

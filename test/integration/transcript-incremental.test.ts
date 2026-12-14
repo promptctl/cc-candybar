@@ -30,7 +30,7 @@ import type { ParsedEntry } from "../../src/utils/transcript-line";
 import {
   FOLD_WINDOW_BYTES,
   readAppended,
-  statStamp,
+  statVersion,
   transcriptReads,
 } from "../../src/utils/transcript-fs";
 import { SessionUsageStore } from "../../src/daemon/cache/session-usage-store";
@@ -373,7 +373,7 @@ describe("foldAppended — the windowed fold", () => {
       paddedLine(i / 1000, 1024),
     );
     writeFileSync(t, lines.join(""));
-    const firstStamp = statStamp(t);
+    const firstStamp = statVersion(t);
     let windows = 0;
     const { folded } = await foldOf(t, undefined, (state, entries) => {
       if (windows++ < 6) appendFileSync(t, line(new Date(), 9));
