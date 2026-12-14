@@ -67,7 +67,7 @@ const DFLT: BaseDslConfig = {
 };
 
 // What a merge makes of a segment that sets nothing but its template.
-const merged = (template: string): SegmentDecl => ({
+const mergedSegment = (template: string): SegmentDecl => ({
   template,
   width: "auto",
   justify: "left",
@@ -75,7 +75,7 @@ const merged = (template: string): SegmentDecl => ({
   vars: {},
   partials: {},
 });
-const MERGED_SEGMENTS = { a: merged(" A "), b: merged(" B ") };
+const MERGED_SEGMENTS = { a: mergedSegment(" A "), b: mergedSegment(" B ") };
 
 describe("mergeWithDefault", () => {
   test("empty raw equals the default", () => {
@@ -114,8 +114,8 @@ describe("mergeWithDefault", () => {
   test("segments: merge by name — user override, defaults retained", () => {
     const raw: RawDslConfig = {
       segments: {
-        a: { template: " A-user " } as SegmentDecl,
-        c: { template: " C " } as SegmentDecl,
+        a: { template: " A-user " },
+        c: { template: " C " },
       },
     };
     const out = mergeWithDefault(raw, DFLT);
@@ -129,8 +129,15 @@ describe("mergeWithDefault", () => {
   test("segments: a delta over a bundled name merges by field", () => {
     const raw: RawDslConfig = { segments: { a: { palette: "nord" } } };
     const out = mergeWithDefault(raw, DFLT);
-    expect(out.segments.a).toEqual({ ...merged(" A "), palette: "nord" });
-    expect(out.segments.b).toEqual(merged(" B "));
+    expect(out.segments.a).toEqual({ ...mergedSegment(" A "), palette: "nord" });
+    expect(out.segments.b).toEqual(mergedSegment(" B "));
+  });
+
+  test("segments: a field set to undefined merges as unset", () => {
+    const raw: RawDslConfig = {
+      segments: { a: { width: undefined, justify: undefined, vars: undefined } },
+    };
+    expect(mergeWithDefault(raw, DFLT).segments.a).toEqual(mergedSegment(" A "));
   });
 
   test("presets: a delta over a bundled name merges by field", () => {
@@ -327,8 +334,8 @@ describe("validateConfig", () => {
     const merged: DslConfig = {
       ...DFLT,
       segments: {
-        ...DFLT.segments,
-        a: { template: " {{ .does_not_exist }} " } as SegmentDecl,
+        ...MERGED_SEGMENTS,
+        a: mergedSegment(" {{ .does_not_exist }} "),
       },
     };
     expect(() => validateConfig(unauthored(merged), "<test>")).toThrow(
