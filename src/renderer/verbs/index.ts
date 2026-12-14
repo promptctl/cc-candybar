@@ -79,7 +79,11 @@ import {
   type DisclosureNest,
 } from "../../config/disclosure-nest";
 import { DISCLOSURE_CLOSED } from "../../config/disclosure";
-import type { WholeBar } from "../../config/view-level.js";
+import {
+  LEVEL_KEY,
+  viewLevelOf,
+  type WholeBar,
+} from "../../config/view-level.js";
 import {
   CLICK_MODE_KEY,
   DEFAULT_CLICK_MODE,
@@ -102,7 +106,7 @@ import {
   proveLoads,
   readDeclared,
   writePreset,
-  levelBarOf,
+  barAt,
   writeDrafts,
   writeThemeDefault,
   writeValues,
@@ -999,7 +1003,7 @@ const setConfig: VerbHandler = (args, ctx) => {
   if (!result.ok) throw new BadVerbArgs(`set-config: ${result.reason}`);
   const into = heldLayer(ctx, origin, role);
   // [LAW:one-source-of-truth] The click is gated by the bar it was drawn on,
-  // and lands where the whole bar reads it, as a save's does.
+  // and lands where the whole bar reads it.
   const landing = durableLanding(
     ctx.wholeConfigFor(origin, sid),
     (k) => ctx.sessionState.get(sid, k),
@@ -1476,34 +1480,41 @@ const turnPage: VerbHandler = (args, ctx) => {
 
 // Save (brandon-save-undo-bwi.hpi): every unsaved setting lands in the config
 // file as ONE write. The drafts are derived at click time by the SAME function
-// the render counts them with, over the config this session renders with, so
-// the click writes exactly what the `💾 save N` cell counted.
+// the render counts them with, over the bar this session draws, so the click
+// writes exactly what the `💾 save N` cell counted.
 // [LAW:no-ambient-temporal-coupling] The write and the picks it releases are
 // one click, which lands whole (changeLanded): the picks are released in the
 // turn the session's config reloads the file that now holds them, so no frame
 // draws the old file without them, and a write refused here or by the host
 // keeps every draft. Released, the session follows the file again — a later
 // hand edit, another session's save, a reset — instead of pinning over it.
-// [LAW:single-enforcer] Each value re-crosses the gate that admitted it as a
-// session pick (the session's stateGate): a value the gate no longer admits is
-// refused loudly here, never written to the file.
+// [LAW:single-enforcer] Each value re-crosses the gate of the bar it was
+// picked on: a value that gate no longer admits is refused loudly here, never
+// written to the file.
 //
-// [LAW:one-source-of-truth] A save writes one level, and the picks are judged
-// against the bar at that level, which is what its view drew: a pick that
-// level already resolves to is no draft, and once the write lands every pick
-// is one that level resolves to, so nothing is left unsaved and the view does
-// not change. A more specific level setting its own value shows once the view
-// is let go.
+// [LAW:one-source-of-truth] A save is judged by the bar it was drawn on: the
+// level the session draws at, loaded from the files as the click reads them
+// by the view's own cut. A pick that bar already draws is no draft, and the
+// write must leave that bar drawing every pick, so nothing is left unsaved
+// and the bar does not move. Drawn at the level it writes (the save menu's
+// confirm), that holds whatever a more specific level sets, which shows once
+// the view is let go. Drawn with a level above the one it writes, a pick that
+// level sets over it is refused, since saving it would move the bar.
 const save: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
   const store = editStore(ctx, sid);
   const into = heldLayer(ctx, origin, role);
-  const level = levelBarOf(store, into);
+  const whole = ctx.wholeConfigFor(origin, sid);
+  const at = viewLevelOf(ctx.sessionState.get(sid, LEVEL_KEY), whole);
+  const drawn = barAt(store, into, at);
   const pick = (key: string) => ctx.sessionState.get(sid, key);
-  const drafts = settingDrafts(level, pick);
-  const placements = placementDrafts(level, pick);
+  const drafts = settingDrafts(drawn, pick);
+  const placements = placementDrafts(drawn, pick);
+  // A pick the drawn bar cannot hold that the whole bar can (a preset only a
+  // level above declares) is no draft here and no stale pick: it stays.
+  const settled = { domain: whole };
   // Nothing unsaved writes nothing — a second click on a bar drawn before the
   // first save released its picks — and is no failure of its own, so the bar
   // draws what the file holds. It still settles the session: a pick that is
@@ -1511,39 +1522,48 @@ const save: VerbHandler = (args, ctx) => {
   if (drafts.length + placements.length === 0) {
     ctx.log(
       "info",
-      `save: nothing unsaved at the ${role} level (session=${sid})`,
+      `save: nothing unsaved at the ${role} level, drawn at ${at} (session=${sid})`,
     );
-    releaseSaved(ctx, level);
+    releaseSaved(ctx, drawn, settled);
     ctx.finishEdit("save");
     return;
   }
-  // [LAW:one-source-of-truth] The gate of the bar the drafts were judged
-  // against: a value lands in the level's file, so it is one that level's
-  // config admits.
-  const gate = ctx.gates.state.gateFor(level);
+  const gate = ctx.gates.state.gateFor(drawn);
   const pairs = drafts.map((d): readonly [string, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
     return [d.target, result.value];
   });
   gatePlacements("save", gate, placements);
-  releaseSaved(ctx, writeDrafts(store, into, pairs, placements));
+  const unsettled = (bar: DslConfig): readonly string[] => [
+    ...settingDrafts(bar, pick).map((d) => d.sessionKey),
+    ...placementDrafts(bar, pick).map((p) => p.key),
+  ];
+  releaseSaved(
+    ctx,
+    writeDrafts(store, into, pairs, placements, at, unsettled),
+    settled,
+  );
   ctx.finishEdit("save");
   ctx.log(
     "info",
     `save: ${[
       ...pairs.map(([k, v]) => `${k}=${v}`),
       ...placements.map(placementLog),
-    ].join(" ")} → ${role} level, ${into.path} (session=${sid})`,
+    ].join(
+      " ",
+    )} → ${role} level, ${into.path}, drawn at ${at} (session=${sid})`,
   );
 };
 
 // [LAW:single-enforcer] THE release every save makes: a save is the user
 // deciding what the bar draws, so once `written` holds it, every pick of a
 // setting that is no draft against `written` lets go — the session follows
-// the file again. A pick its setting cannot hold is never written and never a
-// draft, so a save releases it too, and the bar keeps what was saved when
-// its domain returns. `movedOn` are the drafts the write put somewhere else
+// the file again. A pick its setting cannot hold on the whole bar (`domain`,
+// which is `written` for a write the whole bar judges) is never written and
+// never a draft, so a save releases it too, and the bar keeps what was saved
+// when its domain returns. A pick only `written` cannot hold is the person's
+// to save at a level that can, so it stays. `movedOn` are the drafts the write put somewhere else
 // (save as preset lays a preset's drafts into its copy), which stay drafts
 // against the file they came from and are released all the same. Only a pick
 // the session holds is released: letting go of nothing writes nothing, which
@@ -1559,6 +1579,7 @@ function releaseSaved(
   settled: {
     readonly read?: (key: string) => string | null;
     readonly movedOn?: readonly string[];
+    readonly domain?: DslConfig;
   } = {},
 ): void {
   const sid = ctx.session;
@@ -1569,19 +1590,30 @@ function releaseSaved(
     ...placementDrafts(written, pick).map((p) => p.key),
   ]);
   for (const key of settled.movedOn ?? []) drafted.delete(key);
-  // [LAW:nothing-unseen] A release that lets go of a stale pick is a decision
-  // the save made for the user: the log names it.
-  const released = [...settingTable(written).rows].flatMap(([key, row]) => {
+  const domain = settingTable(settled.domain ?? written).rows;
+  const holdable = (key: string, raw: string): boolean =>
+    domain.get(key)?.parse(raw) != null;
+  // [LAW:nothing-unseen] A release that lets go of a stale pick, and a pick
+  // kept because only a level above can hold it, are decisions the save made
+  // for the user: the log names them.
+  const settles = [...settingTable(written).rows].flatMap(([key, row]) => {
     const raw = pick(key);
-    return drafted.has(key) || raw === null
-      ? []
-      : [{ key, stale: row.parse(raw) === null }];
+    if (drafted.has(key) || raw === null) return [];
+    const held = row.parse(raw) !== null;
+    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
   });
+  const released = settles.filter((s) => !s.kept);
+  const kept = settles.filter((s) => s.kept);
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
     ctx.log(
       "info",
       `released: ${released.map((r) => `${r.key}${r.stale ? " (stale)" : ""}`).join(" ")} (session=${sid})`,
+    );
+  if (kept.length > 0)
+    ctx.log(
+      "info",
+      `kept: ${kept.map((k) => k.key).join(" ")} (a level above declares the value, session=${sid})`,
     );
 }
 

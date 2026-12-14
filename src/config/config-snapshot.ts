@@ -96,8 +96,9 @@ const cuts = new WeakMap<
 // write or a link names is still in the chain, and a plugin it lists goes
 // with it, since a load skips an absent layer. The plugins found beside the
 // chain are no layer of it, so they stay: they are no saved level, and a save
-// never writes them. The view draws by it, and a save judges the picks by
-// it, so the bar a save compares against is the bar its view drew.
+// never writes them. The view draws by it, and a save judges the picks by it
+// at the level the session draws, so a save compares against the bar it was
+// drawn on.
 export function chainAt(
   chain: readonly Layer[],
   level: ViewLevel,

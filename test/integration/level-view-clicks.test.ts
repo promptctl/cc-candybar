@@ -249,33 +249,61 @@ describe("a save compares the picks against the level it writes", () => {
     return { r, context };
   }
 
-  async function picked(pick: string) {
+  // Pick `pick` on the bar drawn at every level, click the links `before`
+  // names, then save to the user's file from the bar that leaves.
+  async function saving(pick: string, before: readonly string[]) {
     const { r, context } = await opened(pick);
     answered(await clickOn(r, context, linkTo(await barOf(r, context, 1), "PICK")));
-    const bar = await barOf(r, context, 2);
-    expect(textOf(bar)).toContain("UNSAVED=1");
-    const saved = answered(await clickOn(r, context, linkTo(bar, "SAVE")));
+    let id = 2;
+    let bar = await barOf(r, context, id);
+    for (const link of before) {
+      answered(await clickOn(r, context, linkTo(bar, link)));
+      bar = await barOf(r, context, ++id);
+    }
+    const saved = await clickOn(r, context, linkTo(bar, "SAVE"));
     return {
+      saved,
       log: (saved.diagnostics ?? []).map(({ line }) => line),
       // The roles of the files the save changes.
       written: saved.effects.flatMap((e) =>
         e.kind === "change" ? [e.target.role] : [],
       ),
-      after: async () => textOf(await barOf(r, context, 3)),
+      after: async () => textOf(await barOf(r, context, ++id)),
     };
   }
 
-  test("a pick the level already holds is released unwritten, though a level above sets another", async () => {
-    const { log, written, after } = await picked("1");
-    expect(log).toContainEqual(expect.stringMatching(/^save: nothing unsaved/));
+  // Drawn at every level, the project's padding 2 shows over the user's file
+  // whatever the save writes there, so the save would move the bar.
+  test.each(["1", "3"])(
+    "drawn at every level, a pick of %s the project sets over is refused and stays",
+    async (pick) => {
+      const { saved, written, after } = await saving(pick, []);
+      expect(saved).toMatchObject({
+        kind: "threw",
+        failure: {
+          message: expect.stringMatching(
+            /the bar drawn at every level would still differ from your picks on padding/,
+          ),
+        },
+      });
+      expect(written).toEqual([]);
+      expect(await after()).toContain("UNSAVED=1");
+    },
+  );
+
+  test("drawn at the user level, a pick that level already holds is released unwritten", async () => {
+    const { log, written, after } = await saving("1", ["AT-USER"]);
+    expect(log).toContainEqual(
+      expect.stringMatching(/^save: nothing unsaved at the user level, drawn at user/),
+    );
     expect(written).toEqual([]);
     expect(await after()).toContain("UNSAVED=0");
   });
 
-  test("a pick a level above overrides is written to the level, never refused", async () => {
-    const { log, written } = await picked("3");
+  test("drawn at the user level, a pick the project overrides is written there, never refused", async () => {
+    const { log, written } = await saving("3", ["AT-USER"]);
     expect(log).toContainEqual(
-      expect.stringMatching(/^save: padding=3 → user level, \/nowhere\/config\//),
+      expect.stringMatching(/^save: padding=3 → user level, \/nowhere\/config\/.*, drawn at user/),
     );
     expect(written).toEqual(["user"]);
   });
@@ -294,20 +322,55 @@ describe("a save compares the picks against the level it writes", () => {
     expect(textOf(await barOf(r, context, 3))).toContain(count);
   });
 
-  // A preset only the project declares is no value the user level can hold:
-  // its view draws the user's own preset, so a save there releases the pick
-  // and never writes a name the user's file would not load with.
-  test("a pick of a preset only a level above declares is released, never written", async () => {
+  // A preset only the project declares is no value the user's file can hold
+  // on its own, and every session outside the project reads that file alone.
+  // From every level the save refuses to write it; at the user level it is
+  // no draft, and the save keeps it for a level that can hold it.
+  async function pickedProjectPreset(before: readonly string[]) {
     const { r, context } = await opened("1");
-    const whole = await barOf(r, context, 1);
-    answered(await clickOn(r, context, linkTo(whole, "PROJECT-PRESET")));
-    const bar = await barOf(r, context, 2);
-    expect(textOf(bar)).toContain("UNSAVED=1");
-    const saved = answered(await clickOn(r, context, linkTo(bar, "SAVE")));
-    const log = (saved.diagnostics ?? []).map(({ line }) => line);
-    expect(log).toContainEqual(expect.stringMatching(/^save: nothing unsaved at the user level/));
-    expect(log).toContainEqual(expect.stringMatching(/^released: preset \(stale\)/));
-    expect(saved.effects.filter((e) => e.kind === "change")).toEqual([]);
+    answered(
+      await clickOn(r, context, linkTo(await barOf(r, context, 1), "PROJECT-PRESET")),
+    );
+    let id = 2;
+    let bar = await barOf(r, context, id);
+    for (const link of before) {
+      answered(await clickOn(r, context, linkTo(bar, link)));
+      bar = await barOf(r, context, ++id);
+    }
+    const saved = await clickOn(r, context, linkTo(bar, "SAVE"));
+    return {
+      saved,
+      log: (saved.diagnostics ?? []).map(({ line }) => line),
+      changes: saved.effects.filter((e) => e.kind === "change"),
+      whole: async () => {
+        answered(await clickOn(r, context, linkTo(await barOf(r, context, ++id), "AT-USER")));
+        return textOf(await barOf(r, context, ++id));
+      },
+    };
+  }
+
+  test("a preset only the project declares is refused from every level, never written to the user's file", async () => {
+    const { saved, changes } = await pickedProjectPreset([]);
+    expect(saved).toMatchObject({
+      kind: "threw",
+      failure: {
+        message: expect.stringMatching(
+          /config\.json5 would not load without the levels above it .*"proj"/s,
+        ),
+      },
+    });
+    expect(changes).toEqual([]);
+  });
+
+  test("a preset only the project declares is kept by a save at the user level", async () => {
+    const { log, changes, whole } = await pickedProjectPreset(["AT-USER"]);
+    expect(log).toContainEqual(
+      expect.stringMatching(/^save: nothing unsaved at the user level/),
+    );
+    expect(log).toContainEqual(expect.stringMatching(/^kept: preset /));
+    expect(changes).toEqual([]);
+    // Letting the view go draws the whole bar, where the pick still differs.
+    expect(await whole()).toContain("UNSAVED=1");
   });
 });
 

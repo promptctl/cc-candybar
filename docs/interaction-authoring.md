@@ -235,8 +235,12 @@ file does not exist yet, the first write creates it, and a local file it
 creates is added to the repository's `info/exclude` so git never shows it. A
 `persist` click whose change a layer above would hide (that file sets the same
 value) is refused, naming the file, rather than writing a value the bar would
-not show. A `save` is not: it writes its layer whatever a layer above sets
-(see "Drafts and `save`").
+not show. A `save` drawn with that layer above refuses the same way; drawn
+from a level view of the layer it writes, it writes whatever a layer above
+sets (see "Drafts and `save`"). Any write is refused if the file it writes
+would no longer load without the layers above it (a preset only the project
+declares, written into your own file), since every session outside the
+repository reads that file alone.
 The payload's `layers.user`, `layers.project` and `layers.local` say which
 layers this session can write. Use these flags to gate layer choices in
 authored menus. If a click needs the session's config before its first render,
@@ -358,16 +362,21 @@ Gate the button with `gt`, which renders `true` or `false`: a `when` hides
 only on the literal text `false`, so a bare `{{ .unsaved }}` would leave an
 empty cell at zero.
 
-A save writes one layer, and judges your picks against the bar that layer's
-files draw with the layers above it left out: a pick that layer already gives
-is not written, every other pick is, and afterwards the session holds none of
-them. A layer above that sets its own value still wins on the bar, and the save
-is never refused for it. In a session that can write more than your own file,
-the settings menu's `💾 save N` opens a choice of layer: choosing one draws the
-bar as that layer would with your picks on top, and its `✓ save to <layer>`
-writes there without changing the bar. While a layer is chosen, `💾 save N`
-counts what that layer's save would write. Closing the menu draws every layer
-again.
+A save writes one layer, and judges your picks against the bar it was drawn
+on: a pick that bar already draws is not written, every other pick is, and
+the save promises that bar draws every pick once it lands. Drawn from a level
+view of the layer it writes, that always holds, so the save never moves the
+bar and leaves nothing unsaved, whatever a layer above sets. Drawn with a layer
+above the one it writes, a pick that layer sets over it is refused, naming it,
+since saving it would change nothing you see. A value the written layer cannot
+hold on its own (a preset only a layer above declares) is refused as any write
+of it is; at that layer's view it is no draft, and the save leaves it unsaved. In a session that can
+write more than your own file, the settings menu's `💾 save N` opens a choice
+of layer: choosing one draws the bar as that layer would with your picks on
+top, `💾 save N` counts what that layer's save writes, and its `✓ save to
+<layer>` writes there without changing the bar. Closing the menu draws every
+layer again. To offer a save to a fixed layer in such a session, put it inside
+a level group of that layer, so its count and its write judge the same bar.
 
 The click carries nothing but your session id and the layer — which settings are drafts, and
 their values, are read at the moment of the click, so the save writes what the

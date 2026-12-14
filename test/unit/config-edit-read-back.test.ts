@@ -293,8 +293,11 @@ test("an inherited fixed style must exist in the final catalogue", () => {
   expect(() => loaded("{styles:{projectStyle:{}}}")).not.toThrow();
 });
 
-// A save writes its level, and returns the bar at that level: what a more
-// specific level sets over it is the whole bar's to draw, never a refusal.
+// A save drawn at the user level: nothing a bar draws there is left unsettled.
+const settles = () => [];
+
+// A save drawn at the level it writes returns the bar at that level: what a
+// more specific level sets over it is the whole bar's to draw, never a refusal.
 test.each([{ theme: "nord" }, { shade: "deepest" }])(
   "a save lands a user shade in the user's file under a project preset holding %j",
   (project) => {
@@ -308,7 +311,14 @@ test.each([{ theme: "nord" }, { shade: "deepest" }])(
       [USER, "{presets:{default:{}}}"],
       [PROJECT, presetLook(project)],
     ]);
-    const level = writeDrafts(saved.store, saved.layer(USER), [], [pin]);
+    const level = writeDrafts(
+      saved.store,
+      saved.layer(USER),
+      [],
+      [pin],
+      "user",
+      settles,
+    );
     expect(level.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
       shade: "muted",
     });
@@ -329,9 +339,72 @@ test("a save to a level whose files do not load is refused before it is recorded
     [PROJECT, "{presets:{proj:{}}}"],
   ]);
   expect(() =>
-    writeDrafts(saved.store, saved.layer(USER), [["padding", "3"]], []),
+    writeDrafts(
+      saved.store,
+      saved.layer(USER),
+      [["padding", "3"]],
+      [],
+      "user",
+      settles,
+    ),
   ).toThrow(/the files up to the user level do not load .*"proj"/s);
   expect(saved.recorded).toEqual([]);
+});
+
+// The project sets padding 2 over the user's file. A save of padding 3 to
+// the user's file promises the bar it was drawn on draws 3 once it lands:
+// drawn at every level, the project's 2 would still show, so it is refused
+// before anything is recorded; drawn at the user level, it lands.
+// Every session outside the project reads the user's file without the
+// project's above it, so no write may leave that file loading only with it.
+describe("a write to a file with a level above it", () => {
+  test("is refused when the file would load only with that level", () => {
+    const saved = click([
+      [USER, "{}"],
+      [PROJECT, "{presets:{proj:{}}}"],
+    ]);
+    expect(() =>
+      writeValues(saved.store, saved.layer(USER), [["preset", "proj"]]),
+    ).toThrow(/config\.json5 would not load without the levels above it .*"proj"/s);
+    expect(saved.recorded).toEqual([]);
+  });
+
+  test("is not blamed for a file that already loaded only with that level", () => {
+    const saved = click([
+      [USER, '{globals:{preset:"proj"}}'],
+      [PROJECT, "{presets:{proj:{}}}"],
+    ]);
+    writeValues(saved.store, saved.layer(USER), [["padding", "3"]]);
+    expect(saved.recorded.map(([file]) => file)).toEqual([USER]);
+  });
+});
+
+describe("a save of a value a level above sets", () => {
+  const saving = (at: "every" | "user") => {
+    const saved = click([
+      [USER, "{}"],
+      [PROJECT, "{globals:{padding:2}}"],
+    ]);
+    const write = () =>
+      writeDrafts(saved.store, saved.layer(USER), [["padding", "3"]], [], at, (bar) =>
+        bar.globals.padding === 3 ? [] : ["padding"],
+      );
+    return { write, recorded: saved.recorded };
+  };
+
+  test("drawn at every level, is refused before it is recorded", () => {
+    const { write, recorded } = saving("every");
+    expect(write).toThrow(
+      /the bar drawn at every level would still differ from your picks on padding/,
+    );
+    expect(recorded).toEqual([]);
+  });
+
+  test("drawn at the level it writes, lands and returns that level's bar", () => {
+    const { write, recorded } = saving("user");
+    expect(write().globals.padding).toBe(3);
+    expect(recorded.map(([file]) => file)).toEqual([USER]);
+  });
 });
 
 test.each([
@@ -423,6 +496,8 @@ test("a save with global and fixed drafts keeps separate guards for both fixed c
     target.layer(USER),
     [["padding", "3"]],
     [pin(SETTINGS_ANCHOR), pin(FPS_SEG)],
+    "user",
+    settles,
   );
   const saved = target.recorded[0]![1];
   const changes = diffChanges(before, saved);
@@ -487,6 +562,8 @@ test("a preset saved below an inherited project row carries its placement and it
       { preset: name, id: "dir", setting: "shade", value: "deepest" },
       { preset: name, id: SETTINGS_ANCHOR, setting: "theme", value: "dracula" },
     ],
+    "user",
+    settles,
   );
   const updated = fresh.recorded[0]![1];
   const reloaded = load(updated).config;

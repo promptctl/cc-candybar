@@ -240,8 +240,9 @@ function landingKey(
 
 // Where a durable click on `key` lands in a file for this session. A globals
 // field lands in the layer that wins under the preset the whole bar renders,
-// as a save's does, since the file is read by the whole bar whatever level a
-// view draws; every other persist key names its own place.
+// since the file is read by the whole bar whatever level a view draws; every
+// other persist key names its own place. A save lands by the bar it was drawn
+// on instead, because it promises that bar holds its picks.
 export function durableLanding(
   whole: WholeBar,
   sessionPick: (key: string) => string | null,

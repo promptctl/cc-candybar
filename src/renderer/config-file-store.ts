@@ -39,7 +39,11 @@ import {
 } from "../config/config-snapshot.js";
 import { requireLayerText } from "./config-writes.js";
 import { layerRank, type LayerRole } from "../config/layer-role.js";
-import { wholeBar, type WholeBar } from "../config/view-level.js";
+import {
+  wholeBar,
+  type ViewLevel,
+  type WholeBar,
+} from "../config/view-level.js";
 import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
 import type {
   DslConfig,
@@ -531,6 +535,7 @@ function commit<Bar>(
   let held: { readonly chain: LoadedChain | null } | undefined;
   const was: Was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
   refuseNewDrops(into, was, will);
+  refuseOwnLevelBreak(into, before, after);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
@@ -539,6 +544,40 @@ function commit<Bar>(
 // The chain the file before a click loads to, loaded when first asked; null
 // when that file does not load.
 type Was = () => LoadedChain | null;
+
+// [LAW:no-silent-failure] The written file loads with only the levels beneath
+// it, since every session outside the repository (or in a checkout without
+// the local file) reads it that way: a write that would break that load is
+// refused, naming why, though the whole chain loads. A file that already did
+// not load there is the author's, and refusing every click over it would lock
+// the bar's own controls, so a click is blamed only for a break it makes.
+function refuseOwnLevelBreak(
+  into: Seen,
+  before: string | null,
+  after: string,
+): void {
+  // [LAW:dataflow-not-control-flow] exception: with no layer above, the
+  // written level's chain is the whole chain the gate just loaded.
+  if (into.above.length === 0) return;
+  // [LAW:one-source-of-truth] The written level's chain is the view's cut at
+  // that level.
+  const alone = (text: string | null) =>
+    loadLayers(into, chainAt(layersOver(into, text), into.role));
+  try {
+    alone(after);
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e;
+    try {
+      alone(before);
+    } catch (prior) {
+      if (prior instanceof ConfigError) return;
+      throw prior;
+    }
+    throw new BadVerbArgs(
+      `refused: ${into.path} would not load without the levels above it — ${e.message}`,
+    );
+  }
+}
 
 // [LAW:one-type-per-behavior] What a click promises beside the file loading,
 // as a value its verb hands the one gate: it refuses a write that would break
@@ -565,11 +604,25 @@ const barChanges: ClickPromise<WholeBar> = (into, was, will) => {
 const layerLetsGo: ClickPromise<WholeBar> = (_into, _was, will) =>
   wholeBar(will.config);
 
-// A save promises its level holds the picks: what a layer above sets is what
-// the whole bar shows once the view is let go, never a refusal. Returns the
-// bar at that level, which the save releases the picks by.
-const levelHolds: ClickPromise<DslConfig> = (into, _was, _will, after) =>
-  levelBarOver(into, after);
+// A save promises the bar it was drawn on holds the picks once it lands: what
+// that bar still draws differently from them (`unsettled`, judged by the save's
+// verb) is refused, naming them. Drawn at the level it writes, the bar holds
+// every pick whatever a level above sets, since the view leaves that level
+// out. Returns the bar drawn, which the save releases the picks by.
+const drawnHolds =
+  (
+    at: ViewLevel,
+    unsettled: (bar: DslConfig) => readonly string[],
+  ): ClickPromise<DslConfig> =>
+  (into, _was, _will, after) => {
+    const bar = barOver(into, after, at);
+    const left = unsettled(bar);
+    if (left.length > 0)
+      throw new BadVerbArgs(
+        `refused: after saving to the ${into.role} level, the bar drawn at ${levelName(at)} would still differ from your picks on ${left.join(", ")} — choose the ${into.role} level to see what that save draws, or save to the level that sets them`,
+      );
+    return bar;
+  };
 
 function refuseHidden(into: Seen, was: Was, will: LoadedChain): void {
   // [LAW:dataflow-not-control-flow] exception: with no layer above, the bar's
@@ -817,7 +870,7 @@ export interface PlacementValue {
 
 /**
  * `save`'s write: every value key and every placement setting, as ONE tracked
- * write, which promises its level holds them. Returns the bar at that level
+ * write, which promises the bar drawn at `at` holds them. Returns that bar
  * once it does.
  */
 export function writeDrafts(
@@ -825,33 +878,48 @@ export function writeDrafts(
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
   placements: readonly PlacementValue[],
+  at: ViewLevel,
+  unsettled: (bar: DslConfig) => readonly string[],
 ): DslConfig {
-  return writeSettings(store, layer, pairs, placements, levelHolds);
+  return writeSettings(
+    store,
+    layer,
+    pairs,
+    placements,
+    drawnHolds(at, unsettled),
+  );
 }
 
 /**
- * The bar at the level `layer` holds, as its files stand: what a save to it
- * judges the session's picks against.
+ * The bar drawn at `at` as the files stand when a click writes `layer`: what
+ * a save drawn there judges the session's picks against.
  */
-export function levelBarOf(store: EditStore, layer: WriteLayer): DslConfig {
+export function barAt(
+  store: EditStore,
+  layer: WriteLayer,
+  at: ViewLevel,
+): DslConfig {
   const into = seenBy(layer, (file) => store.read(file));
-  return levelBarOver(into, requireLayerText(into.path, store.read(into.path)));
+  return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
 }
 
-// [LAW:one-source-of-truth] The chain cut at the written level by the view's
-// own cut, loaded: what the view of that level draws.
-// [LAW:no-silent-failure] Files up to the level that do not load refuse the
-// save, naming why, as the view at that level shows the same error.
-function levelBarOver(into: Seen, text: string | null): DslConfig {
+// [LAW:one-source-of-truth] The chain the click holds, cut at `at` by the
+// view's own cut and loaded: the bar the view of that level draws.
+// [LAW:no-silent-failure] Files the bar at `at` draws that do not load refuse
+// the save, naming why, as that bar shows the same error.
+function barOver(into: Seen, text: string | null, at: ViewLevel): DslConfig {
   try {
-    return loadLayers(into, chainAt(layersOver(into, text), into.role)).config;
+    return loadLayers(into, chainAt(layersOver(into, text), at)).config;
   } catch (e) {
     if (!(e instanceof ConfigError)) throw e;
     throw new BadVerbArgs(
-      `refused: the files up to the ${into.role} level do not load — ${e.message}`,
+      `refused: the files up to ${levelName(at)} do not load — ${e.message}`,
     );
   }
 }
+
+const levelName = (at: ViewLevel): string =>
+  at === "every" ? "every level" : `the ${at} level`;
 
 // [LAW:one-type-per-behavior] The one writer of settings: every value and
 // placement laid into the written file's text, each where the files up to it

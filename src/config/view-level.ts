@@ -59,10 +59,11 @@ export function viewLevelOf(held: string | null, config: DslConfig): ViewLevel {
   return declared ? level : "every";
 }
 
-// [LAW:types-are-the-program] The bar drawn at every level: what a write
-// lands in, since a file a view leaves out is still read by it. A config a
-// view drew is not one, so a click cannot decide where its write lands by a
-// bar a view cut.
+// [LAW:types-are-the-program] The bar drawn at every level: what a persisted
+// click lands in, since a file a view leaves out is still read by it. A
+// config a view drew is not one, so a persisted click cannot decide where its
+// write lands by a bar a view cut. A save is judged by, and lands by, the bar
+// it was drawn on, since it promises that bar holds its picks.
 declare const WHOLE: unique symbol;
 export type WholeBar = DslConfig & { readonly [WHOLE]: true };
 
