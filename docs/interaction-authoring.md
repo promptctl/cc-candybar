@@ -306,7 +306,8 @@ draws for.
 
 A setting the menu offers — theme, style, variation, shade, endcaps, wrap,
 padding, preset — is a **draft** while the bar your session
-renders differs from the bar your config file renders on its own. Nothing
+renders differs from the bar your config files render on their own (while a
+level view is held, the files up to that level). Nothing
 records that: the daemon compares the two on every render and publishes how
 many differ as the payload input `unsaved`. Pick a value and then pick your
 saved one back, and there is nothing to save; a pick the bar ignores (a preset
@@ -329,7 +330,7 @@ A save writes the user's own file by default; `layer: "project"` or
 `"local"` fixes another, and `layer: "ask"` has each link bind one as the
 action's value. The
 settings menu's `💾 save N` is exactly this, shown while `unsaved` is above
-zero, with a link per layer the session can write:
+zero, as one link when your own file is the only layer the session can write:
 
 ```json5 check:pass
 {
@@ -364,11 +365,13 @@ them. A layer above that sets its own value still wins on the bar, and the save
 is never refused for it. In a session that can write more than your own file,
 the settings menu's `💾 save N` opens a choice of layer: choosing one draws the
 bar as that layer would with your picks on top, and its `✓ save to <layer>`
-writes there without changing the bar. Closing the menu draws every layer
+writes there without changing the bar. While a layer is chosen, `💾 save N`
+counts what that layer's save would write. Closing the menu draws every layer
 again.
 
 The click carries nothing but your session id and the layer — which settings are drafts, and
-their values, are read at the moment of the click. The file is the layer the link binds, resolved as any write's
+their values, are read at the moment of the click, so the save writes what the
+button counted. The file is the layer the link binds, resolved as any write's
 is (below). Each
 value is checked again against the gate that admitted it as a pick; a value
 that gate no longer accepts, or a file that cannot be written, refuses the
@@ -1719,9 +1722,10 @@ there is nothing to go back to), and the bar's row closes up where the door was.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and
-  the part disappears. In a project it first offers the layers this session can
-  write, each drawing the bar as that layer would, with `✓ save to <layer>`
-  beneath the one chosen (see "Drafts and `save`" above). `↩ revert`, shown
+  the part disappears. In a session that can write more than your own file it
+  first offers the layers this session can write, each drawing the bar as that
+  layer would, with `✓ save to <layer>` beneath the one chosen (see "Drafts and
+  `save`" above). `↩ revert`, shown
   while this session holds any pick at all, drops every one of them, so the
   bar draws what your files give. Beside them, `↶` and `↷`
   undo and redo every one of those changes, saves included, and `⟲` resets

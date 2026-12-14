@@ -191,11 +191,26 @@ describe("a save compares the picks against the level it writes", () => {
           template:
             '{{ action "pick" "PICK" }} {{ action "saveUser" "SAVE" }} UNSAVED={{ .unsaved }}',
         },
+        note: { template: "VIEWING" },
       },
-      root: { h: ["controls"] },
+      root: {
+        h: [
+          "controls",
+          {
+            kind: "group",
+            name: "asUser",
+            label: "AT-USER",
+            level: "user",
+            children: ["note"],
+          },
+        ],
+      },
     });
 
-  async function picked(pick: string) {
+  // The user's file with `pick`, under a project that sets padding 2 and
+  // declares a preset of its own, with a control that picks it: the
+  // session's bar at every level.
+  async function opened(pick: string) {
     const user = userWith(pick);
     const r = rendererOf();
     const { context } = await openedSession(r, user);
@@ -213,7 +228,17 @@ describe("a save compares the picks against the level it writes", () => {
               path: "/nowhere/project/.cc-candybar.json5",
               content: {
                 kind: "text",
-                text: JSON.stringify({ globals: { padding: 2 } }),
+                text: JSON.stringify({
+                  globals: { padding: 2 },
+                  presets: { proj: {} },
+                  actions: { pickProjects: { set: "preset", to: "proj" } },
+                  segments: {
+                    controls: {
+                      template:
+                        '{{ action "pick" "PICK" }} {{ action "saveUser" "SAVE" }} {{ action "pickProjects" "PROJECT-PRESET" }} UNSAVED={{ .unsaved }}',
+                    },
+                  },
+                }),
               },
               listed: {},
             },
@@ -221,6 +246,11 @@ describe("a save compares the picks against the level it writes", () => {
         },
       }),
     );
+    return { r, context };
+  }
+
+  async function picked(pick: string) {
+    const { r, context } = await opened(pick);
     answered(await clickOn(r, context, linkTo(await barOf(r, context, 1), "PICK")));
     const bar = await barOf(r, context, 2);
     expect(textOf(bar)).toContain("UNSAVED=1");
@@ -245,9 +275,39 @@ describe("a save compares the picks against the level it writes", () => {
   test("a pick a level above overrides is written to the level, never refused", async () => {
     const { log, written } = await picked("3");
     expect(log).toContainEqual(
-      expect.stringMatching(/^save: padding=3 → \/nowhere\/config\//),
+      expect.stringMatching(/^save: padding=3 → user level, \/nowhere\/config\//),
     );
     expect(written).toEqual(["user"]);
+  });
+
+  // The cell counts what a save at the level drawn writes, so a view at the
+  // user level, which already holds padding 1, counts nothing to save.
+  test.each([
+    ["1", "UNSAVED=0"],
+    ["3", "UNSAVED=1"],
+  ])("a pick of %s counts as %s at the user level", async (pick, count) => {
+    const { r, context } = await opened(pick);
+    answered(await clickOn(r, context, linkTo(await barOf(r, context, 1), "PICK")));
+    const whole = await barOf(r, context, 2);
+    expect(textOf(whole)).toContain("UNSAVED=1");
+    answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
+    expect(textOf(await barOf(r, context, 3))).toContain(count);
+  });
+
+  // A preset only the project declares is no value the user level can hold:
+  // its view draws the user's own preset, so a save there releases the pick
+  // and never writes a name the user's file would not load with.
+  test("a pick of a preset only a level above declares is released, never written", async () => {
+    const { r, context } = await opened("1");
+    const whole = await barOf(r, context, 1);
+    answered(await clickOn(r, context, linkTo(whole, "PROJECT-PRESET")));
+    const bar = await barOf(r, context, 2);
+    expect(textOf(bar)).toContain("UNSAVED=1");
+    const saved = answered(await clickOn(r, context, linkTo(bar, "SAVE")));
+    const log = (saved.diagnostics ?? []).map(({ line }) => line);
+    expect(log).toContainEqual(expect.stringMatching(/^save: nothing unsaved at the user level/));
+    expect(log).toContainEqual(expect.stringMatching(/^released: preset \(stale\)/));
+    expect(saved.effects.filter((e) => e.kind === "change")).toEqual([]);
   });
 });
 

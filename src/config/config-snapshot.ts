@@ -90,14 +90,29 @@ const cuts = new WeakMap<
   Map<ViewLevel, ConfigRevision | null>
 >();
 
-// [LAW:one-source-of-truth] The config drawn at `level`: every layer it does
-// not draw as though its file held nothing, which is what the levels up to
-// `level` give. A cut layer keeps its role and path, so every file a write or
-// a link names is still in the chain, and a plugin it lists goes with it,
-// since a load skips an absent layer. The plugins found beside the chain
-// stay: they are no saved level, and a save never writes them. Null when the
-// level leaves out no file the revision holds: drawing there is drawing the
-// whole bar. Taken once per revision and level.
+// [LAW:one-source-of-truth] THE cut: the chain drawn at `level`, every layer
+// it does not draw as though its file held nothing, which is what the levels
+// up to `level` give. A cut layer keeps its role and path, so every file a
+// write or a link names is still in the chain, and a plugin it lists goes
+// with it, since a load skips an absent layer. The plugins found beside the
+// chain are no layer of it, so they stay: they are no saved level, and a save
+// never writes them. The view draws by it, and a save judges the picks by
+// it, so the bar a save compares against is the bar its view drew.
+export function chainAt(
+  chain: readonly Layer[],
+  level: ViewLevel,
+): readonly Layer[] {
+  return chain.map(
+    (layer): Layer =>
+      draws(level, layer.role)
+        ? layer
+        : { ...layer, content: { kind: "absent" }, listed: {} },
+  );
+}
+
+// The revision drawn at `level`, or null when the level leaves out no file the
+// revision holds: drawing there is drawing the whole bar. Taken once per
+// revision and level.
 export function cutAt(
   revision: ConfigRevision,
   level: ViewLevel,
@@ -108,19 +123,10 @@ export function cutAt(
   const known = held.get(level);
   if (known !== undefined) return known;
   const { snapshot } = revision;
-  const left = (layer: Layer) => !draws(level, layer.role);
   const cut = snapshot.chain.some(
-    (layer) => left(layer) && layer.content.kind !== "absent",
+    (layer) => !draws(level, layer.role) && layer.content.kind !== "absent",
   )
-    ? revisionOf({
-        ...snapshot,
-        chain: snapshot.chain.map(
-          (layer): Layer =>
-            left(layer)
-              ? { ...layer, content: { kind: "absent" }, listed: {} }
-              : layer,
-        ),
-      })
+    ? revisionOf({ ...snapshot, chain: chainAt(snapshot.chain, level) })
     : null;
   held.set(level, cut);
   return cut;

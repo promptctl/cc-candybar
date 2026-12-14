@@ -645,8 +645,9 @@ const HAS_OTHER_LAYER = writableLayers(
   LAYER_ROLES.filter((role) => role !== DEFAULT_WRITE_LAYER),
 );
 
-// [LAW:one-source-of-truth] The save menu: a disclosure on a key of its own,
-// hung on the save cell, whose body is the level choices.
+// [LAW:one-type-per-behavior] The save menu is a disclosure like any menu's,
+// opened and closed by the one disclosure lowering: hung on the save cell,
+// whose body is the level choices.
 const SAVE_MENU_KEY = `${SETTINGS_NS}saveMenu`;
 const SAVE_MENU_TOGGLE = `${SAVE_MENU_KEY}.toggle`;
 const SAVE_MENU_REF: DisclosureRef = {
@@ -655,8 +656,9 @@ const SAVE_MENU_REF: DisclosureRef = {
   member: DISCLOSURE_OPEN,
 };
 // A level choice asks for its level on the level key, as a level group does;
-// the save cell's name is its asker, which no group name can spell (a group
-// name holds no dot), so no group of the user's opens with it.
+// the save cell's name is its asker, which no group name can spell (the loader
+// admits only an identifier as a group name), so no group of the user's opens
+// with it.
 const saveLevelSeg = (role: LayerRole): string => `${SAVE_SEG}.at.${role}`;
 const saveLevelToggle = (role: LayerRole): string =>
   `${saveLevelSeg(role)}.toggle`;
@@ -698,11 +700,12 @@ export const ARRANGE_BACK_SEG = `${EDIT_NS}back`;
 export const ARRANGE_ISSUES_SEG = `${EDIT_NS}issues`;
 export const HISTORY_SEG = `${EDIT_NS}history`;
 const SAVE_PARTS: readonly SavePart[] = [
-  // The save menu's trigger stays while the menu is open, so a confirm that
-  // leaves nothing unsaved leaves its view's toggle in place.
+  // The save menu's trigger stays while the menu is open, so a level whose
+  // bar already holds the picks, or a confirm that leaves nothing unsaved,
+  // leaves the menu's toggle in place.
   {
     body: SAVE_BODY,
-    shown: `(or (and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER}) ${disclosureTerm(SAVE_MENU_REF)})`,
+    shown: `(and ${HAS_WRITABLE_LAYER} (or (gt .${UNSAVED_VAR} 0) ${disclosureTerm(SAVE_MENU_REF)}))`,
   },
   // Revert writes no layer, so it is offered whatever the chain can write.
   counted("picked", `{{ action "${REVERT_ACTION}" "↩ revert" }}`),

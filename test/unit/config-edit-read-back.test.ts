@@ -319,6 +319,21 @@ test.each([{ theme: "nord" }, { shade: "deepest" }])(
   },
 );
 
+// The user's file names a preset only the project declares: the whole chain
+// loads, and the user level, which that level's view draws, does not. A save
+// to it promises that level holds the picks, so it is refused before the
+// click records anything.
+test("a save to a level whose files do not load is refused before it is recorded", () => {
+  const saved = click([
+    [USER, '{globals:{preset:"proj"}}'],
+    [PROJECT, "{presets:{proj:{}}}"],
+  ]);
+  expect(() =>
+    writeDrafts(saved.store, saved.layer(USER), [["padding", "3"]], []),
+  ).toThrow(/the files up to the user level do not load .*"proj"/s);
+  expect(saved.recorded).toEqual([]);
+});
+
 test.each([
   null,
   "{}",

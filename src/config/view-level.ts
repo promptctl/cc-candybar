@@ -60,28 +60,12 @@ export function viewLevelOf(held: string | null, config: DslConfig): ViewLevel {
 }
 
 // [LAW:types-are-the-program] The bar drawn at every level: what a write
-// lands in and a save compares against, since a file a view leaves out is
-// still read by it. A config a view drew is not one, so a click cannot
-// decide where its write lands by a bar a view cut.
+// lands in, since a file a view leaves out is still read by it. A config a
+// view drew is not one, so a click cannot decide where its write lands by a
+// bar a view cut.
 declare const WHOLE: unique symbol;
 export type WholeBar = DslConfig & { readonly [WHOLE]: true };
 
 // The one way a config becomes a whole bar: it was loaded from a chain no
 // view cut (the render cache's whole entry, a write's own load).
 export const wholeBar = (config: DslConfig): WholeBar => config as WholeBar;
-
-// [LAW:types-are-the-program] The bar at the saved level a save writes: the
-// files up to that level, as its view draws them. A save compares the picks
-// against it and releases by it, so Confirm writes what the view showed and
-// leaves the bar it showed in place, whatever a more specific level sets.
-declare const AT_LEVEL: unique symbol;
-export type LevelBar = DslConfig & { readonly [AT_LEVEL]: true };
-
-// The one way a config becomes a level's bar: a save's own load of the chain
-// cut at the level it writes.
-export const levelBar = (config: DslConfig): LevelBar => config as LevelBar;
-
-// What a save compares the session's picks against: the bar at the level it
-// writes, or the whole bar for a write the whole bar reads (an edit's save, a
-// preset's, a theme default's).
-export type Baseline = WholeBar | LevelBar;

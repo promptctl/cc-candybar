@@ -79,7 +79,7 @@ import {
   type DisclosureNest,
 } from "../../config/disclosure-nest";
 import { DISCLOSURE_CLOSED } from "../../config/disclosure";
-import type { Baseline, WholeBar } from "../../config/view-level.js";
+import type { WholeBar } from "../../config/view-level.js";
 import {
   CLICK_MODE_KEY,
   DEFAULT_CLICK_MODE,
@@ -1505,11 +1505,14 @@ const save: VerbHandler = (args, ctx) => {
   const drafts = settingDrafts(level, pick);
   const placements = placementDrafts(level, pick);
   // Nothing unsaved writes nothing — a second click on a bar drawn before the
-  // first save released its picks — so it is never a failure the bar reports,
-  // and the bar draws what the file holds. It still settles the session: a
-  // pick that is no draft (a stale one) is released, as any save releases it.
+  // first save released its picks — and is no failure of its own, so the bar
+  // draws what the file holds. It still settles the session: a pick that is
+  // no draft (a stale one) is released, as any save releases it.
   if (drafts.length + placements.length === 0) {
-    ctx.log("info", `save: nothing unsaved (session=${sid})`);
+    ctx.log(
+      "info",
+      `save: nothing unsaved at the ${role} level (session=${sid})`,
+    );
     releaseSaved(ctx, level);
     ctx.finishEdit("save");
     return;
@@ -1531,7 +1534,7 @@ const save: VerbHandler = (args, ctx) => {
     `save: ${[
       ...pairs.map(([k, v]) => `${k}=${v}`),
       ...placements.map(placementLog),
-    ].join(" ")} → ${into.path} (session=${sid})`,
+    ].join(" ")} → ${role} level, ${into.path} (session=${sid})`,
   );
 };
 
@@ -1552,7 +1555,7 @@ const save: VerbHandler = (args, ctx) => {
 // release never depends on whether that write has landed.
 function releaseSaved(
   ctx: ClickContext,
-  written: Baseline,
+  written: DslConfig,
   settled: {
     readonly read?: (key: string) => string | null;
     readonly movedOn?: readonly string[];
@@ -2439,9 +2442,9 @@ export function closeIdleMenus(
       nestOf(origin, (of) => c.configFor(of, sid)),
       nestOf(origin, (of) => c.wholeConfigFor(of, sid)),
     ];
-    // An edit's work is what the save cell counts (the files it changed and
-    // the drafts a save would write) and redo besides, which the cell does not
-    // show but a timer must not discard.
+    // An edit's work is the files it changed, every pick the whole bar does
+    // not already draw, and redo besides: the close lets any view go with the
+    // menus, so the whole bar is what the session draws after it.
     const depth = c.edits.draft(sid)?.depth();
     const hasWork =
       depth !== undefined &&

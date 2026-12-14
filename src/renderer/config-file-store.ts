@@ -30,6 +30,7 @@ import {
   type LoadedChain,
 } from "../config/dsl-loader.js";
 import {
+  chainAt,
   layerForRole,
   writable,
   type ConfigSnapshot,
@@ -38,12 +39,7 @@ import {
 } from "../config/config-snapshot.js";
 import { requireLayerText } from "./config-writes.js";
 import { layerRank, type LayerRole } from "../config/layer-role.js";
-import {
-  levelBar,
-  wholeBar,
-  type LevelBar,
-  type WholeBar,
-} from "../config/view-level.js";
+import { wholeBar, type WholeBar } from "../config/view-level.js";
 import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
 import type {
   DslConfig,
@@ -506,34 +502,28 @@ function heldLayer(layer: Layer, text: string): HeldLayer {
   };
 }
 
-// The snapshot of a chain of held layers over the click's origin.
-function heldSnapshot(
-  into: Seen,
-  layers: readonly HeldLayer[],
-): ConfigSnapshot {
+// The snapshot of a chain of layers over the click's origin.
+function heldSnapshot(into: Seen, layers: readonly Layer[]): ConfigSnapshot {
   return { ...into.snapshot, chain: layers };
 }
 
 // [LAW:one-source-of-truth] Every tracked write lands here, once, as the
-// click's record of it. Returns the config the write's own load proved, which
-// is what the session renders once the click lands.
+// click's record of it.
 // [LAW:single-enforcer] THE gate on what a click may write: text the loader
 // accepts, proved by the loader itself — over the whole chain the file is
-// the bottom of — before the file changes. A write that would not load (a
-// copied group declared twice, a preset an action still targets, a segment a
-// project layer places removed) is refused with the loader's own diagnosis,
-// and the file — and everything the verb does after its write — stays as it
-// was. `refuse` is what else the click promised: a value or layout click
-// promises the bar changes (refuseHidden); a reset promises only that the
-// written layer stops holding what it held, and a save only that its level
-// holds the picks, which a layer above cannot hide (ownLevelOnly).
-function commit(
+// the bottom of — and what else the click promised, both before the file
+// changes. A write that would not load (a copied group declared twice, a
+// preset an action still targets, a segment a project layer places removed)
+// or would break its promise is refused naming why, and the file — and
+// everything the verb does after its write — stays as it was. Returns the bar
+// the promise says the click is judged by once it lands.
+function commit<Bar>(
   store: EditStore,
   into: Seen,
   before: string | null,
   after: string,
-  refuse: (into: Seen, was: Was, will: LoadedChain) => void,
-): WholeBar {
+  promise: ClickPromise<Bar>,
+): Bar {
   const will = loadOrRefuse(into, after);
   // [LAW:one-source-of-truth] The file before the click is loaded at most
   // once, and only by a refusal that reads it; every refusal judges against
@@ -541,19 +531,46 @@ function commit(
   let held: { readonly chain: LoadedChain | null } | undefined;
   const was: Was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
   refuseNewDrops(into, was, will);
-  refuse(into, was, will);
+  const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
-  // [LAW:types-are-the-program] The chain a write sees is the session's
-  // whole one, which no view cuts.
-  return wholeBar(will.config);
+  return bar;
 }
 
 // The chain the file before a click loads to, loaded when first asked; null
 // when that file does not load.
 type Was = () => LoadedChain | null;
 
-// A write the written layer takes and a layer above hides would change the file and
-// not the bar — refused, naming the layer that holds it.
+// [LAW:one-type-per-behavior] What a click promises beside the file loading,
+// as a value its verb hands the one gate: it refuses a write that would break
+// the promise, and returns the bar the click is judged by once it lands.
+type ClickPromise<Bar> = (
+  into: Seen,
+  was: Was,
+  will: LoadedChain,
+  after: string,
+) => Bar;
+
+// A value or layout click promises the bar changes: a write a layer above
+// hides would change the file and not the bar, so it is refused, naming the
+// layer that holds it.
+// [LAW:types-are-the-program] The chain a write sees is the session's whole
+// one, which no view cuts.
+const barChanges: ClickPromise<WholeBar> = (into, was, will) => {
+  refuseHidden(into, was, will);
+  return wholeBar(will.config);
+};
+
+// A reset promises only that the written layer stops holding what it held,
+// which no layer above can hide.
+const layerLetsGo: ClickPromise<WholeBar> = (_into, _was, will) =>
+  wholeBar(will.config);
+
+// A save promises its level holds the picks: what a layer above sets is what
+// the whole bar shows once the view is let go, never a refusal. Returns the
+// bar at that level, which the save releases the picks by.
+const levelHolds: ClickPromise<DslConfig> = (into, _was, _will, after) =>
+  levelBarOver(into, after);
+
 function refuseHidden(into: Seen, was: Was, will: LoadedChain): void {
   // [LAW:dataflow-not-control-flow] exception: with no layer above, the bar's
   // top is the written layer's own, so every path the write changes is a path
@@ -568,8 +585,6 @@ function refuseHidden(into: Seen, was: Was, will: LoadedChain): void {
     );
   }
 }
-
-const ownLevelOnly = (): void => {};
 
 // [LAW:no-silent-failure] A structural read finds only what the written layer and the
 // layers beneath it declare; what it misses may be a layer above's, which a
@@ -637,11 +652,20 @@ function inheritedOf(into: Seen): DslConfig {
 // discovery read for its layer, so a `plugins` entry discovery did not read
 // for it refuses the write, naming the entry, until discovery has read it.
 function chainOver(into: Seen, text: string | null): LoadedChain {
-  const layers = [
+  return loadLayers(into, layersOver(into, text));
+}
+
+function layersOver(into: Seen, text: string | null): readonly HeldLayer[] {
+  return [
     ...into.below,
     ...(text !== null ? [heldLayer(into, text)] : []),
     ...into.above,
   ];
+}
+
+// A write's load proves its text; the advisories it would collect are the
+// bar's own load's to show, which reads the same files.
+function loadLayers(into: Seen, layers: readonly Layer[]): LoadedChain {
   return loadSnapshot(
     heldSnapshot(into, layers),
     into.home,
@@ -771,24 +795,15 @@ export function readDeclared(
 }
 
 /**
- * Set the value each key names, as ONE tracked write: `persist` writes one
- * pair, `save` every draft. The splices fold over the text in memory and the
- * file is written once, so a reload can never read a half-saved file.
+ * `persist`'s write: the value each key names, as ONE tracked write, which
+ * promises the bar changes.
  */
 export function writeValues(
   store: EditStore,
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
 ): void {
-  const into = seenBy(layer, (file) => store.read(file));
-  const before = requireLayerText(into.path, store.read(into.path));
-  commit(
-    store,
-    into,
-    before,
-    draftedText(into, before, pairs, []),
-    refuseHidden,
-  );
+  writeSettings(store, layer, pairs, [], barChanges);
 }
 
 // One placement's setting as a save writes it: the value, and the placement
@@ -802,43 +817,34 @@ export interface PlacementValue {
 
 /**
  * `save`'s write: every value key and every placement setting, as ONE tracked
- * write, to one level. Returns the bar at that level once it holds them,
- * which is what the save's view drew before the write.
+ * write, which promises its level holds them. Returns the bar at that level
+ * once it does.
  */
 export function writeDrafts(
   store: EditStore,
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
   placements: readonly PlacementValue[],
-): LevelBar {
-  const into = seenBy(layer, (file) => store.read(file));
-  const before = requireLayerText(into.path, store.read(into.path));
-  const after = draftedText(into, before, pairs, placements);
-  // [LAW:one-source-of-truth] A save promises what its level draws, which
-  // its view showed; a more specific level drawing its own value over it is
-  // what the whole bar shows once the view is let go, never a refusal.
-  commit(store, into, before, after, ownLevelOnly);
-  return levelBarOver(into, after);
+): DslConfig {
+  return writeSettings(store, layer, pairs, placements, levelHolds);
 }
 
 /**
  * The bar at the level `layer` holds, as its files stand: what a save to it
- * compares the session's picks against.
+ * judges the session's picks against.
  */
-export function levelBarOf(store: EditStore, layer: WriteLayer): LevelBar {
+export function levelBarOf(store: EditStore, layer: WriteLayer): DslConfig {
   const into = seenBy(layer, (file) => store.read(file));
   return levelBarOver(into, requireLayerText(into.path, store.read(into.path)));
 }
 
-// [LAW:types-are-the-program] The chain cut at the written level, loaded: the
-// layers beneath it and its own text, as the level's view loads them (an
-// absent layer is no layer of a load, so leaving out the layers above is the
-// view's cut).
+// [LAW:one-source-of-truth] The chain cut at the written level by the view's
+// own cut, loaded: what the view of that level draws.
 // [LAW:no-silent-failure] Files up to the level that do not load refuse the
 // save, naming why, as the view at that level shows the same error.
-function levelBarOver(into: Seen, text: string | null): LevelBar {
+function levelBarOver(into: Seen, text: string | null): DslConfig {
   try {
-    return levelBar(chainOver({ ...into, above: [] }, text).config);
+    return loadLayers(into, chainAt(layersOver(into, text), into.role)).config;
   } catch (e) {
     if (!(e instanceof ConfigError)) throw e;
     throw new BadVerbArgs(
@@ -847,14 +853,20 @@ function levelBarOver(into: Seen, text: string | null): LevelBar {
   }
 }
 
-// Every value and placement laid into the written file's text, each where the
-// files up to it resolve it.
-function draftedText(
-  into: Seen,
-  before: string | null,
+// [LAW:one-type-per-behavior] The one writer of settings: every value and
+// placement laid into the written file's text, each where the files up to it
+// resolve it, and the splices folded in memory so the file is written once
+// and a reload never reads a half-saved file. What the click promises is the
+// value its verb hands in.
+function writeSettings<Bar>(
+  store: EditStore,
+  layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
   placements: readonly PlacementValue[],
-): string {
+  promise: ClickPromise<Bar>,
+): Bar {
+  const into = seenBy(layer, (file) => store.read(file));
+  const before = requireLayerText(into.path, store.read(into.path));
   const { text } = editedText(into.path, before);
   const under = inheritedOf(into);
   const valued = pairs.reduce(
@@ -867,9 +879,10 @@ function draftedText(
       ),
     text,
   );
-  return writtenOnly(into, () =>
+  const after = writtenOnly(into, () =>
     withPlacements(valued, under, into.path, placements, (text) => text),
   );
+  return commit(store, into, before, after, promise);
 }
 
 // Every placement value laid into `text`, each inside its placement in the row
@@ -1003,7 +1016,7 @@ export function deleteValues(
     text,
   );
   if (after === text) return;
-  commit(store, into, before, after, ownLevelOnly);
+  commit(store, into, before, after, layerLetsGo);
 }
 
 const SAVED_PRESET_PREFIX = "custom-";
@@ -1149,7 +1162,7 @@ export function writePreset(
       ownRow,
     ),
   );
-  return { name, config: commit(store, into, before, placed, refuseHidden) };
+  return { name, config: commit(store, into, before, placed, barChanges) };
 }
 
 /**
@@ -1174,7 +1187,7 @@ export function writeThemeDefault(
     json5Text(look),
     JSON5_DIALECT,
   );
-  return commit(store, into, before, after, refuseHidden);
+  return commit(store, into, before, after, barChanges);
 }
 
 /**
@@ -1217,7 +1230,7 @@ export function deletePreset(
     into,
     before,
     paths.reduce((text, at) => deleteAtPath(text, under, at), text),
-    ownLevelOnly,
+    layerLetsGo,
   );
 }
 
@@ -1268,7 +1281,7 @@ export function applyLayoutOp(
       `${placement.path.join(".")} in ${into.path} has no placement "${subject}" — the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`,
     );
   }
-  commit(store, into, before, after, refuseHidden);
+  commit(store, into, before, after, barChanges);
   return placed;
 }
 
