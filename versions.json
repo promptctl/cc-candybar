@@ -2,45 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1095",
-      "ref": "refs/pull/1095/merge",
-      "sha": "ea7d624ad3db3ce8717a39867590edf6fa45d8d3",
-      "timestamp": "2026-12-14T12:31:24.221Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b247707e171b836b1e685ea6c019bfc20a616f5c",
+      "timestamp": "2026-12-14T12:36:13.234Z",
       "commits": [
         {
-          "sha": "ea7d624ad3db3ce8717a39867590edf6fa45d8d3",
+          "sha": "b247707e171b836b1e685ea6c019bfc20a616f5c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:30:12Z",
-          "message": "Merge 1a9cdef1f000eb8ef5f04ec9acf9e896a01ee08c into 543e73c77a517163b424d542a11455632d6f7bda\n"
-        },
-        {
-          "sha": "1a9cdef1f000eb8ef5f04ec9acf9e896a01ee08c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T05:30:07-07:00",
-          "message": "Merge branch 'main' into fix/dead-forward-file"
-        },
-        {
-          "sha": "33285cba7ee9444ac6059ff42a1c4a5d903d7b2a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T05:25:48-07:00",
-          "message": "fix(url-handler): try forwards that name their host first, and record a click's lane\n\nLaw review pass 2 (no major findings); the minor ones, fixed in place.\n\n- A forward that names its host is tried before an unnamed or malformed one,\n  because the forward that takes a click is the one its open acts reach the\n  files through. A live legacy `<key>.sock` no longer shadows a live\n  `<key>.<alias>.sock` and fails every open.\n- A click's record names the lane it waited in and how long, so a click held\n  behind an earlier one is told apart from a slow daemon.\n- The notice says no ssh forward took the click, not that one took no\n  connection, so a forwards directory that cannot be listed reads true.\n- The queue comment promises order per lane, which is what holds.\n- paths.ts states only where a forward's socket lands and how it is named,\n  and points at wire.swift for routing; the memory's first routing sentence\n  no longer contradicts the walk.\n"
-        },
-        {
-          "sha": "edf607fe110e2e846c5dfa2f90afc8f5d7b9a670",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T05:16:49-07:00",
-          "message": "fix(url-handler): a click's notice blames forwards only when none took it\n\nLaw review pass 1 on the forward walk.\n\n- A click a forward took the connection for says only what came of it there.\n  Before, any forward passed over on the way made the notice claim no forward\n  took the connection, even when a live one had and its daemon refused.\n- A forwards directory that cannot be read is passed over to this Mac's daemon\n  and kept in the click's record, so it no longer blocks clicks on this Mac's\n  own bars.\n- Click queues are keyed by a lane a forward file on this Mac names, so a link\n  from any web page adds no queue.\n- A verdict that never came back down a forward names the forward's key.\n- The socket's descriptor never leaves Connection: connect, send and the\n  verdict read are its methods, so no caller has to hold it alive, and every\n  connect failure names its path.\n- Forwards are tried in the order of their names, not the file system's.\n- Tests: the test daemon fails loudly and no expectation is skipped on an\n  unexpected outcome; new scenes pin a forward that may not be connected to\n  (EACCES) and an unreadable forwards directory.\n"
-        },
-        {
-          "sha": "a44bd26de0c05d9f2a31e7dae9dbc058535f2840",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T04:52:50-07:00",
-          "message": "fix(url-handler): a click goes down a forward only when the forward takes the connection\n\nThe handler took any file in ~/.cc-candybar/remote naming a link's key as a\nlive ssh forward. ssh leaves that file behind when the connection that bound\nit ends, and one left by an ssh session into the Mac itself names the Mac's\nown key, so every click on the Mac's own bars went to a socket nothing listens\non and was lost with \"the ssh forward for key … did not take the link\".\n\nThe handler now connects to each forward file naming the signer in turn and\nsends the frame on the first that accepts, else to its own daemon. A connect\ncarries none of the link. Every forward passed over is kept as what connect\nreturned, logged with the click, and named in the notice of a click that did\nnot land. Choosing the newest file by mtime, which stood in for liveness, is\ngone.\n\nThe socket half moves out of main.swift into delivery.swift, which has no\nAppKit, so check.sh runs it against real unix sockets: a stale socket file\nnaming the signer beside a listening daemon, a live forward beside a dead one,\nevery forward dead with no daemon, a path that is no socket, and a file gone\nafter the listing.\n\nTicket: candybar-ssh-links-16rz.god\n"
+          "timestamp": "2026-12-14T05:34:40-07:00",
+          "message": "fix(url-handler): a click goes down a forward only when the forward takes the connection (#1095)\n\n* fix(url-handler): a click goes down a forward only when the forward takes the connection\n\nThe handler took any file in ~/.cc-candybar/remote naming a link's key as a\nlive ssh forward. ssh leaves that file behind when the connection that bound\nit ends, and one left by an ssh session into the Mac itself names the Mac's\nown key, so every click on the Mac's own bars went to a socket nothing listens\non and was lost with \"the ssh forward for key … did not take the link\".\n\nThe handler now connects to each forward file naming the signer in turn and\nsends the frame on the first that accepts, else to its own daemon. A connect\ncarries none of the link. Every forward passed over is kept as what connect\nreturned, logged with the click, and named in the notice of a click that did\nnot land. Choosing the newest file by mtime, which stood in for liveness, is\ngone.\n\nThe socket half moves out of main.swift into delivery.swift, which has no\nAppKit, so check.sh runs it against real unix sockets: a stale socket file\nnaming the signer beside a listening daemon, a live forward beside a dead one,\nevery forward dead with no daemon, a path that is no socket, and a file gone\nafter the listing.\n\nTicket: candybar-ssh-links-16rz.god\n\n* fix(url-handler): a click's notice blames forwards only when none took it\n\nLaw review pass 1 on the forward walk.\n\n- A click a forward took the connection for says only what came of it there.\n  Before, any forward passed over on the way made the notice claim no forward\n  took the connection, even when a live one had and its daemon refused.\n- A forwards directory that cannot be read is passed over to this Mac's daemon\n  and kept in the click's record, so it no longer blocks clicks on this Mac's\n  own bars.\n- Click queues are keyed by a lane a forward file on this Mac names, so a link\n  from any web page adds no queue.\n- A verdict that never came back down a forward names the forward's key.\n- The socket's descriptor never leaves Connection: connect, send and the\n  verdict read are its methods, so no caller has to hold it alive, and every\n  connect failure names its path.\n- Forwards are tried in the order of their names, not the file system's.\n- Tests: the test daemon fails loudly and no expectation is skipped on an\n  unexpected outcome; new scenes pin a forward that may not be connected to\n  (EACCES) and an unreadable forwards directory.\n\n* fix(url-handler): try forwards that name their host first, and record a click's lane\n\nLaw review pass 2 (no major findings); the minor ones, fixed in place.\n\n- A forward that names its host is tried before an unnamed or malformed one,\n  because the forward that takes a click is the one its open acts reach the\n  files through. A live legacy `<key>.sock` no longer shadows a live\n  `<key>.<alias>.sock` and fails every open.\n- A click's record names the lane it waited in and how long, so a click held\n  behind an earlier one is told apart from a slow daemon.\n- The notice says no ssh forward took the click, not that one took no\n  connection, so a forwards directory that cannot be listed reads true.\n- The queue comment promises order per lane, which is what holds.\n- paths.ts states only where a forward's socket lands and how it is named,\n  and points at wire.swift for routing; the memory's first routing sentence\n  no longer contradicts the walk."
         }
       ]
     },
@@ -70,21 +42,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T04:54:25-07:00",
           "message": "feat(agents): draw the bar in Antigravity CLI through one agent definition per coding agent\n\nClaude Code, Antigravity CLI and muse are each an AgentDefinition chosen from the hook payload: hook parsing, the facts the agent can supply, pane actions, resume, and settings location. Install writes Antigravity CLI's statusline alongside Claude Code's. Refs brandon-agent-launcher-sr1q.d3i.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "543e73c77a517163b424d542a11455632d6f7bda",
-      "timestamp": "2026-12-14T11:34:49.536Z",
-      "commits": [
-        {
-          "sha": "543e73c77a517163b424d542a11455632d6f7bda",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-14T11:33:32Z",
-          "message": "chore(release): set `package.json` to 1.280.1\n\n## [1.280.1](https://github.com/promptctl/cc-candybar/compare/v1.280.0...v1.280.1) (2026-12-14)\n\n### Bug Fixes\n\n* **settings:** no mode ranks above the user's own click ([#1094](https://github.com/promptctl/cc-candybar/issues/1094)) ([176ddf7](https://github.com/promptctl/cc-candybar/commit/176ddf73fc76a64eb9d36073b780a14ae48c4fee))\n"
         }
       ]
     }
