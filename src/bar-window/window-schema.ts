@@ -15,11 +15,29 @@ export const windowRecords = {
   Client: { properties: viewer },
   Cell: { properties: { row: integer, run: integer } },
   Run: {
-    properties: { text, clickable: bool },
+    properties: {
+      text,
+      clickable: bool,
+      // The renderer's style attributes, as the frame names them.
+      attrs: list({
+        enum: [
+          "reverse",
+          "frame",
+          "bold",
+          "dim",
+          "italic",
+          "blink",
+          "rapidBlink",
+          "conceal",
+          "strike",
+          "encircle",
+          "overline",
+        ],
+      } as const),
+    },
     optionalProperties: {
       fg: text,
       bg: text,
-      attrs: list(text),
       underline: { enum: ["single", "double", "curly", "dotted", "dashed"] },
       underlineColor: text,
       action: text,

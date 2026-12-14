@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import { attrsOf, glyphs, isUnderlined, runColors, type Run } from "./paint.js";
+import { glyphs, isUnderlined, runColors, type Run } from "./paint.js";
 import type { PanelFrame } from "../bar-window/panel-protocol.js";
 
 function styleOf(run: Run): CSSProperties {
-  const attrs = attrsOf(run);
+  const { attrs } = run;
   const underlined = isUnderlined(run);
   const lines = [
     underlined && "underline",
@@ -77,7 +77,7 @@ function Row({
           data-run={x}
           data-action={run.action}
           role={run.clickable ? "button" : undefined}
-          className={run.attrs?.join(" ")}
+          className={run.attrs.join(" ")}
           style={styleOf(run)}
         >
           {paintable ? (

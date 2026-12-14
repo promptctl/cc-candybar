@@ -3,15 +3,12 @@ import type { PanelPaint } from "../bar-window/page-engine.js";
 
 export type Run = PanelPaint["rows"][number]["runs"][number];
 
-// A run the wire sends with no attributes has none.
-const NO_ATTRS: readonly string[] = [];
-export const attrsOf = (run: Run): readonly string[] => run.attrs ?? NO_ATTRS;
 // [LAW:one-source-of-truth] A run is underlined when the wire names a style.
 export const isUnderlined = (run: Run): boolean => run.underline !== undefined;
 
 // [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
 export function runColors(run: Run) {
-  return attrsOf(run).includes("reverse")
+  return run.attrs.includes("reverse")
     ? { color: run.bg ?? "Canvas", backgroundColor: run.fg ?? "CanvasText" }
     : {
         color: run.fg ?? "CanvasText",
@@ -255,8 +252,8 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
     run.underlineColor !== prior.underlineColor
   )
     return false;
-  const attrs = attrsOf(run),
-    priorAttrs = attrsOf(prior);
+  const { attrs } = run,
+    priorAttrs = prior.attrs;
   return (
     attrs.length === priorAttrs.length &&
     attrs.every((attr, i) => attr === priorAttrs[i])
@@ -264,7 +261,7 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
 }
 
 // The decorations CSS draws in currentColor.
-const CURRENT_COLOR_ATTRS: ReadonlySet<string> = new Set([
+const CURRENT_COLOR_ATTRS: ReadonlySet<Run["attrs"][number]> = new Set([
   "strike",
   "overline",
   "frame",
@@ -274,7 +271,7 @@ const CURRENT_COLOR_ATTRS: ReadonlySet<string> = new Set([
 function needsCurrentColor(run: Run): boolean {
   return (
     (isUnderlined(run) && !run.underlineColor) ||
-    attrsOf(run).some((attr) => CURRENT_COLOR_ATTRS.has(attr))
+    run.attrs.some((attr) => CURRENT_COLOR_ATTRS.has(attr))
   );
 }
 
