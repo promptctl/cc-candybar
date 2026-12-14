@@ -209,7 +209,7 @@ function registryOver(
   store: VariableStore,
   defaultEmptyValue?: string,
   sessionState?: SessionState,
-  parent?: SourceRegistry | null,
+  parent?: SourceRegistry,
   env?: Environment,
   runs = runsOver(),
 ): SourceRegistry {
@@ -1251,7 +1251,7 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
         store,
         "",
         undefined,
-        null,
+        undefined,
         undefined,
         runsOver({ ledger }),
       );
@@ -2076,7 +2076,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         store,
         "",
         undefined,
-        null,
+        undefined,
         undefined,
         runs,
       );
@@ -2141,7 +2141,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         store,
         "",
         undefined,
-        null,
+        undefined,
         undefined,
         runsOver({ fileEvents: events }),
       );
@@ -2320,7 +2320,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         new VariableStore(systemTimekeeper),
         "",
         undefined,
-        null,
+        undefined,
         undefined,
         runsOver({ watchers }),
       );
@@ -2499,7 +2499,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
           store,
           undefined,
           undefined,
-          null,
+          undefined,
           undefined,
           runsOver({ watchers }),
         );
@@ -3227,16 +3227,16 @@ describe("SourceRegistry — state: read-through to SessionState", () => {
     expect(store.read("theme")).toBe("ember");
   });
 
-  test("declareState without SessionState injection fails loudly", () => {
+  test("a state variable without SessionState injection fails loudly", () => {
     // [LAW:no-silent-failure] If the registry was constructed without a
-    // SessionState, declareState refuses rather than silently returning
+    // SessionState, reading a state variable throws rather than returning
     // empty — that would be a footgun where renders look fine until a
     // verb fires and "nothing happens."
     const store = new VariableStore(systemTimekeeper);
     const registry = registryOver(store);
-    expect(() =>
-      registry.declareState("theme", { key: "theme", read: (raw) => raw }),
-    ).toThrow(/state-kind variables require a SessionState/);
+    registry.declareState("theme", { key: "theme", read: (raw) => raw });
+    feedInputs(registry, { session_id: "s1" });
+    expect(() => store.read("theme")).toThrow(/state-kind variables require a SessionState/);
   });
 });
 

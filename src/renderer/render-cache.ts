@@ -957,7 +957,6 @@ function buildRenderState(
     load.compile.input.region,
     config.globals.default_empty_value ?? "",
     checked,
-    null,
   );
 
   let registration: Registration;

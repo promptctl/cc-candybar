@@ -145,7 +145,6 @@ export function prepareSnapshot(
     store, SAMPLE_REGION,
     config.globals.default_empty_value ?? "",
     new SessionState(),
-    null,
   );
   const runs = collectedRuns(
     { sourceRuns, ledger },

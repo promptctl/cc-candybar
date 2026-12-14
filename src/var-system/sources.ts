@@ -80,6 +80,33 @@ import type { Fact } from "../facts/fact.js";
 // A `state` variable reads one key, so the registry takes the keyed reads.
 type StateKeyReader = Pick<SessionStateReader, "get" | "revision">;
 
+// [LAW:no-silent-failure] A registry built without session state (a test that
+// exercises no state variable) holds this one: its revision never moves, and
+// a read of a key throws rather than reading as empty.
+const NO_SESSION_STATE: StateKeyReader = {
+  get: (_session, key) => {
+    throw new Error(
+      `state key "${key}": SourceRegistry was constructed without a SessionState — ` +
+        `state-kind variables require a SessionState (the daemon provides one; tests must supply one)`,
+    );
+  },
+  revision: () => 0,
+};
+
+// What a session's view reads through to: its directory home, whose values
+// and records are its own. A directory reads through to nothing.
+interface Home {
+  getLastError(name: string): LastError | undefined;
+  cachePolicyFaults(): ReadonlyMap<string, LastError>;
+  holds(name: string): boolean;
+}
+
+const NO_HOME: Home = {
+  getLastError: () => undefined,
+  cachePolicyFaults: () => new Map(),
+  holds: () => false,
+};
+
 export type { ReadMode } from "../facts/source-identity.js";
 
 // The run a `shell` or `file` source names, or none: pending while what its
@@ -108,23 +135,20 @@ export type CachePolicy =
   | { readonly kind: "depends_on"; readonly varNames: readonly string[] }
   | { readonly kind: "never" };
 
-// Parse a duration string to milliseconds.  Accepted units: ms, s, m, h.
+// Milliseconds per accepted duration unit.
+const DURATION_UNIT_MS: Readonly<Record<string, number>> = {
+  ms: 1,
+  s: 1_000,
+  m: 60_000,
+  h: 3_600_000,
+};
+
+// Parse a duration string to milliseconds. The pattern admits only the
+// table's units, so the unit it captures has a row.
 export function parseDuration(s: string): number {
   const m = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(s);
   if (!m) throw new RangeError(`Invalid duration: "${s}"`);
-  const v = parseFloat(m[1]!);
-  switch (m[2]) {
-    case "ms":
-      return v;
-    case "s":
-      return v * 1_000;
-    case "m":
-      return v * 60_000;
-    case "h":
-      return v * 3_600_000;
-    default:
-      throw new RangeError(`Unexpected duration unit: "${m[2]}"`);
-  }
+  return parseFloat(m[1]!) * DURATION_UNIT_MS[m[2]!]!;
 }
 
 // ─── Source-kind option bags ──────────────────────────────────────────────────
@@ -482,12 +506,6 @@ export class SourceRegistry {
     return this.publishedNow.get();
   }
 
-  // [LAW:locality-or-seam] sessionState is injected (not constructed here)
-  // so tests can substitute a fake and the daemon shares its singleton.
-  // Absent in non-daemon contexts; declareState() rejects loudly in that case
-  // rather than silently returning empty strings.
-  private readonly sessionState: StateKeyReader | undefined;
-
   // defaultEmptyValue is the config's cosmetic `default_empty_value`.
   //
   // sessionState lets the daemon inject its singleton so state-kind variables
@@ -497,13 +515,14 @@ export class SourceRegistry {
     private readonly store: VariableStore,
     readonly region: RegionalSettings,
     private readonly defaultEmptyValue: string = EMPTY_INPUT.string,
-    sessionState?: StateKeyReader,
+    // [LAW:locality-or-seam] Injected, so tests can substitute a fake and
+    // the daemon shares its singleton.
+    private readonly sessionState: StateKeyReader = NO_SESSION_STATE,
     // The directory home a session's view reads through to (`view()`).
-    private readonly parent: SourceRegistry | null = null,
+    private readonly home: Home = NO_HOME,
   ) {
     this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
-    this.sessionState = sessionState;
     this.cleanups.push(observe(this.subscriptionsNow, () => {}));
     this.cleanups.push(observe(this.envNow, () => {}));
   }
@@ -965,41 +984,25 @@ export class SourceRegistry {
   // [LAW:dataflow-not-control-flow] Same body every evaluation; values
   // determine the result, never whether code runs.
   declareState(name: string, opts: StateOptions): void {
-    if (!this.sessionState) {
-      throw new Error(
-        `declareState("${name}"): SourceRegistry was constructed without a SessionState — ` +
-          `state-kind variables require a SessionState (the daemon provides one; tests must supply one)`,
-      );
-    }
-    const sessionState = this.sessionState;
     const empty = this.defaultEmptyValue;
     this.store.defineComputed(name, "string", () => {
       // [LAW:parse-dont-validate] The view's checked session, the same one
       // the payload hands `session.id`.
-      return opts.read(sessionState.get(this.session(), opts.key)) ?? empty;
+      return opts.read(this.held(opts.key)) ?? empty;
     });
   }
 
   // The raw spelling the bound view's session holds at `key`, before any
-  // variable's default or fold reads it. [LAW:no-silent-failure] A registry with no session state cannot
-  // be asked, as `declareState` cannot be.
+  // variable's default or fold reads it.
   held(key: string): string | null {
-    if (!this.sessionState) {
-      throw new Error(
-        `held("${key}"): SourceRegistry was constructed without a SessionState`,
-      );
-    }
     return this.sessionState.get(this.session(), key);
   }
 
   // [LAW:one-source-of-truth] The revision of the session state this render's
   // `state` variables read (SessionStateReader.revision), found the way they
-  // find it: through the session id the render was handed. A registry with no
-  // session state reads none — one state that never changes.
+  // find it: through the session id the render was handed.
   stateRevision(): number {
-    return this.sessionState !== undefined
-      ? this.sessionState.revision(this.session())
-      : 0;
+    return this.sessionState.revision(this.session());
   }
 
   // The session the bound view draws for (InputSource.session): pending, as
@@ -1026,7 +1029,7 @@ export class SourceRegistry {
   getLastError(name: string): LastError | undefined {
     // A variable's record is its home's: a view asks its directory for a
     // directory value's.
-    if (!this.declaredHere(name)) return this.parent?.getLastError(name);
+    if (!this.declaredHere(name)) return this.home.getLastError(name);
     const read = this.lastErrors.get(name);
     const fault = this.standingFault(name);
     if (fault === undefined) return read;
@@ -1049,7 +1052,7 @@ export class SourceRegistry {
       ...this.runFaults.keys(),
     ]);
     return new Map([
-      ...(this.parent?.cachePolicyFaults() ?? []),
+      ...this.home.cachePolicyFaults(),
       ...[...names].map((name) => [name, this.standingFault(name)!] as const),
     ]);
   }
@@ -1069,7 +1072,12 @@ export class SourceRegistry {
 
   // Whether `name` lives in this registry's own store, not its directory's.
   private declaredHere(name: string): boolean {
-    return this.store.has(name) && !(this.parent?.store.has(name) ?? false);
+    return this.store.has(name) && !this.home.holds(name);
+  }
+
+  // Whether `name` lives in this registry's store.
+  holds(name: string): boolean {
+    return this.store.has(name);
   }
 
   // ─── Lifecycle ────────────────────────────────────────────────────────────
