@@ -2,10 +2,12 @@ import { observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
-import type { TmuxServerObserver } from "./tmux-server-observer.js";
+import type {
+  ObservationLoss,
+  TmuxServerObserver,
+} from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
-import { saysServerGone } from "../proc/tmux.js";
 
 // The process a pane runs, as tmux reports it.
 export interface PaneProcess {
@@ -33,6 +35,7 @@ export function runsProcess(
 
 // One complete read of a server.
 export interface ServerRead {
+  readonly kind: "read";
   readonly view: TmuxServerView;
   // What the window followers on this server lay out from, kept opaque: the
   // host compares it between reads and never reads into it.
@@ -55,13 +58,17 @@ export const SERVER_READ =
   `\t}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}\tK ${CLIENT_LAYOUT}\t,}}}E #{pid}`;
 
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
-// removal. Only a complete read from one incarnation can establish absence.
-export function readServer(raw: string): ServerRead {
+// removal. Only a complete read from one incarnation can establish absence,
+// and a read can never say its server is gone.
+export function readServer(
+  raw: string,
+): ServerRead | (ObservationLoss & { readonly kind: "failed" | "defect" }) {
+  const defect = (reason: string) => ({ kind: "defect", reason }) as const;
   const rows = raw.split("\t");
   const begin = /^B (\S+)$/.exec(rows.shift() ?? "");
   const serverPid = parseServerPid(begin?.[1] ?? "");
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
-    throw new Error("incomplete tmux server snapshot");
+    return defect("incomplete tmux server snapshot");
   // Sessions a client views, and those a control client views, which shows
   // every window of its session at once.
   const viewed = new Set<string>();
@@ -95,7 +102,7 @@ export function readServer(raw: string): ServerRead {
       (pane[7] !== "-" &&
         (pane[8] === "-" || !Number.isSafeInteger(Number(pane[7]))))
     )
-      throw new Error("unrecognized tmux snapshot row");
+      return defect("unrecognized tmux snapshot row");
     panes.push(pane);
   }
   // [LAW:no-silent-failure] The observer's own client is attached while tmux
@@ -103,7 +110,10 @@ export function readServer(raw: string): ServerRead {
   // formats cannot loop over clients (before 3.4), and would say nobody views
   // anything.
   if (clients === 0)
-    throw new Error("tmux listed no clients: candybar needs tmux 3.4 or later");
+    return {
+      kind: "failed",
+      reason: "tmux listed no clients: candybar needs tmux 3.4 or later",
+    };
   const result = new Map<string, PaneFacts>();
   for (const row of panes) {
     const [, id, session, current, zoomed, active, mouse, pid, tty] = row;
@@ -119,7 +129,7 @@ export function readServer(raw: string): ServerRead {
         previous.process?.tty !== running?.tty ||
         previous.zoomed !== (zoomed === "1"))
     )
-      throw new Error("inconsistent tmux pane identity or zoom");
+      return defect("inconsistent tmux pane identity or zoom");
     // Linked windows share a physical pane. Visible memberships determine
     // which gestures can reach it. Hidden memberships cannot mask a visible one.
     const mouseEnabled =
@@ -136,6 +146,7 @@ export function readServer(raw: string): ServerRead {
     });
   }
   return {
+    kind: "read",
     view: { serverPid, panes: result },
     layout: layout.join("\n"),
   };
@@ -183,8 +194,12 @@ export class PaneVisibility {
   // [LAW:one-source-of-truth] Why the host cannot hear each server it
   // observes, held from the observation's end until a read of the server
   // succeeds, so restarting an observation does not hide its loss.
-  // Observable, so what derives from a loss follows it.
-  private readonly losses = observable.map<string, string>();
+  // Observable, so what derives from a loss follows it; each is replaced
+  // whole, never changed in place.
+  private readonly losses = observable.map<string, ObservationLoss>(
+    {},
+    { deep: false },
+  );
   constructor(
     private readonly observer: TmuxServerObserver,
     // [LAW:locality-or-seam] Visibility's readers take the view; a window
@@ -201,7 +216,7 @@ export class PaneVisibility {
     private readonly clock: Pick<Timekeeper, "after" | "monotonic">,
   ) {}
 
-  loss(socket: string): string | undefined {
+  loss(socket: string): ObservationLoss | undefined {
     return this.losses.get(socket);
   }
 
@@ -241,7 +256,7 @@ export class PaneVisibility {
       else if (
         socket === live &&
         held.retry &&
-        saysServerGone(this.losses.get(socket)!, socket) &&
+        this.losses.get(socket)?.kind === "gone" &&
         held.retry.due - this.clock.monotonic() > RETRY.failedMs
       ) {
         held.lostInRow = 0;
@@ -283,7 +298,7 @@ export class PaneVisibility {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
-    const lost = (reason: string) => {
+    const lost = (loss: ObservationLoss) => {
       if (this.servers.get(socket) !== held || held.ended) return;
       held.ended = true;
       held.view = null;
@@ -291,9 +306,9 @@ export class PaneVisibility {
       const fresh = !this.losses.has(socket);
       this.log(
         "warn",
-        `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} unknown: ${reason}`,
+        `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} ${loss.kind}: ${loss.reason}`,
       );
-      runInAction(() => this.losses.set(socket, reason));
+      runInAction(() => this.losses.set(socket, loss));
       const close = held.close;
       held.close = null;
       close?.();
@@ -312,13 +327,8 @@ export class PaneVisibility {
         lost,
         snapshot: (raw) => {
           if (this.servers.get(socket) !== held || held.ended) return;
-          let read: ServerRead;
-          try {
-            read = readServer(raw);
-          } catch (err) {
-            lost(err instanceof Error ? err.message : String(err));
-            return;
-          }
+          const read = readServer(raw);
+          if (read.kind !== "read") return lost(read);
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read;
@@ -344,7 +354,12 @@ export class PaneVisibility {
       if (held.ended || this.servers.get(socket) !== held) close();
       else held.close = close;
     } catch (err) {
-      lost(err instanceof Error ? err.message : String(err));
+      // [LAW:no-silent-failure] An observer reports through its events, so
+      // one that throws is the host's own defect: logged, and observed again.
+      lost({
+        kind: "defect",
+        reason: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 }

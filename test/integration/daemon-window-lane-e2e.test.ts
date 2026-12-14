@@ -126,7 +126,7 @@ test("a window follower's tmux server is observed by the host, whose layout chan
       );
       expect(wakes()).toBe(2);
 
-      observed.get(socket)!.lost("server exited");
+      observed.get(socket)!.lost({ kind: "failed", reason: "server exited" });
       await eventually(() => wakes() === 3, "the loss reached the follower");
       await logged(
         env,

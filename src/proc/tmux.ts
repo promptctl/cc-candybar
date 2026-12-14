@@ -94,14 +94,21 @@ function invocation(
   };
 }
 
-// Only tmux reporting this exact socket absent proves that its panes are
-// gone. Spawn errors and permission failures need recovery.
-export const saysServerGone = (stderr: string, socket: string): boolean =>
+// [LAW:single-enforcer] Only tmux refusing with this exact socket reported
+// absent proves that its panes are gone. Spawn errors and permission failures
+// need recovery. Every tmux the daemon runs is judged here: a call, and the
+// observer's control client as it ends.
+export const saysServerAbsent = (
+  result: LaunchResult,
+  socket: string,
+): boolean =>
+  !result.ok &&
+  result.reason === "non-zero" &&
   [
     `no server running on ${socket}`,
     `error connecting to ${socket} (No such file or directory)`,
     `error connecting to ${socket} (Connection refused)`,
-  ].includes(stderr.trim());
+  ].includes(result.stderr.trim());
 
 function tmuxRun(
   result: LaunchResult,
@@ -112,11 +119,10 @@ function tmuxRun(
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const refused = result.reason === "non-zero";
-  const replaced = refused && guardMissed(result.stderr);
+  const replaced = result.reason === "non-zero" && guardMissed(result.stderr);
   const reason = `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`;
   if (replaced) return { kind: "gone", why: "replaced", reason };
-  return refused && saysServerGone(result.stderr, socket)
+  return saysServerAbsent(result, socket)
     ? { kind: "gone", why: "absent", reason }
     : { kind: "failed", reason };
 }

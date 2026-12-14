@@ -12,7 +12,10 @@ import {
   type PaneFacts,
   type ServerRead,
 } from "../../src/daemon/pane-visibility";
-import { productionTmuxServerObserver } from "../../src/daemon/tmux-server-observer";
+import {
+  productionTmuxServerObserver,
+  type ObservationLoss,
+} from "../../src/daemon/tmux-server-observer";
 import { systemLauncher } from "../../src/proc/system-launcher";
 import { atTestEnd, eventually, testChanges } from "../helpers/test-end";
 
@@ -78,7 +81,7 @@ function observe(socket: string, inherited = process.env) {
     expect(await launcher.settled()).toEqual({ unreaped: [] });
   });
   const reads: ServerRead[] = [];
-  const lost: string[] = [];
+  const lost: ObservationLoss[] = [];
   const heard = testChanges();
   const close = productionTmuxServerObserver(launcher).observe(
     socket,
@@ -86,11 +89,9 @@ function observe(socket: string, inherited = process.env) {
     {
       // As visibility does, a read that does not parse loses the server.
       snapshot: (raw) => {
-        try {
-          reads.push(readServer(raw));
-        } catch (err) {
-          lost.push(String(err));
-        }
+        const read = readServer(raw);
+        if (read.kind === "read") reads.push(read);
+        else lost.push(read);
         heard.notify();
       },
       lost: (why) => {
@@ -245,7 +246,7 @@ test("a daemon started inside tmux attaches its client all the same", async () =
   }).read("a first read", () => true);
 });
 
-test("a client the user detaches loses the server, and a server that has gone refuses the next client in tmux's words", async () => {
+test("a client the user detaches fails its observation, and the next client finds a server that has gone gone, in tmux's words", async () => {
   const s = await server();
   const detached = observe(s.socket);
   await detached.read("a first read", () => true);
@@ -254,14 +255,18 @@ test("a client the user detaches loses the server, and a server that has gone re
     () => detached.lost.length > 0,
     "the detached client's loss",
   );
-  expect(detached.lost).toEqual(["tmux control client ended"]);
+  expect(detached.lost).toEqual([
+    { kind: "failed", reason: "tmux control client ended" },
+  ]);
   await s.kill();
   const gone = observe(s.socket);
   await gone.heard.waitFor(
     () => gone.lost.length > 0,
     "the gone server's loss",
   );
-  expect(gone.lost).toEqual([`no server running on ${s.socket}`]);
+  expect(gone.lost).toEqual([
+    { kind: "gone", reason: `no server running on ${s.socket}` },
+  ]);
 });
 
 test("closing the observation ends its client and loses nothing", async () => {

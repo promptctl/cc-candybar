@@ -1,6 +1,9 @@
 import { autorun } from "mobx";
 import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
-import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
+import type {
+  ObservationLoss,
+  TmuxServerObserver,
+} from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
 
 // The pid each socket's snapshot below names.
@@ -20,7 +23,17 @@ const read = (pid: number, ...rows: string[]) =>
 const snapshot = (pid: number, ...rows: string[]) =>
   read(pid, "C $1 terminal", ...rows);
 const row = "P %1 $1 1 0 1 1 45 /dev/ttys001";
-const readServerView = (raw: string) => readServer(raw).view;
+// A read from a tmux whose formats cannot list clients (before 3.4): not even
+// the observer's own client is in it.
+const tooOld = ["B 7", row, "E 7"].join("\t");
+const readOf = (raw: string) => {
+  const read = readServer(raw);
+  if (read.kind !== "read") throw new Error(read.reason);
+  return read;
+};
+const readServerView = (raw: string) => readOf(raw).view;
+const failed = (reason: string): ObservationLoss => ({ kind: "failed", reason });
+const gone = (reason: string): ObservationLoss => ({ kind: "gone", reason });
 
 test("the snapshot shows viewed current windows and every window a control client views, respecting zoom", () => {
   const shown = (...clients: string[]) =>
@@ -93,17 +106,14 @@ test("the layout rows are kept whole and apart from the view", () => {
     "L %1|$1|@1|0|0|80|23|0|1",
     "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
   ];
-  const read = readServer(snapshot(7, row, ...layout));
+  const read = readOf(snapshot(7, row, ...layout));
   expect(read.layout).toBe(layout.join("\n"));
-  expect(read.view).toEqual(readServer(snapshot(7, row)).view);
+  expect(read.view).toEqual(readServerView(snapshot(7, row)));
 });
 
 test.each([
   "B 7\tP %1 $2 1 0 1 0 45 /dev/ttys001",
   "B 7\tC $99 no-output\tE 8",
-  // Listing no client, not even the observer's own, tmux cannot list clients
-  // to a format (before 3.4).
-  ["B 7", row, "E 7"].join("\t"),
   snapshot(7, "P %1 $2 1 0"),
   snapshot(7, "C $2"),
   snapshot(7, "C $2 1"),
@@ -111,12 +121,25 @@ test.each([
   // A pid with no tty is no state tmux reports.
   snapshot(7, "P %1 $1 1 0 1 1 45 -"),
   snapshot(7, "P %1 $1 1 0 1 1 -"),
-])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
-  expect(() => readServerView(raw)).toThrow();
+])(
+  "incomplete or conflicting metadata cannot declare a pane gone: the host's own defect",
+  (raw) => {
+    expect(readServer(raw)).toEqual({
+      kind: "defect",
+      reason: expect.any(String),
+    });
+  },
+);
+
+test("a read from a tmux that cannot list clients fails, naming the tmux candybar needs", () => {
+  expect(readServer(tooOld)).toEqual(
+    failed("tmux listed no clients: candybar needs tmux 3.4 or later"),
+  );
 });
 
+type Events = Parameters<TmuxServerObserver["observe"]>[2];
+
 function harness() {
-  type Events = Parameters<TmuxServerObserver["observe"]>[2];
   const registrations: Array<{
     socket: string;
     events: Events;
@@ -200,10 +223,10 @@ test("loss publishes unknown, its retry reconnects; the old observer cannot publ
   const previous = registrations[0]!;
   previous.events.snapshot(snapshot(7));
   // A reader of the loss follows it as it changes.
-  const losses: Array<string | undefined> = [];
+  const losses: Array<ObservationLoss | undefined> = [];
   const stop = autorun(() => losses.push(visibility.loss("/a")));
   moved.mockClear();
-  previous.events.lost("server exited");
+  previous.events.lost(failed("server exited"));
   expect(previous.close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenLastCalledWith("/a", null);
   // The followers there are woken: their server may be gone.
@@ -213,16 +236,16 @@ test("loss publishes unknown, its retry reconnects; the old observer cannot publ
   expect(registrations).toHaveLength(1);
   timers.fire();
   // Restarting the observation does not hide the loss; a read ends it.
-  expect(visibility.loss("/a")).toBe("server exited");
+  expect(visibility.loss("/a")).toEqual(failed("server exited"));
   previous.events.snapshot(snapshot(7));
   expect(changed).toHaveBeenCalledTimes(2);
   registrations[1]!.events.snapshot(snapshot(17, row));
   expect(changed.mock.lastCall?.[1].serverPid).toBe(17);
   expect(visibility.loss("/a")).toBeUndefined();
-  previous.events.lost("old completion");
+  previous.events.lost(failed("old completion"));
   expect(changed).toHaveBeenCalledTimes(3);
   expect(previous.close).toHaveBeenCalledTimes(1);
-  expect(losses).toEqual([undefined, "server exited", undefined]);
+  expect(losses).toEqual([undefined, failed("server exited"), undefined]);
   stop();
 });
 
@@ -243,14 +266,17 @@ test("synchronous failure at registration retires the returned observer", () => 
   visibility.reconcile(new Set(["/s"]));
   expect(close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenCalledWith("/s", null);
-  expect(visibility.loss("/s")).toBe("incomplete tmux server snapshot");
+  expect(visibility.loss("/s")).toEqual({
+    kind: "defect",
+    reason: "incomplete tmux server snapshot",
+  });
 });
 
 test("a lost server is observed again on its own, later each time it stays lost, and promptly again once read", () => {
   const { visibility, registrations, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
   const lose = () =>
-    registrations.at(-1)!.events.lost("tmux control client ended");
+    registrations.at(-1)!.events.lost(failed("tmux control client ended"));
   const delays: number[] = [];
   for (let attempt = 0; attempt < 6; attempt++) {
     lose();
@@ -262,7 +288,7 @@ test("a lost server is observed again on its own, later each time it stays lost,
   registrations.at(-1)!.events.snapshot(snapshot(7, row));
   expect(visibility.loss("/a")).toBeUndefined();
   lose();
-  expect(visibility.loss("/a")).toBe("tmux control client ended");
+  expect(visibility.loss("/a")).toEqual(failed("tmux control client ended"));
   expect(timers.due()).toEqual([5000]);
   // A server nobody wants any more is not observed again.
   visibility.reconcile(new Set());
@@ -275,10 +301,10 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   const layout = "L %1|$1|@1|0|0|80|23|0|1";
   registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
   moved.mockClear();
-  registrations.at(-1)!.events.lost("tmux control client ended");
+  registrations.at(-1)!.events.lost(failed("tmux control client ended"));
   expect(moved).toHaveBeenCalledTimes(1);
   timers.fire();
-  registrations.at(-1)!.events.lost("tmux control client ended");
+  registrations.at(-1)!.events.lost(failed("tmux control client ended"));
   timers.fire();
   expect(moved).toHaveBeenCalledTimes(1);
   // The layout matches the host's last read, but the followers read the
@@ -288,7 +314,7 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   expect(visibility.loss("/a")).toBeUndefined();
   registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
   expect(moved).toHaveBeenCalledTimes(2);
-  registrations.at(-1)!.events.lost("tmux control client ended");
+  registrations.at(-1)!.events.lost(failed("tmux control client ended"));
   expect(moved).toHaveBeenCalledTimes(3);
 });
 
@@ -297,7 +323,7 @@ test("a request from a server lost as gone brings its backed-off retry forward t
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
   const lose = () =>
-    registrations.at(-1)!.events.lost("no server running on /a");
+    registrations.at(-1)!.events.lost(gone("no server running on /a"));
   lose();
   timers.fire();
   lose();
@@ -324,14 +350,15 @@ test("a request from a server lost as gone brings its backed-off retry forward t
   expect(timers.due()).toEqual([10_000]);
 });
 
-test("a request from a server that refused the read leaves its retry backed off", () => {
+test.each<[string, (events: Events) => void]>([
+  ["refused the read", (events) => events.lost(failed("unknown flag -B"))],
+  ["is too old to read", (events) => events.snapshot(tooOld)],
+  ["sent a read the host cannot parse", (events) => events.snapshot("B 7")],
+])("a request from a server that %s leaves its retry backed off", (_, ends) => {
   const { visibility, registrations, timers } = harness();
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
-  const lose = () =>
-    registrations
-      .at(-1)!
-      .events.lost("tmux listed no clients: candybar needs tmux 3.4 or later");
+  const lose = () => ends(registrations.at(-1)!.events);
   lose();
   timers.fire();
   lose();
@@ -346,18 +373,18 @@ test("every loss is logged with how many came in a row", () => {
   const { visibility, registrations, timers, log } = harness();
   visibility.reconcile(new Set(["/a"]));
   const lose = () =>
-    registrations.at(-1)!.events.lost("tmux control client ended");
+    registrations.at(-1)!.events.lost(failed("tmux control client ended"));
   lose();
   timers.fire();
   lose();
   expect(log.mock.calls).toEqual([
     [
       "warn",
-      'visibility socket="/a" lost=1 unknown: tmux control client ended',
+      'visibility socket="/a" lost=1 failed: tmux control client ended',
     ],
     [
       "warn",
-      'visibility socket="/a" lost=2 unknown: tmux control client ended',
+      'visibility socket="/a" lost=2 failed: tmux control client ended',
     ],
   ]);
 });

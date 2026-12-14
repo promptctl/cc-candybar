@@ -1,6 +1,17 @@
 import { OWNER_CONTEXT, whyFailed, type Launcher } from "../proc/launcher.js";
-import { spelled } from "../proc/tmux.js";
+import { saysServerAbsent, spelled } from "../proc/tmux.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
+
+// [LAW:types-are-the-program] Why the host stopped hearing a server, by what
+// can be done about it. `gone`: tmux said no server runs at the socket, so a
+// request from it is evidence it is back. `failed`: tmux refused, or could
+// not be run, which the person's tmux or environment can put right. `defect`:
+// the host's own fault, such as a read of tmux it cannot parse, which its log
+// holds and no bar shows.
+export interface ObservationLoss {
+  readonly kind: "gone" | "failed" | "defect";
+  readonly reason: string;
+}
 
 export interface TmuxServerObserver {
   // Hears `format` as the server at `socket` expands it, each time it may
@@ -11,7 +22,7 @@ export interface TmuxServerObserver {
     format: string,
     events: {
       snapshot: (raw: string) => void;
-      lost: (reason: string) => void;
+      lost: (loss: ObservationLoss) => void;
     },
   ): () => void;
 }
@@ -36,8 +47,8 @@ export function productionTmuxServerObserver(
   return {
     observe(socket, format, events) {
       let open = true;
-      const lost = (reason: string) => {
-        if (open) events.lost(reason);
+      const lost = (loss: ObservationLoss) => {
+        if (open) events.lost(loss);
       };
       // tmux expands a subscription each second and sends it when it differs
       // from what it last sent, so a change in any session arrives within a
@@ -53,7 +64,8 @@ export function productionTmuxServerObserver(
         if (word === "%subscription-changed")
           events.snapshot(line.slice(line.indexOf(" : ") + 3));
         else if (word === "%end" && reply !== undefined) events.snapshot(reply);
-        else if (word === "%error") lost(reply ?? line);
+        else if (word === "%error")
+          lost({ kind: "failed", reason: reply ?? line });
         // [LAW:one-source-of-truth] A focus read hands over the server
         // between two ticks, and a change tmux announces to no control client
         // can then take it back to what the subscription last sent, which the
@@ -79,11 +91,15 @@ export function productionTmuxServerObserver(
       });
       channel.write(subscribe);
       launcher.clock.detach("tmux control client " + socket, async () => {
-        const result = await channel.ended;
-        lost(
-          said.trim() ||
-            (result.ok ? "tmux control client ended" : whyFailed(result)),
-        );
+        // A channel's end carries no output, since all of it was heard, so
+        // its end is judged with what it said.
+        const ended = { ...(await channel.ended), stderr: said };
+        lost({
+          kind: saysServerAbsent(ended, socket) ? "gone" : "failed",
+          reason:
+            said.trim() ||
+            (ended.ok ? "tmux control client ended" : whyFailed(ended)),
+        });
       });
       return () => {
         open = false;

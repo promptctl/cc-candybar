@@ -1,5 +1,8 @@
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
-import { productionTmuxServerObserver } from "../../src/daemon/tmux-server-observer";
+import {
+  productionTmuxServerObserver,
+  type ObservationLoss,
+} from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
 
 const FORMAT = "B #{pid}\t#{S:#{session_id}}";
@@ -7,6 +10,14 @@ const SUBSCRIBE = `'refresh-client' '-B' 'ccb::${FORMAT}'\n`;
 const EXPAND = `'display-message' '-p' '${FORMAT}'\n`;
 const READ = "B 7\t$1\t$2";
 const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
+const REFUSED: LaunchResult = {
+  ok: false,
+  reason: "non-zero",
+  stdout: "",
+  stderr: "",
+  exitCode: 1,
+  signal: null,
+};
 
 // One control client, as tmux speaks to it: each `say` is a line it prints,
 // and `end` how it ended, once whatever that leads to has run.
@@ -16,7 +27,7 @@ function observed() {
   const write = jest.fn(),
     end = jest.fn();
   const snapshots: string[] = [];
-  const lost: string[] = [];
+  const lost: ObservationLoss[] = [];
   const close = productionTmuxServerObserver({
     clock: handTimers().clock,
     launchChannel: (given) => {
@@ -90,38 +101,49 @@ test("a focus move reads the server at once and has the subscription send at its
   expect(snapshots).toEqual([READ]);
 });
 
-test("a refused read loses the server with tmux's words", () => {
+test("a refused read fails the observation with tmux's words", () => {
   const { say, lost } = observed();
   say("%begin 1 3 1", "parse error: unknown command: x", "%error 1 3 1");
-  expect(lost).toEqual(["parse error: unknown command: x"]);
+  expect(lost).toEqual([
+    { kind: "failed", reason: "parse error: unknown command: x" },
+  ]);
 });
 
-test.each([
+test.each<[string, string, string[], LaunchResult, ObservationLoss]>([
   [
-    "what tmux said",
+    "is gone when tmux refused it, saying no server runs at its socket",
     "no server running on /tmp/tmux-1/default\n",
     [],
-    "no server running on /tmp/tmux-1/default",
+    REFUSED,
+    { kind: "gone", reason: "no server running on /tmp/tmux-1/default" },
+  ],
+  [
+    "fails with tmux's words when they say anything else",
+    "sessions should be nested with care, unset $TMUX to force\n",
+    [],
+    REFUSED,
+    {
+      kind: "failed",
+      reason: "sessions should be nested with care, unset $TMUX to force",
+    },
   ],
   // Detached, or its server exited, after it read the server.
   [
-    "that it ended",
+    "fails when it ended saying nothing",
     "",
     [`%subscription-changed ccb $2 - - - : ${READ}`, "%exit"],
-    "tmux control client ended",
+    OK,
+    { kind: "failed", reason: "tmux control client ended" },
   ],
-])(
-  "the client's end loses the server with %s",
-  async (_, stderr, stdout, why) => {
-    const { opts, say, finish, lost } = observed();
-    opts.heard.stderr(stderr);
-    say(...stdout);
-    await finish(OK);
-    expect(lost).toEqual([why]);
-  },
-);
+])("the client's end %s", async (_, stderr, stdout, exit, loss) => {
+  const { opts, say, finish, lost } = observed();
+  opts.heard.stderr(stderr);
+  say(...stdout);
+  await finish(exit);
+  expect(lost).toEqual([loss]);
+});
 
-test("a launch that fails loses the server with the launcher's reason", async () => {
+test("a launch that fails fails the observation with the launcher's reason", async () => {
   const { finish, lost } = observed();
   await finish({
     ok: false,
@@ -132,7 +154,9 @@ test("a launch that fails loses the server with the launcher's reason", async ()
     exitCode: null,
     signal: null,
   });
-  expect(lost).toEqual([expect.stringContaining("ENOENT")]);
+  expect(lost).toEqual([
+    { kind: "failed", reason: expect.stringContaining("ENOENT") },
+  ]);
 });
 
 test("closing the observation ends the client, which reports nothing more", async () => {

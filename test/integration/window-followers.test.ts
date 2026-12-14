@@ -8,6 +8,7 @@ import {
 import { parseBarWindowArgv } from "../../src/bar-window/args";
 import { SOURCE_PANE_CLOSED } from "../../src/bar-window/exit";
 import type { TmuxServerView } from "../../src/daemon/pane-visibility";
+import type { ObservationLoss } from "../../src/daemon/tmux-server-observer";
 import { WindowFollowers } from "../../src/daemon/window-followers";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
@@ -19,7 +20,7 @@ const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
 // host's losses and views stand in for its observer of each server.
 function followers() {
   const clock = heldClock(new Date(0));
-  const losses = observable.map<string, string>();
+  const losses = observable.map<string, ObservationLoss>({}, { deep: false });
   const views = new Map<string, TmuxServerView>();
   const log = jest.fn();
   const channels: Array<{
@@ -173,10 +174,11 @@ test("a lost observer of the session's server shows while the host holds the los
   // What draws the bar reads the issue and follows it.
   const seen: string[] = [];
   const stop = autorun(() => seen.push(windows.issue(a)));
-  runInAction(() => losses.set("/tmp/one", "server exited"));
+  const exited = { kind: "failed", reason: "server exited" } as const;
+  runInAction(() => losses.set("/tmp/one", exited));
   const lost = "The host cannot observe this tmux server: server exited";
   said("");
-  runInAction(() => losses.set("/tmp/other", "server exited"));
+  runInAction(() => losses.set("/tmp/other", exited));
   runInAction(() => losses.delete("/tmp/one"));
   said("Needs Accessibility");
   expect(seen).toEqual(["", lost, "", "Needs Accessibility"]);
@@ -186,6 +188,26 @@ test("a lost observer of the session's server shows while the host holds the los
     ["warn", `window sid="a" Needs Accessibility`],
   ]);
   stop();
+});
+
+test("the host's defect in reading the session's server stays off the bar, whose issue is the follower's", () => {
+  const { channels, windows, losses, log } = followers();
+  const a = sessionIdOf("a");
+  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
+  windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
+  channels[0]!.opts.heard.stdout(
+    JSON.stringify({ kind: "issue", reason: "Needs Accessibility" }) + "\n",
+  );
+  runInAction(() =>
+    losses.set("/tmp/one", {
+      kind: "defect",
+      reason: "unrecognized tmux snapshot row",
+    }),
+  );
+  expect(windows.issue(a)).toBe("Needs Accessibility");
+  expect(log.mock.calls).toEqual([
+    ["warn", `window sid="a" Needs Accessibility`],
+  ]);
 });
 
 test("a follower's status line is read through its one parser", () => {
