@@ -40213,8 +40213,8 @@ var QUALIFIED_LOOK = {
 function qualifiedLook(name) {
   return Object.hasOwn(QUALIFIED_LOOK, name) ? QUALIFIED_LOOK[name] : void 0;
 }
-function placementKeyScope(identity3) {
-  return `p${escapedIdent(identity3.preset)}.d${escapedIdent(identity3.id)}.s${escapedIdent(identity3.segment)}`;
+function placementKeyScope(identity4) {
+  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
 }
 function placementOfKeyScope(scope) {
   const [preset, id2, segment, ...more] = scope.split(".");
@@ -60013,7 +60013,9 @@ function isTrack(track2) {
   return isChoices(track2) && "from" in track2 && typeof track2.from === "string" && track2.from !== track2.to && (!("clock" in track2) || track2.clock === "session") && "minHold" in track2 && finite(track2.minHold) && track2.minHold > 0 && Number.isFinite(2 * track2.minHold);
 }
 function isDealTrack(track2) {
-  return isChoices(track2) && "clock" in track2 && track2.clock === "wall" && (!("from" in track2) || typeof track2.from === "string") && (!("options" in track2) || Array.isArray(track2.options) && track2.options.every((option) => typeof option === "string") && track2.options.includes(track2.to) && new Set(track2.options).size === track2.options.length);
+  return isChoices(track2) && "clock" in track2 && track2.clock === "wall" && (!("from" in track2) || typeof track2.from === "string") && // [LAW:parse-dont-validate] A deal without its strip cannot spin, so a
+  // record that carries one is no deal this build reads.
+  "options" in track2 && Array.isArray(track2.options) && track2.options.every((option) => typeof option === "string") && track2.options.includes(track2.to) && new Set(track2.options).size === track2.options.length;
 }
 function hasTracks(record3, isTrack2) {
   return isPlainObject(record3) && typeof record3.origin === "string" && Array.isArray(record3.tracks) && record3.tracks.length > 0 && record3.tracks.every(isTrack2) && new Set(record3.tracks.map((t2) => t2.key)).size === record3.tracks.length;
@@ -61370,10 +61372,10 @@ function stepDeltaIssue(domain2, by) {
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function controlOptions(domain2, perConfigDomains) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain2) return void 0;
+  if ("multiple" in domain2) return [];
   if ("min" in domain2) {
     const { min: min2, max: max2, multipleOf } = domain2;
-    if (multipleOf === void 0) return void 0;
+    if (multipleOf === void 0) return [];
     return Array.from(
       { length: (max2 - min2) / multipleOf + 1 },
       (_, i) => String(min2 + i * multipleOf)
@@ -61516,7 +61518,7 @@ function dealOptions(row, domains) {
   const options = controlOptions(row.domain, domains);
   if (row.look === void 0) return options;
   const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
-  return options?.filter((name) => name !== inherit);
+  return options.filter((name) => name !== inherit);
 }
 function memberDomainOf(row) {
   const domain2 = row?.domain;
@@ -69926,10 +69928,10 @@ function configureRefsIn(nodes) {
 }
 function configureParts(ctx, node, decls) {
   const id2 = placementId(node);
-  const identity3 = placementIdentityOf(ctx.preset, node);
+  const identity4 = placementIdentityOf(ctx.preset, node);
   const placement = escapedIdent(id2);
   const prefix2 = `${EDIT_NS}${ctx.presetIdent}`;
-  const member = configureMember(identity3);
+  const member = configureMember(identity4);
   ctx.configured.push(member);
   const enter = `${prefix2}.configure.${placement}`;
   const listKey = sharedMenuStateKey(enter);
@@ -69944,7 +69946,7 @@ function configureParts(ctx, node, decls) {
   };
   const drafts = {};
   const controls = Object.entries(decls).map(([name, decl]) => {
-    const key = placementDraftKey(identity3, name);
+    const key = placementDraftKey(identity4, name);
     const variable = key;
     const slot = {
       preset: ctx.preset,
@@ -70109,7 +70111,7 @@ function insertTerm(ctx, anchor, relation) {
   };
   const member = menuMember(applyName);
   const pageKey = menuPageKey(stateKey);
-  const identity3 = menuActionName(stateKey, member);
+  const identity4 = menuActionName(stateKey, member);
   artifacts.variables[stateKey] = {
     ...disclosureStateVar(stateKey, DISCLOSURE_CLOSED),
     within: [EDIT_MODE_REF]
@@ -70119,7 +70121,7 @@ function insertTerm(ctx, anchor, relation) {
     key: pageKey,
     default: FIRST_PAGE
   };
-  artifacts.actions[identity3] = disclosureCycleAction(stateKey, member);
+  artifacts.actions[identity4] = disclosureCycleAction(stateKey, member);
   artifacts.actions[pageKey] = { set: pageKey, int: true };
   const open2 = disclosureTerm({ variable: stateKey, key: stateKey, member });
   const add3 = `readableOn (color "success") (bgOf) ${TEXT_MIN_CONTRAST}`;
@@ -70501,7 +70503,7 @@ var sessionClock = (track2) => ({
   start: track2.start,
   strip: (row, domains) => {
     const options = controlOptions(row.domain, domains);
-    return options?.length && parses(row, track2.to) ? settingReel(track2, options) : null;
+    return options.length && parses(row, track2.to) ? settingReel(track2, options) : null;
   },
   place: (reel, session) => Timeline.run(session, reel),
   now: (at) => at
@@ -70509,14 +70511,19 @@ var sessionClock = (track2) => ({
 var wallClock = (track2) => ({
   seconds: dealReelSeconds(track2),
   start: track2.received,
-  strip: (row) => {
-    const options = track2.options ?? [];
-    return options.length && [track2.to, ...options].every((v) => parses(row, v)) ? dealReel(track2, options) : null;
-  },
+  strip: (row) => [track2.to, ...track2.options].every((v) => parses(row, v)) ? dealReel(track2, track2.options) : null,
   place: (reel) => reel,
   now: (_at, tick) => tick
 });
-var clockOf = (track2) => track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
+var clocks = /* @__PURE__ */ new WeakMap();
+function clockOf(track2) {
+  let clock = clocks.get(track2);
+  if (!clock) {
+    clock = track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
+    clocks.set(track2, clock);
+  }
+  return clock;
+}
 function reelFor(config, track2) {
   const catalogue = catalogueFor(config);
   const known = catalogue.reels.get(track2);
@@ -70531,6 +70538,10 @@ function reelFor(config, track2) {
 function reelAt(config, track2, session) {
   const reel = reelFor(config, track2);
   return reel && clockOf(track2).place(reel, session);
+}
+function shownAt2(config, track2, session, at, tick) {
+  const reel = reelAt(config, track2, session);
+  return reel && reel.at(clockOf(track2).now(at, tick));
 }
 var recordEnds = /* @__PURE__ */ new WeakMap();
 function stillSpinning(record3, time) {
@@ -70634,8 +70645,8 @@ function observeTransition(store, frames, session, origin, configFor, received, 
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
-      const reel = outgoing && outgoing.to === before && reelAt(config, outgoing, clock);
-      const from = (reel ? reel.at(clockOf(outgoing).now(wall, received)) : before) ?? ruleSeeds?.get(key);
+      const spun = outgoing?.to === before ? shownAt2(config, outgoing, clock, wall, received) : null;
+      const from = spun ?? before ?? ruleSeeds?.get(key);
       const endpoints = { key, to: after, received };
       let track2;
       if (dealt.has(key)) {
@@ -70890,7 +70901,7 @@ function mintPlacementId(segment, taken2, suffix) {
 
 // src/facts/source-identity.ts
 init_globals();
-var runOf = (identity3) => ({ digest: digestOf(identity3), identity: identity3 });
+var runOf = (identity4) => ({ digest: digestOf(identity4), identity: identity4 });
 function keyHashOf(value) {
   return sha256Text(value);
 }
@@ -84482,18 +84493,18 @@ function synthesizePlacementMenus(config, issues) {
         const member = menuMember(apply5);
         const stateKey = menuStateKey(placement, apply5, options.key);
         const pageKey = menuPageKey(stateKey);
-        const identity3 = menuActionName(stateKey, member);
+        const identity4 = menuActionName(stateKey, member);
         const claimant = `${node.name}\0${index}`;
-        const prior = claimed.get(identity3);
+        const prior = claimed.get(identity4);
         if (prior !== void 0 && prior !== claimant) {
           issue2(
             node.name,
-            `two {{ menu }} disclosures resolve to the same identity ("${identity3}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
+            `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
           );
           continue;
         }
-        claimed.set(identity3, claimant);
-        actions[identity3] = disclosureCycleAction(stateKey, member);
+        claimed.set(identity4, claimant);
+        actions[identity4] = disclosureCycleAction(stateKey, member);
         variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
         variables[pageKey] = {
           kind: "state",
@@ -97085,10 +97096,10 @@ function compileIdentityOf(config, region) {
   const input = compileInputOf(config, region);
   return { config, key: compileKey(input), input };
 }
-function registerCompiled(identity3, registry2, at, compile, scopes = EVERY_SCOPE) {
+function registerCompiled(identity4, registry2, at, compile, scopes = EVERY_SCOPE) {
   return {
-    compiled: compile(identity3.key, identity3.input),
-    loadWarnings: declareDslVariables(identity3.config, registry2, at, scopes)
+    compiled: compile(identity4.key, identity4.input),
+    loadWarnings: declareDslVariables(identity4.config, registry2, at, scopes)
   };
 }
 function compileInputOf(config, region) {
@@ -98771,9 +98782,7 @@ var RenderCache = class {
     this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
-    this.observers = { onReload() {
-    }, onViewChanged() {
-    }, ...opts.observers };
+    this.observers = opts.observers;
   }
   // A `config` turn: what discovery found at `origin` now. The offer is
   // recorded before its entry, when it has one, reconciles with it, so a load
@@ -100924,7 +100933,7 @@ function over(reading, project) {
       return project(reading.value);
   }
 }
-var itself = (value) => value;
+var identity2 = (value) => value;
 var unstamped = (fact) => {
   switch (fact.kind) {
     case "pending":
@@ -100964,8 +100973,8 @@ function composePayload(facts, inputs, draw3) {
   const tmuxPane = paneHint(hints.tmux);
   const git = over(lanes.git, (info) => projectGitInfo(info, lanes.pr));
   const tmuxValue = over(lanes.tmux, (tmux2) => tmux2.session);
-  const hostName = over(lanes.hostName, itself);
-  const hostUser = over(lanes.hostUser, itself);
+  const hostName = over(lanes.hostName, identity2);
+  const hostUser = over(lanes.hostUser, identity2);
   const autoCompactValue = lanes.autoCompact.kind === "absent" ? void 0 : firstPending(lanes.context) ?? projectAutoCompact(
     lanes.autoCompact,
     valueOf3(lanes.context)?.window?.maxTokens
@@ -101207,38 +101216,30 @@ function pickNonNull(src) {
   return any2 ? out : void 0;
 }
 function projectGitInfo(info, pullRequest) {
-  const counts = info.aheadBehind;
   const pr = pullRequest.kind === "pending" ? pullRequest : prOfHead(pullRequest, info.head);
   return {
     branch: info.branch,
     status: info.status,
-    ...counts.kind === "ok" && {
-      ahead: counts.value.ahead,
-      behind: counts.value.behind
-    },
+    ...okFields(info.aheadBehind, ({ ahead, behind: behind2 }) => ({ ahead, behind: behind2 })),
     staged: info.workingTree.staged,
     unstaged: info.workingTree.unstaged,
     untracked: info.workingTree.untracked,
     conflicts: info.workingTree.conflicts,
-    ...okFields({
-      sha: info.sha,
-      operation: info.operation,
-      committedAt: info.committedAt,
-      stash: info.stashCount,
-      upstream: info.upstream,
-      tracking: trackingOf(info.upstream, info.aheadBehind),
-      repoName: info.repoName,
-      repoUrl: info.repoUrl
-    }),
+    ...okFields(info.sha, (sha) => ({ sha })),
+    ...okFields(info.operation, (operation) => ({ operation })),
+    ...okFields(info.committedAt, (committedAt) => ({ committedAt })),
+    ...okFields(info.stashCount, (stash) => ({ stash })),
+    ...okFields(info.upstream, (upstream) => ({ upstream })),
+    ...okFields(trackingOf(info.upstream, info.aheadBehind), (tracking2) => ({
+      tracking: tracking2
+    })),
+    ...okFields(info.repoName, (repoName) => ({ repoName })),
+    ...okFields(info.repoUrl, (repoUrl) => ({ repoUrl })),
     ...prFieldsOf(pr)
   };
 }
-function okFields(outcomes) {
-  return Object.fromEntries(
-    Object.entries(outcomes).flatMap(
-      ([key, oc]) => oc.kind === "ok" ? [[key, oc.value]] : []
-    )
-  );
+function okFields(outcome, fields4) {
+  return outcome.kind === "ok" ? fields4(outcome.value) : {};
 }
 function prFieldsOf(pr) {
   switch (pr.kind) {
@@ -104224,7 +104225,7 @@ var NavigationHistory = class {
 init_globals();
 var MAX_STEPS = 50;
 var EMPTY2 = { past: [], future: [] };
-var identity2 = (c) => c.kind === "session" ? `session:${c.key}` : `layer:${c.role}:${c.digest}`;
+var identity3 = (c) => c.kind === "session" ? `session:${c.key}` : `layer:${c.role}:${c.digest}`;
 var recorded = (noted2) => {
   if (noted2.kind === "session") return noted2;
   const { prepared, ...target } = noted2;
@@ -104305,9 +104306,9 @@ var SettingsHistory = class {
     const pending = /* @__PURE__ */ new Map();
     const note = (sessionId2, change) => {
       const changes = pending.get(sessionId2) ?? /* @__PURE__ */ new Map();
-      const earlier = changes.get(identity2(change));
+      const earlier = changes.get(identity3(change));
       changes.set(
-        identity2(change),
+        identity3(change),
         change.kind === "session" && earlier?.kind === "session" ? { ...change, before: earlier.before } : change
       );
       pending.set(sessionId2, changes);
@@ -104345,7 +104346,7 @@ var SettingsHistory = class {
           digest: digestOf(file)
         };
         const all2 = click2.files.land(file, before, after);
-        const earlier = pending.get(sessionId2)?.get(identity2({ ...target, prepared: all2 }));
+        const earlier = pending.get(sessionId2)?.get(identity3({ ...target, prepared: all2 }));
         const start = earlier?.kind === "layer" ? earlier.prepared.before : before;
         note(sessionId2, {
           ...target,
@@ -104366,7 +104367,7 @@ var SettingsHistory = class {
         working.clear();
         const landed = held.flush();
         for (const [sessionId2, history] of moved2) {
-          const materialize = (step5) => step5.map(current);
+          const materialize = (step5) => step5.map((c) => c.kind === "layer" ? current(c) : c);
           this.put(
             sessionId2,
             revised.size ? {
@@ -104418,9 +104419,7 @@ var SettingsHistory = class {
   // by anyone, so it passes the gate every click's write passes before it
   // lands.
   apply(click2, sessionId2, step4, to2, verb, then) {
-    const stepped2 = step4.map(
-      (c) => stepOf2(click2, sessionId2, click2.current(c), to2)
-    );
+    const stepped2 = step4.map((c) => stepOf2(click2, sessionId2, c, to2));
     const stale = stepped2.flatMap((s) => s.kind === "moved" ? [s] : []);
     if (stale.length > 0) {
       this.put(
@@ -104438,10 +104437,7 @@ var SettingsHistory = class {
       return text7 === void 0 ? click2.files.read(file) : contentOfText(text7);
     };
     for (const { file, text: text7 } of files) click2.files.prove(file, text7, read3);
-    for (const [i, s] of stepped2.entries()) {
-      if (s.kind !== "file") continue;
-      const change = step4[i];
-      if (change.kind !== "layer") throw new Error("a file step has no layer");
+    for (const { change, ...s } of files) {
       const before = requireLayerText(s.file, click2.files.read(s.file));
       const all2 = click2.files.land(s.file, before, s.text);
       const delta = before === all2.before ? all2 : preparedFile(before, s.text);
@@ -104488,7 +104484,7 @@ function afterUndo(history, step4) {
   };
 }
 function without3(steps2, gone) {
-  return steps2.map((step4) => step4.filter((c) => !gone.has(identity2(c)))).filter((step4) => step4.length > 0);
+  return steps2.map((step4) => step4.filter((c) => !gone.has(identity3(c)))).filter((step4) => step4.length > 0);
 }
 function describeStep(step4) {
   return step4.map(describe).join(", ");
@@ -104502,26 +104498,27 @@ function stepOf2(click2, sessionId2, change, to2) {
   if (change.kind === "session")
     return click2.held.get(sessionId2, change.key) === change[from] ? { kind: "session", key: change.key, value: change[to2] } : {
       kind: "moved",
-      target: identity2(change),
+      target: identity3(change),
       what: `session setting "${change.key}"`
     };
-  const file = click2.files.pathOf(change.role);
-  if (file === null || digestOf(file) !== change.digest)
+  const live = click2.current(change);
+  const file = click2.files.pathOf(live.role);
+  if (file === null || digestOf(file) !== live.digest)
     return {
       kind: "moved",
-      target: identity2(change),
-      what: `the ${change.role} layer (${file === null ? "this session renders from none now" : "it is another file now"})`
+      target: identity3(live),
+      what: `the ${live.role} layer (${file === null ? "this session renders from none now" : "it is another file now"})`
     };
   const applied3 = applyChanges(
     requireLayerText(file, click2.files.read(file)),
-    TOWARD[to2](change.changes),
+    TOWARD[to2](live.changes),
     void 0,
     true
   );
-  return applied3.kind === "applied" ? { kind: "file", file, text: applied3.text } : {
+  return applied3.kind === "applied" ? { kind: "file", change, file, text: applied3.text } : {
     kind: "moved",
-    target: identity2(change),
-    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${change.role} layer`
+    target: identity3(live),
+    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${live.role} layer`
   };
 }
 function forgotten({ past, future }, gone) {
@@ -105829,7 +105826,7 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const domains = configOptionDomains(config);
   const propose = (row, ruled = "", unavailable2 = "[]") => {
     const members = dealOptions(row, domains);
-    if (!members?.length)
+    if (!members.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable2, members);
     if (!blocked.ok)
@@ -111973,7 +111970,7 @@ var statIdentity = (folder) => {
   }
 };
 var sameIdentity = (a, b) => a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs;
-var identityKey = (identity3) => identity3 === "gone" ? "gone" : `${identity3.dev}:${identity3.ino}:${identity3.birthtimeNs}`;
+var identityKey = (identity4) => identity4 === "gone" ? "gone" : `${identity4.dev}:${identity4.ino}:${identity4.birthtimeNs}`;
 var boundOf = (folder) => {
   try {
     return statIdentity(folder);
@@ -112130,10 +112127,10 @@ var FileEventDelivery = class {
       () => this.tick(),
       { unref: true }
     );
-    let identity3;
+    let identity4;
     try {
       fs_default.mkdirSync(folder, { recursive: true });
-      identity3 = this.identityOf(folder);
+      identity4 = this.identityOf(folder);
     } catch (e) {
       this.end(
         stopPeriod,
@@ -112141,14 +112138,14 @@ var FileEventDelivery = class {
       );
       return;
     }
-    if (identity3 === "gone") {
+    if (identity4 === "gone") {
       this.end(stopPeriod, "the probe folder was removed as it was made");
       return;
     }
     const probing = {
       kind: "probing",
       folder,
-      identity: identity3,
+      identity: identity4,
       stopPeriod,
       // [LAW:single-enforcer] The only acquirer of this registry key.
       handle: this.watchers.acquire(
@@ -112800,8 +112797,8 @@ function fileReader(files, filePath2, readMode, signal) {
     }
   };
 }
-function readerOf(files, launcher, { run: { identity: identity3 }, env: env2 }, signal) {
-  const { read: read3 } = identity3;
+function readerOf(files, launcher, { run: { identity: identity4 }, env: env2 }, signal) {
+  const { read: read3 } = identity4;
   switch (read3.kind) {
     case "shell":
       return shellReader(launcher, read3, env2, signal);
@@ -112955,10 +112952,10 @@ var SourceRuns = class {
           identity: { refresh: refresh2 }
         }
       }) => refresh2.kind === "ttl" ? { okMs: refresh2.durationMs, failedMs: refresh2.durationMs } : null,
-      watch: ({ digest: digest2, run: { identity: identity3 } }, changed) => {
-        if (identity3.refresh.kind !== "watch_file") return NO_WATCH();
+      watch: ({ digest: digest2, run: { identity: identity4 } }, changed) => {
+        if (identity4.refresh.kind !== "watch_file") return NO_WATCH();
         const unsubscribe = this.watchMgr.subscribe(
-          identity3.refresh.path,
+          identity4.refresh.path,
           changed,
           (fault) => runInAction(() => {
             if (fault === null) this.faults.delete(digest2);
@@ -113721,15 +113718,15 @@ function checkRenderRequest(req, stats, log, lookup) {
   }
   const observed2 = parseObservedHints(req);
   const parsed2 = agent.hook.parse(raw, observed2.parentPid);
-  const { identity: identity3 } = parsed2;
-  const sessionId2 = identity3.kind !== "ok" ? {
+  const { identity: identity4 } = parsed2;
+  const sessionId2 = identity4.kind !== "ok" ? {
     ok: false,
-    problem: identity3.kind === "failed" ? identity3.reason : "is absent"
-  } : parseSessionId(identity3.value.rawId);
+    problem: identity4.kind === "failed" ? identity4.reason : "is absent"
+  } : parseSessionId(identity4.value.rawId);
   if (!sessionId2.ok) {
     wireProblems.push(`field 'session_id' ${sessionId2.problem}`);
   }
-  const conversation = identity3.kind === "ok" ? identity3.value.conversation : "started";
+  const conversation = identity4.kind === "ok" ? identity4.value.conversation : "started";
   if (typeof req.cwd !== "string" || !(0, import_node_path11.isAbsolute)(req.cwd)) {
     wireProblems.push(
       `request 'cwd' is not an absolute path: ${JSON.stringify(req.cwd)}`
@@ -117613,9 +117610,9 @@ var GitService = class {
       this.resolveCommonGitDir(this.resolveGitDir(workingDir)),
       "config"
     );
-    const identity3 = configIdentity(configPath);
-    if (identity3 === null) return this.readRemotes(workingDir);
-    const { key, stamp } = identity3;
+    const identity4 = configIdentity(configPath);
+    if (identity4 === null) return this.readRemotes(workingDir);
+    const { key, stamp } = identity4;
     const memo = this.remotesByConfig.get(key);
     if (memo !== void 0 && memo.stamp === stamp) {
       this.remotesByConfig.delete(key);
@@ -118686,8 +118683,8 @@ var ManagedStorage = class {
   }
   readAt(folder) {
     try {
-      const identity3 = this.identityOf(folder);
-      return identity3 === "gone" ? { kind: "gone" } : { kind: "found", identity: identity3 };
+      const identity4 = this.identityOf(folder);
+      return identity4 === "gone" ? { kind: "gone" } : { kind: "found", identity: identity4 };
     } catch (e) {
       return {
         kind: "unreadable",
@@ -118703,12 +118700,12 @@ var ManagedStorage = class {
     if (changed.size > 0) this.sessions.changed((f) => changed.has(f.folder));
   }
   // Opens a folder's next generation on the folder a read found.
-  opened(folder, identity3) {
+  opened(folder, identity4) {
     const key = { folder, generation: this.generations++ };
     const watching = {
       kind: "watching",
       key,
-      identity: identity3,
+      identity: identity4,
       // [LAW:single-enforcer] The only reader of this registry key past an
       // acquire, so the slot's one lasting callback is this generation's own.
       handle: this.watchers.acquire(
@@ -119587,9 +119584,9 @@ function gapOf(reading, before) {
   const { charge, usage } = reading;
   return charge.kind === "charged" && usage.kind === "read" ? usage.sizes.rss - charge.bytes : before;
 }
-function artifactFile(dir, kind, identity3) {
+function artifactFile(dir, kind, identity4) {
   const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-  return import_node_path21.default.join(dir, `${prefix2}${identity3}${suffix}`);
+  return import_node_path21.default.join(dir, `${prefix2}${identity4}${suffix}`);
 }
 function breachArtifactOf(base) {
   for (const kind of Object.keys(BREACH_ARTIFACTS)) {
@@ -119692,9 +119689,9 @@ function makeLimits(deps) {
       "warn",
       `${who} ${why} (${usageWords(usage)}); recording its memory, then ending it`
     );
-    const identity3 = identityOf2(judged.process, deps.clock.now(), judged.pid);
+    const identity4 = identityOf2(judged.process, deps.clock.now(), judged.pid);
     await attempt3(deps.log, `${who} memory report`, async () => {
-      const file = artifactFile(deps.snapshotDir, "memoryReport", identity3);
+      const file = artifactFile(deps.snapshotDir, "memoryReport", identity4);
       const report2 = await deps.captureMemoryReport(judged.pid);
       if (disarmed) return;
       deps.writeMemoryReport(file, report2);
@@ -119713,7 +119710,7 @@ function makeLimits(deps) {
       deps.log,
       `${who} heap snapshot`,
       () => judged.writeHeap(
-        artifactFile(deps.snapshotDir, "heapSnapshot", identity3)
+        artifactFile(deps.snapshotDir, "heapSnapshot", identity4)
       )
     );
     if (closedDuring()) return null;
@@ -119809,10 +119806,10 @@ function identityOf2(process, at, pid2) {
   return [stamp, ...nameOf(process), String(pid2)].join("-");
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
-function breachedOf(identity3) {
-  const stamp = STAMP.exec(identity3);
+function breachedOf(identity4) {
+  const stamp = STAMP.exec(identity4);
   if (stamp === null) return null;
-  const words3 = identity3.slice(stamp[0].length).split("-");
+  const words3 = identity4.slice(stamp[0].length).split("-");
   const pid2 = words3.pop();
   if (pid2 === void 0 || !/^\d+$/.test(pid2)) return null;
   if (words3.length === 0 || words3.join("-") === "host") return { kind: "host" };
@@ -119851,15 +119848,15 @@ function postMortemsOf(files) {
     const kind = breachArtifactOf(base);
     if (kind === null) continue;
     const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-    const identity3 = base.slice(prefix2.length, base.length - suffix.length);
-    byIdentity.set(identity3, { ...byIdentity.get(identity3), [kind]: file });
+    const identity4 = base.slice(prefix2.length, base.length - suffix.length);
+    byIdentity.set(identity4, { ...byIdentity.get(identity4), [kind]: file });
   }
   const kinds = Object.keys(BREACH_ARTIFACTS);
   return [...byIdentity].sort(
     ([a], [b]) => STAMP.test(a) !== STAMP.test(b) ? STAMP.test(a) ? -1 : 1 : laterIdentity(a, b) ? -1 : 1
-  ).map(([identity3, found3]) => ({
-    identity: identity3,
-    process: breachedOf(identity3) ?? { kind: "unnamed" },
+  ).map(([identity4, found3]) => ({
+    identity: identity4,
+    process: breachedOf(identity4) ?? { kind: "unnamed" },
     artifacts: Object.fromEntries(
       kinds.flatMap((k) => found3[k] === void 0 ? [] : [[k, found3[k]]])
     )
@@ -126381,8 +126378,8 @@ init_globals();
 var failedEntry = (code) => `error:${code}`;
 var absentPolledEntry = failedEntry("ENOENT");
 function polledEntryOf(stat3) {
-  const identity3 = `${stat3.mode}:${identityKey(stat3)}`;
-  return stat3.isDirectory() ? identity3 : `${identity3}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
+  const identity4 = `${stat3.mode}:${identityKey(stat3)}`;
+  return stat3.isDirectory() ? identity4 : `${identity4}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
 }
 function readPolledEntry(at) {
   try {
@@ -129451,15 +129448,15 @@ var ObserverServer = class {
       throw new Error("unexpected bytes on tmux observer wake channel");
   }
   async retire() {
-    const identity3 = await runTmuxAtSocket(
+    const identity4 = await runTmuxAtSocket(
       this.launcher,
       this.socket,
       "frames.visibility",
       ["-N", "display-message", "-p", "#{pid} #{" + this.live + "}"]
     );
-    if (identity3.kind === "gone") return;
-    if (identity3.kind !== "ok") throw new Error(identity3.reason);
-    if (![this.pid + " 1", this.pid + " 0"].includes(identity3.stdout.trim()))
+    if (identity4.kind === "gone") return;
+    if (identity4.kind !== "ok") throw new Error(identity4.reason);
+    if (![this.pid + " 1", this.pid + " 0"].includes(identity4.stdout.trim()))
       return;
     await this.program([command("set-option", "-s", this.live, "0")]);
     const slots = await this.tables();
