@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1118",
+      "ref": "refs/pull/1118/merge",
+      "sha": "74f49a9b5cabc3bfe24cab403c3bd29573a77146",
+      "timestamp": "2026-12-14T21:49:57.389Z",
+      "commits": [
+        {
+          "sha": "74f49a9b5cabc3bfe24cab403c3bd29573a77146",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:46:54-07:00",
+          "message": "Merge a057d7189613f9bd6fa99431ab8748ed4c0c38b3 into 4f0eb8116887862843f7f61658553e1bf1d7fb85\n"
+        },
+        {
+          "sha": "a057d7189613f9bd6fa99431ab8748ed4c0c38b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:32:32-07:00",
+          "message": "fix(config): one broken config file never takes the others down\n\nA file of the chain that does not load (unreadable, unparseable, refused by\nvalidation, or holding actions that cannot gate their clicks) is left out:\nthe bar draws the largest set of the chain's files that loads together,\nkeeping lower files over higher ones on a tie, and a red ⚠ names each broken\nfile and its error, with a prompt that fixes it. The bar is a function of the\nfiles on disk, so a running session, a restarted daemon and a directory first\nopened after the break draw the same bar.\n\n- The loader judges action tables, so a conflict breaks its own file instead\n  of failing the state's build for the whole chain.\n- A click is refused only for the files it leaves broken: its own, or another\n  that loaded before it. One write rule serves the renderer's gate and the\n  host's proof of a rebased write; a neighbour neither can read is a broken\n  file, not a refusal.\n- What a click may write comes from the host's current read of each file, so\n  an unreadable file drops its own level from a save and is named as the\n  reason; every other level stays offered.\n- A broken file's error rides the load's facts about its text beside its\n  advisories, so an edit that leaves it broken keeps the state and its views.\n\nTicket: candybar-normal-app-lx3m.4w1 (absorbs candybar-normal-app-lx3m.uxb)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "4a40393c4c3012695c89ac0211c0084458c9943c",
