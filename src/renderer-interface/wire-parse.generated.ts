@@ -1981,7 +1981,7 @@ function read_readonly_currentDir_string_readonly_proj(v: unknown) {
   return {
     currentDir: w.field(o, "currentDir", w.string),
     projectDir: w.field(o, "projectDir", w.string),
-    ...w.optional(o, "addedDirs", read_readonly_string),
+    addedDirs: w.field(o, "addedDirs", read_readonly_string),
   };
 }
 function read_readonly_id_string_readonly_displayName_(v: unknown) {

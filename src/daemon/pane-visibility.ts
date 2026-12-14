@@ -70,7 +70,7 @@ export function readServer(raw: string): ServerRead {
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = new Set<string>();
-  const panes: RegExpExecArray[] = [];
+  const rowsOfPanes: RegExpExecArray[] = [];
   const layout: string[] = [];
   const places = new Map<string, PaneGeometry>();
   const windows = new Map<string, LayoutCell>();
@@ -107,40 +107,39 @@ export function readServer(raw: string): ServerRead {
         (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
     )
       throw new Error("unrecognized tmux snapshot row");
-    panes.push(pane);
+    rowsOfPanes.push(pane);
   }
-  const result = new Map<string, PaneFacts>();
-  for (const row of panes) {
+  // [LAW:types-are-the-program] A physical pane is the set of its window
+  // memberships: linked windows each list it once.
+  const memberships = new Map<string, [PaneFacts, ...PaneFacts[]]>();
+  for (const row of rowsOfPanes) {
     const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
       row;
-    const previous = result.get(id!);
-    const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
-    const shown =
-      Number(attached) > 0 &&
-      (current === "1" || controlled.has(session!)) &&
-      (zoomed === "0" || active === "1");
-    if (
-      previous &&
-      (previous.process?.pid !== running?.pid ||
-        previous.process?.tty !== running?.tty ||
-        previous.zoomed !== (zoomed === "1"))
-    )
-      throw new Error("inconsistent tmux pane identity or zoom");
-    // Linked windows share a physical pane. Visible memberships determine
-    // which gestures can reach it. Hidden memberships cannot mask a visible one.
-    const mouseEnabled =
-      previous && previous.shown === shown
-        ? previous.mouse && mouse === "1"
-        : previous?.shown
-          ? previous.mouse
-          : mouse === "1";
-    result.set(id!, {
-      shown: shown || previous?.shown === true,
+    const membership: PaneFacts = {
+      shown:
+        Number(attached) > 0 &&
+        (current === "1" || controlled.has(session!)) &&
+        (zoomed === "0" || active === "1"),
       zoomed: zoomed === "1",
-      mouse: mouseEnabled,
-      process: running,
-    });
+      mouse: mouse === "1",
+      process: pid === "-" ? null : { pid: Number(pid), tty: tty! },
+    };
+    const group = memberships.get(id!);
+    if (group) group.push(membership);
+    else memberships.set(id!, [membership]);
   }
+  const panes = new Map(
+    [...memberships].map(([id, all]): [string, PaneFacts] => {
+      const [first] = all;
+      if (!all.every((m) => samePane(m, first)))
+        throw new Error("inconsistent tmux pane identity or zoom");
+      // The pane is shown when any membership is. Visible memberships decide
+      // which gestures reach it, so a hidden one cannot mask a visible one.
+      const shown = all.some((m) => m.shown);
+      const mouse = all.filter((m) => m.shown === shown).every((m) => m.mouse);
+      return [id, { ...first, shown, mouse }];
+    }),
+  );
   const geometry = new Map<string, TiledPane>();
   for (const [pane, place] of places) {
     const windowLayout = windows.get(place.window);
@@ -149,10 +148,29 @@ export function readServer(raw: string): ServerRead {
     geometry.set(pane, { ...place, windowLayout });
   }
   return {
-    view: { serverPid, panes: result },
+    view: { serverPid, panes },
     geometry: { serverPid, panes: geometry },
     layout: layout.join("\n"),
   };
+}
+
+// One physical pane: the same process, or none, under the same zoom.
+const samePane = (a: PaneFacts, b: PaneFacts): boolean =>
+  a.zoomed === b.zoomed &&
+  a.process?.pid === b.process?.pid &&
+  a.process?.tty === b.process?.tty;
+
+// [LAW:one-source-of-truth] Two reads of a server agree when every fact of
+// every pane does, each pane compared whole and matched by id, whatever order
+// tmux listed them in, so no fact a pane gains can move unpublished. A view
+// not yet held agrees with none.
+function sameView(a: TmuxServerView | null, b: TmuxServerView): boolean {
+  return (
+    a !== null &&
+    a.serverPid === b.serverPid &&
+    a.panes.size === b.panes.size &&
+    [...b.panes].every(([id, pane]) => compareStructural(a.panes.get(id), pane))
+  );
 }
 
 // A lost server is observed again after a delay that doubles with each loss
@@ -170,19 +188,6 @@ interface Observation {
   close: (() => void) | null;
   // The next observation of a server this one lost.
   retry: { readonly due: number; readonly cancel: () => void } | null;
-}
-
-// [LAW:one-source-of-truth] Two views of a server agree when each pane is
-// the same, whole, matched by id: tmux lists panes in index order, which a
-// swap reorders without moving anything a view publishes. No earlier view
-// agrees with none.
-function sameView(a: TmuxServerView | null, b: TmuxServerView): boolean {
-  return (
-    !!a &&
-    a.serverPid === b.serverPid &&
-    a.panes.size === b.panes.size &&
-    [...b.panes].every(([id, pane]) => compareStructural(a.panes.get(id), pane))
-  );
 }
 
 // [LAW:no-ambient-temporal-coupling] An entry represents one observer
@@ -232,7 +237,7 @@ export class PaneVisibility {
     return this.geometries.get(socket) ?? null;
   }
 
-  shown(hint: TmuxHint | null | undefined): boolean {
+  shown(hint: TmuxHint | null): boolean {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
     return !view || paneIn(view, hint)?.shown === true;
@@ -306,8 +311,10 @@ export class PaneVisibility {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
+    // Only the observation the host holds, while it lasts, speaks for the server.
+    const current = () => this.servers.get(socket) === held && !held.ended;
     const lost = (reason: string) => {
-      if (this.servers.get(socket) !== held || held.ended) return;
+      if (!current()) return;
       held.ended = true;
       held.view = null;
       held.lostInRow += 1;
@@ -335,7 +342,7 @@ export class PaneVisibility {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.ended) return;
+          if (!current()) return;
           let read: ServerRead;
           try {
             read = readServer(raw);
@@ -346,9 +353,6 @@ export class PaneVisibility {
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read;
-          // [LAW:one-source-of-truth] The view is published when any pane in
-          // it moved, each compared whole, so no field it gains can move
-          // unpublished.
           if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
@@ -371,8 +375,8 @@ export class PaneVisibility {
           }
         },
       });
-      if (held.ended || this.servers.get(socket) !== held) close();
-      else held.close = close;
+      if (current()) held.close = close;
+      else close();
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
     }

@@ -10,7 +10,6 @@ import {
 } from "../claude-settings.js";
 import { ok } from "../utils/outcome.js";
 import { CLAUDE_TRANSCRIPT_FORMAT } from "../utils/transcript-line.js";
-import { claudeCommandLine } from "../claude-command-line.js";
 import { CLAUDE_PROMPT_DRIVER } from "../claude-input/prompt-screen.js";
 import {
   readContextWindow,
@@ -23,8 +22,8 @@ import {
 } from "./hook-readers.js";
 import type {
   AgentDefinition,
+  LaunchableAgent,
   AgentScalarFacts,
-  AgentWorkspace,
   DiscoveredTranscript,
   ParsedHook,
   SessionIdentity,
@@ -101,31 +100,6 @@ function extractClaudeHookFacts(
   };
 }
 
-// [LAW:one-source-of-truth] The shell command that resumes a session, built
-// from the facts Claude Code's `--resume` depends on: it looks the session up
-// among the transcripts of the directory it was launched in (the hook's
-// project_dir) under the configuration directory it runs with — so a session
-// started under CLAUDE_CONFIG_DIR is found only under the same one — and it
-// does not restore the session's `--add-dir` directories, so each one the
-// hook reports in added_dirs is passed again. `configDir` absent means the
-// default directory, and the command sets nothing.
-export function claudeResumeCommand(
-  workspace: AgentWorkspace,
-  conversation: string | null,
-  configDir: string | undefined,
-): string {
-  const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-  return claudeCommandLine({
-    dir: workspace.project_dir,
-    env: configDir === undefined ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...(conversation === null ? [] : ["--resume", conversation]),
-      ...added,
-    ],
-  });
-}
-
 // Claude Code's session id is the hook's own; it has no pre-conversation tick.
 function claudeIdentityOf(raw: Record<string, unknown>) {
   return ok<SessionIdentity>({
@@ -194,7 +168,8 @@ export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
 // 2.1.332; re-measure if Claude Code's gutter changes.
 export const CLAUDE_STATUSLINE_RESERVE = 4;
 
-export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> = {
+export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
+  LaunchableAgent = {
   id: CLAUDE_CODE_AGENT_ID,
   displayName: "Claude Code",
   sessionVariables: {
@@ -231,5 +206,14 @@ export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 200_000,
-  resume: claudeResumeCommand,
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir",
+  },
 };
