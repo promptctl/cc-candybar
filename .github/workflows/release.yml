@@ -148,7 +148,9 @@ jobs:
   test-process:
     name: Test the process tier
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    # The job's own limit, not a per-test budget, with headroom over the Test
+    # step; read that step's current time in the job log.
+    timeout-minutes: 8
     steps:
       - name: Checkout
         uses: actions/checkout@v4
