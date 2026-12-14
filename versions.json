@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "04fc4b11d0f7cf09db07af48fca0ec85e45e6c52",
-      "timestamp": "2026-12-14T22:15:10.084Z",
-      "commits": [
-        {
-          "sha": "04fc4b11d0f7cf09db07af48fca0ec85e45e6c52",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:13:49-07:00",
-          "message": "refactor(dsl): remove accidental conditionals in dsl, template-engine and var-system by fixing representations (#1104)\n\n* refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n\n* refactor(var-system): a registry always holds a home and a session state; tabulate duration units\n\n* refactor(var-system): a store always reads through to what is beneath it; clock reads land in one sink\n\n* refactor(var-system): view registries and stores as their own cases; one clock context; cast-free declaration dispatch\n\n* refactor(var-system): one derived-node type held by the store; drop comments that restate code or narrate history\n\n* refactor(dsl): named cache-arm failure, one directory handle per view, every layout token tabled, clock context tests\n\n* refactor(dsl): a kept rule's timed answer collects outside a draw; one reads record per draw"
-        }
-      ]
-    },
-    {
       "version": "pr-1111",
       "ref": "refs/pull/1111/merge",
-      "sha": "1cc111079501baa32468309f18d0e7e963fb44ef",
-      "timestamp": "2026-12-14T22:12:51.677Z",
+      "sha": "043883524edca1aca4cfe57064bc87e65a4d5b16",
+      "timestamp": "2026-12-14T22:16:21.754Z",
       "commits": [
         {
-          "sha": "1cc111079501baa32468309f18d0e7e963fb44ef",
+          "sha": "043883524edca1aca4cfe57064bc87e65a4d5b16",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T22:11:18Z",
-          "message": "Merge e351aaf67c67666905492cc0605768c4ad8797c5 into 1104d90b22ac7f4df3f110a1cd91c77abd9db94b\n"
+          "timestamp": "2026-12-14T15:14:43-07:00",
+          "message": "Merge 2f3bd8fd67bd48b19592641f6301c643466fdacc into 04fc4b11d0f7cf09db07af48fca0ec85e45e6c52\n"
+        },
+        {
+          "sha": "2f3bd8fd67bd48b19592641f6301c643466fdacc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T15:14:39-07:00",
+          "message": "Merge branch 'main' into conditionals/daemon-frame-feed"
         },
         {
           "sha": "e351aaf67c67666905492cc0605768c4ad8797c5",
@@ -105,6 +97,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T10:10:57-07:00",
           "message": "refactor(feed): a subscriber says each of drawing, presenting and shown, with one meaning each\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "04fc4b11d0f7cf09db07af48fca0ec85e45e6c52",
+      "timestamp": "2026-12-14T22:15:10.084Z",
+      "commits": [
+        {
+          "sha": "04fc4b11d0f7cf09db07af48fca0ec85e45e6c52",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T15:13:49-07:00",
+          "message": "refactor(dsl): remove accidental conditionals in dsl, template-engine and var-system by fixing representations (#1104)\n\n* refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n\n* refactor(var-system): a registry always holds a home and a session state; tabulate duration units\n\n* refactor(var-system): a store always reads through to what is beneath it; clock reads land in one sink\n\n* refactor(var-system): view registries and stores as their own cases; one clock context; cast-free declaration dispatch\n\n* refactor(var-system): one derived-node type held by the store; drop comments that restate code or narrate history\n\n* refactor(dsl): named cache-arm failure, one directory handle per view, every layout token tabled, clock context tests\n\n* refactor(dsl): a kept rule's timed answer collects outside a draw; one reads record per draw"
         }
       ]
     },
