@@ -159,7 +159,7 @@ export function makeRangeValidator(
 export function mergeKeySpecs(
   key: string,
   specs: readonly DerivedValidatorSpec[],
-  noun: string = "state",
+  noun: Noun,
 ): DerivedValidatorSpec {
   type Range = Extract<DerivedValidatorSpec, { kind: "range" }>;
   const ranges = specs.filter((s): s is Range => s.kind === "range");
@@ -230,30 +230,39 @@ export function mergeKeySpecs(
   return { kind: "int" };
 }
 
+// [LAW:types-are-the-program] The keyspaces: SessionState's and the config
+// file's. Each names itself in every message.
+export type Noun = "state" | "config";
+
 // [LAW:one-source-of-truth] The click-wire verb name a keyspace's writes
-// travel over — "set-state" for the SessionState keyspace, "set-config" for
-// the config file. Mirrors loader/actions.ts's wireName (same concept, the
+// travel over. Mirrors loader/actions.ts's wireName (same concept, the
 // loader's discriminator vocabulary is "set"/"persist" instead of
 // "state"/"config").
-function wireForNoun(noun: string): string {
-  return noun === "config" ? "set-config" : "set-state";
-}
+const WIRE_OF: Readonly<Record<Noun, string>> = {
+  state: "set-state",
+  config: "set-config",
+};
+
+type SpecOf<K extends DerivedValidatorSpec["kind"]> = Extract<
+  DerivedValidatorSpec,
+  { kind: K }
+>;
 
 // [LAW:types-are-the-program] The validator is RESIDUE of a SETTLED spec:
-// given one merged spec, its validator is forced. Pure projection — kind ⇒
-// constructor — with NO union or widen of its own. `noun` ("state"/"config")
-// is threaded through so the SAME shared projection labels a rejection
-// message with the keyspace it actually belongs to — this is the one place
-// that builds every validator, so it is the one place that can misname the
-// keyspace if the noun doesn't ride along.
-function validatorForSpec(
-  key: string,
-  spec: DerivedValidatorSpec,
-  noun: string,
-): KeyValidator {
-  if (spec.kind === "domain") {
-    const { parse, description } = spec.domain;
-    return (raw) => {
+// given one merged spec, its validator is forced — one row per kind, which
+// the compiler holds complete. `noun` labels a rejection with the keyspace it
+// belongs to: this is the one place that builds every validator, so it is
+// the one place that could misname the keyspace.
+const VALIDATOR_OF: {
+  readonly [K in DerivedValidatorSpec["kind"]]: (
+    key: string,
+    spec: SpecOf<K>,
+    noun: Noun,
+  ) => KeyValidator;
+} = {
+  domain:
+    (key, { domain: { parse, description } }, noun) =>
+    (raw) => {
       const value = parse(raw);
       return value === null
         ? {
@@ -261,15 +270,23 @@ function validatorForSpec(
             reason: `${noun} "${key}" expects ${description}, got ${JSON.stringify(raw)}`,
           }
         : { ok: true, value };
-    };
-  }
-  if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
-  if (spec.kind === "range")
-    return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
-  return makeAllowListValidator(
-    spec.allowed,
-    `${noun} "${key}"`,
-    wireForNoun(noun),
+    },
+  int: (key) => makeIntValidator(`menu page "${key}"`),
+  range: (key, { min, max }, noun) =>
+    makeRangeValidator(min, max, `${noun} stepper "${key}"`),
+  "allow-list": (key, { allowed }, noun) =>
+    makeAllowListValidator(allowed, `${noun} "${key}"`, WIRE_OF[noun]),
+};
+
+function validatorForSpec<K extends DerivedValidatorSpec["kind"]>(
+  key: string,
+  spec: SpecOf<K>,
+  noun: Noun,
+): KeyValidator {
+  return (VALIDATOR_OF[spec.kind as K] as (typeof VALIDATOR_OF)[K])(
+    key,
+    spec,
+    noun,
   );
 }
 
@@ -280,7 +297,7 @@ function validatorForSpec(
 // `persist` action's contributions names the config keyspace, not state.
 export function mergeContributions(
   contributions: readonly KeySpecContribution[],
-  noun: string = "state",
+  noun: Noun,
 ): KeySpecContribution[] {
   const byKey = new Map<string, DerivedValidatorSpec[]>();
   for (const { key, spec } of contributions) {
@@ -323,7 +340,7 @@ function createGate(
   baseline: Readonly<Record<string, KeyValidator>>,
   daemonWide: readonly DaemonWideKey[],
   derived: readonly KeySpecContribution[],
-  noun: string,
+  noun: Noun,
 ): Gate {
   const validators = new Map<string, KeyValidator>(Object.entries(baseline));
   const ranges = new Map<string, RangeParams>();
@@ -420,7 +437,7 @@ export interface Keyspace<C extends object> {
 // `register` and the disposer it returns.
 export function createKeyspace<C extends object>(
   baseline: Readonly<Record<string, KeyValidator>>,
-  noun: string,
+  noun: Noun,
   derive: (config: C) => readonly KeySpecContribution[],
 ): Keyspace<C> {
   const daemonWide: DaemonWideKey[] = [];

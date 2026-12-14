@@ -7,6 +7,7 @@
 
 import {
   createKeyspace,
+  type Noun,
   type KeySpecContribution,
 } from "../../src/daemon/foundations/validator-registry";
 
@@ -20,7 +21,7 @@ const declares = (...contributions: KeySpecContribution[]): Declares => ({
 
 const keyspace = (
   baseline: Parameters<typeof createKeyspace>[0] = {},
-  noun = "config",
+  noun: Noun = "config",
 ) => createKeyspace<Declares>(baseline, noun, (c) => c.contributions);
 
 describe("two configs declaring one key", () => {
