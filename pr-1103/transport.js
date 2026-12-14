@@ -73096,7 +73096,7 @@ function read_readonly_currentDir_string_readonly_proj(v) {
   return {
     currentDir: field(o, "currentDir", string),
     projectDir: field(o, "projectDir", string),
-    ...optional(o, "addedDirs", read_readonly_string)
+    addedDirs: field(o, "addedDirs", read_readonly_string)
   };
 }
 function read_readonly_id_string_readonly_displayName_(v) {
@@ -99560,26 +99560,6 @@ init_globals();
 init_globals();
 var import_path_browserify12 = __toESM(require_path_browserify(), 1);
 
-// src/claude-command-line.ts
-init_globals();
-
-// src/shell-word.ts
-init_globals();
-var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
-function singleQuoted(s) {
-  return `'${s.replaceAll("'", `'\\''`)}'`;
-}
-function shellWord(s) {
-  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
-}
-
-// src/claude-command-line.ts
-function claudeCommandLine(command2) {
-  const cd = command2.dir === void 0 ? "" : `cd ${shellWord(command2.dir)} && `;
-  const env2 = command2.env.map(([name, value]) => `${name}=${shellWord(value)} `).join("");
-  return `${cd}${env2}${[command2.program, ...command2.args].map(shellWord).join(" ")}`;
-}
-
 // src/claude-input/prompt-screen.ts
 init_globals();
 var ESC = String.fromCharCode(27);
@@ -100090,17 +100070,16 @@ var ANTIGRAVITY_AGENT_DEF = {
   // Gemini and the third-party models Antigravity CLI runs have windows of
   // their own sizes, which only its hook states.
   contextWindow: null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
-  resume: (workspace, conversation, appDataDir) => claudeCommandLine({
-    dir: workspace.project_dir,
-    env: appDataDir === void 0 ? [] : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
+  // `agy --resume` finds the conversation only under the app data
+  // directory the session ran with, which the launch sets by
+  // sessionVariables.dataDir.
+  launch: {
     program: "agy",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir])
-    ]
-  })
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/claude-code.ts
@@ -100177,18 +100156,6 @@ function extractClaudeHookFacts(raw) {
     ...effortLevel !== void 0 && { effortLevel },
     ...sessionName !== void 0 && { sessionName }
   };
-}
-function claudeResumeCommand(workspace, conversation, configDir) {
-  const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-  return claudeCommandLine({
-    dir: workspace.project_dir,
-    env: configDir === void 0 ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...added
-    ]
-  });
 }
 function claudeIdentityOf(raw) {
   return ok({
@@ -100268,7 +100235,16 @@ var CLAUDE_CODE_AGENT = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 2e5,
-  resume: claudeResumeCommand
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/muse.ts
@@ -100315,7 +100291,7 @@ function externalFeederDefinition(id2, displayName = id2) {
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    resume: null
+    launch: null
   };
 }
 var MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
@@ -100357,6 +100333,107 @@ function agentOf(id2) {
 function relaunchDriverOf(id2) {
   const { actions } = agentOf(id2);
   return actions.kind === "pane" && actions.attachRelaunch ? actions.driver : null;
+}
+
+// src/agents/launch.ts
+init_globals();
+
+// src/agent-command.ts
+init_globals();
+
+// src/shell-word.ts
+init_globals();
+var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
+function singleQuoted(s) {
+  return `'${s.replaceAll("'", `'\\''`)}'`;
+}
+function shellWord(s) {
+  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
+}
+
+// src/agent-command.ts
+function shellCommandLine(command2) {
+  const set2 = command2.env.flatMap(
+    ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
+  );
+  const words3 = [...set2, ...[command2.program, ...command2.args].map(shellWord)];
+  return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
+}
+
+// src/daemon/foundations/session-env.ts
+init_globals();
+function environmentKey(env2) {
+  const entries2 = Object.entries(env2).map((pair) => ({
+    name: import_buffer.Buffer.from(pair[0]),
+    pair
+  }));
+  entries2.sort((a, b) => a.name.compare(b.name));
+  return digestOf(entries2.map(({ pair }) => pair));
+}
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
+function plainEnvironment(env2) {
+  return Object.fromEntries(
+    Object.entries(env2).flatMap(
+      ([name, value]) => value === void 0 ? [] : [[name, value]]
+    )
+  );
+}
+function variableOf(env2, name) {
+  const value = ownValue(env2, name);
+  return value === void 0 ? ABSENT : ok(value);
+}
+var NOT_HEARD = {
+  kind: "failed",
+  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
+};
+var conversationOf = (session) => session.conversation === "started" ? session.sessionId : void 0;
+function sessionEnvironment(reported2, facts, names) {
+  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
+  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
+  const rest3 = Object.fromEntries(
+    Object.entries(reported2).filter(([name]) => !owned.has(name))
+  );
+  return {
+    ...rest3,
+    ...set2(names.sessionId, conversationOf(facts)),
+    ...set2(names.projectDir, facts.projectDir),
+    ...set2(names.dataDir, facts.dataDir)
+  };
+}
+
+// src/agents/launch.ts
+var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
+function commandOf({ sessionVariables, launch }, place, dataDir, args) {
+  const variable = sessionVariables.dataDir;
+  const flag2 = launch.addDirFlag;
+  return {
+    dir: place.projectDir,
+    env: [
+      ...launch.env,
+      ...variable === null ? [] : [[variable, dataDir ?? null]]
+    ],
+    program: launch.program,
+    args: [
+      ...args,
+      ...flag2 === null ? [] : place.addedDirs.flatMap((dir) => [flag2, dir])
+    ]
+  };
+}
+var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
+function resumeCommandOf(agent, place, dataDir, conversation) {
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null ? null : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
+}
+function resumeLineOf(definition, session) {
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
+  const conversation = conversationOf(session);
+  const command2 = conversation === void 0 ? startCommandOf(agent, workspace, dataDir) : resumeCommandOf(agent, workspace, dataDir, conversation);
+  return command2 === null ? null : shellCommandLine(command2);
 }
 
 // src/segments/git.ts
@@ -100827,7 +100904,7 @@ function hookFieldsOf(sighting2) {
       ...rawWorkspace,
       current_dir: sighting2.workspace.currentDir,
       project_dir: sighting2.workspace.projectDir,
-      added_dirs: sighting2.workspace.addedDirs ?? []
+      added_dirs: sighting2.workspace.addedDirs
     }
   };
 }
@@ -101007,12 +101084,7 @@ function composePayload(facts, inputs, draw3) {
     expiresAt
   }));
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting2.workspace.currentDir,
-    project_dir: sighting2.workspace.projectDir,
-    added_dirs: sighting2.workspace.addedDirs ?? []
-  };
-  const { resume } = agentOf(sighting2.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting2.agent), sighting2);
   const payload = {
     ...hookFieldsOf(sighting2),
     ...home !== void 0 && { home },
@@ -101050,13 +101122,7 @@ function composePayload(facts, inputs, draw3) {
     term: { cols: renderWidth(hints, sighting2) },
     ...settingCounts2,
     ...configPath !== null && { configPath },
-    ...resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting2.conversation === "started" ? sighting2.sessionId : null,
-        sighting2.dataDir
-      )
-    },
+    ...resumeCommand !== null && { resumeCommand },
     ...sessionPayload !== void 0 && { session: sessionPayload },
     ...burn !== void 0 && { burn },
     ...speedPayload !== void 0 && { speed: speedPayload },
@@ -107326,9 +107392,9 @@ function sightingOfHook(hook, agent, session, {
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...hook.workspace.added_dirs !== void 0 && {
-        addedDirs: hook.workspace.added_dirs
-      }
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? []
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
     // as none chosen yet, and checks both strings otherwise.
@@ -108595,52 +108661,6 @@ function localLink(name, build2, restore, retire) {
     },
     // Its memory is the host process's, and charged as the host's.
     process: () => ({ kind: "in-host" })
-  };
-}
-
-// src/daemon/foundations/session-env.ts
-init_globals();
-function environmentKey(env2) {
-  const entries2 = Object.entries(env2).map((pair) => ({
-    name: import_buffer.Buffer.from(pair[0]),
-    pair
-  }));
-  entries2.sort((a, b) => a.name.compare(b.name));
-  return digestOf(entries2.map(({ pair }) => pair));
-}
-var keyedEnvironment = (env2) => ({
-  env: env2,
-  envKey: environmentKey(env2)
-});
-function plainEnvironment(env2) {
-  return Object.fromEntries(
-    Object.entries(env2).flatMap(
-      ([name, value]) => value === void 0 ? [] : [[name, value]]
-    )
-  );
-}
-function variableOf(env2, name) {
-  const value = ownValue(env2, name);
-  return value === void 0 ? ABSENT : ok(value);
-}
-var NOT_HEARD = {
-  kind: "failed",
-  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
-};
-function sessionEnvironment(reported2, facts, names) {
-  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
-  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
-  const rest3 = Object.fromEntries(
-    Object.entries(reported2).filter(([name]) => !owned.has(name))
-  );
-  return {
-    ...rest3,
-    ...set2(
-      names.sessionId,
-      facts.conversation === "started" ? facts.sessionId : void 0
-    ),
-    ...set2(names.projectDir, facts.projectDir),
-    ...set2(names.dataDir, facts.dataDir)
   };
 }
 
@@ -110862,7 +110882,7 @@ async function attachRelaunch(task) {
     refuse3(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout\u2019s native client."
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !import_node_path6.default.isAbsolute(dir)))
     refuse3(
       "Claude reported an additional working directory that is not absolute"
@@ -111057,10 +111077,18 @@ async function attachRelaunch(task) {
         refuse3(
           "The prepared pane could not start the replacement Claude session"
         );
-      if (!(await replies.next()).done)
-        refuse3(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`
+      if (!(await replies.next()).done) {
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume = agent === null ? null : resumeCommandOf(
+          agent,
+          req.sighting.workspace,
+          req.sighting.dataDir,
+          sid
         );
+        refuse3(
+          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`
+        );
+      }
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane]
       ]);
@@ -114514,13 +114542,11 @@ var closingRender = async ({ parts, accepted, timedOut }) => {
     { at: accepted.at, lateness: "unknown" }
   );
 };
-async function refuseClosingReply(call, kind) {
-  if (!isReplyKind(kind)) return refusal("BAD_REQUEST", "unknown kind");
-  return REPLIES[kind].closing(call);
-}
+var closingOf = (kind) => isReplyKind(kind) ? REPLIES[kind].closing : closingRequest;
+var refuseClosingReply = (call, req) => REPLIES[req.kind].closing(call);
 async function refuseClosingInbound(call, inbound) {
   if (inbound.kind !== "url")
-    return replied(await refuseClosingReply(call, inbound.req?.kind));
+    return replied(await closingOf(inbound.req?.kind)(call));
   const failure2 = failureOf(new DaemonClosing("click"));
   return {
     kind: "url",
@@ -114616,13 +114642,11 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
     return hello ? { kind: "pane-enroll", hello } : refuse4("BAD_REQUEST", "invalid pane enrollment identity");
   }
   if (req.kind === "subscribe") return subscription(req);
+  if (!isReplyKind(req.kind)) return refuse4("BAD_REQUEST", "unknown kind");
   return replied(await replyTo({ parts, timedOut, accepted, clientLeft }, req));
 }
 var answer = (kind, call, req) => REPLIES[kind].reply(call, req);
-async function replyTo(call, req) {
-  if (!isReplyKind(req.kind)) return refusal("BAD_REQUEST", "unknown kind");
-  return answer(req.kind, call, req);
-}
+var replyTo = (call, req) => answer(req.kind, call, req);
 var replyToRender = async ({ parts, timedOut, accepted, clientLeft }, req) => {
   const { stats, clock, frameFeeds, renderSightings } = parts;
   const started2 = new Date(clock.now());
@@ -114820,8 +114844,7 @@ var REPLIES = {
         return stay({ ok: true, output: await parts.recordRenderer(command2) });
       } catch (error) {
         const failure2 = failureOf(error);
-        const code = failure2.kind === "bad-request" ? "BAD_REQUEST" : "RENDER_FAILED";
-        return refusal(code, failure2.message);
+        return failure2.kind === "bad-request" ? refusal("BAD_REQUEST", failure2.message) : stay(failedWith(failure2.message));
       }
     }
   },
@@ -122295,6 +122318,8 @@ var paneChoice = (lanes, session) => {
   return declared.lane === "pane" ? "pane" : "other";
 };
 var SPLIT_RETRY_MS = 1e3;
+var NOT_SEEN = { shown: false, mouse: false, zoomed: false };
+var lastSeen = (placement, session) => placement?.session === session ? placement : NOT_SEEN;
 var DeclaredSurfaces = class {
   constructor(deps) {
     this.deps = deps;
@@ -122583,10 +122608,14 @@ var DeclaredSurfaces = class {
           c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
-        const seen = fact ?? c.assignment;
-        if ((choice2 === "pane" || slot.phase === "subscribed") && seen) {
+        if (choice2 === "pane" || slot.phase === "subscribed") {
           slot.phase = "subscribed";
-          this.attach(s, c, s.session, seen);
+          this.attach(
+            s,
+            c,
+            s.session,
+            fact ?? lastSeen(c.assignment, s.session)
+          );
         }
       }
     }
@@ -125795,7 +125824,7 @@ var RendererRecordings = class {
 
 // src/daemon/held-slot.ts
 init_globals();
-var HeldSlot = class {
+var HeldSlot = class _HeldSlot {
   constructor(clock, kind, about, left) {
     this.clock = clock;
     this.kind = kind;
@@ -125807,6 +125836,15 @@ var HeldSlot = class {
   about;
   left;
   state = "empty";
+  // [LAW:one-source-of-truth] A kind with one event at a time is its own
+  // subject.
+  static single(clock, kind, left) {
+    return new _HeldSlot(clock, kind, kind, left);
+  }
+  // One subject's slot among a kind's many.
+  static about(clock, kind, about, left) {
+    return new _HeldSlot(clock, kind, about, left);
+  }
   event() {
     return typeof this.state === "string" ? null : this.state.event;
   }
@@ -125922,7 +125960,7 @@ var RecurringEvents = class {
     const event = this.shown(occurrence, more, instantAt(this.clock));
     if (this.closed) return;
     const subject = {
-      slot: new HeldSlot(
+      slot: HeldSlot.about(
         this.clock,
         this.kind,
         about,
@@ -126954,18 +126992,8 @@ function createDaemon(inputs) {
     }
     restateOnceBuilt();
   };
-  const rendererEnded = new HeldSlot(
-    clock,
-    "renderer-ended",
-    "renderer-ended",
-    restateFaults
-  );
-  const actFailed = new HeldSlot(
-    clock,
-    "act-failed",
-    "act-failed",
-    restateFaults
-  );
+  const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
+  const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   const taskThrows = new RecurringEvents(
     clock,
     "task-threw",
@@ -127927,10 +127955,7 @@ function createDaemon(inputs) {
     ),
     reply: (req, timedOut, accepted, clientLeft) => admit2(
       () => replyTo({ parts, timedOut, accepted, clientLeft }, req),
-      () => refuseClosingReply(
-        { parts, accepted, timedOut, clientLeft },
-        req.kind
-      )
+      () => refuseClosingReply({ parts, accepted, timedOut, clientLeft }, req)
     ),
     subscribe: (sessionId2, subscriber) => admit2(
       () => {

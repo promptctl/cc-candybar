@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1103",
+      "ref": "refs/pull/1103/merge",
+      "sha": "95ffb525a38cca14c2b185cea6195a462ed893f5",
+      "timestamp": "2026-12-14T17:53:26.644Z",
+      "commits": [
+        {
+          "sha": "95ffb525a38cca14c2b185cea6195a462ed893f5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:51:35Z",
+          "message": "Merge fcc3344199435233f42a0de0b31f74c582cdcf07 into 0ed7db73943aa4444ff974ed6ef1c36db491d976\n"
+        },
+        {
+          "sha": "fcc3344199435233f42a0de0b31f74c582cdcf07",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:51:21-07:00",
+          "message": "fix(daemon): a pane's lost observation keeps only its own session's facts; the close refuses any kind before the checkpoint reads it; one wire reading of the kind; a recording failure is the daemon's\n"
+        },
+        {
+          "sha": "f8152aeb3cfa6d212aa6ff3a0de193f0b10f7a95",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:42:57-07:00",
+          "message": "refactor(daemon): one kind parser and one row per reply kind, closing included; a reply's exit is an after-flush action; a click's target says why none takes it\n"
+        },
+        {
+          "sha": "50f2bf45d699aceb1d83bb12920e623b2eeab6df",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:23:47-07:00",
+          "message": "refactor(daemon): each held-event owner carries its kind, and one registry answers and lists them\n"
+        },
+        {
+          "sha": "4d954f2bcb11e6dfea5faa1869b5ab15569f216b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:32-07:00",
+          "message": "refactor(daemon): one row per reply kind holds its event and its reply\n"
+        },
+        {
+          "sha": "93bffa6663c81ed58cd6ec7624e883b17a1ffa5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:01:07-07:00",
+          "message": "refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n"
+        },
+        {
+          "sha": "16ab460419ef99e398b327fb6c9e6d37693bd941",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:43-07:00",
+          "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1105",
       "ref": "refs/pull/1105/merge",
       "sha": "d84600ca7f132c0a462442c39e6991b43aba283c",
@@ -395,56 +452,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:57:41-07:00",
           "message": "refactor(renderer): a transition track's clock is one row, asked once per track\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1103",
-      "ref": "refs/pull/1103/merge",
-      "sha": "1096c1a1c77cbdc21b07556a23060de06c84f49b",
-      "timestamp": "2026-12-14T17:46:28.955Z",
-      "commits": [
-        {
-          "sha": "1096c1a1c77cbdc21b07556a23060de06c84f49b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:43:09Z",
-          "message": "Merge f8152aeb3cfa6d212aa6ff3a0de193f0b10f7a95 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "f8152aeb3cfa6d212aa6ff3a0de193f0b10f7a95",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:42:57-07:00",
-          "message": "refactor(daemon): one kind parser and one row per reply kind, closing included; a reply's exit is an after-flush action; a click's target says why none takes it\n"
-        },
-        {
-          "sha": "50f2bf45d699aceb1d83bb12920e623b2eeab6df",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:23:47-07:00",
-          "message": "refactor(daemon): each held-event owner carries its kind, and one registry answers and lists them\n"
-        },
-        {
-          "sha": "4d954f2bcb11e6dfea5faa1869b5ab15569f216b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:04:32-07:00",
-          "message": "refactor(daemon): one row per reply kind holds its event and its reply\n"
-        },
-        {
-          "sha": "93bffa6663c81ed58cd6ec7624e883b17a1ffa5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:01:07-07:00",
-          "message": "refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n"
-        },
-        {
-          "sha": "16ab460419ef99e398b327fb6c9e6d37693bd941",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:59:43-07:00",
-          "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
         }
       ]
     },
