@@ -132,8 +132,7 @@ function subscriber(
     },
     refused: (resp) => void refusals.push(resp),
     drawing: () => drawing,
-    presenting: () => drawing,
-    shown: (session) => session(),
+    display: { kind: "over-session" },
   };
   return { sub, sent, refusals };
 }

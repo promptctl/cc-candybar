@@ -83,8 +83,17 @@ export interface RendererLink {
   panels(sessions: readonly string[]): void;
 }
 
-type Windows = Pick<WindowChannel, "configure" | "panels">;
-const NO_WINDOWS: Windows = { configure: () => {}, panels: () => {} };
+export type Windows = Pick<WindowChannel, "configure" | "panels">;
+// [LAW:no-silent-failure] An engine without windows refuses what only a
+// window takes, and says so.
+export const noWindows = (name: RendererName, log: DaemonLogger): Windows => {
+  const refused = (what: string) =>
+    log("warn", `renderer ${name} has no windows: ${what} refused`);
+  return {
+    configure: (session) => refused(`a configure of ${session}`),
+    panels: (sessions) => refused(`panels for ${sessions.join(",")}`),
+  };
+};
 
 // [LAW:types-are-the-program] Where a renderer's memory is: in the host's
 // process, charged as the host's; in no process, and why; or in a process
@@ -132,17 +141,13 @@ export function processPort(
   run: Pick<ProcessOwner, "launcher" | "cwd" | "heapCapMb">,
 ): RendererPort {
   return ({ name, engine, boot, node, entry, recording }) => ({
-    start: (own) =>
-      processRenderer({
-        ...own,
-        ...run,
-        name,
-        engine,
-        node,
-        entry,
-        boot,
-        recording,
-      }),
+    start: (own) => {
+      const base = { ...own, ...run, name, node, entry, boot, recording };
+      // Only a window engine is handed the panel ports.
+      return processRenderer(
+        engine === "webkit" ? { ...base, engine } : { ...base, engine },
+      );
+    },
   });
 }
 
@@ -170,8 +175,12 @@ export interface LinkOwner {
 // the process's, so the daemon's close aborting its own launches does not end
 // the renderer before the renderer's own close steps; how to run it; and the
 // boot it sends.
-export interface ProcessOwner extends LinkOwner {
-  readonly engine?: RendererEngine;
+export type ProcessOwner = ProcessBase &
+  (
+    | { readonly engine: "webkit"; readonly panel: PanelPorts }
+    | { readonly engine?: Exclude<RendererEngine, "webkit"> }
+  );
+interface ProcessBase extends Omit<LinkOwner, "panel"> {
   readonly launcher: Pick<Launcher, "launchChannel">;
   // The node that runs the host, with its flags.
   readonly node: readonly string[];
@@ -276,9 +285,6 @@ interface Link {
   endReason: string | null;
   // Whether its boot answered, so it served.
   served: boolean;
-  // An input as this renderer's build reads it, chosen once from its boot's
-  // answer; nothing is sent before it.
-  readable: (input: EventInput) => EventInput;
   // Each host receipt is meaningful only to the worker that issued it.
   readonly receipts: Map<EffectId, EffectId>;
   // Boot data is held only until the recording's construction result arrives.
@@ -291,6 +297,13 @@ interface Link {
   stopping: Promise<void> | null;
   // Its exit, once said: the end it was, in the log and on the bar.
   readonly reported: Promise<void>;
+}
+
+// A generation whose boot answered, with an input as its build reads it,
+// chosen once from that answer: nothing is sent to one before it.
+interface Live {
+  readonly link: Link;
+  readonly readable: (input: EventInput) => EventInput;
 }
 
 // A generation the host has ended, with the reason it did.
@@ -309,17 +322,17 @@ type Phase =
       // [LAW:no-ambient-temporal-coupling] The transition out of boot gives
       // each queued input its link or the reason it never got one.
       readonly queued: Array<
-        (result: Link | DaemonClosing | RendererDown) => void
+        (result: Live | DaemonClosing | RendererDown) => void
       >;
     }
-  | { readonly kind: "live"; readonly link: Link }
+  | ({ readonly kind: "live" } & Live)
   // The host has ended this generation: a failed boot or restoration, no
   // answer to its pings, or its memory. It serves no input and is judged no
   // more, and its exit starts the next.
   | { readonly kind: "ending"; readonly link: EndedLink }
   // The daemon's close has begun: the live renderer takes its steps, and its
   // end starts no other.
-  | { readonly kind: "closing"; readonly link: Link }
+  | ({ readonly kind: "closing" } & Live)
   | {
       readonly kind: "down";
       readonly why: string;
@@ -395,7 +408,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   const suspended = new Set<Link>();
   // [LAW:one-type-per-behavior] The engine's windows: a webkit generation's
   // channel, or none, which places nothing.
-  let windows = NO_WINDOWS;
+  let windows = noWindows(name, log);
   let windowSessions: readonly string[] = [];
 
   const spawn = (): void => {
@@ -435,7 +448,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
             signal: kill.signal,
             heard: { stdout: stdout.push, stderr: stderr.push },
           });
-    windows.panels(windowSessions);
+    if (own.engine === "webkit") windows.panels(windowSessions);
     const recording = own.recording?.();
     // [LAW:single-enforcer] The one report of this generation's exit, which a
     // restart that finds it ending waits for.
@@ -453,7 +466,6 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       spawnedAt: clock.monotonic(),
       endReason: null,
       served: false,
-      readable: IDENTITY,
       receipts: new Map(),
       usage: { kind: "unread", why: "no ping has answered yet" },
       pingSentAt: null,
@@ -540,16 +552,16 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       refusedBoot(link, line.failure.message, line.failure.detail);
       return;
     }
-    link.readable = readableBy(line);
     link.served = true;
-    phase = { kind: "live", link };
+    const live: Live = { link, readable: readableBy(line) };
+    phase = { kind: "live", ...live };
     // [LAW:nothing-unseen] The start, with what was refused while none ran.
     log(
       "info",
       `renderer ${name}[${link.generation}] started pid=${link.channel.pid ?? "-"} refused-while-down=${refused}`,
     );
     refused = 0;
-    for (const send of queued) send(link);
+    for (const send of queued) send(live);
     // Its memory is read at once, not a period after its boot.
     ping(link);
   };
@@ -788,7 +800,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       case "ending":
         return (phase = { kind: "closed", ended: phase.link.channel.ended });
       case "live":
-        return (phase = { kind: "closing", link: phase.link });
+        return (phase = { ...phase, kind: "closing" });
       // A boot holds nothing to flush, and the close's steps would wait on it:
       // it ends now, beside them, and what waited for it is cancelled.
       case "starting": {
@@ -820,9 +832,8 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   };
   // An input goes to the live renderer, waits for the one starting, or fails
   // as no renderer's.
-  const sent = <O>(answer: (link: Link) => Promise<O>): Promise<O> => {
-    if (phase.kind === "live" || phase.kind === "closing")
-      return answer(phase.link);
+  const sent = <O>(answer: (live: Live) => Promise<O>): Promise<O> => {
+    if (phase.kind === "live" || phase.kind === "closing") return answer(phase);
     if (phase.kind === "starting") {
       const { queued } = phase;
       return new Promise<O>((resolve, reject) =>
@@ -841,9 +852,9 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   // The ids an input names are the renderer's own again; the ids its output
   // names are the host's.
   const answer = (input: EventInput): Promise<Timed<RendererOutput>> =>
-    sent(async (link) => {
+    sent(async ({ link, readable }) => {
       const { event: e } = input;
-      let toSend = link.readable(input);
+      let toSend = readable(input);
       if (e.kind === "effect-done") {
         const effect = link.receipts.get(e.of);
         // [LAW:no-silent-failure] The renderer that owed this one is gone, so
@@ -949,7 +960,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       }
       phase = { kind: "idle" };
       failed = 0;
-      windows = NO_WINDOWS;
+      windows = noWindows(name, log);
     },
     beginClose: () => beginClose().kind,
     close: async () => {

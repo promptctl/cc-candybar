@@ -374,8 +374,7 @@ export class DeclaredSurfaces {
           pointer: { gestures: deliveredWithMouse(p.mouse), hover: null },
         },
         drawing: current,
-        presenting: shownNow,
-        shown: shownNow,
+        display: { kind: "placed", shown: shownNow },
         frame: (json, done) => {
           if (!current()) {
             done(false);

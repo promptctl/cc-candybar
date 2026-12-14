@@ -13,12 +13,15 @@ import os from "node:os";
 import path from "node:path";
 import { diffChanges, type Change } from "../../src/config/config-changes.js";
 import {
-  NO_ANSWERS,
   performChanges,
   type ApproveRepo,
+  type TrustBook,
   type ConfigWriteFiles,
 } from "../../src/daemon/effect-interpreter.js";
 import type { RenderOrigin } from "../../src/config-hint.js";
+
+// A turn that answered nothing: its book takes no write.
+const NO_ANSWERS: TrustBook = { stateDir: "", answers: [], said() {} };
 import type { LayerRole } from "../../src/config/layer-role.js";
 import {
   repoConfigs,

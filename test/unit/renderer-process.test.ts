@@ -127,7 +127,6 @@ function rig(start: () => Promise<void> = async () => {}) {
     },
   };
   const link = processRenderer({
-    panel: { reset: () => {}, geometry: () => {}, input: () => {} },
     log: (level, msg) => {
       logs.push(msg);
       levels.push(level);

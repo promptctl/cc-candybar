@@ -291,7 +291,6 @@ test("the supervisor names the unanswered input when its built worker is killed"
   const session = sessionIdOf("interrupted-session");
   const readings = { at: 0 as Instant, tick: 0 as Tick };
   const link: RendererLink = processRenderer({
-    panel: { reset: () => {}, geometry: () => {}, input: () => {} },
     launcher: {
       launchChannel: (options) => {
         const channel = launcher.launchChannel(options);

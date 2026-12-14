@@ -58,10 +58,7 @@ export interface TrustBook {
   readonly said: (line: string) => void;
 }
 
-// A turn that answered nothing: its book takes no write, so names no folder.
-export const NO_ANSWERS: TrustBook = { stateDir: "", answers: [], said() {} };
-
-// [LAW:one-type-per-behavior] A file no change named yet: a rewrite as read.
+// [LAW:dataflow-not-control-flow] A file no change named yet: a rewrite as read.
 const unchanged = (file: string, read: (file: string) => string | null) => {
   const text = read(file);
   return { file, was: text, will: text };
