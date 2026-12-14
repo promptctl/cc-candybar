@@ -69330,7 +69330,12 @@ var RESET_ALL = confirmStep(
     when: availableWhen(c)
   }))
 );
-var SAVE_COUNTS = ["unsaved", "history.undo", "history.redo"];
+var SAVE_COUNTS = [
+  "unsaved",
+  "picked",
+  "history.undo",
+  "history.redo"
+];
 var saveCountVar = (count) => `${SETTINGS_NS}${count}`;
 var UNSAVED_VAR = saveCountVar("unsaved");
 var counted = (count, body) => ({
@@ -69360,7 +69365,7 @@ var SAVE_PARTS = [
     shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`
   },
   // Revert writes no layer, so it is offered whatever the chain can write.
-  counted("unsaved", `{{ action "${REVERT_ACTION}" "\u21A9 revert" }}`),
+  counted("picked", `{{ action "${REVERT_ACTION}" "\u21A9 revert" }}`),
   ...HISTORY_PARTS,
   {
     body: RESET_ALL.template,
@@ -100003,6 +100008,7 @@ var DAEMON_KEYS = /* @__PURE__ */ new Set([
     history: true,
     navigation: true,
     unsaved: true,
+    picked: true,
     resettable: true,
     themeDefault: true,
     configPath: true,
@@ -102927,14 +102933,12 @@ function recordingView(store, records, onChange) {
     picked: (sessionId2) => store.picked(sessionId2)
   };
 }
-function pickedOver(under2, writes2) {
-  const picked = new Set(under2);
-  for (const [key, value] of writes2) {
-    if (!isSettingKey(key)) continue;
-    if (value === null) picked.delete(key);
-    else picked.add(key);
-  }
-  return picked;
+function pickedThrough(under2, written2, read3) {
+  return new Set(
+    [...under2, ...written2].filter(
+      (key) => isSettingKey(key) && read3(key) !== null
+    )
+  );
 }
 var LEGACY_CONFLICT = SETTINGS_NS + "legacyPick.";
 var pickOf2 = (session, key) => (isSettingKey(key) ? picksOf(session?.config ?? NO_SESSION_CONFIG).get(key) : session?.values.get(key)) ?? null;
@@ -103729,33 +103733,39 @@ function forgotten({ past, future }, gone) {
 function heldWrites(store) {
   const held = /* @__PURE__ */ new Map();
   const put = (sessionId2, key, value) => {
-    const writes2 = held.get(sessionId2) ?? /* @__PURE__ */ new Map();
-    writes2.set(key, value);
-    held.set(sessionId2, writes2);
+    const writes3 = held.get(sessionId2) ?? /* @__PURE__ */ new Map();
+    writes3.set(key, value);
+    held.set(sessionId2, writes3);
+  };
+  const writes2 = (sessionId2) => held.get(sessionId2) ?? /* @__PURE__ */ new Map();
+  const get3 = (sessionId2, key) => {
+    const own2 = writes2(sessionId2);
+    return own2.has(key) ? own2.get(key) : store.get(sessionId2, key);
   };
   return {
-    get: (sessionId2, key) => {
-      const writes2 = held.get(sessionId2);
-      return writes2?.has(key) ? writes2.get(key) : store.get(sessionId2, key);
-    },
+    get: get3,
     revision: (sessionId2) => store.revision(sessionId2),
-    writes: (sessionId2) => held.get(sessionId2) ?? /* @__PURE__ */ new Map(),
+    writes: writes2,
     set: (sessionId2, key, value) => put(sessionId2, key, value),
     setBatch: (sessionId2, pairs3) => {
       for (const { key, value } of pairs3) put(sessionId2, key, value);
     },
     clear: (sessionId2, key) => put(sessionId2, key, null),
-    picked: (sessionId2) => pickedOver(store.picked(sessionId2), held.get(sessionId2) ?? []),
+    picked: (sessionId2) => pickedThrough(
+      store.picked(sessionId2),
+      writes2(sessionId2).keys(),
+      (key) => get3(sessionId2, key)
+    ),
     // One transaction, so no observer sees half a click.
     flush: () => {
       const landed = new Map(held);
       runInAction(() => {
-        for (const [sessionId2, writes2] of held) {
-          const sets = [...writes2].flatMap(
+        for (const [sessionId2, writes3] of held) {
+          const sets = [...writes3].flatMap(
             ([key, value]) => value === null ? [] : [{ key, value }]
           );
           if (sets.length > 0) store.setBatch(sessionId2, sets);
-          for (const [key, value] of writes2)
+          for (const [key, value] of writes3)
             if (value === null) store.clear(sessionId2, key);
         }
         held.clear();
@@ -103784,19 +103794,22 @@ function routedWrites(store, draftOf, unheld) {
       flush();
     });
   };
+  const get3 = (sid, key) => {
+    const draft = draftOf(sid);
+    return draft !== null && isHeldByEdit(key) ? draft.read(key) : isEditModeKey(key) ? unheld.get(sid, key) : store.get(sid, key);
+  };
   return {
-    get: (sid, key) => {
-      const draft = draftOf(sid);
-      return draft !== null && isHeldByEdit(key) ? draft.read(key) : isEditModeKey(key) ? unheld.get(sid, key) : store.get(sid, key);
-    },
+    get: get3,
     revision: (sid) => store.revision(sid),
     set: (sid, key, value) => write(sid, [{ key, value }]),
     setBatch: write,
     clear: (sid, key) => write(sid, [{ key, value: null }]),
-    picked: (sid) => {
-      const draft = draftOf(sid);
-      return draft === null ? store.picked(sid) : pickedOver(store.picked(sid), draft.written());
-    },
+    // With no edit open there is nothing written over the store.
+    picked: (sid) => pickedThrough(
+      store.picked(sid),
+      draftOf(sid)?.written() ?? [],
+      (key) => get3(sid, key)
+    ),
     write
   };
 }
@@ -103905,13 +103918,14 @@ var EditDraft = class {
       sinceEdit: this.files.size
     };
   }
+  // A copy, so no holder sees the draft move under it.
+  written() {
+    return [...this.writes.keys()];
+  }
   // [LAW:one-source-of-truth] Whether edit mode is open is the draft's
   // existence, so an edit with no write of its mode reads `arrange`; a write
   // of it (the click that leaves) is the request the click's consequence
   // consumes, and reads as written until then.
-  written() {
-    return this.writes;
-  }
   read(key) {
     if (this.writes.has(key)) return this.writes.get(key);
     if (key === EDIT_MODE_KEY) return EDIT_MODE_ARRANGE;
@@ -106719,6 +106733,7 @@ function sessionSource(deps) {
         effective: effective.read(),
         configFacts: {
           ...settingCounts(state.config, state.fileHeldSettings, pick2),
+          picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess()))
         },

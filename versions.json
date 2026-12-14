@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1100",
+      "ref": "refs/pull/1100/merge",
+      "sha": "4a0c8e8f23595ff8335113ff9330825e1717d2fd",
+      "timestamp": "2026-12-14T15:42:57.312Z",
+      "commits": [
+        {
+          "sha": "4a0c8e8f23595ff8335113ff9330825e1717d2fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T15:41:34Z",
+          "message": "Merge f1931eb2682e28fd5996f9f3ec2eefb471cf2d12 into 4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392\n"
+        },
+        {
+          "sha": "f1931eb2682e28fd5996f9f3ec2eefb471cf2d12",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:41:17-07:00",
+          "message": "fix(settings): revert is offered on exactly the picks it drops\n\nThe `↩ revert` link read the drafts count, which leaves out a pick equal to\nwhat the files give, while revert drops every pick the session level holds.\nSo a setting toggled away and back stayed pinned in the session with no\ncontrol to drop it. The session level's `picked` now sits on the reader\nport and is published as the payload input `picked`, which the offer reads.\n\nEach view's `picked` is its own `get` over the keys it is laid on or has\nwritten, so what a click or an edit reads and what it reports picked share\none overlay rule. The edit draft hands out a copy of its written keys. The\nregistry of `state` variables takes only keyed reads. Comments and the\nauthoring doc now say \"every pick\": a field the session file holds that is\nno pick stays a problem the bar shows.\n"
+        },
+        {
+          "sha": "e7f752459f1dc4464bc4e44ae8cde65e0350f85f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:23:56-07:00",
+          "message": "feat(settings): revert drops every unsaved setting in one undoable click\n\n`↩ revert` sits in the settings menu's save cell beside `💾 save N` while\nanything is unsaved. It empties the session level: every setting the\nsession's own config layer holds is dropped, a value another program wrote\nthere included, so the bar draws what the saved levels give. It writes no\nsaved level's file, moves no other session, and is one step of the settings\nhistory, so one undo brings every dropped setting back.\n\nWhich settings it drops is read from the session level itself through a new\n`picked` read on the session store's port, never from a list of kinds of\nsetting. Each view that holds writes of its own (a click's journal, an open\nedit) lays them over what it is laid on, so a later effect of the same click\nreads what the earlier ones did.\n\n`{ revert: true }` is an ordinary action a user config can declare.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1096",
       "ref": "refs/pull/1096/merge",
       "sha": "51cf1a235813166effe3d8a40160d53315623ca9",
@@ -132,28 +161,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T04:54:25-07:00",
           "message": "feat(agents): draw the bar in Antigravity CLI through one agent definition per coding agent\n\nClaude Code, Antigravity CLI and muse are each an AgentDefinition chosen from the hook payload: hook parsing, the facts the agent can supply, pane actions, resume, and settings location. Install writes Antigravity CLI's statusline alongside Claude Code's. Refs brandon-agent-launcher-sr1q.d3i.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1100",
-      "ref": "refs/pull/1100/merge",
-      "sha": "3a90c143ed4ce40ba1acac9584689addad362111",
-      "timestamp": "2026-12-14T15:26:57.963Z",
-      "commits": [
-        {
-          "sha": "3a90c143ed4ce40ba1acac9584689addad362111",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T08:25:23-07:00",
-          "message": "Merge e7f752459f1dc4464bc4e44ae8cde65e0350f85f into 4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392\n"
-        },
-        {
-          "sha": "e7f752459f1dc4464bc4e44ae8cde65e0350f85f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T08:23:56-07:00",
-          "message": "feat(settings): revert drops every unsaved setting in one undoable click\n\n`↩ revert` sits in the settings menu's save cell beside `💾 save N` while\nanything is unsaved. It empties the session level: every setting the\nsession's own config layer holds is dropped, a value another program wrote\nthere included, so the bar draws what the saved levels give. It writes no\nsaved level's file, moves no other session, and is one step of the settings\nhistory, so one undo brings every dropped setting back.\n\nWhich settings it drops is read from the session level itself through a new\n`picked` read on the session store's port, never from a list of kinds of\nsetting. Each view that holds writes of its own (a click's journal, an open\nedit) lays them over what it is laid on, so a later effect of the same click\nreads what the earlier ones did.\n\n`{ revert: true }` is an ordinary action a user config can declare.\n"
         }
       ]
     },
