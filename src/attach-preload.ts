@@ -55,24 +55,13 @@ export interface BunWord {
   readonly raw: string;
 }
 
-export function bunWords(options: string): BunWord[] {
-  const words: BunWord[] = [];
-  let text: string | null = null;
-  let from = 0;
-  for (let i = 0; i < options.length; i++) {
-    const c = options[i]!;
-    if (/\s/.test(c)) {
-      if (text !== null) words.push({ text, raw: options.slice(from, i) });
-      text = null;
-      continue;
-    }
-    if (text === null) from = i;
-    text =
-      (text ?? "") + (c === "\\" && i + 1 < options.length ? options[++i] : c);
-  }
-  if (text !== null) words.push({ text, raw: options.slice(from) });
-  return words;
-}
+// A word is a run of anything but whitespace, where a backslash takes the
+// character after it, whitespace included, as itself.
+export const bunWords = (options: string): BunWord[] =>
+  Array.from(options.matchAll(/(?:\\[\s\S]|\S)+/g), ([raw]) => ({
+    text: raw.replace(/\\([\s\S])/g, "$1"),
+    raw,
+  }));
 
 // BUN_OPTIONS with this preload taken out, or null when nothing else is
 // left. Taken out before anything starts: every Bun process the session
