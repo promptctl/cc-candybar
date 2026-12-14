@@ -7,7 +7,7 @@ import {
   readPaneLayout,
   type PaneLayout,
 } from "../tmux-layout.js";
-import { PANE_ID } from "../daemon/pane-subscription.js";
+import { PANE_ID } from "../tmux-hint.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { PanelLayout } from "./panel-protocol.js";

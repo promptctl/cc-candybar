@@ -101,8 +101,9 @@ export interface DisplayFacts {
   readonly windowIssue: string;
   // Older recordings omit this physical display observation.
   readonly windowShown?: boolean;
-  // The rows Claude's pane divides with a strip a surface stands in right
-  // below it, which bound every surface's bar; absent while none stands.
+  // The rows Claude's pane and the strip a surface stands in hold together,
+  // the least over the session's strips, which bound every surface's bar;
+  // absent while none stands.
   readonly split?: PaneSplit;
 }
 

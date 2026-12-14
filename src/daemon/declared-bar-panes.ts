@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createAtom } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -17,7 +18,7 @@ import {
 } from "./window-followers.js";
 import type { Subscriber } from "./frame-feed.js";
 import type { BarPaneHost, BarPaneEdge, ManagedPane } from "./lane-setup.js";
-import type { Strip, Strips } from "./strips.js";
+import type { Strip } from "./strips.js";
 import type {
   PaneHello,
   PanePlacement,
@@ -50,8 +51,6 @@ interface Dependencies {
   announce(): void;
   interest(source: TmuxHint): () => void;
   inPane<T>(source: TmuxHint, action: () => Promise<T>): Promise<T>;
-  // Each session's record of the strips its surfaces stand in.
-  strips: Pick<Strips, "stand" | "fall">;
 }
 
 interface Client {
@@ -92,7 +91,22 @@ export class DeclaredSurfaces {
   private readonly views = new Map<string, TmuxServerView>();
   private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
   private closed = false;
+  // [LAW:one-source-of-truth] Says when a client's assignment moves to
+  // another session, so what is read off the assignments follows them.
+  private readonly assignments = createAtom("bar pane assignments");
   constructor(private readonly deps: Dependencies) {}
+
+  // The strips a session stands in: the drawing panes assigned the session.
+  strips(session: SessionId): Strip[] {
+    this.assignments.reportObserved();
+    return [...this.sources.values()].flatMap((s) =>
+      [...s.clients].flatMap((c) =>
+        c.assignment?.session === session
+          ? [{ source: s.source, pane: c.hello.drawing }]
+          : [],
+      ),
+    );
+  }
 
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
@@ -303,20 +317,16 @@ export class DeclaredSurfaces {
     };
   }
 
-  // [LAW:single-enforcer] The one writer of a client's assignment, and with
-  // it of the strip its drawing pane stands in for the session it shows.
-  private assign(s: Physical, c: Client, p: PanePlacement | null): void {
-    const previous = c.assignment?.session;
+  // [LAW:single-enforcer] The one writer of a client's assignment.
+  private assign(c: Client, p: PanePlacement | null): void {
+    const moved = c.assignment?.session !== p?.session;
     c.assignment = p;
-    if (previous === p?.session) return;
-    const strip: Strip = { source: s.source, pane: c.hello.drawing };
-    if (previous) this.deps.strips.fall(previous, strip);
-    if (p) this.deps.strips.stand(p.session, strip);
+    if (moved) this.assignments.reportChanged();
   }
 
   private remove(s: Physical, c: Client): void {
     s.clients.delete(c);
-    this.assign(s, c, null);
+    this.assign(c, null);
     c.leave?.();
     c.leave = null;
     c.release();
@@ -366,7 +376,7 @@ export class DeclaredSurfaces {
       owner: samePointer ? previous.owner : randomUUID(),
     };
     s.failure = null;
-    this.assign(s, c, p);
+    this.assign(c, p);
     if (previous?.session !== sid) c.frame = null;
     c.stream.update(p, c.frame);
     if (samePointer) {

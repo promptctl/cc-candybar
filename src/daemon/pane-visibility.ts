@@ -152,15 +152,11 @@ interface Observation {
   retry: { readonly due: number; readonly cancel: () => void } | null;
 }
 
-// [LAW:one-source-of-truth] Two reads of a server agree when each pane is
+// [LAW:one-source-of-truth] Two views of a server agree when each pane is
 // the same, whole, matched by id: tmux lists panes in index order, which a
-// swap reorders without moving anything either read publishes. No earlier
-// read agrees with none.
-interface PanesRead<P> {
-  readonly serverPid: number;
-  readonly panes: ReadonlyMap<string, P>;
-}
-function samePanes<P>(a: PanesRead<P> | null | undefined, b: PanesRead<P>) {
+// swap reorders without moving anything a view publishes. No earlier view
+// agrees with none.
+function sameView(a: TmuxServerView | null, b: TmuxServerView): boolean {
   return (
     !!a &&
     a.serverPid === b.serverPid &&
@@ -329,13 +325,11 @@ export class PaneVisibility {
           }
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
-          const { view, geometry } = read;
-          // [LAW:one-source-of-truth] The view and the geometry are each
-          // published when anything in them moved, each pane compared whole,
-          // so no field either gains can move unpublished.
-          if (!samePanes(this.geometries.get(socket), geometry))
-            runInAction(() => this.geometries.set(socket, geometry));
-          if (!samePanes(held.view, view)) {
+          const { view } = read;
+          // [LAW:one-source-of-truth] The view is published when any pane in
+          // it moved, each compared whole, so no field it gains can move
+          // unpublished.
+          if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",
@@ -348,8 +342,11 @@ export class PaneVisibility {
             );
             this.heard.changed(socket, view);
           }
+          // The rows the geometry is read from: one change of them wakes the
+          // followers and publishes the geometry.
           if (held.layout !== read.layout) {
             held.layout = read.layout;
+            runInAction(() => this.geometries.set(socket, read.geometry));
             this.heard.moved(socket);
           }
         },

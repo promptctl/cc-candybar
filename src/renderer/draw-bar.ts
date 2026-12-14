@@ -624,9 +624,14 @@ export function drawRender(
       document.displays.split,
     ),
   );
-  // [LAW:nothing-unseen] The rows the viewer may draw beside its width, so a
-  // viewer cut short reads off its draw.
-  noteFacts(facts, { width: String(width), rows: String(rows) });
+  // [LAW:nothing-unseen] The rows the viewer may draw beside its width, and
+  // the split that set them while a strip stands, so a viewer cut short reads
+  // off its draw.
+  noteFacts(facts, {
+    width: String(width),
+    rows: String(rows),
+    split: String(document.displays.split ?? "-"),
+  });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every
   // render inside its hold, and past it by a request until an answer has

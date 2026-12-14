@@ -2,11 +2,10 @@ import type { SessionId } from "./foundations/session-id.js";
 import { parseSessionId } from "./foundations/session-id.js";
 import type { PaneHello, Response } from "./foundations/protocol.js";
 import { parseResponse } from "./foundations/protocol.js";
-import { isServerPid } from "../tmux-hint.js";
+import { isServerPid, PANE_ID } from "../tmux-hint.js";
 
 export const INSTANCE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-export const PANE_ID = /^%[0-9]+$/;
 
 export type { PaneHello } from "./foundations/protocol.js";
 export function parsePaneHello(raw: Partial<PaneHello>): PaneHello | null {

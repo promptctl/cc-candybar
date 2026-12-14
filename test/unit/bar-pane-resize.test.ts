@@ -68,7 +68,7 @@ test.each([
   }
 });
 
-test("a bar pane that is not right below Claude's pane holds no strip and resizes itself", async () => {
+test("a bar pane that is not right below Claude's pane resizes itself", async () => {
   const column = new TmuxColumn([
     [claude, 20],
     ["%7", 10],

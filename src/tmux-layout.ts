@@ -1,4 +1,4 @@
-import { PANE_ID } from "./daemon/pane-subscription.js";
+import { PANE_ID } from "./tmux-hint.js";
 import { paneSplitOf, type PaneSplit } from "./render/statusline-geometry.js";
 
 // [LAW:one-source-of-truth] The tmux facts a pane's place is read from. A
@@ -6,10 +6,26 @@ import { paneSplitOf, type PaneSplit } from "./render/statusline-geometry.js";
 // server reads the same formats on each event, waking followers only when
 // what they show differs. A field a follower lays out from that is missing
 // here would move without waking it.
-// A pane runs a process as the host's observer reads it: one kept after its
-// process exited has no pid.
-export const PANE_LAYOUT =
-  "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
+// Each field of a pane's row, in the order tmux prints it: the format and its
+// reader both follow this map, so a field is read where it is printed.
+const PANE_FIELDS = {
+  pane: "#{pane_id}",
+  session: "#{session_id}",
+  window: "#{window_id}",
+  left: "#{pane_left}",
+  top: "#{pane_top}",
+  width: "#{pane_width}",
+  height: "#{pane_height}",
+  zoomed: "#{window_zoomed_flag}",
+  active: "#{pane_active}",
+  // A pane runs a process as the host's observer reads it: one kept after
+  // its process exited has no pid.
+  running: "#{?pane_pid,1,0}",
+  floating: "#{?pane_floating_flag,#{pane-border-lines},}",
+} as const;
+type PaneField = keyof typeof PANE_FIELDS;
+const PANE_KEYS = Object.keys(PANE_FIELDS) as PaneField[];
+export const PANE_LAYOUT = PANE_KEYS.map((key) => PANE_FIELDS[key]).join("|");
 export const CLIENT_LAYOUT =
   "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
 
@@ -39,10 +55,9 @@ export type PaneGeometry = Omit<PaneLayout, "session">;
 
 // How many `|`-separated fields a `PANE_LAYOUT` row holds; a read that asks
 // for more holds them after these.
-export const PANE_LAYOUT_FIELDS = PANE_LAYOUT.split("|").length;
+export const PANE_LAYOUT_FIELDS = PANE_KEYS.length;
 
-const ID = { pane: PANE_ID, session: /^\$\d+$/, window: /^@\d+$/ };
-// [LAW:parse-dont-validate] The one reader of a count tmux prints.
+// [LAW:parse-dont-validate] The one reader of a count a tmux row prints.
 export const count = (word: string | undefined): number => {
   if (word === undefined || !/^\d+$/.test(word))
     throw new Error("tmux returned an invalid count");
@@ -53,53 +68,58 @@ const flag = (word: string): boolean => {
     throw new Error("tmux returned an invalid pane flag");
   return word === "1";
 };
+const id = (pattern: RegExp, word: string): string => {
+  if (!pattern.test(word))
+    throw new Error("tmux returned an invalid pane layout identity");
+  return word;
+};
 
 // [LAW:parse-dont-validate] The one reader of a `PANE_LAYOUT` row's fields,
 // for the host's observer and a window follower alike.
 export function readPaneLayout(fields: readonly string[]): PaneLayout {
   if (fields.length !== PANE_LAYOUT_FIELDS)
     throw new Error("tmux returned an incomplete pane layout row");
-  const [pane, session, window, left, top, width, height] = fields as string[];
-  const [zoomed, active, running, floating] = fields.slice(7) as string[];
-  if (
-    !ID.pane.test(pane!) ||
-    !ID.session.test(session!) ||
-    !ID.window.test(window!)
-  )
-    throw new Error("tmux returned an invalid pane layout identity");
+  const row = Object.fromEntries(
+    PANE_KEYS.map((key, at) => [key, fields[at]!]),
+  ) as Record<PaneField, string>;
   return {
-    pane: pane!,
-    session: session!,
-    window: window!,
-    left: count(left!),
-    top: count(top!),
-    width: count(width!),
-    height: count(height!),
-    zoomed: flag(zoomed!),
-    active: flag(active!),
-    running: flag(running!),
-    floating: floating === "" ? null : floating === "none" ? 0 : 1,
+    pane: id(PANE_ID, row.pane),
+    session: id(/^\$\d+$/, row.session),
+    window: id(/^@\d+$/, row.window),
+    left: count(row.left),
+    top: count(row.top),
+    width: count(row.width),
+    height: count(row.height),
+    zoomed: flag(row.zoomed),
+    active: flag(row.active),
+    running: flag(row.running),
+    floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1,
   };
 }
 
-// The rows a pane and a strip split off it divide, the border between them
-// aside: a resize of the pane moves rows across that border alone, so the
-// strip's height is the split less the pane's.
+// The rows a pane and a strip split off it hold together, the border between
+// them aside, while the strip stands tiled in the pane's window. A strip that
+// changes height by moving rows to or from the pane, wherever the two meet,
+// leaves the split where it was; one that takes rows from a third pane moves
+// it with its own height, and the bound read off it settles in a few resizes.
 export const splitBetween = (
-  pane: Pick<PaneGeometry, "height">,
-  strip: Pick<PaneGeometry, "height">,
-): PaneSplit => paneSplitOf(pane.height + strip.height);
-
-// [LAW:single-enforcer] Whether a strip stands right below a pane in its
-// column: tiled in the same window, its top edge on the pane's bottom border,
-// and starting at the pane's column. tmux gives a resized pane's rows to or
-// from the next pane in its column, so only such a strip shares the border a
-// resize of the pane moves. A zoomed window hides the tiled geometry, and a
-// floating pane sits over the tiles.
-export const tiledBelow = (pane: PaneGeometry, strip: PaneGeometry): boolean =>
+  pane: PaneGeometry,
+  strip: PaneGeometry,
+): PaneSplit | undefined =>
   pane.window === strip.window &&
   !pane.zoomed &&
   pane.floating === null &&
-  strip.floating === null &&
+  strip.floating === null
+    ? paneSplitOf(pane.height + strip.height)
+    : undefined;
+
+// [LAW:single-enforcer] Whether a strip stands right below a pane in its
+// column, its top edge the pane's whole bottom border: tiled in the same
+// window, at the pane's column and as wide. tmux gives a resized pane's rows
+// to or from the next cell in its column, so only such a strip takes the rows
+// a resize of the pane moves.
+export const tiledBelow = (pane: PaneGeometry, strip: PaneGeometry): boolean =>
+  splitBetween(pane, strip) !== undefined &&
   strip.left === pane.left &&
+  strip.width === pane.width &&
   strip.top === pane.top + pane.height + 1;

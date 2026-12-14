@@ -11,15 +11,16 @@
 
 // Claude Code's footer is `floor(rows / 2) − 1` rows of its terminal, and it
 // clips the footer's bottom past that. The prompt box and the hint line share
-// the footer with the statusline.
+// the footer with the statusline, so of half the terminal the statusline goes
+// without the footer's one row and theirs.
 const PROMPT_BOX_ROWS = 3;
 const HINT_ROWS = 1;
-const footerRows = (termRows: number): number => Math.floor(termRows / 2) - 1;
+const UNSHOWN_ROWS = 1 + PROMPT_BOX_ROWS + HINT_ROWS;
 
 // The rows Claude Code shows of a statusline in a terminal `termRows` tall,
 // none in a terminal too short to hold it beside the prompt box.
 export function statuslineRows(termRows: number): number {
-  return Math.max(0, footerRows(termRows) - PROMPT_BOX_ROWS - HINT_ROWS);
+  return Math.max(0, Math.floor(termRows / 2) - UNSHOWN_ROWS);
 }
 
 // Where Claude Code draws a statusline `rows` tall in a terminal `termRows`
@@ -35,10 +36,10 @@ export function statuslinePlace(
   return { top: termRows - HINT_ROWS - shown, rows: shown };
 }
 
-// [LAW:types-are-the-program] The rows Claude's pane and a strip tiled right
-// after it divide, the border between them aside. A strip only ever changes
-// height across that border, so the split holds still while the strip grows
-// and shrinks. Each holds a row at least, so a split is two rows at least.
+// [LAW:types-are-the-program] The rows Claude's pane and its strip hold
+// together, the border between them aside. While the strip moves rows to and
+// from Claude's pane, the split holds still as the strip grows and shrinks.
+// Each holds a row at least, so a split is two rows at least.
 declare const PANE_SPLIT: unique symbol;
 export type PaneSplit = number & { readonly [PANE_SPLIT]: true };
 
@@ -52,18 +53,17 @@ export function paneSplitOf(rows: number): PaneSplit {
 
 // The tallest strip a split leaves room for: one no taller than the
 // statusline Claude Code would show in the rows the strip leaves Claude's
-// pane. So the bar stands at one height on every surface, and the strip
-// leaves Claude's pane its prompt box and hint line beside a footer of its
-// own height. A strip is a pane, so it stands a row at least.
+// pane, so the tallest `s` with `s ≤ floor((split − s) / 2) − UNSHOWN_ROWS`,
+// which is `3s ≤ split − 2 · UNSHOWN_ROWS`. So the bar stands at one height on
+// every surface, and the strip leaves Claude's pane its prompt box and hint
+// line beside a footer of its own height. A strip is a pane, so it stands a
+// row at least.
 export function splitStatuslineRows(split: PaneSplit): number {
-  let strip = 1;
-  while (strip + 1 < split && strip + 1 <= statuslineRows(split - strip - 1))
-    strip += 1;
-  return strip;
+  return Math.max(1, Math.floor((split - 2 * UNSHOWN_ROWS) / 3));
 }
 
-// The rows every surface showing the bar may fill. While a strip stands right
-// below Claude's pane, the client's terminal is Claude's pane, whose rows move
+// The rows every surface showing the bar may fill. While a strip stands in
+// Claude's window, the client's terminal is Claude's pane, whose rows move
 // with the strip's, so the bound is read off the split alone: the tallest
 // strip it leaves room for. Otherwise it is what Claude Code shows of a
 // statusline in the client's terminal. Neither known bounds nothing.

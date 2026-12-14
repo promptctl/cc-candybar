@@ -3,7 +3,7 @@ import type {
   ServerGeometry,
 } from "../../src/daemon/pane-visibility";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
-import { Strips } from "../../src/daemon/strips";
+import { splitOf } from "../../src/daemon/strips";
 import { TmuxColumn } from "../helpers/tmux-column";
 import type { BarPaneEdge, ManagedPane } from "../../src/daemon/lane-setup";
 import type { PaneHello, PaneStream } from "../../src/daemon/pane-subscription";
@@ -71,7 +71,6 @@ function rig(
     },
   });
   let placed: ServerGeometry | null = null;
-  const strips = new Strips(() => placed);
   const surfaces = new DeclaredSurfaces({
     clock,
     host,
@@ -83,7 +82,6 @@ function rig(
     inPane: (_src, act) => act(),
     subscribe: (sid, sub, replaces) => feeds.subscribe(sid, sub, replaces),
     announce: () => feeds.announce(),
-    strips,
   });
   const observe = (
     withDrawing = true,
@@ -132,7 +130,7 @@ function rig(
     edge,
     feeds,
     surfaces,
-    strips,
+    split: (sid: SessionId) => splitOf(surfaces.strips(sid), () => placed),
     observe,
     hello,
     stream,
@@ -205,13 +203,13 @@ test("the drawing pane is its session's strip while assigned the session, and bo
   r.demand();
   await turn();
   r.observe();
-  expect(r.strips.split(a)).toBeUndefined();
+  expect(r.split(a)).toBeUndefined();
   r.surfaces.enroll(r.hello(), r.stream);
-  expect([r.strips.split(a), r.strips.split(b)]).toEqual([23, undefined]);
+  expect([r.split(a), r.split(b)]).toEqual([23, undefined]);
   r.surfaces.confirmed(source, b);
-  expect([r.strips.split(a), r.strips.split(b)]).toEqual([undefined, 23]);
+  expect([r.split(a), r.split(b)]).toEqual([undefined, 23]);
   r.surfaces.declare({ [a]: enabled, [b]: off });
-  expect(r.strips.split(b)).toBeUndefined();
+  expect(r.split(b)).toBeUndefined();
 });
 
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {
