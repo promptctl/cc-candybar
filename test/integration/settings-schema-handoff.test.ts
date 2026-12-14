@@ -49,10 +49,9 @@ const source = JSON.stringify({
 
 // [LAW:behavior-not-structure] Drive signed clicks, the debug reply and the
 // host's durable commit over the same explicit fixture instant at every turn.
-test.each([undefined, 2, 3])(
-  "settings transactions and debug match the advertised schema (%s)",
-  async (schema) => {
-    const harmony = schema !== undefined;
+test.each([false, true])(
+  "settings transactions and debug match the advertised schema (current %s)",
+  async (current) => {
     const boot = hostLineOf(
       JSON.stringify({
         kind: "boot",
@@ -60,7 +59,7 @@ test.each([undefined, 2, 3])(
           ...bootOf(),
           settingsReels: true,
           settingsTransactions: true,
-          ...(harmony && { settingsSchema: schema }),
+          ...(current && { settingsSchema: 2 }),
         },
       }),
     );
@@ -105,27 +104,22 @@ test.each([undefined, 2, 3])(
     )
       throw Error("missing debug config");
     const config = reply.snapshot.config;
-    expect(config.globals.harmonyCount).toBe(harmony ? 3 : undefined);
-    expect(config.globals.variation).toBe(harmony ? "fan" : undefined);
-    // A host before schema 3 decodes a config whose edit-mode fragment is
-    // required; from 3 the config carries none.
-    expect(Object.hasOwn(config, "editGlobals")).toBe((schema ?? 1) < 3);
-    if (Object.hasOwn(config, "editGlobals"))
-      expect((config as { editGlobals?: unknown }).editGlobals).toEqual({});
+    expect(config.globals.harmonyCount).toBe(current ? 3 : undefined);
+    expect(config.globals.variation).toBe(current ? "fan" : undefined);
     expect(config.presets.concert?.fixedPlacements).toEqual(
-      harmony ? { "candybar.menu": { shade: "muted" } } : undefined,
+      current ? { "candybar.menu": { shade: "muted" } } : undefined,
     );
     expect(config.presets.concert?.globals).toEqual(
-      harmony
+      current
         ? { padding: 2, harmonyRun: 5, variation: "fan" }
         : { padding: 2 },
     );
     expect(config.themeDefaults.nord?.shade).toBe("muted");
     expect(config.themeDefaults.nord?.variation).toBe(
-      harmony ? "harmony-split" : undefined,
+      current ? "harmony-split" : undefined,
     );
     const mixed = await click("MIX");
-    if (!harmony) {
+    if (!current) {
       expect(mixed).toMatchObject({
         kind: "threw",
         failure: {
@@ -136,7 +130,7 @@ test.each([undefined, 2, 3])(
         false,
       );
     }
-    const turn = answered(harmony ? mixed : await click("PAD"));
+    const turn = answered(current ? mixed : await click("PAD"));
     const commit = turn.effects.find((e) => e.kind === "settings-commit");
     if (!commit) throw Error("missing settings commit");
     const storage = ephemeralSessionConfigs();
@@ -149,8 +143,8 @@ test.each([undefined, 2, 3])(
     );
     host.prepare(session, commit.picks)();
     expect(storage.read(session)).toContain(
-      harmony ? "padding: 4" : "padding: 3",
+      current ? "padding: 4" : "padding: 3",
     );
-    if (harmony) expect(storage.read(session)).toContain("harmonyCount: 6");
+    if (current) expect(storage.read(session)).toContain("harmonyCount: 6");
   },
 );

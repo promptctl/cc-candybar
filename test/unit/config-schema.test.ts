@@ -51,6 +51,12 @@ beforeAll(() => {
 // Structurally valid AND semantically valid — schema accepts, loader accepts.
 const GOOD: ReadonlyArray<readonly [string, string]> = [
   ["empty config", `{}`],
+  // A key the language once read is taken whatever it holds, and read by
+  // nothing.
+  [
+    "a retired key, whatever it holds",
+    `{ editGlobals: { endcaps: 'plain', anything: [1] } }`,
+  ],
   [
     "fixed look",
     `{presets:{default:{fixedPlacements:{"candybar.menu":{shade:"muted",paletteStyle:"bar"}}}}}`,
@@ -238,9 +244,6 @@ const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
       presets: { old: { globals: { updateNotice: false, renderer: "claude", experimentalTmuxStatus: true } } },
     }`,
   ],
-  // No mode ranks a layer above the session's pick, so edit mode's fragment
-  // is no key of the config.
-  ["edit mode's globals fragment", `{ editGlobals: {} }`],
   // brandon-config-349: removed globals keys — closed out by the schema's
   // `additionalProperties: false` (never listed, so never completed), refused by
   // the loader with its pointer, wherever globals are authored.

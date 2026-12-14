@@ -15,6 +15,7 @@
 
 import type { VarType, VarValue } from "../../var-system/types";
 import type { DslConfig, VariableDecl } from "../../config/dsl-types";
+import type { Retires } from "../../renderer-interface/unknown";
 
 // [LAW:one-source-of-truth] DEBUG_WHATS is the canonical list; DebugWhat is
 // *derived* from it via indexed access on the `as const` tuple type. Adding
@@ -109,4 +110,8 @@ export type DebugSnapshot =
       readonly what: "segments";
       readonly segments: readonly SegmentSnapshot[];
     }
-  | { readonly what: "config"; readonly config: DslConfig | null };
+  | { readonly what: "config"; readonly config: DebugConfig | null };
+
+// The resolved config as a debug reply carries it. A renderer of a build
+// whose edit mode staged settings of its own still sends that fragment.
+export type DebugConfig = DslConfig & Retires<"editGlobals">;

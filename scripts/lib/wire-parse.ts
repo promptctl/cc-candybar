@@ -20,8 +20,8 @@ import ts from "typescript";
 // The parse, from the repository's root.
 export const WIRE_PARSE_FILE = "src/renderer-interface/wire-parse.generated.ts";
 
-// The module that marks where the wire grows, and says what an unknown form
-// carries.
+// The module that marks where the wire grows and which fields a record has
+// retired, and says what an unknown form carries.
 const UNKNOWN_FILE = "src/renderer-interface/unknown.ts";
 
 // A type a reader is exported for, by the module that exports it.
@@ -89,11 +89,13 @@ type Literal = string | number | boolean;
 
 // unknown.ts's marks and the unknown form's own fields, as the checker reads
 // their declarations.
-interface Growth {
+interface Marks {
   // The key of the property that marks an item of a form this build lacks.
   readonly form: ts.__String;
   // The key of the property that names a record's fields this build lacks.
   readonly fields: ts.__String;
+  // The key of the property that names the fields a record has retired.
+  readonly retired: ts.__String;
   // The fields an unknown form has besides those its union's forms share.
   readonly own: ReadonlySet<string>;
   // The value an unknown form's tag holds.
@@ -104,7 +106,7 @@ class Unrepresentable extends Error {}
 
 class Emitter {
   private readonly checker: ts.TypeChecker;
-  private readonly growthMarks: Growth;
+  private readonly marks: Marks;
   private readonly readers = new Map<ts.Type, string>();
   private readonly emitting = new Set<ts.Type>();
   private readonly inferred = new Set<ts.Type>();
@@ -126,7 +128,7 @@ class Emitter {
     private readonly repo: string,
   ) {
     this.checker = program.getTypeChecker();
-    this.growthMarks = this.growthOf();
+    this.marks = this.marksOf();
   }
 
   root(file: string, type: string): void {
@@ -188,7 +190,7 @@ class Emitter {
   // [LAW:one-source-of-truth] The marks are told apart by the symbols
   // unknown.ts exports, so a mark renamed or moved there is still the one
   // read here.
-  private growthOf(): Growth {
+  private marksOf(): Marks {
     const file = resolve(this.repo, UNKNOWN_FILE);
     const symbol = (name: string): ts.Symbol => {
       const found = this.exported(file, name);
@@ -196,7 +198,7 @@ class Emitter {
         throw new Unrepresentable(`${UNKNOWN_FILE} exports no ${name}`);
       return found;
     };
-    const mark = (name: string): ts.__String => {
+    const key = (name: string): ts.__String => {
       const t = this.checker.getTypeOfSymbol(symbol(name));
       if (!(t.flags & ts.TypeFlags.UniqueESSymbol))
         throw new Unrepresentable(`${UNKNOWN_FILE}'s ${name} is no symbol`);
@@ -207,8 +209,9 @@ class Emitter {
       throw new Unrepresentable(`${UNKNOWN_FILE}'s UNKNOWN_TAG is no string`);
     const own = this.checker.getDeclaredTypeOfSymbol(symbol("UnknownOwn"));
     return {
-      form: mark("UNKNOWN"),
-      fields: mark("UNKNOWN_FIELDS"),
+      form: key("UNKNOWN"),
+      fields: key("UNKNOWN_FIELDS"),
+      retired: key("RETIRED_FIELDS"),
       own: new Set(this.checker.getPropertiesOfType(own).map((p) => p.name)),
       tag: tag.value,
     };
@@ -415,7 +418,7 @@ class Emitter {
   private brandKeyed(p: ts.Symbol): boolean {
     return (
       this.symbolKeyed(p) &&
-      this.growth(p) === null &&
+      this.mark(p) === null &&
       !(p.declarations ?? []).some((d) =>
         this.program.isSourceFileDefaultLibrary(d.getSourceFile()),
       )
@@ -429,21 +432,25 @@ class Emitter {
       .filter((p) => this.brandKeyed(p));
   }
 
-  // The marks unknown.ts puts where the wire grows: an item's form for a tag
-  // this build lacks, or a record's fields it lacks. Only the parse fills
-  // them.
-  private growth(p: ts.Symbol): "form" | "fields" | null {
-    return p.escapedName === this.growthMarks.form
+  // [LAW:single-enforcer] Which of unknown.ts's marks a property is: an
+  // item's form for a tag this build lacks, a record's fields it lacks, or
+  // the fields a record has retired. Only the parse fills the first two, and
+  // nothing fills the third.
+  private mark(p: ts.Symbol): "form" | "fields" | "retired" | null {
+    const { form, fields, retired } = this.marks;
+    return p.escapedName === form
       ? "form"
-      : p.escapedName === this.growthMarks.fields
+      : p.escapedName === fields
         ? "fields"
-        : null;
+        : p.escapedName === retired
+          ? "retired"
+          : null;
   }
 
   private isUnknownForm(t: ts.Type): boolean {
     return this.checker
       .getPropertiesOfType(t)
-      .some((p) => this.growth(p) === "form");
+      .some((p) => this.mark(p) === "form");
   }
 
   // A type that may be `undefined`, read as the rest of it: JSON leaves the
@@ -467,12 +474,18 @@ class Emitter {
   private object(t: ts.Type): string {
     const all = this.checker.getPropertiesOfType(t);
     const props = all.filter(
-      (p) => !this.brandKeyed(p) && this.growth(p) === null,
+      (p) => !this.brandKeyed(p) && this.mark(p) === null,
     );
-    const declared = this.keys(props.map((p) => p.name));
-    const others = this.others(t, all, declared);
+    // [LAW:dataflow-not-control-flow] A retired field is a name the read
+    // takes and no field it reads, so a line that carries one is read as one
+    // that does not: only `fieldLines` puts a value in the record.
+    const named = this.keys([
+      ...props.map((p) => p.name),
+      ...this.retired(t, all, props),
+    ]);
+    const others = this.others(t, all, named);
     return [
-      `  const o = ${others === null ? `w.closedFields(v, ${declared})` : "w.openFields(v)"};`,
+      `  const o = ${others === null ? `w.closedFields(v, ${named})` : "w.openFields(v)"};`,
       `  return {`,
       ...(others === null ? [] : [`    ${others},`]),
       ...this.fieldLines(props),
@@ -480,15 +493,35 @@ class Emitter {
     ].join("\n");
   }
 
-  // What a record holds besides the fields it declares: the names of fields
-  // it grows by, or any other key as data. Null for a record that holds
-  // nothing else, whose read refuses a field it does not declare.
+  // The fields a record has retired, by name.
+  private retired(
+    t: ts.Type,
+    all: readonly ts.Symbol[],
+    props: readonly ts.Symbol[],
+  ): readonly string[] {
+    const mark = all.find((p) => this.mark(p) === "retired");
+    if (mark === undefined) return [];
+    const names = this.checker.getTypeOfSymbol(mark);
+    const retired = this.literalsOf(names.isUnion() ? names.types : [names]);
+    if (retired === null)
+      return this.fail(`${this.text(t)} names no field it has retired`);
+    const kept = props.find((p) => retired.includes(p.name));
+    if (kept !== undefined)
+      return this.fail(
+        `${this.text(t)} has retired ${kept.name}, a field it declares`,
+      );
+    return retired.map(String);
+  }
+
+  // What a record holds besides the fields its type names: the names of
+  // fields it grows by, or any other key as data. Null for a record that
+  // holds nothing else, whose read refuses a field its type does not name.
   private others(
     t: ts.Type,
     all: readonly ts.Symbol[],
-    declared: string,
+    named: string,
   ): string | null {
-    const grows = all.some((p) => this.growth(p) === "fields");
+    const grows = all.some((p) => this.mark(p) === "fields");
     const [index, ...more] = this.checker.getIndexInfosOfType(t);
     if (more.length > 0)
       return this.fail(`${this.text(t)} has two index signatures`);
@@ -496,7 +529,7 @@ class Emitter {
       return this.fail(
         `${this.text(t)} grows by fields and also takes any key`,
       );
-    if (grows) return `...w.unknownFields(o, ${declared})`;
+    if (grows) return `...w.unknownFields(o, ${named})`;
     if (index === undefined) return null;
     // A record's key held at `undefined` says something its absence does
     // not, and JSON drops the key.
@@ -506,7 +539,7 @@ class Emitter {
       );
     const key = this.keyReader(index.keyType);
     const value = this.step("[key]", this.withoutUndefined(index.type));
-    return `...w.rest(o, ${declared}, ${key}, ${value})`;
+    return `...w.rest(o, ${named}, ${key}, ${value})`;
   }
 
   // Each field of `o` a record declares, read by its own reader.
@@ -555,11 +588,11 @@ class Emitter {
       return this.fail(
         `${this.text(t)} is an unknown form with no exported name`,
       );
-    const { own } = this.growthMarks;
+    const { own } = this.marks;
     const shared = this.checker
       .getPropertiesOfType(t)
       .filter(
-        (p) => this.growth(p) === null && p.name !== tag && !own.has(p.name),
+        (p) => this.mark(p) === null && p.name !== tag && !own.has(p.name),
       );
     for (const name of [tag, ...own]) this.fields.add(name);
     return [
@@ -804,7 +837,7 @@ class Emitter {
       );
     // [LAW:one-source-of-truth] The unknown tag names only the unknown form,
     // so no known form reads as one this build lacks.
-    const { tag } = this.growthMarks;
+    const { tag } = this.marks;
     const claimed = groups.get(JSON.stringify(tag));
     if (grows !== undefined && claimed !== undefined)
       return this.fail(
@@ -823,7 +856,7 @@ class Emitter {
   private unknownTag(form: ts.Type): string {
     const mark = this.checker
       .getPropertiesOfType(form)
-      .find((p) => this.growth(p) === "form");
+      .find((p) => this.mark(p) === "form");
     const tag = mark && this.checker.getTypeOfSymbol(mark);
     return tag?.isStringLiteral()
       ? tag.value

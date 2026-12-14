@@ -29,6 +29,8 @@ Records are strict, because a field the reader has no place for is a request it 
 
 A recording refuses an entry holding such an item, because the item keeps only its name and a replay would compare against what the renderer never sent. A replay names where a read failed without the data: a recording is shared and its keys can be private, so it spells declared fields and list positions, and a data key only by its position.
 
+A field leaves a record by being retired: the record's type keeps the name, and a line that still carries it is read as one that does not. A retired field asks for something no reader does any more, so dropping it loses nothing, while deleting the name makes every line from a build that still sends it unreadable. A reader of a build that required the field refuses a line without it, and only that build's own upgrade ends that.
+
 ## The wire is spelled in every runtime
 
 The protocol lives in TypeScript and is copied into the Rust client as literal constants: version, frame cap and header, timeouts, error codes, diagnostic styling, and the code points the sanitizer neutralizes. The protocol check compares every copied constant across the runtimes, and a missing anchor counts as drift. Change a mirrored constant in both runtimes in one commit. When you add a mirrored constant, add a row to the check. The same check also covers the hint code both runtimes share, the vendored launcher's statusline push, which subcommands only the native client knows, and the one frame the Swift URL handler spells.

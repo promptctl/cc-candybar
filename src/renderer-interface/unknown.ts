@@ -39,6 +39,17 @@ export interface Grows {
   readonly [UNKNOWN_FIELDS]?: readonly [string, ...string[]];
 }
 
+// A record that once carried the fields `K` names. A peer of a build that
+// still has one sends it, and the read drops it: nothing in this build does
+// what the field asked, so refusing the line would break every pairing with
+// that build over a field that asks for nothing.
+// [LAW:types-are-the-program] The mark is a type alone and the record
+// declares no such field, so no code of this build sends one or reads one.
+export declare const RETIRED_FIELDS: unique symbol;
+export interface Retires<K extends string> {
+  readonly [RETIRED_FIELDS]?: K;
+}
+
 // [LAW:single-enforcer] The one sentence an item this build has no form for
 // is said in, whichever side met it and whatever it is.
 export const noFormFor = (

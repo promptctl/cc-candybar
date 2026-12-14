@@ -1,4 +1,5 @@
 import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.js";
+import { EMPTY_DEFAULT } from "../../../scripts/lib/draw-fixtures/parse-and-validate";
 // [LAW:one-type-per-behavior] The lines are a transport, not a second
 // renderer: it answers the same inputs in process and over lines.
 
@@ -593,7 +594,7 @@ test("parsed hook sections cross on sighting.facts with no wire `sections` field
   expect(takenRequestOf(context).sections.contextWindow).toEqual(ok(window));
 });
 
-describe("a renderer's answer from a later build", () => {
+describe("a renderer's answer from another build", () => {
   const session = sessionIdOf("wire-growth");
   const answer = (over: object) => ({
     kind: "output",
@@ -672,6 +673,26 @@ describe("a renderer's answer from a later build", () => {
         { level: "info", line: "as ever" },
       ],
     });
+  });
+
+  // [LAW:behavior-not-structure] A field the wire has retired asks nothing
+  // of this build, so a line from a build that still sends one is read as
+  // one that carries none. A name no build has had is still another build's
+  // request, and is refused.
+  test("reads a debug config that still carries edit mode's own settings as one that carries none", () => {
+    const config = (over: object) =>
+      read({
+        reply: {
+          kind: "debug",
+          snapshot: { what: "config", config: { ...EMPTY_DEFAULT, ...over } },
+        },
+      });
+    expect(
+      config({ editGlobals: { endcaps: "plain", retiredSince: true } }),
+    ).toEqual(config({}));
+    expect(() => config({ editSettings: {} })).toThrow(
+      "output.reply.snapshot.config.editSettings: no such field",
+    );
   });
 
   test.each([

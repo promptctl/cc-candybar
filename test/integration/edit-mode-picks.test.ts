@@ -4,7 +4,8 @@
 //   1. A click inside edit mode decides its setting in the next draw.
 //   2. Cancelling the edit drops every pick made inside it.
 //   3. A pick made before edit mode still decides inside it.
-//   4. `editGlobals` is no key of the config: a config naming it is refused.
+//   4. A config that still sets `editGlobals` loads, and the fragment decides
+//      nothing.
 //
 // [LAW:single-enforcer] Drives the real seams: resolveEffectiveGlobals (the one
 // resolution the daemon uses), the real click wire for the session writes and
@@ -15,8 +16,6 @@ import { buildRig, type Rig } from "../helpers/rig";
 import type { SessionState } from "../../src/renderer/session-state";
 import { effectsUrl, VERB_REWIND, VERB_SET_STATE } from "../../src/click/wire";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
-import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
-import { ConfigError } from "../../src/config/dsl-loader";
 import { EDIT_MODE_KEY, EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
@@ -119,15 +118,14 @@ describe("a setting clicked in edit mode", () => {
   });
 });
 
-describe("editGlobals", () => {
-  test("is refused at load as an unknown top-level key", () => {
-    let error: unknown;
-    try {
-      parseAndValidate("<edit-globals>", src("editGlobals: { endcaps: 'plain' },"), ALLOWED);
-    } catch (thrown) {
-      error = thrown;
-    }
-    expect(error).toBeInstanceOf(ConfigError);
-    expect((error as ConfigError).message).toContain('Unknown top-level key "editGlobals"');
+describe("a config that still sets editGlobals", () => {
+  test("loads, and the fragment decides nothing in edit mode", async () => {
+    const { sessionState, effectiveNow } = editBar(
+      src("editGlobals: { endcaps: 'plain' },"),
+    );
+    await enterEditMode(sessionState);
+    expect(effectiveNow().endcaps).toBe("powerline");
+    await setState(sessionState, "endcaps", "capsule");
+    expect(effectiveNow().endcaps).toBe("capsule");
   });
 });
