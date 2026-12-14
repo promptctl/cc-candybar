@@ -754,7 +754,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     expect(revertUrl()).toBeUndefined();
   });
 
-  test("revert drops every unsaved setting, a value another program wrote included, and writes no config file", async () => {
+  test("revert drops every pick the session holds, a value another program wrote included, and writes no config file", async () => {
     const before = durable.text();
     const other = sessionIdOf("settings-levels-other");
     r.sessionState.take(other, null, null);

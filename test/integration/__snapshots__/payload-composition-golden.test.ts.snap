@@ -142,6 +142,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "padding": {
       "effective": 0,
     },
+    "picked": 1,
     "plugins": {},
     "preset": {
       "bundled": true,
@@ -381,6 +382,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "padding": {
       "effective": 1,
     },
+    "picked": 1,
     "plugins": {},
     "preset": {
       "bundled": true,
@@ -620,6 +622,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "padding": {
       "effective": 0,
     },
+    "picked": 1,
     "plugins": {},
     "preset": {
       "bundled": true,
@@ -859,6 +862,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "padding": {
       "effective": 1,
     },
+    "picked": 1,
     "plugins": {},
     "preset": {
       "bundled": true,
@@ -1098,6 +1102,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "padding": {
       "effective": 1,
     },
+    "picked": 1,
     "plugins": {},
     "preset": {
       "bundled": true,
@@ -1337,6 +1342,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "padding": {
       "effective": 1,
     },
+    "picked": 1,
     "plugins": {},
     "preset": {
       "bundled": true,
@@ -1576,6 +1582,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "padding": {
       "effective": 1,
     },
+    "picked": 1,
     "plugins": {},
     "preset": {
       "bundled": true,
@@ -1809,6 +1816,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "padding": {
     "effective": 0,
   },
+  "picked": 1,
   "plugins": {},
   "preset": {
     "bundled": true,
@@ -2041,6 +2049,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "padding": {
     "effective": 1,
   },
+  "picked": 1,
   "plugins": {},
   "preset": {
     "bundled": true,
@@ -2273,6 +2282,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "padding": {
     "effective": 0,
   },
+  "picked": 1,
   "plugins": {},
   "preset": {
     "bundled": true,
@@ -2505,6 +2515,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "padding": {
     "effective": 1,
   },
+  "picked": 1,
   "plugins": {},
   "preset": {
     "bundled": true,
@@ -2737,6 +2748,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "padding": {
     "effective": 1,
   },
+  "picked": 0,
   "plugins": {},
   "preset": {
     "bundled": true,
@@ -2970,6 +2982,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "padding": {
     "effective": 1,
   },
+  "picked": 1,
   "plugins": {},
   "preset": {
     "bundled": true,
@@ -3204,6 +3217,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "padding": {
     "effective": 1,
   },
+  "picked": 1,
   "plugins": {},
   "preset": {
     "bundled": true,
@@ -3433,6 +3447,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "padding": {
     "effective": 1,
   },
+  "picked": 1,
   "plugins": {},
   "preset": {
     "bundled": true,

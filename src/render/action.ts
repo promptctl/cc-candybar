@@ -303,7 +303,8 @@ type CompiledActionShape =
   // A step of the session's navigation history — the same keyless shape.
   | { readonly kind: "back" }
   | { readonly kind: "rewind" }
-  // Drop every unsaved setting — the daemon reads which at click time.
+  // Drop every pick the session level holds — the daemon reads which at
+  // click time.
   | { readonly kind: "revert" }
   // Write every unsaved setting — the daemon derives which at click time — to
   // a layer, or to the one the click binds (`ask`).

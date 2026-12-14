@@ -1677,7 +1677,7 @@ theme and style are picked in this session and not yet saved, and the
 theme's `⚙` is open:
 
 ```
-✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↶ ⟲
+✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect   ☐ fade in/out
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
   ◀ 📺 renderer ▶ (?)
@@ -1706,7 +1706,9 @@ there is nothing to go back to), and the bar's row closes up where the door was.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and
-  the part disappears (see "Drafts and `save`" above). Beside it, `↶` and `↷`
+  the part disappears (see "Drafts and `save`" above). `↩ revert`, shown
+  while this session holds any pick at all, drops every one of them, so the
+  bar draws what your files give. Beside them, `↶` and `↷`
   undo and redo every one of those changes, saves included, and `⟲` resets
   every setting to the bundled default — a second click, `⟲ reset all?`,
   confirms. Each part shows only while it has something to do: `⟲` whenever a
