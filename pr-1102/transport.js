@@ -2356,8 +2356,8 @@ var init_timers = __esm({
       clearInterval: page.clearInterval.bind(globalThis)
     };
     Timeout = class {
-      constructor(id2, restart) {
-        this.id = id2;
+      constructor(id3, restart) {
+        this.id = id3;
         this.restart = restart;
       }
       id;
@@ -2521,10 +2521,10 @@ var require_dist = __commonJS({
       var _has = function(it, key2) {
         return hasOwnProperty2.call(it, key2);
       };
-      var id2 = 0;
+      var id3 = 0;
       var px = Math.random();
       var _uid = function(key2) {
-        return "Symbol(".concat(key2 === void 0 ? "" : key2, ")_", (++id2 + px).toString(36));
+        return "Symbol(".concat(key2 === void 0 ? "" : key2, ")_", (++id3 + px).toString(36));
       };
       var _library = false;
       var _shared = createCommonjsModule(function(module2) {
@@ -14574,13 +14574,13 @@ var require_Superblock = __commonJS({
             throw (0, errors_1.createError)("ENOENT", "open", filename);
           return file.fd;
         };
-        this.writeFile = (id2, buf, flagsNum, modeNum) => {
-          const isUserFd = typeof id2 === "number";
+        this.writeFile = (id3, buf, flagsNum, modeNum) => {
+          const isUserFd = typeof id3 === "number";
           let fd;
           if (isUserFd)
-            fd = id2;
+            fd = id3;
           else
-            fd = this.open((0, util_1.pathToFilename)(id2), flagsNum, modeNum);
+            fd = this.open((0, util_1.pathToFilename)(id3), flagsNum, modeNum);
           let offset = 0;
           let length = buf.length;
           try {
@@ -23350,8 +23350,8 @@ var require_FsPromises = __commonJS({
         this.truncate = (0, util_1.promisify)(this.fs, "truncate");
         this.unlink = (0, util_1.promisify)(this.fs, "unlink");
         this.utimes = (0, util_1.promisify)(this.fs, "utimes");
-        this.readFile = (id2, options) => {
-          return (0, util_1.promisify)(this.fs, "readFile")(id2 instanceof this.FileHandle ? id2.fd : id2, options);
+        this.readFile = (id3, options) => {
+          return (0, util_1.promisify)(this.fs, "readFile")(id3 instanceof this.FileHandle ? id3.fd : id3, options);
         };
         this.appendFile = (path42, data, options) => {
           return (0, util_1.promisify)(this.fs, "appendFile")(path42 instanceof this.FileHandle ? path42.fd : path42, data, options);
@@ -23359,9 +23359,9 @@ var require_FsPromises = __commonJS({
         this.open = (path42, flags = "r", mode) => {
           return (0, util_1.promisify)(this.fs, "open", (fd) => new this.FileHandle(this.fs, fd))(path42, flags, mode);
         };
-        this.writeFile = (id2, data, options) => {
+        this.writeFile = (id3, data, options) => {
           const dataPromise = (0, util_1.isReadableStream)(data) ? (0, util_1.streamToBuffer)(data) : Promise.resolve(data);
-          return dataPromise.then((data2) => (0, util_1.promisify)(this.fs, "writeFile")(id2 instanceof this.FileHandle ? id2.fd : id2, data2, options));
+          return dataPromise.then((data2) => (0, util_1.promisify)(this.fs, "writeFile")(id3 instanceof this.FileHandle ? id3.fd : id3, data2, options));
         };
         this.watch = (filename, options) => {
           const watchOptions = typeof options === "string" ? { encoding: options } : options || {};
@@ -27292,15 +27292,15 @@ var require_volume = __commonJS({
             throw (0, util_2.createError)("EINVAL", "read");
           return this._core.readv(fd, buffers, seek);
         };
-        this._readfile = (id2, flagsNum, encoding) => {
+        this._readfile = (id3, flagsNum, encoding) => {
           let result;
-          const isUserFd = typeof id2 === "number";
-          const userOwnsFd = isUserFd && (0, fs_core_1.isFd)(id2);
+          const isUserFd = typeof id3 === "number";
+          const userOwnsFd = isUserFd && (0, fs_core_1.isFd)(id3);
           let fd;
           if (userOwnsFd)
-            fd = id2;
+            fd = id3;
           else
-            fd = this.openSync(id2, flagsNum);
+            fd = this.openSync(id3, flagsNum);
           try {
             const file = this._core.getFileByFdOrThrow(fd, "fstat");
             if (file.node.isDirectory())
@@ -27321,10 +27321,10 @@ var require_volume = __commonJS({
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           return this._readfile(file, flagsNum, opts.encoding);
         };
-        this.readFile = (id2, a, b) => {
+        this.readFile = (id3, a, b) => {
           const [opts, callback] = (0, options_1.optsAndCbGenerator)(options_1.getReadFileOptions)(a, b);
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
-          this.wrapAsync(this._readfile, [id2, flagsNum, opts.encoding], callback);
+          this.wrapAsync(this._readfile, [id3, flagsNum, opts.encoding], callback);
         };
         this.writeSync = (fd, a, b, c, d) => {
           const [, buf, offset, length, position] = (0, util_2.getWriteSyncArgs)(fd, a, b, c, d);
@@ -27362,14 +27362,14 @@ var require_volume = __commonJS({
           (0, fs_core_1.validateFd)(fd);
           return this.writevBase(fd, buffers, seek);
         };
-        this.writeFileSync = (id2, data, options) => {
+        this.writeFileSync = (id3, data, options) => {
           const opts = (0, options_1.getWriteFileOptions)(options);
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           const modeNum = (0, util_2.modeToNumber)(opts.mode);
           const buf = (0, fs_core_1.dataToBuffer)(data, opts.encoding);
-          this._core.writeFile(id2, buf, flagsNum, modeNum);
+          this._core.writeFile(id3, buf, flagsNum, modeNum);
         };
-        this.writeFile = (id2, data, a, b) => {
+        this.writeFile = (id3, data, a, b) => {
           let options = a;
           let callback = b;
           if (typeof a === "function")
@@ -27379,7 +27379,7 @@ var require_volume = __commonJS({
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           const modeNum = (0, util_2.modeToNumber)(opts.mode);
           const buf = (0, fs_core_1.dataToBuffer)(data, opts.encoding);
-          this.wrapAsync(this._core.writeFile, [id2, buf, flagsNum, modeNum], cb);
+          this.wrapAsync(this._core.writeFile, [id3, buf, flagsNum, modeNum], cb);
         };
         this.copyFileSync = (src, dest, flags) => {
           const srcFilename = (0, util_2.pathToFilename)(src);
@@ -27496,17 +27496,17 @@ var require_volume = __commonJS({
           const filename = (0, util_2.pathToFilename)(path42);
           this.wrapAsync(this._access, [filename, mode], callback);
         };
-        this.appendFileSync = (id2, data, options) => {
+        this.appendFileSync = (id3, data, options) => {
           const opts = (0, options_1.getAppendFileOpts)(options);
-          if (!opts.flag || (0, fs_core_1.isFd)(id2))
+          if (!opts.flag || (0, fs_core_1.isFd)(id3))
             opts.flag = "a";
-          this.writeFileSync(id2, data, opts);
+          this.writeFileSync(id3, data, opts);
         };
-        this.appendFile = (id2, data, a, b) => {
+        this.appendFile = (id3, data, a, b) => {
           const [opts, callback] = (0, options_1.getAppendFileOptsAndCb)(a, b);
-          if (!opts.flag || (0, fs_core_1.isFd)(id2))
+          if (!opts.flag || (0, fs_core_1.isFd)(id3))
             opts.flag = "a";
-          this.writeFile(id2, data, opts, callback);
+          this.writeFile(id3, data, opts, callback);
         };
         this._readdir = (filename, options) => {
           const steps2 = (0, fs_core_1.filenameToSteps)(filename);
@@ -27616,17 +27616,17 @@ var require_volume = __commonJS({
             this.closeSync(fd);
           }
         };
-        this.truncateSync = (id2, len2) => {
-          if ((0, fs_core_1.isFd)(id2))
-            return this.ftruncateSync(id2, len2);
-          this._truncate(id2, len2);
+        this.truncateSync = (id3, len2) => {
+          if ((0, fs_core_1.isFd)(id3))
+            return this.ftruncateSync(id3, len2);
+          this._truncate(id3, len2);
         };
-        this.truncate = (id2, a, b) => {
+        this.truncate = (id3, a, b) => {
           const len2 = typeof a === "number" ? a : 0;
           const callback = (0, util_2.validateCallback)(typeof a === "number" ? b : a);
-          if ((0, fs_core_1.isFd)(id2))
-            return this.ftruncate(id2, len2, callback);
-          this.wrapAsync(this._truncate, [id2, len2], callback);
+          if ((0, fs_core_1.isFd)(id3))
+            return this.ftruncate(id3, len2, callback);
+          this.wrapAsync(this._truncate, [id3, len2], callback);
         };
         this._futimes = (fd, atime, mtime) => {
           this._core.futimes(fd, atime, mtime);
@@ -35605,9 +35605,9 @@ DateTimeFormat.__addCalendarLocaleData = function(...data) {
 function addFixedTimeZones(zones) {
   for (let hour = -12; hour <= 14; hour++) {
     if (hour === 0) continue;
-    const id2 = hour < 0 ? `Etc/GMT+${-hour}` : `Etc/GMT-${hour}`;
+    const id3 = hour < 0 ? `Etc/GMT+${-hour}` : `Etc/GMT-${hour}`;
     const abbreviation = hour < 0 ? `GMT${hour}` : `GMT+${hour}`;
-    if (!HasOwnProperty(zones, id2)) setDataProperty2(zones, id2, [[
+    if (!HasOwnProperty(zones, id3)) setDataProperty2(zones, id3, [[
       -Infinity,
       abbreviation,
       hour * 3600,
@@ -39809,15 +39809,15 @@ function entryActivity(msg, kind) {
       const b = block;
       switch (b.type) {
         case "tool_use": {
-          const { id: id2, name } = b;
-          if (typeof id2 !== "string" || typeof name !== "string") break;
-          started2.push({ id: id2, name });
+          const { id: id3, name } = b;
+          if (typeof id3 !== "string" || typeof name !== "string") break;
+          started2.push({ id: id3, name });
           if (name === "TodoWrite") todos2 = todoItems(b.input) ?? todos2;
           break;
         }
         case "tool_result": {
-          const id2 = b.tool_use_id;
-          if (typeof id2 === "string") finished.push(id2);
+          const id3 = b.tool_use_id;
+          if (typeof id3 === "string") finished.push(id3);
           break;
         }
         default:
@@ -39919,7 +39919,7 @@ function parseClaudeTranscriptRecord(parsed2) {
   if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type3, parsed2, msg);
-  const id2 = typeof msg.id === "string" ? msg.id : void 0;
+  const id3 = typeof msg.id === "string" ? msg.id : void 0;
   const model = typeof msg.model === "string" ? msg.model : void 0;
   return {
     kind: "entry",
@@ -39927,7 +39927,7 @@ function parseClaudeTranscriptRecord(parsed2) {
       timestampMs,
       kind,
       message: {
-        id: id2,
+        id: id3,
         model,
         usage,
         stopReason: typeof msg.stop_reason === "string" ? msg.stop_reason : void 0
@@ -40217,10 +40217,10 @@ function placementKeyScope(identity3) {
   return `p${escapedIdent(identity3.preset)}.d${escapedIdent(identity3.id)}.s${escapedIdent(identity3.segment)}`;
 }
 function placementOfKeyScope(scope) {
-  const [preset, id2, segment, ...more] = scope.split(".");
-  if (preset === void 0 || id2 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id2.startsWith("d") || !segment.startsWith("s"))
+  const [preset, id3, segment, ...more] = scope.split(".");
+  if (preset === void 0 || id3 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id3.startsWith("d") || !segment.startsWith("s"))
     return void 0;
-  const parts = [preset, id2, segment].map(
+  const parts = [preset, id3, segment].map(
     (part) => unescapedIdent(part.slice(1))
   );
   return parts.includes(void 0) ? void 0 : {
@@ -56678,10 +56678,10 @@ function sparkle(curve, glow, z) {
     const REACH = 0.7 * PER + HOP + GLIDE + 1.5 + HALO;
     const REACH_ROWS = 0.6 + HALO / 2;
     const firefly = (i, k, t2, left, top) => {
-      const id2 = i * 4.9 + k * 31.7 + 0.3 + z;
+      const id3 = i * 4.9 + k * 31.7 + 0.3 + z;
       const u = t2 + hash(i + k * 1013, 0.7 + z) * TURN;
       const n = Math.floor(u / TURN);
-      const draw3 = draws(n, id2);
+      const draw3 = draws(n, id3);
       if (draw3(0) < 0.15)
         return void 0;
       const strength = 0.5 + 0.5 * draw3(1);
@@ -56692,8 +56692,8 @@ function sparkle(curve, glow, z) {
         return void 0;
       const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
       return {
-        x: left + home * PER + HOP * (2 * draw3(3) - 1) + GLIDE * strength * (2 * draw3(4) - 1) * glide(s / strength) + 1.5 * noise(id2, 0.1, t2 * 0.035),
-        y: top + k * ROWS2 + 0.6 * noise(id2, 2.2, t2 * 0.035),
+        x: left + home * PER + HOP * (2 * draw3(3) - 1) + GLIDE * strength * (2 * draw3(4) - 1) * glide(s / strength) + 1.5 * noise(id3, 0.1, t2 * 0.035),
+        y: top + k * ROWS2 + 0.6 * noise(id3, 2.2, t2 * 0.035),
         glow: glow2
       };
     };
@@ -59364,8 +59364,8 @@ function placementIdOf(node) {
   const name = entryOf3(node, "name")?.value;
   const segName = seg2?.kind === "string" ? seg2.value : kind?.kind === "string" && kind.value === "segment" && name?.kind === "string" ? name.value : void 0;
   if (segName === void 0) return void 0;
-  const id2 = entryOf3(node, "id")?.value;
-  return id2?.kind === "string" ? id2.value : segName;
+  const id3 = entryOf3(node, "id")?.value;
+  return id3?.kind === "string" ? id3.value : segName;
 }
 function childArraysOf(node) {
   if (node.kind !== "object") return [];
@@ -59399,25 +59399,25 @@ function placementNodes(text7) {
   const result = /* @__PURE__ */ new Map();
   for (const element of root.kind === "array" ? root.elements : [root]) {
     for (const { node } of nodesIn(element, null)) {
-      const id2 = placementIdOf(node);
-      if (id2 === void 0) continue;
-      if (result.has(id2)) return null;
-      result.set(id2, node);
+      const id3 = placementIdOf(node);
+      if (id3 === void 0) continue;
+      if (result.has(id3)) return null;
+      result.set(id3, node);
     }
   }
   return result;
 }
-function hasSegmentRef(root, id2) {
+function hasSegmentRef(root, id3) {
   for (const { node } of nodesIn(root, null)) {
-    if (placementIdOf(node) === id2) return true;
+    if (placementIdOf(node) === id3) return true;
   }
   return false;
 }
-function refAt(text7, rootPath, id2) {
+function refAt(text7, rootPath, id3) {
   const root = nodeAt(parseDocument(text7), rootPath);
   if (root === void 0) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
-    if (placementIdOf(node) !== id2) continue;
+    if (placementIdOf(node) !== id3) continue;
     if (bareAt === null) return { text: text7, ref: node };
     const wrapped2 = setValue(
       text7,
@@ -59425,7 +59425,7 @@ function refAt(text7, rootPath, id2) {
       `{ h: [${textOf(text7, node)}] }`,
       JSON5_DIALECT
     );
-    return refAt(wrapped2, rootPath, id2);
+    return refAt(wrapped2, rootPath, id3);
   }
   return null;
 }
@@ -59452,8 +59452,8 @@ function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
   const pair = relation === "before" ? `${newText}, ${refText}` : `${refText}, ${newText}`;
   return splice(src, ref2.span.start, ref2.span.end, pair);
 }
-function setPlacementSetting(text7, rootPath, id2, setting, valueText) {
-  const hit = refAt(text7, rootPath, id2);
+function setPlacementSetting(text7, rootPath, id3, setting, valueText) {
+  const hit = refAt(text7, rootPath, id3);
   if (hit === null) return null;
   const { text: src, ref: ref2 } = hit;
   const settings = `{ ${keyText(setting)}: ${valueText} }`;
@@ -60839,7 +60839,7 @@ function mergeRoot(fragment, base) {
 function insertCells2(root, cells) {
   return cells.reduce(
     (acc, cell3) => {
-      const id2 = cell3.id ?? cell3.seg;
+      const id3 = cell3.id ?? cell3.seg;
       const placed3 = [...walkNodes(rootNode(acc.root))].flatMap(
         (node2) => node2.kind === "segment" ? [node2] : []
       );
@@ -60847,7 +60847,7 @@ function insertCells2(root, cells) {
         (node2) => node2.name === cell3.seg && (cell3.id === void 0 || placementId(node2) === cell3.id)
       ))
         return acc;
-      const held = placed3.find((node2) => placementId(node2) === id2);
+      const held = placed3.find((node2) => placementId(node2) === id3);
       if (held !== void 0)
         return refuse(acc, cell3, { kind: "id-held", held: held.name });
       const node = {
@@ -61008,11 +61008,11 @@ function placeInserts(config, cells, authored) {
 }
 function insertNotice(cell3, misses) {
   const place = `${cell3.relation} "${cell3.anchor}"`;
-  const id2 = cell3.id ?? cell3.seg;
+  const id3 = cell3.id ?? cell3.seg;
   const wordsOf = (cause) => {
     switch (cause.kind) {
       case "id-held":
-        return `as "${id2}", but placement "${id2}" is already segment "${cause.held}" \u2014 give the cell its own id`;
+        return `as "${id3}", but placement "${id3}" is already segment "${cause.held}" \u2014 give the cell its own id`;
       case "no-anchor":
         return `${place}, but there is no placement "${cell3.anchor}"`;
       case "refused":
@@ -61696,7 +61696,7 @@ var FIXED_PLACEMENTS = [
   FPS_SEG,
   CLICK_MODE_KEY
 ];
-var isFixedPlacement = (id2) => FIXED_PLACEMENTS.some((name) => name === id2);
+var isFixedPlacement = (id3) => FIXED_PLACEMENTS.some((name) => name === id3);
 var SETTINGS_OPEN = DISCLOSURE_OPEN;
 var SETTINGS_REF = {
   variable: SETTINGS_ANCHOR,
@@ -64525,9 +64525,9 @@ function getField(value, name) {
 }
 function walkFieldChain(value, idents) {
   let cur = value;
-  for (const id2 of idents) {
+  for (const id3 of idents) {
     if (cur === MISSING) return MISSING;
-    cur = getField(cur, id2);
+    cur = getField(cur, id3);
   }
   return cur;
 }
@@ -69877,9 +69877,9 @@ function addableSegmentDomains(config) {
       {
         members: Object.keys(config.segments).filter((n) => !isChromeExempt(n)),
         library: {
-          groups: LIBRARY_GROUPS.map((id2) => ({
-            id: id2,
-            label: GROUP_LABELS[id2]
+          groups: LIBRARY_GROUPS.map((id3) => ({
+            id: id3,
+            label: GROUP_LABELS[id3]
           })),
           entry: (option) => {
             const decl = config.segments[option];
@@ -69899,11 +69899,11 @@ function chromeCell(name, template, artifacts) {
   artifacts.segments[name] = { template, when: EDIT_MODE_GATE, bg: NO_FILL };
   return { kind: "segment", name };
 }
-function removeTerm(ctx, id2) {
-  const actionName = `${EDIT_NS}${ctx.presetIdent}.remove.${escapedIdent(id2)}`;
+function removeTerm(ctx, id3) {
+  const actionName = `${EDIT_NS}${ctx.presetIdent}.remove.${escapedIdent(id3)}`;
   ctx.artifacts.actions[actionName] = {
     persist: ctx.rootKey,
-    removeSegment: id2
+    removeSegment: id3
   };
   const remove = `readableOn (color "error") (bgOf) ${TEXT_MIN_CONTRAST}`;
   return `{{ fg (${remove}) (action "${actionName}" "${REMOVE_GLYPH}") }}`;
@@ -69925,9 +69925,9 @@ function configureRefsIn(nodes) {
   );
 }
 function configureParts(ctx, node, decls) {
-  const id2 = placementId(node);
+  const id3 = placementId(node);
   const identity3 = placementIdentityOf(ctx.preset, node);
-  const placement = escapedIdent(id2);
+  const placement = escapedIdent(id3);
   const prefix2 = `${EDIT_NS}${ctx.presetIdent}`;
   const member = configureMember(identity3);
   ctx.configured.push(member);
@@ -69948,7 +69948,7 @@ function configureParts(ctx, node, decls) {
     const variable = key;
     const slot = {
       preset: ctx.preset,
-      id: id2,
+      id: id3,
       setting: name,
       decl,
       key,
@@ -70001,8 +70001,8 @@ function arrangedSegment(name) {
   return name.startsWith(EDIT_NS) ? void 0 : name;
 }
 function labelChrome(child, decl, ctx, configure) {
-  const id2 = placementId(child);
-  const name = labelSegment(ctx, id2, child, decl, id2);
+  const id3 = placementId(child);
+  const name = labelSegment(ctx, id3, child, decl, id3);
   const settings = Object.fromEntries(
     IMPLIED_SETTINGS.flatMap((setting) => {
       const value = child.settings?.[impliedSettingAddress(decl, setting)];
@@ -70035,7 +70035,7 @@ function labelSegment(ctx, key, child, decl, text7) {
   return name;
 }
 function editableUnit(child, spliced2, first2, ctx) {
-  const id2 = placementId(child);
+  const id3 = placementId(child);
   const decl = ctx.segments[child.name];
   const configure = configureParts(ctx, child, settingsOf(decl, ctx.styles));
   const trail = inArrangeMode(configure.term);
@@ -70046,9 +70046,9 @@ function editableUnit(child, spliced2, first2, ctx) {
       { ...spliced2, drafts: configure.drafts }
     ];
   }
-  const leading = first2 ? [insertTerm(ctx, id2, "before")] : [];
-  const trailing = insertTerm(ctx, id2, "after");
-  const lead = inArrangeMode(removeTerm(ctx, id2));
+  const leading = first2 ? [insertTerm(ctx, id3, "before")] : [];
+  const trailing = insertTerm(ctx, id3, "after");
+  const lead = inArrangeMode(removeTerm(ctx, id3));
   return [
     ...leading.map(
       (lead2) => chromeCell(lead2.host, lead2.template, ctx.artifacts)
@@ -70071,7 +70071,7 @@ function fileLabel(file) {
 }
 function insertedUnit(child, insertedBy, spliced2, ctx) {
   const decl = ctx.segments[child.name];
-  const id2 = placementId(child);
+  const id3 = placementId(child);
   const label3 = {
     kind: "segment",
     // Keyed by the preset too: another preset may hold the same id as an
@@ -70079,10 +70079,10 @@ function insertedUnit(child, insertedBy, spliced2, ctx) {
     // `/`, so the two names never meet.
     name: labelSegment(
       ctx,
-      `${id2}/${ctx.presetIdent}`,
+      `${id3}/${ctx.presetIdent}`,
       child,
       decl,
-      `${id2} \xB7 ${fileLabel(insertedBy.file)} ${insertedBy.entry}`
+      `${id3} \xB7 ${fileLabel(insertedBy.file)} ${insertedBy.entry}`
     ),
     when: `{{ ${namesView(ctx.presetIdent)} }}`
   };
@@ -70598,11 +70598,11 @@ function observeTransition(store, frames, session, origin, configFor, received, 
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
   if (!animate && raw === null && rawDeal === null) return void 0;
-  const id2 = originKey(origin);
-  const scope = dealOrigin(id2, hostClock);
+  const id3 = originKey(origin);
+  const scope = dealOrigin(id3, hostClock);
   const oldDeal = readDealTransition(rawDeal);
   const prior = readTransition(raw);
-  const previous2 = prior?.origin === id2 ? prior : null;
+  const previous2 = prior?.origin === id3 ? prior : null;
   const wall = readings.at - (readings.tick - received);
   const held = frames.effects(session, previous2?.clock);
   const clock = held.timelineAtReceipt(wall, () => {
@@ -70667,7 +70667,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     keep3(
       SETTINGS_TRANSITION_KEY,
       raw,
-      sessions.length && clock.playing ? { origin: id2, clock, tracks: sessions } : null
+      sessions.length && clock.playing ? { origin: id3, clock, tracks: sessions } : null
     );
     keep3(
       DEAL_TRANSITION_KEY,
@@ -70849,9 +70849,9 @@ function judgedBytes(charge) {
 init_globals();
 var PROMPT_BOX_ROWS = 3;
 var HINT_ROWS = 1;
-var footerRows = (termRows) => Math.floor(termRows / 2) - 1;
+var UNSHOWN_ROWS = 1 + PROMPT_BOX_ROWS + HINT_ROWS;
 function statuslineRows(termRows) {
-  return Math.max(0, footerRows(termRows) - PROMPT_BOX_ROWS - HINT_ROWS);
+  return Math.max(0, Math.floor(termRows / 2) - UNSHOWN_ROWS);
 }
 function paneSplitOf(rows) {
   if (!Number.isSafeInteger(rows) || rows < 2)
@@ -70861,10 +70861,7 @@ function paneSplitOf(rows) {
   return rows;
 }
 function splitStatuslineRows(split4) {
-  let strip2 = 1;
-  while (strip2 + 1 < split4 && strip2 + 1 <= statuslineRows(split4 - strip2 - 1))
-    strip2 += 1;
-  return strip2;
+  return Math.max(1, Math.floor((split4 - 2 * UNSHOWN_ROWS) / 3));
 }
 function statuslineBound(termRows, split4) {
   if (split4 !== void 0) return splitStatuslineRows(split4);
@@ -70908,8 +70905,8 @@ function mintPlacement(segment, anchor, trees, suffix) {
 var MINT_TRIES = 16;
 function mintPlacementId(segment, taken2, suffix) {
   for (let tries = 0; tries < MINT_TRIES; tries++) {
-    const id2 = `${segment}-${suffix()}`;
-    if (!taken2.has(id2)) return id2;
+    const id3 = `${segment}-${suffix()}`;
+    if (!taken2.has(id3)) return id3;
   }
   throw new Error(
     `no free id for a placement of "${segment}" after ${MINT_TRIES} suffixes`
@@ -73124,7 +73121,7 @@ function read_readonly_currentDir_string_readonly_proj(v) {
   return {
     currentDir: field(o, "currentDir", string),
     projectDir: field(o, "projectDir", string),
-    ...optional(o, "addedDirs", read_readonly_string)
+    addedDirs: field(o, "addedDirs", read_readonly_string)
   };
 }
 function read_readonly_id_string_readonly_displayName_(v) {
@@ -77173,6 +77170,7 @@ var paneKey = ({
   pane
 }) => JSON.stringify([socket, server, pane]);
 var isServerPid = (pid2) => Number.isSafeInteger(pid2) && pid2 > 0;
+var PANE_ID = /^%[0-9]+$/;
 var SERVER_REPLACED = "tmux server was replaced";
 var sighting = (view, { server }) => !view ? { kind: "unobserved" } : view.serverPid === server ? { kind: "current", view } : { kind: "replaced" };
 var paneIn = (view, hint) => {
@@ -78650,11 +78648,11 @@ var SessionEffects = class {
     const { last: last2 } = given;
     const inFlight = last2?.passages ?? null;
     const basis = !given.transitions ? "off" : inFlight !== null && last2 !== null ? "compared" : "fresh";
-    const before = basis === "compared" ? (id2) => {
-      const record3 = last2.placements.get(id2);
+    const before = basis === "compared" ? (id3) => {
+      const record3 = last2.placements.get(id3);
       return record3?.kind === "drew" ? {
         drawing: record3.drawing,
-        passage: inFlight.get(id2) ?? null
+        passage: inFlight.get(id3) ?? null
       } : void 0;
     } : null;
     const reachedIds = /* @__PURE__ */ new Set();
@@ -78672,9 +78670,9 @@ var SessionEffects = class {
       fades: fading,
       leaves: leaving
     };
-    const begin = (transition2, id2, { ground }) => {
+    const begin = (transition2, id3, { ground }) => {
       const begun = EFFECT_CATALOGUE.transitions[transition2]({
-        z: noiseOffset(`${this.key}@${id2}`) * NOISE_DEPTH
+        z: noiseOffset(`${this.key}@${id3}`) * NOISE_DEPTH
       });
       return {
         name: transition2,
@@ -78684,30 +78682,30 @@ var SessionEffects = class {
       };
     };
     const over2 = ({ since, done }) => done(at - since);
-    const shown = (id2, drawing2, last3) => ({
+    const shown = (id3, drawing2, last3) => ({
       drawing: drawing2,
-      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id2, drawing2) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
+      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id3, drawing2) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
     });
-    const gone = (id2, last3) => {
+    const gone = (id3, last3) => {
       if (last3 === void 0 || last3.drawing.opened || last3.drawing.own.length === 0)
         return void 0;
       if (last3.passage?.name === "dissolve")
         return over2(last3.passage) ? void 0 : last3;
       const held = { ...last3.drawing, own: last3.drawing.own.map(given.hold) };
-      return { drawing: held, passage: begin("dissolve", id2, held) };
+      return { drawing: held, passage: begin("dissolve", id3, held) };
     };
-    const reached = (id2, lines2) => {
-      if (reachedIds.has(id2))
-        throw new Error(`placement "${id2}" was reached twice in one frame`);
-      reachedIds.add(id2);
-      const last3 = before?.(id2);
-      const { drawing: drawing2, deeper } = given.returned(id2, lines2);
-      const now3 = drawing2 === null ? gone(id2, last3) : shown(id2, drawing2, last3);
+    const reached = (id3, lines2) => {
+      if (reachedIds.has(id3))
+        throw new Error(`placement "${id3}" was reached twice in one frame`);
+      reachedIds.add(id3);
+      const last3 = before?.(id3);
+      const { drawing: drawing2, deeper } = given.returned(id3, lines2);
+      const now3 = drawing2 === null ? gone(id3, last3) : shown(id3, drawing2, last3);
       if (now3 === void 0) return lines2;
       if (now3.passage !== null) {
-        passages.set(id2, now3.passage);
+        passages.set(id3, now3.passage);
         (now3.passage.name === "fade" ? fading : leaving).push({
-          placement: id2,
+          placement: id3,
           t: at - now3.passage.since
         });
       }
@@ -78786,8 +78784,8 @@ var SessionEffects = class {
         if (mine === void 0) byPlacement.set(placement.id, [owner2]);
         else mine.push(owner2);
       }
-      return [...byPlacement].flatMap(([id2, owners]) => {
-        const passage = passages.get(id2) ?? null;
+      return [...byPlacement].flatMap(([id3, owners]) => {
+        const passage = passages.get(id3) ?? null;
         return passage === null ? [] : [
           {
             timeline: onSession(at - passage.since),
@@ -83450,10 +83448,10 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   const seen = /* @__PURE__ */ new Map();
   const minted2 = list4.map(
     (message, i) => {
-      const id2 = identityOf(message);
-      const occurrence = seen.get(id2) ?? 0;
-      seen.set(id2, occurrence + 1);
-      const stop2 = id2 * OCCURRENCES + Math.min(occurrence, OCCURRENCES - 1);
+      const id3 = identityOf(message);
+      const occurrence = seen.get(id3) ?? 0;
+      seen.set(id3, occurrence + 1);
+      const stop2 = id3 * OCCURRENCES + Math.min(occurrence, OCCURRENCES - 1);
       if (!plain.has(message)) return { ...message, stop: stop2 };
       return {
         ...message,
@@ -85668,7 +85666,7 @@ var presetGlobalsSpec = {
 var fixedSchema = {
   noun: "fixed placement",
   fields: Object.fromEntries(
-    FIXED_PLACEMENTS.map((id2) => [id2, fixedPlacementSettingsSpec()])
+    FIXED_PLACEMENTS.map((id3) => [id3, fixedPlacementSettingsSpec()])
   )
 };
 var PRESET_SCHEMA = {
@@ -85758,8 +85756,8 @@ function reportable(presence2) {
 }
 function absentPlacement(config, cells, presence2) {
   const placed3 = /* @__PURE__ */ new Map();
-  const add3 = (id2, at) => {
-    placed3.set(id2, [...placed3.get(id2) ?? [], at]);
+  const add3 = (id3, at) => {
+    placed3.set(id3, [...placed3.get(id3) ?? [], at]);
   };
   const trees = (f) => isRowsFragment(f) ? Object.values(f.rows) : [f];
   const fragments = [
@@ -85777,13 +85775,13 @@ function absentPlacement(config, cells, presence2) {
   const standsOnAbsent = (at) => presence2(at.seg).kind === "absent" || at.anchor !== void 0 && absent2.has(at.anchor);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [id2, at] of placed3)
-      if (!absent2.has(id2) && at.every(standsOnAbsent)) {
-        absent2.add(id2);
+    for (const [id3, at] of placed3)
+      if (!absent2.has(id3) && at.every(standsOnAbsent)) {
+        absent2.add(id3);
         grew = true;
       }
   }
-  return (id2) => absent2.has(id2);
+  return (id3) => absent2.has(id3);
 }
 function withoutUnplaced(config) {
   let removed = 0;
@@ -87802,8 +87800,8 @@ function settingFor(label3, values2) {
     default: first2
   };
 }
-function fragmentOf(file, { dir, storage }, id2, { source: source2, json: json2 }, { home }) {
-  const ns = pluginNs(id2);
+function fragmentOf(file, { dir, storage }, id3, { source: source2, json: json2 }, { home }) {
+  const ns = pluginNs(id3);
   const issues = [];
   const fail2 = () => {
     throw new ConfigError(file, issues);
@@ -87889,7 +87887,7 @@ function fragmentOf(file, { dir, storage }, id2, { source: source2, json: json2 
       setKeysUnder(ns, validateActions(ctx, json2.actions, { dir }))
     )
   };
-  issues.push(...wrongScopeRefs(authored, id2));
+  issues.push(...wrongScopeRefs(authored, id3));
   const fragment = boundToSelf(ns, authored);
   refuseMintedKeys(ctx, fragment, checkMenuDecls(ctx, fragment));
   for (const [where, template] of fragmentTemplates(fragment)) {
@@ -87980,10 +87978,10 @@ var SEGMENT_TEMPLATE_FIELDS = [
   "fg",
   "when"
 ];
-function wrongScopeRefs(fragment, id2) {
+function wrongScopeRefs(fragment, id3) {
   const helpers = fragment.helpers ?? {};
-  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id2.scope).map(
-    (scope) => ({ scope, ns: pluginNs({ scope, name: id2.name }) })
+  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id3.scope).map(
+    (scope) => ({ scope, ns: pluginNs({ scope, name: id3.name }) })
   );
   const issues = /* @__PURE__ */ new Map();
   const check = (where, ref2, read3) => {
@@ -87992,7 +87990,7 @@ function wrongScopeRefs(fragment, id2) {
     const dot = read3 ? "." : "";
     issues.set(`${where}\0${ref2}`, {
       path: where,
-      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id2)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
+      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id3)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
     });
   };
   const templates = [
@@ -88292,14 +88290,14 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
     for (const node of walkNodes(tree)) {
       if (node.kind !== "segment" || presence2(node.name).kind !== "declared")
         continue;
-      const id2 = placementId(node);
-      byId.set(id2, [...byId.get(id2) ?? [], node]);
+      const id3 = placementId(node);
+      byId.set(id3, [...byId.get(id3) ?? [], node]);
     }
-    for (const [id2, nodes] of byId) {
+    for (const [id3, nodes] of byId) {
       if (nodes.length < 2) continue;
       ctx.issues.push({
         path: layoutKey,
-        message: `${layoutKey} has ${nodes.length} placements with the id "${id2}" \u2014 an id names one placement (its settings, its menus' open state, and edit mode all address it), so give each placement a distinct id. A placement without an "id" takes its segment's name.`,
+        message: `${layoutKey} has ${nodes.length} placements with the id "${id3}" \u2014 an id names one placement (its settings, its menus' open state, and edit mode all address it), so give each placement a distinct id. A placement without an "id" takes its segment's name.`,
         line: layoutLine
       });
     }
@@ -88380,12 +88378,12 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
       checkLayoutTree(preset.root, `presets.${name}.root`);
   }
   for (const [name, preset] of Object.entries(cfg.presets)) {
-    for (const [id2, settings] of Object.entries(preset.fixedPlacements ?? {})) {
-      const path42 = ["presets", name, "fixedPlacements", id2];
+    for (const [id3, settings] of Object.entries(preset.fixedPlacements ?? {})) {
+      const path42 = ["presets", name, "fixedPlacements", id3];
       checkPlacementSettings(
         ctx,
         settingsOf({}, cfg.styles),
-        { kind: "segment", name: id2, settings },
+        { kind: "segment", name: id3, settings },
         path42.join("."),
         findKeyLine(ctx.source, path42)
       );
@@ -91317,10 +91315,10 @@ function orderedGroups(config) {
   const ranges = /* @__PURE__ */ new Map();
   for (const row of settingTable(config).placements) {
     if (!rangeOf(row.decl)) continue;
-    const id2 = row.key.slice(0, row.key.lastIndexOf("."));
-    const group = ranges.get(id2) ?? [];
+    const id3 = row.key.slice(0, row.key.lastIndexOf("."));
+    const group = ranges.get(id3) ?? [];
     group.push(row);
-    ranges.set(id2, group);
+    ranges.set(id3, group);
   }
   const groups = [...ranges.values()].filter(
     (group) => group.some((r) => rangeOf(r.decl)?.atLeast)
@@ -91743,28 +91741,28 @@ var PresentedFrames = class {
     this.configs.set(config, token);
     return token;
   }
-  accept(id2, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
+  accept(id3, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
     const prior = this.sessions.get(session) ?? { surfaces: {} };
     const previous2 = prior.surfaces[by];
-    if (previous2 !== void 0 && id2 <= previous2.id) return null;
+    if (previous2 !== void 0 && id3 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion: left, menu, ...surface } = frame2;
     const handed2 = handedMotion(left);
     const held = prior.motion;
     let motion = held;
-    if (handed2 && (held === void 0 || id2 > held.id)) {
+    if (handed2 && (held === void 0 || id3 > held.id)) {
       let anchor = handed2.anchor;
       if (checkpoint && transition2 && anchor.playing && (!sameClock(transition2.clock, anchor) || !sameClock(held?.motion.anchor, anchor))) {
         anchor = checkpoint(transition2, anchor);
       }
       motion = {
-        id: id2,
+        id: id3,
         drawing: drawing2,
         motion: anchor === handed2.anchor ? handed2 : { ...handed2, anchor }
       };
     }
-    const next3 = { ...surface, id: id2, target };
-    const newer = latest === void 0 || id2 > latest.id;
+    const next3 = { ...surface, id: id3, target };
+    const newer = latest === void 0 || id3 > latest.id;
     const faults = faultsNote(
       surface.diagnostics.faults,
       previous2?.diagnostics.faults
@@ -93500,10 +93498,10 @@ function recordFrom(last2, source2) {
 function beginRecord(source2, returned2) {
   const placements = /* @__PURE__ */ new Map();
   return {
-    placed: (id2, lines2) => {
-      const { drawing: drawing2 } = returned2(id2, lines2);
+    placed: (id3, lines2) => {
+      const { drawing: drawing2 } = returned2(id3, lines2);
       placements.set(
-        id2,
+        id3,
         drawing2 === null ? HIDDEN_RECORD : { kind: "drew", drawing: drawing2 }
       );
       return lines2;
@@ -95776,9 +95774,9 @@ function splitCellsIntoLines(cells) {
 }
 
 // src/dsl/node-registry.ts
-var segmentRow = (id2, nth) => JSON.stringify(["seg", id2, nth]);
-var dropRow = (id2, key, nth) => JSON.stringify(["drop", id2, key, nth]);
-var composedRow = (id2) => JSON.stringify(["row", id2]);
+var segmentRow = (id3, nth) => JSON.stringify(["seg", id3, nth]);
+var dropRow = (id3, key, nth) => JSON.stringify(["drop", id3, key, nth]);
+var composedRow = (id3) => JSON.stringify(["row", id3]);
 function composedRowOf(container) {
   const placed3 = [...walkNodes(container)].filter(
     (node) => node.kind === "segment"
@@ -95790,13 +95788,13 @@ var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
 function within3(parent, own2) {
   return own2.kind === "shown" || own2.kind === "failed" && parent.kind === "pending" ? parent : own2;
 }
-function returnedBy(id2, lines2) {
+function returnedBy(id3, lines2) {
   const own2 = [];
   const deeper = [];
   let ground;
   for (const line of lines2) {
     (line.band === "own" ? own2 : deeper).push(line);
-    ground ??= line.cells.find((cell3) => cell3.placement.id === id2)?.placement.ground;
+    ground ??= line.cells.find((cell3) => cell3.placement.id === id3)?.placement.ground;
   }
   return {
     drawing: ground === void 0 ? null : { own: own2, opened: deeper.length > 0, ground },
@@ -96101,7 +96099,7 @@ function ownAnswer(evaluate) {
     return waitingOn(pending);
   }
 }
-function drawnRows2(segment, layoutOf, id2) {
+function drawnRows2(segment, layoutOf, id3) {
   const { styles, fragments, lead, trail, drops, open: open2 } = segment;
   const baseStyle = open2 ? styles.trigger : styles.closed;
   const layout = layoutOf(baseStyle);
@@ -96115,7 +96113,7 @@ function drawnRows2(segment, layoutOf, id2) {
     }),
     band: "own",
     place: "flow",
-    row: segmentRow(id2, i)
+    row: segmentRow(id3, i)
   }));
   return {
     styles,
@@ -96128,7 +96126,7 @@ function drawnRows2(segment, layoutOf, id2) {
       band: "deeper",
       place: "flow",
       row: dropRow(
-        id2,
+        id3,
         drop2.key,
         drops.slice(0, i).filter((each) => each.key === drop2.key).length
       )
@@ -97634,13 +97632,13 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
         closeDisclosure: (key) => disclosureCloseFragment(registry2.session(), key),
         placed: (node2, lines3) => {
           if (lines3.length > 0) drawnSlots.push(...node2.slots);
-          const { id: id2 } = node2.placement;
-          return record3.placed(id2, motion.placed(id2, lines3));
+          const { id: id3 } = node2.placement;
+          return record3.placed(id3, motion.placed(id3, lines3));
         },
-        lastDrawn: (id2) => {
-          if (last2) return last2.placements.get(id2);
+        lastDrawn: (id3) => {
+          if (last2) return last2.placements.get(id3);
           if (!priorLayout) return void 0;
-          const prior = priorLayout.placements.get(id2);
+          const prior = priorLayout.placements.get(id3);
           return prior?.kind === "drew" && prior.drawing.own.some(
             (line) => line.cells.some((cell3) => priorLayout.wrapped.has(cell3))
           ) ? prior : void 0;
@@ -97804,8 +97802,8 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       memory,
       warnings,
       segments: new Map(
-        Array.from(segmentCells, ([id2, cells]) => [
-          id2,
+        Array.from(segmentCells, ([id3, cells]) => [
+          id3,
           cells.flatMap(
             (cell3) => cellParts({ ...cell3, text: sizes.get(cell3) ?? cell3.text })
           )
@@ -99539,13 +99537,13 @@ var RenderCache = class {
   }
   // [LAW:single-enforcer] Receipt targets live as long as their view and
   // surface do. The owner accepts only an observation from the current one.
-  acceptFrame(id2, candidate) {
+  acceptFrame(id3, candidate) {
     const { session, by, target } = candidate;
     if (this.views.get(session)?.presentationTargets[by] !== target)
       return null;
-    if (!candidate.transition) return this.presentations.accept(id2, candidate);
+    if (!candidate.transition) return this.presentations.accept(id3, candidate);
     return runInAction(
-      () => this.presentations.accept(id2, candidate, (drawn, clock) => {
+      () => this.presentations.accept(id3, candidate, (drawn, clock) => {
         const store = this.deps.sessionState;
         const current = readTransition(
           store.get(session, SETTINGS_TRANSITION_KEY)
@@ -99591,26 +99589,6 @@ init_globals();
 // src/agents/antigravity.ts
 init_globals();
 var import_path_browserify12 = __toESM(require_path_browserify(), 1);
-
-// src/claude-command-line.ts
-init_globals();
-
-// src/shell-word.ts
-init_globals();
-var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
-function singleQuoted(s) {
-  return `'${s.replaceAll("'", `'\\''`)}'`;
-}
-function shellWord(s) {
-  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
-}
-
-// src/claude-command-line.ts
-function claudeCommandLine(command2) {
-  const cd = command2.dir === void 0 ? "" : `cd ${shellWord(command2.dir)} && `;
-  const env2 = command2.env.map(([name, value]) => `${name}=${shellWord(value)} `).join("");
-  return `${cd}${env2}${[command2.program, ...command2.args].map(shellWord).join(" ")}`;
-}
 
 // src/claude-input/prompt-screen.ts
 init_globals();
@@ -99944,8 +99922,8 @@ function antigravityQuotaFamily(hook) {
   const { model } = hook;
   if (typeof model !== "object" || model === null || Array.isArray(model))
     return null;
-  const { id: id2, display_name } = model;
-  const label3 = `${typeof id2 === "string" ? id2 : ""} ${typeof display_name === "string" ? display_name : ""}`;
+  const { id: id3, display_name } = model;
+  const label3 = `${typeof id3 === "string" ? id3 : ""} ${typeof display_name === "string" ? display_name : ""}`;
   return THIRD_PARTY_MODEL_RE.test(label3) ? "3p" : "gemini";
 }
 function readAntigravityQuotaWindow(family, windowSuffix) {
@@ -100122,17 +100100,16 @@ var ANTIGRAVITY_AGENT_DEF = {
   // Gemini and the third-party models Antigravity CLI runs have windows of
   // their own sizes, which only its hook states.
   contextWindow: null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
-  resume: (workspace, conversation, appDataDir) => claudeCommandLine({
-    dir: workspace.project_dir,
-    env: appDataDir === void 0 ? [] : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
+  // `agy --resume` finds the conversation only under the app data
+  // directory the session ran with, which the launch sets by
+  // sessionVariables.dataDir.
+  launch: {
     program: "agy",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir])
-    ]
-  })
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/claude-code.ts
@@ -100209,18 +100186,6 @@ function extractClaudeHookFacts(raw) {
     ...effortLevel !== void 0 && { effortLevel },
     ...sessionName !== void 0 && { sessionName }
   };
-}
-function claudeResumeCommand(workspace, conversation, configDir) {
-  const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-  return claudeCommandLine({
-    dir: workspace.project_dir,
-    env: configDir === void 0 ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...added
-    ]
-  });
 }
 function claudeIdentityOf(raw) {
   return ok({
@@ -100300,7 +100265,16 @@ var CLAUDE_CODE_AGENT = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 2e5,
-  resume: claudeResumeCommand
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/muse.ts
@@ -100316,16 +100290,16 @@ function feederOf(raw) {
   const marker2 = raw[FEEDER_MARKER];
   return { name: marker2?.name, pid: marker2?.pid };
 }
-function externalFeederDefinition(id2, displayName = id2) {
+function externalFeederDefinition(id3, displayName = id3) {
   return {
-    id: id2,
+    id: id3,
     displayName,
     // A feeder's own shells carry no variable of cc-candybar's choosing.
     sessionVariables: { sessionId: null, projectDir: null, dataDir: null },
     statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
     client: { kind: "feeder" },
     hook: {
-      match: (raw) => feederOf(raw).name === id2,
+      match: (raw) => feederOf(raw).name === id3,
       knownTopLevelFields: KNOWN_FEEDER_TOP_LEVEL,
       privateFields: NO_PRIVATE_FIELDS2,
       parse: (raw) => ({
@@ -100347,7 +100321,7 @@ function externalFeederDefinition(id2, displayName = id2) {
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    resume: null
+    launch: null
   };
 }
 var MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
@@ -100383,12 +100357,113 @@ function agentForHook(raw) {
     reason: `field 'feeder.name' names ${registered3.displayName}, whose own payload this is not`
   };
 }
-function agentOf(id2) {
-  return BY_ID.get(id2) ?? externalFeederDefinition(id2);
+function agentOf(id3) {
+  return BY_ID.get(id3) ?? externalFeederDefinition(id3);
 }
-function relaunchDriverOf(id2) {
-  const { actions } = agentOf(id2);
+function relaunchDriverOf(id3) {
+  const { actions } = agentOf(id3);
   return actions.kind === "pane" && actions.attachRelaunch ? actions.driver : null;
+}
+
+// src/agents/launch.ts
+init_globals();
+
+// src/agent-command.ts
+init_globals();
+
+// src/shell-word.ts
+init_globals();
+var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
+function singleQuoted(s) {
+  return `'${s.replaceAll("'", `'\\''`)}'`;
+}
+function shellWord(s) {
+  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
+}
+
+// src/agent-command.ts
+function shellCommandLine(command2) {
+  const set2 = command2.env.flatMap(
+    ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
+  );
+  const words3 = [...set2, ...[command2.program, ...command2.args].map(shellWord)];
+  return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
+}
+
+// src/daemon/foundations/session-env.ts
+init_globals();
+function environmentKey(env2) {
+  const entries2 = Object.entries(env2).map((pair) => ({
+    name: import_buffer.Buffer.from(pair[0]),
+    pair
+  }));
+  entries2.sort((a, b) => a.name.compare(b.name));
+  return digestOf(entries2.map(({ pair }) => pair));
+}
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
+function plainEnvironment(env2) {
+  return Object.fromEntries(
+    Object.entries(env2).flatMap(
+      ([name, value]) => value === void 0 ? [] : [[name, value]]
+    )
+  );
+}
+function variableOf(env2, name) {
+  const value = ownValue(env2, name);
+  return value === void 0 ? ABSENT : ok(value);
+}
+var NOT_HEARD = {
+  kind: "failed",
+  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
+};
+var conversationOf = (session) => session.conversation === "started" ? session.sessionId : void 0;
+function sessionEnvironment(reported2, facts, names) {
+  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
+  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
+  const rest3 = Object.fromEntries(
+    Object.entries(reported2).filter(([name]) => !owned.has(name))
+  );
+  return {
+    ...rest3,
+    ...set2(names.sessionId, conversationOf(facts)),
+    ...set2(names.projectDir, facts.projectDir),
+    ...set2(names.dataDir, facts.dataDir)
+  };
+}
+
+// src/agents/launch.ts
+var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
+function commandOf({ sessionVariables, launch }, place, dataDir, args) {
+  const variable = sessionVariables.dataDir;
+  const flag3 = launch.addDirFlag;
+  return {
+    dir: place.projectDir,
+    env: [
+      ...launch.env,
+      ...variable === null ? [] : [[variable, dataDir ?? null]]
+    ],
+    program: launch.program,
+    args: [
+      ...args,
+      ...flag3 === null ? [] : place.addedDirs.flatMap((dir) => [flag3, dir])
+    ]
+  };
+}
+var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
+function resumeCommandOf(agent, place, dataDir, conversation) {
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null ? null : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
+}
+function resumeLineOf(definition, session) {
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
+  const conversation = conversationOf(session);
+  const command2 = conversation === void 0 ? startCommandOf(agent, workspace, dataDir) : resumeCommandOf(agent, workspace, dataDir, conversation);
+  return command2 === null ? null : shellCommandLine(command2);
 }
 
 // src/segments/git.ts
@@ -100859,7 +100934,7 @@ function hookFieldsOf(sighting2) {
       ...rawWorkspace,
       current_dir: sighting2.workspace.currentDir,
       project_dir: sighting2.workspace.projectDir,
-      added_dirs: sighting2.workspace.addedDirs ?? []
+      added_dirs: sighting2.workspace.addedDirs
     }
   };
 }
@@ -101039,12 +101114,7 @@ function composePayload(facts, inputs, draw3) {
     expiresAt
   }));
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting2.workspace.currentDir,
-    project_dir: sighting2.workspace.projectDir,
-    added_dirs: sighting2.workspace.addedDirs ?? []
-  };
-  const { resume } = agentOf(sighting2.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting2.agent), sighting2);
   const payload = {
     ...hookFieldsOf(sighting2),
     ...home !== void 0 && { home },
@@ -101082,13 +101152,7 @@ function composePayload(facts, inputs, draw3) {
     term: { cols: renderWidth(hints, sighting2) },
     ...settingCounts2,
     ...configPath !== null && { configPath },
-    ...resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting2.conversation === "started" ? sighting2.sessionId : null,
-        sighting2.dataDir
-      )
-    },
+    ...resumeCommand !== null && { resumeCommand },
     ...sessionPayload !== void 0 && { session: sessionPayload },
     ...burn !== void 0 && { burn },
     ...speedPayload !== void 0 && { speed: speedPayload },
@@ -101725,7 +101789,11 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       document.displays.split
     )
   );
-  noteFacts(facts, { width: String(width), rows: String(rows) });
+  noteFacts(facts, {
+    width: String(width),
+    rows: String(rows),
+    split: String(document.displays.split ?? "-")
+  });
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
@@ -103042,14 +103110,14 @@ function layoutParts(text7) {
   if (!nodes) return null;
   let structure = text7;
   const placements = /* @__PURE__ */ new Map();
-  for (const [id2, node] of [...nodes].sort(
+  for (const [id3, node] of [...nodes].sort(
     (a, b) => b[1].span.start - a[1].span.start
   )) {
     const value = import_json54.default.parse(textOf(text7, node));
     const { settings = {}, ...shape } = typeof value === "string" ? { seg: value } : value;
     if (settings === null || typeof settings !== "object" || Array.isArray(settings))
       return null;
-    placements.set(id2, { segment: shape.seg ?? shape.name, settings, node });
+    placements.set(id3, { segment: shape.seg ?? shape.name, settings, node });
     structure = structure.slice(0, node.span.start) + JSON.stringify(shape) + structure.slice(node.span.end);
   }
   return { structure: import_json54.default.parse(structure), placements };
@@ -103059,10 +103127,10 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
   if (!was || !will || !found3 || !sameValue(was.structure, will.structure))
     return null;
   const edits = [];
-  for (const [id2, old] of was.placements) {
-    const next3 = will.placements.get(id2);
+  for (const [id3, old] of was.placements) {
+    const next3 = will.placements.get(id3);
     if (sameValue(old.settings, next3.settings)) continue;
-    const live = found3.placements.get(id2);
+    const live = found3.placements.get(id3);
     if (!live || live.segment !== old.segment) return null;
     let text7 = textOf(current, live.node);
     if (next3.node.kind === "string" && text7 === textOf(before, old.node)) {
@@ -103522,9 +103590,9 @@ var ConfigWrites = class {
   // A change's `effect-done`: the landing once its last change is settled,
   // `owed` while others are still on their way, or undefined for an id no
   // change of this renderer's holds.
-  settled(id2, outcome) {
+  settled(id3, outcome) {
     const landing2 = this.inFlight;
-    if (landing2 === null || !landing2.owed.delete(id2)) return void 0;
+    if (landing2 === null || !landing2.owed.delete(id3)) return void 0;
     if (outcome.kind === "ok")
       for (const { digest: digest2, changes } of outcome.rebased ?? [])
         landing2.prepared.get(digest2)?.landed(changes);
@@ -105133,9 +105201,9 @@ function buildDisclosureNest(config) {
     if (memo !== void 0) return memo;
     const found3 = /* @__PURE__ */ new Map();
     const visit = (d) => {
-      for (const [id2, child] of inside.get(idOf2(d)) ?? []) {
-        if (found3.has(id2)) continue;
-        found3.set(id2, child);
+      for (const [id3, child] of inside.get(idOf2(d)) ?? []) {
+        if (found3.has(id3)) continue;
+        found3.set(id3, child);
         visit(child);
       }
     };
@@ -105252,8 +105320,8 @@ function has2(doc, p2) {
 }
 function authoredLayout(node) {
   if (node.kind === "segment") {
-    const { name, id: id2, settings, when } = node;
-    return id2 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id2, settings, when };
+    const { name, id: id3, settings, when } = node;
+    return id3 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id3, settings, when };
   }
   if (node.kind === "container") {
     const { kind, direction, children: children2, ...own2 } = node;
@@ -105367,12 +105435,12 @@ function cascadeOf(doc, under2, preset) {
   ].filter((layer) => layer !== null);
   return layers.reduce(applyLayer, /* @__PURE__ */ new Map());
 }
-function layoutPlacementOf(doc, under2, preset, id2) {
+function layoutPlacementOf(doc, under2, preset, id3) {
   for (const { node, ...placement } of cascadeOf(doc, under2, preset).values()) {
-    if (hasSegmentRef(node, id2)) return placement;
+    if (hasSegmentRef(node, id3)) return placement;
   }
   throw new BadVerbArgs(
-    `${stagedPathOf(doc, under2, preset).join(".")} holds no placement "${id2}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
+    `${stagedPathOf(doc, under2, preset).join(".")} holds no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
   );
 }
 function stagedPathOf(doc, under2, preset) {
@@ -105603,45 +105671,45 @@ function writeDrafts(store, layer, pairs3, placements) {
 }
 function withPlacements(text7, under2, file, placements, own2) {
   const landed = /* @__PURE__ */ new Map();
-  return placements.reduce((prior, { preset, id: id2, setting, value }) => {
-    if (isFixedPlacement(id2))
+  return placements.reduce((prior, { preset, id: id3, setting, value }) => {
+    if (isFixedPlacement(id3))
       return setValue(
         prior,
-        ["presets", preset, "fixedPlacements", id2, setting],
+        ["presets", preset, "fixedPlacements", id3, setting],
         json5Text(value),
         JSON5_DIALECT
       );
-    const acc = own2(prior, under2, preset, id2);
-    const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id2);
+    const acc = own2(prior, under2, preset, id3);
+    const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
     const spelled3 = json5Text(value);
-    const slot = `${placement.path.join(".")}\0${id2}\0${setting}`;
+    const slot = `${placement.path.join(".")}\0${id3}\0${setting}`;
     const rival = landed.get(slot);
     if (rival !== void 0 && rival.value !== spelled3) {
       throw new BadVerbArgs(
-        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id2}.${setting}: reset one of the drafts`
+        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id3}.${setting}: reset one of the drafts`
       );
     }
     landed.set(slot, { preset, value: spelled3 });
     const set2 = setPlacementSetting(
       ensureAuthored(acc, placement),
       placement.path,
-      id2,
+      id3,
       setting,
       spelled3
     );
     if (set2 === null) {
       throw new BadVerbArgs(
-        `${placement.path.join(".")} in ${file} has no placement "${id2}" \u2014 the bar you clicked is stale (it reloads on the next render)`
+        `${placement.path.join(".")} in ${file} has no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render)`
       );
     }
     return set2;
   }, text7);
 }
-function ownRow(text7, under2, preset, id2) {
+function ownRow(text7, under2, preset, id3) {
   const doc = parseDocument(text7);
   const own2 = ["presets", preset, "root"];
   for (const [row, { path: path42, unit, node }] of cascadeOf(doc, under2, preset)) {
-    if (!hasSegmentRef(node, id2)) continue;
+    if (!hasSegmentRef(node, id3)) continue;
     if (own2.every((key, i) => path42[i] === key)) return text7;
     const rowText = unit === null ? movableTextOf(text7, node) : json5Text(unit.value);
     if (row !== TREE_BLOCK) {
@@ -106180,8 +106248,8 @@ function sessionOrigin(ctx) {
   }
   return ctx.context.durable.origin;
 }
-function changeDone(ctx, id2, outcome, effects) {
-  const landed = ctx.configWrites.settled(id2, outcome);
+function changeDone(ctx, id3, outcome, effects) {
+  const landed = ctx.configWrites.settled(id3, outcome);
   if (landed === void 0) return false;
   if (landed !== "owed") runInAction(() => changeLanded(ctx, landed, effects));
   return true;
@@ -107244,7 +107312,7 @@ function verbsOver(ctx) {
   return {
     click: (click2, facts) => runClick(click2, { ...ctx, ...facts }),
     closeIdle: (sessionId2, context, idle, effects) => closeIdleMenus(sessionId2, context, idle, ctx, effects),
-    changeDone: (id2, outcome, effects) => changeDone(ctx, id2, outcome, effects),
+    changeDone: (id3, outcome, effects) => changeDone(ctx, id3, outcome, effects),
     landing: () => ctx.configWrites.landing()
   };
 }
@@ -107261,13 +107329,13 @@ var ActsOnTheirWay = class {
   owed = /* @__PURE__ */ new Set();
   // `act` asked of the host, in the turn whose effects are `effects`.
   ask(effects, act) {
-    const id2 = this.mint();
-    this.owed.add(id2);
-    effects.push({ ...act, id: id2 });
+    const id3 = this.mint();
+    this.owed.add(id3);
+    effects.push({ ...act, id: id3 });
   }
   // An act's `effect-done`: false for an id no act of this renderer's holds.
-  done(id2, session, outcome) {
-    if (!this.owed.delete(id2)) return false;
+  done(id3, session, outcome) {
+    if (!this.owed.delete(id3)) return false;
     if (session !== null && (outcome.kind === "failed" || outcome.kind === "refused"))
       this.failed(session, outcome.reason);
     return true;
@@ -107361,9 +107429,9 @@ function sightingOfHook(hook, agent, session, {
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...hook.workspace.added_dirs !== void 0 && {
-        addedDirs: hook.workspace.added_dirs
-      }
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? []
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
     // as none chosen yet, and checks both strings otherwise.
@@ -107715,9 +107783,9 @@ function introspectSegments(state) {
       ),
       // The render sink is keyed by placement id, so each placement reads
       // its own.
-      placements: (placed3.get(name) ?? []).map((id2) => ({
-        id: id2,
-        lastRender: lastRenderBySegment.get(id2) ?? null
+      placements: (placed3.get(name) ?? []).map((id3) => ({
+        id: id3,
+        lastRender: lastRenderBySegment.get(id3) ?? null
       }))
     });
   }
@@ -107729,8 +107797,8 @@ function placementsBySegment(config) {
     for (const node of walkNodes(presetRoot(config, preset).node)) {
       if (node.kind !== "segment") continue;
       const ids = out.get(node.name) ?? [];
-      const id2 = placementId(node);
-      if (!ids.includes(id2)) out.set(node.name, [...ids, id2]);
+      const id3 = placementId(node);
+      if (!ids.includes(id3)) out.set(node.name, [...ids, id3]);
     }
   }
   return out;
@@ -107829,9 +107897,9 @@ function mainRenderer(parts, stores) {
   const { time, turnLog, feeds, menuIdle } = parts;
   const deliveries = /* @__PURE__ */ new Map();
   const prepare2 = (delivery) => {
-    const id2 = parts.mint();
-    deliveries.set(id2, delivery);
-    return id2;
+    const id3 = parts.mint();
+    deliveries.set(id3, delivery);
+    return id3;
   };
   let subscriptions = {
     sources: {},
@@ -108630,52 +108698,6 @@ function localLink(name, build2, restore, retire) {
     },
     // Its memory is the host process's, and charged as the host's.
     process: () => ({ kind: "in-host" })
-  };
-}
-
-// src/daemon/foundations/session-env.ts
-init_globals();
-function environmentKey(env2) {
-  const entries2 = Object.entries(env2).map((pair) => ({
-    name: import_buffer.Buffer.from(pair[0]),
-    pair
-  }));
-  entries2.sort((a, b) => a.name.compare(b.name));
-  return digestOf(entries2.map(({ pair }) => pair));
-}
-var keyedEnvironment = (env2) => ({
-  env: env2,
-  envKey: environmentKey(env2)
-});
-function plainEnvironment(env2) {
-  return Object.fromEntries(
-    Object.entries(env2).flatMap(
-      ([name, value]) => value === void 0 ? [] : [[name, value]]
-    )
-  );
-}
-function variableOf(env2, name) {
-  const value = ownValue(env2, name);
-  return value === void 0 ? ABSENT : ok(value);
-}
-var NOT_HEARD = {
-  kind: "failed",
-  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
-};
-function sessionEnvironment(reported2, facts, names) {
-  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
-  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
-  const rest3 = Object.fromEntries(
-    Object.entries(reported2).filter(([name]) => !owned.has(name))
-  );
-  return {
-    ...rest3,
-    ...set2(
-      names.sessionId,
-      facts.conversation === "started" ? facts.sessionId : void 0
-    ),
-    ...set2(names.projectDir, facts.projectDir),
-    ...set2(names.dataDir, facts.dataDir)
   };
 }
 
@@ -110192,8 +110214,8 @@ function linkMac(key, link) {
     createHmac("sha256", key).update(link).digest().subarray(0, LINK_MAC_BYTES)
   );
 }
-function signLinkWith(key, id2, link, source2) {
-  const signer = `${transitForm(link)}${LINK_MAC_MARK}${id2}`;
+function signLinkWith(key, id3, link, source2) {
+  const signer = `${transitForm(link)}${LINK_MAC_MARK}${id3}`;
   const issued = source2 === void 0 ? signer : [
     signer,
     SOURCE_VERSION,
@@ -110266,9 +110288,9 @@ function linkSigner(key) {
     throw new Error(`a link key is ${LINK_KEY_BYTES} bytes, got ${key.length}`);
   }
   const signed = /* @__PURE__ */ new Map();
-  const id2 = linkKeyId(key);
+  const id3 = linkKeyId(key);
   return {
-    keyId: () => ({ kind: "ok", value: id2 }),
+    keyId: () => ({ kind: "ok", value: id3 }),
     sign: (fields4) => digest(key, fields4).toString("hex"),
     verify: (fields4, mac) => {
       if (!MAC_SPELLING.test(mac)) return false;
@@ -110279,12 +110301,12 @@ function linkSigner(key) {
       let done = signed.get(cacheKey);
       if (done === void 0) {
         if (signed.size >= SIGNED_LINKS_HELD) signed.clear();
-        done = signLinkWith(key, id2, link, source2);
+        done = signLinkWith(key, id3, link, source2);
         signed.set(cacheKey, done);
       }
       return done;
     },
-    openLink: (link) => openLinkWith(key, id2, link)
+    openLink: (link) => openLinkWith(key, id3, link)
   };
 }
 var SIGNED_LINKS_HELD = 1024;
@@ -110683,9 +110705,9 @@ function foregroundMembers(pane, listing) {
   for (const line of lines2) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);
     if (!match) throw new Error("invalid source tty process metadata");
-    const [, id2, parent, group, foreground, tty, start] = match;
-    members.set(Number(id2), {
-      pid: Number(id2),
+    const [, id3, parent, group, foreground, tty, start] = match;
+    members.set(Number(id3), {
+      pid: Number(id3),
       parent: Number(parent),
       group: Number(group),
       foreground: Number(foreground),
@@ -110897,7 +110919,7 @@ async function attachRelaunch(task) {
     refuse3(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout\u2019s native client."
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !import_node_path6.default.isAbsolute(dir)))
     refuse3(
       "Claude reported an additional working directory that is not absolute"
@@ -111092,10 +111114,18 @@ async function attachRelaunch(task) {
         refuse3(
           "The prepared pane could not start the replacement Claude session"
         );
-      if (!(await replies.next()).done)
-        refuse3(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`
+      if (!(await replies.next()).done) {
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume = agent === null ? null : resumeCommandOf(
+          agent,
+          req.sighting.workspace,
+          req.sighting.dataDir,
+          sid
         );
+        refuse3(
+          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`
+        );
+      }
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane]
       ]);
@@ -111872,7 +111902,6 @@ init_globals();
 // src/daemon/pane-subscription.ts
 init_globals();
 var INSTANCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-var PANE_ID = /^%[0-9]+$/;
 function parsePaneHello(raw) {
   const { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } = raw;
   return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } : null;
@@ -113360,7 +113389,7 @@ var msOf2 = (ms) => ms === null ? "-" : `${ms}ms`;
 function recorded2(facts, delivered) {
   facts.push(...delivered.record);
 }
-async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id2, recipient, facts, selectedAfterContext) {
+async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id3, recipient, facts, selectedAfterContext) {
   const { req, error: checkoutError } = located(arrived2, locate);
   const session = req.sighting.sessionId;
   const settledPresents = /* @__PURE__ */ new WeakSet();
@@ -113394,10 +113423,10 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       for (const effect of turn.effects) {
         switch (effect.kind) {
           case "present":
-            if (effect.request !== id2)
+            if (effect.request !== id3)
               done2(
                 effect,
-                `presents request ${effect.request}, not this turn's ${id2}`
+                `presents request ${effect.request}, not this turn's ${id3}`
               );
             else if (effect.session !== session)
               done2(
@@ -113405,7 +113434,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
                 `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`
               );
             else if (drawn !== null)
-              done2(effect, `a second statusline frame for request ${id2}`);
+              done2(effect, `a second statusline frame for request ${id3}`);
             else {
               drawn = effect;
               if (turn.kind === "threw") done2(effect, "its turn threw");
@@ -113418,7 +113447,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       return drawn;
     };
     const drawOnce = async () => {
-      const draw3 = unlessClosing(() => ({ kind: "request", id: id2, context: req }));
+      const draw3 = unlessClosing(() => ({ kind: "request", id: id3, context: req }));
       const turn = await host.answer(
         () => abandoned() ? DRAW_ABANDONED : draw3()
       );
@@ -113490,7 +113519,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
         outcome: DRAW_ABANDONED,
         clean: false,
         stated,
-        resp: timeoutResponse(id2, DRAW_ABANDONED.message),
+        resp: timeoutResponse(id3, DRAW_ABANDONED.message),
         seen: "failed",
         settled: NOTHING_TO_SETTLE
       };
@@ -113503,7 +113532,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     if (ending.kind === "unpresented")
       return failed2(
         host,
-        failureOf(new Error(`presented no statusline frame for request ${id2}`)),
+        failureOf(new Error(`presented no statusline frame for request ${id3}`)),
         stated
       );
     const done = (present, reason) => settle3(ending.turn, present, reason);
@@ -114582,8 +114611,8 @@ function parseOwner(raw) {
   });
   if (typeof raw !== "object" || raw === null)
     return bad("owner is an object of id, gestures and hover");
-  const { id: id2, gestures: gestures2, hover } = raw;
-  if (typeof id2 !== "string" || id2 === "")
+  const { id: id3, gestures: gestures2, hover } = raw;
+  if (typeof id3 !== "string" || id3 === "")
     return bad("owner.id is a non-empty string");
   if (!Array.isArray(gestures2))
     return bad("owner.gestures is a list of the gestures delivered");
@@ -114594,7 +114623,7 @@ function parseOwner(raw) {
     return bad(`owner.gestures: ${delivered.reason}`);
   return {
     kind: "ok",
-    value: { id: id2, pointer: { gestures: delivered.value, hover } }
+    value: { id: id3, pointer: { gestures: delivered.value, hover } }
   };
 }
 function subscription(req) {
@@ -115946,9 +115975,9 @@ var FAMILIES2 = [
     model: "claude-haiku-4-5-20251001"
   }
 ];
-function namesVersion(id2, name) {
-  for (let at = id2.indexOf(name); at !== -1; at = id2.indexOf(name, at + 1)) {
-    if (!/^[-.]?\d{1,2}(?!\d)/.test(id2.slice(at + name.length))) return true;
+function namesVersion(id3, name) {
+  for (let at = id3.indexOf(name); at !== -1; at = id3.indexOf(name, at + 1)) {
+    if (!/^[-.]?\d{1,2}(?!\d)/.test(id3.slice(at + name.length))) return true;
   }
   return false;
 }
@@ -116433,8 +116462,8 @@ var EMPTY_FILE_FOLD = {
   response: void 0
 };
 function responseOf(entry) {
-  const id2 = entry.message.id;
-  return id2 === void 0 ? void 0 : `${id2}:${entry.requestId ?? ""}`;
+  const id3 = entry.message.id;
+  return id3 === void 0 ? void 0 : `${id3}:${entry.requestId ?? ""}`;
 }
 async function foldFile(state, entries2, prices, keep3, calendar) {
   let table;
@@ -116986,16 +117015,16 @@ var SessionUsageStore = class {
       for (const item2 of listed) {
         const st = await unlessGone(stat2(item2.path, { bigint: true }));
         if (st === void 0 || Number(st.mtimeMs) < cutoff) continue;
-        const id2 = parseSessionId(item2.rawSessionId);
-        if (!id2.ok) {
+        const id3 = parseSessionId(item2.rawSessionId);
+        if (!id3.ok) {
           this.log(
             "warn",
-            `usageStore scan: transcript ${JSON.stringify(item2.rawSessionId)} names no session: session id ${id2.problem}`
+            `usageStore scan: transcript ${JSON.stringify(item2.rawSessionId)} names no session: session id ${id3.problem}`
           );
           continue;
         }
         candidates.push({
-          sessionId: id2.id,
+          sessionId: id3.id,
           path: item2.path,
           stamp: transcriptVersion(st)
         });
@@ -118076,8 +118105,8 @@ function step3(state, entry) {
   if (activity.started !== void 0) {
     pending = [...pending, ...activity.started];
   }
-  for (const id2 of activity.finished ?? []) {
-    const at = pending.findIndex((call) => call.id === id2);
+  for (const id3 of activity.finished ?? []) {
+    const at = pending.findIndex((call) => call.id === id3);
     if (at < 0) continue;
     done = bump2(done, pending[at].name);
     pending = [...pending.slice(0, at), ...pending.slice(at + 1)];
@@ -121202,10 +121231,25 @@ init_globals();
 
 // src/tmux-layout.ts
 init_globals();
-var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
+var PANE_FIELDS = {
+  pane: "#{pane_id}",
+  session: "#{session_id}",
+  window: "#{window_id}",
+  left: "#{pane_left}",
+  top: "#{pane_top}",
+  width: "#{pane_width}",
+  height: "#{pane_height}",
+  zoomed: "#{window_zoomed_flag}",
+  active: "#{pane_active}",
+  // A pane runs a process as the host's observer reads it: one kept after
+  // its process exited has no pid.
+  running: "#{?pane_pid,1,0}",
+  floating: "#{?pane_floating_flag,#{pane-border-lines},}"
+};
+var PANE_KEYS = Object.keys(PANE_FIELDS);
+var PANE_LAYOUT = PANE_KEYS.map((key) => PANE_FIELDS[key]).join("|");
 var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
-var PANE_LAYOUT_FIELDS = PANE_LAYOUT.split("|").length;
-var ID = { pane: PANE_ID, session: /^\$\d+$/, window: /^@\d+$/ };
+var PANE_LAYOUT_FIELDS = PANE_KEYS.length;
 var count = (word) => {
   if (word === void 0 || !/^\d+$/.test(word))
     throw new Error("tmux returned an invalid count");
@@ -121216,29 +121260,32 @@ var flag2 = (word) => {
     throw new Error("tmux returned an invalid pane flag");
   return word === "1";
 };
+var id = (pattern2, word) => {
+  if (!pattern2.test(word))
+    throw new Error("tmux returned an invalid pane layout identity");
+  return word;
+};
 function readPaneLayout(fields4) {
   if (fields4.length !== PANE_LAYOUT_FIELDS)
     throw new Error("tmux returned an incomplete pane layout row");
-  const [pane, session, window2, left, top, width, height] = fields4;
-  const [zoomed, active2, running, floating] = fields4.slice(7);
-  if (!ID.pane.test(pane) || !ID.session.test(session) || !ID.window.test(window2))
-    throw new Error("tmux returned an invalid pane layout identity");
+  const row = Object.fromEntries(
+    PANE_KEYS.map((key, at) => [key, fields4[at]])
+  );
   return {
-    pane,
-    session,
-    window: window2,
-    left: count(left),
-    top: count(top),
-    width: count(width),
-    height: count(height),
-    zoomed: flag2(zoomed),
-    active: flag2(active2),
-    running: flag2(running),
-    floating: floating === "" ? null : floating === "none" ? 0 : 1
+    pane: id(PANE_ID, row.pane),
+    session: id(/^\$\d+$/, row.session),
+    window: id(/^@\d+$/, row.window),
+    left: count(row.left),
+    top: count(row.top),
+    width: count(row.width),
+    height: count(row.height),
+    zoomed: flag2(row.zoomed),
+    active: flag2(row.active),
+    running: flag2(row.running),
+    floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1
   };
 }
-var splitBetween = (pane, strip2) => paneSplitOf(pane.height + strip2.height);
-var tiledBelow = (pane, strip2) => pane.window === strip2.window && !pane.zoomed && pane.floating === null && strip2.floating === null && strip2.left === pane.left && strip2.top === pane.top + pane.height + 1;
+var splitBetween = (pane, strip2) => pane.window === strip2.window && !pane.zoomed && pane.floating === null && strip2.floating === null ? paneSplitOf(pane.height + strip2.height) : void 0;
 
 // src/daemon/pane-visibility.ts
 function runsProcess(view, hint) {
@@ -121277,14 +121324,14 @@ function readServer(raw) {
   }
   const result = /* @__PURE__ */ new Map();
   for (const row of panes) {
-    const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
-    const previous2 = result.get(id2);
+    const [, id3, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
+    const previous2 = result.get(id3);
     const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
     const shown = Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
     if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
       throw new Error("inconsistent tmux pane identity or zoom");
     const mouseEnabled = previous2 && previous2.shown === shown ? previous2.mouse && mouse === "1" : previous2?.shown ? previous2.mouse : mouse === "1";
-    result.set(id2, {
+    result.set(id3, {
       shown: shown || previous2?.shown === true,
       zoomed: zoomed === "1",
       mouse: mouseEnabled,
@@ -121299,8 +121346,8 @@ function readServer(raw) {
 }
 var RETRY = { okMs: 0, failedMs: 5e3 };
 var RETRY_MAX_MS = 6e4;
-function samePanes(a, b) {
-  return !!a && a.serverPid === b.serverPid && a.panes.size === b.panes.size && [...b.panes].every(([id2, pane]) => compareStructural(a.panes.get(id2), pane));
+function sameView(a, b) {
+  return !!a && a.serverPid === b.serverPid && a.panes.size === b.panes.size && [...b.panes].every(([id3, pane]) => compareStructural(a.panes.get(id3), pane));
 }
 var PaneVisibility = class {
   constructor(observer, heard, log, clock) {
@@ -121437,19 +121484,18 @@ var PaneVisibility = class {
           }
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
-          const { view, geometry } = read3;
-          if (!samePanes(this.geometries.get(socket), geometry))
-            runInAction(() => this.geometries.set(socket, geometry));
-          if (!samePanes(held.view, view)) {
+          const { view } = read3;
+          if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",
-              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id2]) => id2).join(",") || "-"}`
+              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id3]) => id3).join(",") || "-"}`
             );
             this.heard.changed(socket, view);
           }
           if (held.layout !== read3.layout) {
             held.layout = read3.layout;
+            runInAction(() => this.geometries.set(socket, read3.geometry));
             this.heard.moved(socket);
           }
         }
@@ -121521,16 +121567,16 @@ var TmuxSourceAuthority = class {
       this.held.set(key, held);
       this.locate(held, this.views.get(source2.socket) ?? null);
     }
-    const id2 = claimKey(claim);
-    if (held.claims.get(id2)?.sid === claim.sid) {
+    const id3 = claimKey(claim);
+    if (held.claims.get(id3)?.sid === claim.sid) {
       if (held.running) return held.running;
       return held.reason !== null ? this.changed(held) : Promise.resolve();
     }
-    if (!held.claims.has(id2) && held.claims.size >= MAX_PENDING_CLAIMS) {
+    if (!held.claims.has(id3) && held.claims.size >= MAX_PENDING_CLAIMS) {
       const oldest = held.claims.keys().next();
       if (!oldest.done) held.claims.delete(oldest.value);
     }
-    held.claims.set(id2, claim);
+    held.claims.set(id3, claim);
     return this.changed(held);
   }
   observed(socket, view) {
@@ -122422,6 +122468,18 @@ var DeclaredSurfaces = class {
   views = /* @__PURE__ */ new Map();
   lanes = {};
   closed = false;
+  // [LAW:one-source-of-truth] Says when a client's assignment moves to
+  // another session, so what is read off the assignments follows them.
+  assignments = createAtom("bar pane assignments");
+  // The strips a session stands in: the drawing panes assigned the session.
+  strips(session) {
+    this.assignments.reportObserved();
+    return [...this.sources.values()].flatMap(
+      (s) => [...s.clients].flatMap(
+        (c) => c.assignment?.session === session ? [{ source: s.source, pane: c.hello.drawing }] : []
+      )
+    );
+  }
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
   current(source2) {
@@ -122581,19 +122639,15 @@ var DeclaredSurfaces = class {
       this.reconcile(s);
     };
   }
-  // [LAW:single-enforcer] The one writer of a client's assignment, and with
-  // it of the strip its drawing pane stands in for the session it shows.
-  assign(s, c, p2) {
-    const previous2 = c.assignment?.session;
+  // [LAW:single-enforcer] The one writer of a client's assignment.
+  assign(c, p2) {
+    const moved2 = c.assignment?.session !== p2?.session;
     c.assignment = p2;
-    if (previous2 === p2?.session) return;
-    const strip2 = { source: s.source, pane: c.hello.drawing };
-    if (previous2) this.deps.strips.fall(previous2, strip2);
-    if (p2) this.deps.strips.stand(p2.session, strip2);
+    if (moved2) this.assignments.reportChanged();
   }
   remove(s, c) {
     s.clients.delete(c);
-    this.assign(s, c, null);
+    this.assign(c, null);
     c.leave?.();
     c.leave = null;
     c.release();
@@ -122631,7 +122685,7 @@ var DeclaredSurfaces = class {
       owner: samePointer ? previous2.owner : randomUUID()
     };
     s.failure = null;
-    this.assign(s, c, p2);
+    this.assign(c, p2);
     if (previous2?.session !== sid) c.frame = null;
     c.stream.update(p2, c.frame);
     if (samePointer) {
@@ -122784,35 +122838,15 @@ var DeclaredSurfaces = class {
 
 // src/daemon/strips.ts
 init_globals();
-var stripKey = ({ source: source2, pane }) => paneKey({ ...source2, pane });
-var Strips = class {
-  constructor(geometry) {
-    this.geometry = geometry;
-  }
-  geometry;
-  held = observable.map({}, { deep: false });
-  stand(session, strip2) {
-    runInAction(() => this.held.set(session, strip2));
-  }
-  // A strip falls from its session only while it is still the one the
-  // session stands in.
-  fall(session, strip2) {
-    const held = this.held.get(session);
-    if (held && stripKey(held) === stripKey(strip2))
-      runInAction(() => this.held.delete(session));
-  }
-  // [LAW:dataflow-not-control-flow] The rows Claude's pane divides with the
-  // session's strip while it stands right below it in the server's last
-  // read; none while it stands elsewhere or no strip stands.
-  split(session) {
-    const strip2 = this.held.get(session);
-    const read3 = strip2 && this.geometry(strip2.source.socket);
-    if (!strip2 || !read3) return void 0;
-    const claude = paneIn(read3, strip2.source);
-    const own2 = paneIn(read3, { server: strip2.source.server, pane: strip2.pane });
-    return claude && own2 && tiledBelow(claude, own2) ? splitBetween(claude, own2) : void 0;
-  }
-};
+function splitOf(strips, geometry) {
+  return strips.reduce((least, { source: source2, pane }) => {
+    const read3 = geometry(source2.socket);
+    const claude = read3 && paneIn(read3, source2);
+    const own2 = read3 && paneIn(read3, { server: source2.server, pane });
+    const split4 = claude && own2 && splitBetween(claude, own2);
+    return split4 && (least === void 0 || split4 < least) ? split4 : least;
+  }, void 0);
+}
 
 // src/daemon/foundations/run-authorization.ts
 init_globals();
@@ -124674,15 +124708,15 @@ var SessionDirs = class {
     const dropped2 = [];
     for (const entry of entries2.sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (!entry.isDirectory()) continue;
-      const id2 = parseSessionId(entry.name);
-      if (id2.ok) {
-        sessions.push(id2.id);
-        this.found(id2.id);
+      const id3 = parseSessionId(entry.name);
+      if (id3.ok) {
+        sessions.push(id3.id);
+        this.found(id3.id);
       } else
         dropped2.push({
           session: entry.name,
           part: null,
-          why: `session id ${id2.problem}`
+          why: `session id ${id3.problem}`
         });
     }
     return { sessions, dropped: dropped2 };
@@ -124801,10 +124835,10 @@ var DirFile = class {
     const dropped2 = [...listed.dropped];
     const sessions = /* @__PURE__ */ new Map();
     this.unread.clear();
-    for (const id2 of listed.sessions) {
-      const { value, dropped: gave } = this.read(id2);
+    for (const id3 of listed.sessions) {
+      const { value, dropped: gave } = this.read(id3);
       dropped2.push(...gave);
-      if (value !== null) sessions.set(id2, value);
+      if (value !== null) sessions.set(id3, value);
     }
     const empty3 = listed.sessions.length + listed.dropped.length === 0;
     return {
@@ -127326,9 +127360,7 @@ function createDaemon(inputs) {
   let sessionsUsingTerminalPanes = /* @__PURE__ */ new Set();
   const confirmedLocations = /* @__PURE__ */ new Map();
   let interestedSources = /* @__PURE__ */ new Map();
-  const strips = new Strips((socket) => paneVisibility.geometry(socket));
   const declaredSurfaces = new DeclaredSurfaces({
-    strips,
     paneOf: (session) => {
       const latest = frameFeeds.latest(session);
       return latest === null ? {
@@ -127357,7 +127389,7 @@ function createDaemon(inputs) {
       for (const [name, runtime] of renderers)
         if (runtime.engine === "webkit")
           runtime.link.panels?.(
-            [...desired.keys()].filter((id2) => nameOf4(id2) === name)
+            [...desired.keys()].filter((id3) => nameOf4(id3) === name)
           );
     },
     clock,
@@ -127503,7 +127535,10 @@ function createDaemon(inputs) {
   const collector = new Collector({
     owners: payloadProviders,
     displays: (session) => {
-      const split4 = strips.split(session);
+      const split4 = splitOf(
+        declaredSurfaces.strips(session),
+        (socket) => paneVisibility.geometry(socket)
+      );
       return {
         windowIssue: windowFollowers.issue(session),
         ...windowFollowers.visible.has(session) && { windowShown: true },
@@ -127566,14 +127601,14 @@ function createDaemon(inputs) {
     const folders = /* @__PURE__ */ new Set();
     for (const [name, subscription2] of declared) {
       for (const folder of subscription2.managedFolders) folders.add(folder);
-      for (const [id2, values2] of Object.entries(subscription2.sources)) {
-        if (nameOf4(id2) !== name) continue;
-        sources[id2] = values2.filter(
+      for (const [id3, values2] of Object.entries(subscription2.sources)) {
+        if (nameOf4(id3) !== name) continue;
+        sources[id3] = values2.filter(
           (source2) => source2.kind !== "plugin" || subscription2.managedFolders.has(source2.folder)
         );
       }
-      for (const [id2, values2] of Object.entries(subscription2.lanes))
-        if (nameOf4(id2) === name) lanes[id2] = values2;
+      for (const [id3, values2] of Object.entries(subscription2.lanes))
+        if (nameOf4(id3) === name) lanes[id3] = values2;
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
@@ -127634,8 +127669,8 @@ function createDaemon(inputs) {
     const clicks = /* @__PURE__ */ new Map();
     const link = prepared.start({
       panel: {
-        reset(id2) {
-          const session = sessionIdOf(id2);
+        reset(id3) {
+          const session = sessionIdOf(id3);
           if (nameOf4(session) === name) windowFollowers.reset(session);
         },
         geometry(event) {
@@ -127750,8 +127785,8 @@ function createDaemon(inputs) {
             managedFolders,
             lanes: subscriptions.lanes
           });
-          for (const [id2, lane] of Object.entries(subscriptions.lanes)) {
-            const session = id2;
+          for (const [id3, lane] of Object.entries(subscriptions.lanes)) {
+            const session = id3;
             const route = routes.get(session);
             if (!route) continue;
             const selected2 = lane.engine ?? "node";
@@ -128846,17 +128881,17 @@ var WatcherRegistry = class {
         t2
       ])
     );
-    for (const [id2, listener] of slot.listeners)
-      if (!named3.has(id2) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
-        slot.listeners.delete(id2);
+    for (const [id3, listener] of slot.listeners)
+      if (!named3.has(id3) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
+        slot.listeners.delete(id3);
         this.left(listener, cause);
       }
-    for (const [id2, target] of named3)
-      if (!slot.listeners.has(id2)) {
+    for (const [id3, target] of named3)
+      if (!slot.listeners.has(id3)) {
         const dir = this.dirFor(target, cause);
         const listener = { slot, dir };
         dir.listeners.add(listener);
-        slot.listeners.set(id2, listener);
+        slot.listeners.set(id3, listener);
         if (slot.references.size > 0 && dir.state.kind === "deaf")
           this.fire(slot, failedOf(dir.state.deafness));
       }
@@ -128878,20 +128913,20 @@ var WatcherRegistry = class {
   // The directory watch a slot's target joins: the one already open there,
   // judged, or a new one.
   dirFor(target, cause) {
-    const id2 = dirId(target);
-    const existing = this.dirs.get(id2);
+    const id3 = dirId(target);
+    const existing = this.dirs.get(id3);
     if (existing !== void 0) {
       this.judged(existing, cause);
       return existing;
     }
     const where = { path: target.path, recursive: target.recursive === true };
     const dir = {
-      id: id2,
+      id: id3,
       ...where,
       listeners: /* @__PURE__ */ new Set(),
       state: this.open(where, () => dir, cause, null)
     };
-    this.dirs.set(id2, dir);
+    this.dirs.set(id3, dir);
     return dir;
   }
   // [LAW:single-enforcer] The one rule that a directory watch names the
@@ -129433,8 +129468,8 @@ var ObserverServer = class {
         command("show-hooks", ...scopeArgs(scope2))
       ].join(" ; ");
       if (scope2.startsWith("g")) return table;
-      const id2 = scope2[0] === "$" ? "session_id" : scope2[0] === "@" ? "window_id" : "pane_id";
-      return `if-shell -F -t '${scope2}' '#{==:#{${id2}},${scope2}}' { ${table} }`;
+      const id3 = scope2[0] === "$" ? "session_id" : scope2[0] === "@" ? "window_id" : "pane_id";
+      return `if-shell -F -t '${scope2}' '#{==:#{${id3}},${scope2}}' { ${table} }`;
     });
     const result = await this.program(lines2);
     const slots = /* @__PURE__ */ new Map();
@@ -129521,8 +129556,8 @@ var ObserverServer = class {
       );
       let authorized = this.current;
       if (!scope.startsWith("g")) {
-        const id2 = scope[0] === "$" ? "session_id" : scope[0] === "@" ? "window_id" : "pane_id";
-        authorized = `#{&&:${authorized},#{==:#{${id2}},${scope}}}`;
+        const id3 = scope[0] === "$" ? "session_id" : scope[0] === "@" ? "window_id" : "pane_id";
+        authorized = `#{&&:${authorized},#{==:#{${id3}},${scope}}}`;
         for (const parent of parents) {
           const inherited = references.get(parent + " " + name);
           if (inherited)
@@ -130339,7 +130374,7 @@ var serial = 0;
 var endedAt = null;
 var nowSec = () => Date.now() / 1e3;
 var clockAt = (at) => nowSec() - (t - at);
-var id = (prefix2) => `${prefix2}_${(serial++).toString(36)}`;
+var id2 = (prefix2) => `${prefix2}_${(serial++).toString(36)}`;
 var onClock = ({
   headAt,
   ...rest3
@@ -130387,7 +130422,7 @@ function lines(entry, at) {
     sessionId,
     cwd: REPO,
     isSidechain: false,
-    uuid: id("u")
+    uuid: id2("u")
   };
   const usage = (output) => ({
     input_tokens: 4,
@@ -130398,9 +130433,9 @@ function lines(entry, at) {
   const assistant = (content, output) => ({
     ...base,
     type: "assistant",
-    requestId: id("req"),
+    requestId: id2("req"),
     message: {
-      id: id("msg"),
+      id: id2("msg"),
       model: "claude-opus-4-8",
       role: "assistant",
       type: "message",
