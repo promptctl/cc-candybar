@@ -452,7 +452,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   function send({ frame, unsent, exitAfterFlush, settled }: Reply): void {
     const settle =
       exitAfterFlush === null
-        ? undefined
+        ? (): void => {}
         : (): void => daemon.exit(exitAfterFlush);
     // [LAW:no-silent-failure] Said in the daemon's log as well as to the
     // client: a render's event records the failure, but no other reply
@@ -472,7 +472,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
               ? lostAt(phase, err.code ?? err.message, err)
               : TAKEN,
         );
-        settle?.();
+        settle();
       });
     } catch (e) {
       // [LAW:no-silent-failure] The response is lost (socket already torn
@@ -485,7 +485,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
           e as NodeJS.ErrnoException,
         ),
       );
-      settle?.();
+      settle();
     }
   }
 
