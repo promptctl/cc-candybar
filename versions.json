@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1107",
+      "ref": "refs/pull/1107/merge",
+      "sha": "de73c5d00837ba51c5fcbc5512e9147fc06cefd1",
+      "timestamp": "2026-12-14T17:46:36.471Z",
+      "commits": [
+        {
+          "sha": "de73c5d00837ba51c5fcbc5512e9147fc06cefd1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:40:51Z",
+          "message": "Merge 13c361d8ce75779c3e7a5ed7725f8f11c3ccb961 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "13c361d8ce75779c3e7a5ed7725f8f11c3ccb961",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:40:36-07:00",
+          "message": "refactor(renderer): address law review pass 2 — loud unreadable transitions, deal strips as lists, one target lookup per change\n"
+        },
+        {
+          "sha": "60267bd7848ae7ed8ece129783ac7b7e88647b9a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:23:43-07:00",
+          "message": "refactor(renderer): a stepped file carries its layer change, so applying a step asks nothing again\n"
+        },
+        {
+          "sha": "6eddc047ee98fbb6654fc682d9ba2a019bfd1223",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:22:55-07:00",
+          "message": "refactor(renderer): address law review pass 1 — required observers, typed outcome fold, deal strips required, per-track clocks\n"
+        },
+        {
+          "sha": "29438e5c5293ef9ae7af3faea6102fb56046c9fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:11:10-07:00",
+          "message": "refactor(render): trim the clock table and the observer defaults\n"
+        },
+        {
+          "sha": "c781dc7ba89847435d93b24d0992216c94d1d792",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:21-07:00",
+          "message": "refactor(render): absent observers and panel extras are values that do nothing, resolved once\n"
+        },
+        {
+          "sha": "76ff784d09f0509af689a75b48b8fc0a0c457894",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:01:37-07:00",
+          "message": "refactor(renderer): one total fold of a lane's reading, one fold of git's outcome fields\n"
+        },
+        {
+          "sha": "4adf32d9d6d5ba1b219029b66c42abbf938a4e49",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:57:59-07:00",
+          "message": "style(renderer): format\n"
+        },
+        {
+          "sha": "321227bce17d3fb5478f85a418d3ecff86ddf795",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:57:41-07:00",
+          "message": "refactor(renderer): a transition track's clock is one row, asked once per track\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1103",
       "ref": "refs/pull/1103/merge",
       "sha": "1096c1a1c77cbdc21b07556a23060de06c84f49b",
@@ -453,70 +524,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T10:24:48-07:00",
           "message": "refactor(daemon): renderer host carries its declaration, deliveries and effect kinds in data\n\nA start resets the declared subscriptions to a fresh undeclared record\ninstead of three undefined fields, an origin nobody follows is the\nordinary unfollowed delivery, each effect kind has one exhaustive arm,\nwhether a turn's acts are performed is decided once per turn, a turn no\nrenderer received is its own variant, a click's pending hold is a\nrelease the admission carries, and a host's stores always prepare\nsettings.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1107",
-      "ref": "refs/pull/1107/merge",
-      "sha": "b6e4f7697f70b7657f4e0a52623b7c85ddd01081",
-      "timestamp": "2026-12-14T17:29:13.349Z",
-      "commits": [
-        {
-          "sha": "b6e4f7697f70b7657f4e0a52623b7c85ddd01081",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:24:33Z",
-          "message": "Merge 60267bd7848ae7ed8ece129783ac7b7e88647b9a into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "60267bd7848ae7ed8ece129783ac7b7e88647b9a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:23:43-07:00",
-          "message": "refactor(renderer): a stepped file carries its layer change, so applying a step asks nothing again\n"
-        },
-        {
-          "sha": "6eddc047ee98fbb6654fc682d9ba2a019bfd1223",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:22:55-07:00",
-          "message": "refactor(renderer): address law review pass 1 — required observers, typed outcome fold, deal strips required, per-track clocks\n"
-        },
-        {
-          "sha": "29438e5c5293ef9ae7af3faea6102fb56046c9fb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:11:10-07:00",
-          "message": "refactor(render): trim the clock table and the observer defaults\n"
-        },
-        {
-          "sha": "c781dc7ba89847435d93b24d0992216c94d1d792",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:04:21-07:00",
-          "message": "refactor(render): absent observers and panel extras are values that do nothing, resolved once\n"
-        },
-        {
-          "sha": "76ff784d09f0509af689a75b48b8fc0a0c457894",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:01:37-07:00",
-          "message": "refactor(renderer): one total fold of a lane's reading, one fold of git's outcome fields\n"
-        },
-        {
-          "sha": "4adf32d9d6d5ba1b219029b66c42abbf938a4e49",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:57:59-07:00",
-          "message": "style(renderer): format\n"
-        },
-        {
-          "sha": "321227bce17d3fb5478f85a418d3ecff86ddf795",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:57:41-07:00",
-          "message": "refactor(renderer): a transition track's clock is one row, asked once per track\n"
         }
       ]
     },

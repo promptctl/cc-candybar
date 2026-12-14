@@ -39539,7 +39539,7 @@ function describeValue(value, crossed) {
   const path42 = /* @__PURE__ */ new Set();
   let remaining = 100;
   const limit = (text7) => text7.length > 4096 ? text7.slice(0, 4096) + "\u2026" : text7;
-  function describe3(item2) {
+  function describe2(item2) {
     if (--remaining < 0 || path42.size >= 10) return "\u2026";
     try {
       if (typeof item2 === "string")
@@ -39558,7 +39558,7 @@ function describeValue(value, crossed) {
       return UNINSPECTABLE;
     }
   }
-  const descriptorText = (field2) => "value" in field2 ? describe3(field2.value) : "[Accessor]";
+  const descriptorText = (field2) => "value" in field2 ? describe2(field2.value) : "[Accessor]";
   function objectDetail(item2) {
     if (isReportedError(item2)) {
       const original = crossed?.(item2);
@@ -39613,7 +39613,7 @@ function describeValue(value, crossed) {
             fields4.push("\u2026");
             break;
           }
-          fields4.push(describe3(key) + " => " + describe3(value2));
+          fields4.push(describe2(key) + " => " + describe2(value2));
         }
       } else {
         for (const entry of Set.prototype.values.call(item2)) {
@@ -39621,7 +39621,7 @@ function describeValue(value, crossed) {
             fields4.push("\u2026");
             break;
           }
-          fields4.push(describe3(entry));
+          fields4.push(describe2(entry));
         }
       }
       return (map ? "Map" : "Set") + " { " + fields4.join(", ") + " }";
@@ -39648,7 +39648,7 @@ function describeValue(value, crossed) {
     if (!fields4.length) return array ? "[]" : "{}";
     return (array ? "[ " : "{ ") + fields4.join(", ") + (array ? " ]" : " }");
   }
-  return describe3(value);
+  return describe2(value);
 }
 
 // src/utils/integer-presentation.ts
@@ -60025,20 +60025,33 @@ function isTransition(record3) {
   const { clock } = record3;
   return isPlainObject(clock) && clock.playing === true && finite(clock.origin) && finite(clock.time) && finite(clock.rate) && clock.rate > 0;
 }
-function readRecord(raw, accepts2) {
-  if (raw === null) return null;
+function readRecord(raw, accepts2, what) {
+  if (raw === null) return { kind: "none" };
+  let parsed2;
   try {
-    const parsed2 = JSON.parse(raw);
-    return accepts2(parsed2) ? parsed2 : null;
-  } catch {
-    return null;
+    parsed2 = JSON.parse(raw);
+  } catch (e) {
+    return { kind: "unreadable", reason: `${what} is not JSON: ${String(e)}` };
   }
+  return accepts2(parsed2) ? { kind: "read", record: parsed2 } : { kind: "unreadable", reason: `${what} is no record this build reads` };
 }
-var readTransition = (raw) => readRecord(raw, isTransition);
+var readTransition = (raw) => readRecord(raw, isTransition, "the settings transition");
 var readDealTransition = (raw) => readRecord(
   raw,
-  (value) => hasTracks(value, isDealTrack)
+  (value) => hasTracks(value, isDealTrack),
+  "the deal transition"
 );
+function heldRecord(read3, log) {
+  switch (read3.kind) {
+    case "none":
+      return null;
+    case "read":
+      return read3.record;
+    case "unreadable":
+      log("warn", read3.reason);
+      return null;
+  }
+}
 var dealOrigin = (origin, hostClock) => hostClock === void 0 ? null : JSON.stringify([hostClock, origin]);
 
 // src/config-hint.ts
@@ -70499,7 +70512,7 @@ function catalogueFor(config) {
 }
 var parses = (row, value) => row.parse(value) !== null;
 var sessionClock = (track2) => ({
-  seconds: reelSeconds(track2),
+  seconds: () => reelSeconds(track2),
   start: track2.start,
   strip: (row, domains) => {
     const options = controlOptions(row.domain, domains);
@@ -70509,21 +70522,13 @@ var sessionClock = (track2) => ({
   now: (at) => at
 });
 var wallClock = (track2) => ({
-  seconds: dealReelSeconds(track2),
+  seconds: () => dealReelSeconds(track2),
   start: track2.received,
   strip: (row) => [track2.to, ...track2.options].every((v) => parses(row, v)) ? dealReel(track2, track2.options) : null,
   place: (reel) => reel,
   now: (_at, tick) => tick
 });
-var clocks = /* @__PURE__ */ new WeakMap();
-function clockOf(track2) {
-  let clock = clocks.get(track2);
-  if (!clock) {
-    clock = track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
-    clocks.set(track2, clock);
-  }
-  return clock;
-}
+var clockOf = (track2) => track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
 function reelFor(config, track2) {
   const catalogue = catalogueFor(config);
   const known = catalogue.reels.get(track2);
@@ -70539,17 +70544,14 @@ function reelAt(config, track2, session) {
   const reel = reelFor(config, track2);
   return reel && clockOf(track2).place(reel, session);
 }
-function shownAt2(config, track2, session, at, tick) {
-  const reel = reelAt(config, track2, session);
-  return reel && reel.at(clockOf(track2).now(at, tick));
-}
 var recordEnds = /* @__PURE__ */ new WeakMap();
 function stillSpinning(record3, time) {
   let end = recordEnds.get(record3);
   if (!end) {
     end = { at: -Infinity, roundedDown: false };
     for (const track2 of record3.tracks) {
-      const { seconds: duration2, start } = clockOf(track2);
+      const { seconds, start } = clockOf(track2);
+      const duration2 = seconds();
       const at = start + duration2;
       const roundedDown = at - start < duration2;
       if (at > end.at || at === end.at && roundedDown)
@@ -70581,19 +70583,22 @@ function settingsFrame(config, records, clock, { at, tick }, values2) {
   const dealTracks = spinning(deal, tick);
   if (!sessionTracks.length && !dealTracks.length) return null;
   const visible = values2();
+  const tickClock = { playing: true, origin: at, time: tick, rate: 1 };
   const sample = (tracks, now3) => tracks.flatMap((track2) => {
     const reel = visible.get(track2.key) === track2.to && reelAt(config, track2, clock);
     const next3 = reel ? reel.validUntil(now3) : Infinity;
-    return reel && Number.isFinite(next3) ? [{ key: track2.key, value: reel.at(now3), reel, next: next3 }] : [];
+    return reel && Number.isFinite(next3) ? [{ key: track2.key, value: reel.at(now3), next: next3, reel }] : [];
   });
   const sessions = sample(sessionTracks, at);
   const deals = sample(dealTracks, tick);
   const shown = new Map([...sessions, ...deals].map((s) => [s.key, s.value]));
-  const tickClock = { playing: true, origin: at, time: tick, rate: 1 };
-  const earliestDeal = [...deals].sort((a, b) => a.next - b.next).slice(0, 1);
+  const earliest = deals.reduce(
+    (best, d) => best !== null && best.next <= d.next ? best : d,
+    null
+  );
   const validUntil = Math.min(
     ...sessions.map((s) => s.next),
-    ...earliestDeal.map((d) => Timeline.run(tickClock, d.reel).validUntil(at))
+    earliest ? Timeline.run(tickClock, earliest.reel).validUntil(at) : Infinity
   );
   return shown.size ? {
     shown,
@@ -70603,14 +70608,14 @@ function settingsFrame(config, records, clock, { at, tick }, values2) {
     validUntil
   } : null;
 }
-function observeTransition(store, frames, session, origin, configFor, received, readings, hostClock, animate, ruleSeeds) {
+function observeTransition(store, frames, session, origin, configFor, received, readings, hostClock, animate, log, ruleSeeds) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
   if (!animate && raw === null && rawDeal === null) return void 0;
   const id2 = originKey(origin);
   const scope = dealOrigin(id2, hostClock);
-  const oldDeal = readDealTransition(rawDeal);
-  const prior = readTransition(raw);
+  const oldDeal = heldRecord(readDealTransition(rawDeal), log);
+  const prior = heldRecord(readTransition(raw), log);
   const previous2 = prior?.origin === id2 ? prior : null;
   const wall = readings.at - (readings.tick - received);
   const held = frames.effects(session, previous2?.clock);
@@ -70628,7 +70633,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     ...oldDeal?.origin === scope ? oldDeal.tracks : []
   ].filter((track2) => {
     const own2 = clockOf(track2);
-    return own2.now(start, received) - own2.start < own2.seconds;
+    return own2.now(start, received) - own2.start < own2.seconds();
   });
   const config = configFor();
   const sessionHold = clock.playing ? clock.rate / frames.drawingFps(session) : 0;
@@ -70645,18 +70650,15 @@ function observeTransition(store, frames, session, origin, configFor, received, 
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
-      const spun = outgoing?.to === before ? shownAt2(config, outgoing, clock, wall, received) : null;
+      const spun = outgoing?.to === before ? reelAt(config, outgoing, clock)?.at(
+        clockOf(outgoing).now(wall, received)
+      ) : void 0;
       const from = spun ?? before ?? ruleSeeds?.get(key);
       const endpoints = { key, to: after, received };
       let track2;
-      if (dealt.has(key)) {
-        if (scope === null) continue;
-        const signed = dealt.get(key);
-        if (signed && !signed.includes(after)) continue;
-        const row = settingTable(config).rows.get(key);
-        const offered = signed ?? (row && dealOptions(row, catalogueFor(config).domains));
-        if (!offered?.length) continue;
-        const options = offered.includes(after) ? offered : [after, ...offered];
+      const options = dealt.get(key);
+      if (options !== void 0) {
+        if (scope === null || !options.includes(after)) continue;
         track2 = { ...endpoints, from, clock: "wall", start: wall, options };
       } else {
         if (from === void 0 || from === after || !clock.playing) continue;
@@ -71303,9 +71305,9 @@ function retiredBecause(key, value) {
     return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === void 0)
     return "no menu is keyed that way in this build";
-  if (key === SETTINGS_TRANSITION_KEY && !readTransition(value))
+  if (key === SETTINGS_TRANSITION_KEY && readTransition(value).kind !== "read")
     return "unreadable settings transition";
-  if (key === DEAL_TRANSITION_KEY && !readDealTransition(value))
+  if (key === DEAL_TRANSITION_KEY && readDealTransition(value).kind !== "read")
     return "unreadable deal transition";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
     return "not a record of a failed click this build reads";
@@ -86869,9 +86871,9 @@ function dateInput(value, calendar) {
 }
 var DisplayDate = class extends Date {
   #describe;
-  constructor(instant, describe3) {
+  constructor(instant, describe2) {
     super(instant);
-    this.#describe = describe3;
+    this.#describe = describe2;
   }
   toString() {
     return Number.isNaN(this.getTime()) ? "Invalid Date" : this.#describe(this);
@@ -87008,7 +87010,7 @@ function dateFunctions(timeZone, clock) {
       validUntil: dateBoundary(until2)
     })
   );
-  const describe3 = (date) => {
+  const describe2 = (date) => {
     const zone = calendar.nameAt(date, "long");
     const local = apply4(
       sprig,
@@ -87022,7 +87024,7 @@ function dateFunctions(timeZone, clock) {
   const display = (value) => {
     if (!(value instanceof Date))
       throw new Error("Sprig date function did not return a Date");
-    return new DisplayDate(value.getTime(), describe3);
+    return new DisplayDate(value.getTime(), describe2);
   };
   const bind3 = (name, fn) => {
     const spec = sprig[name];
@@ -91223,10 +91225,10 @@ function baseOf(config, sessionPick) {
     return bases[depth === -1 ? SELECTORS.length : depth];
   };
 }
-function differing(rows, session, baseOf2, targetOf) {
+function differing(rows, session, baseOf2, targetOf2) {
   return rows.flatMap(([name, row]) => {
     const value = spelled(session, name);
-    return value === null || value === spelled(baseOf2(name), name) ? [] : [{ ...row, value, target: targetOf(row) }];
+    return value === null || value === spelled(baseOf2(name), name) ? [] : [{ ...row, value, target: targetOf2(row) }];
   });
 }
 function sessionSettingValue(config, sessionPick, name) {
@@ -99523,8 +99525,9 @@ var RenderCache = class {
     return runInAction(
       () => this.presentations.accept(id2, candidate, (drawn, clock) => {
         const store = this.deps.sessionState;
-        const current = readTransition(
-          store.get(session, SETTINGS_TRANSITION_KEY)
+        const current = heldRecord(
+          readTransition(store.get(session, SETTINGS_TRANSITION_KEY)),
+          this.log
         );
         if (!current || sameClock(current.clock, clock)) return clock;
         if (!sameTracks(current, drawn)) return current.clock;
@@ -104225,7 +104228,8 @@ var NavigationHistory = class {
 init_globals();
 var MAX_STEPS = 50;
 var EMPTY2 = { past: [], future: [] };
-var identity3 = (c) => c.kind === "session" ? `session:${c.key}` : `layer:${c.role}:${c.digest}`;
+var targetOf = (c) => c.kind === "session" ? { identity: `session:${c.key}`, what: `session setting "${c.key}"` } : { identity: `layer:${c.role}:${c.digest}`, what: `the ${c.role} layer` };
+var identity3 = (c) => targetOf(c).identity;
 var recorded = (noted2) => {
   if (noted2.kind === "session") return noted2;
   const { prepared, ...target } = noted2;
@@ -104487,10 +104491,7 @@ function without3(steps2, gone) {
   return steps2.map((step4) => step4.filter((c) => !gone.has(identity3(c)))).filter((step4) => step4.length > 0);
 }
 function describeStep(step4) {
-  return step4.map(describe).join(", ");
-}
-function describe(change) {
-  return change.kind === "session" ? `session setting "${change.key}"` : `the ${change.role} layer`;
+  return step4.map((c) => targetOf(c).what).join(", ");
 }
 var TOWARD = { before: invertChanges, after: (changes) => changes };
 function stepOf2(click2, sessionId2, change, to2) {
@@ -104499,7 +104500,7 @@ function stepOf2(click2, sessionId2, change, to2) {
     return click2.held.get(sessionId2, change.key) === change[from] ? { kind: "session", key: change.key, value: change[to2] } : {
       kind: "moved",
       target: identity3(change),
-      what: `session setting "${change.key}"`
+      what: targetOf(change).what
     };
   const live = click2.current(change);
   const file = click2.files.pathOf(live.role);
@@ -104507,7 +104508,7 @@ function stepOf2(click2, sessionId2, change, to2) {
     return {
       kind: "moved",
       target: identity3(live),
-      what: `the ${live.role} layer (${file === null ? "this session renders from none now" : "it is another file now"})`
+      what: `${targetOf(live).what} (${file === null ? "this session renders from none now" : "it is another file now"})`
     };
   const applied3 = applyChanges(
     requireLayerText(file, click2.files.read(file)),
@@ -106787,6 +106788,13 @@ var slash2 = (args, ctx) => {
     line: action2.slash
   });
 };
+function impliedStrip(config, key, after) {
+  const row = settingTable(config).rows.get(key);
+  if (row === void 0)
+    throw new Error(`deal: no setting "${key}" for an implied change to spin`);
+  const options = dealOptions(row, configOptionDomains(config));
+  return options.length === 0 || options.includes(after) ? options : [after, ...options];
+}
 function runOf3({ action: action2, capture: capture4 }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
@@ -107026,7 +107034,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   )) ? visibleSettings(scoped.configFor(origin), pick2) : null;
   const dealPicks = new Map(
     [...chosen].flatMap(
-      ([key, choice2]) => choice2.options ? [[key, choice2]] : []
+      ([key, choice2]) => choice2.options ? [[key, { value: choice2.value, options: choice2.options }]] : []
     )
   );
   const dealValues = observe2 && animate && origin !== null && dealPicks.size ? visibleSettings(
@@ -107094,9 +107102,10 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
           const dealt = new Map(
             [...dealPicks].map(([key, choice2]) => [key, choice2.options])
           );
+          const config = ctx.configFor(origin, sid);
           for (const { key, after } of changes)
-            if (!chosen.has(key) && dealValues?.get(key) === after)
-              dealt.set(key, void 0);
+            if (after !== null && !chosen.has(key) && dealValues?.get(key) === after)
+              dealt.set(key, impliedStrip(config, key, after));
           observe2(change, current, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);
@@ -107500,7 +107509,11 @@ function sessionSource(deps) {
     );
     const record3 = (key, parse3) => {
       const raw = store.derive(key, "computed", () => pick2(key));
-      return store.derive(key + ".parsed", "computed", () => parse3(raw.read()));
+      return store.derive(
+        key + ".parsed",
+        "computed",
+        () => heldRecord(parse3(raw.read()), deps.log)
+      );
     };
     const sessionReels = record3(SETTINGS_TRANSITION_KEY, readTransition);
     const dealReels = record3(DEAL_TRANSITION_KEY, readDealTransition);
@@ -108272,6 +108285,7 @@ function build(booted, attached, settingsChanged) {
         sessionState: edits.view,
         worldStates,
         home: booted.locations.home,
+        log,
         history: (sessionId2) => edits.depth(sessionId2, settingsHistory),
         // Measured against the gate of the config the view draws with.
         navigation: (sessionId2, config) => (edits.draft(sessionId2)?.navigation ?? navigationHistory).depth(
@@ -108365,6 +108379,7 @@ function build(booted, attached, settingsChanged) {
       { at: time.at, tick: time.tick },
       booted.hostClock,
       animate,
+      log,
       ruleSeeds
     ),
     settingsTransactions: booted.settingsTransactions,
@@ -121363,7 +121378,7 @@ var PaneVisibility = class {
 // src/daemon/tmux-source-authority.ts
 init_globals();
 var claimKey = (claim) => JSON.stringify([claim.pid]);
-var describe2 = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
+var describe = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
 var MAX_PENDING_CLAIMS = 256;
 var TmuxSourceAuthority = class {
   constructor(deps) {
@@ -121455,7 +121470,7 @@ var TmuxSourceAuthority = class {
     this.changed(held).catch((error) => {
       this.deps.log(
         "error",
-        `source ${describe2(held.source)}: ${failureOf(error).message}`
+        `source ${describe(held.source)}: ${failureOf(error).message}`
       );
     });
   }
@@ -121485,7 +121500,7 @@ var TmuxSourceAuthority = class {
           if (held.reason !== proof.reason)
             this.deps.log(
               "warn",
-              `source ${describe2(held.source)}: ${proof.reason}`
+              `source ${describe(held.source)}: ${proof.reason}`
             );
           held.reason = proof.reason;
         } else {
