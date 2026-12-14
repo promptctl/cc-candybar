@@ -6,17 +6,12 @@
 const RFC3339 =
   /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))$/;
 
-const isLeap = (year: number): boolean =>
-  (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-
+// The calendar knows each month's length: day 0 of the next month is the
+// month's last day.
 function daysIn(year: number, month: number): number {
-  return month === 2
-    ? isLeap(year)
-      ? 29
-      : 28
-    : [4, 6, 9, 11].includes(month)
-      ? 30
-      : 31;
+  const last = new Date(0);
+  last.setUTCFullYear(year, month, 0);
+  return last.getUTCDate();
 }
 
 // Milliseconds since the epoch, or null for text that is no RFC 3339 instant.

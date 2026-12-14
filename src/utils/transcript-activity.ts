@@ -80,18 +80,24 @@ export interface EntryActivity {
 // a text block — both forms are read anyway, since one is free).
 const COMMAND_NAME = /<command-name>\s*([^<\s][^<]*?)\s*<\/command-name>/;
 
-function slashCommand(text: unknown): string | undefined {
-  if (typeof text !== "string") return undefined;
-  return COMMAND_NAME.exec(text)?.[1];
+// [LAW:parse-dont-validate] A field of a value a transcript line gives, read
+// without trusting its shape: anything but an object has no fields.
+export function fieldOf(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
 }
 
 function todoItems(input: unknown): readonly TodoItem[] | undefined {
-  const todos = (input as { todos?: unknown } | undefined)?.todos;
+  const todos = fieldOf(input, "todos");
   if (!Array.isArray(todos)) return undefined;
   const items: TodoItem[] = [];
   for (const raw of todos) {
-    if (typeof raw !== "object" || raw === null) continue;
-    const { content, activeForm, status } = raw as Record<string, unknown>;
+    const [content, activeForm, status] = [
+      fieldOf(raw, "content"),
+      fieldOf(raw, "activeForm"),
+      fieldOf(raw, "status"),
+    ];
     const active = status === "in_progress";
     const text =
       active && typeof activeForm === "string" ? activeForm : content;
@@ -108,14 +114,11 @@ function todoItems(input: unknown): readonly TodoItem[] | undefined {
 export function turnText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
-  const block = content.find(
-    (b): b is { type: "text"; text: string } =>
-      typeof b === "object" &&
-      b !== null &&
-      (b as { type?: unknown }).type === "text" &&
-      typeof (b as { text?: unknown }).text === "string",
+  const block: unknown = content.find(
+    (b) =>
+      fieldOf(b, "type") === "text" && typeof fieldOf(b, "text") === "string",
   );
-  return block?.text ?? "";
+  return String(fieldOf(block, "text") ?? "");
 }
 
 /**
@@ -135,51 +138,47 @@ export function entryActivity(
   const finished: string[] = [];
   let todos: readonly TodoItem[] | undefined;
 
-  if (Array.isArray(content)) {
-    for (const block of content) {
-      if (typeof block !== "object" || block === null) continue;
-      const b = block as Record<string, unknown>;
-      switch (b.type) {
-        case "tool_use": {
-          const { id, name } = b;
-          if (typeof id !== "string" || typeof name !== "string") break;
-          started.push({ id, name });
-          // The todo list rides its own tool call's input. A later block in the
-          // same entry supersedes an earlier one: it is the newer state.
-          if (name === "TodoWrite") todos = todoItems(b.input) ?? todos;
-          break;
-        }
-        case "tool_result": {
-          const id = b.tool_use_id;
-          if (typeof id === "string") finished.push(id);
-          break;
-        }
-        default:
-          break;
-      }
+  // [LAW:dataflow-not-control-flow] A block of any other type, or no block
+  // at all, contributes nothing.
+  for (const block of Array.isArray(content) ? content : []) {
+    const [type, id, name] = [
+      fieldOf(block, "type"),
+      fieldOf(block, "id"),
+      fieldOf(block, "name"),
+    ];
+    if (
+      type === "tool_use" &&
+      typeof id === "string" &&
+      typeof name === "string"
+    ) {
+      started.push({ id, name });
+      // The todo list rides its own tool call's input. A later block in the
+      // same entry supersedes an earlier one: it is the newer state.
+      if (name === "TodoWrite")
+        todos = todoItems(fieldOf(block, "input")) ?? todos;
     }
+    const answers = fieldOf(block, "tool_use_id");
+    if (type === "tool_result" && typeof answers === "string")
+      finished.push(answers);
   }
 
   // A `<command-name>` tag is the command only in a prompt a person wrote; an
   // assistant echoing the tag back is discussing a command, not running one.
   const command =
-    kind === "prompt" ? slashCommand(turnText(content)) : undefined;
+    kind === "prompt" ? COMMAND_NAME.exec(turnText(content))?.[1] : undefined;
 
-  // [LAW:polishing-by-subtraction] Undefined when there is nothing to say, so
-  // the whole-tree cost scan retains not one extra byte for the entries it folds
-  // (assistant text and usage lines carry no activity at all).
-  if (
-    started.length === 0 &&
-    finished.length === 0 &&
-    todos === undefined &&
-    command === undefined
-  ) {
-    return undefined;
-  }
-  return {
-    ...(started.length > 0 && { started }),
-    ...(finished.length > 0 && { finished }),
-    ...(todos !== undefined && { todos }),
-    ...(command !== undefined && { command }),
-  };
+  // [LAW:polishing-by-subtraction] A field is absent when it has nothing to
+  // say, and the activity is undefined when no field has, so the whole-tree
+  // cost scan retains not one extra byte for the entries it folds (assistant
+  // text and usage lines carry no activity at all). Asked once, over every
+  // field alike.
+  const said = Object.entries({
+    started: started.length > 0 ? started : undefined,
+    finished: finished.length > 0 ? finished : undefined,
+    todos,
+    command,
+  }).filter(([, value]) => value !== undefined);
+  return said.length > 0
+    ? (Object.fromEntries(said) as EntryActivity)
+    : undefined;
 }
