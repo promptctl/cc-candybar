@@ -2330,8 +2330,10 @@ segment. Declared inline in `root`:
   group lets the view go and the bar draws every level again; so do closing
   whatever encloses it, Back, and the menus' idle close. A view writes no file,
   changes no other session's bar, and keeps what the session may write: every
-  level it can save to is still offered. A level group names no `key` and is
-  never `open: true` (both load errors).
+  level it can save to is still offered. A level group names no `key`, is
+  never `open: true`, and sits in a file its level draws: a `"user"` group in
+  the repository's file would be left out of its own view, which hides the
+  toggle that closes it (all three are load errors).
 - `open: true` — initially open; at most one group per shared key.
 - `direction` — how the body container stacks (`vertical` default). Every
   row of the open body leads with a `✕` that closes the group (it writes the

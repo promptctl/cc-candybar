@@ -86,7 +86,7 @@ import {
   modeInForce,
   modeIsOpen,
 } from "../config/click-mode.js";
-import { LEVEL_KEY, WHOLE_BAR, viewLevelOf } from "../config/view-level.js";
+import { LEVEL_KEY, viewHeld, viewLevelOf } from "../config/view-level.js";
 import type { FeedDraw, Feeds } from "./feeds.js";
 import { sampleFeedScene } from "./feed-scene.js";
 import type { TurnTime } from "./turn-time.js";
@@ -294,13 +294,10 @@ export function viewLanes(
   // declare a live host surface. A draft changes the bar's preview until
   // Save lands, and a level view changes what is drawn, never which window,
   // pane or engine draws it.
-  const { whole } = reference.entry;
-  const surface =
-    committed ??
-    (whole === reference.entry
-      ? null
-      : { settings: parts.sessionState, state: whole.state });
-  if (surface === null) return declaredLane(reference.view.source.effective());
+  const surface = committed ?? {
+    settings: parts.sessionState,
+    state: reference.entry.whole.state,
+  };
   const { config, authoredRoots } = surface.state;
   return declaredLane(
     resolveEffectiveGlobals(
@@ -842,8 +839,9 @@ export function drawRender(
     sessionState.get(sessionId, CLICK_MODE_KEY),
     surfaceOf(pointer),
   );
-  const levelHeld =
-    viewLevelOf(sessionState.get(sessionId, LEVEL_KEY)) !== WHOLE_BAR;
+  const levelHeld = viewHeld(
+    viewLevelOf(sessionState.get(sessionId, LEVEL_KEY)),
+  );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),
     drawing,
@@ -1168,8 +1166,7 @@ export function drawRender(
           tick: readings.tick,
           // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
           // and a level view held, are open state as a menu is: the same idle
-          // period ends them. A view can be held by a group its own level
-          // cuts away, which no click can then close.
+          // period ends them.
           shown:
             frame.rows.some((row) => row.kind === "menu") ||
             modeIsOpen(mode) ||

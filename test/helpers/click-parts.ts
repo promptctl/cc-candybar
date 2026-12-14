@@ -35,6 +35,7 @@ import { bookedContext } from "./click";
 import { snapshotOf } from "./main-renderer";
 import { loadSnapshot } from "../../src/config/dsl-loader";
 import type { DslConfig } from "../../src/config/dsl-types";
+import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { originKey } from "../../src/config-hint";
 import type { SessionBook } from "../../src/daemon/session-book";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
@@ -92,8 +93,8 @@ export function clickParts(
     // renderer wires it.
     verbs: verbsOver({
       ...verbCtx,
-      configFor: (origin, editing) =>
-        delivered.get(originKey(origin)) ?? verbCtx.configFor(origin, editing),
+      configFor: (origin, session) =>
+        delivered.get(originKey(origin)) ?? verbCtx.configFor(origin, session),
       log: turnLog.add,
       clickLanded: (sessionId) => {
         verbCtx.clickLanded(sessionId);
@@ -108,7 +109,7 @@ export function clickParts(
       managedFolders: () => [],
       referenceView: () => null,
       configure: (origin, snapshot) => {
-        const loaded = loadSnapshot(snapshot, HOST.home, verbCtx.configFor(origin), { warned: () => {} });
+        const loaded = loadSnapshot(snapshot, HOST.home, DEFAULT_DSL_CONFIG, { warned: () => {} });
         delivered.set(originKey(origin), loaded.config);
       },
       holdsConfig: (origin) => delivered.has(originKey(origin)),

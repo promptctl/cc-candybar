@@ -144,7 +144,7 @@ function rig(
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     // What the render cache reads off the file's raw parse (render.ts).
     const fileHeld = fileHeldSettings(
-      loadConfigSource("<user>", text, DEFAULT_DSL_CONFIG, NO_PROJECT, ALLOWED)
+      loadConfigSource("<user>", "user", text, DEFAULT_DSL_CONFIG, NO_PROJECT, ALLOWED)
         .raw,
     );
     return { config, store, registry, compiled, fileHeld };

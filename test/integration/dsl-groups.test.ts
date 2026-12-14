@@ -24,11 +24,13 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
 import { ConfigError } from "../../src/config/dsl-loader";
+import { loadChain } from "../helpers/discovered-load";
+import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import type { LayerRole } from "../../src/config/layer-role";
 import { effectsOf, landsAt } from "../helpers/click";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import {
   LEVEL_KEY,
-  WHOLE_BAR,
   viewLevelOf,
 } from "../../src/config/view-level";
 
@@ -407,7 +409,7 @@ describe("level groups", () => {
     expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe("project");
 
     await clickToggle(render(), "groups.saveMenu", "closed");
-    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe(WHOLE_BAR);
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe("every");
   });
 
   const expectIssue = (src: string, re: RegExp) =>
@@ -427,6 +429,31 @@ describe("level groups", () => {
 
   test("a level group starts closed", () => {
     expectIssue(levelGroup(`open: true,`), /both "level" and open: true/);
+  });
+
+  // A view leaves out every file above its level, so a group in one of
+  // those files would hide the very toggle that closes its view.
+  test("a level group sits in a file its level draws", () => {
+    const load = (role: LayerRole, level: LayerRole) =>
+      loadChain(
+        [{ role, path: `/${role}.json5` }],
+        DEFAULT_DSL_CONFIG,
+        { warned: () => {} },
+        { texts: () => levelGroup("").replace("level: 'user'", `level: '${level}'`) },
+      );
+    expect(() => load("project", "user")).toThrow(
+      /asks for the "user" level, which leaves out this project file/,
+    );
+    expect(() => load("local", "project")).toThrow(
+      /asks for the "project" level, which leaves out this local file/,
+    );
+    for (const [role, level] of [
+      ["user", "user"],
+      ["project", "project"],
+      ["project", "local"],
+      ["local", "local"],
+    ] as const)
+      expect(() => load(role, level)).not.toThrow();
   });
 
   test("a level that is no saved level is refused", () => {

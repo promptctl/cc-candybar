@@ -76,6 +76,8 @@ const THREE = () =>
 function levelCache(
   source: SourceOf<ViewSource> = SOURCES_NOTHING,
   maxEntries?: number,
+  // A log line the cache throws on instead of writing, as a defect would.
+  refuses: (line: string) => boolean = () => false,
 ) {
   const sessionState = new SessionState();
   for (const sid of [S1, S2]) handedIn(sessionState, sid);
@@ -89,7 +91,10 @@ function levelCache(
       gates: bareGates(),
       sessionState,
       source,
-      log: (_level, line) => logs.push(line),
+      log: (_level, line) => {
+        if (refuses(line)) throw new Error(`refused: ${line}`);
+        logs.push(line);
+      },
     },
     {
       budgetBytes: byteCountOf(64 * COMPILE_BYTES),
@@ -278,6 +283,42 @@ describe("a session's bar at one saved level", () => {
     }
   });
 
+  // The user's file draws an action only the project's declares: the whole
+  // bar loads, the files up to global do not, and the bar says so rather
+  // than draw a level it cannot.
+  test("a level whose own files do not load says so on the bar", () => {
+    const { cache, hold, request } = levelCache();
+    try {
+      cache.configure(
+        origin(),
+        snapshot([
+          layer("user", {
+            kind: "text",
+            text: `{ segments: { said: { template: '{{ action "extra" "X" }}' } }, root: { h: ['said'] } }`,
+          }),
+          layer("project", {
+            kind: "text",
+            text: "{ actions: { extra: { set: 'k', to: 'v' } } }",
+          }),
+        ]),
+      );
+      request(S1);
+      const access = () => {
+        using reference = cache.referenceView(S1);
+        return reference!.view.configAccess();
+      };
+      expect(access().kind).toBe("available");
+      hold(S1, "user");
+      cache.settleViews();
+      expect(access()).toMatchObject({
+        kind: "unavailable",
+        error: expect.stringContaining("extra"),
+      });
+    } finally {
+      cache.close();
+    }
+  });
+
   test("a config offered while a view is held reaches the view", () => {
     const { cache, hold, padding, request, drawn } = levelCache();
     try {
@@ -368,6 +409,49 @@ describe("a session's bar at one saved level", () => {
       );
       expect(padding(drawn(S2)!)).toBe(2);
       failing = false;
+    } finally {
+      cache.close();
+    }
+  });
+  // [LAW:no-ambient-temporal-coupling] A settle runs as every turn ends and
+  // before every due draw, so a load that throws is tried once for what the
+  // session draws, and again by its next request, which says so on its bar.
+  test("a level whose load throws is tried once per move, and the session's next request tries it again", () => {
+    let refusing = false;
+    let attempts = 0;
+    const { cache, hold, logs, padding, request } = levelCache(
+      SOURCES_NOTHING,
+      undefined,
+      (line) => {
+        if (!refusing || !line.startsWith("render-cache compile built"))
+          return false;
+        attempts++;
+        return true;
+      },
+    );
+    // Each file draws its own words, so each level compiles on its own.
+    const worded = (role: LayerRole, value: number): Layer =>
+      layer(role, {
+        kind: "text",
+        text: `{ globals: { padding: ${value} }, segments: { said: { template: '${role}' } }, root: { h: ['said'] } }`,
+      });
+    try {
+      cache.configure(
+        origin(),
+        snapshot([worded("user", 1), worded("project", 2), worded("local", 3)]),
+      );
+      request(S1);
+      hold(S1, "user");
+      refusing = true;
+      for (const _turn of [1, 2, 3]) cache.settleViews();
+      expect(attempts).toBe(1);
+      expect(
+        logs.filter((line) => line.startsWith('session view settle failed sid="s1"')),
+      ).toHaveLength(1);
+      expect(() => request(S1)).toThrow(/refused: render-cache compile built/);
+      expect(attempts).toBe(2);
+      refusing = false;
+      expect(padding(request(S1))).toBe(1);
     } finally {
       cache.close();
     }

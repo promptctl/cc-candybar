@@ -1888,22 +1888,21 @@ describe("a feed's frame", () => {
 });
 
 describe("a level view", () => {
-  // [LAW:effects-at-boundaries] What a level view changes is what is drawn:
-  // the frame the feed pushes next draws the level, while the window, pane
-  // and engine the host runs stay the whole bar's.
-  test("a level held between requests reaches the next pushed frame, and the surface stays the whole bar's", async () => {
-    const t = renderer();
+  // The user's file and, handed in over it, a project file that chooses the
+  // engine and says its own words: a bar a view at the user level draws
+  // differently, followed by a feed.
+  async function levelBar(verbs?: RendererVerbs) {
+    const t = renderer(verbs);
     const context = checked(undefined, "level.json5");
     fs.writeFileSync(
       path.join(dir, "level.json5"),
       JSON.stringify({
+        globals: { menuTimeout: 15 },
         segments: { said: { template: "USER-SAYS" } },
         root: { h: ["said"] },
       }),
     );
     answered(await configure(t, context));
-    // The host found a project file over the user's: it chooses the engine,
-    // and its own words.
     const origin = context.requested;
     const config = t.rig.cache.snapshotFor(origin);
     const project: Layer = {
@@ -1929,6 +1928,14 @@ describe("a level view", () => {
     const whole = await dueFrame(t.r);
     expect(textOf(parseFrame(whole.bar))).toContain("PROJECT-SAYS");
     answered(await done(t.r, { session: SESSION, id: whole.receipt }, true));
+    return t;
+  }
+
+  // [LAW:effects-at-boundaries] What a level view changes is what is drawn:
+  // the frame the feed pushes next draws the level, while the window, pane
+  // and engine the host runs stay the whole bar's.
+  test("a level held between requests reaches the next pushed frame, and the surface stays the whole bar's", async () => {
+    const t = await levelBar();
     const surface = viewLanes(t.parts, SESSION, null);
     expect(surface).not.toBeNull();
 
@@ -1946,6 +1953,46 @@ describe("a level view", () => {
     const again = await dueFrame(t.r, 2);
     expect(textOf(parseFrame(again.bar))).toContain("PROJECT-SAYS");
   });
+
+  // [LAW:no-ambient-temporal-coupling] A view held is open state, so its
+  // draw starts the menus' idle period; the close that ends it lets the
+  // view go before the same due turn draws the feed's frame.
+  test("the idle close lets a view go, and the frame of its own due turn draws every level", async () => {
+    let parts: MainRendererParts | undefined;
+    const t = await levelBar({
+      ...NO_VERBS,
+      closeIdle: () =>
+        parts!.sessionState.set(SESSION, LEVEL_KEY, DISCLOSURE_CLOSED),
+    });
+    parts = t.parts;
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, levelMember("user", "asker"));
+    answered(await followFeed(t.r));
+    const atUser = await dueFrame(t.r, 1);
+    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
+    answered(await done(t.r, { session: SESSION, id: atUser.receipt }, true));
+
+    const closed = await dueFrame(t.r, 1 + 15);
+    expect(textOf(parseFrame(closed.bar))).toContain("PROJECT-SAYS");
+  });
+
+  test.each(["user", "project", "local"] as const)(
+    "a view held at %s draws a menu shown",
+    async (level) => {
+      const { r, parts, rig } = renderer();
+      await request({ r, rig });
+      rig.sessionState.set(SESSION, LEVEL_KEY, levelMember(level, "asker"));
+      using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
+      const { candidate } = drawRender(
+        parts,
+        setup,
+        LIVE_REQUEST,
+        new Set(),
+        UNFOLLOWED_FEEDS,
+        null,
+      );
+      expect(candidate.frame.menu.shown).toBe(true);
+    },
+  );
 });
 
 describe("the world state the host hands in", () => {

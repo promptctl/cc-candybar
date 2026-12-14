@@ -79,7 +79,7 @@ import {
   type DisclosureNest,
 } from "../../config/disclosure-nest";
 import { DISCLOSURE_CLOSED } from "../../config/disclosure";
-import { LEVEL_KEY, WHOLE_BAR, viewLevelOf } from "../../config/view-level.js";
+import { LEVEL_KEY, viewHeld, viewLevelOf } from "../../config/view-level.js";
 import {
   CLICK_MODE_KEY,
   DEFAULT_CLICK_MODE,
@@ -277,17 +277,21 @@ export interface DaemonContext {
     change: SettingsPresentation,
   ) => void;
   readonly clickLanded: (sessionId: SessionId) => void;
-  // [LAW:effects-at-boundaries] The config a session renders with, looked up
-  // by the inputs its last render resolved from (the render cache owns it), so
-  // `save` compares the session against the same config the bar was drawn from.
-  readonly configFor: (origin: RenderOrigin, editing?: SessionId) => DslConfig;
+  // [LAW:effects-at-boundaries] The config `session` renders with at `origin`
+  // (the render cache owns it): its open edit's draft, at the level it views,
+  // so every click gates, nests and saves against the config the bar was
+  // drawn from.
+  readonly configFor: (origin: RenderOrigin, session: SessionId) => DslConfig;
   // [LAW:single-enforcer] Where every click's config writes go: changes its
   // turn returns, and its consequence held until they land
   // (src/renderer/config-writes.ts).
   readonly configWrites: ConfigWrites;
   // The storage folder of each source that config declares, from the same
   // render state: what a `run` supersedes.
-  readonly sourcesFor: (origin: RenderOrigin) => DeclaredSources;
+  readonly sourcesFor: (
+    origin: RenderOrigin,
+    session: SessionId,
+  ) => DeclaredSources;
   // What the diagnostic the frame renderer `by` last delivered for the
   // session listed under `key` copies; undefined when it lists none under it.
   readonly diagnosticCopy: (
@@ -888,7 +892,7 @@ function proveLoadsAsLayer(
 function sessionConfig(
   ctx: Pick<ClickContext, "configFor" | "session" | "context">,
 ): DslConfig {
-  return ctx.configFor(sessionOrigin(ctx));
+  return ctx.configFor(sessionOrigin(ctx), ctx.session);
 }
 
 function menuContext(
@@ -906,8 +910,11 @@ function menuContext(
 function nestOf(
   ctx: DaemonContext,
   origin: RenderOrigin | null,
+  session: SessionId,
 ): DisclosureNest {
-  return origin === null ? NO_NEST : disclosureNest(ctx.configFor(origin));
+  return origin === null
+    ? NO_NEST
+    : disclosureNest(ctx.configFor(origin, session));
 }
 
 // [LAW:single-enforcer] The layer a config write names in the session's
@@ -975,7 +982,7 @@ const setConfig: VerbHandler = (args, ctx) => {
     args: [key = "", incoming = ""],
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate = ctx.gates.config.gateFor(config);
   if (!key) {
     throw new BadVerbArgs(
@@ -1021,7 +1028,7 @@ const stepConfig: VerbHandler = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate = ctx.gates.config.gateFor(config);
   const params = gate.rangeParamsFor(key);
   if (!params) {
@@ -1372,7 +1379,7 @@ const ringConfig: VerbHandler = (args, ctx) => {
     args: [name = "", ...rest],
   } = configArgs(ctx, "ring-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const into = heldLayer(ctx, origin, role);
   const { ring, next, turn } = landRing(
     "ring-config",
@@ -1476,7 +1483,7 @@ const save: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const pick = (key: string) => ctx.sessionState.get(sid, key);
   const drafts = settingDrafts(config, pick);
   const placements = placementDrafts(config, pick);
@@ -1586,7 +1593,7 @@ const savePreset: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-preset", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const snapshot = presetSnapshot(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
@@ -1636,7 +1643,7 @@ const saveThemeDefault: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-theme-default", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const save = themeDefaultSave(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
@@ -1693,7 +1700,9 @@ const resetConfig: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config.gateFor(ctx.configFor(origin)).listKeys();
+  const known = ctx.gates.config
+    .gateFor(ctx.configFor(origin, ctx.session))
+    .listKeys();
   const unknown =
     keys.length === 0 ? [""] : keys.filter((k) => !known.includes(k));
   if (unknown.length > 0) {
@@ -1730,7 +1739,7 @@ const applyLayoutOp: VerbHandler = (args, ctx) => {
     args: [key = "", opToken = ""],
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate = ctx.gates.config.gateFor(ctx.configFor(origin));
+  const gate = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate.listKeys().join(", ")})`,
@@ -1832,7 +1841,7 @@ const slash: VerbHandler = (args, ctx) => {
   const [line = ""] = args;
   const sid = ctx.session;
   const declared = Object.values(
-    ctx.configFor(sessionOrigin(ctx)).actions,
+    ctx.configFor(sessionOrigin(ctx), ctx.session).actions,
   ).filter((a): a is SlashAction => "slash" in a);
   const action = declared.find((a) => a.slash === line);
   if (action === undefined) {
@@ -1885,14 +1894,14 @@ function runOf(
 ): Extract<ActRequest, { kind: "run" }> {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
-  const actions = ctx.configFor(origin).actions;
+  const actions = ctx.configFor(origin, ctx.session).actions;
   const decl = Object.hasOwn(actions, action) ? actions[action] : undefined;
   if (decl === undefined || !("run" in decl)) {
     throw new BadVerbArgs(
       `"${action}" is not a run action this session's config declares`,
     );
   }
-  const sources = ctx.sourcesFor(origin);
+  const sources = ctx.sourcesFor(origin, ctx.session);
   return {
     kind: "run",
     session: sid,
@@ -2045,7 +2054,6 @@ function journaled<C extends DaemonContext>(
           ...ctx,
           snapshotFor: (of: RenderOrigin) =>
             ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of),
-          configFor: (of: RenderOrigin) => ctx.configFor(of, sid),
         };
   const edit = draft?.begin((file, text, read) =>
     proveLoadsAsLayer(scoped, origin, file, text, read),
@@ -2072,7 +2080,7 @@ function journaled<C extends DaemonContext>(
   const failures: unknown[] = [];
   const sessionState = closingView(
     writes,
-    (target) => (target === sid ? nestOf(scoped, origin) : NO_NEST),
+    (target) => (target === sid ? nestOf(scoped, origin, sid) : NO_NEST),
     (line) => ctx.log("info", line),
   );
   // [LAW:single-enforcer] Choosing a menu uses the same disclosure rules as
@@ -2120,7 +2128,7 @@ function journaled<C extends DaemonContext>(
           destination,
           files,
           ctx.snapshotFor(origin),
-          settingTable(scoped.configFor(origin)).rows,
+          settingTable(scoped.configFor(origin, sid)).rows,
         );
         proveSettingPicks(
           {
@@ -2181,7 +2189,8 @@ function journaled<C extends DaemonContext>(
     if (origin !== null && picks.some((p) => isPlacementDraftKey(p.key))) {
       const touched = new Set(picks.map((p) => p.key));
       const guards = new Set<string>();
-      for (const row of settingTable(scoped.configFor(origin)).placements) {
+      for (const row of settingTable(scoped.configFor(origin, sid))
+        .placements) {
         const floor = rangeOf(row.decl)?.atLeast;
         if (floor === undefined) continue;
         const floorKey = row.key.slice(0, -row.setting.length) + floor;
@@ -2207,7 +2216,7 @@ function journaled<C extends DaemonContext>(
       ? ctx.observeSettings(
           sid,
           origin,
-          () => scoped.configFor(origin),
+          () => scoped.configFor(origin, sid),
           received,
           animate,
           ruleSeeds,
@@ -2225,7 +2234,7 @@ function journaled<C extends DaemonContext>(
       [...journal.writes(sid).keys()].some(
         (key) => key === EDIT_MODE_KEY || isSettingKey(key),
       ))
-      ? visibleSettings(scoped.configFor(origin), pick)
+      ? visibleSettings(scoped.configFor(origin, sid), pick)
       : null;
   const dealPicks = new Map(
     [...chosen].flatMap(([key, choice]) =>
@@ -2238,7 +2247,7 @@ function journaled<C extends DaemonContext>(
   const dealValues =
     observe && animate && origin !== null && dealPicks.size
       ? visibleSettings(
-          scoped.configFor(origin),
+          scoped.configFor(origin, sid),
           (key) => dealPicks.get(key)?.value ?? pick(key),
         )
       : null;
@@ -2400,7 +2409,7 @@ export function closeIdleMenus(
   effects: Effect[],
 ): void {
   journaled("menu-idle", sid, context, ctx, effects, (c) => {
-    const nest = nestOf(c, c.context?.durable.origin ?? null);
+    const nest = nestOf(c, c.context?.durable.origin ?? null, sid);
     // An edit's work is what the save cell counts (the files it changed and
     // the drafts a save would write) and redo besides, which the cell does not
     // show but a timer must not discard.
@@ -2425,25 +2434,22 @@ export function closeIdleMenus(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY)),
     );
     // [LAW:no-ambient-temporal-coupling] A level view ends with the menus,
-    // whoever held it: a group its own level cuts away is drawn nowhere a
-    // click could close it.
-    const levelHeld =
-      viewLevelOf(c.sessionState.get(sid, LEVEL_KEY)) !== WHOLE_BAR;
-    // [LAW:nothing-unseen] What the choice closes is what the log names, once
-    // each: a level group drawn as a root is one of the roots too.
+    // as any open state does.
+    const levelHeld = viewHeld(viewLevelOf(c.sessionState.get(sid, LEVEL_KEY)));
+    // [LAW:nothing-unseen] What the choice closes is what the log names, each
+    // key once: a level group drawn as a root holds the level key too.
+    const closing = new Set([
+      ...roots.map(({ key }) => key),
+      ...(levelHeld ? [LEVEL_KEY] : []),
+    ]);
     const closed = [
-      ...new Map(
-        [
-          ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
-          ...(levelHeld ? [{ key: LEVEL_KEY, value: DISCLOSURE_CLOSED }] : []),
-          ...(modeOpen
-            ? [
-                { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
-                { key: HOVER_KEY, value: NO_HOVER },
-              ]
-            : []),
-        ].map((write) => [write.key, write] as const),
-      ).values(),
+      ...[...closing].map((key) => ({ key, value: DISCLOSURE_CLOSED })),
+      ...(modeOpen
+        ? [
+            { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
+            { key: HOVER_KEY, value: NO_HOVER },
+          ]
+        : []),
     ];
     c.menu.choose(sid, closed, () => menuContext(c, sid, sessionConfig(c)));
     c.log(

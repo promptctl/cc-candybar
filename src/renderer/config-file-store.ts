@@ -37,7 +37,7 @@ import {
   type LayerContent,
 } from "../config/config-snapshot.js";
 import { requireLayerText } from "./config-writes.js";
-import { LAYER_ROLES, type LayerRole } from "../config/layer-role.js";
+import { layerRank, type LayerRole } from "../config/layer-role.js";
 import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
 import type {
   DslConfig,
@@ -476,8 +476,6 @@ interface Seen extends WriteLayer {
 }
 type HeldLayer = Layer & { readonly text: string };
 
-const rank = (role: LayerRole): number => LAYER_ROLES.indexOf(role);
-
 function seenBy(layer: WriteLayer, read: (file: string) => LayerContent): Seen {
   const held = (layers: readonly Layer[]): HeldLayer[] =>
     layers.flatMap((l) => {
@@ -487,8 +485,8 @@ function seenBy(layer: WriteLayer, read: (file: string) => LayerContent): Seen {
   const { chain } = layer.snapshot;
   return {
     ...layer,
-    below: held(chain.filter((l) => rank(l.role) < rank(layer.role))),
-    above: held(chain.filter((l) => rank(l.role) > rank(layer.role))),
+    below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
+    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
   };
 }
 

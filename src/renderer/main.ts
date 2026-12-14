@@ -974,7 +974,8 @@ function build(
     configFor: (origin, sid) =>
       renderCache.getOrCreate(origin, sid).state.config,
     // The storage folders of the same entry `configFor` reads the config of.
-    sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
+    sourcesFor: (origin, sid) =>
+      renderCache.getOrCreate(origin, sid).state.sources,
     diagnosticCopy: (sessionId, by, key) =>
       renderCache.drawnCopy(sessionId, by, key),
   };

@@ -24,7 +24,7 @@ import { fileHeldSettings } from "./setting-drafts.js";
 import {
   layerForRole,
   retainsConfig,
-  revisionAt,
+  cutAt,
   revisionOf,
   writable,
   type ConfigRevision,
@@ -44,7 +44,11 @@ import {
   type DroppedFileError,
 } from "../config/dsl-loader.js";
 import type { LayerRole } from "../config/layer-role.js";
-import { LEVEL_KEY, WHOLE_BAR, viewLevelOf } from "../config/view-level.js";
+import {
+  LEVEL_KEY,
+  viewLevelOf,
+  type ViewLevel,
+} from "../config/view-level.js";
 import type {
   DslConfig,
   RawDslConfig,
@@ -472,8 +476,6 @@ export interface CacheEntry {
   // [LAW:one-source-of-truth] The origin used for loading, declaring sources
   // and subscribing is the same value.
   readonly origin: RenderOrigin;
-  // Where the entry sits in the map.
-  readonly key: string;
   // The session the entry is one session's own for (an edit's draft, and a
   // level view of it), or null for one any session at its origin draws.
   readonly owner: SessionId | null;
@@ -1368,6 +1370,13 @@ interface EntryInput {
   readonly cause: LoadCause;
 }
 
+// The inputs of the entries one session draws from.
+interface DrawnInputs {
+  readonly whole: EntryInput;
+  readonly at: ViewLevel;
+  readonly level: EntryInput | null;
+}
+
 // [LAW:single-enforcer] Whether `entry` holds a load of `offered`: the same
 // digest, and no throw since it took one. What reconciling an entry, and
 // settling a view on it, both ask.
@@ -1439,6 +1448,10 @@ export class RenderCache<
   // [LAW:no-silent-failure] A frame sees the opening's error while the view
   // is absent. An open feed keeps the entry eligible for a config retry.
   private readonly openFailures = new Map<SessionId, OpenFailure<F>>();
+  // [LAW:no-ambient-temporal-coupling] What each session's view was last
+  // settled toward (`settle`): the entry it draws and the revisions it and
+  // the whole bar are offered. Held until the host ends the session.
+  private readonly aims = new Map<SessionId, string>();
   // [LAW:one-source-of-truth] One compile per compile key, shared by every
   // state carrying that key, and dropped with the last of them (reclaim).
   private readonly compiles = new Map<string, CompiledConfig>();
@@ -1568,12 +1581,44 @@ export class RenderCache<
   //
   // The entry `session` draws from at `origin`, or with no session the
   // origin's whole bar: the whole entry, and over it the session's level
-  // entry when its level cuts anything.
+  // entry when its level leaves out a file.
   getOrCreate(origin: RenderOrigin, session?: SessionId): CacheEntry {
-    const whole = this.wholeInput(origin, session);
+    return this.entryOf(this.drawnInputs(origin, session));
+  }
+
+  private entryOf({ whole, level }: DrawnInputs): CacheEntry {
     const wholeEntry = this.entryAt(whole, null);
-    const level = this.levelInput(whole, session);
     return level === null ? wholeEntry : this.entryAt(level, wholeEntry);
+  }
+
+  // What `session` draws from at `origin`: the whole bar's input, the level
+  // it views it at, and that level's input, or none when the level leaves
+  // out no file the whole bar draws. A level entry that drew every file would
+  // build the whole bar's state at the cost of an entry and a second
+  // directory registry running its sources again. Sessions at one origin and
+  // level share a level entry; over a draft it is the editing session's own.
+  private drawnInputs(origin: RenderOrigin, session?: SessionId): DrawnInputs {
+    const whole = this.wholeInput(origin, session);
+    // [LAW:one-source-of-truth] The level is the session state the views
+    // draw by, so a view and the level it is drawn at read one store.
+    const at =
+      session === undefined
+        ? "every"
+        : viewLevelOf(this.deps.sessionState.get(session, LEVEL_KEY));
+    const offered = cutAt(whole.offered, at);
+    return {
+      whole,
+      at,
+      level:
+        offered === null
+          ? null
+          : {
+              ...whole,
+              key: `${whole.key}\0level:${at}`,
+              offered,
+              cause: { kind: "level" },
+            },
+    };
   }
 
   // [LAW:one-source-of-truth] The shared entry is keyed by origin. An active
@@ -1595,32 +1640,6 @@ export class RenderCache<
           offered: draft,
           owner: session,
           cause: { kind: "edit" },
-        };
-  }
-
-  // The session's level view of `whole`, or none when its level cuts nothing:
-  // a view of every file the whole bar draws is the whole bar's entry, since
-  // a copy would build the same state at the cost of an entry and a second
-  // directory registry running its sources again. Sessions at one origin and
-  // level share it; over a draft it is the editing session's own.
-  private levelInput(
-    whole: EntryInput,
-    session?: SessionId,
-  ): EntryInput | null {
-    // [LAW:one-source-of-truth] The level is the session state the views
-    // draw by, so a view and the level it is drawn at read one store.
-    const level =
-      session === undefined
-        ? WHOLE_BAR
-        : viewLevelOf(this.deps.sessionState.get(session, LEVEL_KEY));
-    const offered = revisionAt(whole.offered, level);
-    return offered === whole.offered
-      ? null
-      : {
-          ...whole,
-          key: `${whole.key}\0level:${level}`,
-          offered,
-          cause: { kind: "level" },
         };
   }
 
@@ -1647,7 +1666,6 @@ export class RenderCache<
     const { loaded, selected } = this.enter(origin, offered, null);
     const entry: CacheEntry = {
       origin,
-      key,
       owner,
       get whole() {
         return whole ?? this;
@@ -1765,9 +1783,8 @@ export class RenderCache<
   // is drawn from when that moves between requests: an edit opening, moving
   // or ending, a level held or let go, a config offered. Run as each turn
   // ends and before a due turn draws, so pushed frames and click validation
-  // see what the session draws now. Each session settles on its own: one
-  // whose load throws keeps the fault on its own entry and the failure in
-  // its own frames, and stalls no other session's settle.
+  // see what the session draws now. Each session settles on its own, and
+  // stalls no other session's settle.
   settleViews(): void {
     const sessions = new Set([
       ...this.views.keys(),
@@ -1777,6 +1794,9 @@ export class RenderCache<
       try {
         this.settle(sessionId);
       } catch (error) {
+        // [LAW:no-silent-failure] The settle tries a move once; the session's
+        // next request opens the same entries again and draws the throw on
+        // its bar.
         this.log(
           "error",
           `session view settle failed sid=${JSON.stringify(sessionId)}: ${String(error)}`,
@@ -1795,9 +1815,15 @@ export class RenderCache<
         ? { entry: this.leaseOf(view).entry, requestOf: view.facts }
         : this.pinnedFailure(sessionId);
     if (previous === undefined) return;
-    const { origin } = previous.entry;
-    const whole = this.wholeInput(origin, sessionId);
-    const target = this.levelInput(whole, sessionId) ?? whole;
+    const inputs = this.drawnInputs(previous.entry.origin, sessionId);
+    const { whole } = inputs;
+    const target = inputs.level ?? whole;
+    // [LAW:no-ambient-temporal-coupling] A move is tried once: a load that
+    // throws is tried again when what the session draws moves, or by its
+    // next request, never by every turn and due draw between.
+    const aim = `${target.key}\0${target.offered.digest}\0${whole.offered.digest}`;
+    if (this.aims.get(sessionId) === aim) return;
+    this.aims.set(sessionId, aim);
     const drawn = this.entries.get(target.key);
     if (
       drawn === previous.entry &&
@@ -1805,11 +1831,18 @@ export class RenderCache<
       holdsLoadOf(drawn.whole, whole.offered)
     )
       return;
-    const entry = this.getOrCreate(origin, sessionId);
-    // getOrCreate reloads an existing entry in place, reopening its views.
-    // Only moving to a different entry needs another opening here.
-    if (entry !== previous.entry)
+    const entry = this.entryOf(inputs);
+    // entryOf reloads an existing entry in place, reopening its views. Only
+    // moving to a different entry needs another opening here.
+    if (entry !== previous.entry) {
       this.viewOf(entry, entry.state, previous.requestOf(sessionId), "reload");
+      // [LAW:nothing-unseen] Which entry a session draws, and at which level,
+      // is a line whenever it moves.
+      this.log(
+        "info",
+        `session view moved sid=${JSON.stringify(sessionId)} level=${inputs.at} entry=${JSON.stringify(target.key)}`,
+      );
+    }
     this.dropOwned(sessionId, new Set([entry, entry.whole]));
     this.observers.onViewChanged?.(sessionId);
   }
@@ -1973,7 +2006,7 @@ export class RenderCache<
           source: this.deps.source,
           changed: (sid) => this.observers.onViewChanged?.(sid),
           log: this.log,
-          configAccess: () => this.accessTo(entry.whole),
+          configAccess: () => this.accessTo(entry),
         },
         currentRequest === undefined
           ? undefined
@@ -2001,8 +2034,13 @@ export class RenderCache<
 
   // [LAW:one-source-of-truth] A draft holds its original file content for
   // preview. Only the current host observation says if it can write through.
-  private accessTo(entry: CacheEntry): ConfigAccess {
-    const held = this.configDeliveries.get(originKey(entry.origin));
+  //
+  // What may be written is the whole bar's at every level, since a save
+  // writes files the view may leave out. A load is said by the whole bar's
+  // and then the drawn level's, so a level that does not load is said too.
+  private accessTo(drawn: CacheEntry): ConfigAccess {
+    const { whole } = drawn;
+    const held = this.configDeliveries.get(originKey(whole.origin));
     if (held === undefined)
       return {
         kind: "unavailable",
@@ -2012,7 +2050,10 @@ export class RenderCache<
     // its writes: a draft that loads can save over a committed file that
     // does not. An entry whose latest load threw holds no load of what it
     // was offered, whatever it last loaded.
-    const error = entry.fault ?? entry.lastError;
+    const error =
+      [whole, drawn]
+        .map((entry) => entry.fault ?? entry.lastError)
+        .find((thrown) => thrown !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
     for (const { role, path, content } of held.snapshot.chain)
       if (content.kind === "unreadable")
@@ -2020,7 +2061,7 @@ export class RenderCache<
           kind: "unavailable",
           error: `The ${role} config layer at ${path} could not be read: ${content.error}`,
         };
-    return { kind: "available", roles: entry.state.writable };
+    return { kind: "available", roles: whole.state.writable };
   }
 
   private leaseOf(view: SessionView<S, F>): ViewReferences {
@@ -2061,6 +2102,7 @@ export class RenderCache<
   // sweep): its view closes, and the failure no feed shows goes with it.
   retireSession(sessionId: SessionId): void {
     this.openFailures.delete(sessionId);
+    this.aims.delete(sessionId);
     const view = this.views.get(sessionId);
     if (view !== undefined) this.retireView(view, "idle");
     this.presentations.retire(sessionId);

@@ -3,7 +3,8 @@
 // the loader's, which reads every text from here and opens no file.
 // (docs/design/host-and-renderer.md §7)
 
-import { LAYER_ROLES, type LayerRole } from "./layer-role.js";
+import type { LayerRole } from "./layer-role.js";
+import { draws, type ViewLevel } from "./view-level.js";
 import type { PluginScope } from "./loader/plugin-scope.js";
 import type { Advisory } from "./loader/diagnostics.js";
 import type { Checkout } from "../utils/git-root.js";
@@ -80,40 +81,47 @@ export function revisionOf(snapshot: ConfigSnapshot): ConfigRevision {
   };
 }
 
-const cuts = new WeakMap<ConfigRevision, Map<LayerRole, ConfigRevision>>();
+// [LAW:no-shared-mutable-globals] exception: a memo this function alone
+// writes, keyed weakly by revisions, which are immutable. A cut is a pure
+// function of its revision and level, so the map holds nothing a recompute
+// would not give, and a revision's cuts go when it does.
+const cuts = new WeakMap<
+  ConfigRevision,
+  Map<ViewLevel, ConfigRevision | null>
+>();
 
-// [LAW:one-source-of-truth] The config drawn at `level`: every layer above it
-// as though its file held nothing, which is what the levels up to `level`
-// give. A cut layer keeps its role and path, so every file a write or a link
-// names is still in the chain, and a plugin it lists goes with it, since a
-// load skips an absent layer. The plugins found beside the chain stay: they
-// are no saved level, and a save never writes them. A cut that removes
-// nothing is the revision itself, so drawing at a level the files above do
-// not reach is drawing the whole bar. Taken once per revision and level.
-export function revisionAt(
+// [LAW:one-source-of-truth] The config drawn at `level`: every layer it does
+// not draw as though its file held nothing, which is what the levels up to
+// `level` give. A cut layer keeps its role and path, so every file a write or
+// a link names is still in the chain, and a plugin it lists goes with it,
+// since a load skips an absent layer. The plugins found beside the chain
+// stay: they are no saved level, and a save never writes them. Null when the
+// level leaves out no file the revision holds: drawing there is drawing the
+// whole bar. Taken once per revision and level.
+export function cutAt(
   revision: ConfigRevision,
-  level: LayerRole,
-): ConfigRevision {
-  const held = cuts.get(revision) ?? new Map<LayerRole, ConfigRevision>();
+  level: ViewLevel,
+): ConfigRevision | null {
+  const held =
+    cuts.get(revision) ?? new Map<ViewLevel, ConfigRevision | null>();
   cuts.set(revision, held);
   const known = held.get(level);
   if (known !== undefined) return known;
   const { snapshot } = revision;
-  const above = (role: LayerRole) =>
-    LAYER_ROLES.indexOf(role) > LAYER_ROLES.indexOf(level);
+  const left = (layer: Layer) => !draws(level, layer.role);
   const cut = snapshot.chain.some(
-    (layer) => above(layer.role) && layer.content.kind !== "absent",
+    (layer) => left(layer) && layer.content.kind !== "absent",
   )
     ? revisionOf({
         ...snapshot,
         chain: snapshot.chain.map(
           (layer): Layer =>
-            above(layer.role)
+            left(layer)
               ? { ...layer, content: { kind: "absent" }, listed: {} }
               : layer,
         ),
       })
-    : revision;
+    : null;
   held.set(level, cut);
   return cut;
 }

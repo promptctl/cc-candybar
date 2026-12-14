@@ -20,6 +20,7 @@ import { clickValue } from "../../click/wire-value.js";
 import {
   DIRECTIONS,
   type ContainerNode,
+  type GroupSugarDecl,
   type Direction,
   type InsertCell,
   type LayoutNode,
@@ -51,7 +52,7 @@ import { findKeyLine } from "./diagnostics.js";
 import { reservedNamespaceCollisions } from "./reserved-namespace.js";
 import { GROUP_NS, isReservedName } from "../reserved-names.js";
 import { LAYER_ROLES, type LayerRole } from "../layer-role.js";
-import { LEVEL_KEY, levelMember } from "../view-level.js";
+import { LEVEL_KEY, draws, levelMember } from "../view-level.js";
 import {
   describeType,
   describeValue,
@@ -796,6 +797,9 @@ function groupIssue(ctx: ValidateCtx, path: string, message: string): void {
 export function synthesizeGroupDecls(
   ctx: ValidateCtx,
   out: Mutable<RawDslConfig>,
+  // The level of the file being parsed, or null for one beneath every level
+  // (the bundled default), which a bar at any level draws.
+  file: LayerRole | null,
 ): void {
   // [LAW:single-enforcer] The disclosure primitive's shared reserved-namespace
   // enforcer (mirroring {{ menu }}'s `menus.`) — a user name under `groups.`
@@ -838,9 +842,14 @@ export function synthesizeGroupDecls(
   }
 
   // [LAW:types-are-the-program] A level group's key is the level key, so it
-  // names no key of its own; and it starts closed, since a fresh session would
-  // otherwise start inside a view nobody asked for.
-  for (const g of groups.filter((group) => group.level !== undefined)) {
+  // names no key of its own; it starts closed, since a fresh session would
+  // otherwise start inside a view nobody asked for; and it sits in a file its
+  // level draws, since a view that left the file out would hide the group
+  // that closes it.
+  const levelled = groups.flatMap((g) =>
+    g.level === undefined ? [] : [{ ...g, level: g.level }],
+  );
+  for (const { level, ...g } of levelled) {
     if (g.key !== undefined)
       groupIssue(
         ctx,
@@ -853,28 +862,33 @@ export function synthesizeGroupDecls(
         g.path,
         `group "${g.name}" declares both "level" and open: true — a level group starts closed, so no session starts inside a level view nobody asked for`,
       );
+    if (file !== null && !draws(level, file))
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" asks for the "${level}" level, which leaves out this ${file} file, so the view would hide the group that closes it — declare it in a file that level draws`,
+      );
   }
 
-  // [LAW:one-source-of-truth] One initial value per key: the single open
-  // group's member, else closed. Every var synthesized on a key carries the
-  // SAME default, so two vars reading one key cannot disagree.
-  const defaultByKey = new Map<string, { member: string; name: string }>();
-  for (const g of groups) {
-    const { key, member } = groupState(g);
-    if (!defaultByKey.has(key))
-      defaultByKey.set(key, { member: DISCLOSURE_CLOSED, name: "" });
-    if (g.open === true) {
-      const prior = defaultByKey.get(key)!;
-      if (prior.member !== DISCLOSURE_CLOSED) {
-        groupIssue(
-          ctx,
-          g.path,
-          `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true — a shared key holds one open group; pick one`,
-        );
-      }
-      defaultByKey.set(key, { member, name: g.name });
-    }
+  // [LAW:one-source-of-truth] One initial value per key: the member of the
+  // single group open on it, else closed. Every var synthesized on a key
+  // carries the SAME default, so two vars reading one key cannot disagree.
+  const openOn = new Map<string, GroupSugarDecl>();
+  for (const g of groups.filter((group) => group.open === true)) {
+    const { key } = groupState(g);
+    const prior = openOn.get(key);
+    if (prior !== undefined)
+      groupIssue(
+        ctx,
+        g.path,
+        `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true — a shared key holds one open group; pick one`,
+      );
+    openOn.set(key, g);
   }
+  const defaultOf = (key: string): string => {
+    const open = openOn.get(key);
+    return open === undefined ? DISCLOSURE_CLOSED : groupState(open).member;
+  };
 
   const variables: Record<string, VariableDecl> = {};
   const actions: Record<string, ActionDecl> = {};
@@ -894,7 +908,7 @@ export function synthesizeGroupDecls(
     // state-first (closed first): an unset or sibling-held key counts as the first
     // member, so the toggle renders ▸ and clicks to its own name — expand, auto-
     // closing the sibling on a shared key.
-    variables[name] = disclosureStateVar(key, defaultByKey.get(key)!.member);
+    variables[name] = disclosureStateVar(key, defaultOf(key));
     actions[name] = disclosureCycleAction(key, member);
     // [LAW:one-type-per-behavior] The disclosure glyph trails the label it gates, so an
     // arrow reads as belonging to the text on its LEFT — adjacent toggles
