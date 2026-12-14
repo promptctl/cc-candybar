@@ -4,15 +4,22 @@
     {
       "version": "pr-1096",
       "ref": "refs/pull/1096/merge",
-      "sha": "8a47a4a217c15e5fa2cbcfc066114ff274524c2f",
-      "timestamp": "2026-12-14T11:59:38.967Z",
+      "sha": "e70c5d1ceedc2f9077905a75f8a49edb968fb3c6",
+      "timestamp": "2026-12-14T12:09:34.540Z",
       "commits": [
         {
-          "sha": "8a47a4a217c15e5fa2cbcfc066114ff274524c2f",
+          "sha": "e70c5d1ceedc2f9077905a75f8a49edb968fb3c6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T04:58:24-07:00",
-          "message": "Merge f5d5d41ceed4a37b24325a99735bf108ac45a557 into 543e73c77a517163b424d542a11455632d6f7bda\n"
+          "timestamp": "2026-12-14T12:08:28Z",
+          "message": "Merge 22a3ff33a20568e9e626b61a3e55fdd30fe0a116 into 543e73c77a517163b424d542a11455632d6f7bda\n"
+        },
+        {
+          "sha": "22a3ff33a20568e9e626b61a3e55fdd30fe0a116",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T05:08:16-07:00",
+          "message": "refactor(agents): the today lane takes only a scan target\n\ndeclareToday accepted a directory string or a TodayTarget and fell back to Claude Code's layout for the string; every daemon caller already passes a target, so the store takes only the target and the tests build theirs.\n"
         },
         {
           "sha": "f5d5d41ceed4a37b24325a99735bf108ac45a557",

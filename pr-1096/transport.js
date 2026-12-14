@@ -112370,8 +112370,7 @@ async function foldAppended(windows, filePath2, prior, empty3, step4) {
 }
 
 // src/daemon/agent-host.ts
-function claudeTodayTarget(configDir, home) {
-  const paths2 = getClaudePaths(configDir, home);
+function claudeTodayTarget(paths2) {
   return {
     key: `claude\0${paths2.join("\0")}`,
     label: paths2.join(","),
@@ -112441,7 +112440,7 @@ var CLAUDE_CODE_HOST_ADAPTER = {
   id: CLAUDE_CODE_AGENT_ID,
   resolveTranscriptPath: (rawPath) => rawPath,
   autoCompactSettingsPath: (hints, home) => claudeSettingsPath(claudeConfigDir(hints.claudeConfigDir, home)),
-  todayTarget: (facts, home) => claudeTodayTarget(facts.hints.claudeConfigDir, home)
+  todayTarget: (facts, home) => claudeTodayTarget(getClaudePaths(facts.hints.claudeConfigDir, home))
 };
 var ANTIGRAVITY_HOST_ADAPTER = {
   id: ANTIGRAVITY_AGENT,
@@ -116859,9 +116858,8 @@ var SessionUsageStore = class {
   // no scan has answered starts its first one now — before the request or the
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
-  declareToday(references, source2) {
+  declareToday(references, target) {
     if (this.closed) return settledLane(failed("usage store closed", "read"));
-    const target = typeof source2 === "object" && source2 !== null ? source2 : claudeTodayTarget(source2, this.host.home);
     const scans = this.scans.declare(references, target);
     const set2 = this.daySet(target);
     return {
