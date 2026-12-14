@@ -65,8 +65,18 @@ export interface TranscriptFormat {
   readonly id: string;
   // Translates one record into the canonical ParsedEntry contract.
   parse(parsed: Record<string, unknown>): LineRead;
+  // The provider's prompt cache as its lines show it, or null where the
+  // provider states no lifetime for it, so no expiry is ever drawn from
+  // another provider's.
+  readonly cache: PromptCache | null;
+}
+
+export interface PromptCache {
   // Matches a raw line reporting a positive prompt-cache read or creation.
-  readonly cacheHit: RegExp;
+  readonly hit: RegExp;
+  // How long the provider keeps a cached prompt after its last use. A
+  // property of the upstream cache, not a knob of this renderer.
+  readonly ttlMs: number;
 }
 
 // A transcript file and the dialect its lines are written in.

@@ -139,9 +139,8 @@ describe("sightingOfHook", () => {
     expect(sighting.fields).not.toHaveProperty("transcript_path");
   });
 
-  it("ignores malformed feeder, pid, effort, and session_name fields from untrusted hooks", () => {
+  it("ignores malformed pid, effort, and session_name fields from untrusted hooks", () => {
     const bad = hook({
-      feeder: { name: 42, pid: 0 },
       effort: { level: 99 },
       session_name: 123,
     } as never);

@@ -110,8 +110,12 @@ export function sessionEnvironment(
 ): Environment {
   const set = (name: string | null, value: string | undefined): Environment =>
     name === null || value === undefined ? {} : { [name]: value };
+  // The host's facts replace the reported values of the variables it owns,
+  // so an id or directory reported from an outer session of the same agent
+  // never stands for this one, set or unset.
+  const owned = new Set([names.sessionId, names.dataDir]);
   const rest = Object.fromEntries(
-    Object.entries(reported).filter(([name]) => name !== names.dataDir),
+    Object.entries(reported).filter(([name]) => !owned.has(name)),
   );
   return {
     ...rest,

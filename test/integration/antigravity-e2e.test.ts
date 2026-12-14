@@ -216,7 +216,7 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
     expect(renderWidth({}, activeResult.req.sighting)).toBe(160);
   });
 
-  test("SessionUsageStore scans Antigravity brain transcripts for today totals and CacheExpiryProvider reads cache_read_tokens", async () => {
+  test("SessionUsageStore scans Antigravity brain transcripts for today totals and CacheExpiryProvider draws no Gemini cache expiry", async () => {
     const root = mkRoot("agy-today-");
     const appDataDir = path.join(root, ".gemini", "antigravity-cli");
     const transcript = path.join(
@@ -274,10 +274,9 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
         { path: transcript, format: ANTIGRAVITY_TRANSCRIPT_FORMAT },
         "first",
       );
-      expect(expiry.kind).toBe("ok");
-      if (expiry.kind === "ok") {
-        expect(expiry.value).toBeGreaterThan(Math.floor(nowMs / 1000));
-      }
+      // Gemini's cache states no lifetime, so its reads draw no countdown
+      // borrowed from Anthropic's.
+      expect(expiry.kind).toBe("absent");
       await eventually(
         () => todayLane.current().kind === "ok",
         "Antigravity today scan finishes",

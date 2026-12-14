@@ -44,14 +44,10 @@ import type {
 } from "../utils/transcript-types.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
 
-// Anthropic prompt cache TTL. A const, not a knob: it is a property of the
-// upstream cache, not of this renderer. If a future cache tier ships a
-// different TTL, that is a new arm here, not a user config field.
-const CACHE_TTL_MS = 60 * 60 * 1000;
 const TAIL_CHUNK = 64 * 1024;
 const TAIL_MAX = 1 * 1024 * 1024;
 
-// [LAW:types-are-the-program] The dialect's `cacheHit` is a cheap CANDIDATE
+// [LAW:types-are-the-program] The dialect's cache `hit` is a cheap CANDIDATE
 // filter, not the authority. It
 // matches any line mentioning a non-zero cache-token field, which includes a
 // line whose *message content* merely quotes the string (a pasted JSON snippet,
@@ -176,9 +172,12 @@ export class CacheExpiryProvider {
 export async function cacheExpiresAt(
   transcript: TranscriptRef,
 ): Promise<Outcome<number>> {
-  const lastCacheMs = await findLastCacheActivityTs(transcript);
+  // A dialect whose provider states no cache lifetime has no expiry to read.
+  const { cache } = transcript.format;
+  if (cache === null) return ABSENT;
+  const lastCacheMs = await findLastCacheActivityTs(transcript, cache.hit);
   if (lastCacheMs.kind !== "ok") return lastCacheMs;
-  return ok(Math.floor((lastCacheMs.value + CACHE_TTL_MS) / 1000));
+  return ok(Math.floor((lastCacheMs.value + cache.ttlMs) / 1000));
 }
 
 // Tail-read the JSONL transcript and return the millisecond timestamp of the
@@ -188,16 +187,21 @@ export async function cacheExpiresAt(
 // reads go through the gated transcript-fs seam (readTail), so this scanner is
 // bounded with every other transcript read instead of blocking the event loop
 // on synchronous fs.
-async function findLastCacheActivityTs({
-  path,
-  format,
-}: TranscriptRef): Promise<Outcome<number>> {
+async function findLastCacheActivityTs(
+  { path, format }: TranscriptRef,
+  hit: RegExp,
+): Promise<Outcome<number>> {
   for (const maxBytes of [TAIL_CHUNK, TAIL_MAX]) {
     const tail = await readTailText(path, maxBytes);
     // absent (no transcript yet) and failed (unreadable) both end the scan;
     // the outcome carries which one happened to the payload boundary.
     if (tail.kind !== "ok") return tail;
-    const ts = scanLastCacheTs(tail.value.text, tail.value.fromStart, format);
+    const ts = scanLastCacheTs(
+      tail.value.text,
+      tail.value.fromStart,
+      format,
+      hit,
+    );
     if (ts != null) return ok(ts);
     // The window reached the file start: the whole transcript is scanned, no
     // hit exists — growing further would re-read the same bytes.
@@ -210,6 +214,7 @@ function scanLastCacheTs(
   text: string,
   fromStart: boolean,
   format: TranscriptFormat,
+  hit: RegExp,
 ): number | null {
   const lines = text.split("\n");
   // When the window doesn't start at the file beginning, the first line is
@@ -217,7 +222,7 @@ function scanLastCacheTs(
   const start = fromStart ? 0 : 1;
   for (let i = lines.length - 1; i >= start; i--) {
     const line = lines[i];
-    if (!line || !format.cacheHit.test(line)) continue; // cheap candidate filter
+    if (!line || !hit.test(line)) continue; // cheap candidate filter
     const ts = cacheActivityTs(line, format); // authoritative: parsed usage must be > 0
     if (ts != null) return ts;
   }

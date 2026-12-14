@@ -2,10 +2,16 @@
 // read off the pane itself, because nothing else knows.
 //
 // [LAW:locality-or-seam] Each coding agent that supports pane typing supplies
-// a `PromptDriver` describing its tmux capture flags, optional stash key,
-// screen-to-PromptState detector, refusal wording, and pre-flight refusal
-// checks. Core input code (typing.ts, edge.ts, acts.ts, verbs/index.ts)
-// dispatches through `PromptDriver` with zero agent-name conditionals.
+// a `PromptDriver`: its optional stash key, its screen-to-PromptState
+// detector and its refusal wording. Core input code (typing.ts, edge.ts,
+// acts.ts, verbs/index.ts) dispatches through `PromptDriver` with zero
+// agent-name conditionals.
+//
+// No agent is typed into blind: a screen a driver does not recognise is a
+// refusal. What no read can see is a dialog that opens AFTER it — in the
+// milliseconds before the typing, or inside the agent between the paste and
+// its Enter; mid-turn streaming draws no marker to refuse on, so the edge
+// narrows that window and cannot close it.
 
 export interface PaneSnapshot {
   // tmux's `#{pane_in_mode}`: copy mode, view mode, or any other mode.

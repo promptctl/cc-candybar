@@ -151,12 +151,13 @@ const readAntigravityTotalCost: Read<number> = (value) =>
 // `3p-5h`/`3p-weekly` for third-party Claude/GPT models).
 const THIRD_PARTY_MODEL_RE = /\b(?:claude|gpt|o[134])\b/i;
 
-function antigravityQuotaFamily(hook: unknown): "3p" | "gemini" {
-  if (typeof hook !== "object" || hook === null || Array.isArray(hook))
-    return "gemini";
-  const model = (hook as { model?: unknown }).model;
+// A session with no model chosen yet is in no family, so it has no limit.
+function antigravityQuotaFamily(
+  hook: Record<string, unknown>,
+): "3p" | "gemini" | null {
+  const { model } = hook;
   if (typeof model !== "object" || model === null || Array.isArray(model))
-    return "gemini";
+    return null;
   const { id, display_name } = model as {
     id?: unknown;
     display_name?: unknown;
@@ -205,7 +206,7 @@ const readAntigravityContextWindow: Read<HookContextWindow | null> = (value) =>
     ? null
     : readContextWindow(value);
 
-function parseAntigravitySections(hook: unknown) {
+function parseAntigravitySections(hook: Record<string, unknown>) {
   const label = "Antigravity CLI's hook data";
   const family = antigravityQuotaFamily(hook);
   return {
@@ -222,16 +223,22 @@ function parseAntigravitySections(hook: unknown) {
       within("context_window", readAntigravityContextWindow),
       label,
     ),
-    fiveHour: readingOf(
-      hook,
-      within("quota", readAntigravityQuotaWindow(family, "5h")),
-      label,
-    ),
-    sevenDay: readingOf(
-      hook,
-      within("quota", readAntigravityQuotaWindow(family, "weekly")),
-      label,
-    ),
+    fiveHour:
+      family === null
+        ? ABSENT
+        : readingOf(
+            hook,
+            within("quota", readAntigravityQuotaWindow(family, "5h")),
+            label,
+          ),
+    sevenDay:
+      family === null
+        ? ABSENT
+        : readingOf(
+            hook,
+            within("quota", readAntigravityQuotaWindow(family, "weekly")),
+            label,
+          ),
   };
 }
 

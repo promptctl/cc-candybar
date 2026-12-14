@@ -234,5 +234,6 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
 export const ANTIGRAVITY_TRANSCRIPT_FORMAT: TranscriptFormat = {
   id: "antigravity",
   parse: parseAntigravityStep,
-  cacheHit: /"cache_read_tokens"\s*:\s*[1-9]/,
+  // Gemini's implicit cache states no lifetime a session could count down.
+  cache: null,
 };

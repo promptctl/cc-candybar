@@ -225,6 +225,14 @@ describe("Antigravity CLI hook sections", () => {
     );
   });
 
+  // A session with no model chosen yet is in no quota family, so neither
+  // family's bucket stands in for its limit.
+  test("shows no quota for a session with no model", () => {
+    const sections = hookSectionsOf({ ...ACTIVE_AGY_HOOK, model: null });
+    expect(sections.fiveHour).toEqual(ABSENT);
+    expect(sections.sevenDay).toEqual(ABSENT);
+  });
+
   test("selects 3p quota buckets for non-Gemini models", () => {
     const sections = hookSectionsOf({
       ...ACTIVE_AGY_HOOK,
@@ -664,6 +672,18 @@ describe("The agent of a payload", () => {
       reason: expect.stringContaining("names Claude Code"),
     });
   });
+
+  // Claude Code never sends the marker, so a marker that names no feeder is
+  // a broken feeder, never a Claude Code session.
+  test.each([[{ pid: 7 }], [{ name: "" }], ["muse"], [null]])(
+    "is refused when the feeder marker %j names no feeder",
+    (feeder) => {
+      expect(agentForHook({ feeder })).toEqual({
+        kind: "refused",
+        reason: "field 'feeder.name' is not a feeder's name",
+      });
+    },
+  );
 
   test("is the same definition when looked up again by its id", () => {
     expect(agentOf("antigravity")).toBe(AGY);

@@ -1069,10 +1069,11 @@ describe("the session's process environment", () => {
     const childSees = async (
       facts: SessionFacts,
       agent: AgentDefinition = CLAUDE_CODE_AGENT,
+      from: Record<string, string> = reported,
     ): Promise<Record<string, string>> => {
       const ran = await launcher.launch({ cwd: INHERIT_FROM_OWNER,
         bin: "/usr/bin/env",
-        environment: sessionEnvironment(reported, facts, agent.sessionVariables),
+        environment: sessionEnvironment(from, facts, agent.sessionVariables),
         category: "click.run",
       });
       if (!ran.ok) throw new Error(`env failed: ${JSON.stringify(ran)}`);
@@ -1128,10 +1129,12 @@ describe("the session's process environment", () => {
     });
     expect(agy).not.toHaveProperty("CLAUDE_PROJECT_DIR");
     // Before its first prompt the session has no conversation Antigravity
-    // CLI issued, so its programs are given no id to resume or key on.
+    // CLI issued, so its programs are given no id to resume or key on, not
+    // even one an outer Antigravity session left in its environment.
     const pending = await childSees(
       { sessionId: S9, conversation: "pending", projectDir: "/p", dataDir: "/u/.agy" },
       ANTIGRAVITY_AGENT_DEF,
+      { ...reported, ANTIGRAVITY_CONVERSATION_ID: "outer-conversation" },
     );
     expect(pending).not.toHaveProperty("ANTIGRAVITY_CONVERSATION_ID");
     expect(pending).toMatchObject({ ANTIGRAVITY_APP_DATA_DIR: "/u/.agy" });

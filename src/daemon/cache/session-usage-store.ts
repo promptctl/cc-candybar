@@ -720,9 +720,10 @@ export class SessionUsageStore {
   // makes the whole projection `failed` — a total silently missing today's
   // main work would be a confident wrong number, worse than a loud gap.
   //
-  // `claudeConfigDir` is the rendering session's `claudeConfigDir` hint, and
-  // the sum is that session plus every session whose transcript lives in THAT
-  // directory — the daemon's own env names none.
+  // The target is the rendering session's agent's transcript tree, under the
+  // data directory its environment named, and the sum is that session plus
+  // every session whose transcript lives in THAT tree — the daemon's own env
+  // names none.
   // [LAW:no-ambient-temporal-coupling] Whose `today` a record is in is read
   // off where its transcript lives: a sum over every directory seen so far, or
   // over the sessions that had asked, would move with which other sessions

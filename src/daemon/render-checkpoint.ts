@@ -216,13 +216,13 @@ export function checkRenderRequest(
   if (choice.kind === "refused")
     return { ok: false, problems: [choice.reason], deadline: null };
   const { agent, by: agentChosenBy } = choice;
-  // [LAW:single-enforcer] One trust-boundary check for incoming hookData,
-  // against the sending agent's schema. The validator reports
-  // missing/wrong-typed required fields and unknown top-level keys.
-  // Required-field problems are *protocol* failures (the agent's schema
-  // guarantees these — their absence means the sender is broken or
-  // malicious); unknown fields are advisory (the agent may have added
-  // something).
+  // [LAW:single-enforcer] One trust-boundary check for incoming hookData:
+  // the common shape every agent's payload shares (session, transcript, cwd,
+  // workspace, model), and the top-level keys the sending agent's profile
+  // knows. Required-field problems are *protocol* failures (every agent
+  // sends these — their absence means the sender is broken or malicious);
+  // unknown fields are advisory (the agent may have added something). What
+  // only one agent sends is its profile's parse.
   const { report } = validateHookData(raw, agent.hook);
   // [LAW:no-silent-failure][LAW:types-are-the-program] Gate hard on
   // schema violations. Continuing with `workspace?.project_dir` would

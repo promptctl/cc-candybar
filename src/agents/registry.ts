@@ -5,7 +5,12 @@
 
 import { ANTIGRAVITY_AGENT_DEF } from "./antigravity.js";
 import { CLAUDE_CODE_AGENT } from "./claude-code.js";
-import { MUSE_AGENT_DEF, externalFeederDefinition, feederOf } from "./muse.js";
+import {
+  FEEDER_MARKER,
+  MUSE_AGENT_DEF,
+  externalFeederDefinition,
+  feederOf,
+} from "./muse.js";
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
 import type { AgentDefinition } from "./types.js";
 
@@ -44,8 +49,9 @@ export const SESSION_ENV_VARS: readonly string[] = REGISTERED_AGENTS.flatMap(
 export type AgentChosenBy = "profile" | "named" | "default";
 
 // [LAW:types-are-the-program] The payload's agent, or why it has none: a
-// feeder that names a registered agent whose profile did not claim the
-// payload would be read downstream as that agent, so it is refused.
+// feeder marker that names no feeder, or names a registered agent whose
+// profile did not claim the payload (read downstream as that agent), is
+// refused.
 export type AgentChoice =
   | {
       readonly kind: "chosen";
@@ -61,9 +67,16 @@ export function agentForHook(raw: Record<string, unknown>): AgentChoice {
   const matched = REGISTERED_AGENTS.find((agent) => agent.hook.match(raw));
   if (matched !== undefined)
     return { kind: "chosen", agent: matched, by: "profile" };
+  // Claude Code never sends the feeder marker, so only its absence is Claude
+  // Code's; a marker that names no feeder is a broken feeder, refused.
+  if (!(FEEDER_MARKER in raw))
+    return { kind: "chosen", agent: CLAUDE_CODE_AGENT, by: "default" };
   const { name } = feederOf(raw);
   if (typeof name !== "string" || name === "")
-    return { kind: "chosen", agent: CLAUDE_CODE_AGENT, by: "default" };
+    return {
+      kind: "refused",
+      reason: "field 'feeder.name' is not a feeder's name",
+    };
   const registered = BY_ID.get(name);
   return registered === undefined
     ? { kind: "chosen", agent: externalFeederDefinition(name), by: "named" }

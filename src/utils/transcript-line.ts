@@ -187,8 +187,11 @@ function parseClaudeTranscriptRecord(
 export const CLAUDE_TRANSCRIPT_FORMAT: TranscriptFormat = {
   id: "claude-code",
   parse: parseClaudeTranscriptRecord,
-  cacheHit:
-    /"(?:cache_read_input_tokens|cache_creation_input_tokens)"\s*:\s*[1-9]/,
+  // Anthropic's prompt cache, as Claude Code requests it: one hour.
+  cache: {
+    hit: /"(?:cache_read_input_tokens|cache_creation_input_tokens)"\s*:\s*[1-9]/,
+    ttlMs: 60 * 60 * 1000,
+  },
 };
 
 // [LAW:parse-dont-validate] The one parse of a line's object into the entry
