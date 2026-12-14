@@ -120,6 +120,10 @@ const whenClosed = (stream: Readable | Writable, then: () => void): void =>
 
 const CHUNK = 64 * 1024;
 
+// [LAW:no-defensive-null-guards] A pid with no group is one whose group has
+// ended: nothing is left to signal.
+const ENDED: Group = { refuses: false, ended: () => true, deliver: () => {} };
+
 export function fakeSpawner(clock: Timekeeper): FakeSpawner {
   const registered: Array<{ match: Match; behaviour: Behaviour }> = [];
   const spawned: Spawn[] = [];
@@ -142,32 +146,37 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
   ): SpawnedChild {
     const behaviour = behaviourOf(bin, args);
     const events = new EventEmitter();
-    const out = stdioPiped(options, 1) ? pipe() : null;
-    const err = stdioPiped(options, 2) ? pipe() : null;
+    // Every stream exists inside the fake, and a program writes to its own
+    // whether or not the launch piped it: only a piped one reaches the child.
+    const out = pipe();
+    const err = pipe();
+    const outputs = [out, err].filter((_, i) => stdioPiped(options, i + 1));
+    // What no one reads is read and dropped, as a closed descriptor would.
+    for (const s of [out, err]) if (!outputs.includes(s)) s.resume();
     const stdinText: Buffer[] = [];
-    const inn = stdioPiped(options, 0)
-      ? Object.assign(
-          new Writable({
-            write(chunk: Buffer, _enc, done) {
-              stdinText.push(chunk);
-              if (behaviour?.stdin === "echo")
-                timers.push(
-                  clock.after(`fake echo ${bin}`, 0, () => out?.write(chunk)),
-                );
-              // Decoded whole, so a character split across chunks is not.
-              record.stdin = Buffer.concat(stdinText).toString();
-              done();
-            },
-          }),
-          // As the pipes' sockets have them.
-          { ref() {}, unref() {} },
-        )
-      : null;
+    const inn = Object.assign(
+      new Writable({
+        write(chunk: Buffer, _enc, done) {
+          stdinText.push(chunk);
+          if (behaviour?.stdin === "echo")
+            timers.push(
+              clock.after(`fake echo ${bin}`, 0, () => out.write(chunk)),
+            );
+          // Decoded whole, so a character split across chunks is not.
+          record.stdin = Buffer.concat(stdinText).toString();
+          done();
+        },
+      }),
+      // As the pipes' sockets have them.
+      { ref() {}, unref() {} },
+    );
+    const piped = <S>(stream: S, index: number): S | null =>
+      stdioPiped(options, index) ? stream : null;
     const child = Object.assign(events, {
       pid: undefined as number | undefined,
-      stdin: inn,
-      stdout: out,
-      stderr: err,
+      stdin: piped(inn, 0),
+      stdout: piped(out, 1),
+      stderr: piped(err, 2),
       exitCode: null as number | null,
       signalCode: null as NodeJS.Signals | null,
       ref: () => child,
@@ -188,12 +197,9 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
       // binary does, never as a program that quietly succeeded.
       spawned.push(record);
       clock.after(`fake spawn refusal ${bin}`, 0, () => {
-        inn?.destroy();
+        inn.destroy();
         events.emit("error", errno("ENOENT", "spawn", bin));
-        out?.end();
-        err?.end();
-        out?.resume();
-        err?.resume();
+        for (const s of outputs) s.end().resume();
         record.ended = { code: -2, signal: null };
         events.emit("close", -2, null);
       });
@@ -213,24 +219,24 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
       // [LAW:effects-at-boundaries] These scripted programs have no other
       // stdin reader. Retire the pipe before reporting their exit, so a late
       // write gets Node's stream error without reaching the echo program.
-      inn?.destroy();
+      inn.destroy();
       timers.forEach((clear) => clear());
       child.exitCode = code;
       child.signalCode = signal;
       record.ended = { code, signal };
-      for (const s of [out, err]) {
-        if (s !== null && s.listenerCount("data") === 0) s.resume();
-        s?.end();
+      for (const s of outputs) {
+        if (s.listenerCount("data") === 0) s.resume();
+        s.end();
       }
       events.emit("exit", code, signal);
       // [LAW:no-ambient-temporal-coupling] `close` follows the streams', as a
       // process's does, so a reader has seen every byte by then.
-      let open = [out, err].filter((s) => s !== null).length;
+      let open = outputs.length;
       const closed = () => {
         if (--open <= 0) events.emit("close", code, signal);
       };
       if (open === 0) closed();
-      else for (const s of [out, err]) if (s !== null) whenClosed(s, closed);
+      else for (const s of outputs) whenClosed(s, closed);
     };
     const ending = (code: number) =>
       clock.after(`fake exit ${bin}`, 0, () => finish(code, null));
@@ -247,10 +253,10 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
 
     timers.push(
       clock.after(`fake output ${bin}`, 0, () => {
-        if (behaviour.stdout) out?.write(behaviour.stdout);
-        if (behaviour.stderr) err?.write(behaviour.stderr);
+        if (behaviour.stdout) out.write(behaviour.stdout);
+        if (behaviour.stderr) err.write(behaviour.stderr);
         for (let left = behaviour.floods ?? 0; left > 0; left -= CHUNK) {
-          out?.write(Buffer.alloc(Math.min(left, CHUNK), "x"));
+          out.write(Buffer.alloc(Math.min(left, CHUNK), "x"));
         }
         if (Number.isFinite(behaviour.runsFor)) {
           timers.push(
@@ -261,7 +267,7 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
         }
       }),
     );
-    if (behaviour.stdin !== undefined && inn !== null) {
+    if (behaviour.stdin !== undefined) {
       inn.once("finish", () => {
         timers.push(ending(0));
       });
@@ -283,15 +289,15 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
     },
     spawn: start,
     signalGroup: (pid, sig) => {
-      const group = groups.get(pid);
-      if (group === undefined || group.ended()) return;
+      const group = groups.get(pid) ?? ENDED;
+      if (group.ended()) return;
       if (group.refuses) throw errno("EPERM", "kill", String(-pid));
       group.deliver(sig);
     },
-    groupGone: (pid) => groups.get(pid)?.ended() ?? true,
+    groupGone: (pid) => (groups.get(pid) ?? ENDED).ended(),
     signalJob: (pid, sig) => {
-      const group = groups.get(pid);
-      if (group === undefined || group.ended() || group.refuses) return false;
+      const group = groups.get(pid) ?? ENDED;
+      if (group.ended() || group.refuses) return false;
       if (sig !== 0) group.deliver(sig);
       return true;
     },
