@@ -545,12 +545,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         launchPipes.occur(change.text);
         return;
       }
-      log(
-        change.fault === null ? "info" : "warn",
-        change.fault === null
-          ? "launch lifeline running again"
-          : `launch lifeline ${change.fault}; the next launch starts another`,
-      );
+      if (change.fault === null) log("info", "launch lifeline running again");
+      else
+        log(
+          "warn",
+          `launch lifeline ${change.fault}; the next launch starts another`,
+        );
       restateOnceBuilt();
     },
   });

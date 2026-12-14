@@ -168,7 +168,8 @@ export class RecurringEvents<R> {
   occur(occurrence: R): void {
     if (this.closed) return;
     const about = this.about(occurrence);
-    const subject = this.subjects.get(about) ?? this.subjectOf(about, occurrence);
+    const subject =
+      this.subjects.get(about) ?? this.subjectOf(about, occurrence);
     // [LAW:one-source-of-truth] A subject is held when its slot holds: an
     // entry whose event could not be built holds nothing, so its next
     // occurrence is shown as a first one.
