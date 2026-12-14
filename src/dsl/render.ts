@@ -337,7 +337,15 @@ function toCachePolicy(
   helpers: HelperScope,
   at: WorkingDirectory,
 ): CachePolicy {
-  const arm = Object.keys(cache)[0] as CacheArm;
+  // CacheDecl carries no discriminator yet, so its arm is the key the table
+  // has a row for; a declaration with none is a loader invariant broken.
+  const arm = Object.keys(cache).find((key): key is CacheArm =>
+    Object.hasOwn(CACHE_POLICY, key),
+  );
+  if (arm === undefined)
+    throw new Error(
+      `Unknown CacheDecl arm — loader invariant violated: ${JSON.stringify(cache)}`,
+    );
   const lower = CACHE_POLICY[arm] as (
     cache: CacheDecl,
     helpers: HelperScope,

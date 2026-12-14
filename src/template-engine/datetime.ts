@@ -239,6 +239,8 @@ const MONTH = 31 * DAY,
 // The civil unit each Go reference token reads. A zone token changes only at
 // a zone transition, so its unit is unbounded.
 const TOKEN_UNITS: ReadonlyArray<readonly [number, readonly string[]]> = [
+  // The clock reads milliseconds, so every fraction changes each one.
+  [1, [".000", ".999", ".000000", ".999999", ".000000000", ".999999999"]],
   [SECOND, ["5", "05"]],
   [MINUTE, ["4", "04"]],
   [HOUR, ["3", "03", "15"]],
@@ -252,10 +254,13 @@ const TOKEN_UNIT: ReadonlyMap<string, number> = new Map(
   TOKEN_UNITS.flatMap(([unit, tokens]) => tokens.map((t) => [t, unit])),
 );
 
-// A fractional-second token (".000") and any token outside the table change
-// every millisecond.
+// [LAW:no-silent-failure] Every token the formatter consumes has a row: one
+// missing would otherwise redraw at some guessed rate.
 function tokenUnit(token: string): number {
-  return TOKEN_UNIT.get(token) ?? 1;
+  const unit = TOKEN_UNIT.get(token);
+  if (unit === undefined)
+    throw new Error(`Go layout token "${token}" has no civil unit`);
+  return unit;
 }
 
 function nextCivil(

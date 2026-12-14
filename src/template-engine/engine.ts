@@ -75,20 +75,28 @@ const forever = (): ClockReads => ({
   validFrom: -Infinity,
   validUntil: Infinity,
 });
-// Where a draw's clock reads land: the draw's own reads, or the innermost
-// timed answer's within it. `derivation` is the MobX derivation allowed to
-// read the clock into them; the draw's own is none.
+// Where clock reads land: the innermost timed answer's reads, else the draw's
+// own. `derivation` is the MobX derivation allowed to read the clock into
+// them; the draw's own is none.
 interface Collector {
   readonly reads: ClockReads;
   readonly derivation: unknown;
 }
 
-// The draw in progress and its innermost collector, or none between draws.
+// The innermost collector, and the draw in progress if there is one. A kept
+// globals rule settles outside any draw (src/dsl/parts.ts): its timed answer
+// collects with no draw, and a clock read inside it throws. With no context,
+// nothing collects.
 interface ClockContext {
-  readonly drawing: Drawing;
+  readonly drawing: Drawing | null;
   readonly collector: Collector;
 }
 let context: ClockContext | null = null;
+
+// The draw in progress with the collector its reads land in.
+interface DrawContext extends ClockContext {
+  readonly drawing: Drawing;
+}
 
 // A projected variable executes inside its caller's derivation. An
 // intervening ordinary computed has its own identity and may never read the
@@ -99,9 +107,12 @@ export function timedAnswer<T>(evaluate: () => T): {
   value: T;
   reads: ClockReads;
 } {
-  const outer = drawInProgress("timed answer");
+  const outer = context;
   const reads = forever();
-  context = { ...outer, collector: { reads, derivation: tracking() } };
+  context = {
+    drawing: outer === null ? null : outer.drawing,
+    collector: { reads, derivation: tracking() },
+  };
   try {
     return { value: evaluate(), reads };
   } finally {
@@ -114,10 +125,12 @@ function hear(into: ClockReads, mark: ValidityInterval): void {
   into.validUntil = Math.min(into.validUntil, mark.validUntil);
 }
 
-// Replay a cached child's observations into the parent that actually read it,
-// within the draw that reads it.
+// Replay a cached child's observations into the parent that actually read it.
+// Read where nothing collects (a kept rule settling outside a draw), they
+// have no reader.
 export function hearClockReads(reads: ClockReads): void {
-  const into = drawInProgress("cached clock reads").collector.reads;
+  if (context === null) return;
+  const into = context.collector.reads;
   hear(into, reads);
   if (reads.instant !== undefined) into.instant = reads.instant;
   if (reads.requiresDate) into.requiresDate = true;
@@ -172,7 +185,7 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     },
     reads: forever(),
   };
-  const own: ClockContext = {
+  const own: DrawContext = {
     drawing: bound,
     collector: { reads: bound.reads, derivation: null },
   };
@@ -218,15 +231,15 @@ export function requireDrawInput(path: string): void {
     );
 }
 
-function drawInProgress(read: string): ClockContext {
-  if (context === null) {
+function drawInProgress(read: string): DrawContext {
+  if (context === null || context.drawing === null) {
     throw new Error(`the clock was read outside a draw (${read})`);
   }
-  return context;
+  return { drawing: context.drawing, collector: context.collector };
 }
 
 // A read of the clock itself: only the derivation collecting it may make one.
-function clockRead(read: string): ClockContext {
+function clockRead(read: string): DrawContext {
   const derivation = tracking();
   if (derivation && derivation !== context?.collector.derivation) {
     throw new Error(

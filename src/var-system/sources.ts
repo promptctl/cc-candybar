@@ -485,7 +485,7 @@ export class SourceRegistry {
   // show (openView).
   private readonly publishedNow = computed(
     (): Published => ({
-      values: this.sourceNames.map((name) => this.store.stored(name)),
+      values: this.sourceNames.map((name) => this.options.store.stored(name)),
       faults: [...this.policyFaults.values(), ...this.runFaults.values()],
     }),
   );
@@ -493,18 +493,8 @@ export class SourceRegistry {
     return this.publishedNow.get();
   }
 
-  private readonly store: VariableStore;
-  readonly region: RegionalSettings;
-  private readonly defaultEmptyValue: string;
-  private readonly sessionState: StateKeyReader;
-
   constructor(private readonly options: RegistryOptions) {
-    const { store, region, defaultEmptyValue, sessionState } = options;
-    [this.store, this.region] = [store, region];
-    [this.defaultEmptyValue, this.sessionState] = [
-      defaultEmptyValue,
-      sessionState,
-    ];
+    const { region } = options;
     this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
     this.cleanups.push(observe(this.subscriptionsNow, () => {}));
@@ -518,10 +508,19 @@ export class SourceRegistry {
   // and is disposed on its own.
   view(): SourceRegistry {
     return new ViewRegistry(
-      { ...this.options, store: this.store.view() },
+      { ...this.options, store: this.options.store.view() },
       this,
-      this.store,
     );
+  }
+
+  get region(): RegionalSettings {
+    return this.options.region;
+  }
+
+  // Whether `name` lives in `registry`'s store: a view asks it of its
+  // directory.
+  protected static owns(registry: SourceRegistry, name: string): boolean {
+    return registry.options.store.has(name);
   }
 
   // [LAW:one-source-of-truth] The registry IS the owner of its store — every
@@ -530,19 +529,19 @@ export class SourceRegistry {
   // the one store without threading a second reference that could diverge (the
   // action runtime reads current values from this exact store).
   get variableStore(): VariableStore {
-    return this.store;
+    return this.options.store;
   }
 
   // ─── Synchronous source kinds ─────────────────────────────────────────────
 
   // literal: type inferred from value; box written once at declaration and never again.
   declareLiteral(name: string, value: VarValue): void {
-    this.store.defineBox(name, typeOf(value), value);
+    this.options.store.defineBox(name, typeOf(value), value);
   }
 
   // A document that is a known failure for as long as it is declared.
   declareFailedDocument(name: string, reason: string): void {
-    this.store.defineDocument(name, failed(reason, "parse"));
+    this.options.store.defineDocument(name, failed(reason, "parse"));
   }
 
   // A plugin's source: a document derived from the reading its view's payload
@@ -552,7 +551,7 @@ export class SourceRegistry {
   // that did not take the source the config declares: a bug, read as a failure
   // naming the variable, never as absent.
   declareSourceDocument(name: string): void {
-    this.store.defineDerivedDocument(name, () =>
+    this.options.store.defineDerivedDocument(name, () =>
       sourceReading(name, this.inputs.get().read(name)),
     );
   }
@@ -577,7 +576,7 @@ export class SourceRegistry {
     varDefault: VarValue | undefined,
     derivation: Derivation,
   ): void {
-    this.store.defineDerived(name, type, derivation, () =>
+    this.options.store.defineDerived(name, type, derivation, () =>
       this.inputAt(name, path, type, varDefault),
     );
   }
@@ -619,8 +618,8 @@ export class SourceRegistry {
   // it is handed in; an unset variable is the fallback, with the reason on
   // the variable. Always a string: env vars are text by nature.
   declareEnv(name: string, envVar: string, varDefault?: string): void {
-    const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", PENDING);
+    const fallback = varDefault ?? this.options.defaultEmptyValue;
+    this.options.store.defineBox(name, "string", PENDING);
     runInAction(() => this.envNames.push(envVar));
     this.cleanups.push(
       reaction(
@@ -629,7 +628,7 @@ export class SourceRegistry {
           // [LAW:one-source-of-truth] Both display and diagnostics follow
           // the host's current fact, including a value that becomes pending.
           this.noteOutcome(name, fact, `env var "${envVar}" is not set`);
-          this.store.setBox(
+          this.options.store.setBox(
             name,
             fact.kind === "pending" ? fact : orElse(fact, fallback),
           );
@@ -794,21 +793,24 @@ export class SourceRegistry {
     name: string,
     varDefault: string | undefined,
   ): Publisher {
-    const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", PENDING);
+    const fallback = varDefault ?? this.options.defaultEmptyValue;
+    this.options.store.defineBox(name, "string", PENDING);
     return {
       unanswered: (reading) => {
         // Not answered yet is no failure, and a key's own failure is the
         // variable's standing fault (`answeredUnder`): neither is a read's
         // error.
-        this.store.setBox(
+        this.options.store.setBox(
           name,
           reading.kind === "pending" ? reading : fallback,
         );
       },
       answered: (outcome) => {
         this.noteOutcome(name, outcome);
-        this.store.setBox(name, orElse(outcome as Outcome<string>, fallback));
+        this.options.store.setBox(
+          name,
+          orElse(outcome as Outcome<string>, fallback),
+        );
       },
     };
   }
@@ -841,14 +843,14 @@ export class SourceRegistry {
     // failed before it ever answered.
     const standIn = (outcome: Outcome<JsonValue>): Outcome<JsonValue> =>
       varDefault === undefined ? outcome : ok(varDefault);
-    this.store.defineDocument(name, PENDING);
+    this.options.store.defineDocument(name, PENDING);
     let clearSettling: (() => void) | undefined;
     // Whether the document showing was READ (not the default standing in).
     let showingRead = false;
     this.cleanups.push(() => clearSettling?.());
     return {
       unanswered: (reading) =>
-        this.store.setDocument(
+        this.options.store.setDocument(
           name,
           reading.kind === "pending" ? reading : standIn(reading),
         ),
@@ -863,10 +865,10 @@ export class SourceRegistry {
         const torn = showingRead && readText && outcome.kind !== "ok";
         const show = () => {
           showingRead = outcome.kind === "ok";
-          this.store.setDocument(name, next);
+          this.options.store.setDocument(name, next);
         };
         if (torn) {
-          clearSettling = this.store.clock.after(
+          clearSettling = this.options.store.clock.after(
             `torn write settle ${name}`,
             TORN_WRITE_SETTLE_MS,
             show,
@@ -896,7 +898,7 @@ export class SourceRegistry {
       opts.derivation,
       () =>
         parsedTpl
-          .evaluate(buildScope(this.store))
+          .evaluate(buildScope(this.options.store))
           .map((f) => f.plain)
           .join(""),
       opts.varDefault,
@@ -929,7 +931,7 @@ export class SourceRegistry {
     // Of the variable's type: the loader's `default` spec pairs the two.
     fallback: VarValue | undefined,
   ): void {
-    this.store.defineDerived(name, type, derivation, () => {
+    this.options.store.defineDerived(name, type, derivation, () => {
       try {
         // [LAW:single-enforcer] The text is cast by the rule an input's
         // payload value is, so a template that renders no number fails as a
@@ -962,8 +964,8 @@ export class SourceRegistry {
   // [LAW:dataflow-not-control-flow] Same body every evaluation; values
   // determine the result, never whether code runs.
   declareState(name: string, opts: StateOptions): void {
-    const empty = this.defaultEmptyValue;
-    this.store.defineComputed(name, "string", () => {
+    const empty = this.options.defaultEmptyValue;
+    this.options.store.defineComputed(name, "string", () => {
       // [LAW:parse-dont-validate] The view's checked session, the same one
       // the payload hands `session.id`.
       return opts.read(this.held(opts.key)) ?? empty;
@@ -973,14 +975,14 @@ export class SourceRegistry {
   // The raw spelling the bound view's session holds at `key`, before any
   // variable's default or fold reads it.
   held(key: string): string | null {
-    return this.sessionState.get(this.session(), key);
+    return this.options.sessionState.get(this.session(), key);
   }
 
   // [LAW:one-source-of-truth] The revision of the session state this render's
   // `state` variables read (SessionStateReader.revision), found the way they
   // find it: through the session id the render was handed.
   stateRevision(): number {
-    return this.sessionState.revision(this.session());
+    return this.options.sessionState.revision(this.session());
   }
 
   // The session the bound view draws for (InputSource.session): pending, as
@@ -1059,7 +1061,7 @@ export class SourceRegistry {
     // that subscription would hold every disposed config's store for the life
     // of the daemon. [LAW:single-enforcer] Released where every other handle
     // a config holds is.
-    return this.store.dispose();
+    return this.options.store.dispose();
   }
 
   // ─── Private helpers ──────────────────────────────────────────────────────
@@ -1102,7 +1104,7 @@ export class SourceRegistry {
           try {
             return ok(
               parsedKey
-                .evaluate(buildScope(this.store))
+                .evaluate(buildScope(this.options.store))
                 .map((f) => f.plain)
                 .join(""),
             );
@@ -1123,7 +1125,9 @@ export class SourceRegistry {
         // named variable changes. Variability lives in the dep values, not in
         // whether the update executes.
         return this.answeredUnder(name, () => {
-          const keys = policy.varNames.map((n) => this.store.changeKey(n));
+          const keys = policy.varNames.map((n) =>
+            this.options.store.changeKey(n),
+          );
           // [LAW:types-are-the-program] The source is pending while any of its
           // dependencies is: one not answered yet leaves the source's own value
           // not answered. With none pending every dependency answered, and its
@@ -1195,7 +1199,7 @@ export class SourceRegistry {
 
   private emptyInput(type: VarType): VarValue {
     try {
-      return coerceToType(this.defaultEmptyValue, type);
+      return coerceToType(this.options.defaultEmptyValue, type);
     } catch (e) {
       if (!(e instanceof TypeError)) throw e;
       return EMPTY_INPUT[type];
@@ -1204,7 +1208,7 @@ export class SourceRegistry {
 
   private recordError(name: string, message: string): void {
     this.lastErrors.set(name, {
-      timestamp: this.store.clock.now(),
+      timestamp: this.options.store.clock.now(),
       message,
     });
   }
@@ -1222,7 +1226,7 @@ export class SourceRegistry {
       if (outcome.kind !== "failed") faults.delete(name);
       else if (faults.get(name)?.message !== outcome.reason)
         faults.set(name, {
-          timestamp: this.store.clock.now(),
+          timestamp: this.options.store.clock.now(),
           message: outcome.reason,
         });
     });
@@ -1252,14 +1256,13 @@ class ViewRegistry extends SourceRegistry {
   constructor(
     options: RegistryOptions,
     private readonly directory: SourceRegistry,
-    private readonly directoryStore: VariableStore,
   ) {
     super(options);
   }
 
   // A directory value's record is the directory's.
   override getLastError(name: string): LastError | undefined {
-    return this.directoryStore.has(name)
+    return SourceRegistry.owns(this.directory, name)
       ? this.directory.getLastError(name)
       : super.getLastError(name);
   }
