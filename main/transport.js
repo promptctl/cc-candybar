@@ -108986,6 +108986,7 @@ function localLink(name, build2, restore, retire) {
     }
   };
   return {
+    kind: "windowless",
     renderer,
     // [LAW:single-enforcer] Each turn timed around its answer, on the host's
     // clock, which the renderer's process is.
@@ -108993,6 +108994,8 @@ function localLink(name, build2, restore, retire) {
       built ??= build2();
     },
     arm: () => {
+    },
+    suspend: () => {
     },
     restart: async () => {
       const previous2 = built;
@@ -114025,19 +114028,19 @@ function parseRenderArgs(args, cwd2, home, configEnv) {
     tokens: true,
     allowPositionals: true
   });
-  for (const token of tokens ?? []) {
+  for (const token of tokens) {
     if (token.kind === "option" && isConfigFlag(token.name) && token.inlineValue === false && token.value?.startsWith("--") && isConfigFlag(token.value.slice(2).split("=", 1)[0] ?? ""))
       return {
         problem: token.rawName + " names no file before " + token.value
       };
   }
-  const config = (tokens ?? []).filter(
+  const config = tokens.filter(
     (t2) => t2.kind === "option" && isConfigFlag(t2.name)
   ).at(-1);
   const path42 = explicitConfigPath(cwd2, config?.value, home);
   if (config?.name === "config-only" && path42 === void 0)
     return { problem: "--config-only needs a path" };
-  const refused3 = (tokens ?? []).flatMap((t2) => {
+  const refused3 = tokens.flatMap((t2) => {
     switch (t2.kind) {
       case "option":
         return !isConfigFlag(t2.name) ? [{ arg: t2.rawName, why: "unknown" }] : t2 === config && t2.value === void 0 ? [{ arg: t2.rawName, why: "no-value" }] : [];
@@ -114186,8 +114189,9 @@ function checkRenderRequest(req, stats, log, lookup) {
     req.cwd,
     hints.parentPid
   );
-  const recordDir = hints.parentPid === void 0 ? null : agent.processRecordDir(dataDir, clientHome());
-  const processRecord = recordDir === null || hints.parentPid === void 0 ? { kind: "none" } : { kind: "process", pid: hints.parentPid, recordDir };
+  const pid2 = hints.parentPid;
+  const recordDir = pid2 === void 0 ? null : agent.processRecordDir(dataDir, clientHome());
+  const processRecord = pid2 === void 0 || recordDir === null ? { kind: "none" } : { kind: "process", pid: pid2, recordDir };
   const checked = {
     cwd: req.cwd,
     sighting: sighting2,
@@ -120997,28 +121001,28 @@ var Collector = class {
 
 // src/daemon/frame-feed.ts
 init_globals();
+var presents = ({ display, drawing }) => display.kind === "placed" ? display.shown() : drawing();
 var MAX_REQUESTS = 256;
+var ignored = () => {
+};
 function ownerOf(watched) {
   let found3 = null;
   for (const [sub2, { owner: owner2 }] of watched.followers)
-    if (sub2.presenting?.() !== false && owner2 !== null && (found3 === null || owner2.said > found3.said))
+    if (owner2 !== null && (found3 === null || owner2.said > found3.said) && presents(sub2))
       found3 = owner2;
   return found3;
 }
 var failedFeed = (refusal2) => {
-  const encoded2 = { json: JSON.stringify(refusal2) };
+  const encoded2 = { json: JSON.stringify(refusal2), displayedEvents: [] };
   return { answer: () => encoded2, failure: encoded2.json };
 };
-function covers(prior, offered) {
-  if (prior.json !== offered.json) return false;
-  return offered.displayedEvents === void 0 || offered.displayedEvents.every(
-    (event) => prior.displayedEvents?.some((seen) => sameDaemonEvent(seen, event)) ?? false
-  );
-}
+var covers = (prior, offered) => prior.json === offered.json && offered.displayedEvents.every(
+  (event) => prior.displayedEvents.some((seen) => sameDaemonEvent(seen, event))
+);
 function settleWrite(write, delivered) {
   const done = write.done;
-  write.done = void 0;
-  done?.(delivered);
+  write.done = ignored;
+  done(delivered);
 }
 function encodeFeed(frame2, publish, source2, encode) {
   if (frame2.kind === "failed") return failedFeed(failedWith(frame2.message));
@@ -121036,7 +121040,7 @@ function encodeFeed(frame2, publish, source2, encode) {
           json: JSON.stringify(
             encode[LANES[lane].encoding](answerOf(shown, lane))
           ),
-          displayedEvents: frame2.displayedEvents
+          displayedEvents: frame2.displayedEvents ?? []
         };
         answers.set(lane, answer4);
       }
@@ -121056,9 +121060,9 @@ var FrameFeeds = class {
   // said: a subscriber is gated by its lane.
   lanes = {};
   delivery = "current";
-  // The viewers as the renderer was last handed them, serialized; null when
+  // The viewers as the renderer was last handed them, serialized, unless
   // what it holds is unknown (a delivery failed).
-  handed = JSON.stringify({});
+  handedViewers = { kind: "handed", json: "{}" };
   frameDemands = 0;
   ownersSaid = 0;
   pushed = 0;
@@ -121131,7 +121135,7 @@ var FrameFeeds = class {
     if (watched.followers.has(sub2))
       return () => this.unsubscribe(sessionId2, sub2);
     const follower = {
-      confirmed: null,
+      confirmed: { kind: "none" },
       writes: /* @__PURE__ */ new Set(),
       owner: sub2.owner === null ? null : this.held(sub2.owner)
     };
@@ -121155,7 +121159,7 @@ var FrameFeeds = class {
       return;
     }
     this.send(sessionId2, watched, sub2, watched.last, (delivered) => {
-      if (!delivered && watched.followers.get(sub2) === follower && follower.confirmed === null && follower.writes.size === 0) {
+      if (!delivered && watched.followers.get(sub2) === follower && follower.confirmed.kind === "none" && follower.writes.size === 0) {
         watched.frameDemand = ++this.frameDemands;
         this.announce();
       }
@@ -121172,7 +121176,7 @@ var FrameFeeds = class {
   pointerOf(sessionId2, owner2) {
     const watched = this.watched.get(sessionId2);
     const reporting = [...watched?.followers ?? []].flatMap(
-      ([sub2, follower]) => follower.owner?.id === owner2.id && sub2.presenting?.() !== false ? [follower] : []
+      ([sub2, follower]) => follower.owner?.id === owner2.id && presents(sub2) ? [follower] : []
     );
     if (watched === void 0 || reporting.length === 0)
       return {
@@ -121189,7 +121193,7 @@ var FrameFeeds = class {
   // [LAW:nothing-unseen] Who holds a session's pointer is said when it changes
   // hands, not on each report, which move at the pointer's speed.
   ownerMoved(sessionId2, before, watched) {
-    const after = watched === void 0 ? null : ownerOf(watched)?.id ?? null;
+    const after = ownerOf(watched)?.id ?? null;
     if (after !== before)
       this.deps.log(
         "info",
@@ -121218,25 +121222,17 @@ var FrameFeeds = class {
     return viewers;
   }
   seen(sessionId2, watched) {
-    const lanes = {};
-    for (const sub2 of watched.followers.keys()) {
-      const seen = lanes[sub2.lane];
-      lanes[sub2.lane] = {
-        ...seen,
-        subscribers: (seen?.subscribers ?? 0) + 1,
-        drawing: (seen?.drawing ?? false) || sub2.drawing()
-      };
-    }
+    const subs = [...watched.followers.keys()];
+    const lanes = LANE_NAMES.flatMap((lane) => {
+      const of = subs.filter((sub2) => sub2.lane === lane);
+      const drawing = of.some((sub2) => sub2.drawing());
+      return of.length === 0 ? [] : [[lane, { subscribers: of.length, drawing }]];
+    });
     return {
-      lanes: Object.fromEntries(
-        LANE_NAMES.flatMap((lane) => {
-          const viewed = lanes[lane];
-          return viewed === void 0 ? [] : [[lane, viewed]];
-        })
-      ),
+      lanes: Object.fromEntries(lanes),
       pointer: ownerOf(watched)?.pointer ?? null,
-      shown: [...watched.followers.keys()].some(
-        (sub2) => sub2.presenting?.() ?? this.shown(sessionId2)
+      shown: subs.some(
+        ({ display }) => display.kind === "placed" ? display.shown() : this.shown(sessionId2)
       ),
       joined: watched.frameDemand
     };
@@ -121248,16 +121244,18 @@ var FrameFeeds = class {
   // good by the next announcement.
   announce() {
     if (this.moving || this.delivery !== "current") return;
-    if (JSON.stringify(this.viewers()) === this.handed) return;
+    const handed2 = this.handedViewers;
+    if (handed2.kind === "handed" && JSON.stringify(this.viewers()) === handed2.json)
+      return;
     this.delivery = "owed";
     void this.deps.deliver(() => {
       if (this.delivery === "owed") this.delivery = "current";
       const viewers = this.viewers();
-      this.handed = JSON.stringify(viewers);
+      this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
       return viewers;
     }).then(
       ({ kind }) => {
-        if (kind !== "answered") this.handed = null;
+        if (kind !== "answered") this.handedViewers = { kind: "unknown" };
       },
       // [LAW:no-silent-failure] A delivery that rejected is said, and what
       // it owed is owed to the next announcement.
@@ -121266,15 +121264,19 @@ var FrameFeeds = class {
           "error",
           `feed viewers delivery rejected: ${inspect(thrown2)}`
         );
-        this.handed = null;
+        this.handedViewers = { kind: "unknown" };
         if (this.delivery === "owed") this.delivery = "current";
       }
     );
   }
-  // The renderer was handed the viewers some other way, a start's: null once
-  // that turn failed, so what it holds is unknown, as after a failed delivery.
-  handedIn(viewers) {
-    this.handed = viewers === null ? null : JSON.stringify(viewers);
+  // The renderer was handed the viewers some other way, a start's.
+  handed(viewers) {
+    this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
+  }
+  // What the renderer holds is unknown, as after a failed delivery: a start
+  // failed, or a session moved between renderers.
+  unknown() {
+    this.handedViewers = { kind: "unknown" };
   }
   // A session with no view yet has no renderer to say otherwise.
   admits(sessionId2, lane) {
@@ -121301,7 +121303,7 @@ var FrameFeeds = class {
       if (!affected(session)) continue;
       watched.last = failure2;
       watched.frameDemand = ++this.frameDemands;
-      this.publish(session, watched, failure2);
+      this.publish(session, watched, failure2, ignored);
     }
   }
   // The frames a renderer's turn drew: each kept as its session's last, and
@@ -121335,26 +121337,23 @@ var FrameFeeds = class {
         drawn = false;
       }
       watched.last = encoded2;
-      if (drawn) {
-        this.publish(session, watched, encoded2, (ok3) => settled(pushed, ok3));
-      } else {
-        this.publish(session, watched, encoded2);
-        settled(pushed, false);
-      }
+      const done = (ok3) => settled(pushed, ok3);
+      this.publish(session, watched, encoded2, drawn ? done : ignored);
+      if (!drawn) done(false);
     }
   }
   publish(session, watched, encoded2, settled) {
     const subscribers = [...watched.followers.keys()];
     let remaining = subscribers.length;
     let complete = false;
-    const done = settled && ((delivered) => {
+    const done = (delivered) => {
       if (complete) return;
       if (delivered || --remaining === 0) {
         complete = true;
         settled(delivered);
       }
-    });
-    if (remaining === 0) settled?.(false);
+    };
+    if (remaining === 0) settled(false);
     for (const sub2 of subscribers)
       this.send(session, watched, sub2, encoded2, done);
   }
@@ -121414,7 +121413,7 @@ var FrameFeeds = class {
   send(session, watched, sub2, encoded2, done) {
     const follower = watched.followers.get(sub2);
     if (follower === void 0) {
-      done?.(false);
+      done(false);
       return;
     }
     const answer4 = encoded2.answer(sub2.lane);
@@ -121423,11 +121422,12 @@ var FrameFeeds = class {
     if (latest !== void 0 && covers(latest.answer, answer4)) {
       const superseded = latest.done;
       latest.done = done;
-      superseded?.(false);
+      superseded(false);
       return;
     }
-    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer4)) {
-      done?.(sub2.presenting?.() ?? sub2.drawing());
+    const { confirmed } = follower;
+    if (latest === void 0 && confirmed.kind === "took" && covers(confirmed.answer, answer4)) {
+      done(presents(sub2));
       return;
     }
     const write = { answer: answer4, done };
@@ -121435,11 +121435,10 @@ var FrameFeeds = class {
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
-      const displayed2 = delivered && (sub2.presenting?.() ?? sub2.drawing());
-      if (displayed2 && answer4.displayedEvents !== void 0)
-        this.deps.acknowledgeDisplayed(answer4.displayedEvents);
+      const displayed2 = delivered && presents(sub2);
+      if (displayed2) this.deps.acknowledgeDisplayed(answer4.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer4;
+      if (delivered) follower.confirmed = { kind: "took", answer: answer4 };
       settleWrite(write, displayed2);
     };
     try {
@@ -123106,6 +123105,7 @@ var DeclaredSurfaces = class {
     }
     const old = c.leave;
     const current = () => s.clients.has(c) && c.assignment?.owner === p2.owner;
+    const shownNow = () => current() && c.assignment.shown;
     const leave = this.deps.subscribe(
       sid,
       {
@@ -123115,7 +123115,7 @@ var DeclaredSurfaces = class {
           pointer: { gestures: deliveredWithMouse(p2.mouse), hover: null }
         },
         drawing: current,
-        presenting: () => current() && c.assignment.shown,
+        display: { kind: "placed", shown: shownNow },
         frame: (json2, done) => {
           if (!current()) {
             done(false);
@@ -123836,6 +123836,10 @@ function answeredBook(stateDir2, answers, readText) {
 // src/daemon/effect-interpreter.ts
 var import_node_path26 = __toESM(require_path_browserify(), 1);
 var said2 = (read3) => read3 === "object" ? "an object" : read3.kind === "absent" ? "nothing" : read3.kind === "file" ? "the file as it was read" : read3.text;
+var unchanged = (file, read3) => {
+  const text7 = read3(file);
+  return { file, was: text7, will: text7 };
+};
 function configEffectOutcome(landed) {
   if (landed.kind === "ok")
     return { kind: "ok", ...landed.rebased && { rebased: landed.rebased } };
@@ -123875,7 +123879,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
   const local = /* @__PURE__ */ new Set();
   let bookWrite = null;
   let answered = [];
-  for (const { origin, dir } of book?.answers ?? []) {
+  for (const { origin, dir } of book.answers) {
     const asked = files.repoDir(origin);
     if (asked === void 0)
       return refused2(
@@ -123893,10 +123897,10 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       const file = resolvedTarget(named3.file);
       const entry = entryOf4(file);
       if (target.role === "local") local.add(entry);
-      const prior = rewrites.get(entry);
-      const was = prior === void 0 ? files.readText(file) : prior.was;
+      const prior = rewrites.get(entry) ?? unchanged(file, files.readText);
+      const { was } = prior;
       const applied3 = applyChanges(
-        prior === void 0 ? was : prior.will,
+        prior.will,
         list4,
         JSON5_DIALECT,
         home !== void 0 && files.snapshotOf !== void 0
@@ -123915,7 +123919,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
         toProve.set(originKey(target.origin), target.origin);
       }
       rewrites.set(entry, {
-        file: prior?.file ?? file,
+        file: prior.file,
         was,
         will: applied3.text
       });
@@ -123950,7 +123954,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       if (excluded.kind === "ok")
         rewrites.set(entryOf4(excluded.value.file), excluded.value);
     }
-    if (book !== null && book.answers.length > 0) {
+    if (book.answers.length > 0) {
       const planned = answeredBook(book.stateDir, book.answers, files.readText);
       bookWrite = planned.write;
       answered = planned.said;
@@ -123998,16 +124002,15 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       ].join("\n")
     };
   }
-  for (const line of answered) book?.said(line);
-  const reports = [landed.setAside].flatMap(
-    (aside) => aside === null ? [] : [
-      {
-        store: "Repository config answers",
-        file: aside.file,
-        found: { kind: "set-aside", reason: aside.reason, to: aside.to }
-      }
-    ]
-  );
+  for (const line of answered) book.said(line);
+  const aside = landed.setAside;
+  const reports = aside === null ? [] : [
+    {
+      store: "Repository config answers",
+      file: aside.file,
+      found: { kind: "set-aside", reason: aside.reason, to: aside.to }
+    }
+  ];
   return {
     kind: "ok",
     files: landed.files,
@@ -124022,15 +124025,14 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
   const at = sharedExcludeOf(root);
   if (at.kind !== "ok") return at;
   const exclude = resolvedTarget(at.value);
-  const prior = rewrites.get(entryOf4(exclude));
-  const was = prior === void 0 ? readText(exclude) : prior.was;
-  const text7 = prior === void 0 ? was ?? "" : prior.will ?? "";
+  const prior = rewrites.get(entryOf4(exclude)) ?? unchanged(exclude, readText);
+  const text7 = prior.will ?? "";
   const entry = `/${import_node_path26.default.relative(root, file).split(import_node_path26.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
   if (text7.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
   const lead = text7 === "" || text7.endsWith("\n") ? "" : "\n";
   return ok({
-    file: prior?.file ?? exclude,
-    was,
+    file: prior.file,
+    was: prior.was,
     will: `${text7}${lead}${entry}
 `
   });
@@ -127781,11 +127783,9 @@ function createDaemon(inputs) {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      for (const [name, runtime] of renderers)
-        if (runtime.engine === "webkit")
-          runtime.link.panels?.(
-            [...desired.keys()].filter((id3) => nameOf4(id3) === name)
-          );
+      for (const [name, { link }] of renderers)
+        if (link.kind === "window")
+          link.panels([...desired.keys()].filter((id3) => nameOf4(id3) === name));
     },
     clock,
     log
@@ -127860,7 +127860,10 @@ function createDaemon(inputs) {
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
-    (session, command2) => renderers.get(nameOf4(session))?.link.configure?.(session, command2)
+    (session, command2) => {
+      const link = renderers.get(nameOf4(session))?.link;
+      if (link?.kind === "window") link.configure(session, command2);
+    }
   );
   const stopObservingWindows = reaction(
     () => windowFollowers.sockets(),
@@ -128049,7 +128052,6 @@ function createDaemon(inputs) {
       name,
       entry,
       boot,
-      engine,
       recording: () => recordings?.generation(name),
       node: bundle.node
     });
@@ -128065,60 +128067,60 @@ function createDaemon(inputs) {
     prepared
   }) => {
     const clicks = /* @__PURE__ */ new Map();
-    const link = prepared.start({
-      panel: {
-        reset(id3) {
-          const session = sessionIdOf(id3);
-          if (nameOf4(session) === name) windowFollowers.reset(session);
-        },
-        geometry(event) {
-          const session = sessionIdOf(event.session);
-          if (nameOf4(session) === name)
-            windowFollowers.geometry(session, event);
-        },
-        input(event, current) {
-          if (event.kind !== "panelActivate") return;
-          const session = sessionIdOf(event.session);
-          const previous2 = clicks.get(event.attachment) ?? Promise.resolve();
-          const done = previous2.then(async () => {
-            if (!current() || nameOf4(session) !== name) return;
-            const target = lineOf3(readDrawnLink)(event.target);
-            const href = publishLink(target, linkSigner2, {
-              session,
-              renderer: name
-            });
-            if (isBarLink(href)) {
-              const result = await tryClickViaDaemon({ host, clock }, href);
-              if (result.kind !== "ok")
-                throw new Error(describeFailure(result));
-            } else {
-              const url = new URL(href);
-              const result = await launcher.launch({
-                ...OWNER_CONTEXT,
-                bin: "/usr/bin/open",
-                args: ["-u", url.href],
-                category: "click.open",
-                timeoutMs: 2e3
-              });
-              if (!result.ok && result.reason !== "rate-limited")
-                throw new Error(whyFailed(result));
-            }
-            if (current()) windowFollowers.clickIssue(session, "");
-          }).catch((error) => {
-            if (current()) windowFollowers.clickIssue(session, String(error));
-            log(
-              "warn",
-              `window sid=${JSON.stringify(session)} click failed: ${String(error)}`
-            );
-          });
-          clicks.set(event.attachment, done);
-          clock.detach("window click " + session, async () => {
-            await done;
-            if (clicks.get(event.attachment) === done)
-              clicks.delete(event.attachment);
-          });
-        }
+    const panel = {
+      reset(id3) {
+        const session = sessionIdOf(id3);
+        if (nameOf4(session) === name) windowFollowers.reset(session);
       },
+      geometry(event) {
+        const session = sessionIdOf(event.session);
+        if (nameOf4(session) === name) windowFollowers.geometry(session, event);
+      },
+      input(event, current) {
+        if (event.kind !== "panelActivate") return;
+        const session = sessionIdOf(event.session);
+        const previous2 = clicks.get(event.attachment) ?? Promise.resolve();
+        const done = previous2.then(async () => {
+          if (!current() || nameOf4(session) !== name) return;
+          const target = lineOf3(readDrawnLink)(event.target);
+          const href = publishLink(target, linkSigner2, {
+            session,
+            renderer: name
+          });
+          if (isBarLink(href)) {
+            const result = await tryClickViaDaemon({ host, clock }, href);
+            if (result.kind !== "ok")
+              throw new Error(describeFailure(result));
+          } else {
+            const url = new URL(href);
+            const result = await launcher.launch({
+              ...OWNER_CONTEXT,
+              bin: "/usr/bin/open",
+              args: ["-u", url.href],
+              category: "click.open",
+              timeoutMs: 2e3
+            });
+            if (!result.ok && result.reason !== "rate-limited")
+              throw new Error(whyFailed(result));
+          }
+          if (current()) windowFollowers.clickIssue(session, "");
+        }).catch((error) => {
+          if (current()) windowFollowers.clickIssue(session, String(error));
+          log(
+            "warn",
+            `window sid=${JSON.stringify(session)} click failed: ${String(error)}`
+          );
+        });
+        clicks.set(event.attachment, done);
+        clock.detach("window click " + session, async () => {
+          await done;
+          if (clicks.get(event.attachment) === done)
+            clicks.delete(event.attachment);
+        });
+      }
+    };
+    const link = prepared.start({
+      ...engine === "webkit" ? { engine, panel } : { engine },
       log,
       clock,
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's
@@ -128127,7 +128129,7 @@ function createDaemon(inputs) {
         if (!serving()) return;
         const started2 = await renderer.start(() => {
           const viewers = frameFeeds.viewers();
-          if (renderers.size === 1) frameFeeds.handedIn(viewers);
+          if (renderers.size === 1) frameFeeds.handed(viewers);
           return {
             kind: "event",
             event: {
@@ -128140,7 +128142,7 @@ function createDaemon(inputs) {
           };
         }, [["why", "renderer-start"]]);
         if (started2.kind === "threw") {
-          frameFeeds.handedIn(null);
+          frameFeeds.unknown();
           throw new CrossedFailure(started2.failure);
         }
         if (renderers.size > 1) frameFeeds.announce();
@@ -128278,7 +128280,7 @@ function createDaemon(inputs) {
   }
   function suspendIfUnused(runtime) {
     if (serving() && !runtimeNeeded(runtime)) {
-      runtime.link.suspend?.();
+      runtime.link.suspend();
     }
   }
   function retireUnlessRouted(runtime, session) {
@@ -128304,7 +128306,7 @@ function createDaemon(inputs) {
     const observer = probe2 && renderers.get(probe2.node);
     if (observer && observer !== previous2)
       retireUnlessRouted(observer, session);
-    frameFeeds.handedIn(null);
+    frameFeeds.unknown();
     frameFeeds.announce();
   }
   function changeEngine(session, route, engine) {
