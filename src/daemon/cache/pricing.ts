@@ -195,9 +195,11 @@ export function costOf(
   );
 }
 
-// [LAW:one-source-of-truth] A message's token counts as every sum and price
-// reads them: a count the transcript leaves out, or a message with no usage
-// at all, used none.
+// [LAW:one-source-of-truth] A message's token counts as every sum, price and
+// context reading takes them: a count the transcript leaves out, or a message
+// with no usage at all, used none. [LAW:parse-dont-validate] exception: the
+// `?? 0` reads stand in for the transcript parse's complete counts until it
+// gives them.
 export function tokenCounts(
   usage: ParsedEntry["message"]["usage"],
 ): TokenBreakdown {
