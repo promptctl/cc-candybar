@@ -158,7 +158,7 @@ export function prepareDaemon(
         watchDirectory: watchDirectory ?? manualDirectoryWatches().open,
       }),
       tmuxObserver: () => ({
-        observe(_socket, events) {
+        observe(_socket, _format, events) {
           events.lost("no tmux server in this fixture");
           return () => {};
         },

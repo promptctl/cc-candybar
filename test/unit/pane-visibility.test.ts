@@ -12,36 +12,55 @@ const hint = (socket: string, pane: string, server = SERVER[socket]!) => ({
   truecolor: null,
 });
 
-// The reading client's own row, on a session no pane below is in.
+// A read of server `pid`: its rows, then the observer's own client, on a
+// session no pane below is in.
+const read = (pid: number, ...rows: string[]) =>
+  [`B ${pid}`, ...rows, "C $99 no-output", `E ${pid}`].join("\t");
+// A read in which a terminal views session $1.
 const snapshot = (pid: number, ...rows: string[]) =>
-  [`B ${pid}`, ...rows, "S $99", `E ${pid}`].join("\t");
-const row = "P %1 $1 1 1 0 1 1 45 /dev/ttys001";
+  read(pid, "C $1 terminal", ...rows);
+const row = "P %1 $1 1 0 1 1 45 /dev/ttys001";
 const readServerView = (raw: string) => readServer(raw).view;
 
-test("the snapshot shows attached current windows and every control-mode window, respecting zoom", () => {
-  const panes = (...clients: string[]) =>
-    readServerView(
-      snapshot(
-        7,
-        "P %1 $1 1 1 0 1 1 41 /dev/tty1",
-        "P %2 $1 1 1 0 0 1 42 /dev/tty2",
-        "P %3 $1 1 0 0 1 1 43 /dev/tty3",
-        "P %4 $2 0 1 0 1 1 44 /dev/tty4",
-        "P %5 $3 2 1 1 1 1 45 /dev/tty5",
-        "P %6 $3 2 1 1 0 1 46 /dev/tty6",
-        ...clients,
-      ),
-    ).panes;
+test("the snapshot shows viewed current windows and every window a control client views, respecting zoom", () => {
   const shown = (...clients: string[]) =>
-    [...panes(...clients)].filter(([, pane]) => pane.shown).map(([id]) => id);
-  expect(shown("C $1 0")).toEqual(["%1", "%2", "%5"]);
-  expect(shown("C $1 1", "C $3 1")).toEqual(["%1", "%2", "%3", "%5"]);
+    [
+      ...readServerView(
+        read(
+          7,
+          "P %1 $1 1 0 1 1 41 /dev/tty1",
+          "P %2 $1 1 0 0 1 42 /dev/tty2",
+          "P %3 $1 0 0 1 1 43 /dev/tty3",
+          "P %4 $2 1 0 1 1 44 /dev/tty4",
+          "P %5 $3 1 1 1 1 45 /dev/tty5",
+          "P %6 $3 1 1 0 1 46 /dev/tty6",
+          ...clients,
+        ),
+      ).panes,
+    ]
+      .filter(([, pane]) => pane.shown)
+      .map(([id]) => id);
+  expect(shown("C $1 terminal", "C $3 terminal")).toEqual(["%1", "%2", "%5"]);
+  expect(shown("C $1 control", "C $3 control")).toEqual([
+    "%1",
+    "%2",
+    "%3",
+    "%5",
+  ]);
+});
+
+test("a client tmux sends no pane output views nothing, whichever reader it is", () => {
+  const shown = (...clients: string[]) =>
+    readServerView(read(7, row, ...clients)).panes.get("%1")?.shown;
+  expect(shown()).toBe(false);
+  expect(shown("C $1 no-output", "C $1 no-output")).toBe(false);
+  expect(shown("C $1 no-output", "C $1 terminal")).toBe(true);
 });
 
 test("linked panes are shown in the union of sessions; mouse describes visible clients", () => {
-  const linked = "P %1 $2 1 0 0 1 0 45 /dev/ttys001";
+  const linked = "P %1 $2 0 0 1 0 45 /dev/ttys001";
   const panes = (...rows: string[]) =>
-    readServerView(snapshot(7, ...rows)).panes.get("%1");
+    readServerView(snapshot(7, "C $2 terminal", ...rows)).panes.get("%1");
   expect(panes(row, linked)).toEqual({
     shown: true,
     zoomed: false,
@@ -49,15 +68,15 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
     process: { pid: 45, tty: "/dev/ttys001" },
   });
   expect(panes(linked, row)).toEqual(panes(row, linked));
-  expect(panes("C $2 1", linked, row)).toMatchObject({
+  expect(panes("C $2 control", linked, row)).toMatchObject({
     shown: true,
     mouse: false,
   });
 });
 
 test.each([
-  ["an empty split", "P %2 $1 1 1 0 0 1 - -"],
-  ["a pane kept after its process exited", "P %2 $1 1 1 0 0 1 - /dev/ttys002"],
+  ["an empty split", "P %2 $1 1 0 0 1 - -"],
+  ["a pane kept after its process exited", "P %2 $1 1 0 0 1 - /dev/ttys002"],
 ])("%s runs no process and is still a pane", (_, pane) => {
   const view = readServerView(snapshot(7, row, pane));
   expect(view.panes.get("%2")).toEqual({
@@ -74,42 +93,30 @@ test("the layout rows are kept whole and apart from the view", () => {
     "L %1|$1|@1|0|0|80|23|0|1",
     "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
   ];
-  const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
+  const read = readServer(snapshot(7, row, ...layout));
   expect(read.layout).toBe(layout.join("\n"));
-  expect(read.view).toEqual(readServer(snapshot(7, row, "C $1 0")).view);
+  expect(read.view).toEqual(readServer(snapshot(7, row)).view);
 });
 
 test.each([
-  "B 7\tP %1 $2 0 1 0 1 0 45 /dev/ttys001",
-  "B 7\tS $99\tE 8",
-  // Without the reader's own row, tmux listed no clients (before 3.4).
-  ["B 7", row, "C $1 0", "E 7"].join("\t"),
-  snapshot(7, "P %1 $2 0 1 0"),
+  "B 7\tP %1 $2 1 0 1 0 45 /dev/ttys001",
+  "B 7\tC $99 no-output\tE 8",
+  // Listing no client, not even the observer's own, tmux cannot list clients
+  // to a format (before 3.4).
+  ["B 7", row, "E 7"].join("\t"),
+  snapshot(7, "P %1 $2 1 0"),
   snapshot(7, "C $2"),
+  snapshot(7, "C $2 1"),
   snapshot(7, row, row.replace("45", "46")),
   // A pid with no tty is no state tmux reports.
-  snapshot(7, "P %1 $1 1 1 0 1 1 45 -"),
-  snapshot(7, "P %1 $1 1 1 0 1 1 -"),
+  snapshot(7, "P %1 $1 1 0 1 1 45 -"),
+  snapshot(7, "P %1 $1 1 0 1 1 -"),
 ])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
   expect(() => readServerView(raw)).toThrow();
 });
 
-test("the reading client views nothing: its session counts one client fewer", () => {
-  const shown = (attached: number) =>
-    readServerView(
-      [
-        `B 7`,
-        `P %1 $1 ${attached} 1 0 1 1 45 /dev/ttys001`,
-        "S $1",
-        "E 7",
-      ].join("\t"),
-    ).panes.get("%1")?.shown;
-  expect(shown(1)).toBe(false);
-  expect(shown(2)).toBe(true);
-});
-
 function harness() {
-  type Events = Parameters<TmuxServerObserver["observe"]>[1];
+  type Events = Parameters<TmuxServerObserver["observe"]>[2];
   const registrations: Array<{
     socket: string;
     events: Events;
@@ -121,7 +128,7 @@ function harness() {
   const timers = handTimers();
   const visibility = new PaneVisibility(
     {
-      observe(socket, events) {
+      observe(socket, _format, events) {
         const close = jest.fn();
         registrations.push({ socket, events, close });
         return close;
@@ -224,7 +231,7 @@ test("synchronous failure at registration retires the returned observer", () => 
   const changed = jest.fn();
   const visibility = new PaneVisibility(
     {
-      observe(_socket, events) {
+      observe(_socket, _format, events) {
         events.snapshot("B 7\n");
         return close;
       },

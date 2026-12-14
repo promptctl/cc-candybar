@@ -323,9 +323,9 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       renderer: draws.renderer,
       watchClock: poll,
       tmuxObserver: () => ({
-        observe(_socket, events) {
+        observe(_socket, _format, events) {
           // The source exists in a detached session and has no viewer.
-          events.snapshot("B 10\tP %7 $1 0 1 0 1 0 22 /dev/tty7\tS $9\tE 10");
+          events.snapshot("B 10\tP %7 $1 1 0 1 0 22 /dev/tty7\tC $9 no-output\tE 10");
           return () => {};
         },
       }),

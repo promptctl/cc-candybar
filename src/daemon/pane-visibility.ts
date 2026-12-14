@@ -4,6 +4,7 @@ import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
+import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
 
 // The process a pane runs, as tmux reports it.
 export interface PaneProcess {
@@ -42,6 +43,16 @@ export interface TmuxServerView {
   readonly panes: ReadonlyMap<string, PaneFacts>;
 }
 
+// [LAW:one-source-of-truth] One read of the whole server, which the observer
+// has tmux expand and readServer parses. Its rows are split by tabs, since a
+// control-mode line holds no newline. Inside `#{L:}` the session and window
+// are the reading client's, so each client's row is read in a session loop
+// matched on its `client_session`, which keeps the loop's client.
+export const SERVER_READ =
+  "B #{pid}\t#{S:#{W:#{P:P #{pane_id} #{session_id} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}\tL " +
+  PANE_LAYOUT +
+  `\t}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}\tK ${CLIENT_LAYOUT}\t,}}}E #{pid}`;
+
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
 // removal. Only a complete read from one incarnation can establish absence.
 export function readServer(raw: string): ServerRead {
@@ -50,29 +61,29 @@ export function readServer(raw: string): ServerRead {
   const serverPid = parseServerPid(begin?.[1] ?? "");
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
+  // Sessions a client views, and those a control client views, which shows
+  // every window of its session at once.
+  const viewed = new Set<string>();
   const controlled = new Set<string>();
+  let clients = 0;
   const panes: RegExpExecArray[] = [];
   const layout: string[] = [];
-  // The reading client's session: the reader views nothing, so that session
-  // counts one client fewer.
-  let reader: string | undefined;
   for (const row of rows) {
-    const own = /^S (\$\d+)$/.exec(row);
-    if (own) {
-      reader = own[1];
-      continue;
-    }
     if (/^[LK] /.test(row)) {
       layout.push(row);
       continue;
     }
-    const client = /^C (\$\d+) ([01])$/.exec(row);
+    const client = /^C (\$\d+) (terminal|control|no-output)$/.exec(row);
     if (client) {
-      if (client[2] === "1") controlled.add(client[1]!);
+      clients += 1;
+      // A client tmux sends no pane output views nothing: the observer's own,
+      // and any other reader like it.
+      if (client[2] !== "no-output") viewed.add(client[1]!);
+      if (client[2] === "control") controlled.add(client[1]!);
       continue;
     }
     const pane =
-      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
+      /^P (%\d+) (\$\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
         row,
       );
     // [LAW:types-are-the-program] A pane with no pid runs nothing, whatever
@@ -80,24 +91,25 @@ export function readServer(raw: string): ServerRead {
     // no tty is no state tmux reports, so it refuses the read.
     if (
       !pane ||
-      (pane[8] !== "-" &&
-        (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
+      (pane[7] !== "-" &&
+        (pane[8] === "-" || !Number.isSafeInteger(Number(pane[7]))))
     )
       throw new Error("unrecognized tmux snapshot row");
     panes.push(pane);
   }
-  // [LAW:no-silent-failure] Only tmux 3.4 and later list clients to a format,
-  // and a read with no clients would say nobody views anything.
-  if (reader === undefined)
+  // [LAW:no-silent-failure] The observer's own client is attached while tmux
+  // expands the read, so a read that lists no client comes from a tmux whose
+  // formats cannot loop over clients (before 3.4), and would say nobody views
+  // anything.
+  if (clients === 0)
     throw new Error("tmux listed no clients: candybar needs tmux 3.4 or later");
   const result = new Map<string, PaneFacts>();
   for (const row of panes) {
-    const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
-      row;
+    const [, id, session, current, zoomed, active, mouse, pid, tty] = row;
     const previous = result.get(id!);
     const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
     const shown =
-      Number(attached) - (session === reader ? 1 : 0) > 0 &&
+      viewed.has(session!) &&
       (current === "1" || controlled.has(session!)) &&
       (zoomed === "0" || active === "1");
     if (
@@ -294,7 +306,7 @@ export class PaneVisibility {
       );
     };
     try {
-      const close = this.observer.observe(socket, {
+      const close = this.observer.observe(socket, SERVER_READ, {
         lost,
         snapshot: (raw) => {
           if (this.servers.get(socket) !== held || held.ended) return;

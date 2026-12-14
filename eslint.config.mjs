@@ -204,7 +204,6 @@ export const moduleOwnership = {
       "src/proc/tmux",
       ["runTmuxAtSocket"],
       "It acts on whichever tmux server is at a socket. A call that holds a pane's hint goes through runTmuxAsync, which acts only on the server the hint names. [LAW:single-enforcer]",
-      "src/daemon/daemon.ts",
       // The Muse feeder's discovery, handed to it by the process main: a
       // Muse log names a pane and its socket but no server pid, so no hint
       // exists to guard; the call at the socket discovers the server and

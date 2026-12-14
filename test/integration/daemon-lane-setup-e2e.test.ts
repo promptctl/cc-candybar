@@ -104,13 +104,13 @@ describe("tmux panes follow effective display settings", () => {
     const shown = s.view === "hidden" ? 0 : 1;
     const rows = [`B ${s.serverPid}`];
     if (s.view !== "closed")
-      rows.push(`P %7 $0 1 ${shown} 0 1 1 ${s.root} /dev/pts/${s.root}`);
+      rows.push(`P %7 $0 ${shown} 0 1 1 ${s.root} /dev/pts/${s.root}`);
     if (s.instance)
       rows.push(
-        `P %9 $0 1 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`,
+        `P %9 $0 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`,
       );
     placements.notify();
-    s.snapshot?.([...rows, "C $0 0", "S $9", `E ${s.serverPid}`].join("\t"));
+    s.snapshot?.([...rows, "C $0 terminal", "C $9 no-output", `E ${s.serverPid}`].join("\t"));
   }
   function enroll(s: Fixture, instance: string): void {
     let leave: () => void = () => {};
@@ -155,7 +155,7 @@ describe("tmux panes follow effective display settings", () => {
     daemon = startDaemon(env, {
       watchClock: poll,
       tmuxObserver: () => ({
-        observe(socket, events) {
+        observe(socket, _format, events) {
           const s = servers.get(socket)!;
           s.snapshot = events.snapshot;
           queueMicrotask(() => publish(s));

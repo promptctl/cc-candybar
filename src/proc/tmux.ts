@@ -54,9 +54,10 @@ const GUARD_MISS = "ccb-server-replaced";
 const guardMissed = (stderr: string): boolean =>
   stderr.trim() === `unknown command: ${GUARD_MISS}`;
 
-// The commands as tmux's own parser reads them: every word quoted, so a word
-// ending in `;` stays a word, and a `;` between commands separates them.
-const spelled = (commands: Commands): string =>
+// The commands as tmux's own parser reads them, on a command line or a control
+// client's input: every word quoted, so a word ending in `;` stays a word, and
+// a `;` between commands separates them.
+export const spelled = (commands: Commands): string =>
   commands.map((command) => command.map(singleQuoted).join(" ")).join(" ; ");
 
 // The commands as tmux reads them in argv, where an argument ending in `;`
@@ -93,8 +94,8 @@ function invocation(
   };
 }
 
-// Only tmux reporting this exact socket absent proves that its panes and
-// hooks are gone. Spawn errors and permission failures need recovery.
+// Only tmux reporting this exact socket absent proves that its panes are
+// gone. Spawn errors and permission failures need recovery.
 export const saysServerGone = (stderr: string, socket: string): boolean =>
   [
     `no server running on ${socket}`,

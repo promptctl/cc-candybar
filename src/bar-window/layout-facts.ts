@@ -1,8 +1,8 @@
 // [LAW:one-source-of-truth] The tmux facts a window follower lays out from.
 // The follower reads them, and the host's observer of the server reads the
-// same formats on each event, waking followers only when what they show
-// differs. A field a follower lays out from that is missing here would move
-// without waking it.
+// same formats whenever the server may have changed, waking followers only
+// when what they show differs. A field a follower lays out from that is
+// missing here would move without waking it.
 // A pane runs a process as the host's observer reads it: one kept after its
 // process exited has no pid.
 export const PANE_LAYOUT =

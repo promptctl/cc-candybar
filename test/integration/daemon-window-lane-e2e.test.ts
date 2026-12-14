@@ -14,7 +14,7 @@ import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../helpers/test-end";
 
-type Events = Parameters<TmuxServerObserver["observe"]>[1];
+type Events = Parameters<TmuxServerObserver["observe"]>[2];
 
 const socket = "/tmp/window-lane-e2e";
 const sid = "window-lane";
@@ -49,7 +49,7 @@ async function windowLane(
       clock,
       nativeWindowSupported: true,
       tmuxObserver: () => ({
-        observe(socket, events) {
+        observe(socket, _format, events) {
           observed.set(socket, events);
           return () => {};
         },
@@ -95,7 +95,7 @@ const logged = (env: NodeJS.ProcessEnv, text: string) =>
 
 const read = (events: Events, width: number) =>
   events.snapshot(
-    `B 9\tP %7 $0 1 1 0 1 1 10 /dev/pts/1\tL %7|$0|@0|0|0|${width}|24|0|1\tS $9\tE 9`,
+    `B 9\tP %7 $0 1 0 1 1 10 /dev/pts/1\tL %7|$0|@0|0|0|${width}|24|0|1\tC $0 terminal\tC $9 no-output\tE 9`,
   );
 
 test("a window follower's tmux server is observed by the host, whose layout changes and loss reach it and whose loss shows on the bar", async () => {

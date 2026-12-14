@@ -2,55 +2,60 @@ import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
 import { productionTmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
 
-// One control client, as tmux speaks to it: each `say` is a line it prints.
+const FORMAT = "B #{pid}\t#{S:#{session_id}}";
+const SUBSCRIBE = `'refresh-client' '-B' 'ccb::${FORMAT}'\n`;
+const EXPAND = `'display-message' '-p' '${FORMAT}'\n`;
+const READ = "B 7\t$1\t$2";
+const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
+
+// The control clients an observation launches, as tmux speaks to them: each
+// `say` is a line the client prints, each `finish` how it ended.
 function observed() {
-  let opts!: ChannelOpts;
-  let finish!: (exit: LaunchResult) => void;
-  const write = jest.fn(),
-    end = jest.fn();
+  const clients: Array<{
+    opts: ChannelOpts;
+    write: jest.Mock;
+    end: jest.Mock;
+    ended: Promise<LaunchResult>;
+    finish: (exit: LaunchResult) => void;
+    say: (...lines: string[]) => void;
+  }> = [];
   const snapshots: string[] = [];
   const lost: string[] = [];
-  // The first loss, awaited as the client's end reports it.
-  const loss = Promise.withResolvers<string>();
   const close = productionTmuxServerObserver({
     clock: handTimers().clock,
-    launchChannel: (given) => {
-      opts = given;
-      return {
-        pid: 41,
-        write,
-        end,
-        ended: new Promise<LaunchResult>((resolve) => (finish = resolve)),
+    launchChannel: (opts) => {
+      const exit = Promise.withResolvers<LaunchResult>();
+      const client = {
+        opts,
+        write: jest.fn(),
+        end: jest.fn(),
+        ended: exit.promise,
+        finish: exit.resolve,
+        say: (...lines: string[]) =>
+          opts.heard.stdout(lines.map((line) => line + "\n").join("")),
       };
+      clients.push(client);
+      return { pid: 40 + clients.length, ...client };
     },
-  }).observe("/tmp/tmux-1/default", {
+  }).observe("/tmp/tmux-1/default", FORMAT, {
     snapshot: (raw) => snapshots.push(raw),
-    lost: (why) => {
-      lost.push(why);
-      loss.resolve(why);
-    },
+    lost: (why) => lost.push(why),
   });
-  const say = (...lines: string[]) =>
-    opts.heard.stdout(lines.map((line) => line + "\n").join(""));
-  return {
-    opts,
-    write,
-    end,
-    snapshots,
-    lost,
-    close,
-    say,
-    finish,
-    loss: loss.promise,
+  // The latest client ends, and whatever its end leads to has run.
+  const end = async (exit: LaunchResult, ...stdout: string[]) => {
+    const [client] = clients.slice(-1);
+    client!.say(...stdout);
+    client!.finish(exit);
+    await client!.ended;
   };
+  return { clients, snapshots, lost, close, end };
 }
 
-const READ = "B 7\tP %1 $1 1 1 0 1 1 45 /dev/ttys001\tS $1\tE 7";
-
-test("one control client per server, which moves no size and takes no pane output, subscribes to the whole read", () => {
-  const { opts, write } = observed();
-  expect(opts.bin).toBe("tmux");
-  expect(opts.args).toEqual([
+test("one control client per server, which moves no size and takes no pane output, subscribes to the format", () => {
+  const { clients } = observed();
+  expect(clients).toHaveLength(1);
+  expect(clients[0]!.opts.bin).toBe("tmux");
+  expect(clients[0]!.opts.args).toEqual([
     "-S",
     "/tmp/tmux-1/default",
     "-N",
@@ -60,27 +65,18 @@ test("one control client per server, which moves no size and takes no pane outpu
     "-f",
     "ignore-size,no-output,no-detach-on-destroy",
   ]);
-  expect(write.mock.calls).toEqual([
-    [
-      expect.stringMatching(
-        /^refresh-client -B 'ccb::B #\{pid\}\t.*E #\{pid\}'\n$/,
-      ),
-    ],
-  ]);
-  // The client tells its own row apart by its pid.
-  expect(write.mock.calls[0]![0]).toContain(
-    "#{==:#{client_pid},41},S #{session_id},",
-  );
+  expect(clients[0]!.write.mock.calls).toEqual([[SUBSCRIBE]]);
 });
 
 test("a changed subscription is the snapshot, from any session", () => {
-  const { say, snapshots } = observed();
-  say(`%subscription-changed ccb $2 - - - : ${READ}`);
+  const { clients, snapshots } = observed();
+  clients[0]!.say(`%subscription-changed ccb $2 - - - : ${READ}`);
   expect(snapshots).toEqual([READ]);
 });
 
-test("a focus move reads the server at once; another notification waits for the subscription", () => {
-  const { say, write, snapshots } = observed();
+test("a focus move reads the server at once and has the subscription send at its next tick; another notification waits for the subscription", () => {
+  const { clients, snapshots } = observed();
+  const [{ say, write }] = clients as [(typeof clients)[0]];
   write.mockClear();
   say(
     "%window-renamed @1 bash",
@@ -95,13 +91,7 @@ test("a focus move reads the server at once; another notification waits for the 
   ]) {
     write.mockClear();
     say(focus);
-    expect(write.mock.calls).toEqual([
-      [
-        expect.stringMatching(
-          /^display-message -p 'B #\{pid\}\t.*E #\{pid\}'\n$/,
-        ),
-      ],
-    ]);
+    expect(write.mock.calls).toEqual([[EXPAND + SUBSCRIBE]]);
   }
   // Its reply is the snapshot; a command with no output answers nothing.
   say("%begin 1 2 1", "%end 1 2 1", "%begin 1 3 1", READ, "%end 1 3 1");
@@ -109,9 +99,26 @@ test("a focus move reads the server at once; another notification waits for the 
 });
 
 test("a refused read loses the server with tmux's words", () => {
-  const { say, lost } = observed();
-  say("%begin 1 3 1", "parse error: unknown command: x", "%error 1 3 1");
+  const { clients, lost } = observed();
+  clients[0]!.say(
+    "%begin 1 3 1",
+    "parse error: unknown command: x",
+    "%error 1 3 1",
+  );
   expect(lost).toEqual(["parse error: unknown command: x"]);
+});
+
+test("a client detached after it read the server attaches again, and the server is lost when tmux refuses the new client", async () => {
+  const { clients, lost, end } = observed();
+  await end(OK, `%subscription-changed ccb $2 - - - : ${READ}`, "%exit");
+  expect(lost).toEqual([]);
+  expect(clients).toHaveLength(2);
+  expect(clients[1]!.opts.args).toEqual(clients[0]!.opts.args);
+  expect(clients[1]!.write.mock.calls).toEqual([[SUBSCRIBE]]);
+  clients[1]!.opts.heard.stderr("no server running on /tmp/tmux-1/default\n");
+  await end({ ...OK, ok: false, reason: "non-zero", exitCode: 1, signal: null });
+  expect(lost).toEqual(["no server running on /tmp/tmux-1/default"]);
+  expect(clients).toHaveLength(2);
 });
 
 test.each([
@@ -123,19 +130,19 @@ test.each([
   ],
   ["that it ended", "", ["%exit"], "tmux control client ended"],
 ])(
-  "the client's end loses the server with %s",
+  "a client that ends before it read the server loses the server with %s",
   async (_, stderr, stdout, why) => {
-    const { opts, say, finish, loss } = observed();
-    opts.heard.stderr(stderr);
-    say(...stdout);
-    finish({ ok: true, stdout: "", stderr: "", exitCode: 0 });
-    expect(await loss).toBe(why);
+    const { clients, lost, end } = observed();
+    clients[0]!.opts.heard.stderr(stderr);
+    await end(OK, ...stdout);
+    expect(lost).toEqual([why]);
+    expect(clients).toHaveLength(1);
   },
 );
 
 test("a launch that fails loses the server with the launcher's reason", async () => {
-  const { finish, loss } = observed();
-  finish({
+  const { lost, end } = observed();
+  await end({
     ok: false,
     reason: "spawn-error",
     error: "spawn tmux ENOENT",
@@ -144,11 +151,15 @@ test("a launch that fails loses the server with the launcher's reason", async ()
     exitCode: null,
     signal: null,
   });
-  expect(await loss).toContain("ENOENT");
+  expect(lost).toEqual([expect.stringContaining("ENOENT")]);
 });
 
-test("closing the observation ends the client", () => {
-  const { close, end } = observed();
+test("closing the observation ends the client, whose end then loses nothing", async () => {
+  const { clients, close, lost, end } = observed();
+  clients[0]!.say(`%subscription-changed ccb $2 - - - : ${READ}`);
   close();
-  expect(end).toHaveBeenCalledTimes(1);
+  expect(clients[0]!.end).toHaveBeenCalledTimes(1);
+  await end(OK, "%exit");
+  expect(lost).toEqual([]);
+  expect(clients).toHaveLength(1);
 });

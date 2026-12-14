@@ -48,6 +48,7 @@ const REAL_LAUNCHER_ADAPTERS = [
   "test/integration/process/**",
   "test/integration/package-shim.test.ts",
   "test/integration/tmux-source-edge.test.ts",
+  "test/integration/tmux-server-observer.test.ts",
   "test/integration/system-probe.test.ts",
   "test/contract/system-probe.test.ts",
   "test/contract/system-spawner.test.ts",

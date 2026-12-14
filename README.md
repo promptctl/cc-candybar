@@ -203,7 +203,7 @@ The DSL config picks a base palette via `globals.palette` (e.g. `textual-dark`, 
 
 ## Installation
 
-Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. For best display, install a [Nerd Font](https://www.nerdfonts.com/) so the powerline glyphs render correctly.
+Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. Inside tmux, Candybar learns which panes are on screen from tmux 3.4 or later; with an older tmux it draws every bar as though its pane were visible. For best display, install a [Nerd Font](https://www.nerdfonts.com/) so the powerline glyphs render correctly.
 
 ### Manual setup
 

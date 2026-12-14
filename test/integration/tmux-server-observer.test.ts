@@ -1,0 +1,215 @@
+// [LAW:verifiable-goals] The read a tmux server is heard by, as a real tmux
+// expands it through the observer's control client: the facts visibility takes
+// from it, that observing leaves nothing on the server, and how the client's
+// end and the server's are told apart.
+
+import { execFile, spawn } from "node:child_process";
+import { isDeepStrictEqual, promisify } from "node:util";
+import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import {
+  readServer,
+  SERVER_READ,
+  type PaneFacts,
+  type ServerRead,
+} from "../../src/daemon/pane-visibility";
+import { productionTmuxServerObserver } from "../../src/daemon/tmux-server-observer";
+import { systemLauncher } from "../../src/proc/system-launcher";
+import { atTestEnd, eventually, testChanges } from "../helpers/test-end";
+
+const run = promisify(execFile);
+let servers = 0;
+
+// A private tmux server with one session, `a`.
+async function server() {
+  const name = `ccbobs${process.pid}-${(servers += 1)}`;
+  const tmux = (...args: string[]) =>
+    run("tmux", ["-L", name, ...args], { env: process.env }).then((r) =>
+      r.stdout.trim(),
+    );
+  await tmux("-f", "/dev/null", "new-session", "-d", "-s", "a");
+  const socket = await tmux("display-message", "-p", "#{socket_path}");
+  let serving = true;
+  atTestEnd("the test's tmux server", () => serving && tmux("kill-server"));
+  return {
+    socket,
+    tmux,
+    // Each client: its pid, its session and its flags.
+    clients: async () =>
+      (
+        await tmux(
+          "list-clients",
+          "-F",
+          "#{client_pid} #{session_name} #{client_flags}",
+        )
+      )
+        .split("\n")
+        .filter(Boolean),
+    // A control client of the test's own on `session`.
+    attach: (session: string, ...flags: string[]) => {
+      const client = spawn(
+        "tmux",
+        ["-L", name, "-C", "attach-session", "-t", session, ...flags],
+        { env: process.env, stdio: ["pipe", "ignore", "ignore"] },
+      );
+      atTestEnd(`the control client on ${session}`, () => client.stdin.end());
+    },
+    kill: async () => {
+      serving = false;
+      await tmux("kill-server");
+    },
+  };
+}
+
+// The observer on `socket`, read as visibility reads it.
+function observe(socket: string) {
+  const ending = new AbortController();
+  const launcher = systemLauncher(
+    {
+      inherited: process.env,
+      signal: ending.signal,
+      stats: null,
+      observeWarnings: () => {},
+    },
+    systemTimekeeper,
+  );
+  atTestEnd("the observer's launcher", async () => {
+    ending.abort();
+    expect(await launcher.settled()).toEqual({ unreaped: [] });
+  });
+  const reads: ServerRead[] = [];
+  const lost: string[] = [];
+  const heard = testChanges();
+  const close = productionTmuxServerObserver(launcher).observe(
+    socket,
+    SERVER_READ,
+    {
+      // As visibility does, a read that does not parse loses the server.
+      snapshot: (raw) => {
+        try {
+          reads.push(readServer(raw));
+        } catch (err) {
+          lost.push(String(err));
+        }
+        heard.notify();
+      },
+      lost: (why) => {
+        lost.push(why);
+        heard.notify();
+      },
+    },
+  );
+  atTestEnd("the observation", close);
+  return {
+    reads,
+    lost,
+    close,
+    // The latest read once it holds, or the loss that ends the wait.
+    read: async (what: string, holds: (read: ServerRead) => boolean) => {
+      await heard.waitFor(
+        () => lost.length > 0 || (reads.length > 0 && holds(reads.at(-1)!)),
+        what,
+      );
+      expect(lost).toEqual([]);
+      return reads.at(-1)!;
+    },
+    heard,
+  };
+}
+
+test("the read gives every pane's facts, and only a client that takes pane output views its session", async () => {
+  const s = await server();
+  await s.tmux("new-window", "-t", "a");
+  await s.tmux("split-window", "-t", "a:1");
+  await s.tmux("resize-pane", "-Z", "-t", "a:1");
+  await s.tmux("new-session", "-d", "-s", "b");
+  await s.tmux("set-option", "-g", "mouse", "on");
+  await s.tmux("set-option", "-t", "b", "mouse", "off");
+  // Another reader like the observer's on a, and a control client viewing b.
+  s.attach("a", "-f", "no-output");
+  s.attach("b");
+  await eventually(
+    async () => (await s.clients()).length === 2,
+    "the test's two control clients",
+  );
+  const panes = new Map<string, PaneFacts>(
+    (
+      await s.tmux(
+        "list-panes",
+        "-a",
+        "-F",
+        "#{pane_id} #{session_name} #{window_zoomed_flag} #{pane_pid} #{pane_tty}",
+      )
+    )
+      .split("\n")
+      .map((row) => {
+        const [id, session, zoomed, pid, tty] = row.split(" ");
+        return [
+          id!,
+          {
+            shown: session === "b",
+            zoomed: zoomed === "1",
+            mouse: session === "a",
+            process: { pid: Number(pid), tty: tty! },
+          },
+        ];
+      }),
+  );
+  const { view } = await observe(s.socket).read(
+    "a read of every pane",
+    ({ view }) => isDeepStrictEqual(view.panes, panes),
+  );
+  expect(view.panes).toEqual(panes);
+  expect(view.serverPid).toBe(
+    Number(await s.tmux("display-message", "-p", "#{pid}")),
+  );
+});
+
+test("observing leaves nothing on the server, and adds one client that views nothing", async () => {
+  const s = await server();
+  const settings = () =>
+    Promise.all(
+      [
+        ["show-hooks", "-g"],
+        ["show-hooks", "-gw"],
+        ["show-hooks", "-gp"],
+        ["show-options", "-g"],
+        ["show-options", "-gw"],
+        ["show-options", "-s"],
+      ].map((args) => s.tmux(...args)),
+    );
+  const before = await settings();
+  await observe(s.socket).read("a first read", () => true);
+  expect(await settings()).toEqual(before);
+  expect(await s.clients()).toEqual([
+    expect.stringMatching(/^\d+ a \S*\bno-output\b/),
+  ]);
+});
+
+test("a client the user detaches attaches again, and a server that has gone is lost in tmux's words", async () => {
+  const s = await server();
+  const o = observe(s.socket);
+  await o.read("a first read", () => true);
+  const [first] = await s.clients();
+  const count = o.reads.length;
+  await s.tmux("detach-client", "-s", "a");
+  // Every read after the detach is the new client's.
+  await o.read("the new client's read", () => o.reads.length > count);
+  const [second] = await s.clients();
+  expect(second).toMatch(/\bno-output\b/);
+  expect(second).not.toBe(first);
+  await s.kill();
+  await o.heard.waitFor(() => o.lost.length > 0, "the server's loss");
+  expect(o.lost).toEqual([`no server running on ${s.socket}`]);
+});
+
+test("closing the observation ends its client and loses nothing", async () => {
+  const s = await server();
+  const o = observe(s.socket);
+  await o.read("a first read", () => true);
+  o.close();
+  await eventually(
+    async () => (await s.clients()).length === 0,
+    "the observer's client gone",
+  );
+  expect(o.lost).toEqual([]);
+});
