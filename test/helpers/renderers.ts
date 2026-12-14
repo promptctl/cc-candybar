@@ -21,12 +21,12 @@ import {
   writeConfigFile,
 } from "../../src/daemon/file-rewrites";
 
-// A host part a test does not provide: using it fails the test by name.
-export const missing =
-  (part: string) =>
-  (): never => {
-    throw new Error(`${part}: no host part in this test`);
-  };
+// A host part a test does not provide: using it fails the test by name, as
+// a rejection, the shape of the async parts it stands in for.
+const noPart = (part: string) => new Error(`${part}: no host part in this test`);
+export const missing = (part: string) => async (): Promise<never> => {
+  throw noPart(part);
+};
 
 // What a present says of a frame that met nothing wrong.
 export const NO_TROUBLE: Trouble = {
@@ -80,7 +80,9 @@ export const NO_STORES: SlotStores = {
   take: () => {},
   moved: () => ({ released: [], handed: [] }),
   released: () => {},
-  prepareSettings: missing("session settings"),
+  prepareSettings: () => {
+    throw noPart("session settings");
+  },
 };
 
 // The config discovery of a rig whose renderer names no origin: one it

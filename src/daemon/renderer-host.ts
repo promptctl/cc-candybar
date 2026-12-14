@@ -52,7 +52,6 @@ import {
 } from "../renderer-interface/interface.js";
 import { eventLine } from "../utils/logfmt.js";
 import type { Release } from "../utils/references.js";
-import { NO_WATCH } from "../utils/keyed-source.js";
 import { readingsAt } from "../utils/instant.js";
 import type { DaemonEvent } from "../utils/event-hold.js";
 import type { StoreReport } from "./foundations/stored-file.js";
@@ -331,16 +330,35 @@ const UNFOLLOWED: ConfigDelivery = { kind: "unfollowed" };
 // A part of the generation's declaration as the host adopted it. A
 // generation's renderer has declared nothing until its first output is
 // taken, so its first declaration of each part is taken whole.
-type Declared<T> =
+type Declared =
   | { readonly kind: "undeclared" }
-  | { readonly kind: "declared"; readonly value: T };
+  | { readonly kind: "declared"; readonly value: Subscriptions };
 const UNDECLARED = { kind: "undeclared" } as const;
+// The fields each part is made of. Demand is every field the other parts do
+// not hold: a field added to the declaration fails to compile until it is
+// placed.
+type Field = keyof Subscriptions;
+const ORIGINS = ["configs"] as const satisfies readonly Field[];
+const SELECTIONS = ["configSelections"] as const satisfies readonly Field[];
+const DEMAND = ["sources", "managedFolders", "lanes"] as const;
+const DEMAND_IS_THE_REST: Exclude<
+  Field,
+  (typeof ORIGINS | typeof SELECTIONS | typeof DEMAND)[number]
+> extends never
+  ? true
+  : never = true;
+void DEMAND_IS_THE_REST;
 // [LAW:one-source-of-truth] The renderer's pipe holds one declaration and
-// hands back the part it already held when a line declares it again
-// (src/renderer-interface/wire.ts), so a part that did not move is the same
+// hands back the field it already held when a line declares it again
+// (src/renderer-interface/wire.ts), so a field that did not move is the same
 // value.
-const moves = <T>(held: Declared<T>, next: T): boolean =>
-  held.kind === "undeclared" || held.value !== next;
+const moves = (
+  held: Declared,
+  next: Subscriptions,
+  part: readonly Field[],
+): boolean =>
+  held.kind === "undeclared" ||
+  part.some((field) => held.value[field] !== next[field]);
 
 type ConfigFollowing =
   | { readonly kind: "following"; readonly named: readonly RenderOrigin[] }
@@ -443,9 +461,9 @@ export function rendererHost(
   // host adopted it: its origins once their delivery is planned, its
   // selections once resolved, its demand once published. Discovery follows
   // apart from it, so the origins it holds are not the ones followed.
-  let origins: Declared<Subscriptions["configs"]> = UNDECLARED;
-  let selected: Declared<Subscriptions["configSelections"]> = UNDECLARED;
-  let demand: Declared<Subscriptions> = UNDECLARED;
+  let origins: Declared = UNDECLARED;
+  let selected: Declared = UNDECLARED;
+  let demand: Declared = UNDECLARED;
   let followFailure: Failure | null = null;
   // [LAW:no-ambient-temporal-coupling] Only a complete replacement can
   // publish over the predecessor's declaration. Later inputs stay out of a
@@ -481,7 +499,9 @@ export function rendererHost(
     borrow: (wanted: Subscriptions["configs"]) => void,
   ): StartEvent => {
     const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
-    for (const origin of origins.kind === "declared" ? origins.value : [])
+    for (const origin of origins.kind === "declared"
+      ? origins.value.configs
+      : [])
       wanted.set(originKey(origin), origin);
     for (const { context } of event.sessions)
       wanted.set(originKey(context.requested), context.requested);
@@ -1018,7 +1038,7 @@ export function rendererHost(
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named: RenderOrigin[] = [];
-    const moved = moves(origins, subscriptions.configs);
+    const moved = moves(origins, subscriptions, ORIGINS);
     if (moved) {
       const next = new Map<string, Delivery>();
       for (const origin of subscriptions.configs) {
@@ -1032,7 +1052,7 @@ export function rendererHost(
       // A renderer has already dropped any unlisted config, even when the
       // host cannot update its discovery subscriptions.
       configs = next;
-      origins = { kind: "declared", value: subscriptions.configs };
+      origins = { kind: "declared", value: subscriptions };
     }
     // [LAW:no-ambient-temporal-coupling] A context or cold click retries its
     // undelivered config while the renderer still asks for that origin.
@@ -1057,20 +1077,17 @@ export function rendererHost(
       if (followFailure !== null)
         return { kind: "failed", failure: followFailure };
       const entries = subscriptions.configSelections;
-      if (moves(selected, entries)) {
+      if (moves(selected, subscriptions, SELECTIONS)) {
         world.configs.selected(entries, (origin) => {
           const delivered = deliveryOf(originKey(origin));
           return delivered.kind === "received" ? delivered.config : undefined;
         });
-        selected = { kind: "declared", value: entries };
+        selected = { kind: "declared", value: subscriptions };
       }
       // Plugin sources and folders can only refer to origins the host now
       // follows. Publish demand after resolving the selected observations.
       if (
-        (demand.kind === "undeclared" ||
-          demand.value.sources !== subscriptions.sources ||
-          demand.value.managedFolders !== subscriptions.managedFolders ||
-          demand.value.lanes !== subscriptions.lanes) &&
+        moves(demand, subscriptions, DEMAND) &&
         recordTaken("subscriptions", () =>
           collector.subscribed(subscriptions),
         ) !== null
@@ -1396,7 +1413,7 @@ export function rendererHost(
           borrowed.kind === "borrowed" &&
           origins.kind === "declared"
         )
-          borrowed = { kind: "borrowed", restore: origins.value };
+          borrowed = { kind: "borrowed", restore: origins.value.configs };
         return { event: made.event, slotted };
       } finally {
         // Config effects land inside the slot. Keep their discovery holds
@@ -1437,7 +1454,7 @@ export function rendererHost(
     const { turn } = await taken(make, {
       actsOn,
       at: "last",
-      pending: session === null ? NO_WATCH : pendingClick(session),
+      pending: session === null ? NO_PENDING_CLICK : pendingClick(session),
       stages: stager,
     });
     return { ...turn, stages: stages() };
@@ -1586,10 +1603,12 @@ interface Admission {
   readonly pending: () => Release;
   readonly stages: Stager;
 }
+// An input that is no click holds no session's click pending.
+const NO_PENDING_CLICK = (): Release => () => {};
 const daemonInput = (at: Place): Admission => ({
   actsOn: ACTS_ON_DAEMON,
   at,
-  pending: NO_WATCH,
+  pending: NO_PENDING_CLICK,
   stages: UNTIMED,
 });
 
