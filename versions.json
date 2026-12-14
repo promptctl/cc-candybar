@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "0ed7db73943aa4444ff974ed6ef1c36db491d976",
+      "timestamp": "2026-12-14T17:47:23.480Z",
+      "commits": [
+        {
+          "sha": "0ed7db73943aa4444ff974ed6ef1c36db491d976",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:45:13-07:00",
+          "message": "feat(agents): every agent definition says how to start the agent (#1101)\n\n* feat(agents): every agent definition says how to start the agent\n\nAn agent's definition now carries its launch: the command that starts it\nafresh in a workspace, and the command that continues one of its\nconversations, or none for an agent that cannot. Each command is data\n(directory, variables, program, arguments), so the launcher can run it\ndirectly and the bar's resume action spells it as a shell line.\n\nLaunching and resuming were one string-returning function, which left an\nagent that can start but not resume no way to say so: its resume button\nwould have copied a fresh start. The resume command now comes from one\nprojection over the launch, and is absent for such a conversation.\n\nThe command type was named for Claude Code while Antigravity CLI used it\ntoo; it is now the agent command, spelled by shellCommandLine.\n\ndocs/feeder-authoring.md states the contract, with an imaginary agent's\nlaunch beside Claude Code's.\n\n* refactor(agents): an agent's launch states its facts as values\n\nA definition's launch is now its program, start arguments, the arguments\nbefore a conversation id (null when it cannot resume) and its added-directory\nflag. One projection in src/agents/launch.ts builds every command from them:\nthe session's project directory, the data directory under the agent's\nsessionVariables.dataDir, and each added directory passed again. No agent\nwrites command-building code, and the launch and the session environment\nname the data directory from one place.\n\nThe projection takes the session itself and reads its conversation through\nthe one conversationOf rule the session environment also uses. The bar's\nresume line, the relaunch failure message and the tests all go through\nresumeLineOf. A sighting's added directories are parsed once into a list,\nand the doc's launch example is read by its own test.\n\n* refactor(agents): start an agent at a place, and resume on top of it\n\nThe base projection is now startCommandOf: an agent's launch facts at a\nplace, under a data directory, with no session needed. continueCommandOf\nadds the conversation, and the bar's resume line is a thin caller that\nchooses between them. `--help` and the relaunch failure message call the\nsame projections, so neither builds a Claude command by hand.\n\nA launch states the variables it always starts with, and an add-dir flag\nonly when the agent has one. A command for the agent's default data\ndirectory unsets the variable (`env -u`), so a copied line or a daemon\nspawn never inherits another directory. AgentCommand always has a\ndirectory. The doc's launch example is a family of the doc-snippet\ncontract, and the shell test runs the unset line in every shell.\n\n* refactor(agents): one type for an agent cc-candybar can start\n\nLaunchableAgent is an agent's sessionVariables with a launch that is not\nnull, and launchableOf is the one place a definition narrows into it.\nstartCommandOf and resumeCommandOf take it whole, so a launch can't be\npaired with another agent's data-directory variable, and\nresumeCommandOf's null now means only that the agent cannot resume.\nClaude Code's definition is typed launchable, so `--help` passes it as it\nis, and the separate launch export is gone. The projection takes the\ndomain's word, resume, for continuing a conversation by its id.\n\n* fix(agents): a copied resume line reaches the person's own claude\n\n`env -u CLAUDE_CONFIG_DIR claude` looks claude up on PATH and skips a\nclaude that is a shell alias or function, so the default-config resume\nline, the one most people copy, failed for them. The shell line now\nleaves an unset variable to the person's shell. AgentCommand keeps\nnull-means-unset for a spawn that runs without a shell. The shell test\nruns the line through a claude shell function in sh, zsh, bash and fish.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1106",
       "ref": "refs/pull/1106/merge",
       "sha": "a74fa74875d37e64bcbdd65294372049b1735653",
@@ -808,21 +823,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:58:29-07:00",
           "message": "refactor(proc): meter every launch the same way and carry each termination's error from where it happens\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9ea8399db3cd153f66672cd52342953f3ac881fe",
-      "timestamp": "2026-12-14T16:45:53.448Z",
-      "commits": [
-        {
-          "sha": "9ea8399db3cd153f66672cd52342953f3ac881fe",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-14T16:44:27Z",
-          "message": "chore(release): set `package.json` to 1.281.0\n\n## [1.281.0](https://github.com/promptctl/cc-candybar/compare/v1.280.3...v1.281.0) (2026-12-14)\n\n### Features\n\n* **agents:** draw the bar in Antigravity CLI through one agent definition per coding agent ([#1096](https://github.com/promptctl/cc-candybar/issues/1096)) ([00917d2](https://github.com/promptctl/cc-candybar/commit/00917d2991af2a02c361375df50865d848e184cb))\n* **settings:** revert drops every unsaved setting in one undoable click ([#1100](https://github.com/promptctl/cc-candybar/issues/1100)) ([b7a2551](https://github.com/promptctl/cc-candybar/commit/b7a255183f4cdac0145470a403b8313f9650889b))\n"
         }
       ]
     },
