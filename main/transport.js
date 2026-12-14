@@ -71103,12 +71103,12 @@ var within2 = (thrown2, step4) => {
     throw new WireUnread([step4, ...thrown2.path], thrown2.reason);
   throw thrown2;
 };
-var readOr = (read3, value, refused2) => {
+var readOr = (read3, value, refused3) => {
   try {
     return read3(value);
   } catch (thrown2) {
     if (!(thrown2 instanceof WireUnread)) throw thrown2;
-    return refused2(thrown2);
+    return refused3(thrown2);
   }
 };
 var jsonOf = (text7) => {
@@ -77406,8 +77406,8 @@ function refusedHints(req, hints) {
     ] : []
   ];
 }
-function refusedHintsError(refused2) {
-  const unaccepted = refused2.flatMap(
+function refusedHintsError(refused3) {
+  const unaccepted = refused3.flatMap(
     (r) => r.why === "unaccepted" ? [r] : []
   );
   const lines2 = [
@@ -77416,7 +77416,7 @@ function refusedHintsError(refused2) {
         ", "
       )} \u2014 the statusline client sent values the daemon does not accept, so the bar is drawn without them.`
     ],
-    ...refused2.flatMap(
+    ...refused3.flatMap(
       (r) => r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : []
     )
   ];
@@ -77429,9 +77429,9 @@ var REFUSAL_LINES = {
   "no-value": (arg) => `${arg} names no file \u2014 the bar renders with no ${arg}`,
   positional: (args) => `Unexpected arguments: ${args}`
 };
-function refusedArgsError(refused2) {
+function refusedArgsError(refused3) {
   const lines2 = Object.keys(REFUSAL_LINES).flatMap((why) => {
-    const args = refused2.filter((r) => r.why === why).map((r) => r.arg);
+    const args = refused3.filter((r) => r.why === why).map((r) => r.arg);
     return args.length === 0 ? [] : [REFUSAL_LINES[why](args.join(", "))];
   });
   return lines2.length === 0 ? null : lines2.join("\n");
@@ -77654,8 +77654,8 @@ function projectAccess(answers, project) {
     unreadIdentity: project.link.kind === "unreadable" ? { dir: project.dir, reason: project.link.reason } : null
   };
 }
-function withAnswer(book, dir, answer3) {
-  return book[dir] === answer3 ? book : { ...book, [dir]: answer3 };
+function withAnswer(book, dir, answer4) {
+  return book[dir] === answer4 ? book : { ...book, [dir]: answer4 };
 }
 function repoUnreadNotice(gate2) {
   return gate2.unread === null ? null : advisory(
@@ -77705,12 +77705,12 @@ function attachRendererFields(sessionId2, pid2) {
     evaluated: pid2
   };
 }
-function repoAnswerFields(sessionId2, dir, answer3) {
+function repoAnswerFields(sessionId2, dir, answer4) {
   return {
     sessionId: sessionId2,
     action: VERB_REPO_CONFIG,
     declaration: dir,
-    evaluated: answer3
+    evaluated: answer4
   };
 }
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
@@ -77816,8 +77816,8 @@ var SAYS = {
   [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
   [VERB_RUN]: ([, action2]) => [said(`run ${action2}`)],
-  [VERB_REPO_CONFIG]: ([, dir, answer3]) => [
-    said(`mark config in ${dir} ${answer3}`, dir)
+  [VERB_REPO_CONFIG]: ([, dir, answer4]) => [
+    said(`mark config in ${dir} ${answer4}`, dir)
   ],
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
@@ -78064,13 +78064,13 @@ function joinStateWrite(steps2, write) {
   else steps2.push({ kind: "state-writes", writes: [write] });
 }
 function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
-  const answer3 = REPO_ANSWERS.find((known2) => known2 === value);
-  if (answer3 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer3), mac)) {
+  const answer4 = REPO_ANSWERS.find((known2) => known2 === value);
+  if (answer4 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer4), mac)) {
     throw new BadVerbArgs(
       "the answer's signature does not match what it carries: it was not drawn by this daemon"
     );
   }
-  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer3 };
+  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer4 };
 }
 
 // src/render/text-panel.ts
@@ -78390,15 +78390,15 @@ function drawnHref(link, proof) {
     case "href":
       return link.url;
     case "repo-answer": {
-      const { session, dir, answer: answer3 } = link;
+      const { session, dir, answer: answer4 } = link;
       return effectsUrl([
         {
           verb: VERB_REPO_CONFIG,
           args: [
             session,
             dir,
-            answer3,
-            proof(repoAnswerFields(session, dir, answer3))
+            answer4,
+            proof(repoAnswerFields(session, dir, answer4))
           ]
         }
       ]);
@@ -83835,11 +83835,11 @@ function repoQuestions(question, sessionId2) {
   return awaiting.map((dir) => {
     const message = `a cc-candybar config for ${dir} \u2014 run it?`;
     const answers = REPO_ANSWERS.map(
-      (answer3) => diagnosticSpan(`[${answer3 === "approved" ? "approve" : "decline"}]`, {
+      (answer4) => diagnosticSpan(`[${answer4 === "approved" ? "approve" : "decline"}]`, {
         kind: "repo-answer",
         session: sessionId2,
         dir,
-        answer: answer3
+        answer: answer4
       })
     );
     const line = [diagnosticSpan(message, null), ...answers];
@@ -84958,10 +84958,10 @@ function* callGraphBlocks(template, helpers, possibleEntries = []) {
     if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
   }
 }
-function perTemplate(answer3) {
+function perTemplate(answer4) {
   const answers = /* @__PURE__ */ new Map();
   return (template) => {
-    if (!answers.has(template)) answers.set(template, answer3(template));
+    if (!answers.has(template)) answers.set(template, answer4(template));
     return answers.get(template);
   };
 }
@@ -85327,10 +85327,10 @@ function words2(minItems, shape, end) {
         return {
           error: minItems === 2 ? `${name} needs at least two members` : `${name} must declare a non-empty array of values`
         };
-      const refused2 = raw.find((word) => shape.parse(word) === null);
-      if (refused2 !== void 0)
+      const refused3 = raw.find((word) => shape.parse(word) === null);
+      if (refused3 !== void 0)
         return {
-          error: `${name} members ${shape.rule} on the ${end} wire, got ${describeValue2(refused2)}`
+          error: `${name} members ${shape.rule} on the ${end} wire, got ${describeValue2(refused3)}`
         };
       if (new Set(raw).size !== raw.length)
         return { error: `${name} array members must be unique` };
@@ -88926,15 +88926,15 @@ function checkPersistedValues(ctx, name, a, optionDomains) {
   const at = steps2.slice(0, -1);
   const reasonOf3 = (raw) => persistedValueIssue(ctx, target, raw) ?? undeclaredMemberMessage(optionDomains, at, steps2[steps2.length - 1], raw);
   for (const field2 of new Set(writes2.map((w) => w.field))) {
-    const refused2 = writes2.filter((w) => w.field === field2).flatMap((w) => {
+    const refused3 = writes2.filter((w) => w.field === field2).flatMap((w) => {
       const reason = reasonOf3(w.value);
       return reason === null ? [] : [{ value: w.value, reason }];
     });
-    if (refused2.length === 0) continue;
+    if (refused3.length === 0) continue;
     const where = `actions.${name}.${field2}`;
     ctx.issues.push({
       path: where,
-      message: `${where}: persisting ${shownValues(refused2.map((r) => r.value))} would write a file the loader refuses \u2014 ${refused2[0].reason}`,
+      message: `${where}: persisting ${shownValues(refused3.map((r) => r.value))} would write a file the loader refuses \u2014 ${refused3[0].reason}`,
       line: findKeyLine(ctx.source, ["actions", name, field2])
     });
   }
@@ -89013,13 +89013,13 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
       continue;
     }
     if (field2 === "insertSegmentFrom" && typeof from === "string") {
-      const refused2 = resolveOptionDomain(from, optionDomains).members.find(
+      const refused3 = resolveOptionDomain(from, optionDomains).members.find(
         (value) => layoutComponent.parse(value) === null
       );
-      if (refused2 !== void 0)
+      if (refused3 !== void 0)
         ctx.issues.push({
           path: `actions.${name}.${field2}`,
-          message: `actions.${name}: segment name ${JSON.stringify(refused2)} from domain ${from} ${layoutComponent.rule}`,
+          message: `actions.${name}: segment name ${JSON.stringify(refused3)} from domain ${from} ${layoutComponent.rule}`,
           line: findKeyLine(ctx.source, ["actions", name, field2])
         });
     }
@@ -89646,7 +89646,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
     beneath,
     presence2
   );
-  const judge2 = (cells, refused2) => {
+  const judge2 = (cells, refused3) => {
     const inserted = placeInserts(
       authoredConfig.config,
       cells,
@@ -89660,7 +89660,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
       inserted.config,
       presence2,
       written2.dropped,
-      [...inserted.notices, ...refused2]
+      [...inserted.notices, ...refused3]
     );
   };
   try {
@@ -89671,7 +89671,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
     const own2 = new Set(
       bare.dropped.flatMap((d) => d.issues.map((i) => i.message))
     );
-    const { taken: taken2, refused: refused2 } = written2.cells.reduce(
+    const { taken: taken2, refused: refused3 } = written2.cells.reduce(
       (acc, cell3) => {
         try {
           judge2([...acc.taken, cell3], []);
@@ -89692,7 +89692,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
       },
       { taken: [], refused: [] }
     );
-    return judge2(taken2, refused2);
+    return judge2(taken2, refused3);
   }
 }
 function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, beneath, merged, presence2, filed, notices) {
@@ -93418,10 +93418,10 @@ var SourceRegistry = class _SourceRegistry {
   // standing fault (noteFault). One that has never answered names its
   // failure, so the render event says failed rather than pending.
   answeredUnder(name, reads) {
-    const answer3 = computed(reads, { equals: compareStructural });
+    const answer4 = computed(reads, { equals: compareStructural });
     this.cleanups.push(
       reaction(
-        () => answer3.get(),
+        () => answer4.get(),
         (now3) => this.noteFault(this.policyFaults, name, now3),
         { fireImmediately: true }
       )
@@ -93429,7 +93429,7 @@ var SourceRegistry = class _SourceRegistry {
     let last2;
     const named3 = (key) => ok({ kind: "key", hash: keyHashOf(JSON.stringify(key)) });
     return () => {
-      const now3 = answer3.get();
+      const now3 = answer4.get();
       if (now3.kind === "ok") {
         last2 = now3.value;
         return named3(last2);
@@ -96419,9 +96419,9 @@ function answerOf3(deriver) {
     return { ok: false, error };
   }
 }
-function unwrap2(answer3) {
-  if (answer3.ok) return answer3.value;
-  throw answer3.error;
+function unwrap2(answer4) {
+  if (answer4.ok) return answer4.value;
+  throw answer4.error;
 }
 var always = (value) => ({ read: () => value });
 var sameLook2 = sameBy({
@@ -96872,12 +96872,12 @@ var ViewParts = class {
     const expire = () => version.set(++generation);
     const part = this.store.derive(`part ${name}`, "computed", () => {
       version.get();
-      const answer3 = timedAnswer(() => answerOf3(counted3));
-      const { reads } = answer3;
+      const answer4 = timedAnswer(() => answerOf3(counted3));
+      const { reads } = answer4;
       if (reads.instant !== void 0 || reads.requiresDate || reads.timeline || reads.validFrom > -Infinity || reads.validUntil < Infinity)
         this.timedParts.set(expire, reads);
       else this.timedParts.delete(expire);
-      return answer3;
+      return answer4;
     });
     return withPaths({
       read() {
@@ -97994,10 +97994,10 @@ init_globals();
 init_globals();
 var INT_RE = /^-?\d+$/;
 function makeAllowListValidator(allowed, label3, wire = "set-state") {
-  const refused2 = allowed.filter((option) => clickValue.parse(option) === null);
-  if (refused2.length)
+  const refused3 = allowed.filter((option) => clickValue.parse(option) === null);
+  if (refused3.length)
     throw new Error(
-      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused2.map((option) => JSON.stringify(option)).join(", ")}`
+      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused3.map((option) => JSON.stringify(option)).join(", ")}`
     );
   const allowedSet = new Set(allowed);
   const allowedList = [...allowed];
@@ -102641,11 +102641,11 @@ var TurnLog = class {
   };
   // [LAW:no-ambient-temporal-coupling] Each turn owns its lines through its
   // finalizer. None can enter a successor.
-  during(answer3) {
+  during(answer4) {
     if (this.active) throw new Error("renderer diagnostics already in scope");
     this.active = true;
     try {
-      const result = answer3();
+      const result = answer4();
       return this.lines === void 0 ? result : { ...result, diagnostics: this.lines };
     } finally {
       this.active = false;
@@ -103763,8 +103763,8 @@ var ConfigWrites = class {
   }
   // The open click answers the trust book for `dir`: it lands with the
   // click's changes.
-  answer(dir, answer3) {
-    this.answers.push({ origin: this.held().origin, dir, answer: answer3 });
+  answer(dir, answer4) {
+    this.answers.push({ origin: this.held().origin, dir, answer: answer4 });
   }
   // The open click is over. Its changes and its answers join its turn's
   // effects, and its consequence waits for them; a click that changed no file
@@ -103832,13 +103832,13 @@ var ConfigWrites = class {
           layers
         }
       ],
-      ...answers.map(({ origin: origin2, dir, answer: answer3 }) => ({
+      ...answers.map(({ origin: origin2, dir, answer: answer4 }) => ({
         kind: "approve-repo",
         id: this.mint(),
         session,
         origin: origin2,
         dir,
-        answer: answer3
+        answer: answer4
       }))
     ];
     runInAction(() => {
@@ -104058,8 +104058,8 @@ function sessionConfigTaking(config, settings) {
       refused: `this session's config cannot take a setting until it reads: ${refusal2}`
     };
   for (const [key, pick2] of settings) {
-    const refused2 = refusedPick(key, pick2);
-    if (refused2 !== null) return { refused: refused2 };
+    const refused3 = refusedPick(key, pick2);
+    if (refused3 !== null) return { refused: refused3 };
   }
   return {
     text: sessionConfigWith(
@@ -104156,8 +104156,8 @@ var SessionState = class {
         lost.push(`legacy ${key} kept in session-state: ${why}`);
       } else if (isSettingKey(key)) {
         settings.push([key, raw]);
-        const refused2 = refusedPick(key, raw);
-        if (refused2 !== null) lost.push(`${refused2}, so it is dropped`);
+        const refused3 = refusedPick(key, raw);
+        if (refused3 !== null) lost.push(`${refused3}, so it is dropped`);
         continue;
       }
       values2.set(key, raw);
@@ -109783,8 +109783,8 @@ function launchWaited(state, opts) {
 }
 async function launchPiped(state, opts, pipes) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category, opts.signal);
-  if (refused2 !== null) return refused2;
+  const refused3 = admit(state, opts.category, opts.signal);
+  if (refused3 !== null) return refused3;
   const t0 = clock.monotonic();
   stats?.onStart(opts.category);
   return new Promise((resolve2) => {
@@ -110006,8 +110006,8 @@ function childVerdict(exitCode, signal, output) {
 }
 function launchOrphan(state, opts) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category);
-  if (refused2 !== null) return refused2;
+  const refused3 = admit(state, opts.category);
+  if (refused3 !== null) return refused3;
   const t0 = clock.monotonic();
   stats?.onStart(opts.category);
   const result = launchDetachedSyncInner(state, opts);
@@ -110054,9 +110054,9 @@ var formatJobEnd = (end) => end.kind === "exit" ? `exit ${end.code}` : "timeout"
 var JOB_SCRIPT = `out=$1 err=$2 status=$3; shift 3; read go || exit 0; "$@" >"$out" 2>"$err" </dev/null; echo "exit $?" >"$status.$$" && ln "$status.$$" "$status"; rm -f "$status.$$"`;
 function launchJob(state, opts, files) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category);
-  if (refused2 !== null)
-    return { ok: false, reason: refused2.reason, error: refused2.error };
+  const refused3 = admit(state, opts.category);
+  if (refused3 !== null)
+    return { ok: false, reason: refused3.reason, error: refused3.error };
   const t0 = clock.monotonic();
   stats?.onStart(opts.category);
   let child;
@@ -110846,11 +110846,11 @@ function tmuxRun(result, name, socket) {
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const refused2 = result.reason === "non-zero";
-  const replaced = refused2 && guardMissed(result.stderr);
+  const refused3 = result.reason === "non-zero";
+  const replaced = refused3 && guardMissed(result.stderr);
   const reason = `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`;
   if (replaced) return { kind: "gone", why: "replaced", reason };
-  return refused2 && saysServerGone(result.stderr, socket) ? { kind: "gone", why: "absent", reason } : { kind: "failed", reason };
+  return refused3 && saysServerGone(result.stderr, socket) ? { kind: "gone", why: "absent", reason } : { kind: "failed", reason };
 }
 async function tmuxExecutable(launcher, category) {
   const which = await launcher.launch({
@@ -113804,7 +113804,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
         worldState: collector.documentOf(session)
       }));
       configured = await host.answer(context);
-      if (selectedAfterContext && !closing2.aborted) {
+      if (!closing2.aborted) {
         ({ host, configured } = await selectedAfterContext(
           session,
           host,
@@ -114079,7 +114079,7 @@ function parseRenderArgs(args, cwd2, home, configEnv) {
   const path42 = explicitConfigPath(cwd2, config?.value, home);
   if (config?.name === "config-only" && path42 === void 0)
     return { problem: "--config-only needs a path" };
-  const refused2 = (tokens ?? []).flatMap((t2) => {
+  const refused3 = (tokens ?? []).flatMap((t2) => {
     switch (t2.kind) {
       case "option":
         return !isConfigFlag(t2.name) ? [{ arg: t2.rawName, why: "unknown" }] : t2 === config && t2.value === void 0 ? [{ arg: t2.rawName, why: "no-value" }] : [];
@@ -114097,8 +114097,8 @@ function parseRenderArgs(args, cwd2, home, configEnv) {
       config?.name === "config-only" ? "config-only" : "config"
     ),
     // In argv order, each refusal once.
-    refusedArgs: refused2.filter(
-      (r, i) => refused2.findIndex((o) => o.arg === r.arg && o.why === r.why) === i
+    refusedArgs: refused3.filter(
+      (r, i) => refused3.findIndex((o) => o.arg === r.arg && o.why === r.why) === i
     )
   };
 }
@@ -114810,13 +114810,22 @@ var SessionContinuity = class {
 
 // src/daemon/reply.ts
 var toldAtOnce = (urlV, verdict, land) => awaitsVerdict(urlV) ? { when: "at-once", verdict, land } : { when: "never", land };
-function replyOf(resp, exitAfterFlush = null, settled = NOTHING_TO_SETTLE) {
+var STAY_UP = {
+  perform: () => {
+  },
+  dropped: (what) => ["info", what]
+};
+var exitAfterFlush = (code) => ({
+  perform: (exit2) => exit2(code),
+  dropped: () => ["warn", "exit-after-flush"]
+});
+function replyOf(resp, afterFlush = STAY_UP, settled = NOTHING_TO_SETTLE) {
   const { sent, frame: frame2, unsent } = framedResponse(resp);
-  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled };
+  return { resp: sent, frame: frame2, unsent, afterFlush, settled };
 }
 var stay = (resp) => replyOf(resp);
 function renderRecord(rendered) {
-  const reply = replyOf(rendered.resp, null, rendered.settled);
+  const reply = replyOf(rendered.resp, STAY_UP, rendered.settled);
   return reply.unsent === null ? { ...rendered, reply } : {
     reply,
     outcome: renderFailure(failureOf(reply.unsent)),
@@ -114869,61 +114878,50 @@ function endedRender(parts, accepted, timedOut, facts, rendered, took, arrived2)
   };
 }
 var replied = (reply) => ({ kind: "reply", ...reply });
-var closingClick = (parts, accepted, fate, failure2) => clickEvent(
-  parts,
-  accepted,
-  fate.timedOut,
-  fate.clientLeft,
-  async () => nothingLeft(failure2)
-);
-async function refuseClosingReply(parts, rawKind, accepted, fate) {
-  const kind = eventOf(rawKind);
-  const failure2 = failureOf(new DaemonClosing(kind));
-  if (kind === "click")
-    return stay(
-      clickReply((await closingClick(parts, accepted, fate, failure2)).outcome)
-    );
+var closingClick = (call, failure2) => clickEvent(call, async () => nothingLeft(failure2));
+var closingRequest = async () => stay(failedWith(failureOf(new DaemonClosing("request")).message));
+var closingClickReply = async (call) => {
+  const failure2 = failureOf(new DaemonClosing("click"));
+  return stay(clickReply((await closingClick(call, failure2)).outcome));
+};
+var closingRender = async ({ parts, accepted, timedOut }) => {
+  const failure2 = failureOf(new DaemonClosing("render"));
   const reply = stay(failedWith(failure2.message));
-  if (kind !== "render") return reply;
   parts.stats.requestsTotal++;
   return endedRender(
     parts,
     accepted,
-    fate.timedOut,
+    timedOut,
     [],
     { reply, outcome: failure2, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
     // Its deadline was never read.
     { at: accepted.at, lateness: "unknown" }
   );
-}
-async function refuseClosingInbound(parts, inbound, accepted, fate) {
+};
+var closingOf = (kind) => isReplyKind(kind) ? REPLIES[kind].closing : closingRequest;
+var refuseClosingReply = (call, req) => REPLIES[req.kind].closing(call);
+async function refuseClosingInbound(call, inbound) {
   if (inbound.kind !== "url")
-    return replied(
-      await refuseClosingReply(parts, inbound.req?.kind, accepted, fate)
-    );
+    return replied(await closingOf(inbound.req?.kind)(call));
   const failure2 = failureOf(new DaemonClosing("click"));
   return {
     kind: "url",
     told: toldAtOnce(
       inbound.frame.urlV,
       clickReply(failure2),
-      async () => void await closingClick(parts, accepted, fate, failure2)
+      async () => void await closingClick(call, failure2)
     )
   };
 }
-var REPLY_EVENTS = {
-  recording: "request",
-  render: "render",
-  [SESSION_RENDER_KIND]: "render",
-  pointer: "request",
-  shutdown: "request",
-  stats: "request",
-  click: "click",
-  debug: "request"
-};
-var eventOf = (kind) => typeof kind === "string" && Object.hasOwn(REPLY_EVENTS, kind) ? REPLY_EVENTS[kind] : "request";
-var refusal = (code, error) => stay({ ok: false, error, code, daemonV: PROTOCOL_VERSION });
+var isReplyKind = (kind) => typeof kind === "string" && Object.hasOwn(REPLIES, kind);
+var refused = (code, error) => ({
+  ok: false,
+  error,
+  code,
+  daemonV: PROTOCOL_VERSION
+});
+var refusal = (code, error) => stay(refused(code, error));
 var refuse4 = (code, error) => replied(refusal(code, error));
 function parseOwner(raw) {
   const bad = (reason) => ({
@@ -114981,7 +114979,7 @@ function subscription(req) {
 }
 async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
   if (inbound.kind === "url")
-    return urlClick(parts, inbound.frame, timedOut, accepted, clientLeft);
+    return urlClick({ parts, timedOut, accepted, clientLeft }, inbound.frame);
   const req = inbound.req;
   if (!req || typeof req !== "object" || typeof req.v !== "number") {
     return refuse4("BAD_REQUEST", "malformed request");
@@ -114991,13 +114989,9 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
       "info",
       `version mismatch: client=${req.v} ${req.v > PROTOCOL_VERSION ? ">" : "<"} daemon=${PROTOCOL_VERSION}; staying up`
     );
-    return replied(
-      stay({
-        ok: false,
-        error: `protocol v${req.v} not supported (daemon at v${PROTOCOL_VERSION})`,
-        code: "VERSION_MISMATCH",
-        daemonV: PROTOCOL_VERSION
-      })
+    return refuse4(
+      "VERSION_MISMATCH",
+      `protocol v${req.v} not supported (daemon at v${PROTOCOL_VERSION})`
     );
   }
   if (req.kind === "pane-enroll") {
@@ -115005,268 +114999,254 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
     return hello ? { kind: "pane-enroll", hello } : refuse4("BAD_REQUEST", "invalid pane enrollment identity");
   }
   if (req.kind === "subscribe") return subscription(req);
-  if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
-    return refuse4("BAD_REQUEST", "unknown kind");
-  return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
+  if (!isReplyKind(req.kind)) return refuse4("BAD_REQUEST", "unknown kind");
+  return replied(await replyTo({ parts, timedOut, accepted, clientLeft }, req));
 }
-async function replyTo(parts, req, timedOut, accepted, clientLeft) {
-  const {
-    stats,
-    clock,
-    frameFeeds,
-    renderer,
-    payloadProviders: { gitProvider, usageStore, windows },
-    fileEvents,
-    runs,
-    sourceRuns,
-    watcherRegistry,
-    limits,
-    renderSightings,
-    bundle,
-    sourceDigest
-  } = parts;
-  if (req.kind === "shutdown") {
-    return replyOf({ ok: true, output: "" }, 0);
-  }
-  if (req.kind === "recording") {
-    try {
-      const command2 = recordingCommandOf(req.command);
-      return stay({ ok: true, output: await parts.recordRenderer(command2) });
-    } catch (error) {
-      const failure2 = failureOf(error);
-      return stay({
-        ok: false,
-        code: failure2.kind === "bad-request" ? "BAD_REQUEST" : "RENDER_FAILED",
-        error: failure2.message,
-        daemonV: PROTOCOL_VERSION
-      });
-    }
-  }
-  if (req.kind === "pointer") {
-    const session = parseSessionId(req.sessionId);
-    if (!session.ok)
-      return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
-    const owner2 = parseOwner(req.owner);
-    if (owner2.kind !== "ok")
-      return refusal("BAD_REQUEST", `pointer's ${owner2.reason}`);
-    const admitted = frameFeeds.pointerOf(session.id, owner2.value);
-    return admitted.kind === "ok" ? stay({ ok: true, output: "" }) : refusal("BAD_REQUEST", admitted.reason);
-  }
-  if (req.kind === "stats") {
-    const held = parts.renderers().map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
-    const renderers = await Promise.all(
-      held.map(
-        ({ renderer: renderer2, process, mailbox }) => rendererPanel(
-          {
-            name: renderer2.name,
-            ask: (until2) => renderer2.command({ kind: "stats" }, until2).then(({ stats: stats2 }) => stats2),
-            process,
-            mailbox
-          },
-          limits,
-          clock,
-          parts.closing
-        )
-      )
-    );
-    return stay({
-      ok: true,
-      stats: stats.snapshot({
-        gitCache: gitProvider.getStats(),
-        usageCache: usageStore.getStats(),
-        sources: sourceSnapshots(parts),
-        fileEvents: fileEvents.stats(),
-        sourceRuns: sourceRuns.stats(),
-        runs: runs.stats(),
-        transcriptReads: transcriptReads(),
-        transcriptParses: windows.stats(),
-        collector: parts.collector.stats(),
-        frameFeeds: frameFeeds.getStats(),
-        watchersActive: watcherRegistry.size(),
-        dirWatchesActive: watcherRegistry.dirWatches(),
-        polledPaths: watcherRegistry.polledPaths(),
-        clients: renderSightings.list(instantAt(clock)),
-        bundle,
-        sourceDigest,
-        linkKeyId: parts.linkSigner.keyId(),
-        host: limits.host(),
-        renderers
-      })
-    });
-  }
-  if (req.kind === "render" || req.kind === SESSION_RENDER_KIND) {
-    const started2 = new Date(clock.now());
-    const at = instantOf(started2);
-    const t0 = clock.monotonic();
-    const arrival = { epochMs: started2.getTime(), monoMs: t0 };
-    const queuedMs = spanMs(accepted.at, t0);
-    const facts = [];
-    const order3 = accepted.id;
-    const sighted = (req2, sections, frame2) => renderSightings.see(
-      req2.sighting.sessionId,
-      {
-        client: req2.hints.client ?? null,
-        termCols: req2.hints.termCols ?? null,
-        rateLimits: rateLimitsSeen(sections),
-        dataDir: req2.sighting.dataDir ?? null,
-        projectDir: req2.requested.projectDir,
-        transcript: transcriptSaid(
-          req2.sighting.transcript?.path ?? "",
-          sections
-        ),
-        frame: frame2
-      },
-      at,
-      order3
-    );
-    const recorded3 = (rendered, lateness2) => {
-      noteFacts(facts, { queued: `${queuedMs}ms` });
-      return endedRender(
-        parts,
-        accepted,
-        timedOut,
-        facts,
-        rendered,
-        elapsedMs(clock, t0),
-        { at: t0, lateness: lateness2 }
-      );
-    };
-    const failedDraw = (error, stated) => {
-      const failure2 = renderFailure(failureOf(error));
-      return renderRecord({
-        outcome: failure2,
-        clean: false,
-        stated,
-        resp: failedWith(failure2.message),
-        settled: NOTHING_TO_SETTLE
-      });
-    };
-    let checked;
-    try {
-      checked = checkRenderRequest(req, stats, parts.log, {
-        reportedFor: (session, key) => parts.sessionBook.reportedFor(session, key),
-        accountHome: parts.accountHome
-      });
-    } catch (error) {
-      stats.requestsTotal++;
-      return recorded3(failedDraw(error, null), "unknown");
-    }
-    const lateness = latenessOf(deadlineRead(checked), arrival);
-    if ("need" in checked) {
-      stats.environmentMisses++;
-      return replyOf(
-        { ok: true, need: ENVIRONMENT_NEEDED },
-        null,
-        (delivery) => timed2(parts, { at: t0, lateness }, delivery)
-      );
-    }
-    stats.requestsTotal++;
-    const draw3 = async () => {
-      let answered;
-      try {
-        if (!checked.ok) return renderRecord(refusedRender(checked.problems));
-        const renderer2 = parts.rendererFor?.(
-          checked.req,
-          checked.registration.execution,
-          order3
-        ) ?? parts.renderer;
-        const sections = sectionsOfSighting(checked.req.sighting);
-        sighted(checked.req, sections, "drawing");
-        frameFeeds.note(checked.req.sighting.sessionId, checked.req, order3);
-        const continuity = parts.continuity.observe(
-          checked.req.sighting.sessionId,
-          checked.processRecord,
-          !parts.sessionBook.holds(checked.req.sighting.sessionId)
-        );
-        const continued = continuity?.kind === "continues" ? parts.continueSession(
-          continuity.session,
-          checked.req.sighting.sessionId
-        ) : null;
-        if (continuity !== void 0)
-          parts.log(
-            "info",
-            eventLine("session new", [
-              ["sid", checked.req.sighting.sessionId],
-              ...Object.entries(continuityFacts(continuity)),
-              ...continued === null ? [] : [["continued", continued]]
-            ])
-          );
-        if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
-          parts.sessionBook.record(checked);
-        const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
-        answered = await answerStatusline(
-          renderer2,
-          parts.publishFrame,
-          parts.collector,
-          clock,
-          parts.closing,
-          parts.checkoutLocation,
-          checked.req,
-          // [LAW:one-source-of-truth] The book's, the newest request's, so a
-          // request that arrived behind a newer one runs nothing in its older
-          // environment.
-          parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
-          order3,
-          {
-            clientEndsAt,
-            // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
-            // comes from the connection's phase or its reply deadline.
-            gone: () => timedOut() || clientLeft() || clientEndsAt !== null && clock.monotonic() >= clientEndsAt
-          },
-          facts,
-          parts.selectedAfterContext
-        );
-        noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
-        const rendered = renderRecord(answered);
-        sighted(
-          checked.req,
-          sections,
-          rendered.reply.unsent === null ? answered.seen : "failed"
-        );
-        return rendered;
-      } catch (error) {
-        answered?.settled(
-          failedBecause(
-            `its reply was never made: ${failureOf(error).message}`
-          )
-        );
-        return failedDraw(error, answered?.stated ?? null);
-      }
-    };
-    return recorded3(await draw3(), lateness);
-  }
-  if (req.kind === "click") {
-    const { outcome } = await clickEvent(
+var answer = (kind, call, req) => REPLIES[kind].reply(call, req);
+var replyTo = (call, req) => answer(req.kind, call, req);
+var replyToRender = async ({ parts, timedOut, accepted, clientLeft }, req) => {
+  const { stats, clock, frameFeeds, renderSightings } = parts;
+  const started2 = new Date(clock.now());
+  const at = instantOf(started2);
+  const t0 = clock.monotonic();
+  const arrival = { epochMs: started2.getTime(), monoMs: t0 };
+  const queuedMs = spanMs(accepted.at, t0);
+  const facts = [];
+  const order3 = accepted.id;
+  const sighted = (req2, sections, frame2) => renderSightings.see(
+    req2.sighting.sessionId,
+    {
+      client: req2.hints.client ?? null,
+      termCols: req2.hints.termCols ?? null,
+      rateLimits: rateLimitsSeen(sections),
+      dataDir: req2.sighting.dataDir ?? null,
+      projectDir: req2.requested.projectDir,
+      transcript: transcriptSaid(
+        req2.sighting.transcript?.path ?? "",
+        sections
+      ),
+      frame: frame2
+    },
+    at,
+    order3
+  );
+  const recorded3 = (rendered, lateness2) => {
+    noteFacts(facts, { queued: `${queuedMs}ms` });
+    return endedRender(
       parts,
       accepted,
       timedOut,
-      clientLeft,
-      (facts, click2) => clickOutcome(parts, req, facts, click2)
+      facts,
+      rendered,
+      elapsedMs(clock, t0),
+      { at: t0, lateness: lateness2 }
     );
-    return stay(clickReply(outcome));
-  }
-  if (req.kind === "debug") {
-    if (!isDebugWhat(req.what)) {
-      return stay({
-        ok: false,
-        // [LAW:no-silent-failure] Include the allowed values so a
-        // CLI consumer (or operator) sees what is supported without
-        // grep — same pattern as the set-state verb's unknown-key error
-        // in src/daemon/foundations/state-validators.ts.
-        error: `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`,
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION
-      });
-    }
-    const { snapshot } = await renderer.command({
-      kind: "debug",
-      what: req.what
+  };
+  const failedDraw = (error, stated) => {
+    const failure2 = renderFailure(failureOf(error));
+    return renderRecord({
+      outcome: failure2,
+      clean: false,
+      stated,
+      resp: failedWith(failure2.message),
+      settled: NOTHING_TO_SETTLE
     });
-    return stay({ ok: true, debug: snapshot });
+  };
+  let checked;
+  try {
+    checked = checkRenderRequest(req, stats, parts.log, {
+      reportedFor: (session, key) => parts.sessionBook.reportedFor(session, key),
+      accountHome: parts.accountHome
+    });
+  } catch (error) {
+    stats.requestsTotal++;
+    return recorded3(failedDraw(error, null), "unknown");
   }
-  const unanswered = req;
-  throw new Error(`no reply for request ${inspect(unanswered)}`);
-}
+  const lateness = latenessOf(deadlineRead(checked), arrival);
+  if ("need" in checked) {
+    stats.environmentMisses++;
+    return replyOf(
+      { ok: true, need: ENVIRONMENT_NEEDED },
+      STAY_UP,
+      (delivery) => timed2(parts, { at: t0, lateness }, delivery)
+    );
+  }
+  stats.requestsTotal++;
+  const draw3 = async () => {
+    let answered;
+    try {
+      if (!checked.ok) return renderRecord(refusedRender(checked.problems));
+      const renderer = parts.rendererFor(
+        checked.req,
+        checked.registration.execution,
+        order3
+      );
+      const sections = sectionsOfSighting(checked.req.sighting);
+      sighted(checked.req, sections, "drawing");
+      frameFeeds.note(checked.req.sighting.sessionId, checked.req, order3);
+      const continuity = parts.continuity.observe(
+        checked.req.sighting.sessionId,
+        checked.processRecord,
+        !parts.sessionBook.holds(checked.req.sighting.sessionId)
+      );
+      const continued = continuity?.kind === "continues" ? parts.continueSession(
+        continuity.session,
+        checked.req.sighting.sessionId
+      ) : null;
+      if (continuity !== void 0)
+        parts.log(
+          "info",
+          eventLine("session new", [
+            ["sid", checked.req.sighting.sessionId],
+            ...Object.entries(continuityFacts(continuity)),
+            ...continued === null ? [] : [["continued", continued]]
+          ])
+        );
+      if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
+        parts.sessionBook.record(checked);
+      const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
+      answered = await answerStatusline(
+        renderer,
+        parts.publishFrame,
+        parts.collector,
+        clock,
+        parts.closing,
+        parts.checkoutLocation,
+        checked.req,
+        // [LAW:one-source-of-truth] The book's, the newest request's, so a
+        // request that arrived behind a newer one runs nothing in its older
+        // environment.
+        parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
+        order3,
+        {
+          clientEndsAt,
+          // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
+          // comes from the connection's phase or its reply deadline.
+          gone: () => timedOut() || clientLeft() || clientEndsAt !== null && clock.monotonic() >= clientEndsAt
+        },
+        facts,
+        parts.selectedAfterContext
+      );
+      noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
+      const rendered = renderRecord(answered);
+      sighted(
+        checked.req,
+        sections,
+        rendered.reply.unsent === null ? answered.seen : "failed"
+      );
+      return rendered;
+    } catch (error) {
+      answered?.settled(
+        failedBecause(`its reply was never made: ${failureOf(error).message}`)
+      );
+      return failedDraw(error, answered?.stated ?? null);
+    }
+  };
+  return recorded3(await draw3(), lateness);
+};
+var replyToStats = async ({ parts }) => {
+  const { clock, limits, watcherRegistry: watchers } = parts;
+  const { gitProvider, usageStore, windows } = parts.payloadProviders;
+  const held = parts.renderers().map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
+  const renderers = await Promise.all(
+    held.map(
+      ({ renderer, process, mailbox }) => rendererPanel(
+        {
+          name: renderer.name,
+          ask: (until2) => renderer.command({ kind: "stats" }, until2).then(({ stats }) => stats),
+          process,
+          mailbox
+        },
+        limits,
+        clock,
+        parts.closing
+      )
+    )
+  );
+  return stay({
+    ok: true,
+    stats: parts.stats.snapshot({
+      gitCache: gitProvider.getStats(),
+      usageCache: usageStore.getStats(),
+      sources: sourceSnapshots(parts),
+      fileEvents: parts.fileEvents.stats(),
+      sourceRuns: parts.sourceRuns.stats(),
+      runs: parts.runs.stats(),
+      transcriptReads: transcriptReads(),
+      transcriptParses: windows.stats(),
+      collector: parts.collector.stats(),
+      frameFeeds: parts.frameFeeds.getStats(),
+      watchersActive: watchers.size(),
+      dirWatchesActive: watchers.dirWatches(),
+      polledPaths: watchers.polledPaths(),
+      clients: parts.renderSightings.list(instantAt(clock)),
+      bundle: parts.bundle,
+      sourceDigest: parts.sourceDigest,
+      linkKeyId: parts.linkSigner.keyId(),
+      host: limits.host(),
+      renderers
+    })
+  });
+};
+var REPLIES = {
+  shutdown: {
+    closing: closingRequest,
+    reply: async () => replyOf({ ok: true, output: "" }, exitAfterFlush(0))
+  },
+  recording: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      try {
+        const command2 = recordingCommandOf(req.command);
+        return stay({ ok: true, output: await parts.recordRenderer(command2) });
+      } catch (error) {
+        const failure2 = failureOf(error);
+        return failure2.kind === "bad-request" ? refusal("BAD_REQUEST", failure2.message) : stay(failedWith(failure2.message));
+      }
+    }
+  },
+  pointer: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      const session = parseSessionId(req.sessionId);
+      if (!session.ok)
+        return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
+      const owner2 = parseOwner(req.owner);
+      if (owner2.kind !== "ok")
+        return refusal("BAD_REQUEST", `pointer's ${owner2.reason}`);
+      const admitted = parts.frameFeeds.pointerOf(session.id, owner2.value);
+      return admitted.kind === "ok" ? stay({ ok: true, output: "" }) : refusal("BAD_REQUEST", admitted.reason);
+    }
+  },
+  stats: { closing: closingRequest, reply: replyToStats },
+  render: { reply: replyToRender, closing: closingRender },
+  [SESSION_RENDER_KIND]: { reply: replyToRender, closing: closingRender },
+  click: {
+    closing: closingClickReply,
+    reply: async (call, req) => {
+      const { outcome } = await clickEvent(
+        call,
+        (facts, click2) => clickOutcome(call.parts, req, facts, click2)
+      );
+      return stay(clickReply(outcome));
+    }
+  },
+  debug: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      if (!isDebugWhat(req.what))
+        return refusal(
+          "BAD_REQUEST",
+          `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`
+        );
+      const { snapshot } = await parts.renderer.command({
+        kind: "debug",
+        what: req.what
+      });
+      return stay({ ok: true, debug: snapshot });
+    }
+  }
+};
 var RENDERER_STATS_WAIT_MS = REQUEST_TIMEOUT_MS / 2;
 async function rendererPanel({
   name,
@@ -115357,7 +115337,7 @@ function sourceSnapshots(parts) {
     }
   };
 }
-async function clickEvent(parts, accepted, timedOut, clientLeft, run2) {
+async function clickEvent({ parts, accepted, timedOut, clientLeft }, run2) {
   const { clock } = parts;
   const t0 = clock.monotonic();
   const facts = [
@@ -115420,10 +115400,11 @@ function readUrlFrame(frame2, parts) {
     );
   return routeClick(parts, parseClick(url, parts.linkSigner), actsOn);
 }
-function urlClick(parts, frame2, timedOut, accepted, clientLeft) {
+function urlClick(call, frame2) {
+  const { parts } = call;
   const read3 = readUrlFrame(frame2, parts);
   const onDesktop = read3.kind === "link" && read3.actsOn === ACTS_ON_DESKTOP;
-  const land = () => clickEvent(parts, accepted, timedOut, clientLeft, async (facts, click2) => {
+  const land = () => clickEvent(call, async (facts, click2) => {
     noteFacts(facts, {
       via: "forwarder",
       urlV: String(frame2.urlV),
@@ -115443,14 +115424,14 @@ function urlClick(parts, frame2, timedOut, accepted, clientLeft) {
   };
 }
 function landedReply(parts, { desktop, outcome }) {
-  const reply = replyOf(
+  return replyOf(
     {
       ok: true,
       output: "",
       desktopActs: desktop,
       ...outcome.kind === "ok" ? {} : { desktopError: outcome.message }
     },
-    null,
+    STAY_UP,
     (delivery) => {
       const lost = [
         ...desktop.length > 0 ? [`${desktop.length} copy or open act(s)`] : [],
@@ -115463,7 +115444,6 @@ function landedReply(parts, { desktop, outcome }) {
         );
     }
   );
-  return reply;
 }
 function refusedClick(problem, signed) {
   return { kind: "refused", failure: badRequest(problem), signed };
@@ -115473,17 +115453,13 @@ function routeClick(parts, read3, actsOn) {
   const { source: source2 } = read3;
   if (source2 === void 0) return { ...read3, target: parts.renderer, actsOn };
   const target = parts.rendererForClick(source2.renderer, source2.session);
-  if (typeof target === "string")
-    return refusedClick(target, { link: read3.link, verb: read3.click.verb });
-  return target === void 0 ? {
-    kind: "refused",
-    failure: failureOf(
-      new RendererDown(
-        `renderer ${source2.renderer} has no statusline client's bundle`
-      )
-    ),
-    signed: { link: read3.link, verb: read3.click.verb }
-  } : { ...read3, target, actsOn };
+  if (target.kind !== "host")
+    return {
+      kind: "refused",
+      failure: target,
+      signed: { link: read3.link, verb: read3.click.verb }
+    };
+  return { ...read3, target: target.host, actsOn };
 }
 async function ranClick(parts, read3, facts, click2) {
   switch (read3.kind) {
@@ -115561,12 +115537,7 @@ function clickReply(outcome) {
     case "ok":
       return { ok: true, output: "" };
     case "bad-request":
-      return {
-        ok: false,
-        error: outcome.message,
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION
-      };
+      return refused("BAD_REQUEST", outcome.message);
     case "threw":
     case "closing":
     case "abandoned":
@@ -115578,12 +115549,7 @@ var refusedRender = (problems) => ({
   outcome: badRequest(...problems),
   clean: false,
   stated: null,
-  resp: {
-    ok: false,
-    error: `malformed hookData: ${problems.join("; ")}`,
-    code: "BAD_REQUEST",
-    daemonV: PROTOCOL_VERSION
-  },
+  resp: refused("BAD_REQUEST", `malformed hookData: ${problems.join("; ")}`),
   settled: NOTHING_TO_SETTLE
 });
 
@@ -116135,20 +116101,20 @@ var GitDataProvider = class {
       if (this.repos.get(state.root) !== state) return;
       const took = elapsedMs(this.clock, startedAt);
       const at = this.clock.monotonic();
-      const answer3 = {
+      const answer4 = {
         outcome,
         at,
         failures: outcome.kind === "failed" ? (pr.seen.get(key)?.failures ?? 0) + 1 : 0
       };
       pr.seen.delete(key);
-      pr.seen.set(key, answer3);
+      pr.seen.set(key, answer4);
       for (const oldest of pr.seen.keys()) {
         if (pr.seen.size <= PR_KEYS_KEPT) break;
         pr.seen.delete(oldest);
       }
       if (pr.key === key && !pr.missed) {
         settle2(pr, outcome);
-        pr.period.landed(prPeriodOf(answer3), at);
+        pr.period.landed(prPeriodOf(answer4), at);
       }
       this.prRefreshes.recorded(
         `${state.root} key=${valueOf(key)}`,
@@ -116903,7 +116869,7 @@ async function mapPool(items2, limit2, fn) {
   const width = Math.min(limit2, items2.length);
   await Promise.all(Array.from({ length: width }, worker));
 }
-function answer(box, value) {
+function answer2(box, value) {
   runInAction(() => box.set(value));
 }
 var SessionUsageStore = class {
@@ -117065,7 +117031,7 @@ var SessionUsageStore = class {
           elapsedMs(this.clock, startedAt)
         );
       }
-      answer(
+      answer2(
         this.hold(sessionId2).failure,
         record3.kind === "failed" ? record3.reason : null
       );
@@ -117132,7 +117098,7 @@ var SessionUsageStore = class {
     return this.speedFlight.run(`${sessionId2}:${stamp}`, async () => {
       const record3 = await refreshed;
       if (record3.kind === "failed") {
-        answer(this.hold(sessionId2).speed, record3);
+        answer2(this.hold(sessionId2).speed, record3);
         return record3;
       }
       const slot = this.hold(sessionId2);
@@ -117149,7 +117115,7 @@ var SessionUsageStore = class {
       if (ring.length > SPEED_RING_CAPACITY) ring.shift();
       if (ring.at(-1) === cur) slot.sampledAt = stamp;
       const observed2 = ok({ samples: [...ring] });
-      answer(slot.speed, observed2);
+      answer2(slot.speed, observed2);
       return observed2;
     });
   }
@@ -118212,10 +118178,10 @@ var TranscriptFold = class {
     const prior = held?.folded;
     const stamp = statVersion(transcript2.path);
     if (held?.folded !== void 0 && held.folded.cursor.stamp === stamp) {
-      const { folded: folded3, answer: answer3 } = held;
-      if (answer3.kind === "ok" && answer3.value === folded3.value) {
+      const { folded: folded3, answer: answer4 } = held;
+      if (answer4.kind === "ok" && answer4.value === folded3.value) {
         this.sessions.touch(sessionId2);
-        return answer3;
+        return answer4;
       }
       return this.store(sessionId2, folded3, { kind: "ok", value: folded3.value });
     }
@@ -118249,9 +118215,9 @@ var TranscriptFold = class {
   answer(sessionId2) {
     return this.sessions.get(sessionId2)?.answer ?? PENDING;
   }
-  store(sessionId2, folded2, answer3) {
-    this.sessions.set(sessionId2, { folded: folded2, answer: answer3 });
-    return answer3;
+  store(sessionId2, folded2, answer4) {
+    this.sessions.set(sessionId2, { folded: folded2, answer: answer4 });
+    return answer4;
   }
 };
 
@@ -118291,8 +118257,8 @@ var ContextProvider = class {
   }
   // The session's context tokens as its last refresh left them, for a draw.
   tokensOf(sessionId2) {
-    const answer3 = this.fold.answer(sessionId2);
-    return answer3.kind === "pending" ? answer3 : tokensFrom(answer3);
+    const answer4 = this.fold.answer(sessionId2);
+    return answer4.kind === "pending" ? answer4 : tokensFrom(answer4);
   }
 };
 function tokensFrom(read3) {
@@ -118368,8 +118334,8 @@ var MetricsProvider = class {
   }
   // The session's metrics fold as its last refresh left it, for a draw.
   foldOf(sessionId2) {
-    const answer3 = this.fold.answer(sessionId2);
-    return answer3.kind === "pending" ? answer3 : foldFrom(sessionId2, answer3);
+    const answer4 = this.fold.answer(sessionId2);
+    return answer4.kind === "pending" ? answer4 : foldFrom(sessionId2, answer4);
   }
 };
 function foldFrom(sessionId2, folded2) {
@@ -118481,8 +118447,8 @@ var ActivityProvider = class {
   }
   // The session's activity as its last refresh left it, for a draw.
   activityOf(sessionId2) {
-    const answer3 = this.fold.answer(sessionId2);
-    return answer3.kind === "pending" ? answer3 : activityFrom(sessionId2, answer3);
+    const answer4 = this.fold.answer(sessionId2);
+    return answer4.kind === "pending" ? answer4 : activityFrom(sessionId2, answer4);
   }
 };
 function activityFrom(sessionId2, folded2) {
@@ -119738,7 +119704,7 @@ var unavailable2 = (reason) => ({
   kind: "unavailable",
   reason
 });
-var answer2 = (text7, empty3) => text7.trim().length > 0 ? { kind: "text", text: text7 } : unavailable2(empty3);
+var answer3 = (text7, empty3) => text7.trim().length > 0 ? { kind: "text", text: text7 } : unavailable2(empty3);
 var PROBE_TIMEOUT_MS = 5e3;
 async function memoryReport(probes) {
   const refusals = [];
@@ -119934,7 +119900,7 @@ function commandProbe(launcher, bin, args) {
         timeoutMs: PROBE_TIMEOUT_MS,
         category: "limits.memory-report"
       });
-      return result.ok ? answer2(result.stdout, "exited 0 but printed nothing") : unavailable2(failureText(result));
+      return result.ok ? answer3(result.stdout, "exited 0 but printed nothing") : unavailable2(failureText(result));
     }
   };
 }
@@ -119943,7 +119909,7 @@ function fileProbe(path42) {
     name: path42,
     read: async () => {
       try {
-        return answer2(fs_default.readFileSync(path42, "utf8"), "empty file");
+        return answer3(fs_default.readFileSync(path42, "utf8"), "empty file");
       } catch (e) {
         return unavailable2(e.message);
       }
@@ -121106,17 +121072,17 @@ function encodeFeed(frame2, publish, source2, encode) {
   const answers = /* @__PURE__ */ new Map();
   return {
     answer(lane) {
-      let answer3 = answers.get(lane);
-      if (answer3 === void 0) {
-        answer3 = {
+      let answer4 = answers.get(lane);
+      if (answer4 === void 0) {
+        answer4 = {
           json: JSON.stringify(
             encode[LANES[lane].encoding](answerOf(shown, lane))
           ),
           displayedEvents: frame2.displayedEvents
         };
-        answers.set(lane, answer3);
+        answers.set(lane, answer4);
       }
-      return answer3;
+      return answer4;
     },
     failure: null
   };
@@ -121401,12 +121367,12 @@ var FrameFeeds = class {
         );
         for (const { lane } of watched.followers.keys()) encoded2.answer(lane);
       } catch (error) {
-        const refused2 = renderFailed(error);
-        encoded2 = failedFeed(refused2);
+        const refused3 = renderFailed(error);
+        encoded2 = failedFeed(refused3);
         if (watched.last?.failure !== encoded2.failure)
           this.deps.log(
             "error",
-            `frame sid=${JSON.stringify(session)} error=${JSON.stringify(refused2.error)}`
+            `frame sid=${JSON.stringify(session)} error=${JSON.stringify(refused3.error)}`
           );
         drawn = false;
       }
@@ -121493,33 +121459,33 @@ var FrameFeeds = class {
       done?.(false);
       return;
     }
-    const answer3 = encoded2.answer(sub2.lane);
+    const answer4 = encoded2.answer(sub2.lane);
     let latest;
     for (const write2 of follower.writes) latest = write2;
-    if (latest !== void 0 && covers(latest.answer, answer3)) {
+    if (latest !== void 0 && covers(latest.answer, answer4)) {
       const superseded = latest.done;
       latest.done = done;
       superseded?.(false);
       return;
     }
-    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer3)) {
+    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer4)) {
       done?.(sub2.presenting?.() ?? sub2.drawing());
       return;
     }
-    const write = { answer: answer3, done };
+    const write = { answer: answer4, done };
     follower.writes.add(write);
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
       const displayed2 = delivered && (sub2.presenting?.() ?? sub2.drawing());
-      if (displayed2 && answer3.displayedEvents !== void 0)
-        this.deps.acknowledgeDisplayed(answer3.displayedEvents);
+      if (displayed2 && answer4.displayedEvents !== void 0)
+        this.deps.acknowledgeDisplayed(answer4.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer3;
+      if (delivered) follower.confirmed = answer4;
       settleWrite(write, displayed2);
     };
     try {
-      sub2.frame(answer3.json, finished);
+      sub2.frame(answer4.json, finished);
     } catch (error) {
       this.deps.log(
         "error",
@@ -122927,12 +122893,18 @@ function stripBound(strips, geometry) {
 var heldStrip = (strip2, read3) => (tiled(strip2, read3)?.sizing.kind ?? "held") === "held";
 
 // src/daemon/declared-bar-panes.ts
-var paneChoice = (declared) => declared === void 0 ? "no-view" : declared.lane === "pane" ? "pane" : "other";
+var paneChoice = (lanes, session) => {
+  const declared = session === null ? void 0 : lanes[session];
+  if (declared === void 0) return "no-view";
+  return declared.lane === "pane" ? "pane" : "other";
+};
 var stripOf = (s, c) => ({
   source: s.source,
   pane: c.hello.drawing
 });
 var SPLIT_RETRY_MS = 1e3;
+var NOT_SEEN = { shown: false, mouse: false, zoomed: false };
+var lastSeen = (placement, session) => placement?.session === session ? placement : NOT_SEEN;
 var DeclaredSurfaces = class {
   constructor(deps) {
     this.deps = deps;
@@ -122988,7 +122960,7 @@ var DeclaredSurfaces = class {
   }
   retryOnReport(source2, session, verify) {
     const state = this.sources.get(paneKey(source2));
-    if (!state || !this.current(source2) || state.session !== session || paneChoice(this.lanes[session]) !== "pane" || state.busy || !("allowOpen" in state.slot))
+    if (!state || !this.current(source2) || state.session !== session || paneChoice(this.lanes, session) !== "pane" || state.busy || !("allowOpen" in state.slot))
       return;
     const retry = state.slot.allowOpen;
     if (typeof retry === "boolean" || this.deps.clock.monotonic() < retry.retryAfter)
@@ -122998,7 +122970,7 @@ var DeclaredSurfaces = class {
       `verify split retry for ${source2.pane}`,
       async () => {
         try {
-          if (await verify() && !this.closed && this.sources.get(paneKey(source2)) === state && state.session === session && paneChoice(this.lanes[session]) === "pane" && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
+          if (await verify() && !this.closed && this.sources.get(paneKey(source2)) === state && state.session === session && paneChoice(this.lanes, session) === "pane" && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
             state.slot.allowOpen = true;
             if (state.slot.kind === "missing")
               state.slot = { kind: "discover", allowOpen: true };
@@ -123014,7 +122986,7 @@ var DeclaredSurfaces = class {
     const prior = this.lanes;
     this.lanes = lanes;
     for (const s of this.sources.values()) {
-      if (s.session && paneChoice(prior[s.session]) !== paneChoice(lanes[s.session]) && "allowOpen" in s.slot)
+      if (paneChoice(prior, s.session) !== paneChoice(lanes, s.session) && "allowOpen" in s.slot)
         s.slot.allowOpen = true;
       this.reconcile(s);
     }
@@ -123152,9 +123124,9 @@ var DeclaredSurfaces = class {
     this.sources.clear();
     this.views.clear();
   }
-  attach(s, c, sid, fact) {
+  attach(s, c, sid, { shown, mouse, zoomed }) {
     const previous2 = c.assignment;
-    const shown = fact?.shown ?? false, mouse = fact?.mouse ?? false, zoomed = fact?.zoomed ?? false, held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
+    const held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer = previous2?.session === sid && previous2.shown === shown && previous2.mouse === mouse;
     if (samePointer && previous2.zoomed === zoomed && previous2.held === held)
       return;
@@ -123224,7 +123196,7 @@ var DeclaredSurfaces = class {
   reconcile(s) {
     if (this.closed || this.sources.get(paneKey(s.source)) !== s) return;
     const view = this.current(s.source);
-    const choice2 = s.session ? paneChoice(this.lanes[s.session]) : "no-view";
+    const choice2 = paneChoice(this.lanes, s.session);
     const off = s.lost || choice2 === "other";
     const slot = s.slot;
     if (off) {
@@ -123248,9 +123220,14 @@ var DeclaredSurfaces = class {
           c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
-        if ((choice2 === "pane" || slot.phase === "subscribed") && (fact || c.assignment)) {
+        if (choice2 === "pane" || slot.phase === "subscribed") {
           slot.phase = "subscribed";
-          this.attach(s, c, s.session, fact);
+          this.attach(
+            s,
+            c,
+            s.session,
+            fact ?? lastSeen(c.assignment, s.session)
+          );
         }
       }
     }
@@ -123282,11 +123259,11 @@ var DeclaredSurfaces = class {
               seen: this.current(s.source)?.panes.has(pane.drawing) ?? false
             } : { kind: "missing", allowOpen: slot.allowOpen };
           } else if (retire) {
-            if (!s.lost && s.session && paneChoice(this.lanes[s.session]) !== "other")
+            if (!s.lost && paneChoice(this.lanes, s.session) !== "other")
               return;
             await this.deps.edge.retire(s.source, this.deps.host, slot.pane);
             s.slot = { kind: "missing", allowOpen: true };
-          } else if (open2 && s.session && paneChoice(this.lanes[s.session]) === "pane" && !s.lost) {
+          } else if (open2 && paneChoice(this.lanes, s.session) === "pane" && !s.lost) {
             slot.allowOpen = false;
             const pane = await this.deps.edge.open(
               s.source,
@@ -123867,8 +123844,8 @@ function parseRepoConfigBook(doc) {
         reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
       };
     }
-    const answer3 = REPO_ANSWERS.find((known2) => known2 === value);
-    if (answer3 === void 0) {
+    const answer4 = REPO_ANSWERS.find((known2) => known2 === value);
+    if (answer4 === void 0) {
       return {
         kind: "failed",
         reason: `answers ${JSON.stringify(written2)} ${JSON.stringify(value)}, not ${REPO_ANSWERS.join(" or ")}`
@@ -123876,13 +123853,13 @@ function parseRepoConfigBook(doc) {
     }
     if (written2 !== dir && Object.hasOwn(doc, dir)) continue;
     const prior = book.get(dir);
-    if (prior !== void 0 && prior !== answer3) {
+    if (prior !== void 0 && prior !== answer4) {
       return {
         kind: "failed",
         reason: `has conflicting answers for project directory ${JSON.stringify(dir)}`
       };
     }
-    book.set(dir, answer3);
+    book.set(dir, answer4);
   }
   return ok(Object.fromEntries(book));
 }
@@ -123890,9 +123867,9 @@ var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRe
 function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
-    (current) => answers.reduce((book, { session, dir, answer: answer3 }) => {
-      said3.push(`repo-config: ${dir} ${answer3} (session=${session})`);
-      return withAnswer(book, dir, answer3);
+    (current) => answers.reduce((book, { session, dir, answer: answer4 }) => {
+      said3.push(`repo-config: ${dir} ${answer4} (session=${session})`);
+      return withAnswer(book, dir, answer4);
     }, current)
   );
   return { ...planned, said: said3 };
@@ -123908,7 +123885,7 @@ function configEffectOutcome(landed) {
     return { kind: "failed", reason: landed.reason };
   return landed;
 }
-var refused = (reason) => ({
+var refused2 = (reason) => ({
   kind: "refused",
   reason: `${reason} \u2014 nothing was written`
 });
@@ -123943,18 +123920,18 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
   for (const { origin, dir } of book?.answers ?? []) {
     const asked = files.repoDir(origin);
     if (asked === void 0)
-      return refused(
+      return refused2(
         `the answer for ${dir} names an origin config discovery does not follow (${originText(origin)})`
       );
     if (asked !== dir)
-      return refused(
+      return refused2(
         `the answer for ${dir} is not for the repository its origin asks about (${asked ?? "none"})`
       );
   }
   try {
     for (const { target, changes: list4 } of changes) {
       const named3 = landsIn(target, files);
-      if (named3.kind === "refused") return refused(named3.reason);
+      if (named3.kind === "refused") return refused2(named3.reason);
       const file = resolvedTarget(named3.file);
       const entry = entryOf4(file);
       if (target.role === "local") local.add(entry);
@@ -123967,9 +123944,9 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
         home !== void 0 && files.snapshotOf !== void 0
       );
       if (applied3.kind === "incomplete")
-        return refused(`${file}: ${applied3.reason}`);
+        return refused2(`${file}: ${applied3.reason}`);
       if (applied3.kind === "moved")
-        return refused(
+        return refused2(
           `${addressText(applied3.at)} in ${file} changed since it was read (it was ${said2(applied3.read)}, it is ${said2(applied3.found)})`
         );
       if (target.digest && target.sourceDigest && target.sourceDigest !== digestOf(JSON.stringify(was))) {
@@ -123989,7 +123966,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       for (const origin of toProve.values()) {
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)
-          return refused("the configuration for this edit is no longer held");
+          return refused2("the configuration for this edit is no longer held");
         const chain = snapshot.chain.map((layer) => {
           const rewrite = rewrites.get(entryOf4(resolvedTarget(layer.path)));
           return {
@@ -124025,7 +124002,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       ...bookWrite ? [bookWrite.rewrite] : []
     ]) {
       if (recovery?.holds(file))
-        return refused(
+        return refused2(
           `a previous settings write still needs to restore ${file}`
         );
     }
@@ -124417,14 +124394,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       stored,
       diagnostics: _diagnostics,
       turnMs,
-      ...answer4
+      ...answer5
     } = output;
-    const finalization = finalizationFields(answer4);
+    const finalization = finalizationFields(answer5);
     const turn = {
-      ...answer4,
+      ...answer5,
       // The renderer's own record leads: a render's line opens with its
       // session, as every reader of the log finds it.
-      record: [...answer4.record, ...finalization, ...movedFacts(input)],
+      record: [...answer5.record, ...finalization, ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
@@ -124973,7 +124950,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       turn: { ...slotted2.turn, settled: await slotted2.settled }
     };
   };
-  const answer3 = async (make) => (await taken2(make, daemonInput("last"))).turn;
+  const answer4 = async (make) => (await taken2(make, daemonInput("last"))).turn;
   const answerClick = async (session, actsOn, make) => {
     const { stager, stages } = stagerOver(clock, recordTaken);
     const { turn } = await taken2(make, {
@@ -125070,7 +125047,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       holds3("recording");
       return operation();
     }),
-    answer: answer3,
+    answer: answer4,
     answerClick,
     deliver: deliver2,
     // Its caller holds its outcome, and ends the renderer on its fault.
@@ -125357,7 +125334,7 @@ var DirFile = class {
   // read as none, and set aside before the session's next write.
   read(session) {
     const file = this.dirs.fileOf(session, this.kind.file);
-    const refused2 = (why) => {
+    const refused3 = (why) => {
       this.unread.set(session, file);
       return { value: null, dropped: [{ session, part: null, why }] };
     };
@@ -125365,14 +125342,14 @@ var DirFile = class {
     try {
       text7 = readTextIfPresent(file);
     } catch (e) {
-      return refused2(
+      return refused3(
         `${this.kind.file} could not be read: ${asError(e).message}`
       );
     }
     if (text7 === null) return { value: null, dropped: [] };
     const entry = documentOf(text7, this.kind.parse);
     if (entry.kind === "failed")
-      return refused2(`${this.kind.file} ${entry.reason}`);
+      return refused3(`${this.kind.file} ${entry.reason}`);
     return {
       value: entry.value.value,
       dropped: entry.value.dropped.map((part) => ({ session, ...part }))
@@ -126058,11 +126035,11 @@ function contextProblem(request2) {
   const fields4 = request2.sighting.fields;
   if (fields4 !== void 0 && (validateHookData(fields4, agentOf(request2.sighting.agent).hook).report.unknownTopLevelFields.length > 0 || hookCarriesEnvironment(fields4)))
     return "the client hook contains unrecognized data; record with a supported hook payload";
-  const refused2 = request2.refusedHints;
-  const malformed = refused2.find((r) => r.why === "malformed-tmux");
+  const refused3 = request2.refusedHints;
+  const malformed = refused3.find((r) => r.why === "malformed-tmux");
   if (malformed)
     return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;
-  return refused2.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
+  return refused3.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
 }
 function configTextProblem(text7) {
   try {
@@ -126256,14 +126233,14 @@ var RendererRecording = class {
     this.state = { kind: result.kind };
     this.append({ kind: "boot", input, result });
   }
-  async turn(input, answer3) {
+  async turn(input, answer4) {
     const captured2 = this.admit(
       () => recordingInputProblem(input),
       () => this.snapshot(input)
     );
     let timed3;
     try {
-      timed3 = await answer3(input);
+      timed3 = await answer4(input);
     } catch (error) {
       this.fail("renderer transport returned no semantic answer to an input");
       throw error;
@@ -126466,18 +126443,33 @@ var RendererRecordings = class {
 
 // src/daemon/held-slot.ts
 init_globals();
-var HeldSlot = class {
-  constructor(clock, task, left) {
+var HeldSlot = class _HeldSlot {
+  constructor(clock, kind, about, left) {
     this.clock = clock;
-    this.task = task;
+    this.kind = kind;
+    this.about = about;
     this.left = left;
   }
   clock;
-  task;
+  kind;
+  about;
   left;
   state = "empty";
+  // [LAW:one-source-of-truth] A kind with one event at a time is its own
+  // subject.
+  static single(clock, kind, left) {
+    return new _HeldSlot(clock, kind, kind, left);
+  }
+  // One subject's slot among a kind's many.
+  static about(clock, kind, about, left) {
+    return new _HeldSlot(clock, kind, about, left);
+  }
   event() {
     return typeof this.state === "string" ? null : this.state.event;
+  }
+  held() {
+    const event = this.event();
+    return event === null ? [] : [{ kind: this.kind, about: this.about, event }];
   }
   // [LAW:no-ambient-temporal-coupling] Past the owner's close no bar can show
   // an event, so a disposed slot takes none and arms no end on a closed daemon.
@@ -126489,18 +126481,16 @@ var HeldSlot = class {
     this.state = held;
     this.armEnd(held);
   }
-  // Whether `shown` marked the held event, which leaves too if it is past
-  // its hold.
+  // Whether `shown` marked the held event, which leaves if past its hold.
   answer(shown) {
     const held = this.state;
-    if (typeof held === "string" || !answeredBy(held.event, shown))
+    if (typeof held === "string" || !answeredBy(held.event, shown.event))
       return false;
     held.event = { ...held.event, answered: true };
     if (this.holdNow(held.event) === "over") this.leave(held);
     return true;
   }
-  // A disposed slot lets go of what it holds as any slot does, and it holds
-  // nothing after.
+  // A disposed slot lets go of what it holds, and holds nothing after.
   dispose() {
     const held = this.state;
     this.state = "disposed";
@@ -126515,20 +126505,20 @@ var HeldSlot = class {
   // the slot still holds.
   armEnd(held) {
     const ms = (held.event.at + DAEMON_EVENT_HOLD_S - instantAt(this.clock)) * 1e3;
-    held.cancelEnd = this.clock.after(this.task, Math.max(0, ms), () => {
-      switch (this.holdNow(held.event)) {
-        case "held":
-          this.armEnd(held);
-          break;
-        // An answer past the hold lets it go.
-        case "owed":
-          break;
-        case "over":
-          this.leave(held);
-          break;
-      }
-    });
+    held.cancelEnd = this.clock.after(
+      `${this.kind} hold ${this.about}`,
+      Math.max(0, ms),
+      () => this.atEnd[this.holdNow(held.event)](held)
+    );
   }
+  // What a hold's end does with its event by how it stands: an owed one waits
+  // for the answer past the hold that lets it go.
+  atEnd = {
+    held: (held) => this.armEnd(held),
+    owed: () => {
+    },
+    over: (held) => this.leave(held)
+  };
   holdNow(event) {
     return eventHoldAt(
       event,
@@ -126556,58 +126546,58 @@ var RecurringEvents = class {
   about;
   shown;
   changed;
+  // [LAW:one-source-of-truth] A subject is here exactly while it is held, so
+  // one whose event could not be built is shown again as a first one.
   subjects = /* @__PURE__ */ new Map();
   closed = false;
   // [LAW:no-ambient-temporal-coupling] Past the owner's close no bar can show
-  // an event, so a closed family takes none and arms no end on a closed
-  // daemon, as a disposed slot takes none.
+  // an event, so a closed family takes none, as a disposed slot takes none.
   occur(occurrence) {
     if (this.closed) return;
     const about = this.about(occurrence);
-    const subject = this.subjects.get(about) ?? this.subjectOf(about);
-    if (subject.slot.event() === null) this.show(subject, occurrence, 0);
-    else
-      subject.recurred = {
-        count: (subject.recurred?.count ?? 0) + 1,
-        latest: occurrence
-      };
+    const subject = this.subjects.get(about);
+    if (subject === void 0) return this.show(about, occurrence, 0);
+    subject.recurred++;
+    subject.latest = occurrence;
   }
   held() {
-    return [...this.subjects].flatMap(([about, { slot }]) => {
-      const event = slot.event();
-      return event === null ? [] : [{ kind: this.kind, about, event }];
-    });
+    return [...this.subjects.values()].flatMap(({ slot }) => slot.held());
   }
   // Whether `shown` marked its subject's held event. A frame can carry an
   // event whose subject has since left: nothing holds it to mark.
-  answer(about, shown) {
-    return this.subjects.get(about)?.slot.answer(shown) ?? false;
+  answer(shown) {
+    return this.subjects.get(shown.about)?.slot.answer(shown) ?? false;
   }
-  // Each subject lets go as at any slot's disposal, so what recurred is still
-  // shown to whatever hears it, and nothing is held after.
+  // Each subject lets go as at any slot's disposal: what recurred is still
+  // built into its event, so what building one says (a task's throws are
+  // logged with their count) is said at the close, and nothing holds it.
   dispose() {
     this.closed = true;
     for (const { slot } of this.subjects.values()) slot.dispose();
   }
-  show(subject, occurrence, more) {
+  show(about, occurrence, more) {
     const event = this.shown(occurrence, more, instantAt(this.clock));
-    subject.recurred = null;
+    if (this.closed) return;
+    const subject = {
+      slot: HeldSlot.about(
+        this.clock,
+        this.kind,
+        about,
+        () => this.left(about, subject)
+      ),
+      recurred: 0,
+      latest: occurrence
+    };
+    this.subjects.set(about, subject);
     subject.slot.hold(event);
     this.changed();
   }
-  subjectOf(about) {
-    const subject = {
-      slot: new HeldSlot(this.clock, `${this.kind} hold ${about}`, () => {
-        const { recurred } = subject;
-        if (recurred !== null)
-          return this.show(subject, recurred.latest, recurred.count);
-        this.subjects.delete(about);
-        this.changed();
-      }),
-      recurred: null
-    };
-    this.subjects.set(about, subject);
-    return subject;
+  // With none counted since it was shown, the subject leaves every bar.
+  left(about, subject) {
+    if (subject.recurred > 0)
+      return this.show(about, subject.latest, subject.recurred);
+    this.subjects.delete(about);
+    this.changed();
   }
 };
 
@@ -127621,8 +127611,8 @@ function createDaemon(inputs) {
     }
     restateOnceBuilt();
   };
-  const rendererEnded = new HeldSlot(clock, "renderer end hold", restateFaults);
-  const actFailed = new HeldSlot(clock, "act failure hold", restateFaults);
+  const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
+  const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   const taskThrows = new RecurringEvents(
     clock,
     "task-threw",
@@ -127634,25 +127624,25 @@ function createDaemon(inputs) {
     },
     restateFaults
   );
-  const heldBy2 = (kind, slot) => {
-    const event = slot.event();
-    return event === null ? [] : [{ kind, about: kind, event }];
+  const owners = {
+    "launch-pipes": launchPipes,
+    "renderer-ended": rendererEnded,
+    "act-failed": actFailed,
+    "task-threw": taskThrows,
+    "store-load": storeLoads,
+    unclassified,
+    saturated
   };
+  const answer4 = (shown) => owners[shown.kind].answer(shown);
   function restateFaults() {
     runInAction(
       () => daemonFaults.set({
         fileEvents: fileEventsWarnings(fileEvents.delivery()),
         launcher: launcher.standing(),
         unsaved: [...unsaved.values(), ...behind2.values()],
-        held: [
-          ...launchPipes.held(),
-          ...heldBy2("renderer-ended", rendererEnded),
-          ...heldBy2("act-failed", actFailed),
-          ...taskThrows.held(),
-          ...storeLoads.held(),
-          ...unclassified.held(),
-          ...saturated.held()
-        ]
+        held: Object.values(owners).flatMap(
+          (owner2) => owner2.held()
+        )
       })
     );
   }
@@ -127673,48 +127663,17 @@ function createDaemon(inputs) {
         launchPipes.occur(change.text);
         return;
       }
-      log(
-        change.fault === null ? "info" : "warn",
-        change.fault === null ? "launch lifeline running again" : `launch lifeline ${change.fault}; the next launch starts another`
-      );
+      const said3 = change.fault === null ? ["info", "launch lifeline running again"] : [
+        "warn",
+        `launch lifeline ${change.fault}; the next launch starts another`
+      ];
+      log(...said3);
       restateOnceBuilt();
     }
   });
   const acknowledgeDisplayed = (shown) => {
-    let changed = false;
-    for (const shownEvent of shown) {
-      switch (shownEvent.kind) {
-        case "launch-pipes":
-          if (launchPipes.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "renderer-ended":
-          if (rendererEnded.answer(shownEvent.event)) changed = true;
-          break;
-        case "act-failed":
-          if (actFailed.answer(shownEvent.event)) changed = true;
-          break;
-        case "task-threw":
-          if (taskThrows.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "store-load":
-          if (storeLoads.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "unclassified":
-          if (unclassified.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "saturated":
-          if (saturated.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        default:
-          shownEvent;
-      }
-    }
-    if (changed) restateFaults();
+    const moved2 = shown.map(answer4);
+    if (moved2.includes(true)) restateFaults();
   };
   const taken2 = (reported2) => {
     stats.tasksThrew++;
@@ -128539,10 +128498,18 @@ function createDaemon(inputs) {
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name, session) => {
       const publisher = renderers.get(name);
+      if (publisher === void 0)
+        return failureOf(
+          new RendererDown(
+            `renderer ${name} has no statusline client's bundle`
+          )
+        );
       const route = routes.get(session);
-      if (route && publisher?.bundleName === route.bundle && name !== route.name)
-        return `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`;
-      return publisher?.renderer;
+      if (route?.bundle === publisher.bundleName && name !== route.name)
+        return badRequest(
+          `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`
+        );
+      return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
     selectedAfterContext: async (session, first2, turn) => {
@@ -128614,17 +128581,11 @@ function createDaemon(inputs) {
     close,
     handle: (req, timedOut, accepted, clientLeft) => admit2(
       () => handleRequest(parts, req, timedOut, accepted, clientLeft),
-      () => refuseClosingInbound(parts, req, accepted, {
-        timedOut,
-        clientLeft
-      })
+      () => refuseClosingInbound({ parts, accepted, timedOut, clientLeft }, req)
     ),
     reply: (req, timedOut, accepted, clientLeft) => admit2(
-      () => replyTo(parts, req, timedOut, accepted, clientLeft),
-      () => refuseClosingReply(parts, req.kind, accepted, {
-        timedOut,
-        clientLeft
-      })
+      () => replyTo({ parts, timedOut, accepted, clientLeft }, req),
+      () => refuseClosingReply({ parts, accepted, timedOut, clientLeft }, req)
     ),
     subscribe: (sessionId2, subscriber) => admit2(
       () => {
@@ -130066,7 +130027,7 @@ var ObserverServer = class {
     );
   }
   async pending() {
-    const answer3 = (await this.program(
+    const answer4 = (await this.program(
       [
         command(
           "display-message",
@@ -130076,9 +130037,9 @@ var ObserverServer = class {
       ],
       this.current
     )).trim();
-    if (!/^D1? H1?$/.test(answer3))
+    if (!/^D1? H1?$/.test(answer4))
       throw new Error("invalid tmux observer dirty state");
-    return { dirty: answer3.startsWith("D1"), renew: answer3.endsWith("H1") };
+    return { dirty: answer4.startsWith("D1"), renew: answer4.endsWith("H1") };
   }
   async wait(signal) {
     const r = await this.launcher.launch({
@@ -130440,8 +130401,8 @@ var PRICING_URL = new URL(
 function fetchPricing(clock, get3 = get2, url = PRICING_URL) {
   return (signal) => new Promise((resolve2) => {
     let result;
-    const finish = (answer3) => {
-      result ??= answer3;
+    const finish = (answer4) => {
+      result ??= answer4;
     };
     const request2 = get3(
       url,
@@ -131093,16 +131054,16 @@ async function click(url, size) {
   const host = effects.filter((e) => HOST_VERBS.has(e.verb));
   if (host.length > 0) {
     const copiesOnly = effects.every((e) => e.verb === VERB_COPY);
-    const refused3 = copiesOnly ? await copy(effects.map((e) => e.args.join("/")).join("\n")) : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
-    return { ...await render3(size), refused: refused3 };
+    const refused4 = copiesOnly ? await copy(effects.map((e) => e.args.join("/")).join("\n")) : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
+    return { ...await render3(size), refused: refused4 };
   }
-  let refused2 = null;
+  let refused3 = null;
   try {
     await daemon({ v: PROTOCOL_VERSION, kind: "click", url });
   } catch (e) {
-    refused2 = e instanceof Error ? e.message : String(e);
+    refused3 = e instanceof Error ? e.message : String(e);
   }
-  return { ...await render3(size), refused: refused2 };
+  return { ...await render3(size), refused: refused3 };
 }
 var listeners = [];
 var notify = () => {

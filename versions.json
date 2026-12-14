@@ -2,95 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1103",
-      "ref": "refs/pull/1103/merge",
-      "sha": "f718660b1f9b091f030de473fa26dd76835f7998",
-      "timestamp": "2026-12-14T22:04:09.474Z",
-      "commits": [
-        {
-          "sha": "f718660b1f9b091f030de473fa26dd76835f7998",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T22:02:16Z",
-          "message": "Merge 0bbf604f666687c6fd6dda38dd34d0d0eab823b2 into 931be22487c9fdeec4b3416564ffa16287072357\n"
-        },
-        {
-          "sha": "0bbf604f666687c6fd6dda38dd34d0d0eab823b2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:02:13-07:00",
-          "message": "Merge branch 'main' into conditionals/daemon-1"
-        },
-        {
-          "sha": "c4c69a529cfb4af4cdd64e26ad46e8d35d930e56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:55:07-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\tsrc/daemon/declared-bar-panes.ts\n#\ttest/integration/renderer-answer.test.ts\n#\ttest/unit/physical-pane.test.ts\n"
-        },
-        {
-          "sha": "7a12f76a7f4eada7af13953a53d343e73824348f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:29:34-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\tsrc/daemon/connection.ts\n"
-        },
-        {
-          "sha": "fcc3344199435233f42a0de0b31f74c582cdcf07",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:51:21-07:00",
-          "message": "fix(daemon): a pane's lost observation keeps only its own session's facts; the close refuses any kind before the checkpoint reads it; one wire reading of the kind; a recording failure is the daemon's\n"
-        },
-        {
-          "sha": "f8152aeb3cfa6d212aa6ff3a0de193f0b10f7a95",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:42:57-07:00",
-          "message": "refactor(daemon): one kind parser and one row per reply kind, closing included; a reply's exit is an after-flush action; a click's target says why none takes it\n"
-        },
-        {
-          "sha": "50f2bf45d699aceb1d83bb12920e623b2eeab6df",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:23:47-07:00",
-          "message": "refactor(daemon): each held-event owner carries its kind, and one registry answers and lists them\n"
-        },
-        {
-          "sha": "4d954f2bcb11e6dfea5faa1869b5ab15569f216b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:04:32-07:00",
-          "message": "refactor(daemon): one row per reply kind holds its event and its reply\n"
-        },
-        {
-          "sha": "93bffa6663c81ed58cd6ec7624e883b17a1ffa5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:01:07-07:00",
-          "message": "refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n"
-        },
-        {
-          "sha": "16ab460419ef99e398b327fb6c9e6d37693bd941",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:59:43-07:00",
-          "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "931be22487c9fdeec4b3416564ffa16287072357",
-      "timestamp": "2026-12-14T22:03:41.621Z",
+      "sha": "1104d90b22ac7f4df3f110a1cd91c77abd9db94b",
+      "timestamp": "2026-12-14T22:09:02.655Z",
       "commits": [
         {
-          "sha": "931be22487c9fdeec4b3416564ffa16287072357",
+          "sha": "1104d90b22ac7f4df3f110a1cd91c77abd9db94b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:01:32-07:00",
-          "message": "refactor(daemon): renderer host and recording privacy carry their answers in data (#1112)\n\n* refactor(daemon): renderer host carries its declaration, deliveries and effect kinds in data\n\nA start resets the declared subscriptions to a fresh undeclared record\ninstead of three undefined fields, an origin nobody follows is the\nordinary unfollowed delivery, each effect kind has one exhaustive arm,\nwhether a turn's acts are performed is decided once per turn, a turn no\nrenderer received is its own variant, a click's pending hold is a\nrelease the admission carries, and a host's stores always prepare\nsettings.\n\n* refactor(daemon): recording privacy walks every part through one first-problem rule\n\nA stored session is judged whole with no Partial defaults, an edit write is\njudged by the edit rule directly, every text a config holds goes through one\nwalk, and the bundled judge is built once. The host world always carries its\nrewrite recovery.\n\n* refactor(daemon): recording privacy states why its bundled judge cannot go stale\n\n* fix(daemon): renderer host keeps main's failure handling and models its declaration by part\n\nA clock that fails timing the hop is recorded and the turn goes on; a\nperformer that throws at once fails only its own act; an unhandled effect\nnames itself. The generation's declaration is held per part as undeclared\nor declared, apart from what discovery follows, and what a click borrowed\nis given back through its own variant. Deliveries held exclude\n\"unfollowed\". A landing's outcome is dispatched by one exhaustive switch\nfor both its acts and its discovered files. Each settings-commit refusal\nhas its own reason. Test rigs get their own recovery and the required\nconfig writer, and the stub for a missing host part is shared.\n\n* refactor(daemon): demand is a declared part compared like the others; test parts keep their async shape\n\n* test(daemon): time a hop on an input that reads no recovery journal"
+          "timestamp": "2026-12-14T15:07:51-07:00",
+          "message": "refactor(daemon): tabulate replies and held events, unify pane choice (partial daemon slice) (#1103)\n\n* refactor(daemon): tabulate request replies and held-event answers by kind\n\n* refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n\n* refactor(daemon): one row per reply kind holds its event and its reply\n\n* refactor(daemon): each held-event owner carries its kind, and one registry answers and lists them\n\n* refactor(daemon): one kind parser and one row per reply kind, closing included; a reply's exit is an after-flush action; a click's target says why none takes it\n\n* fix(daemon): a pane's lost observation keeps only its own session's facts; the close refuses any kind before the checkpoint reads it; one wire reading of the kind; a recording failure is the daemon's"
         }
       ]
     },
