@@ -19,6 +19,7 @@
 
 import type { Globals } from "../dsl-types.js";
 import type { Tagged } from "../../utils/plain.js";
+import type { Path } from "../json5-edit.js";
 import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
   globalsControlDomain,
@@ -144,7 +145,7 @@ export function parsePersistTarget(key: string): PersistTarget | null {
 // [LAW:types-are-the-program] A config-file path as its steps — the shape
 // json5-edit's setValue/deleteValue/nodeAt navigate by — so a dotted preset
 // name is one step, never re-split on "." downstream.
-export type ConfigPath = readonly string[];
+export type ConfigPath = Path;
 
 // A target that writes a value into the config file, as against a tree op.
 export type ValueTarget = Exclude<PersistTarget, { scope: "preset-root" }>;

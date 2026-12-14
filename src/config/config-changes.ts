@@ -21,6 +21,7 @@ import {
   JSON5_DIALECT,
   movableTextOf,
   nodeAt,
+  objectAt,
   parseDocument,
   placementNodes,
   setValue,
@@ -29,6 +30,7 @@ import {
   type Dialect,
   type Node,
   type ObjectNode,
+  type Path,
 } from "./json5-edit.js";
 
 // A setting's address: object keys from the document's root. The empty
@@ -686,31 +688,31 @@ function applied(
   change: Change,
   dialect: Dialect,
 ): string | null {
-  if (change.at.length === 0)
-    return change.op === "remove" ? null : change.text;
+  const [head, ...rest] = change.at;
+  if (head === undefined) return change.op === "remove" ? null : change.text;
+  const at: Path = [head, ...rest];
   // An ordinary member change preserves its parent. A pin that created its
   // own parents prunes them only as far as the object the save found.
   switch (change.op) {
     case "replace":
-      return setValue(text!, change.at, change.text, dialect);
+      return setValue(text!, at, change.text, dialect);
     case "insert":
-      if (change.enclosing)
-        return setValue(text!, change.at, change.text, dialect);
+      if (change.enclosing) return setValue(text!, at, change.text, dialect);
       return insertValue(
         text!,
-        change.at,
+        at,
         change.text,
         dialect,
         change.precedes,
       );
     case "remove": {
       const keep = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
-      const removed = deleteValue(text!, change.at, keep);
+      const removed = deleteValue(text!, at, keep);
       const whitespace = change.enclosing?.whitespace;
       if (whitespace === undefined) return removed;
-      const parent = nodeAt(parseDocument(removed), change.at.slice(0, keep));
+      const parent = objectAt(parseDocument(removed), at.slice(0, keep));
       if (
-        parent?.kind !== "object" ||
+        parent === undefined ||
         parent.entries.length ||
         textOf(removed, parent).slice(1, -1).trim() !== ""
       )

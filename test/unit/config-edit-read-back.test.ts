@@ -24,6 +24,7 @@ import {
   insertValue,
   JSON5_DIALECT,
   setValue,
+  type Path,
 } from "../../src/config/json5-edit";
 import type { Advisory } from "../../src/config/loader/diagnostics";
 import { ConfigError } from "../../src/config/loader/diagnostics";
@@ -331,7 +332,7 @@ test.each([
 ])(
   "the first fixed pin in %s undoes independently of later edits",
   (before) => {
-    const at = [
+    const at: Path = [
       "presets",
       "default",
       "fixedPlacements",
@@ -355,7 +356,12 @@ test.each([
       text: before,
     });
     const edit = (text: string, id: string, key: string) =>
-      setValue(text, [...at.slice(0, 3), id, key], '"nord"', JSON5_DIALECT);
+      setValue(
+        text,
+        ["presets", "default", "fixedPlacements", id, key],
+        '"nord"',
+        JSON5_DIALECT,
+      );
     for (const id of [SETTINGS_ANCHOR, FPS_SEG]) {
       const later = edit(saved, id, "theme");
       const undo = applyChanges(later, invertChanges(changes));
@@ -415,7 +421,7 @@ test("a save with global and fixed drafts keeps separate guards for both fixed c
   );
   const saved = target.recorded[0]![1];
   const changes = diffChanges(before, saved);
-  const fixed = ["presets", "default", "fixedPlacements"];
+  const fixed: Path = ["presets", "default", "fixedPlacements"];
   expect(changes.map((c) => c.at)).toEqual(
     expect.arrayContaining([
       [...fixed, SETTINGS_ANCHOR, "shade"],
