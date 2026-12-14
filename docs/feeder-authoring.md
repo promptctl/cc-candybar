@@ -87,6 +87,56 @@ read it hide or degrade. Two rules follow:
   bar**, never silently dropped. Give it the highest level you have actually
   watched work, not the one you hope for.
 
+## Make the agent launchable
+
+candybar can start an agent, not only watch one. What starts it is part of
+the agent's one definition in `src/agents/`, beside its hook profile, its
+transcripts and its actions, never a table of its own. An agent that only
+names itself in its payload's `feeder` has no definition there, so it cannot
+be launched until it has one.
+
+The definition's `displayName` is the name a person picks it by. Its `launch`
+says how to start it, as data rather than a shell line:
+
+- `start(workspace, dataDir)` returns the command that starts the agent
+  afresh: the directory it starts in (the workspace's `project_dir`), the
+  variables set for it alone, the program and its arguments.
+- `resume(workspace, conversation, dataDir)` returns the command that
+  continues one of its conversations. It is `null` when the agent cannot
+  continue one.
+
+`dataDir` is the data directory the session named (Claude Code's
+`CLAUDE_CONFIG_DIR`), or undefined for the agent's default. A command that
+needs it sets the agent's variable, and one that doesn't sets nothing.
+`launch` is `null` for an agent candybar cannot start.
+
+The capability rule holds here too: state what the agent has, and nothing
+else. There are no flags to set. An agent that cannot resume says
+`resume: null`, and the bar's `⎘ resume` then offers nothing for a
+conversation it started, instead of a fresh start that claims to be a resume.
+A launched agent reports to the bar exactly as one started by hand does,
+through its statusline hook or its feeder, into the same sighting. Launching
+adds no reporting path.
+
+Here is the launch for `tern`, an imaginary agent that keeps its data under
+`TERN_HOME` and cannot resume:
+
+```ts
+launch: {
+  start: (workspace, dataDir) => ({
+    dir: workspace.project_dir,
+    env: dataDir === undefined ? [] : [["TERN_HOME", dataDir]],
+    program: "tern",
+    args: ["chat"],
+  }),
+  resume: null,
+},
+```
+
+Claude Code's definition (`src/agents/claude-code.ts`) is the real one to
+read. It starts `claude`, continues a conversation with `--resume <id>`, and
+passes each added directory again as `--add-dir`.
+
 ## The pane, end to end
 
 For the bar to appear over the agent's pane, four facts must line up, and

@@ -30,6 +30,8 @@ import {
 } from "../render/strip.js";
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
+import { resumeCommandOf } from "../agents/launch.js";
+import { shellCommandLine } from "../agent-command.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
@@ -274,7 +276,7 @@ export interface RenderPayloadOf<P>
   // Per role, whether this session's chain can write that layer, so the
   // save cell offers exactly the layers a click there would write.
   readonly layers: Readonly<Record<LayerRole, boolean>>;
-  // The shell command that resumes this session (AgentDefinition.resume) —
+  // The shell command that resumes this session (AgentDefinition.launch) —
   // what the menu's `⎘ resume` copies; absent for an agent cc-candybar
   // cannot start.
   readonly resumeCommand?: string;
@@ -1040,7 +1042,12 @@ export function composePayload(
     project_dir: sighting.workspace.projectDir,
     added_dirs: sighting.workspace.addedDirs ?? [],
   };
-  const { resume } = agentOf(sighting.agent);
+  const resumeCommand = resumeCommandOf(
+    agentOf(sighting.agent).launch,
+    workspace,
+    sighting.conversation === "started" ? sighting.sessionId : null,
+    sighting.dataDir,
+  );
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1083,12 +1090,8 @@ export function composePayload(
     term: { cols: renderWidth(hints, sighting) },
     ...settingCounts,
     ...(configPath !== null && { configPath }),
-    ...(resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting.conversation === "started" ? sighting.sessionId : null,
-        sighting.dataDir,
-      ),
+    ...(resumeCommand !== null && {
+      resumeCommand: shellCommandLine(resumeCommand),
     }),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),

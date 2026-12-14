@@ -3,6 +3,7 @@
 // the agent once and read its facts here; none branches on an agent's name
 // or keeps a per-agent table of its own.
 
+import type { AgentCommand } from "../agent-command.js";
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
 import type {
   Environment,
@@ -161,6 +162,23 @@ export interface TodayTarget {
   transcripts(fs: TranscriptListing): Promise<readonly DiscoveredTranscript[]>;
 }
 
+// [LAW:types-are-the-program] What starts an agent: afresh in a workspace, or
+// continuing one of its conversations there, each under the data directory
+// the session named (undefined: the agent's default). A started agent reaches
+// the bar as any session of it does, through its hook; launching adds no
+// other path. `resume` is null for an agent that cannot continue a
+// conversation, so an agent that can be resumed can always be started.
+export interface AgentLaunch {
+  start(workspace: AgentWorkspace, dataDir: string | undefined): AgentCommand;
+  readonly resume:
+    | ((
+        workspace: AgentWorkspace,
+        conversation: string,
+        dataDir: string | undefined,
+      ) => AgentCommand)
+    | null;
+}
+
 export interface AgentDefinition<Id extends string = string> {
   readonly id: Id;
   readonly displayName: string;
@@ -203,14 +221,6 @@ export interface AgentDefinition<Id extends string = string> {
   // or null for an agent with no one window: its context then reads as
   // tokens with no share of a window, never as another agent's window.
   readonly contextWindow: number | null;
-  // The shell command that resumes the session's conversation, or that starts
-  // the agent again in the session's workspace when no conversation has
-  // started (`conversation` null); null for an agent cc-candybar cannot start.
-  readonly resume:
-    | ((
-        workspace: AgentWorkspace,
-        conversation: string | null,
-        dataDir: string | undefined,
-      ) => string)
-    | null;
+  // What starts the agent, or null for an agent cc-candybar cannot start.
+  readonly launch: AgentLaunch | null;
 }

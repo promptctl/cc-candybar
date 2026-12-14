@@ -1,21 +1,21 @@
 import { shellWord } from "./shell-word.js";
 
-// A shell line that starts Claude Code: the directory it starts in (none: the
-// shell's own), the variables set for it alone, the program — `claude`, or a
+// What starts a coding agent: the directory it starts in (none: the shell's
+// own), the variables set for it alone, the program — its name on PATH, or a
 // path — and its arguments.
-export interface ClaudeCommand {
+export interface AgentCommand {
   readonly dir: string | undefined;
   readonly env: ReadonlyArray<readonly [name: string, value: string]>;
   readonly program: string;
   readonly args: readonly string[];
 }
 
-// [LAW:one-source-of-truth] The one spelling of a line that starts Claude
-// Code — the resume command the bar copies, the line `--help` prints for lane
+// [LAW:one-source-of-truth] The one spelling of an agent command as a shell
+// line — the resume command the bar copies, the line `--help` prints for lane
 // B, and the line lane B's restart types (src/daemon/lane-setup.ts):
 // `cd <dir> && NAME=value … <program> <args>`. Each variable is set on the
 // command, never exported, so the shell keeps none of them for the next line.
-export function claudeCommandLine(command: ClaudeCommand): string {
+export function shellCommandLine(command: AgentCommand): string {
   const cd =
     command.dir === undefined ? "" : `cd ${shellWord(command.dir)} && `;
   const env = command.env
