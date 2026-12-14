@@ -119412,10 +119412,10 @@ var Collector = class {
   }
   // [LAW:single-enforcer] The one reader of a session's document: every world
   // state a renderer takes, and every read of the document beside a stamp, goes
-  // through here. A record exists for as long as anything can ask: a request
-  // references its session before its context is queued, and a retiring record
-  // is deleted only after its retire, queued behind any world-state delivery,
-  // settles.
+  // through here. A request references its session before its context is
+  // queued. A renderer that holds the session keeps its record until its own
+  // retire, which queues behind any delivery to that renderer. A delivery whose
+  // record is gone fails its turn loudly.
   documentOf(session) {
     const record3 = this.records.get(session);
     if (record3 === void 0)
@@ -119569,7 +119569,7 @@ var Collector = class {
       throw e;
     }
     const stamped = observable(
-      { document, from: first2, owed: void 0 },
+      { document, from: first2, owed: /* @__PURE__ */ new Map() },
       { document: observableRef, from: false, owed: false }
     );
     return observable(
@@ -119626,9 +119626,9 @@ var Collector = class {
         const changed = this.stamp({ session, stamped }, moved2);
         if (!changed) return;
         const to2 = this.deps.destination(session);
-        if (stamped.owed?.to === to2) return;
-        const ticket = { to: to2 };
-        stamped.owed = ticket;
+        if (stamped.owed.has(to2)) return;
+        const ticket = {};
+        stamped.owed.set(to2, ticket);
         this.deps.clock.detach(
           `world state delivery ${session}`,
           () => this.deps.deliver({
@@ -119636,7 +119636,7 @@ var Collector = class {
             session,
             to: to2,
             document: () => {
-              if (stamped.owed === ticket) stamped.owed = void 0;
+              if (stamped.owed.get(to2) === ticket) stamped.owed.delete(to2);
               return this.documentOf(session);
             }
           })
@@ -126473,14 +126473,20 @@ function createDaemon(inputs) {
     watched: (sessionId2) => windowFollowers.visible.has(sessionId2) || frameFeeds.isWatched(sessionId2),
     deliver: (event) => {
       const { session } = event;
-      if (event.kind === "world-state")
-        return (renderers.get(event.to) ?? primary).renderer.deliver(
+      if (event.kind === "world-state") {
+        const runtime2 = renderers.get(event.to);
+        if (runtime2 === void 0)
+          throw new Error(
+            `no renderer ${event.to} to deliver the world state of session ${JSON.stringify(session)} to`
+          );
+        return runtime2.renderer.deliver(
           () => ({
             kind: "event",
             event: { kind: "world-state", worldState: event.document() }
           }),
           []
         );
+      }
       const route = routes.get(session);
       const runtime = renderers.get(nameOf4(session)) ?? primary;
       const holders = new Set(
