@@ -1,3 +1,9 @@
+## [1.283.1](https://github.com/promptctl/cc-candybar/compare/v1.283.0...v1.283.1) (2026-12-14)
+
+### Bug Fixes
+
+* **test:** run a process-tier worker per two cores ([#1115](https://github.com/promptctl/cc-candybar/issues/1115)) ([d7d4e07](https://github.com/promptctl/cc-candybar/commit/d7d4e07bb289b741ebf9ae6f69926501e3b79da2))
+
 ## [1.283.0](https://github.com/promptctl/cc-candybar/compare/v1.282.0...v1.283.0) (2026-12-14)
 
 ### Features
