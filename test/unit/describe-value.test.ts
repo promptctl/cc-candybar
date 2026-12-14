@@ -52,7 +52,6 @@ test.each<[string, unknown, string]>([
     "Map { 'k' => 1, 2 => { a: [] } }",
   ],
   ["a set", new Set([1, "x"]), "Set { 1, 'x' }"],
-  // eslint-disable-next-line no-sparse-arrays
   ["a sparse array", [1, , 3, , ,], "[ 1, <1 empty>, 3, <2 empty> ]"],
   [
     "an array with a named field",
