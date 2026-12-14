@@ -2,10 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { hostBundleRecordText } from "../daemon/host-bundle";
 import { hostBundlePath } from "../daemon/paths";
-import {
-  readSessionStatusLine,
-  type SessionStatusLine,
-} from "../claude-settings-read";
+import type { SessionStatusLine } from "../claude-settings-read";
+import { installTargetsFor, targetDisplayFor } from "./targets";
 import { PRINT_BUNDLE_ENV, parseBundleAnswer } from "../cli-flags";
 import {
   INHERIT_FROM_OWNER,
@@ -209,20 +207,37 @@ export function recordingStep(
 }
 
 // A checkout's deploy: it stages nothing, so recording is its whole install.
+// Checks every configured InstallTarget in order so an Antigravity-only (or
+// future CLI-only) setup records its host bundle cleanly too.
 export async function recordIfInstall(
   bundle: string,
   world: RecordWorld,
 ): Promise<Recording> {
+  const targets = installTargetsFor(world);
+  let effectiveStatusLine: SessionStatusLine | null = null;
+  for (const target of targets) {
+    const read = target.readCurrentStatusLine();
+    if (read !== null && read.kind !== "unset") {
+      effectiveStatusLine = read;
+      break;
+    }
+    if (effectiveStatusLine === null && read !== null) {
+      effectiveStatusLine = read;
+    }
+  }
+  const statusLine = effectiveStatusLine ?? {
+    kind: "unset" as const,
+    files: world.claudeSettings,
+  };
   const outcome = await changeInstallation(world, async (changes) =>
-    recordingStep(
-      bundle,
-      readSessionStatusLine(world.claudeSettings),
-      world,
-      changes,
-    ),
+    recordingStep(bundle, statusLine, world, changes),
   );
   process.stdout.write(
-    recordingMessage(world.claudeSettings.userFile, outcome),
+    recordingMessage(
+      world.claudeSettings.userFile,
+      outcome,
+      world.antigravitySettings,
+    ),
   );
   return outcome;
 }
@@ -230,18 +245,29 @@ export async function recordIfInstall(
 export function recordingMessage(
   userFile: string,
   recording: Recording,
+  antigravityFile?: string,
 ): string {
+  const targets = installTargetsFor({
+    host: { home: "" } as InstallWorld["host"],
+    launcher: {} as InstallWorld["launcher"],
+    probe: {} as InstallWorld["probe"],
+    claudeSettings: { userFile, managedDir: "" },
+    ...(antigravityFile !== undefined && {
+      antigravitySettings: antigravityFile,
+    }),
+  });
+  const display = (file: string) => targetDisplayFor(targets, file);
   const settingsLine = (file: string): string =>
-    `  ${file === userFile ? "User settings" : "Managed settings"}  ${file}\n`;
+    `  ${display(file).settingsLabel}  ${file}\n`;
   switch (recording.kind) {
     case "recorded":
       return (
-        `Claude Code is configured to use ${recording.bundle}\n` +
+        `${display(recording.statusLine.from).hostName} is configured to use ${recording.bundle}\n` +
         settingsLine(recording.statusLine.from)
       );
     case "runs-another":
       return (
-        "Claude Code uses a separate installation.\n" +
+        `${display(recording.statusLine.from).hostName} uses a separate installation.\n` +
         `  Runtime   ${recording.runs}\n` +
         `  Command   ${recording.statusLine.command}\n` +
         settingsLine(recording.statusLine.from)
@@ -252,7 +278,7 @@ export function recordingMessage(
         : `No statusline command is configured in ${recording.statusLine.from}.\n`;
     case "unanswered":
       return (
-        "Could not verify the Claude Code statusline.\n" +
+        `Could not verify the ${display(recording.statusLine.from).hostName} statusline.\n` +
         settingsLine(recording.statusLine.from) +
         `  Command   ${recording.statusLine.command}\n` +
         `  Reason    ${recording.why}\n`

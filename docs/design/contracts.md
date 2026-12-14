@@ -159,6 +159,30 @@ the sessions of the one agent it watches, and a second connection claiming a
 live `sessionId` is refused loudly, as a second renderer `attach` under a
 live name already is.
 
+### Pluggable Agent Interface (`AgentDefinition`)
+
+Every coding agent that integrates directly with candybar — Claude Code, Muse,
+and Antigravity CLI — is an equal consumer of one pluggable contract, with zero
+agent-name conditionals in core daemon, renderer, prompt input, transcript, or
+installer code:
+
+- **Shared agent definition** (`src/agents/types.ts`, registered in
+  `src/agents/registry.ts`): hook matching, schema fields, private PII fields,
+  section & fact extraction, capabilities, `statuslineReserve`, `sessionEnvVar`,
+  `resumeCommand`, `usesParentPid`, `usesClaudeProcessRecord`,
+  `supportsAttachRelaunch`, and an optional `PromptDriver` (for `actions: "pane"`
+  agents: tmux capture flags, optional stash key, prompt-state detection,
+  refusals, and pre-flight guards). Unregistered external feeders receive the
+  same safe external-feeder profile (`actions: "menu"`, `usesParentPid: false`).
+- **Transcript format plugin** (`src/utils/transcript-types.ts`, registered in
+  `src/utils/transcript-line.ts`): `TranscriptFormat` (`matches`, `parse`,
+  `cacheHitPattern`) kept dependency-minimal for the transcript parse worker.
+- **Host-side adapter** (`src/daemon/agent-host.ts`): `AgentHostAdapter`
+  (`resolveTranscriptPath`, `autoCompactSettingsPath`, `todayTarget` returning a
+  self-contained `TodayTarget` with `discover()`).
+- **Installer target** (`src/install/targets.ts`): `InstallTarget` so `install`
+  and `record-host-bundle` operate uniformly over registered CLI hosts.
+
 ### Versioning
 
 `v` is the contract's version, carried on every sighting and refused loudly

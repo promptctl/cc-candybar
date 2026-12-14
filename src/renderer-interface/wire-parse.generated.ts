@@ -2,6 +2,7 @@
 // Do not edit: run `pnpm gen:wire`. `pnpm check:wire` fails while this
 // differs from what the types generate.
 
+import type { SightingFacts, SightingFactsFailed } from "../agents/types.js";
 import type { SlashLine } from "../claude-input/slash-line.js";
 import type { Pointer } from "../click/gesture.js";
 import type {
@@ -88,11 +89,7 @@ import type {
 } from "../daemon/foundations/protocol.js";
 import type { ClientDeadline } from "../daemon/foundations/request-deadline.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
-import type {
-  SessionSighting,
-  SightingFacts,
-  SightingFactsFailed,
-} from "../daemon/foundations/session-sighting.js";
+import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file.js";
 import type { Failure } from "../daemon/foundations/verb-error.js";
 import type {

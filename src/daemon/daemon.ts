@@ -79,6 +79,7 @@ import type { BarPaneEdge } from "./lane-setup.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
 import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
+import { promptDriverFor } from "../agents/registry.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
 import { linkSignerOver } from "../click/link-signer.js";
@@ -772,6 +773,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       if (context === null) return desktopPrograms;
       return programs(launcherIn(launcher, context));
     },
+    promptDriverOf: (session) =>
+      promptDriverFor(frameFeeds.latest(session)?.sighting.agent),
     run: (run) => runs.start(run),
     // [LAW:single-enforcer] The pane queue reads the same phase as ingress
     // before any new operation reaches tmux.

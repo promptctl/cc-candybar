@@ -67,7 +67,7 @@ export const RENDERER_HELP: readonly string[] = [
 ];
 
 export const HELP_TEXT = `
-cc-candybar - Beautiful powerline statusline for Claude Code
+cc-candybar - Beautiful powerline statusline for Claude Code and Antigravity CLI
 
 Usage: cc-candybar [options]
 
@@ -122,18 +122,22 @@ ${RENDERER_NAMES.filter((name) => RENDERERS[name].needs !== "")
   .join("\n")}
 
 Subcommands:
-  ${RENDERER_NAMES.join("|").padEnd(25)}Set the renderer of the Claude Code session this
-                           runs in (\`! cndy web\` at its prompt), by writing
-                           globals.${RENDERER_SETTING} into that session's own
+  ${RENDERER_NAMES.join("|").padEnd(25)}Set the renderer of the Claude Code or Antigravity CLI
+                           session this runs in (\`! cndy web\` at its prompt), by
+                           writing globals.${RENDERER_SETTING} into that session's own
                            config file, which its bar reads. Works over SSH,
                            where the bar cannot be clicked, and with no
                            daemon running.
-  install [--force]        One-shot setup: stages the runtime (native render
+  install [--force] [--antigravity]
+                           One-shot setup: stages the runtime (native render
                            binary + dist bundle) at a stable path, creates the
                            URL handler app + cc-candybar:// scheme (macOS), and
                            writes the staged entry as the statusLine command in
-                           ~/.claude/settings.json. Keeps customized commands unless
-                           --force is set. Configure the bar in its config file.
+                           ~/.claude/settings.json (plus ~/.gemini/antigravity-cli/settings.json
+                           when Antigravity CLI is installed; pass --antigravity
+                           to configure Antigravity CLI alone). Keeps customized
+                           commands unless --force is set. Configure the bar in
+                           its config file.
   install-url-handler      Just stage the runtime and create + register the URL
                            handler app (macOS only).
   record-host-bundle       Record this bundle as the one a cold host starts

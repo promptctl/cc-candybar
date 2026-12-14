@@ -1,7 +1,21 @@
+// [LAW:dataflow-not-control-flow] Agent-blind tmux prompt I/O edge. Every
+// agent-specific detail (capture flags, optional stash key) is read from the
+// passed `PromptDriver` with zero agent-name conditionals.
+
 import type { LaunchCategory, ContextualLauncher } from "../proc/launcher.js";
-import { runTmuxIn, type Commands, type TmuxRun } from "../proc/tmux.js";
+import {
+  runTmuxIn,
+  type Command,
+  type Commands,
+  type TmuxRun,
+} from "../proc/tmux.js";
 import type { TmuxHint } from "../tmux-hint.js";
-import { type PaneSnapshot } from "./prompt-screen.js";
+import {
+  CLAUDE_PROMPT_DRIVER,
+  stripSgr,
+  type PaneSnapshot,
+  type PromptDriver,
+} from "./prompt-screen.js";
 import type { SlashLine } from "./slash-line.js";
 import type { ClaudeInputEdge, PaneRead, Typed } from "./typing";
 
@@ -24,29 +38,40 @@ async function tmux(
 async function read(
   launcher: ContextualLauncher,
   hint: TmuxHint,
+  driver: PromptDriver = CLAUDE_PROMPT_DRIVER,
 ): Promise<PaneRead> {
+  const captureArgs: Command = [
+    "capture-pane",
+    ...driver.captureFlags,
+    "-t",
+    hint.pane,
+  ];
   const run = await tmux(launcher, hint, "claude-input.read", [
     ["display", "-p", "-t", hint.pane, "#{pane_in_mode}"],
-    ["capture-pane", "-p", "-t", hint.pane],
+    captureArgs,
   ]);
   if (run.kind === "gone") return { kind: "refused", reason: run.reason };
   if (run.kind === "rate-limited") throw new Error(run.reason);
-  const [mode = "", ...screen] = run.stdout.split("\n");
-  const snapshot: PaneSnapshot = { inMode: mode !== "0", screen };
+  const [mode = "", ...rawLines] = run.stdout.split("\n");
+  const styled = driver.captureFlags.includes("-e");
+  const snapshot: PaneSnapshot = styled
+    ? {
+        inMode: mode !== "0",
+        screen: rawLines.map(stripSgr),
+        styledScreen: rawLines,
+      }
+    : { inMode: mode !== "0", screen: rawLines };
   return { kind: "screen", snapshot };
 }
 
 // [LAW:one-source-of-truth] The one way a line is typed into a pane: it goes
-// in as a BRACKETED paste then Enter, in one tmux call. Sent as keys, a long
-// line reads as a paste and swallows the Enter after it as a newline; the
-// paste's end marker makes the Enter a keystroke whatever the timing. The
-// line reaches the buffer over stdin, never as an argument, so no byte of it
-// is read by a tmux command parser (a `;`, `#{` or quote in a slash line is
-// text, never syntax). ctrl+s is sent ahead of the paste: it stashes a draft (a
-// no-op on an empty input) and Claude Code restores it after the submit.
-const pasteLineCommands = (pane: string): Commands => [
+// in as a BRACKETED paste then Enter, in one tmux call, optionally preceded by
+// the driver's stash key when non-null.
+const pasteLineCommands = (pane: string, driver: PromptDriver): Commands => [
   ["load-buffer", "-b", BUFFER, "-"],
-  ["send-keys", "-t", pane, "C-s"],
+  ...(driver.stashKey === null
+    ? []
+    : ([["send-keys", "-t", pane, driver.stashKey]] as const)),
   ["paste-buffer", "-p", "-d", "-b", BUFFER, "-t", pane],
   ["send-keys", "-t", pane, "Enter"],
 ];
@@ -55,12 +80,13 @@ async function type(
   launcher: ContextualLauncher,
   hint: TmuxHint,
   line: SlashLine,
+  driver: PromptDriver = CLAUDE_PROMPT_DRIVER,
 ): Promise<Typed> {
   const run = await tmux(
     launcher,
     hint,
     "claude-input.type",
-    pasteLineCommands(hint.pane),
+    pasteLineCommands(hint.pane, driver),
     line,
   );
   if (run.kind === "gone") return { kind: "refused", reason: run.reason };
@@ -72,7 +98,7 @@ export function productionClaudeInputEdge(
   launcher: ContextualLauncher,
 ): ClaudeInputEdge {
   return {
-    read: (hint) => read(launcher, hint),
-    type: (hint, line) => type(launcher, hint, line),
+    read: (hint, driver) => read(launcher, hint, driver),
+    type: (hint, line, driver) => type(launcher, hint, line, driver),
   };
 }

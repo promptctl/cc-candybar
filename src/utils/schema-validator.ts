@@ -1,58 +1,41 @@
 // [LAW:single-enforcer] All hookData schema validation flows through
 // validateHookData. One trust boundary, one check.
 //
-// [LAW:dataflow-not-control-flow] Every check runs unconditionally. Results
-// accumulate into a ValidationReport — callers decide what to do with them.
-// No early exits, no control-flow branches that skip checks.
+// [LAW:dataflow-not-control-flow] Every check runs unconditionally against the
+// matched agent's hook profile (`src/agents/registry.ts`). Results accumulate
+// into a ValidationReport — callers decide what to do with them.
 
 import type { RenderHookData } from "./claude";
+import { PRIVATE_HOOK_FIELDS, agentForHook } from "../agents/registry.js";
+
+export { PRIVATE_HOOK_FIELDS };
 
 export interface ValidationReport {
   // Required fields that were absent or had wrong types.
   missingRequired: string[];
   typeMismatches: Array<{ path: string; expected: string; got: string }>;
-  // Top-level keys not in the known schema — Anthropic may have added new fields.
+  // Top-level keys not in the known schema — upstream may have added new fields.
   unknownTopLevelFields: string[];
 }
 
-// Top-level keys Anthropic sends (plus hook_event_name, which cc-candybar adds).
-// Adding a new Anthropic field here suppresses the "unknown field" log for it,
-// and lets a shared recording hold it (src/daemon/recording-privacy.ts), so
-// add only a field known to carry nothing of the user's environment.
-const KNOWN_TOP_LEVEL = new Set([
-  "hook_event_name", // cc-candybar internal
-  "session_id",
-  "session_name",
-  "transcript_path",
-  "cwd",
-  "model",
-  "workspace",
-  "version",
-  "output_style",
-  "cost",
-  "context_window",
-  "exceeds_200k_tokens",
-  "effort",
-  "thinking",
-  "rate_limits",
-  "vim",
-  "agent",
-  "worktree",
-]);
-
 // Required fields: [dot-separated path, expected typeof result]
 // "object" means non-null, non-array object. Checked in declaration order.
-const REQUIRED_FIELDS: Array<
+const REQUIRED_COMMON_FIELDS: Array<
   [string, "string" | "number" | "boolean" | "object"]
 > = [
   ["session_id", "string"],
   ["transcript_path", "string"],
   ["cwd", "string"],
+  ["workspace", "object"],
+  ["workspace.project_dir", "string"],
+];
+
+const REQUIRED_MODEL_FIELDS: Array<
+  [string, "string" | "number" | "boolean" | "object"]
+> = [
   ["model", "object"],
   ["model.id", "string"],
   ["model.display_name", "string"],
-  ["workspace", "object"],
-  ["workspace.project_dir", "string"],
 ];
 
 // Optional fields: checked only when present, so their absence is legal but a
@@ -65,15 +48,11 @@ const OPTIONAL_FIELDS: Array<[string, "string" | "string-list"]> = [
 ];
 
 /**
- * Validate raw hookData received over the wire against the known Anthropic schema.
+ * Validate raw hookData received over the wire against the matched agent's
+ * declared hook profile (`AgentDefinition.hook`).
  *
  * Returns the data typed as RenderHookData alongside a ValidationReport.
- * Never throws — divergences are reported, not thrown. The daemon decides
- * how to surface them (the daemon's log warn/info).
- *
- * [LAW:no-defensive-null-guards] Validation at the trust boundary is correct.
- * Everywhere else in the codebase, hookData fields are used without guards
- * because this boundary guarantees their presence.
+ * Never throws — divergences are reported, not thrown.
  */
 export function validateHookData(raw: unknown): {
   data: RenderHookData;
@@ -90,7 +69,13 @@ export function validateHookData(raw: unknown): {
       ? (raw as Record<string, unknown>)
       : {};
 
-  for (const [path, expectedType] of REQUIRED_FIELDS) {
+  const { hook } = agentForHook(obj);
+  const requiredFields =
+    hook.allowNullModel && obj.model === null
+      ? REQUIRED_COMMON_FIELDS
+      : [...REQUIRED_COMMON_FIELDS, ...REQUIRED_MODEL_FIELDS];
+
+  for (const [path, expectedType] of requiredFields) {
     const value = resolvePath(obj, path);
     if (value === undefined || value === null) {
       report.missingRequired.push(path);
@@ -111,7 +96,7 @@ export function validateHookData(raw: unknown): {
   }
 
   for (const key of Object.keys(obj)) {
-    if (!KNOWN_TOP_LEVEL.has(key)) {
+    if (!hook.knownTopLevelFields.has(key)) {
       report.unknownTopLevelFields.push(key);
     }
   }

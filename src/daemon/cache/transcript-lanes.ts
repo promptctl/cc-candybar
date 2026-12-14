@@ -43,12 +43,13 @@ export const TRANSCRIPT_PERIOD: Every = { okMs: 10_000, failedMs: 10_000 };
 // period rather than starting over; each keeps its watch until dropped.
 const MAX_UNHELD = 16;
 
-// What a session's lanes are read at: its transcript, and the settings file of
-// its Claude Code directory, which holds the auto-compact window.
+// What a session's lanes are read at: its transcript, and (for Claude Code
+// sessions) the settings file of its Claude Code directory, which holds the
+// auto-compact window. Null for agents that have no auto-compact settings file.
 export interface Followed {
   readonly session: SessionId;
   readonly transcript: string;
-  readonly settings: string;
+  readonly settings: string | null;
 }
 
 // The owner each lane is read from, and the record of a lane whose read threw.
@@ -65,7 +66,7 @@ export interface LaneOwners {
 // [LAW:one-source-of-truth] An entry's identity, which its watch is keyed by
 // too: two inputs with one key are one reading and one watch.
 const keyOfFollowed = ({ session, transcript, settings }: Followed): string =>
-  [session, transcript, settings].join("\0");
+  [session, transcript, settings ?? ""].join("\0");
 
 export class TranscriptLanes {
   private readonly source: KeyedSource<Followed, null>;
@@ -126,9 +127,10 @@ export class TranscriptLanes {
   // a fault here: the lane's own read of the path fails, loudly.
   private watch(followed: Followed, changed: () => void): Release {
     const { transcript, settings } = followed;
+    const named = settings === null ? [transcript] : [transcript, settings];
     const handle = this.deps.watchers.acquire(
       `transcript-lanes:${keyOfFollowed(followed)}`,
-      watchTargetsOf({ named: [transcript, settings], whole: [] }).targets,
+      watchTargetsOf({ named, whole: [] }).targets,
       changed,
     );
     return () => handle.release();
@@ -154,7 +156,8 @@ export class TranscriptLanes {
       activity: () => owners.activityProvider.refresh(session, transcript, by),
       cache: () => owners.cacheExpiry.refresh(session, transcript, by),
       speed: () => record.speed(clock.now()),
-      autocompact: async () => owners.autoCompact.window(settings, by),
+      autocompact: async () =>
+        settings === null ? undefined : owners.autoCompact.window(settings, by),
     };
     const lane = async (name: RefreshLane): Promise<void> => {
       let threw: string | null = null;

@@ -1,4 +1,4 @@
-import { dirname, join, sep } from "node:path";
+import { dirname } from "node:path";
 
 import { observable, runInAction, type IObservableValue } from "mobx";
 
@@ -9,24 +9,16 @@ import {
 import type { Host } from "../../host";
 import { costOf, type PriceTable, type Prices } from "./pricing";
 import {
-  getClaudePaths,
-  findProjectPaths,
   findAgentTranscripts,
   foldAppended,
   longLineLog,
-  unlessGone,
   type Folded,
 } from "../../utils/claude";
 import { turnOpenAfter, type ParsedEntry } from "../../utils/transcript-line";
 // [LAW:single-enforcer] The once-per-day seed's directory walk shares the same
 // in-flight-I/O budget (gn4.2) as every other transcript scan.
-import {
-  readdir as gatedReaddir,
-  stat as gatedStat,
-  statStamp,
-  transcriptVersion,
-  type TranscriptWindows,
-} from "../../utils/transcript-fs";
+import { statStamp, type TranscriptWindows } from "../../utils/transcript-fs";
+import { claudeTodayTarget, type TodayTarget } from "../agent-host.js";
 import { SingleFlight } from "../../utils/single-flight";
 import { parseSessionId, type SessionId } from "../foundations/session-id";
 import {
@@ -431,6 +423,8 @@ interface DaySet {
   readonly sums: Kept<Readonly<Record<string, DayUsage>>>;
 }
 
+export type { TodayTarget };
+
 // What `today`'s lane answers: the set's roots and its day sums as they
 // stand. Read through the lane, so whatever tracks the lane moves when a
 // record lands, as it does for every other lane.
@@ -484,7 +478,7 @@ export class SessionUsageStore {
   // holds the set, is the rescan. Keyed by the directories themselves, so a
   // default that resolves to one directory shares a scan with that directory
   // named outright. Its answer is `today`'s, a failed scan included.
-  private readonly scans: KeyedSource<readonly string[], Scanned>;
+  private readonly scans: KeyedSource<TodayTarget, Scanned>;
   // Each directory set's day sums, derived from the records, kept for the
   // store's life: there are as few as the Claude Code directories rendered
   // from, and each reads only this store's own map.
@@ -553,9 +547,9 @@ export class SessionUsageStore {
     this.scans = new KeyedSource({
       name: "today",
       scope: "configDir",
-      keyOf: (paths) => paths.join("\0"),
-      fields: (paths) => `dirs=${valueOf(paths.join(","))}`,
-      read: (paths) => this.scan(paths),
+      keyOf: (target) => target.key,
+      fields: (target) => `dirs=${valueOf(target.label)}`,
+      read: (target) => this.scan(target),
       every: () => opts.rescan ?? DEFAULT_RESCAN,
       watch: NO_WATCH,
       maxEntries: MAX_UNREFERENCED_SCANS,
@@ -697,14 +691,17 @@ export class SessionUsageStore {
   // answered; which day of them is the draw's (`projectToday`).
   declareToday(
     references: References,
-    claudeConfigDir: string | undefined,
+    source: string | undefined | TodayTarget,
   ): Lane<DaySums> {
     // [LAW:single-enforcer] A closed store builds no day set: a set built
     // after close is one close never releases.
     if (this.closed) return settledLane(failed("usage store closed", "read"));
-    const claudePaths = getClaudePaths(claudeConfigDir, this.host.home);
-    const scans = this.scans.declare(references, claudePaths);
-    const set = this.daySet(claudePaths);
+    const target: TodayTarget =
+      typeof source === "object" && source !== null
+        ? source
+        : claudeTodayTarget(source, this.host.home);
+    const scans = this.scans.declare(references, target);
+    const set = this.daySet(target);
     return {
       current: () => {
         const scan = scans.current();
@@ -920,14 +917,14 @@ export class SessionUsageStore {
   }
 
   // A directory set's day sums, derived on first ask and kept with the store.
-  private daySet(claudePaths: readonly string[]): DaySet {
-    const key = claudePaths.join("\0");
+  private daySet(target: TodayTarget): DaySet {
+    const key = target.key;
     const known = this.daySets.get(key);
     if (known !== undefined) return known;
-    const roots = claudePaths.map((dir) => join(dir, "projects") + sep);
+    const roots = target.roots;
     const set: DaySet = {
       roots,
-      sums: new Kept(`today over ${claudePaths.join(",")}`, () =>
+      sums: new Kept(`today over ${target.label}`, () =>
         daySumsOver(this.sessions.values(), roots),
       ),
     };
@@ -1034,41 +1031,32 @@ export class SessionUsageStore {
   // scan lands — never a sum silently missing the sessions it did not reach.
   // Only a file or directory gone between the listing and its read (ENOENT) is
   // absence.
-  private async scan(
-    claudePaths: readonly string[],
-  ): Promise<Outcome<Scanned>> {
+  private async scan(target: TodayTarget): Promise<Outcome<Scanned>> {
     try {
       const cutoff = this.calendar.previousMidnight(this.clock.now());
-      const projectPaths = await findProjectPaths(claudePaths);
       const candidates: Array<{
         sessionId: SessionId;
         path: string;
         stamp: string;
       }> = [];
 
-      for (const dir of projectPaths) {
-        const files = await unlessGone(gatedReaddir(dir));
-        for (const file of files ?? []) {
-          if (!file.endsWith(".jsonl")) continue;
-          const filePath = join(dir, file);
-          const st = await unlessGone(gatedStat(filePath, { bigint: true }));
-          if (st === undefined || Number(st.mtimeMs) < cutoff) continue;
-          // [LAW:parse-dont-validate] A transcript's name is the session id it
-          // holds; a name the checkpoint refuses is reported and not read.
-          const id = parseSessionId(file.slice(0, -".jsonl".length));
-          if (!id.ok) {
-            this.log(
-              "warn",
-              `usageStore scan: transcript ${JSON.stringify(file)} names no session: session id ${id.problem}`,
-            );
-            continue;
-          }
-          candidates.push({
-            sessionId: id.id,
-            path: filePath,
-            stamp: transcriptVersion(st),
-          });
+      // [LAW:dataflow-not-control-flow] Discovery delegates to the pluggable
+      // TodayTarget; SessionUsageStore is completely agent-blind.
+      const discovered = await target.discover(cutoff);
+      for (const item of discovered) {
+        const id = parseSessionId(item.rawSessionId);
+        if (!id.ok) {
+          this.log(
+            "warn",
+            `usageStore scan: transcript ${JSON.stringify(item.rawSessionId)} names no session: session id ${id.problem}`,
+          );
+          continue;
         }
+        candidates.push({
+          sessionId: id.id,
+          path: item.path,
+          stamp: item.stamp,
+        });
       }
 
       // [LAW:no-silent-failure] The scan is its own effect edge (its period's,
@@ -1088,7 +1076,7 @@ export class SessionUsageStore {
       // trigger and duration are the source's refresh event.
       this.log(
         "info",
-        `usageStore scan dirs=${valueOf(claudePaths.join(","))} sessions=${candidates.length} read=${tally.misses} failed=${failures.length}`,
+        `usageStore scan dirs=${valueOf(target.label)} sessions=${candidates.length} read=${tally.misses} failed=${failures.length}`,
       );
       if (failures.length > 0) {
         return failed(

@@ -13,7 +13,8 @@ export interface InstallWorld {
 }
 
 // An install that records the host's bundle also reads the settings files
-// Claude Code takes the statusline from.
+// Claude Code (and optionally Antigravity CLI) take the statusline from.
 export interface RecordWorld extends InstallWorld {
   readonly claudeSettings: ClaudeSettingsFiles;
+  readonly antigravitySettings?: string;
 }
