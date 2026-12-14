@@ -25,8 +25,8 @@ export interface DealTrack extends TrackChoices {
   // A rule can have no signed prior choice on a cold click. The deal's
   // seeded strip needs only its address, receipt and destination.
   readonly from?: string;
-  // The ordered strip offered by the signed click. Older records omit it.
-  readonly options?: readonly string[];
+  // The ordered strip offered by the signed click.
+  readonly options: readonly string[];
 }
 export type TransitionTrack = SettingTrack | DealTrack;
 export interface SettingsTransition {
@@ -107,11 +107,13 @@ function isDealTrack(track: unknown): track is DealTrack {
     "clock" in track &&
     track.clock === "wall" &&
     (!("from" in track) || typeof track.from === "string") &&
-    (!("options" in track) ||
-      (Array.isArray(track.options) &&
-        track.options.every((option) => typeof option === "string") &&
-        track.options.includes(track.to) &&
-        new Set(track.options).size === track.options.length))
+    // [LAW:parse-dont-validate] A deal without its strip cannot spin, so a
+    // record that carries one is no deal this build reads.
+    "options" in track &&
+    Array.isArray(track.options) &&
+    track.options.every((option) => typeof option === "string") &&
+    track.options.includes(track.to) &&
+    new Set(track.options).size === track.options.length
   );
 }
 
@@ -142,24 +144,53 @@ function isTransition(record: unknown): record is SettingsTransition {
   );
 }
 
+// A stored record: none, one this build reads, or one it cannot, with why.
+export type RecordRead<T> =
+  | { readonly kind: "none" }
+  | { readonly kind: "read"; readonly record: T }
+  | { readonly kind: "unreadable"; readonly reason: string };
+
 function readRecord<T>(
   raw: string | null,
   accepts: (value: unknown) => value is T,
-): T | null {
-  if (raw === null) return null;
+  what: string,
+): RecordRead<T> {
+  if (raw === null) return { kind: "none" };
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return accepts(parsed) ? parsed : null;
-  } catch {
-    return null;
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    return { kind: "unreadable", reason: `${what} is not JSON: ${String(e)}` };
   }
+  return accepts(parsed)
+    ? { kind: "read", record: parsed }
+    : { kind: "unreadable", reason: `${what} is no record this build reads` };
 }
 export const readTransition = (raw: string | null) =>
-  readRecord(raw, isTransition);
+  readRecord(raw, isTransition, "the settings transition");
 export const readDealTransition = (raw: string | null) =>
-  readRecord(raw, (value): value is DealTransition =>
-    hasTracks(value, isDealTrack),
+  readRecord(
+    raw,
+    (value): value is DealTransition => hasTracks(value, isDealTrack),
+    "the deal transition",
   );
+
+// [LAW:no-silent-failure] The record a reader holds. An unreadable one is a
+// defect in the daemon's own reading: said in its log, and held as none.
+export function heldRecord<T>(
+  read: RecordRead<T>,
+  log: (level: "warn", message: string) => void,
+): T | null {
+  switch (read.kind) {
+    case "none":
+      return null;
+    case "read":
+      return read.record;
+    case "unreadable":
+      log("warn", read.reason);
+      return null;
+  }
+}
 
 // [LAW:locality-or-seam] The clock and config together identify a resumable
 // deal. JSON escapes the config origin's NUL separators, so a renderer that

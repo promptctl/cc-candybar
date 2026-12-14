@@ -18,7 +18,7 @@ import type {
 import {
   readDealTransition,
   readTransition,
-} from "../../src/renderer-interface/settings-transition";
+} from "../helpers/transition-records";
 import { rendererPeer } from "../../src/renderer-interface/line-peer";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import { hostLineOf, rendererLineOf } from "../../src/renderer-interface/wire";

@@ -20,7 +20,7 @@ import { heardContextOf } from "../../src/renderer-interface/request-context";
 import {
   readDealTransition,
   readTransition,
-} from "../../src/renderer-interface/settings-transition";
+} from "../helpers/transition-records";
 import type { Instant, Tick } from "../../src/utils/instant";
 import {
   listResolvablePaletteNames,

@@ -35,6 +35,7 @@ import { LEVEL_KEY } from "../../src/config/view-level";
 import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { bareGates } from "../helpers/gates";
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { handedIn } from "../helpers/stored-state";
 
 const S1 = sessionIdOf("s1");
@@ -107,6 +108,7 @@ function levelCache(
       },
     },
     {
+      observers: QUIET_OBSERVERS,
       budgetBytes: byteCountOf(64 * COMPILE_BYTES),
       ...(maxEntries !== undefined && { maxEntries }),
     },

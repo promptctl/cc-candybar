@@ -1,4 +1,8 @@
-import { formatModelName, shortenModelName } from "../../src/utils/formatters";
+import {
+  abbreviatePath,
+  formatModelName,
+  shortenModelName,
+} from "../../src/utils/formatters";
 
 describe("formatModelName", () => {
   describe("AWS Bedrock models", () => {
@@ -157,6 +161,31 @@ describe("formatModelName", () => {
       expect(formatModelName("opus 4")).toBe("Opus 4");
       expect(formatModelName("HAIKU 4.5")).toBe("Haiku 4.5");
     });
+  });
+});
+
+describe("one model version, whichever spelling", () => {
+  it.each([
+    ["claude-opus-4-7", "Opus 4.7"],
+    ["claude-3-5-sonnet-20241022", "Sonnet 3.5"],
+    ["claude-3-haiku", "Haiku 3"],
+    ["sonnet 4", "Sonnet 4"],
+  ])("%s reads as %s", (raw, shown) => {
+    expect(formatModelName(raw)).toBe(shown);
+  });
+});
+
+describe("abbreviatePath", () => {
+  it.each([
+    ["~/code/cc-candybar", "~/c/cc-candybar"],
+    ["/usr/local/bin", "/u/l/bin"],
+    ["~/.config/nvim", "~/.c/nvim"],
+    ["../../src", "../../src"],
+    ["a//b", "a//b"],
+    ["leaf", "leaf"],
+    ["", ""],
+  ])("%j abbreviates to %j", (path, shown) => {
+    expect(abbreviatePath(path)).toBe(shown);
   });
 });
 

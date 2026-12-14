@@ -1,5 +1,10 @@
-import type { PaneFacts } from "../../src/daemon/pane-visibility";
+import type {
+  PaneFacts,
+  ServerGeometry,
+} from "../../src/daemon/pane-visibility";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
+import { stripBound } from "../../src/daemon/strips";
+import { TmuxWindow, pane, rows, type Cell } from "../helpers/tmux-window";
 import type { BarPaneEdge, ManagedPane } from "../../src/daemon/lane-setup";
 import type { PaneHello, PaneStream } from "../../src/daemon/pane-subscription";
 import { FrameFeeds } from "../../src/daemon/frame-feed";
@@ -64,6 +69,7 @@ function rig(
       return { kind: "answered" };
     },
   });
+  let placed: ServerGeometry | null = null;
   const surfaces = new DeclaredSurfaces({
     clock,
     host,
@@ -75,6 +81,7 @@ function rig(
     inPane: (_src, act) => act(),
     subscribe: (sid, sub, replaces) => feeds.subscribe(sid, sub, replaces),
     announce: () => feeds.announce(),
+    geometry: () => placed,
   });
   const observe = (
     withDrawing = true,
@@ -89,7 +96,13 @@ function rig(
       process: { pid: 33, tty: "/dev/fixture" },
     };
     const panes = new Map([[source.pane, fact]]);
-    if (withDrawing) panes.set("%2", fact);
+    // Claude's pane, and the drawing pane split off it: 20 and 3 rows.
+    const window = new TmuxWindow(pane(source.pane, 24));
+    if (withDrawing) {
+      panes.set("%2", fact);
+      window.split(source.pane, "%2", 3);
+    }
+    placed = { serverPid: 10, panes: window.panes() };
     surfaces.observed(source.socket, { serverPid: 10, panes });
   };
   const hello = (): PaneHello => {
@@ -117,7 +130,13 @@ function rig(
     edge,
     feeds,
     surfaces,
+    bound: (sid: SessionId) => stripBound(surfaces.strips(sid), () => placed),
     observe,
+    // The server tiles its panes anew, and no pane's facts change.
+    tile: (layout: Cell) => {
+      placed = { serverPid: 10, panes: new TmuxWindow(layout).panes() };
+      surfaces.moved(source.socket);
+    },
     hello,
     stream,
     demand,
@@ -219,6 +238,40 @@ test("a pane that switches session while its observation is lost does not carry 
     shown: false,
     mouse: false,
   });
+});
+
+test("the drawing pane is its session's strip while assigned the session, and bounds that session's bar alone", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  expect(r.bound(a)).toBeUndefined();
+  r.surfaces.enroll(r.hello(), r.stream);
+  // Claude's pane and the strip trade 23 rows, which leave a 4-row strip.
+  expect([r.bound(a), r.bound(b)]).toEqual([4, undefined]);
+  r.surfaces.confirmed(source, b);
+  expect([r.bound(a), r.bound(b)]).toEqual([undefined, 4]);
+  r.surfaces.declare({ [a]: enabled, [b]: off });
+  expect(r.bound(b)).toBeUndefined();
+});
+
+test("a layout that stops holding the bar pane's height places it again, with its pointer kept", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  // A pane between Claude's and the strip, whose rows a resize would take.
+  r.tile(rows(pane(source.pane, 20), pane("%7", 5), pane("%2", 3)));
+  r.surfaces.enroll(r.hello(), r.stream);
+  const held = jest.mocked(r.stream.update).mock.lastCall![0];
+  expect(held).toMatchObject({ session: a, shown: true, held: true });
+  // It closes, and Claude's pane takes its rows: the strip's height stays put,
+  // and now a resize trades rows with Claude's pane.
+  r.tile(rows(pane(source.pane, 26), pane("%2", 3)));
+  expect(r.stream.update).toHaveBeenLastCalledWith(
+    { ...held, held: false },
+    null,
+  );
 });
 
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {

@@ -398,16 +398,16 @@ export function viewedIndex(
 }
 
 // [LAW:one-source-of-truth] The viewer's ceiling: a bar that eats the screen
-// is its own failure, so the viewer is at most this many rows and at most
-// the client's reported rows. Rows absent (no LINES and no TTY on the
-// client's stderr) reads as "no client ceiling", not as a guess.
+// is its own failure, so the viewer is at most this many rows, and at most
+// the rows Claude Code shows of a statusline (`statuslineBound`), so it
+// stands whole on every surface and gives up rows only to fit.
 export const MAX_VIEWER_ROWS = 20;
-export function viewerRowCap(termRows: number | undefined): number {
-  return Math.min(MAX_VIEWER_ROWS, termRows ?? MAX_VIEWER_ROWS);
+export function viewerRowCap(bound: number): number {
+  return Math.min(MAX_VIEWER_ROWS, bound);
 }
 
 export interface DiagnosticGeometry {
-  // Usable cells per row — the same post-reserve width the bar renders at.
+  // Cells per row: the width of a statusline row, which the bar renders at.
   readonly width: number;
   // The most rows the viewer may draw, toolbar included (viewerRowCap).
   readonly rows: number;

@@ -36,7 +36,11 @@ import type {
 } from "../utils/refresh-ledger.js";
 import type { SourceStats } from "../utils/keyed-source.js";
 import { valueOf } from "../utils/logfmt.js";
-import { readTailText, statStamp } from "../utils/transcript-fs.js";
+import {
+  readTailText,
+  statVersion,
+  type Stamp,
+} from "../utils/transcript-fs.js";
 import { lineOf } from "../utils/transcript-line.js";
 import type {
   TranscriptFormat,
@@ -68,9 +72,10 @@ function cacheActivityTs(
   const read = lineOf(line, format);
   if (read.kind !== "entry") return null;
   const usage = read.entry.message.usage;
+  // A message that wrote no usage touched no cache.
+  if (usage === undefined) return null;
   const positive =
-    (usage?.cache_read_input_tokens ?? 0) > 0 ||
-    (usage?.cache_creation_input_tokens ?? 0) > 0;
+    usage.cache_read_input_tokens > 0 || usage.cache_creation_input_tokens > 0;
   return positive ? read.entry.timestampMs : null;
 }
 
@@ -78,7 +83,7 @@ function cacheActivityTs(
 const MAX_SESSIONS = 256;
 
 interface Known {
-  readonly stamp: string;
+  readonly stamp: Stamp | undefined;
   readonly outcome: Outcome<number>;
 }
 
@@ -114,14 +119,14 @@ export class CacheExpiryProvider {
     transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<Outcome<number>> {
-    const stamp = statStamp(transcript.path);
+    const stamp = statVersion(transcript.path);
     const prior = this.known.get(sessionId);
-    // A stamp of "" is a transcript no stat could see, and a failure is no
-    // answer about the stamp it was read at: both are read again, never
-    // believed unchanged.
+    // No stamp is a transcript no stat could see, and a failure is no answer
+    // about the stamp it was read at: both are read again, never believed
+    // unchanged.
     if (
       prior !== undefined &&
-      stamp !== "" &&
+      stamp !== undefined &&
       prior.stamp === stamp &&
       prior.outcome.kind !== "failed"
     ) {
@@ -147,13 +152,13 @@ export class CacheExpiryProvider {
   private async read(
     sessionId: string,
     transcript: TranscriptRef,
-    stamp: string,
+    stamp: Stamp | undefined,
     by: RefreshTrigger,
   ): Promise<Outcome<number>> {
     const startedAt = this.clock.monotonic();
     const outcome = await cacheExpiresAt(transcript);
     this.refreshes.recorded(
-      `sid=${valueOf(sessionId)} stamp=${valueOf(stamp)}`,
+      `sid=${valueOf(sessionId)} stamp=${valueOf(stamp ?? "")}`,
       by,
       outcome,
       elapsedMs(this.clock, startedAt),

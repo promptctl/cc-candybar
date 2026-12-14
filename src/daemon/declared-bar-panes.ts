@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createAtom } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -17,6 +18,7 @@ import {
 } from "./window-followers.js";
 import type { Subscriber } from "./frame-feed.js";
 import type { BarPaneHost, BarPaneEdge, ManagedPane } from "./lane-setup.js";
+import { heldStrip, type Strip } from "./strips.js";
 import type {
   PaneHello,
   PanePlacement,
@@ -25,6 +27,7 @@ import type {
 import {
   runsProcess,
   type PaneFacts,
+  type ServerGeometry,
   type TmuxServerView,
 } from "./pane-visibility.js";
 
@@ -50,6 +53,8 @@ interface Dependencies {
   announce(): void;
   interest(source: TmuxHint): () => void;
   inPane<T>(source: TmuxHint, action: () => Promise<T>): Promise<T>;
+  // Where a server last tiled its panes.
+  geometry(socket: string): ServerGeometry | null;
 }
 
 interface Client {
@@ -60,6 +65,11 @@ interface Client {
   leave: (() => void) | null;
   frame: string | null;
 }
+// The strip a client draws in: its drawing pane, split off the source.
+const stripOf = (s: Physical, c: Client): Strip => ({
+  source: s.source,
+  pane: c.hello.drawing,
+});
 // Unknown discovery blocks opening. A missing pane can be opened once; a
 // process that failed before hello stays failed until demand changes.
 // A split command may fail after tmux committed it. A later confirmed report
@@ -102,7 +112,20 @@ export class DeclaredSurfaces {
   private readonly views = new Map<string, TmuxServerView>();
   private lanes: Lanes = {};
   private closed = false;
+  // [LAW:one-source-of-truth] Says when a client's assignment moves to
+  // another session, so what is read off the assignments follows them.
+  private readonly assignments = createAtom("bar pane assignments");
   constructor(private readonly deps: Dependencies) {}
+
+  // The strips a session stands in: the drawing panes assigned the session.
+  strips(session: SessionId): Strip[] {
+    this.assignments.reportObserved();
+    return [...this.sources.values()].flatMap((s) =>
+      [...s.clients].flatMap((c) =>
+        c.assignment?.session === session ? [stripOf(s, c)] : [],
+      ),
+    );
+  }
 
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
@@ -252,6 +275,12 @@ export class DeclaredSurfaces {
     // make gone.
     this.reported();
   }
+  // Where the server tiles its panes may have changed, which decides whether
+  // a bar pane there is held.
+  moved(socket: string): void {
+    for (const state of [...this.sources.values()])
+      if (state.source.socket === socket) this.reconcile(state);
+  }
 
   enroll(hello: PaneHello, stream: PaneStream): () => void {
     if (this.closed) {
@@ -312,9 +341,16 @@ export class DeclaredSurfaces {
     };
   }
 
+  // [LAW:single-enforcer] The one writer of a client's assignment.
+  private assign(c: Client, p: PanePlacement | null): void {
+    const moved = c.assignment?.session !== p?.session;
+    c.assignment = p;
+    if (moved) this.assignments.reportChanged();
+  }
+
   private remove(s: Physical, c: Client): void {
     s.clients.delete(c);
-    c.assignment = null;
+    this.assign(c, null);
     c.leave?.();
     c.leave = null;
     c.release();
@@ -348,20 +384,23 @@ export class DeclaredSurfaces {
     { shown, mouse, zoomed }: Seen,
   ): void {
     const previous = c.assignment;
+    const held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer =
       previous?.session === sid &&
       previous.shown === shown &&
       previous.mouse === mouse;
-    if (samePointer && previous.zoomed === zoomed) return;
+    if (samePointer && previous.zoomed === zoomed && previous.held === held)
+      return;
     const p: PanePlacement = {
       session: sid,
       shown,
       mouse,
       zoomed,
+      held,
       owner: samePointer ? previous.owner : randomUUID(),
     };
     s.failure = null;
-    c.assignment = p;
+    this.assign(c, p);
     if (previous?.session !== sid) c.frame = null;
     c.stream.update(p, c.frame);
     if (samePointer) {

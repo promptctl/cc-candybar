@@ -83,6 +83,7 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
+import { stripBound } from "./strips.js";
 import { linkSignerOver } from "../click/link-signer.js";
 import { authorizeRun } from "./foundations/run-authorization.js";
 import { tryClickViaDaemon } from "./client.js";
@@ -783,6 +784,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source, act) => acts.inPaneTurn(source, act),
+    geometry: (socket) => paneVisibility.geometry(socket),
     interest: (source) => {
       physical.set(source, (physical.get(source) ?? 0) + 1);
       reconcileTmux(source.socket);
@@ -799,8 +801,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      // A confirmed successor in the same physical pane owns both the
-      // reservation and the attached view. Its predecessor can still answer.
+      // A confirmed successor in the same physical pane owns the attached
+      // view. Its predecessor can still answer.
       for (const [name, runtime] of renderers)
         if (runtime.engine === "webkit")
           runtime.link.panels?.(
@@ -871,7 +873,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
       },
-      moved: (socket) => windowFollowers.tmuxMoved(socket),
+      moved: (socket) => {
+        windowFollowers.tmuxMoved(socket);
+        declaredSurfaces.moved(socket);
+      },
     },
     log,
     clock,
@@ -981,10 +986,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // after a request, so the parts exist by then.
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
-    displays: (session) => ({
-      windowIssue: windowFollowers.issue(session),
-      ...(windowFollowers.visible.has(session) && { windowShown: true }),
-    }),
+    displays: (session) => {
+      // [LAW:one-source-of-truth] The strips the session's bar panes stand
+      // in, read against the host's one observer of each tmux server.
+      const stripRows = stripBound(declaredSurfaces.strips(session), (socket) =>
+        paneVisibility.geometry(socket),
+      );
+      return {
+        windowIssue: windowFollowers.issue(session),
+        ...(windowFollowers.visible.has(session) && { windowShown: true }),
+        ...(stripRows !== undefined && { stripRows }),
+      };
+    },
     daemon: () => daemonFaults.get(),
     destination: nameOf,
     clock,
