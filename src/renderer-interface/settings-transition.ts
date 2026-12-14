@@ -25,8 +25,8 @@ export interface DealTrack extends TrackChoices {
   // A rule can have no signed prior choice on a cold click. The deal's
   // seeded strip needs only its address, receipt and destination.
   readonly from?: string;
-  // The ordered strip offered by the signed click. Older records omit it.
-  readonly options?: readonly string[];
+  // The ordered strip offered by the signed click.
+  readonly options: readonly string[];
 }
 export type TransitionTrack = SettingTrack | DealTrack;
 export interface SettingsTransition {
@@ -107,11 +107,13 @@ function isDealTrack(track: unknown): track is DealTrack {
     "clock" in track &&
     track.clock === "wall" &&
     (!("from" in track) || typeof track.from === "string") &&
-    (!("options" in track) ||
-      (Array.isArray(track.options) &&
-        track.options.every((option) => typeof option === "string") &&
-        track.options.includes(track.to) &&
-        new Set(track.options).size === track.options.length))
+    // [LAW:parse-dont-validate] A deal without its strip cannot spin, so a
+    // record that carries one is no deal this build reads.
+    "options" in track &&
+    Array.isArray(track.options) &&
+    track.options.every((option) => typeof option === "string") &&
+    track.options.includes(track.to) &&
+    new Set(track.options).size === track.options.length
   );
 }
 

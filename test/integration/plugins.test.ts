@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -1100,7 +1101,7 @@ describe("an installed plugin", () => {
         watchers,
         source: SOURCES_NOTHING,
       },
-      { budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
+      { observers: QUIET_OBSERVERS, budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
     );
     // The runs each view's sources name, held as the host holds a session's.
     const ledger = new RefreshLedger();

@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 // The main renderer answers a statusline request through `answer` alone
 // (src/renderer-interface/interface.ts): the request's turn returns one `present` for
 // the statusline, carrying the request it answers and the frame drawn, and the
@@ -184,7 +185,10 @@ function renderer(
     },
     // [LAW:one-source-of-truth] The renderer's own edit drafts.
     editRevision: (origin, session) => parts.edits.revision(origin, session),
-    observers: { onViewChanged: (sessionId) => changed.push(sessionId) },
+    observers: {
+      ...QUIET_OBSERVERS,
+      onViewChanged: (sessionId) => changed.push(sessionId),
+    },
     ...(daemon === undefined ? {} : { daemon }),
     ...(locations === undefined ? {} : { locations }),
   });

@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -97,7 +98,7 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
     },
-    { budgetBytes: byteCountOf(budgetBytes), maxEntries },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(budgetBytes), maxEntries },
   );
   // Run first (cleanups run in reverse): every state the cache serves is torn
   // down before the watchers and git close under it.

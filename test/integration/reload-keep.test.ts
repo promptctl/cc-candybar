@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import fs from "node:fs";
@@ -86,6 +87,7 @@ function rig(
       budgetBytes: byteCountOf(Number.MAX_SAFE_INTEGER),
       maxEntries: opts.maxEntries,
       observers: {
+        ...QUIET_OBSERVERS,
         onReload: (entry, _s, cause, settled) => {
           loads.push(settled);
           causes.push(cause);

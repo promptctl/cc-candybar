@@ -70,7 +70,7 @@ const sessionClock = (track: SettingTrack): TrackClock => ({
   start: track.start,
   strip: (row, domains) => {
     const options = controlOptions(row.domain, domains);
-    return options?.length && parses(row, track.to)
+    return options.length && parses(row, track.to)
       ? settingReel(track, options)
       : null;
   },
@@ -78,22 +78,27 @@ const sessionClock = (track: SettingTrack): TrackClock => ({
   now: (at) => at,
 });
 
-// An older deal record omits its strip and cannot spin.
 const wallClock = (track: DealTrack): TrackClock => ({
   seconds: dealReelSeconds(track),
   start: track.received,
-  strip: (row) => {
-    const options = track.options ?? [];
-    return options.length && [track.to, ...options].every((v) => parses(row, v))
-      ? dealReel(track, options)
-      : null;
-  },
+  strip: (row) =>
+    [track.to, ...track.options].every((v) => parses(row, v))
+      ? dealReel(track, track.options)
+      : null,
   place: (reel) => reel,
   now: (_at, tick) => tick,
 });
 
-const clockOf = (track: TransitionTrack): TrackClock =>
-  track.clock === "wall" ? wallClock(track) : sessionClock(track);
+// A track is immutable, so its clock is built once, as its reel is.
+const clocks = new WeakMap<TransitionTrack, TrackClock>();
+function clockOf(track: TransitionTrack): TrackClock {
+  let clock = clocks.get(track);
+  if (!clock) {
+    clock = track.clock === "wall" ? wallClock(track) : sessionClock(track);
+    clocks.set(track, clock);
+  }
+  return clock;
+}
 
 function reelFor(config: DslConfig, track: TransitionTrack) {
   const catalogue = catalogueFor(config);
@@ -112,6 +117,18 @@ function reelFor(config: DslConfig, track: TransitionTrack) {
 function reelAt(config: DslConfig, track: TransitionTrack, session: Timeline) {
   const reel = reelFor(config, track);
   return reel && clockOf(track).place(reel, session);
+}
+
+// What a track's reel shows at the wall instant and host tick, if it spins.
+function shownAt(
+  config: DslConfig,
+  track: TransitionTrack,
+  session: Timeline,
+  at: number,
+  tick: number,
+): string | null {
+  const reel = reelAt(config, track, session);
+  return reel && reel.at(clockOf(track).now(at, tick));
 }
 
 // Once a deal has landed, subsequent frames can skip all placement lookups.
@@ -272,11 +289,11 @@ export function observeTransition(
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
-      const reel =
-        outgoing && outgoing.to === before && reelAt(config, outgoing, clock);
-      const from =
-        (reel ? reel.at(clockOf(outgoing!).now(wall, received)) : before) ??
-        ruleSeeds?.get(key);
+      const spun =
+        outgoing?.to === before
+          ? shownAt(config, outgoing, clock, wall, received)
+          : null;
+      const from = spun ?? before ?? ruleSeeds?.get(key);
       const endpoints = { key, to: after, received };
       let track: TransitionTrack;
       if (dealt.has(key)) {

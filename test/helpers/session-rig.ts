@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "./quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -160,7 +161,7 @@ export function sessionRig(
     owners = {},
     source = {},
     log = () => {},
-    observers = {},
+    observers = QUIET_OBSERVERS,
     locations = locs(),
     editRevision = () => null,
   }: {

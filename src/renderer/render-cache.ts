@@ -249,7 +249,7 @@ export interface RenderCacheObservers {
   // loaded: none for an entry just created. `cause` is why it loaded. Trusted
   // non-throwing: an observer that
   // throws is a caller bug surfaced loudly, never absorbed here.
-  readonly onReload?: (
+  readonly onReload: (
     entry: ReloadedEntry,
     sessions: readonly SessionId[],
     cause: LoadCause,
@@ -259,7 +259,7 @@ export interface RenderCacheObservers {
   // Fires with a session's id when its view opens and whenever what the view
   // draws from moves (openView's `changed`): what a feed showing the session
   // wakes on.
-  readonly onViewChanged?: (sessionId: SessionId) => void;
+  readonly onViewChanged: (sessionId: SessionId) => void;
 }
 
 // [LAW:types-are-the-program] The observer's view of an entry: an ALLOW-LIST
@@ -1421,14 +1421,14 @@ export class RenderCache<
   // number: nothing here can hold more than the value it reads.
   private readonly budgetBytes: ByteCount;
   private readonly maxEntries: number;
-  private readonly observers: Required<RenderCacheObservers>;
+  private readonly observers: RenderCacheObservers;
 
   constructor(
     deps: RenderDeps<S, F>,
     opts: {
       budgetBytes: ByteCount;
       maxEntries?: number;
-      observers?: RenderCacheObservers;
+      observers: RenderCacheObservers;
     },
   ) {
     this.deps = {
@@ -1439,7 +1439,7 @@ export class RenderCache<
     this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
-    this.observers = { onReload() {}, onViewChanged() {}, ...opts.observers };
+    this.observers = opts.observers;
   }
 
   // A `config` turn: what discovery found at `origin` now. The offer is

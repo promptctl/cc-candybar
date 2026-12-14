@@ -892,7 +892,7 @@ function over<T, U>(
       return project(reading.value);
   }
 }
-const itself = <T>(value: T): T => value;
+const identity = <T>(value: T): T => value;
 
 // What a payload is composed from besides the document: the hook's
 // instantaneous fields and the sections parsed from it, the client's hints
@@ -967,8 +967,8 @@ export function composePayload(
   // reach the payload as values.
   const git = over(lanes.git, (info) => projectGitInfo(info, lanes.pr));
   const tmuxValue = over(lanes.tmux, (tmux) => tmux.session);
-  const hostName = over(lanes.hostName, itself);
-  const hostUser = over(lanes.hostUser, itself);
+  const hostName = over(lanes.hostName, identity);
+  const hostUser = over(lanes.hostUser, identity);
   // The controls are capped to the model's context window, so they are not
   // answered while the window is not — unless the agent has no auto-compact
   // setting, when there is nothing to cap.
@@ -1361,7 +1361,6 @@ function projectGitInfo(
   info: GitRead,
   pullRequest: Reading<PullRequest>,
 ): GitPayloadOf<Pending> {
-  const counts = info.aheadBehind;
   // [LAW:no-silent-failure] The PR deliberately breaks the `field` pattern: a
   // `failed` lookup is NOT dropped to a missing key (which the template can't
   // tell apart from "no PR"). It is surfaced as `prError` so the segment
@@ -1377,38 +1376,32 @@ function projectGitInfo(
   return {
     branch: info.branch,
     status: info.status,
-    ...(counts.kind === "ok" && {
-      ahead: counts.value.ahead,
-      behind: counts.value.behind,
-    }),
+    ...okFields(info.aheadBehind, ({ ahead, behind }) => ({ ahead, behind })),
     staged: info.workingTree.staged,
     unstaged: info.workingTree.unstaged,
     untracked: info.workingTree.untracked,
     conflicts: info.workingTree.conflicts,
-    ...okFields({
-      sha: info.sha,
-      operation: info.operation,
-      committedAt: info.committedAt,
-      stash: info.stashCount,
-      upstream: info.upstream,
-      tracking: trackingOf(info.upstream, info.aheadBehind),
-      repoName: info.repoName,
-      repoUrl: info.repoUrl,
-    }),
+    ...okFields(info.sha, (sha) => ({ sha })),
+    ...okFields(info.operation, (operation) => ({ operation })),
+    ...okFields(info.committedAt, (committedAt) => ({ committedAt })),
+    ...okFields(info.stashCount, (stash) => ({ stash })),
+    ...okFields(info.upstream, (upstream) => ({ upstream })),
+    ...okFields(trackingOf(info.upstream, info.aheadBehind), (tracking) => ({
+      tracking,
+    })),
+    ...okFields(info.repoName, (repoName) => ({ repoName })),
+    ...okFields(info.repoUrl, (repoUrl) => ({ repoUrl })),
     ...prFieldsOf(pr),
   };
 }
 
-// [LAW:dataflow-not-control-flow] One fold of a record of outcomes: an ok
-// outcome becomes its value, absent and failed become missing keys.
-function okFields<R extends Readonly<Record<string, Outcome<unknown>>>>(
-  outcomes: R,
-): { [K in keyof R]?: R[K] extends Outcome<infer T> ? T : never } {
-  return Object.fromEntries(
-    Object.entries(outcomes).flatMap(([key, oc]) =>
-      oc.kind === "ok" ? [[key, oc.value]] : [],
-    ),
-  ) as { [K in keyof R]?: R[K] extends Outcome<infer T> ? T : never };
+// [LAW:dataflow-not-control-flow] The one fold of an outcome into payload
+// fields: ok becomes its fields, absent and failed become missing keys.
+function okFields<T, F extends object>(
+  outcome: Outcome<T>,
+  fields: (value: T) => F,
+): F | Record<never, never> {
+  return outcome.kind === "ok" ? fields(outcome.value) : {};
 }
 
 function prFieldsOf(
