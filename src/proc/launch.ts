@@ -155,39 +155,53 @@ function childEnv(
 }
 
 // [LAW:one-source-of-truth] Whoever aborted a signal said why when they did.
-const refusedAsAborted = ({ reason }: AbortSignal): Refusal => ({
-  ok: false,
-  reason: "aborted",
+// A launch that ended before any child ran: it has no output and no exit.
+const unstarted = <R extends Refusal["reason"]>(reason: R, error: string) => ({
+  ok: false as const,
+  reason,
   stdout: "",
   stderr: "",
   exitCode: null,
   signal: null,
-  error: reason instanceof Error ? reason.message : String(reason),
+  error,
 });
 
-function rateLimitedResult(
+const refusedAsAborted = ({ reason }: AbortSignal): Refusal =>
+  unstarted(
+    "aborted",
+    reason instanceof Error ? reason.message : String(reason),
+  );
+
+const rateLimitedResult = (
   category: LaunchCategory,
   minIntervalMs: number,
   sinceLastMs: number,
-): Refusal {
-  return {
-    ok: false,
-    reason: "rate-limited",
-    stdout: "",
-    stderr: "",
-    exitCode: null,
-    signal: null,
-    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`,
-  };
-}
+): Refusal =>
+  unstarted(
+    "rate-limited",
+    `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`,
+  );
+
+// [LAW:no-defensive-null-guards] An owner that keeps no stats meters into one
+// that counts nothing, so every launch meters the same way.
+const UNMETERED: LaunchStatsHandle = {
+  onStart: () => {},
+  onEnd: () => {},
+  onRefused: () => {},
+  onDrainOpen: () => {},
+  onDrainRead: () => {},
+  onDrainClose: () => {},
+  onPipeError: () => {},
+};
 
 // Who a launcher's launches belong to.
 export interface LaunchScope {
   // The owner's own environment, live: the one its root reads its own facts
   // from, and what its children start from.
   readonly inherited: NodeJS.ProcessEnv;
-  // Meters every launch into the owner's stats. Null pays no metering cost.
-  readonly stats: LaunchStatsHandle | null;
+  // Meters every launch into the owner's stats. An owner that keeps none is
+  // handed one that counts nothing.
+  readonly stats: LaunchStatsHandle;
   // Hears each change in the launcher's warnings: why the lifeline is down
   // (`fault`, below), each pipe event, and a refused job termination. The daemon logs it
   // and holds a pipe event while a bar can show it, so a warning comes on
@@ -263,7 +277,7 @@ function admit(
 ): Refusal | null {
   const refusal = refusalOf(state, category, signal);
   if (refusal !== null) {
-    state.scope.stats?.onRefused(category);
+    state.scope.stats.onRefused(category);
     // [LAW:single-enforcer] The debounce: a refusal by the interval restarts it.
     if (refusal.reason === "rate-limited")
       state.lastStartAt.set(category, state.scope.clock.monotonic());
@@ -389,7 +403,7 @@ function standing(state: LaunchState): LifelineWarning | null {
 // it is the machine's fact (NixOS has no /usr/bin/awk).
 function spawnLifeline(state: LaunchState): Lifeline | null {
   const { stats, clock } = state.scope;
-  stats?.onStart("lifeline");
+  stats.onStart("lifeline");
   const t0 = clock.monotonic();
   let line: SpawnedChild;
   try {
@@ -400,11 +414,11 @@ function spawnLifeline(state: LaunchState): Lifeline | null {
       detached: true,
     });
   } catch (err) {
-    stats?.onEnd("lifeline", elapsedMs(clock, t0));
+    stats.onEnd("lifeline", elapsedMs(clock, t0));
     setFault(state, `did not start: ${spawnErrorText(err, OWNER_CONTEXT.cwd)}`);
     return null;
   }
-  stats?.onEnd("lifeline", elapsedMs(clock, t0));
+  stats.onEnd("lifeline", elapsedMs(clock, t0));
   // stdio[0] is "pipe", so Node hands back a socket, unless descriptors ran out:
   // that spawn fails with no throw and no stdin, and only its "error" says why.
   const pipe = line.stdin as Socket | null;
@@ -456,8 +470,16 @@ function endLifeline(state: LaunchState): void {
 }
 
 // A termination the launcher itself initiated — carried as data because the
-// OS reports only the signal, never why it was sent.
-type Terminated = "timeout" | "aborted" | "output-limit" | "pipe-error";
+// OS reports only the signal, never why it was sent. Each names its bound as
+// its error when it happens; an abort says nothing, since whoever aborted said
+// why. [LAW:one-source-of-truth] The launcher enforced the bound, so it names
+// it; callers never spell it from a constant of their own.
+type Terminated =
+  | { readonly reason: "aborted" }
+  | {
+      readonly reason: "timeout" | "output-limit" | "pipe-error";
+      readonly error: string;
+    };
 
 // The most a waited launch keeps of each of its streams. A string cannot grow
 // without end (V8 throws past ~512 MiB), and a child that writes without end
@@ -510,14 +532,14 @@ function capture(
   // settle it ends the launch, so its truncated capture is never an `ok` one;
   // after, it is a pipe event the bar shows.
   stream?.on("error", (err) => {
-    stats?.onPipeError(category);
+    stats.onPipeError(category);
     if (onEnd === null) pipeEvent(state, "read-error", category);
     else onEnd.failed(err);
   });
   stream?.on("data", (chunk: Buffer) => {
     if (onEnd === null) {
       dropped += chunk.length;
-      stats?.onDrainRead(category, chunk.length);
+      stats.onDrainRead(category, chunk.length);
       if (dropped <= MAX_CAPTURED_BYTES) return;
       // [LAW:no-silent-failure] Past the bound after settle, the holder would
       // cost the launcher CPU for its whole life, and the launcher cannot end
@@ -570,11 +592,11 @@ function hold(
   }
   pipe.once("close", () => {
     state.drains.delete(pipe);
-    stats?.onDrainClose(category, end());
+    stats.onDrainClose(category, end());
   });
   (pipe as Socket).unref();
   state.drains.add(pipe);
-  stats?.onDrainOpen(category);
+  stats.onDrainOpen(category);
 }
 
 // An input is written, never cut, so it always ends "closed".
@@ -624,7 +646,7 @@ function relay(
 ): Captured {
   const decoder = new StringDecoder("utf8");
   stream?.on("error", (err) => {
-    state.scope.stats?.onPipeError(category);
+    state.scope.stats.onPipeError(category);
     ends.failed(err);
   });
   stream?.on("data", (chunk: Buffer) => {
@@ -694,7 +716,7 @@ async function launchPiped(
   const refused = admit(state, opts.category, opts.signal);
   if (refused !== null) return refused;
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
 
   return new Promise<LaunchResult>((resolve) => {
     const { spawner } = state;
@@ -707,16 +729,8 @@ async function launchPiped(
         detached: true,
       });
     } catch (err) {
-      stats?.onEnd(opts.category, elapsedMs(clock, t0));
-      resolve({
-        ok: false,
-        reason: "spawn-error",
-        stdout: "",
-        stderr: "",
-        exitCode: null,
-        signal: null,
-        error: spawnErrorText(err, opts.cwd),
-      });
+      stats.onEnd(opts.category, elapsedMs(clock, t0));
+      resolve(unstarted("spawn-error", spawnErrorText(err, opts.cwd)));
       return;
     }
     // A child whose spawn failed asynchronously (ENOENT) has no pid, and no
@@ -738,13 +752,13 @@ async function launchPiped(
     const input = child.stdin;
     child.stdin = null;
 
-    // The first stream to fail says why; a later one changes nothing.
-    let pipeError: string | null = null;
     const ends: CaptureEnds = {
-      full: () => terminate("output-limit"),
+      full: () => terminate({ reason: "output-limit", error: OUTPUT_LIMIT_ERROR }),
       failed: (err) => {
-        pipeError ??= err.message;
-        terminate("pipe-error");
+        terminate({
+          reason: "pipe-error",
+          error: `a pipe failed to read: ${err.message}`,
+        });
       },
     };
     const stdout = pipes.read(
@@ -775,7 +789,7 @@ async function launchPiped(
     // all be misreported as "timeout" or "aborted".
     let terminated: Terminated | null = null;
 
-    const onAbort = () => terminate("aborted");
+    const onAbort = () => terminate({ reason: "aborted" });
     const unlisten = () => {
       opts.signal?.removeEventListener("abort", onAbort);
       state.inFlight.delete(onAbort);
@@ -790,7 +804,7 @@ async function launchPiped(
       concludeTurn?.();
       unlisten();
       releaseGroup();
-      stats?.onEnd(opts.category, elapsedMs(clock, t0));
+      stats.onEnd(opts.category, elapsedMs(clock, t0));
       // The launch's scope goes once its child has exited: what still reads
       // the child's pipes then is a drain, which holds nothing of the launch.
       child.off("close", conclude);
@@ -897,7 +911,7 @@ async function launchPiped(
       // overflow, which happened, still stand.
       const ended = child.exitCode !== null || child.signalCode !== null;
       if (ended && (guarded === undefined || spawner.groupGone(guarded))) {
-        terminated = cause === "timeout" ? null : cause;
+        terminated = cause.reason === "timeout" ? null : cause;
         groupEnded();
         return;
       }
@@ -938,19 +952,10 @@ async function launchPiped(
       if (terminated !== null) {
         settle({
           ok: false,
-          reason: terminated,
           ...output(),
           exitCode: code,
           signal,
-          // [LAW:one-source-of-truth] The launcher enforced the bound, so it
-          // names it; callers never spell it from a constant of their own.
-          ...(terminated === "timeout"
-            ? { error: timedOutError(opts.timeoutMs ?? 0) }
-            : terminated === "output-limit"
-              ? { error: OUTPUT_LIMIT_ERROR }
-              : terminated === "pipe-error"
-                ? { error: `a pipe failed to read: ${pipeError}` }
-                : {}),
+          ...terminated,
         });
         return;
       }
@@ -959,11 +964,10 @@ async function launchPiped(
 
     child.on("close", conclude);
 
-    if (opts.timeoutMs && opts.timeoutMs > 0) {
-      timer = clock.after(
-        `${opts.category} launch timeout`,
-        opts.timeoutMs,
-        () => terminate("timeout"),
+    const { timeoutMs } = opts;
+    if (timeoutMs && timeoutMs > 0) {
+      timer = clock.after(`${opts.category} launch timeout`, timeoutMs, () =>
+        terminate({ reason: "timeout", error: timedOutError(timeoutMs) }),
       );
     }
     opts.signal?.addEventListener("abort", onAbort, { once: true });
@@ -1003,9 +1007,9 @@ function launchOrphan(state: LaunchState, opts: LaunchOpts): LaunchResult {
   const refused = admit(state, opts.category);
   if (refused !== null) return refused;
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   const result = launchDetachedSyncInner(state, opts);
-  stats?.onEnd(opts.category, elapsedMs(clock, t0));
+  stats.onEnd(opts.category, elapsedMs(clock, t0));
   return result;
 }
 
@@ -1024,15 +1028,7 @@ function launchDetachedSyncInner(
   } catch (err) {
     // spawn throws synchronously on some failure modes (invalid options,
     // EACCES on some platforms).
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: spawnErrorText(err, opts.cwd),
-    };
+    return unstarted("spawn-error", spawnErrorText(err, opts.cwd));
   }
   // [LAW:no-silent-failure] spawn() with ENOENT (e.g. missing binary) does
   // *not* throw — it returns a child with pid=undefined that emits
@@ -1043,15 +1039,10 @@ function launchDetachedSyncInner(
   // of a pid as the spawn-failure signal.
   child.once("error", () => {});
   if (child.pid === undefined) {
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: `spawn(${opts.bin}): no pid (binary not found or unexecutable)`,
-    };
+    return unstarted(
+      "spawn-error",
+      `spawn(${opts.bin}): no pid (binary not found or unexecutable)`,
+    );
   }
   child.unref();
   return { ok: true, stdout: "", stderr: "", exitCode: null };
@@ -1082,7 +1073,7 @@ function launchJob(
   if (refused !== null)
     return { ok: false, reason: refused.reason, error: refused.error };
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   let child: SpawnedChild;
   try {
     child = state.spawner.spawn(
@@ -1105,14 +1096,14 @@ function launchJob(
       },
     );
   } catch (err) {
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
+    stats.onEnd(opts.category, elapsedMs(clock, t0));
     return {
       ok: false,
       reason: "spawn-error",
       error: spawnErrorText(err, opts.cwd),
     };
   }
-  stats?.onEnd(opts.category, elapsedMs(clock, t0));
+  stats.onEnd(opts.category, elapsedMs(clock, t0));
   // An async spawn failure has no pid; its `error` needs a listener or Node
   // crashes the launcher, and the missing pid already says it failed.
   child.once("error", ignoreJobStreamError);
@@ -1333,7 +1324,7 @@ export function createLauncher(
   const state: LaunchState = {
     spawner,
     scope: {
-      stats: null,
+      stats: UNMETERED,
       // A launcher with nobody to tell says the warning on stderr.
       observeWarnings: (change) => {
         if (change.kind === "job-signal-refused") {
