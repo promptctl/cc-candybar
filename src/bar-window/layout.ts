@@ -383,9 +383,10 @@ export class WindowLayout {
     const sourceVisible = !zoomed || original.active;
     let keep = reservation;
     // [LAW:one-source-of-truth] The rows Claude's pane and the strip divide,
-    // the divider between them aside. Resizing or removing the strip moves
-    // rows between the two and leaves the sum, so this one read answers it
-    // for every strip this pass reserves.
+    // the divider between them aside. Splitting the strip off the pane or
+    // removing it leaves the sum. So does a resize, unless a pane tiled below
+    // the strip gives the rows: then the next read measures the new sum
+    // (src/utils/statusline-extent.ts).
     const splitRows = original.height + (keep ? keep.height : -1);
     // A strip takes rows from Claude's pane while it stands in the tiled
     // layout. A zoom shows the pane whole.

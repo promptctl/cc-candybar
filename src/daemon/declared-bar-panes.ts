@@ -121,8 +121,9 @@ export class DeclaredSurfaces {
   // [LAW:single-enforcer] Every change to what the split is read from (a
   // read of a server, a bar pane taking or leaving a session) measures each
   // session's bar pane strip again here, from the host's one read of their
-  // server. The bar pane's height follows its frame and takes its rows from
-  // Claude's pane, so only their sum holds still.
+  // server. The bar pane's height follows its frame. At the foot of its
+  // column it takes its rows from Claude's pane, so their sum holds still
+  // where the pane's own rows would not.
   private measure(): void {
     const held = this.deps.strips.reported("pane");
     const next = new Map<SessionId, SplitRows | null>();

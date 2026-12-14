@@ -61,10 +61,14 @@ export function splitRowsOf(rows: number): SplitRows {
 // The most rows a strip split off below Claude's pane may take while the
 // statusline in the rest of the pane still shows as many, and none where the
 // pane could keep no row. `splitRows` is the rows the pane and the strip
-// divide between them, which the strip's own height cannot move. A bound read
-// off the pane's rows alone would: the strip shrinks the pane, which shrinks
-// the bound, which shrinks the strip, which grows the pane, and at some
-// heights it never settles.
+// divide between them. A bound read off the pane's rows alone would chase the
+// strip: the strip shrinks the pane, which shrinks the bound, which shrinks
+// the strip, which grows the pane, and at some heights it never settles. The
+// sum holds still while the strip is the last pane in its column. tmux grows a
+// pane from the one below it first, so a strip with a pane under it leaves
+// Claude's pane whole and the sum grows with the strip: the strip climbs to
+// the bound a read at a time, never back, and can settle a row short of the
+// statusline beside it.
 export function splitStatuslineRows(splitRows: number): number {
   // The strip's rows count against the pane's, so the rows that fit fall as
   // the strip grows: the answer is the largest that still fits.
@@ -77,9 +81,10 @@ export function splitStatuslineRows(splitRows: number): number {
 // by what is known of the rows it has: the terminal's rows as the client
 // measured them, and, while a strip stands below Claude's pane, the rows the
 // two divide. Every surface showing the bar bounds it here, so the statusline
-// and a strip beside it show the same rows. A strip takes its rows from the
-// pane, so the pane's own measure moves with the strip; the divided rows hold
-// the bound still. Infinity while neither was measured.
+// and a strip beside it show the same rows. A strip at the foot of its column
+// takes its rows from the pane, so the pane's own measure moves with the
+// strip; the divided rows hold the bound still. Infinity while neither was
+// measured.
 export function statuslineShows(
   termRows: number | undefined,
   splitRows: SplitRows | undefined,

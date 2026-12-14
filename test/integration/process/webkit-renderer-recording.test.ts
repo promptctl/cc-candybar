@@ -59,7 +59,10 @@ import { windowTerminal } from "../../helpers/window-terminal";
     const terminal = await windowTerminal(root, "replay");
     const { tty, pane } = terminal;
     tty("split-window", "-d", "-h", "-l", "83", "-t", pane, "sleep 900");
-    tty("split-window", "-d", "-v", "-l", "26", "-t", pane, "sleep 900");
+    // Claude's pane keeps 21 rows once the window's strip is split off it,
+    // where Claude Code shows 5 rows of its statusline: the strip the 9-row
+    // menu is shrunk into, 80px at 16px a row.
+    tty("split-window", "-d", "-v", "-l", "11", "-t", pane, "sleep 900");
     const columns = Number(
       tty("display-message", "-p", "-t", pane, "#{pane_width}"),
     );
