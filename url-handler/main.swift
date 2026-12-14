@@ -17,9 +17,9 @@
 // editor's link to a file on a machine ssh reaches.
 //
 // Launch Services delivers the next click on the main thread, so a click
-// waits on its signer's own serial queue, in the order it arrived, and only
-// carrying out what it asked (the pasteboard, the editor) runs on the main
-// thread. delivery.swift holds the socket half.
+// waits on its lane's serial queue, in the order it arrived, and only carrying
+// out what it asked (the pasteboard, the editor) runs on the main thread.
+// delivery.swift holds the socket half.
 //
 // [LAW:no-silent-failure] The app sees four failures: a frame that could not
 // be written, a frame written that got no verdict it could read (the click may
@@ -62,14 +62,6 @@ func socketPath() -> String {
 // ever starts the app from its bundle, so the id is always there.
 let bundleId = Bundle.main.bundleIdentifier!
 let log = Logger(subsystem: bundleId, category: "forward")
-
-// The routes of a link, from this Mac's forwards' directory; wire.swift decides.
-// NSHomeDirectory, not $HOME: it is the account's home, which is what ssh's `%d`
-// spells in the stanza.
-func routes(of link: String) -> Result<Routes, ForwardError> {
-  let dir = NSHomeDirectory() + "/" + REMOTE_SOCKET_DIR_UNDER_HOME
-  return routesOf(link, own: socketPath(), directory: dir, listing: { listing(of: dir) })
-}
 
 // Tells the user a click was lost or refused, in a form that needs no bar to
 // land on. The body is the observed failure as the forward reported it, or the
@@ -160,59 +152,52 @@ func carryOut(_ steps: [Step], click: UUID) {
 // is private: a copy link carries the text being copied, and the unified log is
 // readable by every admin on the machine. The daemon's own click event records
 // the link, in the user's own log. [LAW:nothing-unseen] A click's one record
-// names the socket that took or failed it and every forward it passed over.
+// names the socket that took or failed it, what came of it there, and every
+// forward it passed over.
 func conclude(_ link: String, _ delivery: Delivery) {
   let socket = delivery.route.socket
   let passed = delivery.passed
-  let because = { (why: String) in notice(why, passed: passed) }
-  switch delivery.sent {
+  func lost(_ title: String, _ why: String, _ identifier: String) {
+    log.error(
+      "\(title, privacy: .public): \(link, privacy: .private) at \(socket, privacy: .public): \(why, privacy: .public), passing over \(passed, privacy: .public)"
+    )
+    notify(title, notice(why, via: delivery.route, passed: passed), identifier)
+  }
+  switch delivery.outcome {
   case .delivered(let acts):
     log.notice(
       "forwarded \(link, privacy: .private) to \(socket, privacy: .public), passing over \(passed, privacy: .public)"
     )
     carryOut(steps(for: acts, via: delivery.route), click: UUID())
-  case .refused(let why):
-    log.error("refused \(link, privacy: .private) by \(socket, privacy: .public): \(because(why), privacy: .public)")
-    notify("Click refused", because(why), refusedClickNotice)
-  case .unconfirmed(let why):
-    log.error("unconfirmed \(link, privacy: .private) at \(socket, privacy: .public): \(because(why), privacy: .public)")
-    notify("Click unconfirmed", because(why), lostClickNotice)
-  case .daemonFailed(let why):
-    log.error("failed \(link, privacy: .private) at \(socket, privacy: .public): \(because(why), privacy: .public)")
-    notify("Click failed", because(why), failedClickNotice)
-  case .failed(let why):
-    log.error("lost \(link, privacy: .private) to \(socket, privacy: .public): \(because(why), privacy: .public)")
-    notify("Click not delivered", because(why), lostClickNotice)
+  case .refused(let why): lost("Click refused", why, refusedClickNotice)
+  case .unconfirmed(let why): lost("Click unconfirmed", why, lostClickNotice)
+  case .daemonFailed(let why): lost("Click failed", why, failedClickNotice)
+  case .failed(let why): lost("Click not delivered", why, lostClickNotice)
   }
 }
 
 final class Handler: NSObject, NSApplicationDelegate {
-  // One serial queue per signer, made on the main thread Launch Services
-  // delivers on: the clicks a daemon is sent are read in the order they were
-  // made, and one daemon that is slow to answer holds no other's. Which socket
-  // a click goes to is known only once one takes its connection, so the queue
-  // is the signer's; a link that names none goes to this Mac's daemon.
-  private var queues: [String?: DispatchQueue] = [:]
+  // One serial queue per lane, made on the main thread Launch Services
+  // delivers on: clicks for one daemon are sent in the order they were made,
+  // and one daemon that is slow to answer holds no other's.
+  private var queues: [Lane: DispatchQueue] = [:]
 
-  private func queue(for signer: String?) -> DispatchQueue {
-    if let made = queues[signer] { return made }
-    let made = DispatchQueue(label: "\(bundleId).\(signer ?? "unsigned")")
-    queues[signer] = made
+  private func queue(for lane: Lane) -> DispatchQueue {
+    if let made = queues[lane] { return made }
+    let made = DispatchQueue(label: "\(bundleId).\(lane)")
+    queues[lane] = made
     return made
   }
 
+  // NSHomeDirectory, not $HOME: it is the account's home, which is what ssh's
+  // `%d` spells in the stanza.
   func application(_ application: NSApplication, open urls: [URL]) {
     for url in urls {
       let link = url.absoluteString
-      switch routes(of: link) {
-      case .failure(let error):
-        log.error("lost \(link, privacy: .private): \(error.why, privacy: .public)")
-        notify("Click not delivered", error.why, lostClickNotice)
-      case .success(let routed):
-        queue(for: keyId(of: link)).async {
-          let delivery = deliver(link, via: routed)
-          DispatchQueue.main.async { conclude(link, delivery) }
-        }
+      let routed = routes(of: link, home: NSHomeDirectory(), own: socketPath())
+      queue(for: routed.lane).async {
+        let delivery = deliver(link, via: routed)
+        DispatchQueue.main.async { conclude(link, delivery) }
       }
     }
   }

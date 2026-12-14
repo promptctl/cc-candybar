@@ -28,58 +28,150 @@ let VERDICT_WAIT_MS: Int32 = 1000
 // once, so only a busy or wedged one reaches this bound.
 let LANDED_WAIT_MS: Int32 = 5000
 
+extension Route {
+  // A frame sent down a forward asks for the click's acts, which come back
+  // with the verdict once the click has run.
+  var verdictWait: Int32 {
+    switch self {
+    case .own: return VERDICT_WAIT_MS
+    case .forward: return LANDED_WAIT_MS
+    }
+  }
+}
+
 func errnoText(_ what: String) -> String {
   "\(what): \(String(cString: strerror(errno))) (errno \(errno))"
 }
 
-// A socket, closed when the last reference to it goes. Swift may end an object's
-// life at its last use, so whatever works on `fd` holds the connection alive
-// for as long as it does.
+// A unix socket connected to a daemon, closed when the last reference to it
+// goes. [LAW:types-are-the-program] The descriptor never leaves the connection:
+// everything done with it is a method, so the connection is alive for as long
+// as any work on it. Swift may end an object's life at its last use, and a
+// descriptor read out of it would outlive it.
 final class Connection {
-  let fd: Int32
-  init(_ fd: Int32) { self.fd = fd }
+  private let fd: Int32
+  private init(_ fd: Int32) { self.fd = fd }
   deinit { close(fd) }
-}
 
-// A connection to the socket at `path`. It carries nothing yet, so trying a
-// socket costs it no part of the link.
-func connection(to path: String) -> Result<Connection, ForwardError> {
-  let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-  if fd < 0 { return .failure(ForwardError(errnoText("socket"))) }
-  let made = Connection(fd)
-  return withExtendedLifetime(made) { dial(fd, path).map { made } }
-}
-
-// `fd` connected to `path`, non-blocking throughout.
-private func dial(_ fd: Int32, _ path: String) -> Result<Void, ForwardError> {
-  if fcntl(fd, F_SETFL, O_NONBLOCK) < 0 { return .failure(ForwardError(errnoText("fcntl"))) }
-  // A daemon that ends the socket mid-write (it exited, or refused the frame)
-  // must be an EPIPE this app reports, never a SIGPIPE that ends the app
-  // with nothing logged. [LAW:no-silent-failure]
-  var one: Int32 = 1
-  if setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size)) < 0 {
-    return .failure(ForwardError(errnoText("setsockopt SO_NOSIGPIPE")))
+  // A connection to the socket at `path`, or what stopped it, naming the path.
+  // It carries nothing yet, so trying a socket costs it no part of the link.
+  static func open(_ path: String) -> Result<Connection, SocketError> {
+    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    guard fd >= 0 else { return .failure(SocketError("\(path): \(errnoText("socket"))")) }
+    let made = Connection(fd)
+    return made.dial(path).map { made }.mapError { SocketError("\(path): \($0.why)") }
   }
 
-  return unixAddress(path).flatMap { address in
-    var addr = address
-    let connected = withUnsafePointer(to: &addr) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-        connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+  // Connected to `path`, non-blocking throughout.
+  private func dial(_ path: String) -> Result<Void, SocketError> {
+    if fcntl(fd, F_SETFL, O_NONBLOCK) < 0 { return .failure(SocketError(errnoText("fcntl"))) }
+    // A daemon that ends the socket mid-write (it exited, or refused the frame)
+    // must be an EPIPE this app reports, never a SIGPIPE that ends the app
+    // with nothing logged. [LAW:no-silent-failure]
+    var one: Int32 = 1
+    if setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size)) < 0 {
+      return .failure(SocketError(errnoText("setsockopt SO_NOSIGPIPE")))
+    }
+    return unixAddress(path).flatMap { address in
+      var addr = address
+      let connected = withUnsafePointer(to: &addr) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+          connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+        }
+      }
+      return connected < 0 ? .failure(SocketError(errnoText("connect"))) : .success(())
+    }
+  }
+
+  // One frame saying where the click's acts go, then the daemon's verdict on it.
+  func send(_ url: String, via route: Route) -> Forward {
+    switch writeAll(frame(url, actsOn: route.actsOn)) {
+    case .failure(let error): return .failed(error.why)
+    case .success: return verdict(waiting: route.verdictWait)
+    }
+  }
+
+  private func writeAll(_ bytes: Data) -> Result<Void, SocketError> {
+    var sent = 0
+    while sent < bytes.count {
+      let n = bytes[sent...].withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+      if n >= 0 {
+        sent += n
+        continue
+      }
+      if errno != EAGAIN { return .failure(SocketError(errnoText("write"))) }
+      // The socket buffer is full: a frame longer than it (a long link) lands
+      // only as the daemon reads. Wait for room, bounded, and no longer.
+      switch ready(for: POLLOUT, within: WRITE_WAIT_MS) {
+      case .failure(let error): return .failure(error)
+      case .success(true): continue
+      case .success(false):
+        return .failure(
+          SocketError("the daemon read nothing for \(WRITE_WAIT_MS)ms: \(sent) of \(bytes.count) bytes sent"))
       }
     }
-    return connected < 0 ? .failure(ForwardError(errnoText("connect \(path)"))) : .success(())
+    return .success(())
+  }
+
+  // Exactly `count` bytes by `deadline` (a monotonic ms count), or what stopped them.
+  private func readExactly(_ count: Int, by deadline: UInt64, waiting: Int32) -> Result<Data, SocketError> {
+    var data = Data(count: count)
+    var got = 0
+    while got < count {
+      let n = data.withUnsafeMutableBytes { read(fd, $0.baseAddress! + got, count - got) }
+      if n > 0 {
+        got += n
+        continue
+      }
+      if n == 0 { return .failure(SocketError("the daemon hung up before its verdict")) }
+      if errno != EAGAIN { return .failure(SocketError(errnoText("read"))) }
+      let left = Int64(deadline) - Int64(monotonicMs())
+      if left <= 0 { return .failure(SocketError("the daemon sent no verdict within \(waiting)ms")) }
+      if case .failure(let error) = ready(for: POLLIN, within: Int32(left)) { return .failure(error) }
+    }
+    return .success(data)
+  }
+
+  // Whether the socket became ready for `events` within `ms`.
+  private func ready(for events: Int32, within ms: Int32) -> Result<Bool, SocketError> {
+    var watched = pollfd(fd: fd, events: Int16(events), revents: 0)
+    let polled = poll(&watched, 1, ms)
+    return polled < 0 ? .failure(SocketError(errnoText("poll"))) : .success(polled > 0)
+  }
+
+  // The daemon's verdict on the link: one frame, read by wire.swift. The longest
+  // it reads is the longest frame the daemon sends, because a copy's text is in it.
+  private func verdict(waiting: Int32) -> Forward {
+    let deadline = monotonicMs() + UInt64(waiting)
+    let header: Data
+    switch readExactly(FRAME_HEADER_BYTES, by: deadline, waiting: waiting) {
+    case .success(let d): header = d
+    case .failure(let e): return .unconfirmed(e.why)
+    }
+    let length = frameLength(header)
+    if length > MAX_FRAME_BYTES {
+      return .unconfirmed("the daemon's verdict is \(length) bytes, past \(MAX_FRAME_BYTES)")
+    }
+    let body: Data
+    switch readExactly(length, by: deadline, waiting: waiting) {
+    case .success(let d): body = d
+    case .failure(let e): return .unconfirmed(e.why)
+    }
+    guard let read = verdictOf(body) else {
+      return .unconfirmed("the daemon's verdict is not one this app reads")
+    }
+    return told(read)
   }
 }
 
 // The address of the unix socket at `path`.
-func unixAddress(_ path: String) -> Result<sockaddr_un, ForwardError> {
+func unixAddress(_ path: String) -> Result<sockaddr_un, SocketError> {
   var addr = sockaddr_un()
   addr.sun_family = sa_family_t(AF_UNIX)
   let capacity = MemoryLayout.size(ofValue: addr.sun_path)
   let pathBytes = Array(path.utf8CString)
   if pathBytes.count > capacity {
-    return .failure(ForwardError("socket path longer than sun_path: \(path)"))
+    return .failure(SocketError("a socket's path is at most \(capacity - 1) bytes"))
   }
   withUnsafeMutablePointer(to: &addr.sun_path) { sunPath in
     sunPath.withMemoryRebound(to: CChar.self, capacity: capacity) { buffer in
@@ -89,91 +181,16 @@ func unixAddress(_ path: String) -> Result<sockaddr_un, ForwardError> {
   return .success(addr)
 }
 
-// One frame on the connection, saying where the click's acts go: a frame that
-// says the desktop gets them back with the verdict.
-func sendFrame(_ url: String, on connection: Connection, actsOn: String) -> Forward {
-  withExtendedLifetime(connection) {
-    let fd = connection.fd
-    let bytes = frame(url, actsOn: actsOn)
-    let written: String? = bytes.withUnsafeBytes { buffer in
-      var sent = 0
-      while sent < bytes.count {
-        let n = write(fd, buffer.baseAddress! + sent, bytes.count - sent)
-        if n >= 0 {
-          sent += n
-          continue
-        }
-        if errno != EAGAIN { return errnoText("write") }
-        // The socket buffer is full: a frame longer than it (a long link) lands
-        // only as the daemon reads. Wait for room, bounded, and no longer.
-        var ready = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-        let polled = poll(&ready, 1, WRITE_WAIT_MS)
-        if polled < 0 { return errnoText("poll") }
-        if polled == 0 {
-          return "the daemon read nothing for \(WRITE_WAIT_MS)ms: \(sent) of \(bytes.count) bytes sent"
-        }
-      }
-      return nil
-    }
-    if let why = written { return .failed(why) }
-    return verdict(fd, waiting: actsOn == ACTS_ON_DESKTOP ? LANDED_WAIT_MS : VERDICT_WAIT_MS)
-  }
-}
-
-// Exactly `count` bytes from the socket by `deadline` (a monotonic ms count),
-// or what stopped them.
-func readExactly(
-  _ fd: Int32, _ count: Int, by deadline: UInt64, waiting: Int32
-) -> Result<Data, ForwardError> {
-  var data = Data(count: count)
-  var got = 0
-  while got < count {
-    let n = data.withUnsafeMutableBytes { read(fd, $0.baseAddress! + got, count - got) }
-    if n > 0 {
-      got += n
-      continue
-    }
-    if n == 0 { return .failure(ForwardError("the daemon hung up before its verdict")) }
-    if errno != EAGAIN { return .failure(ForwardError(errnoText("read"))) }
-    let left = Int64(deadline) - Int64(monotonicMs())
-    if left <= 0 {
-      return .failure(ForwardError("the daemon sent no verdict within \(waiting)ms"))
-    }
-    var ready = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-    if poll(&ready, 1, Int32(left)) < 0 { return .failure(ForwardError(errnoText("poll"))) }
-  }
-  return .success(data)
-}
-
 func monotonicMs() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000 }
 
-// The daemon's verdict on the link: one frame, read by wire.swift. The longest
-// it reads is the longest frame the daemon sends, because a copy's text is in it.
-func verdict(_ fd: Int32, waiting: Int32) -> Forward {
-  let deadline = monotonicMs() + UInt64(waiting)
-  let header: Data
-  switch readExactly(fd, FRAME_HEADER_BYTES, by: deadline, waiting: waiting) {
-  case .success(let d): header = d
-  case .failure(let e): return .unconfirmed(e.why)
-  }
-  let length = frameLength(header)
-  if length > MAX_FRAME_BYTES {
-    return .unconfirmed("the daemon's verdict is \(length) bytes, past \(MAX_FRAME_BYTES)")
-  }
-  let body: Data
-  switch readExactly(fd, length, by: deadline, waiting: waiting) {
-  case .success(let d): body = d
-  case .failure(let e): return .unconfirmed(e.why)
-  }
-  guard let read = verdictOf(body) else {
-    return .unconfirmed("the daemon's verdict is not one this app reads")
-  }
-  return told(read)
-}
-
+// [LAW:no-silent-failure] Only a missing file reads as no directory: a failure
+// of any other kind, or from another domain, is a directory that cannot be
+// read, and is kept in the click's record.
 func isNoSuchFile(_ error: NSError) -> Bool {
-  error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError
-    || (error.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == Int(ENOENT)
+  let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+  return (error.domain == NSCocoaErrorDomain
+    && (error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError))
+    || (underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(ENOENT))
 }
 
 // The forwards' directory as the file system lists it; wire.swift decides.
@@ -185,24 +202,27 @@ func listing(of dir: String) -> Directory {
   }
 }
 
-// What became of a link: the route that took the connection (or this Mac's own
-// daemon, when none did), what was made of the link there, and what connecting
-// to each forward passed over returned.
-struct Delivery: Equatable {
-  let route: Route
-  let sent: Forward
-  let passed: [String]
+// The routes of a link, from the forwards' directory under `home`.
+func routes(of link: String, home: String, own: String) -> Routes {
+  let dir = home + "/" + REMOTE_SOCKET_DIR_UNDER_HOME
+  return routesOf(link, own: own, directory: dir, listing: { listing(of: dir) })
 }
+
+// What became of a link: the route that took the connection (or this Mac's own
+// daemon, when none did), what was made of the link there, and what stopped
+// each forward passed over.
+typealias Delivery = Reach<Forward>
 
 // [LAW:single-enforcer] The one place a frame is written: on the connection the
 // walk returned, so no socket but the one that took it sees any of the link.
 func deliver(_ url: String, via routes: Routes) -> Delivery {
-  let reached = reach(routes, connect: { connection(to: $0.socket) })
-  let sent: Forward
-  switch reached.connection {
-  case .success(let made): sent = sendFrame(url, on: made, actsOn: reached.route.actsOn)
-  case .failure(let error): sent = .failed(error.why)
+  let reached = reach(routes) { Connection.open($0.socket) }
+  return reached.map { opened in
+    let sent: Forward
+    switch opened {
+    case .success(let connection): sent = connection.send(url, via: reached.route)
+    case .failure(let error): sent = .failed(error.why)
+    }
+    return attributed(sent, to: reached.route)
   }
-  return Delivery(
-    route: reached.route, sent: attributed(sent, to: reached.route), passed: reached.passed)
 }
