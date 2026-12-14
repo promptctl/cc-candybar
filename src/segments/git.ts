@@ -527,15 +527,6 @@ export function repoNameFromUrl(url: string): string | null {
 // answers the strictly narrower "which forge CLI can answer a PR query", which
 // needs a recognized product AND an installed binary. This needs only a web
 // server. Two questions, two maps.
-const WEB_PAGE_OF_SCHEME: Readonly<
-  Record<string, (port: string) => { scheme: string; port: string }>
-> = {
-  https: (port) => ({ scheme: "https", port }),
-  http: (port) => ({ scheme: "http", port }),
-  ssh: () => ({ scheme: "https", port: "" }),
-  git: () => ({ scheme: "https", port: "" }),
-};
-
 export function remoteWebUrl(raw: string): string | null {
   const ref = parseRemoteRef(raw);
   if (!ref) return null;
@@ -546,8 +537,9 @@ export function remoteWebUrl(raw: string): string | null {
   // http(s) port is part of the address a browser needs (a self-hosted forge on
   // :3000), while an ssh port says nothing about where the web UI listens, so
   // the ssh arm answers "" rather than carrying 2222 into an https URL.
-  if (!Object.hasOwn(WEB_PAGE_OF_SCHEME, ref.scheme) || !ref.host) return null;
-  const web = WEB_PAGE_OF_SCHEME[ref.scheme]!(ref.port);
+  // A scheme with no row names no page a browser can open.
+  const web = WEB_PAGE_OF_SCHEME.get(ref.scheme)?.(ref.port);
+  if (web === undefined || !ref.host) return null;
 
   const repoPath = ref.path.replace(/\.git$/, "");
   if (!repoPath) return null;
@@ -555,6 +547,22 @@ export function remoteWebUrl(raw: string): string | null {
   const authority = web.port ? `${ref.host}:${web.port}` : ref.host;
   return `${web.scheme}://${authority}/${repoPath}`;
 }
+
+type WebScheme = "https" | "http" | "ssh" | "git";
+const WEB_PAGE_OF_SCHEME: ReadonlyMap<
+  string,
+  (port: string) => { scheme: string; port: string }
+> = new Map(
+  Object.entries({
+    https: (port) => ({ scheme: "https", port }),
+    http: (port) => ({ scheme: "http", port }),
+    ssh: () => ({ scheme: "https", port: "" }),
+    git: () => ({ scheme: "https", port: "" }),
+  } satisfies Record<
+    WebScheme,
+    (port: string) => { scheme: string; port: string }
+  >),
+);
 
 // The repo's browsable page: one projection of `repoRemoteUrl`, so it names the
 // same repository `repoName` does. A repo whose identifying remote is a bare
@@ -647,7 +655,10 @@ export function parseStatusV2(stdout: string): CoreStatus {
     workingTree: { staged: 0, unstaged: 0, untracked: 0, conflicts: 0 },
   };
   for (const line of stdout.split("\n")) {
-    const header = /^# branch\.(\S+) (.*)$/.exec(line);
+    // A value is the rest of its line, whatever it holds.
+    const header = /^# branch\.(\S+) ([\s\S]*)$/.exec(line);
+    // [LAW:no-silent-failure] exception: git adds headers and entry kinds on
+    // its own schedule, and one this build does not read sets nothing.
     if (header) BRANCH_HEADERS.get(header[1]!)?.(read, header[2]!.trim());
     else ENTRY_KINDS.get(line.charAt(0))?.(read.workingTree, line);
   }
@@ -663,8 +674,8 @@ export function parseStatusV2(stdout: string): CoreStatus {
 
 type StatusRead = Omit<CoreStatus, "status">;
 
-// [LAW:dataflow-not-control-flow] What each porcelain v2 header sets. A header
-// this build does not read (`branch.foo`) sets nothing, as git adds them.
+// [LAW:dataflow-not-control-flow] What each porcelain v2 header sets.
+type BranchHeader = "oid" | "head" | "upstream" | "ab";
 const BRANCH_HEADERS: ReadonlyMap<
   string,
   (read: StatusRead, value: string) => void
@@ -686,7 +697,7 @@ const BRANCH_HEADERS: ReadonlyMap<
       if (m)
         read.aheadBehind = ok({ ahead: Number(m[1]), behind: Number(m[2]) });
     },
-  } satisfies Record<string, (read: StatusRead, value: string) => void>),
+  } satisfies Record<BranchHeader, (read: StatusRead, value: string) => void>),
 );
 
 // What each entry line counts. `!` (ignored) is never requested, and an empty
@@ -698,12 +709,17 @@ const countChange = (tree: WorkingTree, line: string): void => {
 const ENTRY_KINDS: ReadonlyMap<
   string,
   (tree: WorkingTree, line: string) => void
-> = new Map([
-  ["1", countChange],
-  ["2", countChange],
-  ["u", (tree) => void tree.conflicts++],
-  ["?", (tree) => void tree.untracked++],
-]);
+> = new Map(
+  Object.entries({
+    "1": countChange,
+    "2": countChange,
+    u: (tree) => void tree.conflicts++,
+    "?": (tree) => void tree.untracked++,
+  } satisfies Record<
+    "1" | "2" | "u" | "?",
+    (tree: WorkingTree, line: string) => void
+  >),
+);
 
 // [LAW:one-type-per-behavior] Each forge CLI answers one JSON object naming
 // the PR's number, state, page and head commit in its own words: its shape is
