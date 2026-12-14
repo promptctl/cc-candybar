@@ -51,7 +51,7 @@ export function readServer(raw: string): ServerRead {
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = new Set<string>();
-  const panes: RegExpExecArray[] = [];
+  const rowsOfPanes: RegExpExecArray[] = [];
   const layout: string[] = [];
   for (const row of rows) {
     if (/^[LK] /.test(row)) {
@@ -76,45 +76,49 @@ export function readServer(raw: string): ServerRead {
         (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
     )
       throw new Error("unrecognized tmux snapshot row");
-    panes.push(pane);
+    rowsOfPanes.push(pane);
   }
-  const result = new Map<string, PaneFacts>();
-  for (const row of panes) {
+  // [LAW:types-are-the-program] A physical pane is the set of its window
+  // memberships: linked windows each list it once.
+  const memberships = new Map<string, PaneFacts[]>();
+  for (const row of rowsOfPanes) {
     const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
       row;
-    const previous = result.get(id!);
-    const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
-    const shown =
-      Number(attached) > 0 &&
-      (current === "1" || controlled.has(session!)) &&
-      (zoomed === "0" || active === "1");
-    if (
-      previous &&
-      (previous.process?.pid !== running?.pid ||
-        previous.process?.tty !== running?.tty ||
-        previous.zoomed !== (zoomed === "1"))
-    )
-      throw new Error("inconsistent tmux pane identity or zoom");
-    // Linked windows share a physical pane. Visible memberships determine
-    // which gestures can reach it. Hidden memberships cannot mask a visible one.
-    const mouseEnabled =
-      previous && previous.shown === shown
-        ? previous.mouse && mouse === "1"
-        : previous?.shown
-          ? previous.mouse
-          : mouse === "1";
-    result.set(id!, {
-      shown: shown || previous?.shown === true,
+    const membership: PaneFacts = {
+      shown:
+        Number(attached) > 0 &&
+        (current === "1" || controlled.has(session!)) &&
+        (zoomed === "0" || active === "1"),
       zoomed: zoomed === "1",
-      mouse: mouseEnabled,
-      process: running,
-    });
+      mouse: mouse === "1",
+      process: pid === "-" ? null : { pid: Number(pid), tty: tty! },
+    };
+    memberships.set(id!, [...(memberships.get(id!) ?? []), membership]);
   }
-  return {
-    view: { serverPid, panes: result },
-    layout: layout.join("\n"),
-  };
+  const panes = new Map(
+    [...memberships].map(([id, all]): [string, PaneFacts] => {
+      const [first] = all as [PaneFacts];
+      const identity = ({ process, zoomed }: PaneFacts) =>
+        JSON.stringify({ process, zoomed });
+      if (all.some((m) => identity(m) !== identity(first)))
+        throw new Error("inconsistent tmux pane identity or zoom");
+      // The pane is shown when any membership is. Visible memberships decide
+      // which gestures reach it, so a hidden one cannot mask a visible one.
+      const shown = all.some((m) => m.shown);
+      const mouse = all.filter((m) => m.shown === shown).every((m) => m.mouse);
+      return [id, { ...first, shown, mouse }];
+    }),
+  );
+  return { view: { serverPid, panes }, layout: layout.join("\n") };
 }
+
+// [LAW:one-source-of-truth] Two reads of a server agree when this agrees: every
+// fact of every pane, whatever order tmux listed them in.
+const viewKey = ({ serverPid, panes }: TmuxServerView): string =>
+  JSON.stringify([
+    serverPid,
+    [...panes].sort(([a], [b]) => a.localeCompare(b)),
+  ]);
 
 // A lost server is observed again after a delay that doubles with each loss
 // in a row, so one that stays gone costs a guardian launch a minute at most.
@@ -123,6 +127,9 @@ const RETRY_MAX_MS = 60_000;
 
 interface Observation {
   view: TmuxServerView | null;
+  // The key of the last view this observation published: none yet is "",
+  // which no read's key is.
+  key: string;
   // What window followers were last woken for on this server.
   layout: string | null;
   // Observations of this server lost in a row, this one's included once lost.
@@ -131,24 +138,6 @@ interface Observation {
   close: (() => void) | null;
   // The next observation of a server this one lost.
   retry: { readonly due: number; readonly cancel: () => void } | null;
-}
-
-function sameServerView(a: TmuxServerView | null, b: TmuxServerView): boolean {
-  if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
-    return false;
-  for (const [id, next] of b.panes) {
-    const pane = a.panes.get(id);
-    if (
-      !pane ||
-      pane.shown !== next.shown ||
-      pane.zoomed !== next.zoomed ||
-      pane.mouse !== next.mouse ||
-      pane.process?.pid !== next.process?.pid ||
-      pane.process?.tty !== next.process?.tty
-    )
-      return false;
-  }
-  return true;
 }
 
 // [LAW:no-ambient-temporal-coupling] An entry represents one observer
@@ -244,6 +233,7 @@ export class PaneVisibility {
     const prior = this.servers.get(socket);
     const held: Observation = {
       view: null,
+      key: "",
       // A new observation's first read always wakes the followers: before it
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
@@ -256,8 +246,10 @@ export class PaneVisibility {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
+    // Only the observation the host holds, while it lasts, speaks for the server.
+    const current = () => this.servers.get(socket) === held && !held.ended;
     const lost = (reason: string) => {
-      if (this.servers.get(socket) !== held || held.ended) return;
+      if (!current()) return;
       held.ended = true;
       held.view = null;
       held.lostInRow += 1;
@@ -285,7 +277,7 @@ export class PaneVisibility {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.ended) return;
+          if (!current()) return;
           let read: ServerRead;
           try {
             read = readServer(raw);
@@ -296,7 +288,9 @@ export class PaneVisibility {
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read;
-          if (!sameServerView(held.view, view)) {
+          const key = viewKey(view);
+          if (held.key !== key) {
+            held.key = key;
             held.view = view;
             this.log(
               "info",
@@ -315,8 +309,8 @@ export class PaneVisibility {
           }
         },
       });
-      if (held.ended || this.servers.get(socket) !== held) close();
-      else held.close = close;
+      if (current()) held.close = close;
+      else close();
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
     }
