@@ -1,6 +1,8 @@
 // [LAW:one-source-of-truth] JSON Type Definition records the payloads exchanged
 // by the page, native peer and follower. The WebKit helper compiles the Swift
 // representation generated from these definitions. Direction is explicit.
+import { ATTRIBUTE_NAMES } from "../render/attribute-names.js";
+
 const text = { type: "string" } as const;
 const bool = { type: "boolean" } as const;
 const real = { type: "float64" } as const;
@@ -18,22 +20,7 @@ export const windowRecords = {
     properties: {
       text,
       clickable: bool,
-      // The renderer's style attributes, as the frame names them.
-      attrs: list({
-        enum: [
-          "reverse",
-          "frame",
-          "bold",
-          "dim",
-          "italic",
-          "blink",
-          "rapidBlink",
-          "conceal",
-          "strike",
-          "encircle",
-          "overline",
-        ],
-      } as const),
+      attrs: list({ enum: ATTRIBUTE_NAMES }),
     },
     optionalProperties: {
       fg: text,

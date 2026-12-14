@@ -1293,22 +1293,25 @@ export type LaunchOwner = Pick<
   "inherited" | "signal" | "stats" | "observeWarnings"
 >;
 
-// What a warning says, or null for a lifeline running again.
-export const warningText = (change: WarningChange): string | null =>
+// [LAW:one-source-of-truth] What each warning says and how loudly, for every
+// sink: a lifeline running again is news, the rest are warnings. A refused
+// signal is its own error, cause and all.
+export interface Warning {
+  readonly level: "info" | "warn";
+  readonly error: Error;
+}
+export const warningOf = (change: WarningChange): Warning =>
   change.kind === "job-signal-refused"
-    ? change.error.message
+    ? { level: "warn", error: change.error }
     : change.kind === "launch-pipes"
-      ? change.text
+      ? { level: "warn", error: new Error(change.text) }
       : change.fault === null
-        ? null
-        : lifelineMessage(change.fault);
+        ? { level: "info", error: new Error("launch lifeline running again") }
+        : { level: "warn", error: new Error(lifelineMessage(change.fault)) };
 
-// A process main's sink. A refused signal is warned as its error, with cause.
-export const warnOnStderr = (change: WarningChange): void => {
-  const message =
-    change.kind === "job-signal-refused" ? change.error : warningText(change);
-  if (message !== null) process.emitWarning(message);
-};
+// A process main's sink: its stderr is its own terminal's.
+export const warnOnStderr = (change: WarningChange): void =>
+  process.emitWarning(warningOf(change).error);
 
 // [LAW:no-ambient-temporal-coupling] An aborted scope ends what is in flight
 // and refuses what comes after, for good, whichever other launchers run.

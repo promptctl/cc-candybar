@@ -1,5 +1,6 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
+import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
@@ -551,18 +552,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         clock.failed("unreleased job termination", change.error);
         return;
       }
-      if (change.kind === "launch-pipes") {
-        log("warn", change.text);
-        launchPipes.occur(change.text);
-        return;
-      }
-      log(
-        change.fault === null ? "info" : "warn",
-        change.fault === null
-          ? "launch lifeline running again"
-          : `launch lifeline ${change.fault}; the next launch starts another`,
-      );
-      restateOnceBuilt();
+      const { level, error } = warningOf(change);
+      log(level, error.message);
+      if (change.kind === "launch-pipes") launchPipes.occur(change.text);
+      else restateOnceBuilt();
     },
   });
   // [LAW:single-enforcer] Both client writers acknowledge events at the

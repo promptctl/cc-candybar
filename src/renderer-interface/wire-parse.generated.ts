@@ -4021,7 +4021,7 @@ function read_readonly_kind_failed_readonly_message_st(v: unknown) {
     message: w.field(o, "message", w.string),
   };
 }
-function read_readonly_Attribute(v: unknown) {
+function read_readonly_reverse_frame_bold_dim_italic_b(v: unknown) {
   return w.list(v, C244);
 }
 function read_DrawnLink_undefined(v: unknown) {
@@ -4052,7 +4052,7 @@ function read_Run_DrawnLink(v: unknown) {
     text: w.field(o, "text", w.string),
     ...w.optional(o, "fg", w.string),
     ...w.optional(o, "bg", w.string),
-    ...w.optional(o, "attrs", read_readonly_Attribute),
+    ...w.optional(o, "attrs", read_readonly_reverse_frame_bold_dim_italic_b),
     ...w.optional(o, "underline", C245),
     ...w.optional(o, "underlineColor", w.string),
     ...w.optional(o, "link", read_DrawnLink_undefined),

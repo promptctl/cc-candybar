@@ -26,13 +26,11 @@ import {
 } from "../proc/process-fingerprint";
 import { admitDaemon, realBreakerDeps, removeEntry } from "./fork-bomb-breaker";
 import { bakedDigest } from "./build-currency";
-import { DaemonLog } from "./log";
-import { warningText } from "../proc/launch";
-import type { WarningChange } from "../proc/launcher";
+import type { DaemonLog } from "./log";
 import type { LogLevel } from "../utils/logger";
 import { runTeardown } from "../utils/teardown.js";
 import { endProcess } from "./exit-backstop.js";
-import type { Host, World } from "../host";
+import type { DaemonWorld, Host, World } from "../host";
 import { thrownText, type ReportingClock } from "./task-throws.js";
 import {
   createDaemon,
@@ -96,12 +94,6 @@ function serverLog(level: LogLevel, msg: string): void {
   daemonProcess().log.log(level, msg);
 }
 
-// The daemon world's launch warnings, said in daemon.log, open before any.
-export const intoDaemonLog = (change: WarningChange): void => {
-  const message = warningText(change);
-  if (message !== null) serverLog("warn", message);
-};
-
 // [LAW:one-source-of-truth] The daemon's one read of the running entry's identity:
 // `import.meta.url` stays in this shell, which a jest worker never loads.
 function runningBundle(host: Host): RunningBundle {
@@ -127,13 +119,8 @@ function processEntry(): string {
   return entry;
 }
 
-export function runDaemon(world: World<ReportingClock>): void {
-  const paths = daemonPaths(world.host);
-  thisProcess = {
-    world,
-    paths,
-    log: new DaemonLog(paths.log, world.clock),
-  };
+export function runDaemon(world: DaemonWorld): void {
+  thisProcess = { world, paths: daemonPaths(world.host), log: world.log };
   // Catch-alls log + exit so the supervisor (the next client) can restart us.
   // [LAW:no-defensive-null-guards] These are *trust boundaries* — we are
   // catching all of unknown space, not skipping known optional values.

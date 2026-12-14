@@ -1,6 +1,6 @@
 import { writeFileSync, unlinkSync } from "node:fs";
 import { daemonWorld } from "../../src/host";
-import { intoDaemonLog, runDaemon } from "../../src/daemon/server";
+import { runDaemon } from "../../src/daemon/server";
 import path from "node:path";
 import { sessionsDir } from "../../src/daemon/paths";
 
@@ -12,7 +12,7 @@ import { sessionsDir } from "../../src/daemon/paths";
 const FLUSH_HOLD_MS = 1_500;
 
 if (process.argv[2] === "daemon") {
-  const world = daemonWorld(intoDaemonLog);
+  const world = daemonWorld();
   const marker = path.join(path.dirname(sessionsDir(world.host)), "pending");
   // [LAW:effects-at-boundaries] Hold the actual session write timer until
   // its owner cancels it on flush, and make that flush slow, as a loaded
