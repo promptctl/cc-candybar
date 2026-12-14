@@ -120645,7 +120645,7 @@ var PaneVisibility = class {
     for (const socket of wanted) {
       const held = this.servers.get(socket);
       if (!held) this.start(socket);
-      else if (socket === live && held.retry && held.retry.due - this.clock.monotonic() > RETRY.failedMs) {
+      else if (socket === live && held.retry && saysServerGone(this.losses.get(socket), socket) && held.retry.due - this.clock.monotonic() > RETRY.failedMs) {
         held.lostInRow = 0;
         this.retryAfter(socket, held, RETRY.failedMs);
       }
@@ -120689,11 +120689,10 @@ var PaneVisibility = class {
       held.view = null;
       held.lostInRow += 1;
       const fresh = !this.losses.has(socket);
-      if (this.losses.get(socket) !== reason)
-        this.log(
-          "warn",
-          `visibility socket=${JSON.stringify(socket)} unknown: ${reason}`
-        );
+      this.log(
+        "warn",
+        `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} unknown: ${reason}`
+      );
       runInAction(() => this.losses.set(socket, reason));
       const close = held.close;
       held.close = null;
@@ -128513,51 +128512,49 @@ var FOCUS = /* @__PURE__ */ new Set([
 function productionTmuxServerObserver(launcher) {
   return {
     observe(socket, format, events) {
+      let open2 = true;
+      const lost = (reason) => {
+        if (open2) events.lost(reason);
+      };
       const subscribe = spelled3([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled3([["display-message", "-p", format]]) + "\n";
-      const attach = () => {
-        let reply;
-        let said3 = "";
-        let heard = false;
-        const snapshot = (raw) => {
-          heard = true;
-          events.snapshot(raw);
-        };
-        const stdout2 = lineSplitter((line) => {
-          const word = line.split(" ", 1)[0];
-          if (word === "%subscription-changed")
-            snapshot(line.slice(line.indexOf(" : ") + 3));
-          else if (word === "%end" && reply !== void 0) snapshot(reply);
-          else if (word === "%error") events.lost(reply ?? line);
-          else if (FOCUS.has(word)) channel.write(expand + subscribe);
-          reply = word.startsWith("%") ? void 0 : line;
-        });
-        const channel = launcher.launchChannel({
-          ...OWNER_CONTEXT,
-          bin: "tmux",
-          args: [
-            ...["-S", socket, "-N", "-C", "attach-session", "-E"],
-            ...["-f", "ignore-size,no-output,no-detach-on-destroy"]
-          ],
-          category: "frames.visibility",
-          heard: { stdout: stdout2.push, stderr: (text7) => said3 += text7 }
-        });
-        channel.write(subscribe);
-        launcher.clock.detach("tmux control client " + socket, async () => {
-          const result = await channel.ended;
-          if (channel !== current) return;
-          if (result.ok && heard) current = attach();
-          else
-            events.lost(
-              said3.trim() || (result.ok ? "tmux control client ended" : whyFailed(result))
-            );
-        });
-        return channel;
-      };
-      let current = attach();
+      let reply;
+      let said3 = "";
+      const stdout2 = lineSplitter((line) => {
+        if (!open2) return;
+        const word = line.split(" ", 1)[0];
+        if (word === "%subscription-changed")
+          events.snapshot(line.slice(line.indexOf(" : ") + 3));
+        else if (word === "%end" && reply !== void 0) events.snapshot(reply);
+        else if (word === "%error") lost(reply ?? line);
+        else if (FOCUS.has(word)) channel.write(expand + subscribe);
+        reply = word.startsWith("%") ? void 0 : line;
+      });
+      const channel = launcher.launchChannel({
+        ...OWNER_CONTEXT,
+        bin: "tmux",
+        args: [
+          ...["-S", socket, "-N", "-C", "attach-session", "-E"],
+          ...["-f", "ignore-size,no-output,no-detach-on-destroy"]
+        ],
+        // The daemon's environment is the shell's that spawned it, often one
+        // in a tmux pane. tmux refuses as nested a client whose `$TMUX` is
+        // set when its tty is a pane's, and a client on pipes has no tty, as
+        // an empty pane has none.
+        envOverlay: { TMUX: null },
+        category: "frames.visibility",
+        heard: { stdout: stdout2.push, stderr: (text7) => said3 += text7 }
+      });
+      channel.write(subscribe);
+      launcher.clock.detach("tmux control client " + socket, async () => {
+        const result = await channel.ended;
+        lost(
+          said3.trim() || (result.ok ? "tmux control client ended" : whyFailed(result))
+        );
+      });
       return () => {
-        current?.end();
-        current = null;
+        open2 = false;
+        channel.end();
       };
     }
   };
