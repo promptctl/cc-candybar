@@ -6512,12 +6512,12 @@ var require_trees = __commonJS({
       return max_blindex;
     }
     function send_all_trees(s, lcodes, dcodes, blcodes) {
-      var rank2;
+      var rank;
       send_bits(s, lcodes - 257, 5);
       send_bits(s, dcodes - 1, 5);
       send_bits(s, blcodes - 4, 4);
-      for (rank2 = 0; rank2 < blcodes; rank2++) {
-        send_bits(s, s.bl_tree[bl_order[rank2] * 2 + 1], 3);
+      for (rank = 0; rank < blcodes; rank++) {
+        send_bits(s, s.bl_tree[bl_order[rank] * 2 + 1], 3);
       }
       send_tree(s, s.dyn_ltree, lcodes - 1);
       send_tree(s, s.dyn_dtree, dcodes - 1);
@@ -6756,7 +6756,7 @@ var require_deflate = __commonJS({
       strm.msg = msg[errorCode];
       return errorCode;
     }
-    function rank2(f) {
+    function rank(f) {
       return (f << 1) - (f > 4 ? 9 : 0);
     }
     function zero(buf) {
@@ -7596,7 +7596,7 @@ var require_deflate = __commonJS({
           s.last_flush = -1;
           return Z_OK;
         }
-      } else if (strm.avail_in === 0 && rank2(flush) <= rank2(old_flush) && flush !== Z_FINISH) {
+      } else if (strm.avail_in === 0 && rank(flush) <= rank(old_flush) && flush !== Z_FINISH) {
         return err(strm, Z_BUF_ERROR);
       }
       if (s.status === FINISH_STATE && strm.avail_in !== 0) {
@@ -31077,13 +31077,13 @@ function order(data, defaultLocale2) {
       paradigms = keys3;
     }
     const defaultKey = defaultLocale2 ? equivalentKey(maximal(canonicalize(defaultLocale2))) : "";
-    const rank2 = (index) => {
+    const rank = (index) => {
       const key = equivalentKey(data.maximal[index]);
       return key === defaultKey ? 0 : hasLocaleSet(paradigms, key) ? 1 : 2;
     };
     result = [];
     for (let index = 0; index < data.tags.length; index++) setDataProperty(result, `${index}`, index);
-    apply2(sortLocaleIndexes, result, [(a, b) => rank2(a) - rank2(b)]);
+    apply2(sortLocaleIndexes, result, [(a, b) => rank(a) - rank(b)]);
     setLocaleMap(data.orders, defaultLocale2, result);
   }
   return result;
@@ -49749,8 +49749,8 @@ var Segment = class _Segment {
    * rest every time, so a long line wrapped into many rows took time quadratic
    * in its length.
    */
-  static divide(segments, cuts) {
-    if (cuts.length === 0)
+  static divide(segments, cuts2) {
+    if (cuts2.length === 0)
       return [[...segments]];
     const sections = [[]];
     let offset = 0;
@@ -49758,8 +49758,8 @@ var Segment = class _Segment {
     for (const segment of segments) {
       const end = offset + segment.cellLength;
       const inside = [];
-      for (; next3 < cuts.length && cuts[next3] < end; next3++) {
-        const cut = cuts[next3];
+      for (; next3 < cuts2.length && cuts2[next3] < end; next3++) {
+        const cut = cuts2[next3];
         if (cut <= offset)
           sections.push([]);
         else
@@ -49771,7 +49771,7 @@ var Segment = class _Segment {
         sections.push(piece.hasText ? [piece] : []);
       offset = end;
     }
-    for (; next3 < cuts.length; next3++)
+    for (; next3 < cuts2.length; next3++)
       sections.push([]);
     if (sections[sections.length - 1].length === 0)
       sections.pop();
@@ -53009,7 +53009,7 @@ function divideLine(text7, width, options) {
   if (width <= 0)
     return [];
   const breaks = [];
-  const cutAt = (cell3) => {
+  const cutAt2 = (cell3) => {
     if (cell3 > 0)
       breaks.push({ cell: asCellCol(cell3), hyphen: width - used > 0 ? softHyphen : void 0 });
   };
@@ -53026,7 +53026,7 @@ function divideLine(text7, width, options) {
       const pieces = foldWord(word, width);
       let pieceStart = wordStart;
       for (let index = 0; index < pieces.length; index += 1) {
-        cutAt(pieceStart);
+        cutAt2(pieceStart);
         softHyphen = void 0;
         const fold = pieces[index];
         if (index === pieces.length - 1)
@@ -53035,7 +53035,7 @@ function divideLine(text7, width, options) {
           pieceStart += cellLen(fold);
       }
     } else {
-      cutAt(wordStart);
+      cutAt2(wordStart);
       used = cellLen(word);
     }
     wordStart += cellLen(word);
@@ -57630,13 +57630,13 @@ var FlexStrip = class _FlexStrip {
       const padLeft = computePadLeft(align, spare);
       const slotFills = computeSlotFills(align, isLast, spare, ln.itemBlockIndices.length);
       const itemRankOf = /* @__PURE__ */ new Map();
-      ln.itemBlockIndices.forEach((blockIdx, rank2) => itemRankOf.set(blockIdx, rank2));
+      ln.itemBlockIndices.forEach((blockIdx, rank) => itemRankOf.set(blockIdx, rank));
       if (padLeft > 0)
         yield new Segment(" ".repeat(padLeft));
       for (let bi = 0; bi < ln.blocks.length; bi++) {
-        const rank2 = itemRankOf.get(bi);
-        if (rank2 !== void 0 && rank2 > 0) {
-          const fill = slotFills[rank2 - 1];
+        const rank = itemRankOf.get(bi);
+        if (rank !== void 0 && rank > 0) {
+          const fill = slotFills[rank - 1];
           if (fill > 0)
             yield new Segment(" ".repeat(fill));
         }
@@ -68215,6 +68215,7 @@ init_globals();
 // src/config/layer-role.ts
 init_globals();
 var LAYER_ROLES = ["user", "project", "local"];
+var layerRank = (role) => LAYER_ROLES.indexOf(role);
 var DEFAULT_WRITE_LAYER = "user";
 function layerFlags(roles2) {
   const [user, project, local] = LAYER_ROLES;
@@ -70680,6 +70681,29 @@ function observeTransition(store, frames, session, origin, configFor, received, 
 // src/config/config-snapshot.ts
 init_globals();
 
+// src/config/view-level.ts
+init_globals();
+var LEVEL_KEY = `${SETTINGS_NS}level`;
+var VIEW_LEVELS = [...LAYER_ROLES, "every"];
+function draws2(level, role) {
+  return VIEW_LEVELS.indexOf(role) <= VIEW_LEVELS.indexOf(level);
+}
+function viewHeld(level) {
+  return level !== "every";
+}
+function levelMember(level, group) {
+  return `${level}.${group}`;
+}
+function viewLevelOf(held, config) {
+  const level = layerRoleOf(held?.split(".")[0]);
+  const declared = level !== null && Object.values(config.actions).some((action2) => {
+    const asks = disclosureOfAction(action2);
+    return asks?.key === LEVEL_KEY && asks.member === held;
+  });
+  return declared ? level : "every";
+}
+var wholeBar = (config) => config;
+
 // src/utils/plain.ts
 init_globals();
 
@@ -70730,6 +70754,25 @@ function revisionOf(snapshot) {
     }),
     load
   };
+}
+var cuts = /* @__PURE__ */ new WeakMap();
+function cutAt(revision, level) {
+  const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
+  cuts.set(revision, held);
+  const known = held.get(level);
+  if (known !== void 0) return known;
+  const { snapshot } = revision;
+  const left = (layer) => !draws2(level, layer.role);
+  const cut = snapshot.chain.some(
+    (layer) => left(layer) && layer.content.kind !== "absent"
+  ) ? revisionOf({
+    ...snapshot,
+    chain: snapshot.chain.map(
+      (layer) => left(layer) ? { ...layer, content: { kind: "absent" }, listed: {} } : layer
+    )
+  }) : null;
+  held.set(level, cut);
+  return cut;
 }
 function loadDigestOf({ chain, plugins: plugins2, strays }) {
   return digestOf({
@@ -83958,6 +84001,7 @@ var validateRoot = (ctx, path42, raw) => {
       ...group.open !== void 0 && { open: group.open },
       ...group.direction !== void 0 && { direction: group.direction },
       ...group.key !== void 0 && { key: group.key },
+      ...group.level !== void 0 && { level: group.level },
       ...group.bg !== void 0 && { bg: group.bg },
       ...group.fg !== void 0 && { fg: group.fg },
       ...group.when !== void 0 && { when: group.when },
@@ -84161,6 +84205,14 @@ function groupKeySpec() {
         });
         return void 0;
       }
+      if (v === LEVEL_KEY) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `a group "key" cannot be the level key "${LEVEL_KEY}" \u2014 a group that asks for a level declares "level" instead`,
+          line: findKeyLine(ctx.source, ["root"])
+        });
+        return void 0;
+      }
       return v;
     }
   };
@@ -84193,6 +84245,7 @@ var GROUP_SCHEMA = {
     open: optionalBooleanSpec(),
     direction: optionalEnumSpec(DIRECTIONS),
     key: groupKeySpec(),
+    level: optionalEnumSpec(LAYER_ROLES),
     bg: optionalStringSpec(),
     fg: optionalStringSpec(),
     when: optionalStringSpec(),
@@ -84200,14 +84253,14 @@ var GROUP_SCHEMA = {
     children: childrenSpec(lazy(() => validateRoot))
   }
 };
-function groupStateKey(g) {
-  return g.key ?? GROUP_NS + g.name;
+function groupState(g) {
+  return g.level === void 0 ? { key: g.key ?? GROUP_NS + g.name, member: g.name } : { key: LEVEL_KEY, member: levelMember(g.level, g.name) };
 }
 function lowerGroup(g) {
   const ref2 = GROUP_NS + g.name;
   return disclosureNode(
     ref2,
-    { variable: ref2, key: groupStateKey(g), member: g.name },
+    { variable: ref2, ...groupState(g) },
     {
       kind: "container",
       direction: g.direction ?? "vertical",
@@ -84225,7 +84278,7 @@ function groupIssue(ctx, path42, message) {
     line: findKeyLine(ctx.source, ["root"])
   });
 }
-function synthesizeGroupDecls(ctx, out) {
+function synthesizeGroupDecls(ctx, out, file) {
   reservedNamespaceCollisions(ctx, out, GROUP_NS, "group nodes");
   const groups = ctx.groups;
   if (groups.length === 0) return;
@@ -84242,43 +84295,66 @@ function synthesizeGroupDecls(ctx, out) {
   }
   for (const inner of groups) {
     for (const outer of groups) {
-      if (inner !== outer && inner.path.startsWith(`${outer.path}.`) && groupStateKey(inner) === groupStateKey(outer)) {
+      if (inner !== outer && inner.path.startsWith(`${outer.path}.`) && groupState(inner).key === groupState(outer).key) {
         groupIssue(
           ctx,
           inner.path,
-          `group "${inner.name}" shares key "${groupStateKey(inner)}" with its ancestor group "${outer.name}" \u2014 a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`
+          `group "${inner.name}" shares key "${groupState(inner).key}" with its ancestor group "${outer.name}" \u2014 a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`
         );
       }
     }
   }
-  const defaultByKey = /* @__PURE__ */ new Map();
-  for (const g of groups) {
-    const key = groupStateKey(g);
-    if (!defaultByKey.has(key)) defaultByKey.set(key, DISCLOSURE_CLOSED);
-    if (g.open === true) {
-      const prior = defaultByKey.get(key);
-      if (prior !== DISCLOSURE_CLOSED) {
-        groupIssue(
-          ctx,
-          g.path,
-          `groups "${prior}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
-        );
-      }
-      defaultByKey.set(key, g.name);
-    }
+  const levelled = groups.flatMap(
+    (g) => g.level === void 0 ? [] : [{ ...g, level: g.level }]
+  );
+  for (const { level, ...g } of levelled) {
+    if (g.key !== void 0)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and "key" \u2014 a level group holds the session's level key, so it names no key of its own`
+      );
+    if (g.open === true)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and open: true \u2014 a level group starts closed, so no session starts inside a level view nobody asked for`
+      );
+    if (file !== null && !draws2(level, file))
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" asks for the "${level}" level, which leaves out this ${file} file, so the view would hide the group that closes it \u2014 declare it in a file that level draws`
+      );
   }
+  const openOn = /* @__PURE__ */ new Map();
+  for (const g of groups.filter((group) => group.open === true)) {
+    const { key } = groupState(g);
+    const prior = openOn.get(key);
+    if (prior !== void 0)
+      groupIssue(
+        ctx,
+        g.path,
+        `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
+      );
+    openOn.set(key, g);
+  }
+  const defaultOf = (key) => {
+    const open2 = openOn.get(key);
+    return open2 === void 0 ? DISCLOSURE_CLOSED : groupState(open2).member;
+  };
   const variables = {};
   const actions = {};
   const segments = {};
   for (const g of groups) {
     const name = GROUP_NS + g.name;
-    const key = groupStateKey(g);
+    const { key, member } = groupState(g);
     const depth = groups.filter(
       (other) => other !== g && g.path.startsWith(other.path + ".")
     ).length;
     const indent2 = "  ".repeat(depth);
-    variables[name] = disclosureStateVar(key, defaultByKey.get(key));
-    actions[name] = disclosureCycleAction(key, g.name);
+    variables[name] = disclosureStateVar(key, defaultOf(key));
+    actions[name] = disclosureCycleAction(key, member);
     segments[name] = {
       template: disclosureTrigger(
         name,
@@ -89218,24 +89294,30 @@ function noticeLines(resolution) {
 function noFile(dflt) {
   return { ...NO_FILE, config: mergeWithDefault(NO_FILE.raw, dflt) };
 }
-function loadConfigSource(path42, source2, dflt, ctx, allowedPalettes) {
-  const parsed2 = parseDslFile(path42, source2, allowedPalettes, (refs, names) => {
-    const layer = layPlugins(
-      listedPlugins(refs, path42, ctx.listed),
-      ctx,
-      { config: dflt, rendering: ctx.beneath.rendering },
-      path42,
-      allowedPalettes
-    );
-    const owning2 = dropsOwning(layer, ctx.beneath.dropped);
-    return {
-      inherited: /* @__PURE__ */ new Set([
-        ...inheritableSegmentNames(layer.config),
-        ...names.filter((n) => owning2(n).length > 0)
-      ]),
-      layer: { plugins: layer, owning: owning2 }
-    };
-  });
+function loadConfigSource(path42, role, source2, dflt, ctx, allowedPalettes) {
+  const parsed2 = parseDslFile(
+    path42,
+    role,
+    source2,
+    allowedPalettes,
+    (refs, names) => {
+      const layer = layPlugins(
+        listedPlugins(refs, path42, ctx.listed),
+        ctx,
+        { config: dflt, rendering: ctx.beneath.rendering },
+        path42,
+        allowedPalettes
+      );
+      const owning2 = dropsOwning(layer, ctx.beneath.dropped);
+      return {
+        inherited: /* @__PURE__ */ new Set([
+          ...inheritableSegmentNames(layer.config),
+          ...names.filter((n) => owning2(n).length > 0)
+        ]),
+        layer: { plugins: layer, owning: owning2 }
+      };
+    }
+  );
   const { plugins: plugins2, owning } = parsed2.layer;
   const standing2 = withDroppedPlacements(
     mergeWithDefault(parsed2.raw, plugins2.config),
@@ -89310,7 +89392,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   };
   const base = plugins2.config;
   const layers = [];
-  for (const { path: path42, content, listed } of snapshot.chain) {
+  for (const { path: path42, role, content, listed } of snapshot.chain) {
     if (content.kind === "absent") continue;
     if (content.kind === "unreadable")
       throw new ConfigError(path42, [
@@ -89319,6 +89401,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
     const below2 = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path42,
+      role,
       content.text,
       layers.at(-1)?.config ?? base,
       {
@@ -89637,12 +89720,12 @@ function droppedByFile(filePath2, segments, ctx, presence2, beneath, filed) {
   );
 }
 function parseDslConfig(filePath2, source2, allowedPalettes = new Set(listResolvablePaletteNames()), inheritedSegments = NO_INHERITED_SEGMENTS) {
-  return parseDslFile(filePath2, source2, allowedPalettes, () => ({
+  return parseDslFile(filePath2, null, source2, allowedPalettes, () => ({
     inherited: inheritedSegments,
     layer: null
   })).raw;
 }
-function parseDslFile(filePath2, source2, allowedPalettes, under2) {
+function parseDslFile(filePath2, level, source2, allowedPalettes, under2) {
   const syntax = parseJson5Syntax(source2);
   if (syntax.kind === "invalid")
     throw new ConfigError(filePath2, [syntax.issue]);
@@ -89686,7 +89769,8 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
     json2,
     inherited,
     actionHomeOf(filePath2),
-    filePath2
+    filePath2,
+    level
   );
   const advised = [...warnings];
   if (issues.length > 0) {
@@ -89695,7 +89779,7 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
   return { raw, warnings: advised, layer };
 }
 var NO_INHERITED_SEGMENTS = /* @__PURE__ */ new Set();
-function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
+function validateTopLevel(ctx, raw, inheritedSegments, home, file, level) {
   for (const key of Object.keys(raw)) {
     if (!TOP_LEVEL_KEYS.has(key)) {
       ctx.issues.push({
@@ -89728,7 +89812,7 @@ function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
   if (raw.plugins !== void 0)
     out.plugins = validatePluginRefs(ctx, raw.plugins);
   refuseMintedKeys(ctx, out, checkMenuDecls(ctx, out));
-  synthesizeGroupDecls(ctx, out);
+  synthesizeGroupDecls(ctx, out, level);
   synthesizeEditModeToggle(ctx, out);
   reservedNamespaceCollisions(
     ctx,
@@ -91251,13 +91335,12 @@ function settingDrafts(config, sessionPick) {
 function landingKey(config, preset, field2) {
   return field2 in (presetByName(config.presets, preset).globals ?? {}) ? presetGlobalsKey(preset, field2) : field2;
 }
-function durableLanding(config, sessionPick, key) {
-  const preset = presetOf(config, sessionPick).value;
+function durableLanding(whole2, sessionPick, key) {
   const target = parsePersistTarget(key);
-  return {
-    key: target?.scope === "globals" ? landingKey(config, preset, target.field) : key,
-    globals: presetGlobals(config, preset)
-  };
+  return target?.scope === "globals" ? landingKey(whole2, presetOf(whole2, sessionPick).value, target.field) : key;
+}
+function renderedGlobals(config, sessionPick) {
+  return presetGlobals(config, presetOf(config, sessionPick).value);
 }
 function placementDraftsIn(config, preset, sessionPick) {
   return slotsOf(config, preset).flatMap((row) => {
@@ -98632,7 +98715,8 @@ function openView(state, facts, {
   source: sourceOf,
   changed,
   log,
-  configAccess = () => ({ kind: "available", roles: state.writable })
+  configAccess = () => ({ kind: "available", roles: state.writable }),
+  whole: whole2
 }, currentRequest) {
   const sessionId2 = facts.sighting.sessionId;
   const request2 = currentRequest === void 0 ? standaloneRequest(facts) : { read: currentRequest, update: void 0 };
@@ -98645,7 +98729,8 @@ function openView(state, facts, {
       state,
       store: registry2.variableStore,
       requested: request2.read,
-      configAccess
+      configAccess,
+      whole: whole2
     });
     bindView(state.compiled, registry2.variableStore, registry2, source2);
   } catch (e) {
@@ -98704,6 +98789,8 @@ var registrySubscriptions = (registry2) => [
   ...registry2.envSubscriptions().map((name) => ({ kind: "env", name }))
 ];
 var draftKey = (sessionId2) => `edit:${sessionId2}`;
+var wholeBarOf = (entry) => wholeBar(entry.whole.state.config);
+var holdsLoadOf = (entry, offered) => entry.fault === null && entry.revision.digest === offered.digest;
 var RenderCache = class {
   entries = observable.map(void 0, {
     deep: false
@@ -98752,6 +98839,10 @@ var RenderCache = class {
   // [LAW:no-silent-failure] A frame sees the opening's error while the view
   // is absent. An open feed keeps the entry eligible for a config retry.
   openFailures = /* @__PURE__ */ new Map();
+  // [LAW:no-ambient-temporal-coupling] What each session's view was last
+  // settled toward (`settle`): the entry it draws and the revisions it and
+  // the whole bar are offered. Held until the host ends the session.
+  aims = /* @__PURE__ */ new Map();
   // [LAW:one-source-of-truth] One compile per compile key, shared by every
   // state carrying that key, and dropped with the last of them (reclaim).
   compiles = /* @__PURE__ */ new Map();
@@ -98800,8 +98891,7 @@ var RenderCache = class {
   // offer nothing. A reload whose load inputs did not move keeps the state
   // it serves (`loadOrigin`).
   reconcile(entry, offered, cause) {
-    if (entry.fault !== null || entry.revision.digest !== offered.digest)
-      this.reloadInto(entry, offered, cause);
+    if (!holdsLoadOf(entry, offered)) this.reloadInto(entry, offered, cause);
   }
   // Whether the host handed in `origin`'s config and the renderer still
   // names it: what an event that needs it waits for.
@@ -98854,15 +98944,66 @@ var RenderCache = class {
   // same fields and a renderable state. The renderer reads the data; no
   // special-case branches between "first load", "reload",
   // "reload-after-error".
-  getOrCreate(origin, editing) {
-    let key = originKey(origin);
-    let draft = null;
-    if (editing !== void 0) {
-      draft = this.deps.editRevision(origin, editing);
-      if (draft !== null) key = draftKey(editing);
-    }
-    const offered = draft ?? this.held(origin);
-    const cause = { kind: draft === null ? "config" : "edit" };
+  //
+  // The entry `session` draws from at `origin`, or with no session the
+  // origin's whole bar: the whole entry, and over it the session's level
+  // entry when its level leaves out a file.
+  getOrCreate(origin, session) {
+    return this.drawnFrom(origin, session).entry;
+  }
+  // The entry `session` draws from at `origin`, its key, and the level it
+  // draws at.
+  drawnFrom(origin, session) {
+    const whole2 = this.wholeInput(origin, session);
+    const wholeEntry = this.entryAt(whole2, null);
+    const { at, level } = this.levelOf(whole2, wholeEntry, session);
+    return level === null ? { entry: wholeEntry, key: whole2.key, at } : { entry: this.entryAt(level, wholeEntry), key: level.key, at };
+  }
+  // The level `session` views its whole bar at, and that level's input, or
+  // none when the level leaves out no file the whole bar draws. A level entry
+  // that drew every file would build the whole bar's state at the cost of an
+  // entry and a second directory registry running its sources again.
+  // Sessions at one origin and level share a level entry; over a draft it is
+  // the editing session's own.
+  levelOf(whole2, wholeEntry, session) {
+    const at = session === void 0 ? "every" : viewLevelOf(
+      this.deps.sessionState.get(session, LEVEL_KEY),
+      wholeEntry.state.config
+    );
+    const offered = cutAt(whole2.offered, at);
+    return {
+      at,
+      level: offered === null ? null : {
+        ...whole2,
+        key: `${whole2.key}\0level:${at}`,
+        offered,
+        cause: { kind: "level" }
+      }
+    };
+  }
+  // [LAW:one-source-of-truth] The shared entry is keyed by origin. An active
+  // draft branches that input for one session inside the renderer.
+  wholeInput(origin, session) {
+    const draft = session === void 0 ? null : this.deps.editRevision(origin, session);
+    return session === void 0 || draft === null ? {
+      origin,
+      key: originKey(origin),
+      offered: this.held(origin),
+      owner: null,
+      cause: { kind: "config" }
+    } : {
+      origin,
+      key: draftKey(session),
+      offered: draft,
+      owner: session,
+      cause: { kind: "edit" }
+    };
+  }
+  // The entry `input` names, brought up to what it offers, or a new one built
+  // from it. `whole` is the entry a level entry cuts, or null for a whole
+  // entry.
+  entryAt(input, whole2) {
+    const { origin, key, offered, owner: owner2, cause } = input;
     const existing = this.entries.get(key);
     if (existing !== void 0 && originKey(existing.origin) === originKey(origin)) {
       runInAction(() => {
@@ -98877,6 +99018,10 @@ var RenderCache = class {
     const { loaded, selected: selected2 } = this.enter(origin, offered, null);
     const entry = {
       origin,
+      owner: owner2,
+      get whole() {
+        return whole2 ?? this;
+      },
       get configLayers() {
         return configPaths(this.revision.snapshot);
       },
@@ -98961,25 +99106,67 @@ var RenderCache = class {
     }
     return this.referenceViewOf(reference, view, lease);
   }
-  // The edit turn switched the session's config input. Move its existing
-  // view now so pushed frames and click validation see the same draft.
-  refreshEditedView(sessionId2) {
+  // [LAW:single-enforcer] The one way every session's view follows what it
+  // is drawn from when that moves between requests: an edit opening, moving
+  // or ending, a level held or let go, a config offered. Run as each turn
+  // ends and before a due turn draws, so pushed frames and click validation
+  // see what the session draws now. Each session settles on its own, and
+  // stalls no other session's settle.
+  settleViews() {
+    const sessions = /* @__PURE__ */ new Set([
+      ...this.views.keys(),
+      ...[...this.pins.keys()].filter((sid) => this.openFailures.has(sid))
+    ]);
+    for (const sessionId2 of sessions)
+      try {
+        this.settle(sessionId2);
+      } catch (error) {
+        this.log(
+          "error",
+          `session view settle failed sid=${JSON.stringify(sessionId2)}: ${String(error)}`
+        );
+      }
+  }
+  // The session's view moved onto the entry it is drawn from now, brought up
+  // to what that entry is offered, and the entries it owned and no longer
+  // draws let go. A session already drawing a current load of its entry is
+  // left as it is, so a turn reorders no entry it did not use.
+  settle(sessionId2) {
     const view = this.views.get(sessionId2);
     const previous2 = view !== void 0 ? { entry: this.leaseOf(view).entry, requestOf: view.facts } : this.pinnedFailure(sessionId2);
     if (previous2 === void 0) return;
     const { origin } = previous2.entry;
-    const requested = previous2.requestOf(sessionId2);
-    const entry = this.getOrCreate(origin, sessionId2);
-    if (entry !== previous2.entry)
-      this.viewOf(entry, entry.state, requested, "reload");
-    if (this.deps.editRevision(origin, sessionId2) === null)
-      this.dropDraft(sessionId2);
+    const whole2 = this.wholeInput(origin, sessionId2);
+    const aim = `${whole2.key}\0${whole2.offered.digest}\0${this.deps.sessionState.get(sessionId2, LEVEL_KEY)}`;
+    if (this.aims.get(sessionId2) === aim) return;
+    this.aims.set(sessionId2, aim);
+    if (this.drawsCurrent(previous2.entry, whole2, sessionId2)) return;
+    const { entry, key, at } = this.drawnFrom(origin, sessionId2);
+    if (entry !== previous2.entry) {
+      this.viewOf(entry, entry.state, previous2.requestOf(sessionId2), "reload");
+      this.log(
+        "info",
+        `session view moved sid=${JSON.stringify(sessionId2)} level=${at} entry=${JSON.stringify(key)}`
+      );
+    }
+    this.dropOwned(sessionId2, /* @__PURE__ */ new Set([entry, entry.whole]));
     this.observers.onViewChanged?.(sessionId2);
   }
-  dropDraft(sessionId2) {
-    const key = draftKey(sessionId2);
-    const entry = this.entries.get(key);
-    if (entry !== void 0) this.drop(key, entry, "evict");
+  // Whether `drawn` is a current load of what `session` is drawn from now,
+  // read without touching an entry.
+  drawsCurrent(drawn, whole2, session) {
+    const wholeEntry = this.entries.get(whole2.key);
+    if (wholeEntry === void 0 || !holdsLoadOf(wholeEntry, whole2.offered))
+      return false;
+    const target = this.levelOf(whole2, wholeEntry, session).level ?? whole2;
+    return this.entries.get(target.key) === drawn && holdsLoadOf(drawn, target.offered);
+  }
+  // The entries that were the session's own (an edit's draft, a level view
+  // of it), but for those it still draws.
+  dropOwned(sessionId2, drawn) {
+    for (const [key, entry] of [...this.entries])
+      if (entry.owner === sessionId2 && !drawn.has(entry) && this.entries.get(key) === entry)
+        this.drop(key, entry, "evict");
   }
   // [LAW:single-enforcer] The door to a session's current view, referenced for a
   // synchronous read as `referenceSession` references one, or none: a frame's draw and
@@ -99091,7 +99278,11 @@ var RenderCache = class {
           source: this.deps.source,
           changed: (sid) => this.observers.onViewChanged?.(sid),
           log: this.log,
-          configAccess: () => this.accessTo(entry, state)
+          configAccess: () => this.accessTo(entry),
+          whole: () => ({
+            config: wholeBarOf(entry),
+            authoredRoots: entry.whole.state.authoredRoots
+          })
         },
         currentRequest === void 0 ? void 0 : () => currentRequest(sessionId2)
       );
@@ -99116,14 +99307,19 @@ var RenderCache = class {
   }
   // [LAW:one-source-of-truth] A draft holds its original file content for
   // preview. Only the current host observation says if it can write through.
-  accessTo(entry, state) {
-    const held = this.configDeliveries.get(originKey(entry.origin));
+  //
+  // What may be written is the whole bar's at every level, since a save
+  // writes files the view may leave out. A load is said by the whole bar's
+  // and then the drawn level's, so a level that does not load is said too.
+  accessTo(drawn) {
+    const { whole: whole2 } = drawn;
+    const held = this.configDeliveries.get(originKey(whole2.origin));
     if (held === void 0)
       return {
         kind: "unavailable",
         error: "No current config is held for this session"
       };
-    const error = entry.fault ?? entry.lastError;
+    const error = [whole2, drawn].map((entry) => entry.fault ?? entry.lastError).find((thrown2) => thrown2 !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
     for (const { role, path: path42, content } of held.snapshot.chain)
       if (content.kind === "unreadable")
@@ -99131,7 +99327,7 @@ var RenderCache = class {
           kind: "unavailable",
           error: `The ${role} config layer at ${path42} could not be read: ${content.error}`
         };
-    return { kind: "available", roles: state.writable };
+    return { kind: "available", roles: whole2.state.writable };
   }
   leaseOf(view) {
     const lease = this.viewReferences.get(view);
@@ -99167,10 +99363,11 @@ var RenderCache = class {
   // sweep): its view closes, and the failure no feed shows goes with it.
   retireSession(sessionId2) {
     this.openFailures.delete(sessionId2);
+    this.aims.delete(sessionId2);
     const view = this.views.get(sessionId2);
     if (view !== void 0) this.retireView(view, "idle");
     this.presentations.retire(sessionId2);
-    this.dropDraft(sessionId2);
+    this.dropOwned(sessionId2, /* @__PURE__ */ new Set());
   }
   // [LAW:one-source-of-truth] What every session's open view needs read: the
   // plugin sources its config declares, at their storage folders, the runs
@@ -99284,6 +99481,9 @@ var RenderCache = class {
   // serving it, and its state is retired.
   drop(key, entry, reason) {
     runInAction(() => this.entries.delete(key));
+    for (const [cutKey, cut] of [...this.entries])
+      if (cut.whole === entry && this.entries.get(cutKey) === cut)
+        this.drop(cutKey, cut, reason);
     for (const [session, failure2] of this.openFailures)
       if (failure2.entry === entry) this.openFailures.delete(session);
     this.retire(entry.state, reason, null);
@@ -99323,13 +99523,15 @@ var RenderCache = class {
     const fits2 = () => this.entries.size <= this.maxEntries && this.accountedBytes() <= this.budgetBytes;
     const pinned = new Set(
       [...this.pins.keys()].flatMap((sessionId2) => {
-        const state = this.views.get(sessionId2)?.state ?? this.openFailures.get(sessionId2)?.entry.state;
-        return state === void 0 ? [] : [state];
+        const view = this.views.get(sessionId2);
+        const entry = view === void 0 ? this.openFailures.get(sessionId2)?.entry : this.leaseOf(view).entry;
+        return entry === void 0 ? [] : [entry, entry.whole];
       })
     );
-    for (const [key, evicted2] of this.entries) {
+    const kept2 = /* @__PURE__ */ new Set([served, served.whole, ...pinned]);
+    for (const [key, evicted2] of [...this.entries]) {
       if (fits2()) return;
-      if (evicted2 === served || pinned.has(evicted2.state)) continue;
+      if (kept2.has(evicted2) || this.entries.get(key) !== evicted2) continue;
       this.drop(key, evicted2, "evict");
     }
     if (!fits2())
@@ -101592,7 +101794,7 @@ function viewLanes(parts, sessionId2, committed) {
     const reference = __using(_stack, renderCache.referenceView(sessionId2));
     if (reference === null) return null;
     if (committed === null)
-      return declaredLane(reference.view.source.effective());
+      return declaredLane(reference.view.source.wholeEffective());
     const { config, authoredRoots: authoredRoots2 } = committed.state;
     return declaredLane(
       resolveEffectiveGlobals(
@@ -101708,7 +101910,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const settled = view.source.effective();
   const failure2 = view.source.failure();
   const document = view.source.facts();
-  const declared = declaredLane(settled);
+  const declared = declaredLane(view.source.wholeEffective());
   const drawnBy2 = drawingRenderer(declared, following);
   const runs = runsEffects(drawing2, drawnBy2);
   const transition2 = settled.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
@@ -101920,6 +102122,9 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const mode = modeInForce(
     sessionState.get(sessionId2, CLICK_MODE_KEY),
     surfaceOf(pointer)
+  );
+  const levelHeld = viewHeld(
+    viewLevelOf(sessionState.get(sessionId2, LEVEL_KEY), state.config)
   );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),
@@ -102138,9 +102343,10 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
         copies,
         menu: {
           tick: readings.tick,
-          // [LAW:no-ambient-temporal-coupling] A click mode the user left on
-          // is open state as a menu is: the same idle period ends it.
-          shown: frame2.rows.some((row) => row.kind === "menu") || modeIsOpen(mode),
+          // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
+          // and a level view held, are open state as a menu is: the same idle
+          // period ends them.
+          shown: frame2.rows.some((row) => row.kind === "menu") || modeIsOpen(mode) || levelHeld,
           timeoutS: effective.menuTimeout
         }
       }
@@ -102228,10 +102434,12 @@ function deliver(parts, delivery) {
     answeredClickError(parts.sessionState, candidate.session, clickShown);
   return accepted;
 }
-function statuslineOf({ sessionId: sessionId2, state, view, entry }, drawn, elsewhere, guarded) {
+function statuslineOf({ sessionId: sessionId2, view, entry }, drawn, elsewhere, guarded) {
   if (elsewhere === null || drawn.viewerOpen) return drawn.body;
-  const effective = view.source.effective();
-  const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  const effective = view.source.wholeEffective();
+  const defaultAfterReset = entry.whole.state.rendererAfterReset.get(
+    effective.preset
+  );
   if (defaultAfterReset === void 0)
     throw new Error(
       `No renderer reset default for resolved preset '${effective.preset}'`
@@ -104975,13 +105183,9 @@ var EditTransactions = class {
   }
   configured(origin, snapshot) {
     const key = originKey(origin);
-    const refreshed = [];
-    for (const [sid, { draft }] of this.entries) {
-      if (draft === null || originKey(draft.origin) !== key) continue;
-      draft.updated(snapshot);
-      refreshed.push(sid);
-    }
-    return refreshed;
+    for (const { draft } of this.entries.values())
+      if (draft !== null && originKey(draft.origin) === key)
+        draft.updated(snapshot);
   }
   depth(sid, committed) {
     return this.draft(sid)?.depth() ?? committed.depth(sid);
@@ -105441,7 +105645,6 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
     );
   return { ...layer, snapshot, home };
 }
-var rank = (role) => LAYER_ROLES.indexOf(role);
 function seenBy(layer, read3) {
   const held = (layers) => layers.flatMap((l) => {
     const text7 = requireLayerText(l.path, read3(l.path));
@@ -105450,8 +105653,8 @@ function seenBy(layer, read3) {
   const { chain } = layer.snapshot;
   return {
     ...layer,
-    below: held(chain.filter((l) => rank(l.role) < rank(layer.role))),
-    above: held(chain.filter((l) => rank(l.role) > rank(layer.role)))
+    below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
+    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role)))
   };
 }
 function heldLayer(layer, text7) {
@@ -105473,7 +105676,7 @@ function commit2(store, into, before, after, refuse5) {
   refuseNewDrops(into, was, will);
   refuse5(into, was, will);
   store.record(into.path, before, after);
-  return will.config;
+  return wholeBar(will.config);
 }
 function refuseHidden(into, was, will) {
   if (into.above.length === 0) return;
@@ -106249,15 +106452,15 @@ function proveLoadsAsLayer(ctx, origin, file, text7, read3) {
   return proveLoads(heldLayer2(ctx, origin, layer.role), text7, read3);
 }
 function sessionConfig(ctx) {
-  return ctx.configFor(sessionOrigin(ctx));
+  return ctx.configFor(sessionOrigin(ctx), ctx.session);
 }
 function menuContext(ctx, sid, config) {
   return {
     gate: ctx.gates.state.gateFor(config)
   };
 }
-function nestOf(ctx, origin) {
-  return origin === null ? NO_NEST : disclosureNest(ctx.configFor(origin));
+function nestOf(origin, config) {
+  return origin === null ? NO_NEST : disclosureNest(config(origin));
 }
 function heldLayer2(ctx, origin, role) {
   return writeLayerOf(
@@ -106297,7 +106500,7 @@ var setConfig = (args, ctx) => {
     args: [key = "", incoming = ""]
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate2 = ctx.gates.config.gateFor(config);
   if (!key) {
     throw new BadVerbArgs(
@@ -106308,16 +106511,16 @@ var setConfig = (args, ctx) => {
   if (!result.ok) throw new BadVerbArgs(`set-config: ${result.reason}`);
   const into = heldLayer2(ctx, origin, role);
   const landing2 = durableLanding(
-    config,
+    ctx.wholeConfigFor(origin, sid),
     (k) => ctx.sessionState.get(sid, k),
     key
   );
-  writeValues(editStore(ctx, sid), into, [[landing2.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing2, result.value]]);
   const setting = CONFIG_KEY_TO_SETTING.get(key);
   if (setting !== void 0) ctx.chooseSetting(setting, String(result.value));
   ctx.log(
     "info",
-    `set-config: ${landing2.key}=${result.value} \u2192 ${into.path} (session=${sid})`
+    `set-config: ${landing2}=${result.value} \u2192 ${into.path} (session=${sid})`
   );
 };
 var stepConfig = (args, ctx) => {
@@ -106338,7 +106541,7 @@ var stepConfig = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate2 = ctx.gates.config.gateFor(config);
   const params = gate2.rangeParamsFor(key);
   if (!params) {
@@ -106347,27 +106550,24 @@ var stepConfig = (args, ctx) => {
     );
   }
   const into = heldLayer2(ctx, origin, role);
-  const landing2 = durableLanding(
-    config,
-    (k) => ctx.sessionState.get(sid, k),
-    key
-  );
+  const pick2 = (k) => ctx.sessionState.get(sid, k);
+  const landing2 = durableLanding(ctx.wholeConfigFor(origin, sid), pick2, key);
   const store = editStore(ctx, sid);
   const declared = readDeclared(
     into.path,
     requireLayerText(into.path, store.read(into.path)),
-    landing2.key
+    landing2
   );
   if (declared.kind === "other" || declared.kind === "text") {
     throw new BadVerbArgs(
-      `step-config: ${landing2.key} holds ${declared.source} in ${into.path}, not an integer to step`
+      `step-config: ${landing2} holds ${declared.source} in ${into.path}, not an integer to step`
     );
   }
   const current = declared.kind === "integer" ? clampTo(params, declared.value) : stepFrom(
     "step-config",
     key,
     params,
-    configKeySeed(landing2.globals, key)
+    configKeySeed(renderedGlobals(config, pick2), key)
   );
   const next3 = stepWithin(
     current,
@@ -106378,10 +106578,10 @@ var stepConfig = (args, ctx) => {
   );
   const result = gate2.validate(key, String(next3));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
-  writeValues(editStore(ctx, sid), into, [[landing2.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing2, result.value]]);
   ctx.log(
     "info",
-    `step-config: ${landing2.key} ${current}\u2192${result.value} (by ${by}) \u2192 ${into.path} (session=${sid})`
+    `step-config: ${landing2} ${current}\u2192${result.value} (by ${by}) \u2192 ${into.path} (session=${sid})`
   );
 };
 function headFor(config, name) {
@@ -106537,7 +106737,7 @@ var ringConfig = (args, ctx) => {
     args: [name = "", ...rest3]
   } = configArgs(ctx, "ring-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const whole2 = ctx.wholeConfigFor(origin, ctx.session);
   const into = heldLayer2(ctx, origin, role);
   const { ring, next: next3, turn } = landRing(
     "ring-config",
@@ -106551,10 +106751,10 @@ var ringConfig = (args, ctx) => {
       ))
         return r.shown;
       const key = durableLanding(
-        config,
+        whole2,
         (k) => ctx.sessionState.get(ctx.session, k),
         r.key
-      ).key;
+      );
       const declared = declaredName(
         into.path,
         requireLayerText(
@@ -106602,7 +106802,7 @@ var save = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const pick2 = (key) => ctx.sessionState.get(sid, key);
   const drafts = settingDrafts(config, pick2);
   const placements = placementDrafts(config, pick2);
@@ -106660,7 +106860,7 @@ var savePreset = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-preset", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const snapshot = presetSnapshot(
     config,
     (key) => ctx.sessionState.get(sid, key)
@@ -106695,7 +106895,7 @@ var saveThemeDefault = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-theme-default", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const save2 = themeDefaultSave(
     config,
     (key) => ctx.sessionState.get(sid, key)
@@ -106737,7 +106937,7 @@ var resetConfig = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys3 } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config.gateFor(ctx.configFor(origin)).listKeys();
+  const known = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session)).listKeys();
   const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known.includes(k));
   if (unknown2.length > 0) {
     throw new BadVerbArgs(
@@ -106762,7 +106962,7 @@ var applyLayoutOp2 = (args, ctx) => {
     args: [key = "", opToken = ""]
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin));
+  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate2.listKeys().join(", ")})`
@@ -106830,7 +107030,7 @@ var slash2 = (args, ctx) => {
   const [line = ""] = args;
   const sid = ctx.session;
   const declared = Object.values(
-    ctx.configFor(sessionOrigin(ctx)).actions
+    ctx.configFor(sessionOrigin(ctx), ctx.session).actions
   ).filter((a) => "slash" in a);
   const action2 = declared.find((a) => a.slash === line);
   if (action2 === void 0) {
@@ -106865,14 +107065,14 @@ var slash2 = (args, ctx) => {
 function runOf3({ action: action2, capture: capture4 }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
-  const actions = ctx.configFor(origin).actions;
+  const actions = ctx.configFor(origin, ctx.session).actions;
   const decl = Object.hasOwn(actions, action2) ? actions[action2] : void 0;
   if (decl === void 0 || !("run" in decl)) {
     throw new BadVerbArgs(
       `"${action2}" is not a run action this session's config declares`
     );
   }
-  const sources = ctx.sourcesFor(origin);
+  const sources = ctx.sourcesFor(origin, ctx.session);
   return {
     kind: "run",
     session: sid,
@@ -106958,8 +107158,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const draft = origin === null || ctx.edits.revision(origin, sid) === null ? null : ctx.edits.draft(sid);
   const scoped = draft === null ? ctx : {
     ...ctx,
-    snapshotFor: (of) => ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of),
-    configFor: (of) => ctx.configFor(of, sid)
+    snapshotFor: (of) => ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of)
   };
   const edit = draft?.begin(
     (file, text7, read3) => proveLoadsAsLayer(scoped, origin, file, text7, read3)
@@ -106973,7 +107172,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const failures = [];
   const sessionState = closingView(
     writes2,
-    (target) => target === sid ? nestOf(scoped, origin) : NO_NEST,
+    (target) => target === sid ? nestOf(origin, (of) => scoped.configFor(of, sid)) : NO_NEST,
     (line) => ctx.log("info", line)
   );
   const navigation = (edit?.navigation ?? ctx.navigation).begin(
@@ -107011,7 +107210,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
           destination,
           files,
           ctx.snapshotFor(origin),
-          settingTable(scoped.configFor(origin)).rows
+          settingTable(scoped.wholeConfigFor(origin, sid)).rows
         );
         proveSettingPicks(
           {
@@ -107069,7 +107268,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     if (origin !== null && picks.some((p2) => isPlacementDraftKey(p2.key))) {
       const touched = new Set(picks.map((p2) => p2.key));
       const guards = /* @__PURE__ */ new Set();
-      for (const row of settingTable(scoped.configFor(origin)).placements) {
+      for (const row of settingTable(scoped.wholeConfigFor(origin, sid)).placements) {
         const floor3 = rangeOf(row.decl)?.atLeast;
         if (floor3 === void 0) continue;
         const floorKey = row.key.slice(0, -row.setting.length) + floor3;
@@ -107091,21 +107290,21 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const observe2 = received !== void 0 && origin !== null && ctx.observeSettings ? ctx.observeSettings(
     sid,
     origin,
-    () => scoped.configFor(origin),
+    () => scoped.configFor(origin, sid),
     received,
     animate,
     ruleSeeds
   ) : void 0;
   const before = received !== void 0 && (ctx.settingsChanged || observe2) && origin !== null && (observe2 || journal.writtenFile !== void 0 || saved !== null || requested.finish !== void 0 || aside.held(sid).has(EDIT_MODE_KEY) || [...journal.writes(sid).keys()].some(
     (key) => key === EDIT_MODE_KEY || isSettingKey(key)
-  )) ? visibleSettings(scoped.configFor(origin), pick2) : null;
+  )) ? visibleSettings(scoped.configFor(origin, sid), pick2) : null;
   const dealPicks = new Map(
     [...chosen].flatMap(
       ([key, choice2]) => choice2.options ? [[key, choice2]] : []
     )
   );
   const dealValues = observe2 && animate && origin !== null && dealPicks.size ? visibleSettings(
-    scoped.configFor(origin),
+    scoped.configFor(origin, sid),
     (key) => dealPicks.get(key)?.value ?? pick2(key)
   ) : null;
   const consequence = () => {
@@ -107120,7 +107319,6 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     const end = () => {
       ctx.navigation.landOutsideEdit(visits);
       ctx.edits.close(sid);
-      ctx.editViewChanged(sid);
     };
     try {
       if (edit === void 0) {
@@ -107134,7 +107332,6 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
         );
         if (entering) {
           ctx.edits.open(sid, origin, ctx.snapshotFor(origin), edited);
-          ctx.editViewChanged(sid);
         } else if (edited.size > 0) failed3.push(staleEdit(edited.keys()));
       } else if (saved !== null) {
         saved.commit();
@@ -107145,10 +107342,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
         if (mode !== void 0 && mode !== EDIT_MODE_ARRANGE) {
           edit.leave(clicked);
           end();
-        } else if (moved2) {
-          ctx.edits.changed(sid);
-          ctx.editViewChanged(sid);
-        }
+        } else if (moved2) ctx.edits.changed(sid);
       }
     } catch (e) {
       failed3.push(e);
@@ -107246,17 +107440,27 @@ function runClick(click2, ctx) {
 }
 function closeIdleMenus(sid, context, idle, ctx, effects) {
   journaled("menu-idle", sid, context, ctx, effects, (c) => {
-    const nest = nestOf(c, c.context?.durable.origin ?? null);
+    const origin = c.context?.durable.origin ?? null;
+    const nests = [
+      nestOf(origin, (of) => c.configFor(of, sid)),
+      nestOf(origin, (of) => c.wholeConfigFor(of, sid))
+    ];
     const depth = c.edits.draft(sid)?.depth();
-    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(sessionConfig(c), (key) => c.sessionState.get(sid, key)) > 0;
-    const roots = openRoots(nest, (key) => c.sessionState.get(sid, key)).filter(
-      (root) => !hasWork || !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY)
+    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(
+      c.wholeConfigFor(sessionOrigin(c), sid),
+      (key) => c.sessionState.get(sid, key)
+    ) > 0;
+    const roots = nests.flatMap(
+      (nest) => openRoots(nest, (key) => c.sessionState.get(sid, key)).filter(
+        (root) => !hasWork || !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY)
+      )
     );
     const modeOpen = modeIsOpen(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY))
     );
+    const closing2 = new Set(roots.map(({ key }) => key));
     const closed2 = [
-      ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
+      ...[...closing2].map((key) => ({ key, value: DISCLOSURE_CLOSED })),
       ...modeOpen ? [
         { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
         { key: HOVER_KEY, value: NO_HOVER }
@@ -107562,7 +107766,7 @@ function nextDocument(document, held) {
 // src/renderer/session-source.ts
 init_globals();
 function sessionSource(deps) {
-  return ({ sessionId: sessionId2, state, store, requested, configAccess }) => {
+  return ({ sessionId: sessionId2, state, store, requested, configAccess, whole: whole2 }) => {
     const pick2 = (key) => deps.sessionState.get(sessionId2, key);
     const effective = store.derive(
       "session.effective",
@@ -107572,6 +107776,18 @@ function sessionSource(deps) {
         pick2,
         (preset) => state.authoredRoots.has(preset)
       )
+    );
+    const wholeEffective = store.derive(
+      "session.wholeEffective",
+      "computed",
+      () => {
+        const { config, authoredRoots: authoredRoots2 } = whole2();
+        return resolveEffectiveGlobals(
+          config,
+          pick2,
+          (preset) => authoredRoots2.has(preset)
+        );
+      }
     );
     const record3 = (key, parse3) => {
       const raw = store.derive(key, "computed", () => pick2(key));
@@ -107605,7 +107821,9 @@ function sessionSource(deps) {
         sources: [...state.sources.keys()],
         effective: effective.read(),
         configFacts: {
-          ...settingCounts(state.config, state.fileHeldSettings, pick2),
+          // What a save writes is counted against the whole bar, whatever
+          // level the view draws.
+          ...settingCounts(whole2().config, state.fileHeldSettings, pick2),
           picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess()))
@@ -107629,6 +107847,7 @@ function sessionSource(deps) {
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw3.read().effective,
+      wholeEffective: () => wholeEffective.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
       // run the host has not read for this session yet.
@@ -107917,9 +108136,7 @@ function mainRenderer(parts, stores) {
   const command2 = (event) => commands[event.kind](event);
   const configured = (origin, config) => runEach([
     () => parts.renderCache.configure(origin, config),
-    () => runEach(
-      parts.edits.configured(origin, config).map((sid) => () => parts.renderCache.refreshEditedView(sid))
-    )
+    () => parts.edits.configured(origin, config)
   ]);
   const notify2 = (event, record3, effects, frames) => {
     switch (event.kind) {
@@ -108104,6 +108321,9 @@ function mainRenderer(parts, stores) {
         runEach([
           () => time.runDue(),
           () => closeIdleMenus2(parts, effects, busy),
+          // A close can let a level view go: the frames drawn next draw the
+          // entry the session is drawn from now.
+          () => parts.renderCache.settleViews(),
           () => feeds.drawDue({ at: time.at, tick: time.tick }, frames, prepare2)
         ]);
         return;
@@ -108183,6 +108403,7 @@ function mainRenderer(parts, stores) {
   let pruneOwed = false;
   const declare = (configOffered) => {
     pruneOwed ||= configOffered;
+    parts.renderCache.settleViews();
     let next3 = declaration.read();
     if (next3 !== observed2 && next3.unprepared.length > 0) {
       for (const origin of next3.unprepared)
@@ -108453,14 +108674,15 @@ function build(booted, attached, settingsChanged) {
     now: now3,
     history: settingsHistory,
     edits,
-    editViewChanged: (sid) => renderCache.refreshEditedView(sid),
     navigation: navigationHistory,
     // The config of the entry the session's renders draw from, brought up to
     // what was offered to it (`getOrCreate`), so a save compares against the
     // config the bar draws next, never one a newer offer replaced.
     configFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.config,
+    // The whole bar that entry is a level of, or the entry itself.
+    wholeConfigFor: (origin, sid) => wholeBarOf(renderCache.getOrCreate(origin, sid)),
     // The storage folders of the same entry `configFor` reads the config of.
-    sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
+    sourcesFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.sources,
     diagnosticCopy: (sessionId2, by, key) => renderCache.drawnCopy(sessionId2, by, key)
   };
   return mainRenderer(

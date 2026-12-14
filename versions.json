@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "bc40fb9db51eff0481d4baa772e5f7d36a72ae9d",
+      "timestamp": "2026-12-14T19:02:17.171Z",
+      "commits": [
+        {
+          "sha": "bc40fb9db51eff0481d4baa772e5f7d36a72ae9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:00:03-07:00",
+          "message": "feat(settings): draw a session's bar at one saved level (#1106)\n\n* feat(settings): draw a session's bar at one saved level\n\nA layout group may declare `level: \"user\" | \"project\" | \"local\"`. While it\nis open, that session's bar is drawn from the saved files up to that level\nwith its unsaved picks on top, so it shows what the level would draw were\nthe picks saved there. Closing it, closing whatever encloses it, Back, or\nthe menus' idle close lets the view go and the bar draws every level again.\n\nThe level is session state. A view writes no file, moves no other\nsession's bar, and keeps what the session may write and the lanes it is\ndrawn on, which are read from the whole bar's entry at every level. A level\nview is one more render-cache entry, shared per directory and level,\ncharged as an entry, sharing its compile and, where the files beneath the\ncut are the same, its load, and evicted with the directory's entry. Every\nsession's view follows what it is drawn from through one settle as each\nturn ends and before a due turn draws, which replaces the edit-only\nrefresh.\n\n* fix(settings): judge a level view's clicks by the level it draws\n\nA click while a session views its bar at one saved level now gates, nests\nand saves against that level's config, as the bar it sees. A level a session\ncan view is \"every\" when no view is held, so a view at local is held too and\nthe menus' idle close ends it. The settle that moves views tries each move\nonce, so a load that throws is not retried at frame rate; the session's next\nrequest retries it and shows the failure. A level group in a file its own\nlevel leaves out is a load error, and a level whose own files do not load\nshows its error on the bar.\n\n* fix(settings): a save while a level is viewed compares against the whole bar\n\nA view changes what is drawn and nothing else. A click is still gated and\ndispatched by the bar it was drawn on, but a save, a preset save, a theme\ndefault save, an edit save and the idle close's count of an edit's work now\ncompare the picks against the whole bar, since they write files the view\nleaves out. The idle close ends menus that either bar nests, and a plain\ngroup cannot hold the level key.\n\n* fix(settings): a write lands where the whole bar reads it, and a level needs its group\n\nA persisted click while a level is viewed (set-config, step-config,\nring-config) now lands where the whole bar reads the file, as a save does,\nso the same click lands in one place whether or not a view is held. A\nstepper still steps from the value the clicked bar shows. The whole bar is\na type of its own, so nothing that decides where a write lands or what a\nsave compares against can be handed a level's config; that also moves the\nmenu's save count onto the whole bar.\n\nA session's level is now the level of a group the config declares on the\nlevel key, so a group renamed or removed while open asks for no view and\nthe bar draws every level as the config lands. The idle close's own term\nfor the level key is gone: the level key closes through the same roots as\nevery disclosure.\n\n* fix(settings): a level view's bar is drawn on the lane the whole bar chooses\n\nA view changes what is drawn, never which engine draws it. The draw now\nselects its lane from the whole bar's settings, as the host's surface\ndoes, so a project file that hands the bar to a pane keeps it there while\na view at the user level is held. The statusline's handoff line says what a\nreset leaves by the whole bar too. A view's opener names the whole bar it\ndraws part of, so no level's config passes for it by default.\n\n* fix(settings): the whole bar a view names carries its own preset roots\n\nThe globals resolved over the whole bar read which preset roots the user's\nfile authors from the whole bar too, never from the level drawn, since that\npath is decided by the merged config at the top of the chain.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1102",
       "ref": "refs/pull/1102/merge",
       "sha": "18e988cf76d489a43f94e0cfcffaed3e53e70810",
@@ -253,21 +268,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T11:17:51-07:00",
           "message": "fix(test): launch Chrome once under its own budget before the window replays\n\nEach replay is its own headless Chrome process. The first one on a runner also paid the machine's cold start inside its 30 s test budget, and on a loaded CI runner (run 49351148401) it timed out as a replay failure while the six later replays passed at ~6.5 s each. A beforeAll now launches Chrome once with a 90 s budget and fails loudly naming the launch and its elapsed time.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c11b9136d115fd67f296ec57c97537a22ac2a97b",
-      "timestamp": "2026-12-14T18:24:31.866Z",
-      "commits": [
-        {
-          "sha": "c11b9136d115fd67f296ec57c97537a22ac2a97b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:22:24-07:00",
-          "message": "refactor(daemon): representation-first pass over pane visibility, relaunch, limits, log, facts (#1110)\n\n* refactor(daemon): a tmux pane is the set of its memberships, and a view compares by one key\n\n* refactor(daemon): the first document restamps against one that holds no fact\n\n* refactor(daemon): assemble a document from its parts in one return\n\n* refactor(daemon): a breach's identity parses to its process, unnamed included, and rotation's keep is always given\n\n* refactor(daemon): a memory report always has a probe, and footprint's failure is asked once\n\n* refactor(daemon): an empty probe answer is one rule, said once\n\n* refactor(daemon): the attach runtime is decided once, and an armed handoff is abandoned one way\n\n* refactor(daemon): the replacement pane's remain-on-exit is set one way\n\n* refactor(daemon): every open after the log's first is a break by count, and an exit-less reply settles with a no-op\n\n* refactor(daemon): pane visibility takes a parsed pane hint or none\n\n* refactor(daemon): address law-review pass 1 on the daemon slice\n\n* test(daemon): a source and a run named like an inherited member\n\n* refactor(daemon): address law-review pass 2 on the daemon slice\n\nA driverless agent is refused for its own reason, the source pane's\nremain-on-exit is parsed before the helper is armed, the attach runtime\nis a bun-or-node variant parsed once, and a pane's memberships are\nnon-empty by construction."
         }
       ]
     },
