@@ -23,6 +23,8 @@ function show(
     scroll: { ...MANUAL_SCROLL, ...location },
     tick: 0,
     background: new RichText(""),
+    leading: new RichText(""),
+    extraControls: () => [],
     button: (label, to) => {
       if (to) targets.set(label, to);
       return new RichText(label);
@@ -110,6 +112,7 @@ test("paging back over a wrapped paragraph uses the same screenful it advanced f
       tick: 0,
       scroll: { ...MANUAL_SCROLL, ...location },
       leading: new RichText("✕ ⚠ "),
+      extraControls: () => [],
       background: new RichText(""),
       button: (label, move) => {
         if (move) arrows.set(label, move);

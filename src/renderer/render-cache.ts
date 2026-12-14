@@ -262,6 +262,11 @@ export interface RenderCacheObservers {
   readonly onViewChanged?: (sessionId: SessionId) => void;
 }
 
+const NO_OBSERVERS: Required<RenderCacheObservers> = {
+  onReload: () => {},
+  onViewChanged: () => {},
+};
+
 // [LAW:types-are-the-program] The observer's view of an entry: an ALLOW-LIST
 // of the load's outcome. Nothing that owns a resource — the SourceRegistry, the validator disposers, the render-cell sink — crosses
 // this seam, so a handle added to either type later is closed by
@@ -1421,7 +1426,7 @@ export class RenderCache<
   // number: nothing here can hold more than the value it reads.
   private readonly budgetBytes: ByteCount;
   private readonly maxEntries: number;
-  private readonly observers: RenderCacheObservers;
+  private readonly observers: Required<RenderCacheObservers>;
 
   constructor(
     deps: RenderDeps<S, F>,
@@ -1439,7 +1444,9 @@ export class RenderCache<
     this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
-    this.observers = opts.observers ?? {};
+    // [LAW:dataflow-not-control-flow] An observer nobody passed is one that
+    // does nothing, resolved here once.
+    this.observers = { ...NO_OBSERVERS, ...opts.observers };
   }
 
   // A `config` turn: what discovery found at `origin` now. The offer is
@@ -1608,7 +1615,7 @@ export class RenderCache<
           `render-cache entry projectDir=${projectDir} cwd=${cwd} load=${entry.state.load.key.slice(0, 12)} compile=${entry.state.load.compile.key.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`,
         ),
       // An entry just created was drawn by no session.
-      () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind),
+      () => this.observers.onReload(entry, [], { kind: "open" }, loaded.kind),
     ]);
 
     return entry;
@@ -1692,7 +1699,7 @@ export class RenderCache<
       this.viewOf(entry, entry.state, requested, "reload");
     if (this.deps.editRevision(origin, sessionId) === null)
       this.dropDraft(sessionId);
-    this.observers.onViewChanged?.(sessionId);
+    this.observers.onViewChanged(sessionId);
   }
 
   private dropDraft(sessionId: SessionId): void {
@@ -1843,7 +1850,7 @@ export class RenderCache<
         facts,
         {
           source: this.deps.source,
-          changed: (sid) => this.observers.onViewChanged?.(sid),
+          changed: (sid) => this.observers.onViewChanged(sid),
           log: this.log,
           configAccess: () => this.accessTo(entry, state),
         },
@@ -2350,7 +2357,7 @@ export class RenderCache<
       // and charges the views it reopened, once their predecessors are
       // retired.
       () => this.fit(entry),
-      () => this.observers.onReload?.(entry, sessions, cause, loaded.kind),
+      () => this.observers.onReload(entry, sessions, cause, loaded.kind),
     ]);
   }
 

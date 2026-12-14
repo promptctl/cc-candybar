@@ -49,9 +49,10 @@ export interface TextPanelOptions {
     to: PanelMove | null,
     description: string,
   ) => RichText;
-  readonly extraControls?: (compact: boolean) => readonly RichText[];
+  readonly extraControls: (compact: boolean) => readonly RichText[];
   readonly background: RichText;
-  readonly leading?: RichText;
+  // Drawn ahead of the first row's text.
+  readonly leading: RichText;
 }
 
 export interface TextPanel {
@@ -99,7 +100,7 @@ function toolbar(
         "change auto-scroll speed",
       ),
     );
-    controls.push(...(o.extraControls?.(compact) ?? []));
+    controls.push(...o.extraControls(compact));
     return controls;
   }
   const full = make(false)
@@ -191,9 +192,9 @@ export function textPanel(
   const lines = content.flatMap((line) => line.copy().expandTabs().split("\n"));
   if (!lines.length) lines.push(o.background.blankCopy());
   const prefix = o.leading
-    ?.copy()
+    .copy()
     .truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
-  const leadWidth = prefix?.cellLength ?? 0;
+  const leadWidth = prefix.cellLength;
   const toolAt = (top: TextPosition) => {
     // Even a one-row panel needs room to make progress through its text.
     const rest = lines[top.line]?.plain.slice(top.offset) ?? "";
@@ -243,7 +244,7 @@ export function textPanel(
       if (ordered(nextLine, start) === 0) nextLine = next;
       if (paint) {
         let row = o.background.blankCopy(" ".repeat(inset));
-        if (i === 0 && prefix) row = row.append(prefix);
+        if (i === 0) row = row.append(prefix);
         if (clipped) row = row.append("…");
         else if (read) row = row.append(line!.slice(from.offset, read.end));
         row = row.padRight(Math.max(0, inset + lead + room - row.cellLength));
