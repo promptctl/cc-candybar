@@ -59,6 +59,10 @@ import { layerFlags } from "../config/layer-role.js";
 export interface SessionSource extends ViewSource {
   readonly payload: () => ViewPayload;
   readonly effective: () => EffectiveGlobals;
+  // The same globals resolved over the whole bar: what decides the lane a
+  // bar is drawn on, and what a reset of it leaves, whatever level a view
+  // draws. A view changes what is drawn, never which engine draws it.
+  readonly wholeEffective: () => EffectiveGlobals;
   readonly transition: () => SettingsTransitions;
   readonly settingValues: () => ReadonlyMap<string, string | null>;
   // The session's world state (src/facts/world-state.ts), as the host last
@@ -107,6 +111,15 @@ export function sessionSource(
       resolveEffectiveGlobals(state.config, pick, (preset) =>
         state.authoredRoots.has(preset),
       ),
+    );
+    // A user file's authored roots are the whole bar's too: no level cuts it.
+    const wholeEffective = store.derive(
+      "session.wholeEffective",
+      "computed",
+      () =>
+        resolveEffectiveGlobals(wholeBar(), pick, (preset) =>
+          state.authoredRoots.has(preset),
+        ),
     );
     // [LAW:one-source-of-truth] A speed checkpoint changes just the session
     // record. Keep each parsed record (and its cached strips) for the lifetime
@@ -170,6 +183,7 @@ export function sessionSource(
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw.read().effective,
+      wholeEffective: () => wholeEffective.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
       // run the host has not read for this session yet.

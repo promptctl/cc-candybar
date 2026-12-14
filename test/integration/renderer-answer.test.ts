@@ -1955,6 +1955,83 @@ describe("a level view", () => {
     expect(textOf(parseFrame(again.bar))).toContain("PROJECT-SAYS");
   });
 
+  // The project's file hands the bar to a tmux pane, and the session follows
+  // that pane. A view at the user level leaves the project's file out, but the
+  // pane still draws the bar, so the statusline still says where it went, and
+  // offers no reset the project's pin would undo.
+  test("a level view hands the bar to the lane the whole bar chooses, and says what a reset leaves", async () => {
+    const t = await levelBar();
+    const { r } = t;
+    const origin = checked(undefined, "level.json5").requested;
+    const config = t.rig.cache.snapshotFor(origin);
+    answered(
+      await handIn(r, {
+        kind: "config",
+        origin,
+        config: {
+          ...config,
+          chain: config.chain.map((layer) =>
+            layer.role === "project"
+              ? {
+                  ...layer,
+                  content: {
+                    kind: "text",
+                    text: JSON.stringify({
+                      globals: { renderer: "tmux" },
+                      segments: { said: { template: "PROJECT-SAYS" } },
+                    }),
+                  },
+                }
+              : layer,
+          ),
+        },
+      }),
+    );
+    answered(
+      await handIn(r, {
+        kind: "viewers",
+        viewers: {
+          [SESSION]: {
+            lanes: {
+              statusline: { subscribers: 1, drawing: true },
+              pane: { subscribers: 1, drawing: true },
+            },
+            pointer: null,
+            shown: true,
+            joined: 1,
+          },
+        },
+      }),
+    );
+    const whole = await dueFrame(t.r, 1);
+    const handoffText = (frame: typeof whole) =>
+      frame.handoff === null ? null : textOf(parseFrame(frame.handoff));
+    expect(handoffText(whole)).toContain("stays chosen by its config");
+    answered(await done(t.r, { session: SESSION, id: whole.receipt }, true));
+
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, askerOf("user"));
+    answered(await followFeed(t.r));
+    answered(
+      await handIn(r, {
+        kind: "viewers",
+        viewers: {
+          [SESSION]: {
+            lanes: {
+              statusline: { subscribers: 1, drawing: true },
+              pane: { subscribers: 1, drawing: true },
+            },
+            pointer: null,
+            shown: true,
+            joined: 1,
+          },
+        },
+      }),
+    );
+    const atUser = await dueFrame(t.r, 2);
+    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
+    expect(handoffText(atUser)).toBe(handoffText(whole));
+  });
+
   // [LAW:no-ambient-temporal-coupling] A view held is open state, so its
   // draw starts the menus' idle period; the close that ends it lets the
   // view go before the same due turn draws the feed's frame.

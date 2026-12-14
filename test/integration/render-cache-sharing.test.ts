@@ -1,4 +1,5 @@
 import { withoutCheckout } from "../helpers/working-directory";
+import { wholeBar } from "../../src/config/view-level";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -158,6 +159,8 @@ const render = (
     source: SOURCES_NOTHING,
     changed: () => {},
     log: () => {},
+    // Every state drawn here is an entry's whole bar: no view is held.
+    wholeBar: () => wholeBar(state.config),
   });
   try {
     return drawnBytes(view);

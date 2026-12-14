@@ -293,16 +293,15 @@ export function viewLanes(
   // [LAW:effects-at-boundaries] Only the whole bar's committed settings
   // declare a live host surface. A draft changes the bar's preview until
   // Save lands, and a level view changes what is drawn, never which window,
-  // pane or engine draws it.
-  const surface = committed ?? {
-    settings: parts.sessionState,
-    state: reference.entry.whole.state,
-  };
-  const { config, authoredRoots } = surface.state;
+  // pane or engine draws it: with no draft, the view's own resolution of the
+  // whole bar, which its draw selects its lane by.
+  if (committed === null)
+    return declaredLane(reference.view.source.wholeEffective());
+  const { config, authoredRoots } = committed.state;
   return declaredLane(
     resolveEffectiveGlobals(
       config,
-      (key) => surface.settings.get(sessionId, key),
+      (key) => committed.settings.get(sessionId, key),
       (preset) => authoredRoots.has(preset),
     ),
   );
@@ -559,8 +558,10 @@ export function drawRender(
   const settled = view.source.effective();
   const failure = view.source.failure();
   const document = view.source.facts();
-  // The lane the session's renderer selects, as drawn.
-  const declared = declaredLane(settled);
+  // [LAW:one-source-of-truth] The lane the session's renderer selects, by
+  // the whole bar: a level view changes what is drawn, never which engine
+  // draws it, so the host's surface (`viewLanes`) and the draw agree.
+  const declared = declaredLane(view.source.wholeEffective());
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
   const transition =
@@ -1427,15 +1428,19 @@ export function deliver(
 // one list, and its click opens the one viewer: while it is open the statusline
 // shows it, the same body the lanes draw.
 function statuslineOf(
-  { sessionId, state, view, entry }: RenderSetup,
+  { sessionId, view, entry }: RenderSetup,
   drawn: DrawnBar,
   elsewhere: Lane | null,
   guarded?: boolean,
 ): Frame {
   if (elsewhere === null || drawn.viewerOpen) return drawn.body;
 
-  const effective = view.source.effective();
-  const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  // [LAW:one-source-of-truth] What a reset leaves is the whole bar's, as
+  // the lane it hands off to is: a view leaves out files a reset keeps.
+  const effective = view.source.wholeEffective();
+  const defaultAfterReset = entry.whole.state.rendererAfterReset.get(
+    effective.preset,
+  );
   // [LAW:no-silent-failure] The reset defaults hold one entry for each preset
   // the config resolves, so a missing one is a broken load, said as one
   // rather than drawn as some renderer.

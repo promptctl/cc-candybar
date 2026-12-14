@@ -1230,7 +1230,9 @@ export interface ViewDeclaring<S extends ViewSource = ViewSource> {
   readonly changed: (sessionId: SessionId) => void;
   readonly log: DaemonLogger;
   readonly configAccess?: () => ConfigAccess;
-  readonly wholeBar?: () => WholeBar;
+  // The whole bar the state draws all or part of: an opener says which, since
+  // a level's state cannot tell.
+  readonly wholeBar: () => WholeBar;
 }
 
 function standaloneRequest<F>(facts: F) {
@@ -1258,8 +1260,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     changed,
     log,
     configAccess = () => ({ kind: "available", roles: state.writable }),
-    // A view opened on a state alone draws the whole bar it loaded.
-    wholeBar: whole = () => wholeBar(state.config),
+    wholeBar: whole,
   }: ViewDeclaring<S>,
   currentRequest?: () => F,
 ): SessionView<S, F> {
