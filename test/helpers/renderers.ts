@@ -69,6 +69,9 @@ export const NO_STORES: SlotStores = {
   take: () => {},
   moved: () => ({ released: [], handed: [] }),
   released: () => {},
+  prepareSettings: () => {
+    throw new Error("this rig keeps no session settings");
+  },
 };
 
 // The config discovery of a rig whose renderer names no origin: one it
