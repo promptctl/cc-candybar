@@ -44,10 +44,12 @@ const claimKey = (claim: SourceClaim): string => JSON.stringify([claim.pid]);
 const describe = ({ socket, server, pane }: TmuxHint) =>
   `pane ${pane} on ${socket} (server ${server})`;
 
-// A process is its pid on its tty: a pid reused on another terminal is
-// another process.
-const sameProcess = (a: PaneProcess | null, b: PaneProcess): boolean =>
-  a !== null && a.pid === b.pid && a.tty === b.tty;
+// A pane's process is its pid on its tty: a pid reused on another terminal
+// is another process, and no process is the same as none.
+const sameTerminalProcess = (
+  a: PaneProcess | null,
+  b: PaneProcess | null,
+): boolean => a !== null && b !== null && a.pid === b.pid && a.tty === b.tty;
 
 // Bound an unresolved source independently of the contents of client packets.
 const MAX_PENDING_CLAIMS = 256;
@@ -167,12 +169,11 @@ export class TmuxSourceAuthority {
     }
   }
 
-  // [LAW:dataflow-not-control-flow] A server the host cannot read locates no
-  // process, and says nothing of who owns the pane. A read server locates the
-  // pane's foreground process: the same one as before changes nothing, and
-  // any move of the foreground (none now, another process, or one other than
-  // the owner's) ends the ownership it held.
+  // A read server locates the pane's foreground process: the same one as
+  // before changes nothing, and the owner stays only while it is that process.
   private locate(held: Held, view: ServerView | null): void {
+    // [LAW:no-silent-failure] A server the host cannot read locates no
+    // process and says nothing of who owns the pane, so ownership stands.
     if (view === null) {
       held.physical = null;
       this.refresh(held);
@@ -181,14 +182,9 @@ export class TmuxSourceAuthority {
     const fact = paneIn(view, held.source);
     held.located = fact !== undefined;
     const pane = fact?.process ?? null;
-    if (pane !== null && sameProcess(held.physical, pane)) return;
-    if (
-      pane === null ||
-      held.physical !== null ||
-      (held.owner !== null && !sameProcess(held.owner, pane))
-    )
-      this.clearOwner(held);
-    held.physical = pane === null ? null : { pid: pane.pid, tty: pane.tty };
+    if (pane !== null && sameTerminalProcess(held.physical, pane)) return;
+    if (!sameTerminalProcess(held.owner, pane)) this.clearOwner(held);
+    held.physical = pane;
     this.refresh(held);
   }
 
