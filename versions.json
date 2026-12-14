@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1096",
+      "ref": "refs/pull/1096/merge",
+      "sha": "8a47a4a217c15e5fa2cbcfc066114ff274524c2f",
+      "timestamp": "2026-12-14T11:59:38.967Z",
+      "commits": [
+        {
+          "sha": "8a47a4a217c15e5fa2cbcfc066114ff274524c2f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T04:58:24-07:00",
+          "message": "Merge f5d5d41ceed4a37b24325a99735bf108ac45a557 into 543e73c77a517163b424d542a11455632d6f7bda\n"
+        },
+        {
+          "sha": "f5d5d41ceed4a37b24325a99735bf108ac45a557",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T04:54:25-07:00",
+          "message": "feat(agents): draw the bar in Antigravity CLI through one agent definition per coding agent\n\nClaude Code, Antigravity CLI and muse are each an AgentDefinition chosen from the hook payload: hook parsing, the facts the agent can supply, pane actions, resume, and settings location. Install writes Antigravity CLI's statusline alongside Claude Code's. Refs brandon-agent-launcher-sr1q.d3i.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1095",
       "ref": "refs/pull/1095/merge",
       "sha": "7a4a998b5adf50915c7d715fdffe29b7e39f39c7",
