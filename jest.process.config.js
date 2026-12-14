@@ -11,14 +11,11 @@ export default {
   testMatch: TEST_MATCH,
   reporters: reportersFor("process"),
   roots: [`<rootDir>/${PROCESS_TIER_DIR}`],
-  // A process-tier file is never one busy
-  // process: its worker drives a real daemon, the renderers that daemon
-  // launches, a cold start of the bundle for every CLI call, and sometimes a
-  // headless Chrome, mostly in sequence. A worker per core therefore asks for
-  // at least twice the cores there are, and every test's fixed budget then
-  // pays for its neighbours' cold starts. Half the cores leaves each worker
-  // the core its children run on.
-  // The shared cap still bounds a machine with more cores.
+  // [LAW:no-ambient-temporal-coupling] This config sets the tier's
+  // concurrency. Measured on CI: with one worker per core, every file ran 3-7x
+  // slower than locally and fixed test budgets ran out. Inferred: each worker
+  // keeps about two cores busy (itself plus the daemon, renderer or browser it
+  // drives), so it gets one worker per two cores, under the shared cap.
   maxWorkers: Math.max(
     1,
     Math.min(base.maxWorkers, Math.floor(os.availableParallelism() / 2)),
