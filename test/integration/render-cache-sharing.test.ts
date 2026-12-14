@@ -160,7 +160,10 @@ const render = (
     changed: () => {},
     log: () => {},
     // Every state drawn here is an entry's whole bar: no view is held.
-    wholeBar: () => wholeBar(state.config),
+    whole: () => ({
+      config: wholeBar(state.config),
+      authoredRoots: state.authoredRoots,
+    }),
   });
   try {
     return drawnBytes(view);

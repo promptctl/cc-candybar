@@ -1031,7 +1031,10 @@ describe("an installed plugin", () => {
         source: SOURCES_NOTHING,
         changed: () => {},
         log: () => {},
-        wholeBar: () => wholeBar(unread.state!.config),
+        whole: () => ({
+          config: wholeBar(unread.state!.config),
+          authoredRoots: unread.state!.authoredRoots,
+        }),
       });
       try {
         const s = unread.state!;

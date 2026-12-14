@@ -1201,9 +1201,19 @@ export interface SourcedView {
   readonly store: VariableStore;
   readonly requested: () => ViewFacts;
   readonly configAccess: () => ConfigAccess;
-  // The whole bar the state is a level of, or the state's own config: what a
-  // save would write is counted against it, whatever level is drawn.
-  readonly wholeBar: () => WholeBar;
+  // The whole bar the state is a level of, or the state's own: what a save
+  // would write is counted against, and what the lane is chosen by, whatever
+  // level is drawn.
+  readonly whole: () => WholeState;
+}
+
+// [LAW:one-source-of-truth] The whole bar's config and the presets whose
+// root the user's file authors there, taken together from one state: which
+// path a preset's root lives at is decided by the merged config at the top of
+// the chain, so a level's answer is not the whole bar's.
+export interface WholeState {
+  readonly config: WholeBar;
+  readonly authoredRoots: ReadonlySet<string>;
 }
 
 export type SourceOf<S extends ViewSource> = (view: SourcedView) => S;
@@ -1232,7 +1242,7 @@ export interface ViewDeclaring<S extends ViewSource = ViewSource> {
   readonly configAccess?: () => ConfigAccess;
   // The whole bar the state draws all or part of: an opener says which, since
   // a level's state cannot tell.
-  readonly wholeBar: () => WholeBar;
+  readonly whole: () => WholeState;
 }
 
 function standaloneRequest<F>(facts: F) {
@@ -1260,7 +1270,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     changed,
     log,
     configAccess = () => ({ kind: "available", roles: state.writable }),
-    wholeBar: whole,
+    whole,
   }: ViewDeclaring<S>,
   currentRequest?: () => F,
 ): SessionView<S, F> {
@@ -1284,7 +1294,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
       store: registry.variableStore,
       requested: request.read,
       configAccess,
-      wholeBar: whole,
+      whole,
     });
     // [LAW:single-enforcer] Inputs and slots read this source at draw time.
     bindView(state.compiled, registry.variableStore, registry, source);
@@ -2045,7 +2055,10 @@ export class RenderCache<
           changed: (sid) => this.observers.onViewChanged?.(sid),
           log: this.log,
           configAccess: () => this.accessTo(entry),
-          wholeBar: () => wholeBarOf(entry),
+          whole: () => ({
+            config: wholeBarOf(entry),
+            authoredRoots: entry.whole.state.authoredRoots,
+          }),
         },
         currentRequest === undefined
           ? undefined

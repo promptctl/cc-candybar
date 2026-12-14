@@ -99,7 +99,7 @@ export interface SessionSourceDeps {
 export function sessionSource(
   deps: SessionSourceDeps,
 ): SourceOf<SessionSource> {
-  return ({ sessionId, state, store, requested, configAccess, wholeBar }) => {
+  return ({ sessionId, state, store, requested, configAccess, whole }) => {
     const pick = (key: string): string | null =>
       deps.sessionState.get(sessionId, key);
     // [LAW:one-source-of-truth] Every globals field resolved once per change
@@ -112,14 +112,15 @@ export function sessionSource(
         state.authoredRoots.has(preset),
       ),
     );
-    // A user file's authored roots are the whole bar's too: no level cuts it.
     const wholeEffective = store.derive(
       "session.wholeEffective",
       "computed",
-      () =>
-        resolveEffectiveGlobals(wholeBar(), pick, (preset) =>
-          state.authoredRoots.has(preset),
-        ),
+      () => {
+        const { config, authoredRoots } = whole();
+        return resolveEffectiveGlobals(config, pick, (preset) =>
+          authoredRoots.has(preset),
+        );
+      },
     );
     // [LAW:one-source-of-truth] A speed checkpoint changes just the session
     // record. Keep each parsed record (and its cached strips) for the lifetime
@@ -159,7 +160,7 @@ export function sessionSource(
         configFacts: {
           // What a save writes is counted against the whole bar, whatever
           // level the view draws.
-          ...settingCounts(wholeBar(), state.fileHeldSettings, pick),
+          ...settingCounts(whole().config, state.fileHeldSettings, pick),
           picked: deps.sessionState.picked(sessionId).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess())),
