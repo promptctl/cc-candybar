@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 // [LAW:single-enforcer] readdir and the forward read come from the gated
 // transcript-fs owner, not node:fs/promises — the in-flight-I/O bound lives at
 // one seam.
@@ -124,45 +123,6 @@ export type RenderHookData = Omit<ClaudeHookData, "workspace"> & {
     readonly current_dir?: string;
   };
 };
-
-// The directories a session's Claude Code keeps its transcripts under:
-// the one its environment names (the `claudeConfigDir` hint), else the two
-// default locations that exist.
-//
-// [LAW:single-enforcer] The directory comes from the session's reported
-// environment (detectClaudeConfigDir, src/claude-settings.ts): this runs in
-// the detached daemon, whose own CLAUDE_CONFIG_DIR answers for whichever
-// session spawned it.
-export function getClaudePaths(
-  detected: string | undefined,
-  homeDir: string,
-): string[] {
-  if (detected !== undefined) return [detected];
-  return [join(homeDir, ".config", "claude"), join(homeDir, ".claude")].filter(
-    (dir) => existsSync(dir),
-  );
-}
-
-export async function findProjectPaths(
-  claudePaths: readonly string[],
-): Promise<string[]> {
-  const projectPaths: string[] = [];
-
-  for (const claudePath of claudePaths) {
-    const projectsDir = join(claudePath, "projects");
-    // [LAW:no-silent-failure] A directory with no `projects/` yet has no
-    // projects; one that cannot be listed is the caller's failure, never an
-    // empty tree.
-    const entries = await unlessGone(
-      readdir(projectsDir, { withFileTypes: true }),
-    );
-    for (const entry of entries ?? []) {
-      if (entry.isDirectory()) projectPaths.push(join(projectsDir, entry.name));
-    }
-  }
-
-  return projectPaths;
-}
 
 // A read of something that may have gone (or never been): `undefined` on
 // ENOENT, the read's own throw otherwise.

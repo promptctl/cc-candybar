@@ -515,8 +515,9 @@ describe("Antigravity CLI resume and prompt detection", () => {
       ),
     ).toEqual({ kind: "ready" });
 
-    // Colored placeholder text in styledScreen -> ready (not a draft)
-    const placeholderStyled = `${esc}[38;2;255;255;255m> ${esc}[39m ${esc}[38;2;120;120;120mAuto mode — type a message${esc}[39m`;
+    // Colored placeholder text in styledScreen -> ready (not a draft). The
+    // rows are captured from a live agy pane (`tmux capture-pane -e`).
+    const placeholderStyled = `${esc}[38;2;122;162;247m>${esc}[39m ${esc}[38;2;126;134;173mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)${esc}[39m`;
     expect(
       promptState(
         {
@@ -529,7 +530,7 @@ describe("Antigravity CLI resume and prompt detection", () => {
     ).toEqual({ kind: "ready" });
 
     // Plain user draft after `>` -> draft (refused safely because agy has no Ctrl+S)
-    const draftStyled = `${esc}[38;2;255;255;255m>${esc}[39m half typed thought`;
+    const draftStyled = `${esc}[38;2;122;162;247m>${esc}[39m half typed thought`;
     expect(
       promptState(
         {

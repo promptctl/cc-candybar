@@ -152,12 +152,6 @@ export function settingsLevel(
   };
 }
 
-export function readSessionStatusLine(
-  files: ClaudeSettingsFiles,
-): SessionStatusLine {
-  return sessionStatusLine(files, levelsAt("user", [files.userFile]));
-}
-
 // [LAW:one-source-of-truth] Claude Code's precedence over the files every
 // session reads: managed settings over the user's file. The managed files
 // merge `managed-settings.json` first, then each visible `*.json` in

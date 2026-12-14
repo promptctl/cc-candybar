@@ -193,7 +193,11 @@ export const CLAUDE_TRANSCRIPT_FORMAT: TranscriptFormat = {
 
 // [LAW:parse-dont-validate] The one parse of a line's object into the entry
 // the folds read, in the transcript's own dialect, keeping only the fields
-// they use.
+// they use: the full object (whose content arrays hold complete LLM response
+// text) is dropped straight away, so the GC reclaims it instead of pinning it.
+// A line whose usage or timestamp the folds cannot read is dropped, never an
+// entry the folds count wrongly or silently skip.
+// [LAW:one-source-of-truth] All callers go through here; no second parse path.
 function entryOf(
   parsed: Record<string, unknown>,
   format: TranscriptFormat,

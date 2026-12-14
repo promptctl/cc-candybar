@@ -50,27 +50,22 @@ client becomes the first feeder, Muse's log watcher the second.
 interface SessionSighting {
   v: 1;                              // contract version, below
   sessionId: SessionId;              // stable for the session's whole life
-  agent: string;                     // who runs it: "claude-code", "muse", …
+  agent: string;                     // its agent definition: "claude-code", "muse", …
   workspace: {
     currentDir: string;              // where the agent works
     projectDir: string;              // where its project settings live
     addedDirs?: string[];            // further roots the session reads
   };
-  model: { id: string; displayName: string };
+  model?: { id: string; displayName: string };  // absent before one is chosen
+  conversation: "started" | "pending";  // pending: the agent's process, awaiting one
+  dataDir?: string;                  // the agent's data directory, if not its default
   pane?: { socket: string; server: number; paneId: string };  // its tmux pane
   pid?: number;                      // the agent's own process, if nameable
   transcript?: { path: string };     // a log the daemon's folds can read
   facts?: SightingFacts;             // what the feeder measured itself
   factsFailed?: SightingFactsFailed; // what it could not parse, and why
   fields?: Readonly<Record<string, JsonValue>>;  // the agent's own, unread
-  capabilities: {
-    facts: readonly SightingFactKind[];   // which facts this feeder can supply
-    actions: "none" | "menu" | "pane";    // what clicks may ask of the agent
-  };
 }
-
-type SightingFactKind =
-  | "cost" | "context" | "rateLimits" | "activity" | "effort" | "sessionName";
 
 // The parse failure of each fact a feeder read and could not use, by the
 // section it came from: the reason, in the feeder's words.
@@ -117,8 +112,6 @@ not in the shape, however freely an agent offers it.
 | `facts` | The payload overlays the hook carries today — cost, context window, rate limits (`hookSectionsOf`, `src/daemon/foundations/hook-sections.ts`; laid over the folds in `composePayload`). A feeder with no readable transcript supplies these itself; one with a transcript may omit what the fold derives |
 | `factsFailed` | The bar's naming of a section the feeder could not parse (`hookSectionsError` today). A failed fact is a different fact from an absent one, so it carries its reason, never a zero |
 | `fields` | The template surface: templates read the agent's own fields (`.model`, `.workspace`, and whatever else the agent sends) as payload data. The daemon carries this bag unread — it is data for templates, never a fact the daemon reasons from |
-| `capabilities.facts` | Which of the above a feeder can ever supply, so absent data means "this agent cannot say", never "measured zero" |
-| `capabilities.actions` | Click routing: `pane` for actions typed into the agent's pane, `menu` for bar-owned menu state only, `none` for a display-only feed. A click beyond the declared level is refused visibly, never silently dropped |
 
 What a sighting never carries: git state, tmux's view of panes, host name and
 user, file facts. The daemon gathers those itself from the workspace and the
@@ -132,7 +125,7 @@ string or null spelling of "not measured" in a sighting — `null` survives only
 inside `facts.context` and `facts.rateLimits`, where it already means "the
 agent answered and the answer is: not yet" (a session before its first
 response), a different fact from "this feeder cannot measure it", which is
-the field's absence plus its kind missing from `capabilities.facts`. A feeder
+the field's absence. A feeder
 never invents a number for a fact it cannot see.
 
 ### Lifecycle

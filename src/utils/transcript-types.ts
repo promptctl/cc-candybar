@@ -15,17 +15,31 @@ export interface UsageCounts {
 // [LAW:types-are-the-program] Readonly throughout: one window's parse is
 // shared by every fold that reads it, so an entry is never a fold's to change.
 export interface ParsedEntry {
+  // Epoch milliseconds: a number, which no fold sharing the entry can change
+  // as it could a Date.
   readonly timestampMs: number;
+  // [LAW:one-source-of-truth] The pruned projection carries every scalar any
+  // consumer reads, and nothing else: holding a line's parsed JSON (its
+  // content arrays hold whole responses) costs hundreds of MB of heap churn
+  // per re-parse. `kind` is the one classification the folds read.
   readonly kind: MessageKind;
   readonly message: {
     readonly id?: string;
     readonly usage?: UsageCounts;
     readonly model?: string;
+    // Why a response stopped: `tool_use` while its turn goes on.
     readonly stopReason?: string;
   };
   readonly costUSD?: number;
   readonly isSidechain?: boolean;
+  // [LAW:one-source-of-truth] What this entry says the agent is DOING,
+  // projected by its dialect's parse rather than by a second scanner
+  // (src/utils/transcript-activity.ts). Same discipline as `kind`: bounded
+  // scalars, never a content array. Undefined for every entry that
+  // contributes no activity, which is most of them.
   readonly activity?: EntryActivity;
+  // The API request a response answered; with the message's id, it names the
+  // response whose blocks Claude Code writes as a run of entries.
   readonly requestId?: string;
 }
 

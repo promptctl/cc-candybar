@@ -42,11 +42,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { findProjectPaths, foldAppended } from "../../src/utils/claude";
+import { foldAppended } from "../../src/utils/claude";
+import { claudeTodayTarget } from "../../src/agents/claude-code";
+import { TRANSCRIPT_LISTING } from "../../src/daemon/cache/session-usage-store";
 import { mainChain } from "../helpers/transcript-records";
-import { transcriptWindows } from "../helpers/transcript-windows";
-
-import { claudeTranscript } from "../helpers/transcript-windows";
+import { claudeTranscript, transcriptWindows } from "../helpers/transcript-windows";
 // Synthetic transcript tree: K project dirs × J .jsonl files. Sized so one
 // render alone fans out to hundreds of concurrent fs ops (K readdirs + J stats
 // + J parses per project), and the bound child will cap that at a small
@@ -126,7 +126,7 @@ function burst(renderConcurrency: number): Promise<unknown> {
   return Promise.all(
     Array.from({ length: renderConcurrency }, () =>
       Promise.all([
-        findProjectPaths([root]),
+        claudeTodayTarget([root]).transcripts(TRANSCRIPT_LISTING),
         ...allFiles().map((f) =>
           foldAppended(transcriptWindows(), claudeTranscript(f), undefined, 0, (n, entries) => n + entries.length),
         ),

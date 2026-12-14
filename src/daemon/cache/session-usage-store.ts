@@ -77,7 +77,7 @@ import {
 // [LAW:effects-at-boundaries] The filesystem an agent's transcript listing
 // walks: the gated directory read every transcript scan shares, a directory
 // gone since its parent's listing being none.
-const TRANSCRIPT_LISTING: TranscriptListing = {
+export const TRANSCRIPT_LISTING: TranscriptListing = {
   readdir: async (dir) =>
     (await unlessGone(gatedReaddir(dir, { withFileTypes: true })))?.map(
       (entry) => ({ name: entry.name, isDirectory: entry.isDirectory() }),

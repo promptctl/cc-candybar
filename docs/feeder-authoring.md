@@ -72,14 +72,15 @@ read it hide or degrade. Two rules follow:
   estimated percentage. Muse has no cost in its records, so Muse bars show
   no cost; its context shows token counts from the translated transcript,
   with no window size claimed and therefore no percentage invented.
-- **Declare what clicks may ask.** `capabilities.actions` is one of `none`
-  (display only), `menu` (bar-owned menus work; nothing is typed into the
-  agent), or `pane` (actions may type into the agent's pane, like Claude
-  Code's slash commands). Typing assumes the agent's input box understands
-  what is typed — Muse's does not, so the Muse feeder declares `menu`, and a
-  click that would type is **refused with the reason on the bar**, never
-  silently dropped. Declare the highest level you have actually watched
-  work, not the one you hope for.
+- **Say what clicks may ask in the agent's definition.** The agent your
+  sighting names has one definition (`src/agents/`), and its actions are one
+  of `none` (display only), `menu` (bar-owned menus work; nothing is typed
+  into the agent), or `pane` (actions may type into the agent's pane, like
+  Claude Code's slash commands). Typing assumes the agent's input box
+  understands what is typed — Muse's does not, so Muse's definition says
+  `menu`, and a click that would type is **refused with the reason on the
+  bar**, never silently dropped. Give it the highest level you have actually
+  watched work, not the one you hope for.
 
 ## The pane, end to end
 
