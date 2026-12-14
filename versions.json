@@ -4,15 +4,22 @@
     {
       "version": "pr-1104",
       "ref": "refs/pull/1104/merge",
-      "sha": "f75c1cd3c55f268a46318d676f025c8178dc2fdb",
-      "timestamp": "2026-12-14T17:42:52.823Z",
+      "sha": "1999abfb3cb440c1d409551e0bbeb26c21ca18f6",
+      "timestamp": "2026-12-14T17:45:40.468Z",
       "commits": [
         {
-          "sha": "f75c1cd3c55f268a46318d676f025c8178dc2fdb",
+          "sha": "1999abfb3cb440c1d409551e0bbeb26c21ca18f6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:40:01Z",
-          "message": "Merge 646257b4cb0e8003c9ce3ff639a530bc500fd48d into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+          "timestamp": "2026-12-14T17:42:56Z",
+          "message": "Merge 30a54fd382f646152b7d62611aef08a354843d14 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "30a54fd382f646152b7d62611aef08a354843d14",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:42:42-07:00",
+          "message": "refactor(dsl): a kept rule's timed answer collects outside a draw; one reads record per draw\n"
         },
         {
           "sha": "646257b4cb0e8003c9ce3ff639a530bc500fd48d",
@@ -389,56 +396,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T10:24:48-07:00",
           "message": "refactor(daemon): renderer host carries its declaration, deliveries and effect kinds in data\n\nA start resets the declared subscriptions to a fresh undeclared record\ninstead of three undefined fields, an origin nobody follows is the\nordinary unfollowed delivery, each effect kind has one exhaustive arm,\nwhether a turn's acts are performed is decided once per turn, a turn no\nrenderer received is its own variant, a click's pending hold is a\nrelease the admission carries, and a host's stores always prepare\nsettings.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1101",
-      "ref": "refs/pull/1101/merge",
-      "sha": "9e191aaa7cfee81e0c90fb0f13af8c7a444b3ff9",
-      "timestamp": "2026-12-14T17:34:32.638Z",
-      "commits": [
-        {
-          "sha": "9e191aaa7cfee81e0c90fb0f13af8c7a444b3ff9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:31:19-07:00",
-          "message": "Merge 50a8b47297400700f199624e326d9c29bd5ad0bf into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "50a8b47297400700f199624e326d9c29bd5ad0bf",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:31:03-07:00",
-          "message": "fix(agents): a copied resume line reaches the person's own claude\n\n`env -u CLAUDE_CONFIG_DIR claude` looks claude up on PATH and skips a\nclaude that is a shell alias or function, so the default-config resume\nline, the one most people copy, failed for them. The shell line now\nleaves an unset variable to the person's shell. AgentCommand keeps\nnull-means-unset for a spawn that runs without a shell. The shell test\nruns the line through a claude shell function in sh, zsh, bash and fish.\n"
-        },
-        {
-          "sha": "2651149142cdfa7e9d9ce6ab45a18e69c38a14b8",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:24:19-07:00",
-          "message": "refactor(agents): one type for an agent cc-candybar can start\n\nLaunchableAgent is an agent's sessionVariables with a launch that is not\nnull, and launchableOf is the one place a definition narrows into it.\nstartCommandOf and resumeCommandOf take it whole, so a launch can't be\npaired with another agent's data-directory variable, and\nresumeCommandOf's null now means only that the agent cannot resume.\nClaude Code's definition is typed launchable, so `--help` passes it as it\nis, and the separate launch export is gone. The projection takes the\ndomain's word, resume, for continuing a conversation by its id.\n"
-        },
-        {
-          "sha": "d63b9b3b8ff69048e80f8216151e770fd3dc1026",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:18:18-07:00",
-          "message": "refactor(agents): start an agent at a place, and resume on top of it\n\nThe base projection is now startCommandOf: an agent's launch facts at a\nplace, under a data directory, with no session needed. continueCommandOf\nadds the conversation, and the bar's resume line is a thin caller that\nchooses between them. `--help` and the relaunch failure message call the\nsame projections, so neither builds a Claude command by hand.\n\nA launch states the variables it always starts with, and an add-dir flag\nonly when the agent has one. A command for the agent's default data\ndirectory unsets the variable (`env -u`), so a copied line or a daemon\nspawn never inherits another directory. AgentCommand always has a\ndirectory. The doc's launch example is a family of the doc-snippet\ncontract, and the shell test runs the unset line in every shell.\n"
-        },
-        {
-          "sha": "183b3b5d5e7544da9b2cf20eb86d45a3c43a706c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:05:36-07:00",
-          "message": "refactor(agents): an agent's launch states its facts as values\n\nA definition's launch is now its program, start arguments, the arguments\nbefore a conversation id (null when it cannot resume) and its added-directory\nflag. One projection in src/agents/launch.ts builds every command from them:\nthe session's project directory, the data directory under the agent's\nsessionVariables.dataDir, and each added directory passed again. No agent\nwrites command-building code, and the launch and the session environment\nname the data directory from one place.\n\nThe projection takes the session itself and reads its conversation through\nthe one conversationOf rule the session environment also uses. The bar's\nresume line, the relaunch failure message and the tests all go through\nresumeLineOf. A sighting's added directories are parsed once into a list,\nand the doc's launch example is read by its own test.\n"
-        },
-        {
-          "sha": "49aec87bca4e3d0dc4cabc373d61fc40aad86f5b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:50:54-07:00",
-          "message": "feat(agents): every agent definition says how to start the agent\n\nAn agent's definition now carries its launch: the command that starts it\nafresh in a workspace, and the command that continues one of its\nconversations, or none for an agent that cannot. Each command is data\n(directory, variables, program, arguments), so the launcher can run it\ndirectly and the bar's resume action spells it as a shell line.\n\nLaunching and resuming were one string-returning function, which left an\nagent that can start but not resume no way to say so: its resume button\nwould have copied a fresh start. The resume command now comes from one\nprojection over the launch, and is absent for such a conversation.\n\nThe command type was named for Claude Code while Antigravity CLI used it\ntoo; it is now the agent command, spelled by shellCommandLine.\n\ndocs/feeder-authoring.md states the contract, with an imaginary agent's\nlaunch beside Claude Code's.\n"
         }
       ]
     },

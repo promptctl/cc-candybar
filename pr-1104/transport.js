@@ -87053,17 +87053,17 @@ function bindClock(at, timeline) {
       onValidity: (interval) => {
         hear(drawInProgress("validity").collector.reads, interval);
       }
-    },
-    reads: forever()
+    }
   };
+  const reads = forever();
   const own2 = {
     drawing: bound,
-    collector: { reads: bound.reads, derivation: null }
+    collector: { reads, derivation: null }
   };
   context = own2;
   return {
-    heard: () => bound.reads.instant ?? bound.reads.validUntil,
-    validAt: (next3) => validClockReads(bound.reads, next3, timeline),
+    heard: () => reads.instant ?? reads.validUntil,
+    validAt: (next3) => validClockReads(reads, next3, timeline),
     // [LAW:no-silent-failure] A draw ends only from its own scope, with no
     // timed answer open inside it.
     [disposeSymbol]: () => {
@@ -92249,8 +92249,7 @@ var SourceRegistry = class {
   get region() {
     return this.options.region;
   }
-  // Whether `name` lives in `registry`'s store: a view asks it of its
-  // directory.
+  // Whether `name` lives in `registry`'s own store.
   static owns(registry2, name) {
     return registry2.options.store.has(name);
   }
@@ -96523,8 +96522,7 @@ function toCachePolicy(cache2, helpers, at) {
     throw new Error(
       `Unknown CacheDecl arm \u2014 loader invariant violated: ${JSON.stringify(cache2)}`
     );
-  const lower2 = CACHE_POLICY[arm3];
-  return lower2(cache2, helpers, at);
+  return CACHE_POLICY[arm3](cache2, helpers, at);
 }
 function toSourceParse(parse3, dflt) {
   switch (parseArm(parse3)) {
