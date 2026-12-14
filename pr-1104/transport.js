@@ -86871,6 +86871,8 @@ var DAY2 = 24 * HOUR2;
 var MONTH2 = 31 * DAY2;
 var YEAR2 = 366 * DAY2;
 var TOKEN_UNITS = [
+  // The clock reads milliseconds, so every fraction changes each one.
+  [1, [".000", ".999", ".000000", ".999999", ".000000000", ".999999999"]],
   [SECOND2, ["5", "05"]],
   [MINUTE2, ["4", "04"]],
   [HOUR2, ["3", "03", "15"]],
@@ -86884,7 +86886,10 @@ var TOKEN_UNIT = new Map(
   TOKEN_UNITS.flatMap(([unit, tokens]) => tokens.map((t2) => [t2, unit]))
 );
 function tokenUnit(token) {
-  return TOKEN_UNIT.get(token) ?? 1;
+  const unit = TOKEN_UNIT.get(token);
+  if (unit === void 0)
+    throw new Error(`Go layout token "${token}" has no civil unit`);
+  return unit;
 }
 function nextCivil(at, fields4, unit) {
   const offset = fields4.offsetSeconds * SECOND2;
@@ -87008,9 +87013,12 @@ var forever = () => ({
 var context = null;
 var tracking = () => getGlobalState().trackingDerivation;
 function timedAnswer(evaluate) {
-  const outer = drawInProgress("timed answer");
+  const outer = context;
   const reads = forever();
-  context = { ...outer, collector: { reads, derivation: tracking() } };
+  context = {
+    drawing: outer === null ? null : outer.drawing,
+    collector: { reads, derivation: tracking() }
+  };
   try {
     return { value: evaluate(), reads };
   } finally {
@@ -87022,7 +87030,8 @@ function hear(into, mark3) {
   into.validUntil = Math.min(into.validUntil, mark3.validUntil);
 }
 function hearClockReads(reads) {
-  const into = drawInProgress("cached clock reads").collector.reads;
+  if (context === null) return;
+  const into = context.collector.reads;
   hear(into, reads);
   if (reads.instant !== void 0) into.instant = reads.instant;
   if (reads.requiresDate) into.requiresDate = true;
@@ -87082,10 +87091,10 @@ function requireDrawInput(path42) {
     );
 }
 function drawInProgress(read3) {
-  if (context === null) {
+  if (context === null || context.drawing === null) {
     throw new Error(`the clock was read outside a draw (${read3})`);
   }
-  return context;
+  return { drawing: context.drawing, collector: context.collector };
 }
 function clockRead(read3) {
   const derivation = tracking();
@@ -92104,12 +92113,7 @@ var EMPTY_INPUT = { string: "", number: 0, boolean: false };
 var SourceRegistry = class {
   constructor(options) {
     this.options = options;
-    const { store, region, defaultEmptyValue, sessionState } = options;
-    [this.store, this.region] = [store, region];
-    [this.defaultEmptyValue, this.sessionState] = [
-      defaultEmptyValue,
-      sessionState
-    ];
+    const { region } = options;
     this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
     this.cleanups.push(observe(this.subscriptionsNow, () => {
@@ -92224,17 +92228,13 @@ var SourceRegistry = class {
   // show (openView).
   publishedNow = computed(
     () => ({
-      values: this.sourceNames.map((name) => this.store.stored(name)),
+      values: this.sourceNames.map((name) => this.options.store.stored(name)),
       faults: [...this.policyFaults.values(), ...this.runFaults.values()]
     })
   );
   published() {
     return this.publishedNow.get();
   }
-  store;
-  region;
-  defaultEmptyValue;
-  sessionState;
   // [LAW:one-source-of-truth] A session's view of this directory home: a
   // registry over a store of its own that reads through to this one. Its
   // inputs, state, derivations and failures are its own; a directory value it
@@ -92242,10 +92242,17 @@ var SourceRegistry = class {
   // and is disposed on its own.
   view() {
     return new ViewRegistry(
-      { ...this.options, store: this.store.view() },
-      this,
-      this.store
+      { ...this.options, store: this.options.store.view() },
+      this
     );
+  }
+  get region() {
+    return this.options.region;
+  }
+  // Whether `name` lives in `registry`'s store: a view asks it of its
+  // directory.
+  static owns(registry2, name) {
+    return registry2.options.store.has(name);
   }
   // [LAW:one-source-of-truth] The registry IS the owner of its store — every
   // variable it declares lives there, and the renderer reads back through it.
@@ -92253,16 +92260,16 @@ var SourceRegistry = class {
   // the one store without threading a second reference that could diverge (the
   // action runtime reads current values from this exact store).
   get variableStore() {
-    return this.store;
+    return this.options.store;
   }
   // ─── Synchronous source kinds ─────────────────────────────────────────────
   // literal: type inferred from value; box written once at declaration and never again.
   declareLiteral(name, value) {
-    this.store.defineBox(name, typeOf(value), value);
+    this.options.store.defineBox(name, typeOf(value), value);
   }
   // A document that is a known failure for as long as it is declared.
   declareFailedDocument(name, reason) {
-    this.store.defineDocument(name, failed(reason, "parse"));
+    this.options.store.defineDocument(name, failed(reason, "parse"));
   }
   // A plugin's source: a document derived from the reading its view's payload
   // carries at the source's own name — ok, absent or failed as the storage
@@ -92271,7 +92278,7 @@ var SourceRegistry = class {
   // that did not take the source the config declares: a bug, read as a failure
   // naming the variable, never as absent.
   declareSourceDocument(name) {
-    this.store.defineDerivedDocument(
+    this.options.store.defineDerivedDocument(
       name,
       () => sourceReading(name, this.inputs.get().read(name))
     );
@@ -92289,7 +92296,7 @@ var SourceRegistry = class {
   // that lacks the path (brandon-unfiled-3248.8ro6). A path the draw's own
   // instant answers (DRAW_PROJECTIONS) is a projection, read by each draw.
   declareInput(name, path42, type3, varDefault, derivation) {
-    this.store.defineDerived(
+    this.options.store.defineDerived(
       name,
       type3,
       derivation,
@@ -92325,15 +92332,15 @@ var SourceRegistry = class {
   // it is handed in; an unset variable is the fallback, with the reason on
   // the variable. Always a string: env vars are text by nature.
   declareEnv(name, envVar, varDefault) {
-    const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", PENDING);
+    const fallback = varDefault ?? this.options.defaultEmptyValue;
+    this.options.store.defineBox(name, "string", PENDING);
     runInAction(() => this.envNames.push(envVar));
     this.cleanups.push(
       reaction(
         () => this.inputs.get().env(envVar),
         (fact) => {
           this.noteOutcome(name, fact, `env var "${envVar}" is not set`);
-          this.store.setBox(
+          this.options.store.setBox(
             name,
             fact.kind === "pending" ? fact : orElse(fact, fallback)
           );
@@ -92460,18 +92467,21 @@ var SourceRegistry = class {
   // for a run that read nothing (a missing file, a command that failed, blank
   // output) and for a key that failed before it ever answered.
   scalarPublisher(name, varDefault) {
-    const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", PENDING);
+    const fallback = varDefault ?? this.options.defaultEmptyValue;
+    this.options.store.defineBox(name, "string", PENDING);
     return {
       unanswered: (reading) => {
-        this.store.setBox(
+        this.options.store.setBox(
           name,
           reading.kind === "pending" ? reading : fallback
         );
       },
       answered: (outcome) => {
         this.noteOutcome(name, outcome);
-        this.store.setBox(name, orElse(outcome, fallback));
+        this.options.store.setBox(
+          name,
+          orElse(outcome, fallback)
+        );
       }
     };
   }
@@ -92497,12 +92507,12 @@ var SourceRegistry = class {
   // that settle; a document that was never good shows it at once.
   documentPublisher(name, varDefault) {
     const standIn4 = (outcome) => varDefault === void 0 ? outcome : ok(varDefault);
-    this.store.defineDocument(name, PENDING);
+    this.options.store.defineDocument(name, PENDING);
     let clearSettling;
     let showingRead = false;
     this.cleanups.push(() => clearSettling?.());
     return {
-      unanswered: (reading) => this.store.setDocument(
+      unanswered: (reading) => this.options.store.setDocument(
         name,
         reading.kind === "pending" ? reading : standIn4(reading)
       ),
@@ -92515,10 +92525,10 @@ var SourceRegistry = class {
         const torn2 = showingRead && readText && outcome.kind !== "ok";
         const show = () => {
           showingRead = outcome.kind === "ok";
-          this.store.setDocument(name, next3);
+          this.options.store.setDocument(name, next3);
         };
         if (torn2) {
-          clearSettling = this.store.clock.after(
+          clearSettling = this.options.store.clock.after(
             `torn write settle ${name}`,
             TORN_WRITE_SETTLE_MS,
             show
@@ -92542,7 +92552,7 @@ var SourceRegistry = class {
       name,
       opts.type,
       opts.derivation,
-      () => parsedTpl.evaluate(buildScope(this.store)).map((f) => f.plain).join(""),
+      () => parsedTpl.evaluate(buildScope(this.options.store)).map((f) => f.plain).join(""),
       opts.varDefault
     );
   }
@@ -92564,7 +92574,7 @@ var SourceRegistry = class {
   // instant to read until a draw binds one, and cycles are the loader's to
   // refuse (validateNoCycles) [LAW:single-enforcer].
   declareDerived(name, type3, derivation, derive, fallback) {
-    this.store.defineDerived(name, type3, derivation, () => {
+    this.options.store.defineDerived(name, type3, derivation, () => {
       try {
         const result = coerceToType(derive(), type3);
         this.lastErrors.delete(name);
@@ -92588,21 +92598,21 @@ var SourceRegistry = class {
   // [LAW:dataflow-not-control-flow] Same body every evaluation; values
   // determine the result, never whether code runs.
   declareState(name, opts) {
-    const empty3 = this.defaultEmptyValue;
-    this.store.defineComputed(name, "string", () => {
+    const empty3 = this.options.defaultEmptyValue;
+    this.options.store.defineComputed(name, "string", () => {
       return opts.read(this.held(opts.key)) ?? empty3;
     });
   }
   // The raw spelling the bound view's session holds at `key`, before any
   // variable's default or fold reads it.
   held(key) {
-    return this.sessionState.get(this.session(), key);
+    return this.options.sessionState.get(this.session(), key);
   }
   // [LAW:one-source-of-truth] The revision of the session state this render's
   // `state` variables read (SessionStateReader.revision), found the way they
   // find it: through the session id the render was handed.
   stateRevision() {
-    return this.sessionState.revision(this.session());
+    return this.options.sessionState.revision(this.session());
   }
   // The session the bound view draws for (InputSource.session): pending, as
   // every input is, before a view is bound.
@@ -92662,7 +92672,7 @@ var SourceRegistry = class {
   dispose() {
     for (const cleanup of this.cleanups) cleanup();
     this.cleanups.length = 0;
-    return this.store.dispose();
+    return this.options.store.dispose();
   }
   // ─── Private helpers ──────────────────────────────────────────────────────
   // [LAW:single-enforcer] One place that maps every CachePolicy kind to the
@@ -92687,7 +92697,7 @@ var SourceRegistry = class {
         return this.answeredUnder(name, () => {
           try {
             return ok(
-              parsedKey.evaluate(buildScope(this.store)).map((f) => f.plain).join("")
+              parsedKey.evaluate(buildScope(this.options.store)).map((f) => f.plain).join("")
             );
           } catch (e) {
             const pending = readPending(e);
@@ -92700,7 +92710,9 @@ var SourceRegistry = class {
       }
       case "depends_on": {
         return this.answeredUnder(name, () => {
-          const keys3 = policy.varNames.map((n) => this.store.changeKey(n));
+          const keys3 = policy.varNames.map(
+            (n) => this.options.store.changeKey(n)
+          );
           return keys3.some((key) => key.kind === "pending") ? PENDING : ok(keys3.flatMap((key) => key.kind === "ok" ? [key.value] : []));
         });
       }
@@ -92747,7 +92759,7 @@ var SourceRegistry = class {
   }
   emptyInput(type3) {
     try {
-      return coerceToType(this.defaultEmptyValue, type3);
+      return coerceToType(this.options.defaultEmptyValue, type3);
     } catch (e) {
       if (!(e instanceof TypeError)) throw e;
       return EMPTY_INPUT[type3];
@@ -92755,7 +92767,7 @@ var SourceRegistry = class {
   }
   recordError(name, message) {
     this.lastErrors.set(name, {
-      timestamp: this.store.clock.now(),
+      timestamp: this.options.store.clock.now(),
       message
     });
   }
@@ -92768,7 +92780,7 @@ var SourceRegistry = class {
       if (outcome.kind !== "failed") faults.delete(name);
       else if (faults.get(name)?.message !== outcome.reason)
         faults.set(name, {
-          timestamp: this.store.clock.now(),
+          timestamp: this.options.store.clock.now(),
           message: outcome.reason
         });
     });
@@ -92786,16 +92798,14 @@ var SourceRegistry = class {
   }
 };
 var ViewRegistry = class extends SourceRegistry {
-  constructor(options, directory, directoryStore) {
+  constructor(options, directory) {
     super(options);
     this.directory = directory;
-    this.directoryStore = directoryStore;
   }
   directory;
-  directoryStore;
   // A directory value's record is the directory's.
   getLastError(name) {
-    return this.directoryStore.has(name) ? this.directory.getLastError(name) : super.getLastError(name);
+    return SourceRegistry.owns(this.directory, name) ? this.directory.getLastError(name) : super.getLastError(name);
   }
   cachePolicyFaults() {
     return new Map([
@@ -96506,7 +96516,13 @@ var CACHE_POLICY = {
   never: () => ({ kind: "never" })
 };
 function toCachePolicy(cache2, helpers, at) {
-  const arm3 = Object.keys(cache2)[0];
+  const arm3 = Object.keys(cache2).find(
+    (key) => Object.hasOwn(CACHE_POLICY, key)
+  );
+  if (arm3 === void 0)
+    throw new Error(
+      `Unknown CacheDecl arm \u2014 loader invariant violated: ${JSON.stringify(cache2)}`
+    );
   const lower2 = CACHE_POLICY[arm3];
   return lower2(cache2, helpers, at);
 }
