@@ -96,7 +96,9 @@ const BUNDLED: Readonly<Record<string, ModelRates>> = {
 };
 
 // A model id no entry of a table matches is priced as the model of the first
-// family whose names it contains.
+// family that names its version under another spelling: a provider's prefix,
+// a date, a dotted version. A family names one version only, so a model
+// released after the table is no family's.
 interface Family {
   readonly names: readonly string[];
   readonly model: string;
@@ -116,10 +118,18 @@ const FAMILIES: readonly Family[] = [
     names: ["haiku-4.5", "4-5-haiku", "haiku-4-5"],
     model: "claude-haiku-4-5-20251001",
   },
-  { names: ["haiku"], model: "claude-haiku-4-5-20251001" },
-  { names: ["opus"], model: "claude-opus-4-20250514" },
-  { names: ["sonnet"], model: "claude-sonnet-4-5-20250929" },
 ];
+
+// [LAW:no-silent-failure] Whether `id` spells the version `name` names: the
+// name followed by a further version number (`opus-4` in `claude-opus-4-7`)
+// is a later model, which another model's rates would misprice. A date or a
+// provider's suffix after it (`-20250514`, `-v1:0`) is the same version.
+function namesVersion(id: string, name: string): boolean {
+  for (let at = id.indexOf(name); at !== -1; at = id.indexOf(name, at + 1)) {
+    if (!/^[-.]?\d{1,2}(?!\d)/.test(id.slice(at + name.length))) return true;
+  }
+  return false;
+}
 
 // [LAW:one-source-of-truth] A table answers each model's rates, and what it
 // resolved for a model is kept inside it: a table that replaces it brings its
@@ -149,7 +159,7 @@ export class PriceTable {
     }
     for (const { names, model: family } of FAMILIES) {
       const rates = this.models.get(family);
-      if (rates !== undefined && names.some((n) => lower.includes(n))) {
+      if (rates !== undefined && names.some((n) => namesVersion(lower, n))) {
         return rates;
       }
     }

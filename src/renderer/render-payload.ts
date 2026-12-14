@@ -566,13 +566,17 @@ export interface HostPayloadOf<P> {
   readonly ssh: boolean;
 }
 
+// `unpriced` counts the responses `cost` leaves out, having no price: a cost
+// with any is a lower bound.
 export interface SessionPayload {
   readonly cost?: number;
+  readonly unpriced?: number;
   readonly tokens?: number;
 }
 
 export interface TodayPayload {
   readonly cost?: number;
+  readonly unpriced?: number;
   readonly tokens?: number;
 }
 
@@ -994,7 +998,11 @@ export function composePayload(
   // null sub-fields become absent keys here; an input's fallback chain
   // fills in the declared DSL default and records a last_error per field.
   const sessionPayload = over(lanes.usage, (usage) =>
-    pickNonNull({ cost: usage.cost, tokens: usage.tokens }),
+    pickNonNull({
+      cost: usage.cost,
+      unpriced: usage.unpriced,
+      tokens: usage.tokens,
+    }),
   );
   const metricsPayload = over(lanes.metrics, (metrics) =>
     pickNonNull({
@@ -1249,7 +1257,11 @@ export function todayOf(
   if (fact.kind !== "ok") return undefined;
   const today = projectToday(fact.value, at, calendar);
   return today.kind === "ok"
-    ? { cost: today.value.cost, tokens: today.value.tokens }
+    ? {
+        cost: today.value.cost,
+        unpriced: today.value.unpriced,
+        tokens: today.value.tokens,
+      }
     : undefined;
 }
 

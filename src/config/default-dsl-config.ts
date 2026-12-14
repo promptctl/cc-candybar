@@ -401,6 +401,14 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       type: "number",
       default: 0,
     },
+    // Responses the cost leaves out, having no price: a cost with any is a
+    // lower bound, which the bundled cost segments draw as `≥`.
+    "session.unpriced": {
+      kind: "input",
+      path: "session.unpriced",
+      type: "number",
+      default: 0,
+    },
 
     // Today — daemon folds today's cross-session total from the SessionUsageStore.
     "today.cost": {
@@ -412,6 +420,12 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     "today.tokens": {
       kind: "input",
       path: "today.tokens",
+      type: "number",
+      default: 0,
+    },
+    "today.unpriced": {
+      kind: "input",
+      path: "today.unpriced",
       type: "number",
       default: 0,
     },
@@ -803,7 +817,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       description:
         "This session's cost and token total, with a budget warning once a budget is configured.",
       template:
-        '§ {{ template "formatCost" .session.cost }} ({{ template "formatTokens" .session.tokens }})' +
+        '§ {{ if .session.unpriced }}≥{{ end }}{{ template "formatCost" .session.cost }} ({{ template "formatTokens" .session.tokens }})' +
         '{{ template "budgetStatus" (dict "cost" .session.cost "budget" .settings.budget "warn" .settings.warnAt) }}',
       // [LAW:dataflow-not-control-flow] A budget of 0 is budgetStatus's
       // non-displayable value, so a placement with no budget renders no
@@ -815,7 +829,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       description:
         "Today's cost and tokens across every session, with a budget warning once a budget is configured.",
       template:
-        '☉ {{ template "formatCost" .today.cost }} ({{ template "formatTokens" .today.tokens }})' +
+        '☉ {{ if .today.unpriced }}≥{{ end }}{{ template "formatCost" .today.cost }} ({{ template "formatTokens" .today.tokens }})' +
         '{{ template "budgetStatus" (dict "cost" .today.cost "budget" .settings.budget "warn" .settings.warnAt) }}',
       settings: budgetSettings(50),
     },

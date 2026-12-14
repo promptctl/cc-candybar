@@ -18,6 +18,8 @@ export interface TokenBreakdown {
 // transcript alone.
 export interface TranscriptUsage {
   calculatedCost: number | null;
+  // Responses no price was found for: `calculatedCost` leaves them out.
+  unpriced: number;
   tokens: number | null;
   tokenBreakdown: TokenBreakdown | null;
 }
@@ -25,6 +27,9 @@ export interface TranscriptUsage {
 // The session's usage as the `session` payload reads it.
 export interface SessionUsage {
   cost: number | null;
+  // Responses `cost` leaves out, having no price; none when the agent stated
+  // the session's cost itself.
+  unpriced: number;
   tokens: number | null;
 }
 
@@ -44,11 +49,10 @@ export function usageOver(
 ): Reading<SessionUsage> {
   if (totalCostUsd.kind === "failed") return totalCostUsd;
   if (fold.kind !== "ok") return fold;
+  const stated = totalCostUsd.kind === "ok";
   return ok({
-    cost:
-      totalCostUsd.kind === "ok"
-        ? totalCostUsd.value
-        : fold.value.calculatedCost,
+    cost: stated ? totalCostUsd.value : fold.value.calculatedCost,
+    unpriced: stated ? 0 : fold.value.unpriced,
     tokens: fold.value.tokens,
   });
 }

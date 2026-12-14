@@ -1535,6 +1535,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       payload: Record<string, unknown>,
       userSource?: string,
       settings?: Readonly<Record<string, number>>,
+      segment = "session",
     ): Frame => {
       const source = userSource ?? "{}";
       const raw = parseDslConfig("<user>", source);
@@ -1542,7 +1543,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
         { config: mergeWithDefault(raw, DEFAULT_DSL_CONFIG), raw, source },
         "<user>",
       );
-      const sessionOnly = narrowToSegment(config, "session", settings);
+      const sessionOnly = narrowToSegment(config, segment, settings);
       const store = new VariableStore(systemTimekeeper);
       // The merged bundled default declares `activeStyle`/`stylePage` as state
       // vars; SessionState is required to declare them, exactly as the daemon
@@ -1629,6 +1630,25 @@ describe("DEFAULT_DSL_CONFIG", () => {
       });
       expect(textOf(defaultWarn)).toContain("+60%");
       expect(textOf(tightWarn)).toContain("!60%");
+    });
+
+    // [LAW:no-silent-failure] A cost that leaves out responses no price was
+    // found for is a lower bound, and the bar says so.
+    test.each([
+      ["session", "§"],
+      ["today", "☉"],
+    ])("the %s cost reads as at least its sum when it leaves responses out", (segment, glyph) => {
+      const drawn = (unpriced: number) =>
+        textOf(
+          renderSession(
+            { [segment]: { cost: 8.5, unpriced, tokens: 1000 } },
+            undefined,
+            undefined,
+            segment,
+          ),
+        );
+      expect(drawn(3)).toContain(`${glyph} ≥$8.50`);
+      expect(drawn(0)).toContain(`${glyph} $8.50`);
     });
   });
 });

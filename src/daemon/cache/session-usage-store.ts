@@ -227,6 +227,7 @@ const SEED_CONCURRENCY = 8;
 
 const EMPTY_USAGE: TranscriptUsage = {
   calculatedCost: null,
+  unpriced: 0,
   tokens: null,
   tokenBreakdown: null,
 };
@@ -331,6 +332,7 @@ async function foldFile(
     // `today`, not 0. Using `priced` here preserves that (session and day agree).
     days.record(key, response, {
       cost: priced,
+      unpriced: price === null ? 1 : 0,
       input: u.input_tokens || 0,
       output: u.output_tokens || 0,
       cacheCreation: u.cache_creation_input_tokens || 0,
@@ -429,6 +431,7 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
       // A session none of whose responses could be priced has no cost to
       // state, which is not a cost of nothing.
       calculatedCost: count > unpriced ? cost : null,
+      unpriced,
       tokens,
       tokenBreakdown: bd,
     },

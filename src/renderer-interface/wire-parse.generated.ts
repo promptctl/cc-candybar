@@ -676,6 +676,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "undo",
   "unit",
   "unknownReads",
+  "unpriced",
   "unproven",
   "unsaved",
   "unstaged",
@@ -935,10 +936,17 @@ const C86 = w.literal("failed");
 const C87 = w.oneOf("read", "parse");
 const C88 = new Set(["kind", "value", "at"]);
 const C89 = w.literal("ok");
-const C90 = new Set(["calculatedCost", "tokens", "tokenBreakdown"]);
+const C90 = new Set(["calculatedCost", "unpriced", "tokens", "tokenBreakdown"]);
 const C91 = new Set(["input", "output", "cacheCreation", "cacheRead"]);
 const C92 = new Set(["sums", "own"]);
-const C93 = new Set(["cost", "input", "output", "cacheCreation", "cacheRead"]);
+const C93 = new Set([
+  "cost",
+  "unpriced",
+  "input",
+  "output",
+  "cacheCreation",
+  "cacheRead",
+]);
 const C94 = new Set(["samples"]);
 const C95 = new Set(["input", "output", "total", "atMs", "turnOpen"]);
 const C96 = new Set(["lastResponseTime", "messageCount", "nonPrompts"]);
@@ -2368,6 +2376,7 @@ function read_TranscriptUsage(v: unknown): TranscriptUsage {
   const o = w.closedFields(v, C90);
   return {
     calculatedCost: w.field(o, "calculatedCost", read_number_null),
+    unpriced: w.field(o, "unpriced", w.number),
     tokens: w.field(o, "tokens", read_number_null),
     tokenBreakdown: w.field(o, "tokenBreakdown", read_TokenBreakdown_null),
   };
@@ -2398,6 +2407,7 @@ function read_DayUsage(v: unknown): DayUsage {
   const o = w.closedFields(v, C93);
   return {
     cost: w.field(o, "cost", w.number),
+    unpriced: w.field(o, "unpriced", w.number),
     input: w.field(o, "input", w.number),
     output: w.field(o, "output", w.number),
     cacheCreation: w.field(o, "cacheCreation", w.number),

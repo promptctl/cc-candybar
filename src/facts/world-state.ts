@@ -157,6 +157,8 @@ export interface SpeedObservation {
 // memory is O(retained-days), not O(entries).
 export interface DayUsage {
   cost: number;
+  // Responses no price was found for: `cost` leaves them out.
+  unpriced: number;
   input: number;
   output: number;
   cacheCreation: number;

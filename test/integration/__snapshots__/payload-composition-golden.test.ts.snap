@@ -188,6 +188,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "session": {
       "cost": 0.39,
       "tokens": 241400,
+      "unpriced": 0,
     },
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
@@ -236,6 +237,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
   "today": {
     "cost": 12.5,
     "tokens": 3400000,
+    "unpriced": 0,
   },
 }
 `;
@@ -428,6 +430,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "session": {
       "cost": 0.39,
       "tokens": 241400,
+      "unpriced": 0,
     },
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
@@ -476,6 +479,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
   "today": {
     "cost": 12.5,
     "tokens": 3400000,
+    "unpriced": 0,
   },
 }
 `;
@@ -668,6 +672,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "session": {
       "cost": 0.39,
       "tokens": 241400,
+      "unpriced": 0,
     },
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
@@ -716,6 +721,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
   "today": {
     "cost": 12.5,
     "tokens": 3400000,
+    "unpriced": 0,
   },
 }
 `;
@@ -908,6 +914,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "session": {
       "cost": 0.39,
       "tokens": 241400,
+      "unpriced": 0,
     },
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
@@ -956,6 +963,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
   "today": {
     "cost": 12.5,
     "tokens": 3400000,
+    "unpriced": 0,
   },
 }
 `;
@@ -1148,6 +1156,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "session": {
       "cost": 0.39,
       "tokens": 241400,
+      "unpriced": 0,
     },
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
@@ -1196,6 +1205,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
   "today": {
     "cost": 12.5,
     "tokens": 3400000,
+    "unpriced": 0,
   },
 }
 `;
@@ -1388,6 +1398,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "session": {
       "cost": 0.39,
       "tokens": 241400,
+      "unpriced": 0,
     },
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
@@ -1436,6 +1447,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
   "today": {
     "cost": 12.5,
     "tokens": 3400000,
+    "unpriced": 0,
   },
 }
 `;
@@ -1628,6 +1640,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "session": {
       "cost": 0.39,
       "tokens": 241400,
+      "unpriced": 0,
     },
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
@@ -1676,6 +1689,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
   "today": {
     "cost": 12.5,
     "tokens": 3400000,
+    "unpriced": 0,
   },
 }
 `;
@@ -1862,6 +1876,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
@@ -2095,6 +2110,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
@@ -2328,6 +2344,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
@@ -2561,6 +2578,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
@@ -2794,6 +2812,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
@@ -3028,6 +3047,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
@@ -3263,6 +3283,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
@@ -3493,6 +3514,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "session": {
     "cost": 0.39,
     "tokens": 241400,
+    "unpriced": 0,
   },
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {

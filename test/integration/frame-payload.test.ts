@@ -180,7 +180,7 @@ describe("a frame's payload", () => {
     );
     for (let frame = 0; frame < 5; frame++) {
       expect(payloadOf(inputs(), DRAW)).toEqual(drawn);
-      expect(today()).toEqual({ cost: 5, tokens: 50 });
+      expect(today()).toEqual({ cost: 5, unpriced: 0, tokens: 50 });
     }
     // The day a draw picks of the sums its fact holds is a projection, so
     // every frame picks its own (a frame may be drawn after midnight) with

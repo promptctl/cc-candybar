@@ -344,11 +344,13 @@ describe("SessionUsageStore — session projection", () => {
       const unpriced = await usageFold(store, sessionIdOf("U"), only);
       if (unpriced.kind !== "ok") throw new Error("expected ok");
       expect(unpriced.value.calculatedCost).toBeNull();
+      expect(unpriced.value.unpriced).toBe(2);
       expect(unpriced.value.tokens).toBe(2_000_000);
       const partly = await usageFold(store, sessionIdOf("M"), mixed);
       if (partly.kind !== "ok") throw new Error("expected ok");
       // Sonnet 4.5 input at $3 per million; the Gemini response adds nothing.
       expect(partly.value.calculatedCost).toBeCloseTo(3, 5);
+      expect(partly.value.unpriced).toBe(1);
       expect(lines.filter((l) => l.includes("no price"))).toEqual([
         `${only}: 2 responses of gemini-4-neon have no price, so the session's cost leaves them out`,
         `${mixed}: 1 response of gemini-4-neon has no price, so the session's cost leaves it out`,
