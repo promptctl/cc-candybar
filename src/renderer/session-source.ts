@@ -59,6 +59,10 @@ import { layerFlags } from "../config/layer-role.js";
 export interface SessionSource extends ViewSource {
   readonly payload: () => ViewPayload;
   readonly effective: () => EffectiveGlobals;
+  // The same globals resolved over the whole bar: what decides the lane a
+  // bar is drawn on, and what a reset of it leaves, whatever level a view
+  // draws. A view changes what is drawn, never which engine draws it.
+  readonly wholeEffective: () => EffectiveGlobals;
   readonly transition: () => SettingsTransitions;
   readonly settingValues: () => ReadonlyMap<string, string | null>;
   // The session's world state (src/facts/world-state.ts), as the host last
@@ -95,7 +99,7 @@ export interface SessionSourceDeps {
 export function sessionSource(
   deps: SessionSourceDeps,
 ): SourceOf<SessionSource> {
-  return ({ sessionId, state, store, requested, configAccess }) => {
+  return ({ sessionId, state, store, requested, configAccess, whole }) => {
     const pick = (key: string): string | null =>
       deps.sessionState.get(sessionId, key);
     // [LAW:one-source-of-truth] Every globals field resolved once per change
@@ -107,6 +111,16 @@ export function sessionSource(
       resolveEffectiveGlobals(state.config, pick, (preset) =>
         state.authoredRoots.has(preset),
       ),
+    );
+    const wholeEffective = store.derive(
+      "session.wholeEffective",
+      "computed",
+      () => {
+        const { config, authoredRoots } = whole();
+        return resolveEffectiveGlobals(config, pick, (preset) =>
+          authoredRoots.has(preset),
+        );
+      },
     );
     // [LAW:one-source-of-truth] A speed checkpoint changes just the session
     // record. Keep each parsed record (and its cached strips) for the lifetime
@@ -144,7 +158,9 @@ export function sessionSource(
         sources: [...state.sources.keys()],
         effective: effective.read(),
         configFacts: {
-          ...settingCounts(state.config, state.fileHeldSettings, pick),
+          // What a save writes is counted against the whole bar, whatever
+          // level the view draws.
+          ...settingCounts(whole().config, state.fileHeldSettings, pick),
           picked: deps.sessionState.picked(sessionId).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess())),
@@ -168,6 +184,7 @@ export function sessionSource(
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw.read().effective,
+      wholeEffective: () => wholeEffective.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
       // run the host has not read for this session yet.

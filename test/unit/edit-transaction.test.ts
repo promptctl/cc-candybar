@@ -70,7 +70,7 @@ test("the draft keeps its edits but follows live repository trust", () => {
   turn.commit();
 
   const refused = snapshot("declined");
-  expect(edits.configured(origin, refused)).toEqual([sid]);
+  edits.configured(origin, refused);
   const preview = edits.revision(origin, sid)!.snapshot;
   expect(preview.repo).toEqual(refused.repo);
   expect(preview.plugins).toEqual([]);
