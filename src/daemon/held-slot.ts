@@ -32,7 +32,7 @@ type Held = Exclude<SlotState, string>;
 export class HeldSlot<K extends DaemonEventKind> {
   private state: SlotState = "empty";
 
-  constructor(
+  private constructor(
     private readonly clock: Pick<Timekeeper, "now" | "after">,
     // The kind and subject its event is shown as, which name its hold-end
     // task: what a person reads if it throws.
@@ -42,6 +42,26 @@ export class HeldSlot<K extends DaemonEventKind> {
     // disposal.
     private readonly left: () => void,
   ) {}
+
+  // [LAW:one-source-of-truth] A kind with one event at a time is its own
+  // subject.
+  static single<K extends DaemonEventKind>(
+    clock: Pick<Timekeeper, "now" | "after">,
+    kind: K,
+    left: () => void,
+  ): HeldSlot<K> {
+    return new HeldSlot(clock, kind, kind, left);
+  }
+
+  // One subject's slot among a kind's many.
+  static about<K extends DaemonEventKind>(
+    clock: Pick<Timekeeper, "now" | "after">,
+    kind: K,
+    about: string,
+    left: () => void,
+  ): HeldSlot<K> {
+    return new HeldSlot(clock, kind, about, left);
+  }
 
   event(): HeldEvent | null {
     return typeof this.state === "string" ? null : this.state.event;
@@ -194,7 +214,7 @@ export class RecurringEvents<R, K extends RecurringKind> {
     const event = this.shown(occurrence, more, instantAt(this.clock));
     if (this.closed) return;
     const subject: Subject<R, K> = {
-      slot: new HeldSlot(this.clock, this.kind, about, () =>
+      slot: HeldSlot.about(this.clock, this.kind, about, () =>
         this.left(about, subject),
       ),
       recurred: 0,

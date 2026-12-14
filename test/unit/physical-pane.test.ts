@@ -200,6 +200,27 @@ test("a lost observation of the server leaves a shown pane's placement and point
   expect(r.feeds.pointerOf(a, pointer).kind).toBe("ok");
 });
 
+test("a pane that switches session while its observation is lost does not carry the facts seen for the other", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  r.surfaces.enroll(r.hello(), r.stream);
+  r.observe(true, true, false, true);
+  expect(jest.mocked(r.stream.update).mock.lastCall![0]).toMatchObject({
+    session: a,
+    shown: true,
+    mouse: true,
+  });
+  r.surfaces.observed(source.socket, null);
+  r.surfaces.confirmed(source, b);
+  expect(jest.mocked(r.stream.update).mock.lastCall![0]).toMatchObject({
+    session: b,
+    shown: false,
+    mouse: false,
+  });
+});
+
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {
   const r = rig();
   let reply!: (v: ManagedPane) => void;

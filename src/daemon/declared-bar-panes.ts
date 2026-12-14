@@ -68,9 +68,16 @@ type OpenPermission = boolean | { retryAfter: number };
 const SPLIT_RETRY_MS = 1000;
 
 // What an assignment carries of its drawing pane: what the host's view last
-// said of it. A view that says nothing (an observation lost) leaves the
-// assignment as it was, so its pointer claim stands.
+// said of it, while it drew that assignment's session.
 type Seen = Pick<PaneFacts, "shown" | "mouse" | "zoomed">;
+const NOT_SEEN: Seen = { shown: false, mouse: false, zoomed: false };
+
+// [LAW:one-source-of-truth] What is known of a pane drawing `session` when the
+// host's view says nothing of it (an observation lost): the facts last seen
+// while it drew that session, so its pointer claim stands. Facts seen for
+// another session say nothing of this one.
+const lastSeen = (placement: PanePlacement | null, session: SessionId): Seen =>
+  placement?.session === session ? placement : NOT_SEEN;
 
 type Slot =
   | { kind: "discover"; allowOpen: OpenPermission }
@@ -449,10 +456,14 @@ export class DeclaredSurfaces {
           c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
-        const seen = fact ?? c.assignment;
-        if ((choice === "pane" || slot.phase === "subscribed") && seen) {
+        if (choice === "pane" || slot.phase === "subscribed") {
           slot.phase = "subscribed";
-          this.attach(s, c, s.session, seen);
+          this.attach(
+            s,
+            c,
+            s.session,
+            fact ?? lastSeen(c.assignment, s.session),
+          );
         }
       }
     }

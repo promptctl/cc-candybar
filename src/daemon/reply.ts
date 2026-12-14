@@ -343,13 +343,18 @@ const closingRender: Closing = async ({ parts, accepted, timedOut }) => {
   );
 };
 
-export async function refuseClosingReply(
+// [LAW:single-enforcer] The close refuses every request before the
+// checkpoint reads it, so a daemon shutting down says so whatever it was sent,
+// and a client retries against the next one. Only the event the refusal is
+// written as reads the untrusted kind: one no reply is for is a plain request.
+const closingOf = (kind: unknown): Closing =>
+  isReplyKind(kind) ? REPLIES[kind].closing : closingRequest;
+
+// The in-process request, whose kind the compiler proved, refused for the close.
+export const refuseClosingReply = (
   call: ReplyCall,
-  kind: unknown,
-): Promise<Reply> {
-  if (!isReplyKind(kind)) return refusal("BAD_REQUEST", "unknown kind");
-  return REPLIES[kind].closing(call);
-}
+  req: ReplyRequest,
+): Promise<Reply> => REPLIES[req.kind].closing(call);
 
 // A url frame refused for the close is told so at once, and its click's
 // event is written as it lands, as every url click's is.
@@ -358,7 +363,7 @@ export async function refuseClosingInbound(
   inbound: Inbound,
 ): Promise<HandledRequest> {
   if (inbound.kind !== "url")
-    return replied(await refuseClosingReply(call, inbound.req?.kind));
+    return replied(await closingOf(inbound.req?.kind)(call));
   const failure = failureOf(new DaemonClosing("click"));
   return {
     kind: "url",
@@ -383,7 +388,7 @@ const isReplyKind = (kind: unknown): kind is ReplyKind =>
 
 // [LAW:single-enforcer] The checkpoint's one refusal: the request is
 // answered, never streamed, and the connection stays up.
-type RefusalCode = Exclude<ErrorCode, "TIMEOUT">;
+type RefusalCode = Extract<ErrorCode, "BAD_REQUEST" | "VERSION_MISMATCH">;
 const refused = (code: RefusalCode, error: string): Response => ({
   ok: false,
   error,
@@ -513,6 +518,9 @@ export async function handleRequest(
       : refuse("BAD_REQUEST", "invalid pane enrollment identity");
   }
   if (req.kind === "subscribe") return subscription(req);
+  // [LAW:parse-dont-validate] The wire's one reading of the request's kind: the
+  // frame is untrusted JSON, so a kind no reply is for is refused here.
+  if (!isReplyKind(req.kind)) return refuse("BAD_REQUEST", "unknown kind");
   return replied(await replyTo({ parts, timedOut, accepted, clientLeft }, req));
 }
 
@@ -536,15 +544,10 @@ const answer = <K extends ReplyKind>(
 ): Promise<Reply> => REPLIES[kind].reply(call, req);
 
 // The reply to a request of any kind but a subscribe, past the connection's
-// checkpoint, which the site (site/transport.ts) also calls in process. Its
-// kind is read here for both.
-export async function replyTo(
-  call: ReplyCall,
-  req: ReplyRequest,
-): Promise<Reply> {
-  if (!isReplyKind(req.kind)) return refusal("BAD_REQUEST", "unknown kind");
-  return answer(req.kind, call, req);
-}
+// checkpoint, or from the site (site/transport.ts) in process, whose requests
+// the compiler types.
+export const replyTo = (call: ReplyCall, req: ReplyRequest): Promise<Reply> =>
+  answer(req.kind, call, req);
 
 const replyToRender = async (
   { parts, timedOut, accepted, clientLeft }: ReplyCall,
@@ -830,10 +833,12 @@ const REPLIES: Replies = {
         const command = recordingCommandOf(req.command);
         return stay({ ok: true, output: await parts.recordRenderer(command) });
       } catch (error) {
+        // A command the client got wrong is refused; one the renderer failed
+        // to carry out is the daemon's failure.
         const failure = failureOf(error);
-        const code =
-          failure.kind === "bad-request" ? "BAD_REQUEST" : "RENDER_FAILED";
-        return refusal(code, failure.message);
+        return failure.kind === "bad-request"
+          ? refusal("BAD_REQUEST", failure.message)
+          : stay(failedWith(failure.message));
       }
     },
   },

@@ -23,7 +23,7 @@ const as = (event: HeldEvent) => ({
 function rig() {
   const clock = heldClock(new Date("2026-01-01T00:00:00Z"));
   let left = 0;
-  const slot = new HeldSlot(clock, "act-failed", "act-failed", () => left++);
+  const slot = HeldSlot.single(clock, "act-failed", () => left++);
   const event = (text: string, revision = 1): HeldEvent => ({
     text,
     at: instantAt(clock),
@@ -97,7 +97,7 @@ test("a hold end the wall reading has not reached arms again for what is left, s
   let skew = 0;
   const clock = { ...timers, now: () => timers.now() - skew };
   let left = 0;
-  const slot = new HeldSlot(clock, "act-failed", "act-failed", () => left++);
+  const slot = HeldSlot.single(clock, "act-failed", () => left++);
   const shown: HeldEvent = {
     text: "it broke",
     at: instantAt(clock),

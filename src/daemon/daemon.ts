@@ -497,18 +497,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
     restateOnceBuilt();
   };
-  const rendererEnded = new HeldSlot(
-    clock,
-    "renderer-ended",
-    "renderer-ended",
-    restateFaults,
-  );
-  const actFailed = new HeldSlot(
-    clock,
-    "act-failed",
-    "act-failed",
-    restateFaults,
-  );
+  const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
+  const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   // [LAW:one-source-of-truth] Each task's error is the one event its subject
   // holds. It is logged in full whenever it is shown on every bar.
   const taskThrows = new RecurringEvents<ReportedThrow, "task-threw">(
@@ -1746,10 +1736,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       admit(
         () => replyTo({ parts, timedOut, accepted, clientLeft }, req),
         () =>
-          refuseClosingReply(
-            { parts, accepted, timedOut, clientLeft },
-            req.kind,
-          ),
+          refuseClosingReply({ parts, accepted, timedOut, clientLeft }, req),
       ),
     subscribe: (sessionId, subscriber) =>
       admit(
