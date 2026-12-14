@@ -34,11 +34,11 @@ export function viewHeld(level: ViewLevel): boolean {
 }
 
 // [LAW:types-are-the-program] What the key holds while a level group is open:
-// the level and the group that asked, so two groups asking for one level are
-// two members, and closing one group's enclosing body closes that group alone.
-// A group name is an identifier, so it holds no dot and the level parses back.
-export function levelMember(level: LayerRole, group: string): string {
-  return `${level}.${group}`;
+// the level and what asked for it, so two askers of one level are two
+// members, and closing one asker's enclosing body closes that asker alone. A
+// role holds no dot, so the level parses back whatever the asker's name.
+export function levelMember(level: LayerRole, asker: string): string {
+  return `${level}.${asker}`;
 }
 
 // [LAW:one-source-of-truth] The level a session draws at: the level of the
@@ -59,10 +59,11 @@ export function viewLevelOf(held: string | null, config: DslConfig): ViewLevel {
   return declared ? level : "every";
 }
 
-// [LAW:types-are-the-program] The bar drawn at every level: what a write
-// lands in and a save compares against, since a file a view leaves out is
-// still read by it. A config a view drew is not one, so a click cannot
-// decide where its write lands by a bar a view cut.
+// [LAW:types-are-the-program] The bar drawn at every level: what a persisted
+// click lands in, since a file a view leaves out is still read by it. A
+// config a view drew is not one, so a persisted click cannot decide where its
+// write lands by a bar a view cut. A save is judged by, and lands by, the bar
+// it was drawn on, since it promises that bar holds its picks.
 declare const WHOLE: unique symbol;
 export type WholeBar = DslConfig & { readonly [WHOLE]: true };
 
