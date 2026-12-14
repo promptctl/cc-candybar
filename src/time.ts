@@ -1,3 +1,4 @@
+import { nothing } from "./utils/nothing.js";
 import { clearImmediate, setImmediate } from "node:timers";
 
 // [LAW:effects-at-boundaries] Time as an input: what the wall and the monotonic
@@ -83,10 +84,6 @@ export interface Timekeeper {
 // to `report`, and the task is otherwise run as the source runs it. A timer's
 // sync throw is reported where it is caught, since only the loop is beneath
 // it; a detached task's, as its rejection is, since its caller is.
-// [LAW:no-defensive-null-guards] What cancels a timer not yet armed: nothing,
-// so every timer is cancelled the same way.
-export const cancelsNothing = (): void => {};
-
 export function clockOver(
   source: TimerSource,
   report: ReportThrow,
@@ -118,7 +115,7 @@ export function clockOver(
     finite(task, ms);
     const callback = run(task, fire);
     const deadline = source.monotonic() + Math.max(0, ms);
-    let cancel = cancelsNothing;
+    let cancel = nothing;
     const wait = (span: number) => {
       cancel = source.timer(Math.min(span, MAX_TIMER_MS), due, options);
     };
@@ -139,7 +136,7 @@ export function clockOver(
     const callback = run(task, fire);
     let deadline = source.monotonic() + period;
     let armedFor: number | undefined;
-    let cancel = cancelsNothing;
+    let cancel = nothing;
     function schedule(wait: number) {
       const span = Math.min(wait, MAX_TIMER_MS);
       if (span === armedFor) return;

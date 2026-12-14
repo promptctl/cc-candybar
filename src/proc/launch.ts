@@ -40,17 +40,13 @@
 // timeout, its caller's `signal`, its own exit, or the lifeline (below) when
 // the process that launched it ends.
 
+import { nothing } from "../utils/nothing";
 import { existsSync, readFileSync } from "node:fs";
 import type { Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { types } from "node:util";
-import {
-  cancelsNothing,
-  elapsedMs,
-  type Monotonic,
-  type Timekeeper,
-} from "../time";
+import { elapsedMs, type Monotonic, type Timekeeper } from "../time";
 import { publishByLink } from "../utils/atomic-write";
 import { withoutRepositoryScopedEnv } from "../repository-cli";
 import type { SpawnedChild, Spawner } from "./spawner";
@@ -794,9 +790,9 @@ async function launchPiped(
     let settled = false;
     // What clears each timer the launch has armed; one not armed clears
     // nothing.
-    let timer = cancelsNothing;
-    let killTimer = cancelsNothing;
-    let groupEndTimer = cancelsNothing;
+    let timer = nothing;
+    let killTimer = nothing;
+    let groupEndTimer = nothing;
     let concludeTurn: (() => void) | null = null;
     // [LAW:dataflow-not-control-flow] Whether the close was caused by *our*
     // termination — and which — is data we have to carry. The OS doesn't tell

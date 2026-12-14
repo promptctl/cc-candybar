@@ -11,6 +11,7 @@ import {
 import { nextAnimationSchedule } from "./animation-scheduler.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { preparePalette } from "./paint.js";
+import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
 import type { RendererBridge } from "./renderer-bridge.js";
 
@@ -23,11 +24,6 @@ interface Painter {
 // [LAW:no-defensive-null-guards] A bar the canvas cannot paint samples no
 // frame and has nothing to put back: every frame is drawn through React.
 const UNPAINTED: Painter = { paintNext: () => undefined, restore: () => {} };
-// [LAW:no-defensive-null-guards] No tick is scheduled, so cancelling one
-// cancels nothing, and every tick is cancelled the same way. The page's own
-// copy of the clock's `cancelsNothing`: the page bundle cannot load the
-// module that reads Node's timers.
-const NOTHING_SCHEDULED = (): void => {};
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
   const views = new Map<string, Set<() => void>>();
@@ -108,10 +104,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (panelReady && displayed) paint = painterOf(displayed);
       }
       // One tick is scheduled at a time, by a frame or by a timer.
-      let cancelTick = NOTHING_SCHEDULED;
+      let cancelTick = nothing;
       function cancelAnimation() {
         cancelTick();
-        cancelTick = NOTHING_SCHEDULED;
+        cancelTick = nothing;
       }
       function refresh() {
         paint.restore();
@@ -122,7 +118,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       function animate(delay: number) {
         cancelAnimation();
         const tick = () => {
-          cancelTick = NOTHING_SCHEDULED;
+          cancelTick = nothing;
           if (pending) return;
           const frame = paint.paintNext();
           if (frame) {

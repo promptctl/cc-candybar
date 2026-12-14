@@ -3,6 +3,7 @@
 // returned, and answers the client with the one frame presented for it, in the
 // encoding the client asked for.
 
+import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
   Present,
@@ -48,7 +49,7 @@ interface Answering {
 export type StatuslineAnswer = Answering & Rendered;
 
 // What the sender of a reply that owes no one anything tells it.
-export const NOTHING_TO_SETTLE = (_delivery: Delivery): void => {};
+export const NOTHING_TO_SETTLE: (delivery: Delivery) => void = nothing;
 
 // [LAW:types-are-the-program] No draw was sent, so there is no presentation
 // to settle. Its request still records an abandoned outcome.
