@@ -55,7 +55,7 @@ function viewOver(
   runs: string,
 ) {
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   const compiled = registerDslConfig(config, registry, withoutCheckout(os.tmpdir()));
   const answer = observable.box(payload, { deep: false });
   const ledger = new RefreshLedger();
@@ -311,7 +311,7 @@ describe("a policy or rule over what the draw answers is refused at load", () =>
 // view reads it as the run's failure and no wait hangs on a run never read.
 test("a run whose declaration throws reads as its failure, naming the throw", async () => {
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   registry.declareShell("probe", "echo hi", {
     cwd: os.tmpdir(),
     env: [],

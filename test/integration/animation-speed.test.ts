@@ -207,7 +207,7 @@ describe("a template's frames run at the session's animation speed; realtimeFram
     chosen: Renderer = drawing,
   ): string => {
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const compiled = registerDslConfig(CONFIG, registry, withoutCheckout("/tmp"));
     const effects = new SessionEffects<RenderedLine>("s");
     try {
@@ -302,7 +302,7 @@ describe.each(COLOR_COMPATIBILITIES)("retained window paint at %s depth", depth 
       root: { h: ["painted", "clockGlyph"] },
     }), undefined, DEFAULT_DSL_CONFIG);
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     const effects = new SessionEffects<RenderedLine>("s");
     const draw = (seconds: number, speed: AnimationSpeedName, retainScene: boolean) =>

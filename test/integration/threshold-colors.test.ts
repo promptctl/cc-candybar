@@ -220,7 +220,7 @@ function renderOne(
     : narrowed.segments;
   const one = { ...narrowed, segments };
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     const compiled = registerDslConfig(one, registry, withoutCheckout(process.cwd()));
     return drawPayload(

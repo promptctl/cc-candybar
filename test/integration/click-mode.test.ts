@@ -74,7 +74,7 @@ function draw(held: Held, surface = "left"): readonly Run[] {
   const sessionState = new SessionState();
   sessionState.take(S1, null, null);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp/proj"));
   recordRender(sessionState, S1);
   if (held.mode !== undefined) sessionState.set(S1, CLICK_MODE_KEY, held.mode);

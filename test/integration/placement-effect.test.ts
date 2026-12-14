@@ -84,7 +84,7 @@ function renderer(
   const session = new SessionState();
   session.take(S, null, null);
   for (const [key, value] of Object.entries(state)) session.set(S, key, value);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: session });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const opts = {
     endcaps: "powerline" as const,

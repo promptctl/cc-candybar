@@ -254,7 +254,7 @@ function cellBg(source: string): { daemon: string; compileOnly: string } {
   const config = load(source);
   const now = new Date("2026-01-01T00:00:00Z");
   const store = new VariableStore(heldClock(now));
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const bg = (segments: ReadonlyMap<string, readonly RichText[]>): string => {
     const cells = segments.get("cell");
