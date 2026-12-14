@@ -109730,21 +109730,20 @@ function invocation(socket, args, category, stdinInput) {
     stdinInput
   };
 }
-var saysServerGone = (stderr2, socket) => [
+var saysServerAbsent = (result, socket) => !result.ok && result.reason === "non-zero" && [
   `no server running on ${socket}`,
   `error connecting to ${socket} (No such file or directory)`,
   `error connecting to ${socket} (Connection refused)`
-].includes(stderr2.trim());
+].includes(result.stderr.trim());
 function tmuxRun(result, name, socket) {
   if (result.ok) return { kind: "ok", stdout: result.stdout };
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const refused2 = result.reason === "non-zero";
-  const replaced = refused2 && guardMissed(result.stderr);
+  const replaced = result.reason === "non-zero" && guardMissed(result.stderr);
   const reason = `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`;
   if (replaced) return { kind: "gone", why: "replaced", reason };
-  return refused2 && saysServerGone(result.stderr, socket) ? { kind: "gone", why: "absent", reason } : { kind: "failed", reason };
+  return saysServerAbsent(result, socket) ? { kind: "gone", why: "absent", reason } : { kind: "failed", reason };
 }
 async function tmuxExecutable(launcher, category) {
   const which = await launcher.launch({
@@ -120536,11 +120535,12 @@ function runsProcess(view, hint) {
 }
 var SERVER_READ = "B #{pid}	#{S:#{W:#{P:P #{pane_id} #{session_id} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}	L " + PANE_LAYOUT + `	}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}	K ${CLIENT_LAYOUT}	,}}}E #{pid}`;
 function readServer(raw) {
+  const defect = (reason) => ({ kind: "defect", reason });
   const rows = raw.split("	");
   const begin = /^B (\S+)$/.exec(rows.shift() ?? "");
   const serverPid = parseServerPid(begin?.[1] ?? "");
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
-    throw new Error("incomplete tmux server snapshot");
+    return defect("incomplete tmux server snapshot");
   const viewed = /* @__PURE__ */ new Set();
   const controlled = /* @__PURE__ */ new Set();
   let clients = 0;
@@ -120562,11 +120562,14 @@ function readServer(raw) {
       row
     );
     if (!pane || pane[7] !== "-" && (pane[8] === "-" || !Number.isSafeInteger(Number(pane[7]))))
-      throw new Error("unrecognized tmux snapshot row");
+      return defect("unrecognized tmux snapshot row");
     panes.push(pane);
   }
   if (clients === 0)
-    throw new Error("tmux listed no clients: candybar needs tmux 3.4 or later");
+    return {
+      kind: "failed",
+      reason: "tmux listed no clients: candybar needs tmux 3.4 or later"
+    };
   const result = /* @__PURE__ */ new Map();
   for (const row of panes) {
     const [, id2, session, current, zoomed, active2, mouse, pid2, tty] = row;
@@ -120574,7 +120577,7 @@ function readServer(raw) {
     const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
     const shown = viewed.has(session) && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
     if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
-      throw new Error("inconsistent tmux pane identity or zoom");
+      return defect("inconsistent tmux pane identity or zoom");
     const mouseEnabled = previous2 && previous2.shown === shown ? previous2.mouse && mouse === "1" : previous2?.shown ? previous2.mouse : mouse === "1";
     result.set(id2, {
       shown: shown || previous2?.shown === true,
@@ -120584,6 +120587,7 @@ function readServer(raw) {
     });
   }
   return {
+    kind: "read",
     view: { serverPid, panes: result },
     layout: layout.join("\n")
   };
@@ -120615,8 +120619,12 @@ var PaneVisibility = class {
   // [LAW:one-source-of-truth] Why the host cannot hear each server it
   // observes, held from the observation's end until a read of the server
   // succeeds, so restarting an observation does not hide its loss.
-  // Observable, so what derives from a loss follows it.
-  losses = observable.map();
+  // Observable, so what derives from a loss follows it; each is replaced
+  // whole, never changed in place.
+  losses = observable.map(
+    {},
+    { deep: false }
+  );
   loss(socket) {
     return this.losses.get(socket);
   }
@@ -120645,7 +120653,7 @@ var PaneVisibility = class {
     for (const socket of wanted) {
       const held = this.servers.get(socket);
       if (!held) this.start(socket);
-      else if (socket === live && held.retry && saysServerGone(this.losses.get(socket), socket) && held.retry.due - this.clock.monotonic() > RETRY.failedMs) {
+      else if (socket === live && held.retry && this.losses.get(socket)?.kind === "gone" && held.retry.due - this.clock.monotonic() > RETRY.failedMs) {
         held.lostInRow = 0;
         this.retryAfter(socket, held, RETRY.failedMs);
       }
@@ -120683,7 +120691,7 @@ var PaneVisibility = class {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
-    const lost = (reason) => {
+    const lost = (loss) => {
       if (this.servers.get(socket) !== held || held.ended) return;
       held.ended = true;
       held.view = null;
@@ -120691,9 +120699,9 @@ var PaneVisibility = class {
       const fresh = !this.losses.has(socket);
       this.log(
         "warn",
-        `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} unknown: ${reason}`
+        `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} ${loss.kind}: ${loss.reason}`
       );
-      runInAction(() => this.losses.set(socket, reason));
+      runInAction(() => this.losses.set(socket, loss));
       const close = held.close;
       held.close = null;
       close?.();
@@ -120710,13 +120718,8 @@ var PaneVisibility = class {
         lost,
         snapshot: (raw) => {
           if (this.servers.get(socket) !== held || held.ended) return;
-          let read3;
-          try {
-            read3 = readServer(raw);
-          } catch (err) {
-            lost(err instanceof Error ? err.message : String(err));
-            return;
-          }
+          const read3 = readServer(raw);
+          if (read3.kind !== "read") return lost(read3);
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read3;
@@ -120737,7 +120740,10 @@ var PaneVisibility = class {
       if (held.ended || this.servers.get(socket) !== held) close();
       else held.close = close;
     } catch (err) {
-      lost(err instanceof Error ? err.message : String(err));
+      lost({
+        kind: "defect",
+        reason: err instanceof Error ? err.message : String(err)
+      });
     }
   }
 };
@@ -121426,8 +121432,8 @@ var WindowFollowers = class {
     if (want === void 0) return "";
     if (want.kind === "refuse") return want.reason;
     const lost = this.servers.loss(want.pane.socket);
-    if (lost !== void 0)
-      return `The host cannot observe this tmux server: ${lost}`;
+    if (lost && lost.kind !== "defect")
+      return `The host cannot observe this tmux server: ${lost.reason}`;
     return this.inputIssues.get(session) || this.said.get(session) || "";
   }
   clickIssue(session, reason) {
@@ -128513,8 +128519,8 @@ function productionTmuxServerObserver(launcher) {
   return {
     observe(socket, format, events) {
       let open2 = true;
-      const lost = (reason) => {
-        if (open2) events.lost(reason);
+      const lost = (loss) => {
+        if (open2) events.lost(loss);
       };
       const subscribe = spelled3([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled3([["display-message", "-p", format]]) + "\n";
@@ -128526,7 +128532,8 @@ function productionTmuxServerObserver(launcher) {
         if (word === "%subscription-changed")
           events.snapshot(line.slice(line.indexOf(" : ") + 3));
         else if (word === "%end" && reply !== void 0) events.snapshot(reply);
-        else if (word === "%error") lost(reply ?? line);
+        else if (word === "%error")
+          lost({ kind: "failed", reason: reply ?? line });
         else if (FOCUS.has(word)) channel.write(expand + subscribe);
         reply = word.startsWith("%") ? void 0 : line;
       });
@@ -128547,10 +128554,11 @@ function productionTmuxServerObserver(launcher) {
       });
       channel.write(subscribe);
       launcher.clock.detach("tmux control client " + socket, async () => {
-        const result = await channel.ended;
-        lost(
-          said3.trim() || (result.ok ? "tmux control client ended" : whyFailed(result))
-        );
+        const ended = { ...await channel.ended, stderr: said3 };
+        lost({
+          kind: saysServerAbsent(ended, socket) ? "gone" : "failed",
+          reason: said3.trim() || (ended.ok ? "tmux control client ended" : whyFailed(ended))
+        });
       });
       return () => {
         open2 = false;
