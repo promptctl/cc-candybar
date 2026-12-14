@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1115",
+      "ref": "refs/pull/1115/merge",
+      "sha": "9726894c8958a9ebcffba9db46b2d686b749036b",
+      "timestamp": "2026-12-14T19:22:05.211Z",
+      "commits": [
+        {
+          "sha": "9726894c8958a9ebcffba9db46b2d686b749036b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:20:51-07:00",
+          "message": "Merge b57af0d676c1f9165d2c13d47e856e020abcf50f into 88547fe4c40d6a5840fd8c158a4d52e3c38b449f\n"
+        },
+        {
+          "sha": "b57af0d676c1f9165d2c13d47e856e020abcf50f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:20:23-07:00",
+          "message": "fix(test): run a process-tier worker per two cores so test budgets stop paying for neighbours' cold starts\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1105",
       "ref": "refs/pull/1105/merge",
       "sha": "fde41138e977382aed5233b3e98a0b86ef5bd584",
