@@ -45,7 +45,8 @@ import { parseEffects, VERB_DISPATCH } from "../../src/click/wire";
 import { discoveryNow, linkClick } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
-import { LEVEL_KEY, levelMember } from "../../src/config/view-level";
+import { LEVEL_KEY } from "../../src/config/view-level";
+import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { handedIn } from "../helpers/stored-state";
 import { stateDir } from "../../src/daemon/paths";
 import { bareGates } from "../helpers/gates";
@@ -644,14 +645,16 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   expect(perLoaded).toBeLessThan(ENTRY_BYTES + LOAD_BYTES);
 
   // A level view in a directory whose project file it cuts is one more entry,
-  // drawn from the files beneath the cut. The cut file sets a setting, which
-  // no compile reads, so the view compiles alike with every other entry; and
-  // what it reads is the user's file alone, so every such view shares one
-  // load. The session keeps its one view, which moves onto the level entry.
+  // drawn from the files beneath the cut. The user's file, which places the
+  // level groups, is every directory's; the cut file sets a setting, which no
+  // compile reads, so the views add no compile; and what they read is the
+  // user's file alone, so they share one load. The session keeps its one
+  // view, which moves onto the level entry.
+  const asking = file("levels.json5", JSON.stringify({ root: { h: ASKER_GROUPS } }));
   const projects = Array.from({ length: N + 1 }, (_, i) => {
     const cwd = path.join(dir, `p${i}`);
     fs.mkdirSync(cwd);
-    const origin = originOf(cwd, cwd);
+    const origin = originOf(cwd, cwd, asking);
     const found = discovery.snapshotOf(origin);
     cache.configure(origin, {
       ...found,
@@ -672,7 +675,7 @@ test("an entry, a compile and a view hold no more than the cache charges for the
     const origin = projects[i]!;
     const session = sessionIdOf(`p${i}`);
     handedIn(sessionState, session);
-    sessionState.set(session, LEVEL_KEY, levelMember("user", "asker"));
+    sessionState.set(session, LEVEL_KEY, askerOf("user"));
     {
       using reference = cache.referenceSession(origin, viewFacts(origin.cwd, session));
       expect(reference.entry.whole).not.toBe(reference.entry);
@@ -681,11 +684,11 @@ test("an entry, a compile and a view hold no more than the cache charges for the
     cache.retireSession(session);
   };
   levelled(0);
-  const { size, loads } = cache.stats;
+  const { size, loads, compiles } = cache.stats;
   const beforeLevels = heapUsed();
   for (let i = 1; i <= N; i++) levelled(i);
   const perLevel = (heapUsed() - beforeLevels) / N;
-  expect(cache.stats).toMatchObject({ size: size + N, compiles: 1, loads });
+  expect(cache.stats).toMatchObject({ size: size + N, compiles, loads });
   expect(perLevel).toBeLessThan(ENTRY_BYTES);
 });
 

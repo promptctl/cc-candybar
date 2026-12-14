@@ -15,6 +15,7 @@
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import { isPlacementSetting } from "../config/placement-identity.js";
+import type { WholeBar } from "../config/view-level.js";
 import {
   rangeOf,
   settingOrderProblems,
@@ -212,7 +213,7 @@ export function visibleSettings(
 // it — and lands in that preset's own globals when its fragment names the
 // field, where a top-level value would be shadowed.
 export function settingDrafts(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): readonly SettingDraft[] {
   const session = sessionGlobals(config, sessionPick);
@@ -235,32 +236,29 @@ function landingKey(
     : field;
 }
 
-// Where a durable click on `key` lands for this session, and the globals the
-// file renders there — what a stepper steps from while the landing key is
-// unset. A globals field lands in the layer that wins under the preset the
-// session renders, as a save's does; every other persist key names its own
-// place.
-export interface DurableLanding {
-  readonly key: string;
-  readonly globals: Globals;
-}
-
+// Where a durable click on `key` lands in a file for this session. A globals
+// field lands in the layer that wins under the preset the whole bar renders,
+// as a save's does, since the file is read by the whole bar whatever level a
+// view draws; every other persist key names its own place.
 export function durableLanding(
-  config: DslConfig,
+  whole: WholeBar,
   sessionPick: (key: string) => string | null,
   key: string,
-): DurableLanding {
-  // [LAW:one-source-of-truth] The preset the session renders, as the render
-  // resolves it.
-  const preset = presetOf(config, sessionPick).value;
+): string {
   const target = parsePersistTarget(key);
-  return {
-    key:
-      target?.scope === "globals"
-        ? landingKey(config, preset, target.field)
-        : key,
-    globals: presetGlobals(config, preset),
-  };
+  return target?.scope === "globals"
+    ? landingKey(whole, presetOf(whole, sessionPick).value, target.field)
+    : key;
+}
+
+// [LAW:one-source-of-truth] The globals `config` renders under the preset
+// the session renders there, as the render resolves it: what a stepper steps
+// from while the layer it writes leaves its field unset.
+export function renderedGlobals(
+  config: DslConfig,
+  sessionPick: (key: string) => string | null,
+): Globals {
+  return presetGlobals(config, presetOf(config, sessionPick).value);
 }
 
 // ─── A placement's settings (brandon-segment-settings-i4n.g64) ─────────────
@@ -281,7 +279,7 @@ export interface PlacementDraft {
 // file gives that placement, in one preset's layout. A stale pick is no draft:
 // the fold draws the file's value for it.
 export function placementDraftsIn(
-  config: DslConfig,
+  config: WholeBar,
   preset: string,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
@@ -298,7 +296,7 @@ export function placementDraftsIn(
 // so a preset switched away from mid-edit still has its drafts, and an ended
 // edit drops what a save did not write.
 export function placementDrafts(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
   return presetNames(config.presets).flatMap((preset) =>
@@ -421,7 +419,7 @@ export interface PresetSnapshot {
 }
 
 export function presetSnapshot(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): PresetSnapshot {
   const session = sessionGlobals(config, sessionPick);
@@ -496,7 +494,7 @@ function themeOwnLook(config: DslConfig, theme: string): EffectiveGlobals {
 // into a default every preset wears, and a file's `globals.shade` would offer
 // a save on every theme that could never take effect.
 export function themeDefaultSave(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): ThemeDefaultSave {
   const session = sessionGlobals(config, sessionPick);
@@ -573,7 +571,7 @@ export function fileHeldSettings(raw: RawDslConfig): ReadonlySet<string> {
 // [LAW:one-source-of-truth] How many drafts a save writes, settings and
 // placements alike: what the save cell counts, and what an edit has to keep.
 export function unsavedCount(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): number {
   return (
@@ -590,7 +588,7 @@ export function unsavedCount(
 // clears (brandon-menu-ia-q30.nk8). A value the active preset pins is neither,
 // so it is not marked: a reset could not move it.
 export function settingCounts(
-  config: DslConfig,
+  config: WholeBar,
   fileHeld: ReadonlySet<string>,
   sessionPick: (key: string) => string | null,
 ): SettingCounts {

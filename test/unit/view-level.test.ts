@@ -9,11 +9,18 @@ import {
   type Layer,
 } from "../../src/config/config-snapshot";
 import {
+  LEVEL_KEY,
   levelMember,
   viewHeld,
   viewLevelOf,
 } from "../../src/config/view-level";
-import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
+import {
+  DISCLOSURE_CLOSED,
+  disclosureCycleAction,
+} from "../../src/config/disclosure";
+import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import type { DslConfig } from "../../src/config/dsl-types";
+import type { LayerRole } from "../../src/config/layer-role";
 
 const text = (t: string) => ({ kind: "text", text: t }) as const;
 const layer = (
@@ -103,15 +110,43 @@ describe("the config a level draws from", () => {
   });
 });
 
+// A bar declaring one level group, `saveTo`, asking for `level`.
+const declaring = (level: LayerRole): DslConfig => ({
+  ...DEFAULT_DSL_CONFIG,
+  actions: {
+    ...DEFAULT_DSL_CONFIG.actions,
+    "groups.saveTo": disclosureCycleAction(
+      LEVEL_KEY,
+      levelMember(level, "saveTo"),
+    ),
+  },
+});
+
 describe("the level a session's key holds", () => {
-  test("a level group's member names its level", () => {
+  test("the member of a level group the bar declares names its level", () => {
     for (const level of ["user", "project", "local"] as const)
-      expect(viewLevelOf(levelMember(level, "saveTo"))).toBe(level);
+      expect(viewLevelOf(levelMember(level, "saveTo"), declaring(level))).toBe(
+        level,
+      );
+  });
+
+  // A group renamed or removed while its view is open leaves its member in
+  // the key, as any disclosure does; it asks for no view.
+  test("a member no level group of the bar holds is every level", () => {
+    expect(viewLevelOf(levelMember("user", "saveTo"), DEFAULT_DSL_CONFIG)).toBe(
+      "every",
+    );
+    expect(
+      viewLevelOf(levelMember("user", "renamed"), declaring("user")),
+    ).toBe("every");
+    expect(
+      viewLevelOf(levelMember("project", "saveTo"), declaring("user")),
+    ).toBe("every");
   });
 
   test("an unset key, a closed one, or anything else is every level", () => {
     for (const held of [null, DISCLOSURE_CLOSED, "", "global.x", "x.user"])
-      expect(viewLevelOf(held)).toBe("every");
+      expect(viewLevelOf(held, declaring("user"))).toBe("every");
   });
 
   // A view at local leaves out no file, yet it is held: the menus' idle

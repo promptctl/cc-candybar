@@ -47,7 +47,9 @@ import type { LayerRole } from "../config/layer-role.js";
 import {
   LEVEL_KEY,
   viewLevelOf,
+  wholeBar,
   type ViewLevel,
+  type WholeBar,
 } from "../config/view-level.js";
 import type {
   DslConfig,
@@ -1199,6 +1201,9 @@ export interface SourcedView {
   readonly store: VariableStore;
   readonly requested: () => ViewFacts;
   readonly configAccess: () => ConfigAccess;
+  // The whole bar the state is a level of, or the state's own config: what a
+  // save would write is counted against it, whatever level is drawn.
+  readonly wholeBar: () => WholeBar;
 }
 
 export type SourceOf<S extends ViewSource> = (view: SourcedView) => S;
@@ -1225,6 +1230,7 @@ export interface ViewDeclaring<S extends ViewSource = ViewSource> {
   readonly changed: (sessionId: SessionId) => void;
   readonly log: DaemonLogger;
   readonly configAccess?: () => ConfigAccess;
+  readonly wholeBar?: () => WholeBar;
 }
 
 function standaloneRequest<F>(facts: F) {
@@ -1252,6 +1258,8 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     changed,
     log,
     configAccess = () => ({ kind: "available", roles: state.writable }),
+    // A view opened on a state alone draws the whole bar it loaded.
+    wholeBar: whole = () => wholeBar(state.config),
   }: ViewDeclaring<S>,
   currentRequest?: () => F,
 ): SessionView<S, F> {
@@ -1275,6 +1283,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
       store: registry.variableStore,
       requested: request.read,
       configAccess,
+      wholeBar: whole,
     });
     // [LAW:single-enforcer] Inputs and slots read this source at draw time.
     bindView(state.compiled, registry.variableStore, registry, source);
@@ -1358,6 +1367,11 @@ export const registrySubscriptions = (
 
 const draftKey = (sessionId: SessionId): string => `edit:${sessionId}`;
 
+// [LAW:types-are-the-program] The whole bar `entry` draws all or part of:
+// its whole entry's config, loaded from a chain no view cut.
+export const wholeBarOf = (entry: CacheEntry): WholeBar =>
+  wholeBar(entry.whole.state.config);
+
 // What an entry is built from: its key in the map, the origin it loads at,
 // the revision it is offered, the session it belongs to (an edit's draft is
 // one session's; an origin's whole bar and its level views are shared), and
@@ -1368,13 +1382,6 @@ interface EntryInput {
   readonly offered: ConfigRevision;
   readonly owner: SessionId | null;
   readonly cause: LoadCause;
-}
-
-// The inputs of the entries one session draws from.
-interface DrawnInputs {
-  readonly whole: EntryInput;
-  readonly at: ViewLevel;
-  readonly level: EntryInput | null;
 }
 
 // [LAW:single-enforcer] Whether `entry` holds a load of `offered`: the same
@@ -1583,31 +1590,50 @@ export class RenderCache<
   // origin's whole bar: the whole entry, and over it the session's level
   // entry when its level leaves out a file.
   getOrCreate(origin: RenderOrigin, session?: SessionId): CacheEntry {
-    return this.entryOf(this.drawnInputs(origin, session));
+    return this.drawnFrom(origin, session).entry;
   }
 
-  private entryOf({ whole, level }: DrawnInputs): CacheEntry {
-    const wholeEntry = this.entryAt(whole, null);
-    return level === null ? wholeEntry : this.entryAt(level, wholeEntry);
-  }
-
-  // What `session` draws from at `origin`: the whole bar's input, the level
-  // it views it at, and that level's input, or none when the level leaves
-  // out no file the whole bar draws. A level entry that drew every file would
-  // build the whole bar's state at the cost of an entry and a second
-  // directory registry running its sources again. Sessions at one origin and
-  // level share a level entry; over a draft it is the editing session's own.
-  private drawnInputs(origin: RenderOrigin, session?: SessionId): DrawnInputs {
+  // The entry `session` draws from at `origin`, its key, and the level it
+  // draws at.
+  private drawnFrom(
+    origin: RenderOrigin,
+    session?: SessionId,
+  ): {
+    readonly entry: CacheEntry;
+    readonly key: string;
+    readonly at: ViewLevel;
+  } {
     const whole = this.wholeInput(origin, session);
+    const wholeEntry = this.entryAt(whole, null);
+    const { at, level } = this.levelOf(whole, wholeEntry, session);
+    return level === null
+      ? { entry: wholeEntry, key: whole.key, at }
+      : { entry: this.entryAt(level, wholeEntry), key: level.key, at };
+  }
+
+  // The level `session` views its whole bar at, and that level's input, or
+  // none when the level leaves out no file the whole bar draws. A level entry
+  // that drew every file would build the whole bar's state at the cost of an
+  // entry and a second directory registry running its sources again.
+  // Sessions at one origin and level share a level entry; over a draft it is
+  // the editing session's own.
+  private levelOf(
+    whole: EntryInput,
+    wholeEntry: CacheEntry,
+    session?: SessionId,
+  ): { readonly at: ViewLevel; readonly level: EntryInput | null } {
     // [LAW:one-source-of-truth] The level is the session state the views
-    // draw by, so a view and the level it is drawn at read one store.
+    // draw by, read through the level groups the whole bar declares, so a
+    // view and the level it is drawn at read one store.
     const at =
       session === undefined
         ? "every"
-        : viewLevelOf(this.deps.sessionState.get(session, LEVEL_KEY));
+        : viewLevelOf(
+            this.deps.sessionState.get(session, LEVEL_KEY),
+            wholeEntry.state.config,
+          );
     const offered = cutAt(whole.offered, at);
     return {
-      whole,
       at,
       level:
         offered === null
@@ -1815,24 +1841,18 @@ export class RenderCache<
         ? { entry: this.leaseOf(view).entry, requestOf: view.facts }
         : this.pinnedFailure(sessionId);
     if (previous === undefined) return;
-    const inputs = this.drawnInputs(previous.entry.origin, sessionId);
-    const { whole } = inputs;
-    const target = inputs.level ?? whole;
+    const { origin } = previous.entry;
+    const whole = this.wholeInput(origin, sessionId);
     // [LAW:no-ambient-temporal-coupling] A move is tried once: a load that
-    // throws is tried again when what the session draws moves, or by its
-    // next request, never by every turn and due draw between.
-    const aim = `${target.key}\0${target.offered.digest}\0${whole.offered.digest}`;
+    // throws is tried again when what the session draws from moves (the
+    // whole bar it is offered, or the level key it holds), or by its next
+    // request, never by every turn and due draw between.
+    const aim = `${whole.key}\0${whole.offered.digest}\0${this.deps.sessionState.get(sessionId, LEVEL_KEY)}`;
     if (this.aims.get(sessionId) === aim) return;
     this.aims.set(sessionId, aim);
-    const drawn = this.entries.get(target.key);
-    if (
-      drawn === previous.entry &&
-      holdsLoadOf(drawn, target.offered) &&
-      holdsLoadOf(drawn.whole, whole.offered)
-    )
-      return;
-    const entry = this.entryOf(inputs);
-    // entryOf reloads an existing entry in place, reopening its views. Only
+    if (this.drawsCurrent(previous.entry, whole, sessionId)) return;
+    const { entry, key, at } = this.drawnFrom(origin, sessionId);
+    // drawnFrom reloads an existing entry in place, reopening its views. Only
     // moving to a different entry needs another opening here.
     if (entry !== previous.entry) {
       this.viewOf(entry, entry.state, previous.requestOf(sessionId), "reload");
@@ -1840,11 +1860,28 @@ export class RenderCache<
       // is a line whenever it moves.
       this.log(
         "info",
-        `session view moved sid=${JSON.stringify(sessionId)} level=${inputs.at} entry=${JSON.stringify(target.key)}`,
+        `session view moved sid=${JSON.stringify(sessionId)} level=${at} entry=${JSON.stringify(key)}`,
       );
     }
     this.dropOwned(sessionId, new Set([entry, entry.whole]));
     this.observers.onViewChanged?.(sessionId);
+  }
+
+  // Whether `drawn` is a current load of what `session` is drawn from now,
+  // read without touching an entry.
+  private drawsCurrent(
+    drawn: CacheEntry,
+    whole: EntryInput,
+    session: SessionId,
+  ): boolean {
+    const wholeEntry = this.entries.get(whole.key);
+    if (wholeEntry === undefined || !holdsLoadOf(wholeEntry, whole.offered))
+      return false;
+    const target = this.levelOf(whole, wholeEntry, session).level ?? whole;
+    return (
+      this.entries.get(target.key) === drawn &&
+      holdsLoadOf(drawn, target.offered)
+    );
   }
 
   // The entries that were the session's own (an edit's draft, a level view
@@ -2007,6 +2044,7 @@ export class RenderCache<
           changed: (sid) => this.observers.onViewChanged?.(sid),
           log: this.log,
           configAccess: () => this.accessTo(entry),
+          wholeBar: () => wholeBarOf(entry),
         },
         currentRequest === undefined
           ? undefined

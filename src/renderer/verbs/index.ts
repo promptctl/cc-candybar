@@ -79,7 +79,7 @@ import {
   type DisclosureNest,
 } from "../../config/disclosure-nest";
 import { DISCLOSURE_CLOSED } from "../../config/disclosure";
-import { LEVEL_KEY, viewHeld, viewLevelOf } from "../../config/view-level.js";
+import type { WholeBar } from "../../config/view-level.js";
 import {
   CLICK_MODE_KEY,
   DEFAULT_CLICK_MODE,
@@ -136,6 +136,7 @@ import {
 } from "../../config/session-key";
 import {
   durableLanding,
+  renderedGlobals,
   placementDrafts,
   placementPickProblems,
   presetSnapshot,
@@ -288,7 +289,7 @@ export interface DaemonContext {
   readonly wholeConfigFor: (
     origin: RenderOrigin,
     session: SessionId,
-  ) => DslConfig;
+  ) => WholeBar;
   // [LAW:single-enforcer] Where every click's config writes go: changes its
   // turn returns, and its consequence held until they land
   // (src/renderer/config-writes.ts).
@@ -996,17 +997,19 @@ const setConfig: VerbHandler = (args, ctx) => {
   const result = gate.validate(key, incoming);
   if (!result.ok) throw new BadVerbArgs(`set-config: ${result.reason}`);
   const into = heldLayer(ctx, origin, role);
+  // [LAW:one-source-of-truth] The click is gated by the bar it was drawn on,
+  // and lands where the whole bar reads it, as a save's does.
   const landing = durableLanding(
-    config,
+    ctx.wholeConfigFor(origin, sid),
     (k) => ctx.sessionState.get(sid, k),
     key,
   );
-  writeValues(editStore(ctx, sid), into, [[landing.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing, result.value]]);
   const setting = CONFIG_KEY_TO_SETTING.get(key);
   if (setting !== undefined) ctx.chooseSetting(setting, String(result.value));
   ctx.log(
     "info",
-    `set-config: ${landing.key}=${result.value} → ${into.path} (session=${sid})`,
+    `set-config: ${landing}=${result.value} → ${into.path} (session=${sid})`,
   );
 };
 
@@ -1042,16 +1045,16 @@ const stepConfig: VerbHandler = (args, ctx) => {
     );
   }
   const into = heldLayer(ctx, origin, role);
-  const landing = durableLanding(
-    config,
-    (k) => ctx.sessionState.get(sid, k),
-    key,
-  );
+  const pick = (k: string) => ctx.sessionState.get(sid, k);
+  // [LAW:one-source-of-truth] Where the step lands is the whole bar's, as a
+  // save's is; what it steps from, while the layer declares none, is what
+  // the bar the click was drawn on shows.
+  const landing = durableLanding(ctx.wholeConfigFor(origin, sid), pick, key);
   const store = editStore(ctx, sid);
   const declared = readDeclared(
     into.path,
     requireLayerText(into.path, store.read(into.path)),
-    landing.key,
+    landing,
   );
   // [LAW:no-silent-failure] A layer that declares the key holds an integer, to
   // step from (clamped into the stepper's own range), or something else, which
@@ -1059,7 +1062,7 @@ const stepConfig: VerbHandler = (args, ctx) => {
   // would overwrite what its author wrote.
   if (declared.kind === "other" || declared.kind === "text") {
     throw new BadVerbArgs(
-      `step-config: ${landing.key} holds ${declared.source} in ${into.path}, not an integer to step`,
+      `step-config: ${landing} holds ${declared.source} in ${into.path}, not an integer to step`,
     );
   }
   const current =
@@ -1069,7 +1072,7 @@ const stepConfig: VerbHandler = (args, ctx) => {
           "step-config",
           key,
           params,
-          configKeySeed(landing.globals, key),
+          configKeySeed(renderedGlobals(config, pick), key),
         );
   const next = stepWithin(
     current,
@@ -1080,10 +1083,10 @@ const stepConfig: VerbHandler = (args, ctx) => {
   );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
-  writeValues(editStore(ctx, sid), into, [[landing.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing, result.value]]);
   ctx.log(
     "info",
-    `step-config: ${landing.key} ${current}→${result.value} (by ${by}) → ${into.path} (session=${sid})`,
+    `step-config: ${landing} ${current}→${result.value} (by ${by}) → ${into.path} (session=${sid})`,
   );
 };
 
@@ -1383,7 +1386,7 @@ const ringConfig: VerbHandler = (args, ctx) => {
     args: [name = "", ...rest],
   } = configArgs(ctx, "ring-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin, ctx.session);
+  const whole = ctx.wholeConfigFor(origin, ctx.session);
   const into = heldLayer(ctx, origin, role);
   const { ring, next, turn } = landRing(
     "ring-config",
@@ -1399,10 +1402,10 @@ const ringConfig: VerbHandler = (args, ctx) => {
       )
         return r.shown;
       const key = durableLanding(
-        config,
+        whole,
         (k) => ctx.sessionState.get(ctx.session, k),
         r.key,
-      ).key;
+      );
       const declared = declaredName(
         into.path,
         requireLayerText(
@@ -1537,7 +1540,7 @@ const save: VerbHandler = (args, ctx) => {
 // release never depends on whether that write has landed.
 function releaseSaved(
   ctx: ClickContext,
-  written: DslConfig,
+  written: WholeBar,
   settled: {
     readonly read?: (key: string) => string | null;
     readonly movedOn?: readonly string[];
@@ -2451,16 +2454,9 @@ export function closeIdleMenus(
     const modeOpen = modeIsOpen(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY)),
     );
-    // [LAW:no-ambient-temporal-coupling] A level view ends with the menus,
-    // as any open state does.
-    const levelHeld = viewHeld(viewLevelOf(c.sessionState.get(sid, LEVEL_KEY)));
     // [LAW:nothing-unseen] What the choice closes is what the log names, each
-    // key once: both bars nest most of the same roots, and a level group
-    // drawn as a root holds the level key too.
-    const closing = new Set([
-      ...roots.map(({ key }) => key),
-      ...(levelHeld ? [LEVEL_KEY] : []),
-    ]);
+    // key once: both bars nest most of the same roots.
+    const closing = new Set(roots.map(({ key }) => key));
     const closed = [
       ...[...closing].map((key) => ({ key, value: DISCLOSURE_CLOSED })),
       ...(modeOpen

@@ -4,6 +4,7 @@
 // the test hands in its own. A test that builds its daemon parts by hand spreads
 // these in.
 
+import { wholeBar } from "../../src/config/view-level";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import {
   holdable,
@@ -95,9 +96,13 @@ export function clickParts(
       ...verbCtx,
       configFor: (origin, session) =>
         delivered.get(originKey(origin)) ?? verbCtx.configFor(origin, session),
-      wholeConfigFor: (origin, session) =>
-        delivered.get(originKey(origin)) ??
-        verbCtx.wholeConfigFor(origin, session),
+      // A delivered config is the whole bar: this rig holds no view.
+      wholeConfigFor: (origin, session) => {
+        const held = delivered.get(originKey(origin));
+        return held === undefined
+          ? verbCtx.wholeConfigFor(origin, session)
+          : wholeBar(held);
+      },
       log: turnLog.add,
       clickLanded: (sessionId) => {
         verbCtx.clickLanded(sessionId);

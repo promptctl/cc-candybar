@@ -396,20 +396,20 @@ describe("level groups", () => {
   });
 
   test("opening a level group asks for its level; another replaces it; closing the menu lets it go", async () => {
-    const { render, clickToggle, sessionState } = groupsBar(SRC);
+    const { render, clickToggle, sessionState, config } = groupsBar(SRC);
     await clickToggle(render(), "groups.saveMenu", "saveMenu");
     await clickToggle(render(), LEVEL_KEY, "user.toGlobal");
     expect(textOf(render())).toContain("CONFIRM-BODY");
-    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe("user");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe("user");
 
     await clickToggle(render(), LEVEL_KEY, "project.toProject");
     const out = textOf(render());
     expect(out).toContain("OTHER-BODY");
     expect(out).not.toContain("CONFIRM-BODY");
-    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe("project");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe("project");
 
     await clickToggle(render(), "groups.saveMenu", "closed");
-    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe("every");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe("every");
   });
 
   const expectIssue = (src: string, re: RegExp) =>

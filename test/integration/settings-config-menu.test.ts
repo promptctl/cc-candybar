@@ -1,3 +1,4 @@
+import { wholeBar } from "../../src/config/view-level";
 import { withoutCheckout } from "../helpers/working-directory";
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 // [LAW:verifiable-goals] Acceptance for the settings menu's config controls —
@@ -235,7 +236,7 @@ function rig(
           ...effectiveInputs(effective),
           // The daemon derives these per render (draw-bar.ts) through the same
           // function.
-          ...settingCounts(config, entry.fileHeld, sessionPick),
+          ...settingCounts(wholeBar(config), entry.fileHeld, sessionPick),
           picked: sessionState.picked(SID).size,
           layers: layerFlags(["user"]),
           // What the daemon publishes from the session's settings history.

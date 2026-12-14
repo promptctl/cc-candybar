@@ -142,13 +142,44 @@ test("a click the level's bar does not draw is refused, as the bar a session see
   expect(refused.kind).toBe("threw");
 });
 
+// A level group renamed while its view is open leaves its member in the key,
+// as any renamed disclosure does. No group of the bar holds it, so it asks
+// for no view: the bar draws every level again as the config lands.
+test("a level group renamed while its view is open lets the view go", async () => {
+  const r = rendererOf();
+  const { context } = await openedSession(r, USER);
+  answered(
+    await handIn(r, {
+      kind: "config",
+      origin: context.requested,
+      config: withProject(snapshotOf(USER)),
+    }),
+  );
+  const whole = await barOf(r, context, 1);
+  answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
+  expect(textOf(await barOf(r, context, 2))).not.toContain("PROJECT-SAYS");
+
+  const renamed = USER.replace('"asUser"', '"asMe"');
+  answered(
+    await handIn(r, {
+      kind: "config",
+      origin: context.requested,
+      config: withProject(snapshotOf(renamed)),
+    }),
+  );
+  expect(textOf(await barOf(r, context, 3))).toContain("PROJECT-SAYS");
+});
+
 // The user's file sets padding 1 and the project's 2; the session picks 1, so
 // the whole bar draws 1. Viewed at the user level the pick matches the file,
 // but a save writes files the view leaves out, so it compares against the
-// whole bar, where the pick is still unsaved.
+// whole bar, where the pick is still unsaved, and the save cell counts it.
 test("a save while a level is viewed compares the picks against the whole bar, never the view", async () => {
   const user = JSON.stringify({
     globals: { padding: 1 },
+    variables: {
+      unsaved: { kind: "input", path: "unsaved", type: "number", default: 0 },
+    },
     actions: {
       pickOne: { set: "padding", to: "1" },
       saveUser: { save: true, layer: "user" },
@@ -157,7 +188,8 @@ test("a save while a level is viewed compares the picks against the whole bar, n
       said: { template: "USER-SAYS" },
       note: { template: "VIEWING" },
       controls: {
-        template: '{{ action "pickOne" "PICK" }} {{ action "saveUser" "SAVE" }}',
+        template:
+          '{{ action "pickOne" "PICK" }} {{ action "saveUser" "SAVE" }} UNSAVED={{ .unsaved }}',
       },
     },
     root: {
@@ -193,6 +225,7 @@ test("a save while a level is viewed compares the picks against the whole bar, n
   answered(await clickOn(r, context, linkTo(whole, "PICK")));
   answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
   const atUser = await barOf(r, context, 2);
+  expect(textOf(atUser)).toContain("UNSAVED=1");
   const saved = answered(await clickOn(r, context, linkTo(atUser, "SAVE")));
   expect((saved.diagnostics ?? []).map(({ line }) => line)).toContainEqual(
     expect.stringMatching(/^save: padding=1 → /),
@@ -266,4 +299,101 @@ test("the idle close ends a menu the view leaves out, so letting the view go fin
   const after = await barOf(r, context, 4);
   expect(textOf(after)).toContain("PROJECT-MENU");
   expect(textOf(after)).not.toContain("PROJECT-MENU-BODY");
+});
+
+// The project's file pins padding and the theme in the fragment of the preset
+// the session renders, which a top-level value there would not move. Viewed
+// at the user level that fragment is left out, but a persisted click writes
+// the project's file, which the whole bar reads: it lands where a click
+// with no view held lands.
+describe("a persisted click while a level is viewed lands where the whole bar reads it", () => {
+  const user = JSON.stringify({
+    actions: {
+      setPad: { persist: "padding", to: "3", layer: "project" },
+      stepPad: { persist: "padding", min: 1, max: 9, by: 1, layer: "project" },
+      ringTheme: {
+        persist: "palette",
+        cycle: ["dracula", "nord", "gruvbox"],
+        layer: "project",
+      },
+    },
+    segments: {
+      said: { template: "USER-SAYS" },
+      note: { template: "VIEWING" },
+      controls: {
+        template:
+          '{{ action "setPad" "SET-PAD" }} {{ action "stepPad" "STEP-PAD" }} {{ action "ringTheme" "RING-THEME" }}',
+      },
+    },
+    root: {
+      h: [
+        "said",
+        "controls",
+        {
+          kind: "group",
+          name: "asUser",
+          label: "AT-USER",
+          level: "user",
+          children: ["note"],
+        },
+      ],
+    },
+  });
+  const project = JSON.stringify({
+    presets: { default: { globals: { padding: 2, palette: "nord" } } },
+  });
+
+  async function atUser() {
+    const r = rendererOf();
+    const { context } = await openedSession(r, user);
+    const snapshot = snapshotOf(user);
+    answered(
+      await handIn(r, {
+        kind: "config",
+        origin: context.requested,
+        config: {
+          ...snapshot,
+          chain: [
+            ...snapshot.chain,
+            {
+              role: "project",
+              path: "/nowhere/project/.cc-candybar.json5",
+              content: { kind: "text", text: project },
+              listed: {},
+            },
+          ],
+        },
+      }),
+    );
+    const whole = await barOf(r, context, 1);
+    answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
+    const bar = await barOf(r, context, 2);
+    expect(textOf(bar)).toContain("VIEWING");
+    const logOf = async (text: string) =>
+      (answered(await clickOn(r, context, linkTo(bar, text))).diagnostics ?? [])
+        .map(({ line }) => line)
+        .join("\n");
+    return logOf;
+  }
+
+  test("set-config", async () => {
+    const logOf = await atUser();
+    expect(await logOf("SET-PAD")).toMatch(
+      /set-config: presets\.default\.globals\.padding=3 → \/nowhere\/project\//,
+    );
+  });
+
+  test("step-config steps from what the file holds there", async () => {
+    const logOf = await atUser();
+    expect(await logOf("STEP-PAD")).toMatch(
+      /step-config: presets\.default\.globals\.padding 2→3 /,
+    );
+  });
+
+  test("ring-config steps from the name the file holds there", async () => {
+    const logOf = await atUser();
+    expect(await logOf("RING-THEME")).toMatch(
+      /set-config: presets\.default\.globals\.palette=gruvbox → \/nowhere\/project\//,
+    );
+  });
 });

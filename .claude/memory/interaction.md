@@ -42,7 +42,7 @@ A menu's state key is spelled injectively, and no key is a dot-path prefix of an
 
 A group is just another way to write a container with a toggle. Sibling groups that share a key form an accordion, since one key holds one open name. An ancestor and a descendant can't share a key, because one key can't hold both of them open.
 
-Every level group shares one key, so the bar is drawn at one level at a time and a level held anywhere counts as an open menu for the idle close. A level group takes no key and is never initially open, since either would let a view outlive the menu that asked for it. It sits in a file its level draws, since a view that left that file out would hide the toggle that closes it.
+Every level group shares one key, so the bar is drawn at one level at a time and a level held anywhere counts as an open menu for the idle close. A level group takes no key and is never initially open, since either would let a view outlive the menu that asked for it. It sits in a file its level draws, since a view that left that file out would hide the toggle that closes it. The level drawn is the one a group the config declares holds on the key, never the key's text alone, so a group renamed or removed while open leaves an inert key, as any disclosure does, rather than a view no toggle closes.
 
 ## The settings menu
 

@@ -56,7 +56,8 @@ import { FEED_PERIODS, Feeds } from "../../src/renderer/feeds";
 import { renderWidth } from "../../src/renderer/render-payload";
 import { parseFrame, textOf } from "../../src/render/frame";
 import { viewLanes } from "../../src/renderer/draw-bar";
-import { LEVEL_KEY, levelMember } from "../../src/config/view-level";
+import { LEVEL_KEY } from "../../src/config/view-level";
+import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import type { Layer } from "../../src/config/config-snapshot";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
@@ -1899,7 +1900,7 @@ describe("a level view", () => {
       JSON.stringify({
         globals: { menuTimeout: 15 },
         segments: { said: { template: "USER-SAYS" } },
-        root: { h: ["said"] },
+        root: { h: ["said", ...ASKER_GROUPS] },
       }),
     );
     answered(await configure(t, context));
@@ -1941,7 +1942,7 @@ describe("a level view", () => {
 
     // Held and let go with no request between: the turn that wrote the key
     // ends by settling the view, and the next due frame draws it.
-    t.parts.sessionState.set(SESSION, LEVEL_KEY, levelMember("user", "asker"));
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, askerOf("user"));
     answered(await followFeed(t.r));
     const atUser = await dueFrame(t.r, 1);
     expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
@@ -1965,7 +1966,7 @@ describe("a level view", () => {
         parts!.sessionState.set(SESSION, LEVEL_KEY, DISCLOSURE_CLOSED),
     });
     parts = t.parts;
-    t.parts.sessionState.set(SESSION, LEVEL_KEY, levelMember("user", "asker"));
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, askerOf("user"));
     answered(await followFeed(t.r));
     const atUser = await dueFrame(t.r, 1);
     expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
@@ -1979,9 +1980,14 @@ describe("a level view", () => {
     "a view held at %s draws a menu shown",
     async (level) => {
       const { r, parts, rig } = renderer();
-      await request({ r, rig });
-      rig.sessionState.set(SESSION, LEVEL_KEY, levelMember(level, "asker"));
-      using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
+      const context = checked(undefined, "levels.json5");
+      fs.writeFileSync(
+        path.join(dir, "levels.json5"),
+        JSON.stringify({ root: { h: ASKER_GROUPS } }),
+      );
+      await request({ r, rig }, READ, context);
+      rig.sessionState.set(SESSION, LEVEL_KEY, askerOf(level));
+      using setup = setUpRender(parts, takenRequestOf(context), READ, []);
       const { candidate } = drawRender(
         parts,
         setup,

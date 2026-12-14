@@ -1,3 +1,4 @@
+import { wholeBar } from "../../src/config/view-level";
 import { placementSeedOf, placementSuffixes } from "../../src/config/layout-ops";
 import { StoredMoves } from "../../src/renderer/stored-moves";
 import { configQuery } from "../../src/config/loader/chain-places.js";
@@ -333,7 +334,7 @@ export function testVerbContext(
     // config a test hands in for the session is also what a save compares
     // against.
     wholeConfigFor(origin, session) {
-      return this.configFor(origin, session);
+      return wholeBar(this.configFor(origin, session));
     },
     // A test that drives a run click hands in its own run owner and the
     // storage keys of its config's sources.

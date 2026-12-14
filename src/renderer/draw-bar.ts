@@ -839,8 +839,9 @@ export function drawRender(
     sessionState.get(sessionId, CLICK_MODE_KEY),
     surfaceOf(pointer),
   );
+  // The bar drawn holds the level group of any level it is drawn at.
   const levelHeld = viewHeld(
-    viewLevelOf(sessionState.get(sessionId, LEVEL_KEY)),
+    viewLevelOf(sessionState.get(sessionId, LEVEL_KEY), state.config),
   );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),

@@ -31,7 +31,8 @@ import { locations } from "../../src/daemon/paths";
 import type { ConfigSnapshot, Layer } from "../../src/config/config-snapshot";
 import type { RenderOrigin } from "../../src/config-hint";
 import type { LayerRole } from "../../src/config/layer-role";
-import { LEVEL_KEY, levelMember } from "../../src/config/view-level";
+import { LEVEL_KEY } from "../../src/config/view-level";
+import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { bareGates } from "../helpers/gates";
 import { handedIn } from "../helpers/stored-state";
@@ -57,8 +58,17 @@ const layer = (role: LayerRole, content: Layer["content"]): Layer => ({
   content,
   listed: {},
 });
+// The user's file places the level groups a session holds a level through.
+const ASKERS = JSON.stringify(ASKER_GROUPS);
+const ASKER_NODES = ASKERS.slice(1, -1);
 const padded = (role: LayerRole, padding: number): Layer =>
-  layer(role, { kind: "text", text: `{ globals: { padding: ${padding} } }` });
+  layer(role, {
+    kind: "text",
+    text:
+      role === "user"
+        ? `{ globals: { padding: ${padding} }, root: { h: ${ASKERS} } }`
+        : `{ globals: { padding: ${padding} } }`,
+  });
 
 // Global, the project and local each set the same setting.
 const snapshot = (chain: Layer[]): ConfigSnapshot => ({
@@ -102,7 +112,7 @@ function levelCache(
     },
   );
   const hold = (sid: SessionId, level: LayerRole) =>
-    sessionState.set(sid, LEVEL_KEY, levelMember(level, "asker"));
+    sessionState.set(sid, LEVEL_KEY, askerOf(level));
   const letGo = (sid: SessionId) =>
     sessionState.set(sid, LEVEL_KEY, DISCLOSURE_CLOSED);
   const padding = (entry: CacheEntry) => entry.state.config.globals.padding;
@@ -234,11 +244,15 @@ describe("a session's bar at one saved level", () => {
     }
   });
 
-  // The view at global loads, but the local file it cuts could not be read,
-  // and a file nobody could read is never written over.
+  // A view held while every file loads; then the local file it cuts can no
+  // longer be read. The view at global still loads, and a file nobody could
+  // read is never written over.
   test("a file the view cuts that could not be read still blocks every write", () => {
     const { cache, hold, request, padding } = levelCache();
     try {
+      cache.configure(origin(), THREE());
+      request(S1);
+      hold(S1, "user");
       cache.configure(
         origin(),
         snapshot([
@@ -247,7 +261,6 @@ describe("a session's bar at one saved level", () => {
           layer("local", { kind: "unreadable", error: "EACCES" }),
         ]),
       );
-      hold(S1, "user");
       request(S1);
       using reference = cache.referenceView(S1);
       expect(padding(reference!.entry)).toBe(1);
@@ -260,11 +273,15 @@ describe("a session's bar at one saved level", () => {
     }
   });
 
-  // The view at global loads; the whole bar does not, so a save from the
-  // view would be refused, and the bar offers none.
+  // A view held while every file loads; then the local file it cuts stops
+  // loading. The view at global loads; the whole bar does not, so a save
+  // from the view would be refused, and the bar offers none.
   test("a file the view cuts that does not load still blocks every write", () => {
     const { cache, hold, request, padding } = levelCache();
     try {
+      cache.configure(origin(), THREE());
+      request(S1);
+      hold(S1, "user");
       cache.configure(
         origin(),
         snapshot([
@@ -273,7 +290,6 @@ describe("a session's bar at one saved level", () => {
           layer("local", { kind: "text", text: "{ globals: { padding: 'wide' } }" }),
         ]),
       );
-      hold(S1, "user");
       request(S1);
       using reference = cache.referenceView(S1);
       expect(padding(reference!.entry)).toBe(1);
@@ -294,7 +310,7 @@ describe("a session's bar at one saved level", () => {
         snapshot([
           layer("user", {
             kind: "text",
-            text: `{ segments: { said: { template: '{{ action "extra" "X" }}' } }, root: { h: ['said'] } }`,
+            text: `{ segments: { said: { template: '{{ action "extra" "X" }}' } }, root: { h: ['said', ${ASKER_NODES}] } }`,
           }),
           layer("project", {
             kind: "text",
@@ -433,7 +449,7 @@ describe("a session's bar at one saved level", () => {
     const worded = (role: LayerRole, value: number): Layer =>
       layer(role, {
         kind: "text",
-        text: `{ globals: { padding: ${value} }, segments: { said: { template: '${role}' } }, root: { h: ['said'] } }`,
+        text: `{ globals: { padding: ${value} }, segments: { said: { template: '${role}' } }, root: { h: ['said'${role === "user" ? `, ${ASKER_NODES}` : ""}] } }`,
       });
     try {
       cache.configure(

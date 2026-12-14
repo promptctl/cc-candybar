@@ -95,7 +95,7 @@ export interface SessionSourceDeps {
 export function sessionSource(
   deps: SessionSourceDeps,
 ): SourceOf<SessionSource> {
-  return ({ sessionId, state, store, requested, configAccess }) => {
+  return ({ sessionId, state, store, requested, configAccess, wholeBar }) => {
     const pick = (key: string): string | null =>
       deps.sessionState.get(sessionId, key);
     // [LAW:one-source-of-truth] Every globals field resolved once per change
@@ -144,7 +144,9 @@ export function sessionSource(
         sources: [...state.sources.keys()],
         effective: effective.read(),
         configFacts: {
-          ...settingCounts(state.config, state.fileHeldSettings, pick),
+          // What a save writes is counted against the whole bar, whatever
+          // level the view draws.
+          ...settingCounts(wholeBar(), state.fileHeldSettings, pick),
           picked: deps.sessionState.picked(sessionId).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess())),
