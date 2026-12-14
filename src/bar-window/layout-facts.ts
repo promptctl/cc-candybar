@@ -57,18 +57,14 @@ export const PANE_FIELDS = {
   active: flag("#{pane_active}"),
   // A pane kept after its process exited has no pid.
   alive: flag("#{?pane_pid,1,0}"),
-  // A tmux without floating panes has no flag, and every pane is tiled.
-  floating: flag("#{?pane_floating_flag,1,0}"),
-  // A floating pane's border reaches one cell past it, unless it has none.
-  borderLines: oneOf("#{pane-border-lines}", [
-    "single",
-    "double",
-    "heavy",
-    "simple",
-    "number",
-    "spaces",
-    "none",
-  ]),
+  // A tiled pane prints no border style. A floating one's border takes a cell
+  // past it unless its style is `none`. [LAW:no-silent-failure] exception:
+  // tmux adds styles on its own schedule, and every style draws a cell.
+  floating: {
+    format: "#{?pane_floating_flag,#{pane-border-lines},}",
+    read: (word: string): "tiled" | "borderless" | "bordered" =>
+      word === "" ? "tiled" : word === "none" ? "borderless" : "bordered",
+  },
 } as const;
 
 export const CLIENT_FIELDS = {

@@ -4,15 +4,21 @@ import {
   readRows,
 } from "../../src/bar-window/layout-facts";
 
-const pane = (floating: string, lines: string) =>
-  `%0|$0|@0|0|0|80|24|0|1|1|${floating}|${lines}`;
+const pane = (border: string) => `%0|$0|@0|0|0|80|24|0|1|1|${border}`;
 const client = (position: string, status: string) =>
   `/dev/ttys001|42|$0|@0|0|0|0|${position}|${status}`;
 
-test("a pane's border style and a client's status are read as tmux spells them", () => {
-  expect(readRows(PANE_FIELDS, pane("1", "none"))).toMatchObject([
-    { floating: true, borderLines: "none" },
-  ]);
+test.each([
+  ["", "tiled"],
+  ["none", "borderless"],
+  ["single", "bordered"],
+  // A style a later tmux adds still draws a cell.
+  ["zigzag", "bordered"],
+])("a pane printing border %j is %s", (border, floating) => {
+  expect(readRows(PANE_FIELDS, pane(border))).toMatchObject([{ floating }]);
+});
+
+test("a client's status is read as tmux spells it", () => {
   expect(readRows(CLIENT_FIELDS, client("top", "off"))).toMatchObject([
     { statusPosition: "top", statusRows: 0 },
   ]);
@@ -21,14 +27,11 @@ test("a pane's border style and a client's status are read as tmux spells them",
   ]);
 });
 
-test("a word tmux never prints for a fact is refused, naming the fact", () => {
-  expect(() => readRows(PANE_FIELDS, pane("1", "dotted"))).toThrow(
-    /pane-border-lines/,
-  );
+test("a word tmux never prints for a closed fact is refused, naming it", () => {
   expect(() => readRows(CLIENT_FIELDS, client("middle", "on"))).toThrow(
     /status-position/,
   );
-  expect(() => readRows(PANE_FIELDS, pane("", "single"))).toThrow(
-    /pane_floating_flag/,
+  expect(() => readRows(PANE_FIELDS, "%0|$0|@0|0|0|80|24|x|1|1|")).toThrow(
+    /window_zoomed_flag/,
   );
 });

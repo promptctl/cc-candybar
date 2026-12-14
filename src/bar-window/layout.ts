@@ -322,7 +322,7 @@ export class WindowLayout {
     // Zoom temporarily hides the real tiled geometry until the pane unzooms.
     // A split of a floating pane makes another independently positioned
     // floating pane. It cannot reserve rows in the terminal's tiled layout.
-    if (original.floating) {
+    if (original.floating !== "tiled") {
       await this.remove(owned);
       return {
         clients,
@@ -331,9 +331,9 @@ export class WindowLayout {
       };
     }
     const floating = new Map(
-      panes.flatMap(({ id, window, floating, borderLines }) =>
-        window === original.window && floating
-          ? [[id, borderLines === "none" ? 0 : 1] as const]
+      panes.flatMap(({ id, window, floating }) =>
+        window === original.window && floating !== "tiled"
+          ? [[id, floating === "bordered" ? 1 : 0] as const]
           : [],
       ),
     );
