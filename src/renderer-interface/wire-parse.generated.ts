@@ -64,7 +64,6 @@ import type {
   StateVarDecl,
   TemplateVarDecl,
   TimeVarDecl,
-  TtlCacheDecl,
   VariableDecl,
 } from "../config/dsl-types.js";
 import type { DeclaredLane } from "../config/lanes.js";
@@ -1403,15 +1402,15 @@ const C306 = new Set(["checkout"]);
 const C307 = w.oneOf("whole", "first-line");
 const C308 = new Set(["regex"]);
 const C309 = new Set(["json"]);
-const C310 = new Set(["kind", "ttl"]);
+const C310 = new Set(["ttl", "kind"]);
 const C311 = w.literal("ttl");
-const C312 = new Set(["kind", "watch_file"]);
+const C312 = new Set(["watch_file", "kind"]);
 const C313 = w.literal("watch_file");
-const C314 = new Set(["kind", "depends_on"]);
+const C314 = new Set(["depends_on", "kind"]);
 const C315 = w.literal("depends_on");
-const C316 = new Set(["kind", "key"]);
+const C316 = new Set(["key", "kind"]);
 const C317 = w.literal("key");
-const C318 = new Set(["kind", "never"]);
+const C318 = new Set(["never", "kind"]);
 const C319 = w.literal("never");
 const C320 = new Set(["kind", "command", "env", "parse", "cache", "default"]);
 const C321 = w.literal("shell");
@@ -4574,53 +4573,53 @@ function read_ParseDecl_undefined(v: unknown) {
     read_readonly_json_true,
   )(v);
 }
-function read_TtlCacheDecl(v: unknown): TtlCacheDecl {
+function read_readonly_ttl_string_readonly_kind_ttl(v: unknown) {
   const o = w.closedFields(v, C310);
   return {
-    kind: w.field(o, "kind", C311),
     ttl: w.field(o, "ttl", w.string),
+    kind: w.field(o, "kind", C311),
   };
 }
-function read_readonly_kind_watch_file_readonly_watch_(v: unknown) {
+function read_readonly_watch_file_SourcePath_readonly_(v: unknown) {
   const o = w.closedFields(v, C312);
   return {
-    kind: w.field(o, "kind", C313),
     watch_file: w.field(o, "watch_file", read_SourcePath),
+    kind: w.field(o, "kind", C313),
   };
 }
-function read_readonly_kind_depends_on_readonly_depend(v: unknown) {
+function read_readonly_depends_on_readonly_string_read(v: unknown) {
   const o = w.closedFields(v, C314);
   return {
-    kind: w.field(o, "kind", C315),
     depends_on: w.field(o, "depends_on", read_readonly_string),
+    kind: w.field(o, "kind", C315),
   };
 }
-function read_readonly_kind_key_readonly_key_string(v: unknown) {
+function read_readonly_key_string_readonly_kind_key(v: unknown) {
   const o = w.closedFields(v, C316);
   return {
-    kind: w.field(o, "kind", C317),
     key: w.field(o, "key", w.string),
+    kind: w.field(o, "kind", C317),
   };
 }
-function read_readonly_kind_never_readonly_never_true(v: unknown) {
+function read_readonly_never_true_readonly_kind_never(v: unknown) {
   const o = w.closedFields(v, C318);
   return {
-    kind: w.field(o, "kind", C319),
     never: w.field(o, "never", C20),
+    kind: w.field(o, "kind", C319),
   };
 }
 function read_CacheDecl(v: unknown): CacheDecl {
   switch (w.tag(v, "kind")) {
     case "ttl":
-      return read_TtlCacheDecl(v);
+      return read_readonly_ttl_string_readonly_kind_ttl(v);
     case "watch_file":
-      return read_readonly_kind_watch_file_readonly_watch_(v);
+      return read_readonly_watch_file_SourcePath_readonly_(v);
     case "depends_on":
-      return read_readonly_kind_depends_on_readonly_depend(v);
+      return read_readonly_depends_on_readonly_string_read(v);
     case "key":
-      return read_readonly_kind_key_readonly_key_string(v);
+      return read_readonly_key_string_readonly_kind_key(v);
     case "never":
-      return read_readonly_kind_never_readonly_never_true(v);
+      return read_readonly_never_true_readonly_kind_never(v);
     default:
       return w.unknownTag(v, "kind");
   }

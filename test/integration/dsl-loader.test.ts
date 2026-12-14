@@ -1080,6 +1080,13 @@ describe("loadDslConfig — cache policies", () => {
       message: 'Unknown cache key "forever"',
     });
   });
+
+  test("a key named like an Object.prototype member is an unknown cache key", () => {
+    expectIssue(base(`{ constructor: true }`), {
+      path: "variables.x.cache.constructor",
+      message: 'Unknown cache key "constructor"',
+    });
+  });
 });
 
 // ─── Segments ────────────────────────────────────────────────────────────────

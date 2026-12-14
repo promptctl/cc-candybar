@@ -6,6 +6,7 @@
 
 import {
   CACHE_KEYS,
+  type AuthoredCacheDecl,
   type CacheDecl,
   type VariableDeclWithCache,
 } from "../dsl-types.js";
@@ -67,7 +68,7 @@ export function requireCacheSpec(kind: PolicySourceKind): FieldSpec<CacheDecl> {
 // the literal true; the duration FORMAT (and non-empty) is a semantic check the
 // validator keeps (a JSON Schema `pattern` could mirror it, but the loader's
 // duration grammar is the single authority, so the schema stays at `type:string`).
-const CACHE_SCHEMA: OneOfPresentSchema<CacheDecl> = {
+const CACHE_SCHEMA: OneOfPresentSchema<AuthoredCacheDecl, CacheDecl> = {
   noun: "cache",
   arms: {
     ttl: {

@@ -764,20 +764,19 @@ export interface StateVarDecl {
 // [LAW:parse-dont-validate] The user's JSON names a policy by which key is
 // present; the loader reads that once and stamps the arm as `kind`, so every
 // reader dispatches on `kind` and none asks which key is there again.
-export type CacheDecl =
-  | TtlCacheDecl
-  | { readonly kind: "watch_file"; readonly watch_file: SourcePath }
-  | { readonly kind: "depends_on"; readonly depends_on: readonly string[] }
-  | { readonly kind: "key"; readonly key: string }
-  | { readonly kind: "never"; readonly never: true };
+export type AuthoredCacheDecl =
+  | { readonly ttl: string }
+  | { readonly watch_file: SourcePath }
+  | { readonly depends_on: readonly string[] }
+  | { readonly key: string }
+  | { readonly never: true };
 
-// [LAW:one-source-of-truth] The ttl arm named once, so the kinds that honor
-// only a refresh interval (time) reference the same member the full vocabulary
-// is composed from — narrowing is a subset, never a parallel shape.
-export interface TtlCacheDecl {
-  readonly kind: "ttl";
-  readonly ttl: string;
-}
+// Each arm of a present-key union, carrying its key as `kind`.
+export type StampedByKey<A> = A extends unknown
+  ? A & { readonly kind: keyof A }
+  : never;
+
+export type CacheDecl = StampedByKey<AuthoredCacheDecl>;
 
 export const CACHE_KEYS = [
   "ttl",

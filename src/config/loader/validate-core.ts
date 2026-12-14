@@ -12,6 +12,7 @@ import {
   type SourceKind,
 } from "../dsl-types.js";
 import { findKeyLine, type ConfigIssue } from "./diagnostics.js";
+import { ownValue } from "../../utils/plain.js";
 import {
   inIntegerRange,
   oneOf,
@@ -353,21 +354,22 @@ export interface PresentArm<M> {
   parse(ctx: ValidateCtx, path: string, value: unknown): M | null;
 }
 
-// A member may carry the `kind` its parse stamps; that is no authored key.
-type PresentKeyOf<T> = T extends infer M ? Exclude<keyof M, "kind"> : never;
+type PresentKeyOf<A> = A extends infer M ? keyof M : never;
 
-export type PresentArmMap<T> = {
-  [K in PresentKeyOf<T> & string]-?: PresentArm<
-    Extract<T, { readonly [P in K]: unknown }>
+// The arms are keyed by the AUTHORED union `A`; each parses into the member of
+// `R` holding the same key, which is `A` itself or `A` with its arm stamped.
+export type PresentArmMap<A, R = A> = {
+  [K in PresentKeyOf<A> & string]-?: PresentArm<
+    Extract<R, { readonly [P in K]: unknown }>
   >;
 };
 
-export interface OneOfPresentSchema<T> {
+export interface OneOfPresentSchema<A, R = A> {
   // The noun in this union's structural messages ("cache must be an object",
   // "Unknown cache key", "cache must declare exactly one of") — the one phrasing
   // that varies per union; the candidate key list is the arm-map's key order.
   readonly noun: string;
-  readonly arms: PresentArmMap<T>;
+  readonly arms: PresentArmMap<A, R>;
 }
 
 // [LAW:dataflow-not-control-flow] The tag-by-present-key interpreter: the same
@@ -377,12 +379,12 @@ export interface OneOfPresentSchema<T> {
 // counting); the variability (noun, arms, each arm's message) is DATA. Returns
 // the parsed member, or null when raw is not an object, no/multiple keys are
 // present, or the single arm fails — the drop shape a union caller recovers.
-export function oneOfPresent<T>(
+export function oneOfPresent<A, R>(
   ctx: ValidateCtx,
-  schema: OneOfPresentSchema<T>,
+  schema: OneOfPresentSchema<A, R>,
   path: string,
   raw: unknown,
-): T | null {
+): R | null {
   if (!isPlainObject(raw)) {
     ctx.issues.push({
       path,
@@ -392,10 +394,13 @@ export function oneOfPresent<T>(
     return null;
   }
 
-  const arms = schema.arms as Readonly<Record<string, PresentArm<T>>>;
+  const arms = schema.arms as Readonly<Record<string, PresentArm<R>>>;
   const keys = Object.keys(arms);
-  const present = Object.keys(raw).filter((k) => k in arms);
-  const unknown = Object.keys(raw).filter((k) => !(k in arms));
+  // [LAW:no-defensive-null-guards] An authored key names an arm only as an own
+  // key of the arm map: `in` would match `constructor` and hand the parse a
+  // prototype method.
+  const present = Object.keys(raw).filter((k) => ownValue(arms, k) !== undefined);
+  const unknown = Object.keys(raw).filter((k) => ownValue(arms, k) === undefined);
   for (const k of unknown) {
     ctx.issues.push({
       path: `${path}.${k}`,
@@ -863,8 +868,10 @@ export function taggedUnionJson<T, K extends string>(
 // [LAW:one-source-of-truth] The emit-twin of `oneOfPresent`: each member is the
 // closed single-key object the present-key contract describes (exactly that key
 // required, no others) — the `anyOf` of those is the tag-by-present-key shape.
-export function oneOfPresentJson<T>(schema: OneOfPresentSchema<T>): JsonNode {
-  const arms = schema.arms as Readonly<Record<string, PresentArm<T>>>;
+export function oneOfPresentJson<A, R>(
+  schema: OneOfPresentSchema<A, R>,
+): JsonNode {
+  const arms = schema.arms as Readonly<Record<string, PresentArm<R>>>;
   return {
     anyOf: Object.entries(arms).map(([key, arm]) => ({
       type: "object",
