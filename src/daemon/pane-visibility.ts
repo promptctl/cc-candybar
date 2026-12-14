@@ -4,6 +4,7 @@ import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
+import type { Asked } from "../utils/outcome.js";
 import {
   readPaneLayout,
   readWindowLayout,
@@ -38,7 +39,9 @@ export function runsProcess(
 // One complete read of a server.
 export interface ServerRead {
   readonly view: TmuxServerView;
-  readonly geometry: ServerGeometry;
+  // [LAW:types-are-the-program] Where its panes are tiled, or why the read
+  // could not say.
+  readonly geometry: Asked<ServerGeometry>;
   // The rows the geometry and the window followers on this server lay out
   // from, kept whole: the host compares them between reads to wake them.
   readonly layout: string;
@@ -51,7 +54,9 @@ export interface TmuxServerView {
 
 // [LAW:decomposition] Where each pane of a server is tiled, read from the
 // rows window followers lay out from. Apart from the view, so a pane that
-// only moves wakes what reads its place and nothing that reads visibility.
+// only moves wakes what reads its place and nothing that reads visibility,
+// and a layout the host cannot read, such as a form a newer tmux prints,
+// leaves the view read all the same.
 export interface ServerGeometry {
   readonly serverPid: number;
   // One place per pane, however many sessions its window is linked into.
@@ -72,21 +77,9 @@ export function readServer(raw: string): ServerRead {
   const controlled = new Set<string>();
   const rowsOfPanes: RegExpExecArray[] = [];
   const layout: string[] = [];
-  const places = new Map<string, PaneGeometry>();
-  const windows = new Map<string, LayoutCell>();
   for (const row of rows) {
     if (/^[LKW] /.test(row)) {
       layout.push(row);
-      // A row per session the pane's window is linked into, each placing the
-      // pane alike; and so for a window's layout.
-      if (row.startsWith("L ")) {
-        const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
-        places.set(place.pane, place);
-      }
-      if (row.startsWith("W ")) {
-        const { window, root } = readWindowLayout(row.slice(2).split("|"));
-        windows.set(window, root);
-      }
       continue;
     }
     const client = /^C (\$\d+) ([01])$/.exec(row);
@@ -140,18 +133,46 @@ export function readServer(raw: string): ServerRead {
       return [id, { ...first, shown, mouse }];
     }),
   );
-  const geometry = new Map<string, TiledPane>();
+  let geometry: Asked<ServerGeometry>;
+  try {
+    geometry = { kind: "ok", value: readGeometry(serverPid, layout) };
+  } catch (err) {
+    geometry = {
+      kind: "failed",
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
+  return { view: { serverPid, panes }, geometry, layout: layout.join("\n") };
+}
+
+// [LAW:parse-dont-validate] Where each pane is tiled, read from the layout
+// rows of one read of the server.
+function readGeometry(
+  serverPid: number,
+  rows: readonly string[],
+): ServerGeometry {
+  const places = new Map<string, PaneGeometry>();
+  const windows = new Map<string, LayoutCell>();
+  for (const row of rows) {
+    // A row per session the pane's window is linked into, each placing the
+    // pane alike; and so for a window's layout.
+    if (row.startsWith("L ")) {
+      const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
+      places.set(place.pane, place);
+    }
+    if (row.startsWith("W ")) {
+      const { window, root } = readWindowLayout(row.slice(2).split("|"));
+      windows.set(window, root);
+    }
+  }
+  const panes = new Map<string, TiledPane>();
   for (const [pane, place] of places) {
     const windowLayout = windows.get(place.window);
     if (!windowLayout)
       throw new Error("tmux listed a pane in a window it gave no layout for");
-    geometry.set(pane, { ...place, windowLayout });
+    panes.set(pane, { ...place, windowLayout });
   }
-  return {
-    view: { serverPid, panes },
-    geometry: { serverPid, panes: geometry },
-    layout: layout.join("\n"),
-  };
+  return { serverPid, panes };
 }
 
 // One physical pane: the same process, or none, under the same zoom.
@@ -182,6 +203,8 @@ interface Observation {
   view: TmuxServerView | null;
   // What window followers were last woken for on this server.
   layout: string | null;
+  // Why the last layout read could not be read, if it could not.
+  unreadable: string | null;
   // Observations of this server lost in a row, this one's included once lost.
   lostInRow: number;
   ended: boolean;
@@ -196,8 +219,8 @@ export class PaneVisibility {
   private readonly servers = new Map<string, Observation>();
   // [LAW:one-source-of-truth] Where each observed server last read its panes
   // tiled. A loss leaves it standing, since the server's layout is then
-  // unknown, not gone; it goes only with its observation. Observable, so a
-  // strip's split follows it.
+  // unknown, not gone; it goes with its observation, or when a read finds a
+  // layout the host cannot read. Observable, so a strip's split follows it.
   private readonly geometries = observable.map<string, ServerGeometry>(
     {},
     { deep: false },
@@ -302,6 +325,7 @@ export class PaneVisibility {
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
       layout: null,
+      unreadable: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
       close: null,
@@ -358,7 +382,23 @@ export class PaneVisibility {
           const moved = held.layout !== read.layout;
           if (moved) {
             held.layout = read.layout;
-            runInAction(() => this.geometries.set(socket, read.geometry));
+            const { geometry } = read;
+            // [LAW:no-silent-failure] A layout the host cannot read is its own
+            // defect, logged once a reason: where panes are tiled is unknown
+            // until a layout it can read, never the one before it.
+            const unreadable =
+              geometry.kind === "failed" ? geometry.reason : null;
+            if (unreadable !== null && unreadable !== held.unreadable)
+              this.log(
+                "warn",
+                `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable}`,
+              );
+            held.unreadable = unreadable;
+            runInAction(() =>
+              geometry.kind === "ok"
+                ? this.geometries.set(socket, geometry.value)
+                : this.geometries.delete(socket),
+            );
           }
           const { view } = read;
           if (!sameView(held.view, view)) {

@@ -3,7 +3,7 @@
 // for, or a held strip's own rows, no more than Claude Code shows beside it;
 // the least of them while the session stands in more than one.
 
-import { stripBound, type Strip } from "../../src/daemon/strips";
+import { heldStrip, stripBound, type Strip } from "../../src/daemon/strips";
 import {
   TmuxWindow,
   columns,
@@ -66,4 +66,16 @@ test("no strip bounds the bar while none is assigned or its server is unread", (
   const window = new TmuxWindow(rows(pane("%1", 20), pane("%2", 3)));
   expect(stripBound([], () => serverOf(window))).toBeUndefined();
   expect(stripBound([strip("%1", "%2")], () => null)).toBeUndefined();
+});
+
+test("a strip is resized only where the host read a layout that lets it be", () => {
+  const trades = new TmuxWindow(rows(pane("%1", 20), pane("%2", 3)));
+  const between = new TmuxWindow(
+    rows(pane("%1", 20), pane("%3", 5), pane("%2", 3)),
+  );
+  expect(
+    [serverOf(trades), serverOf(between), null].map((read) =>
+      heldStrip(strip("%1", "%2"), read),
+    ),
+  ).toEqual([false, true, true]);
 });

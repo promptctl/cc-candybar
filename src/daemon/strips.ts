@@ -66,7 +66,7 @@ export function stripBound(
 }
 
 // Whether the strip keeps the rows the person gives it, as its server last
-// tiled it. A strip the host has not read yet is not held: the bar pane's
-// resize reads tmux as it stands, and leaves a held strip as it is.
+// tiled it. One whose layout the host could not read is held too: no resize
+// is asked of a layout nobody could read.
 export const heldStrip = (strip: Strip, read: ServerGeometry | null): boolean =>
-  tiled(strip, read)?.sizing.kind === "held";
+  (tiled(strip, read)?.sizing.kind ?? "held") === "held";

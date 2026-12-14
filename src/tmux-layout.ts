@@ -170,7 +170,7 @@ function compactLayout(text: string): LayoutCell {
   return root;
 }
 
-// [LAW:parse-dont-validate] The one reader of a window's layout, in either
+// [LAW:parse-dont-validate] The reader of a window's layout tree, in either
 // form tmux prints it.
 export function readWindowLayout(fields: readonly string[]): {
   readonly window: string;

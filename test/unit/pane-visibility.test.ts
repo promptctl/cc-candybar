@@ -87,7 +87,7 @@ test("the layout rows are kept whole, and place each pane once however many sess
   const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
   expect(read.layout).toBe(layout.join("\n"));
   expect(read.view).toEqual(readServer(snapshot(7, row, "C $1 0")).view);
-  expect(read.geometry.panes).toEqual(
+  expect(read.geometry.kind === "ok" && read.geometry.value.panes).toEqual(
     new Map([
       [
         "%1",
@@ -107,11 +107,22 @@ test("the layout rows are kept whole, and place each pane once however many sess
       ],
     ]),
   );
-  expect(() => readServer(snapshot(7, row, "L %1|$1|@1|0|0|80|23|0|1"))).toThrow(
-    "tmux returned an incomplete pane layout row",
-  );
-  expect(() => readServer(snapshot(7, row, placed("%1", 0, 23)))).toThrow(
-    "tmux listed a pane in a window it gave no layout for",
+  // A layout it cannot read says why, and leaves the panes' facts read.
+  const unreadable = (...rows: string[]) => {
+    const { view, geometry } = readServer(snapshot(7, row, ...rows));
+    expect(view).toEqual(read.view);
+    return geometry;
+  };
+  expect([
+    unreadable("L %1|$1|@1|0|0|80|23|0|1"),
+    unreadable(placed("%1", 0, 23)),
+    unreadable(placed("%1", 0, 23), 'W @1|{"V":3,"L":{}}'),
+  ]).toEqual(
+    [
+      "tmux returned an incomplete pane layout row",
+      "tmux listed a pane in a window it gave no layout for",
+      "tmux returned an unknown window layout version",
+    ].map((reason) => ({ kind: "failed", reason })),
   );
 });
 
@@ -258,6 +269,36 @@ test("a read that changes a pane's facts and its place is heard with the place i
     ["changed", 90],
     ["moved", 90],
   ]);
+});
+
+test("a layout the host cannot read leaves the server heard and its panes' place unknown, said once", () => {
+  const { visibility, registrations, changed, moved, log } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [a] = registrations;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
+  const newer = 'W @1|{"V":3,"L":{}}';
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  // A newer tmux's layout, as the window widens twice.
+  a!.events.snapshot(snapshot(7, row, pane(90), newer));
+  a!.events.snapshot(snapshot(7, row, pane(100), newer));
+  expect(visibility.view("/a")?.panes.has("%1")).toBe(true);
+  expect([visibility.geometry("/a"), visibility.loss("/a")]).toEqual([
+    null,
+    undefined,
+  ]);
+  expect([changed, moved].map((heard) => heard.mock.calls.length)).toEqual([
+    1, 3,
+  ]);
+  expect(
+    log.mock.calls.filter(([, line]) => String(line).startsWith("geometry")),
+  ).toEqual([
+    [
+      "warn",
+      'geometry socket="/a" unknown: tmux returned an unknown window layout version',
+    ],
+  ]);
+  a!.events.snapshot(snapshot(7, row, pane(100), WINDOW));
+  expect(visibility.geometry("/a")?.panes.get("%1")?.width).toBe(100);
 });
 
 test("a hint naming another server than the socket's is a pane that is not shown, whatever the id", () => {
