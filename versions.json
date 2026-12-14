@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1102",
+      "ref": "refs/pull/1102/merge",
+      "sha": "368d50b1ba173c84b534b7f42243eeb645681362",
+      "timestamp": "2026-12-14T17:37:36.965Z",
+      "commits": [
+        {
+          "sha": "368d50b1ba173c84b534b7f42243eeb645681362",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:33:31Z",
+          "message": "Merge dc4f7704b4de8308065aa3e83ce16b3ce8aaba1f into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "dc4f7704b4de8308065aa3e83ce16b3ce8aaba1f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:33:14-07:00",
+          "message": "fix(window): review pass 1 — one writer for a strip, the panel yields over a zoomed pane, no invented statusline row\n\n- A bar pane's strip is written only where its assignment is: one method\n  sets a client's assignment and the strip its session stands in, and a\n  session holds one strip, the one it was assigned last, so a session that\n  moves is bounded by its new pane, never by map order.\n- The window follower reads the layout tmux shows. While zoomed that is the\n  zoomed pane and the floating panes kept above it (`new-pane -A`), so the\n  panel yields to them; before, a zoomed window skipped the covered check.\n- Claude Code shows no statusline in a pane under 12 rows. The account says\n  so instead of inventing a row, so the window lays no panel over the prompt\n  box; the viewer's text panel keeps its own one-row floor.\n- The pane geometry parser moves out of the window surface to a tmux-level\n  module, parses a floating pane's border into its width, and is the one\n  reader of a tmux count; the follower drops its own copy and computes the\n  panel's place once.\n- Two reads of a server compare panes by id, so a swap that only reorders\n  `list-panes` publishes nothing.\n- The draw notes the viewer's row bound beside its width.\n- The window's placement carries its escape-local-minima exception: it is\n  the fullscreen footer's rows, which a classic session reaches only once\n  its transcript fills the pane.\n- Comments and design docs that still described the deleted reservation\n  are corrected; the memory line that contrasted with it goes.\n"
+        },
+        {
+          "sha": "4e38e3c1e76b299692b9288b051681efd1250135",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:44:41-07:00",
+          "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline\n\nOne account of Claude Code's statusline geometry bounds every surface:\nboth two-column margins, `floor(rows/2) − 1` footer rows shared with the\nprompt box and the hint line, and the statusline's place right above the\nhint line on the pane's last row (measured on Claude Code 2.1.332,\nfullscreen). The viewer stands as tall as the statusline Claude Code\nshows, up to its 20-row cap, so its scrollbar column and toolbar row are\non screen on every surface.\n\nThe WebKit window no longer reserves a tmux strip. Its panel lies over the\nrows Claude Code draws the statusline in, so Claude's pane, and the rows\nit gives the statusline, never move for the window. The reservation goes\nwhole: the split, the resize, the kill, the holder socket and the\nreservation tests.\n\nThe tmux bar pane is the one strip left. It changes height by a resize of\nClaude's pane, never of itself, because tmux moves a resized pane's rows\nto or from the next pane in its column; while it stands right below\nClaude's pane, the bar is bounded by the rows the two divide, which hold\nstill as it grows and shrinks.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1105",
       "ref": "refs/pull/1105/merge",
       "sha": "3845265265430431346848dbf9360c2ac77be3d4",
@@ -688,28 +717,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:59:43-07:00",
           "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1102",
-      "ref": "refs/pull/1102/merge",
-      "sha": "23028be412fdd60fe3c67c317ca4321e725ec495",
-      "timestamp": "2026-12-14T17:03:14.006Z",
-      "commits": [
-        {
-          "sha": "23028be412fdd60fe3c67c317ca4321e725ec495",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:02:06-07:00",
-          "message": "Merge 4e38e3c1e76b299692b9288b051681efd1250135 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "4e38e3c1e76b299692b9288b051681efd1250135",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:44:41-07:00",
-          "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline\n\nOne account of Claude Code's statusline geometry bounds every surface:\nboth two-column margins, `floor(rows/2) − 1` footer rows shared with the\nprompt box and the hint line, and the statusline's place right above the\nhint line on the pane's last row (measured on Claude Code 2.1.332,\nfullscreen). The viewer stands as tall as the statusline Claude Code\nshows, up to its 20-row cap, so its scrollbar column and toolbar row are\non screen on every surface.\n\nThe WebKit window no longer reserves a tmux strip. Its panel lies over the\nrows Claude Code draws the statusline in, so Claude's pane, and the rows\nit gives the statusline, never move for the window. The reservation goes\nwhole: the split, the resize, the kill, the holder socket and the\nreservation tests.\n\nThe tmux bar pane is the one strip left. It changes height by a resize of\nClaude's pane, never of itself, because tmux moves a resized pane's rows\nto or from the next pane in its column; while it stands right below\nClaude's pane, the bar is bounded by the rows the two divide, which hold\nstill as it grows and shrinks.\n"
         }
       ]
     },

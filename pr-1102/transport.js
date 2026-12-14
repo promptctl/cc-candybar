@@ -70851,7 +70851,7 @@ var PROMPT_BOX_ROWS = 3;
 var HINT_ROWS = 1;
 var footerRows = (termRows) => Math.floor(termRows / 2) - 1;
 function statuslineRows(termRows) {
-  return Math.max(1, footerRows(termRows) - PROMPT_BOX_ROWS - HINT_ROWS);
+  return Math.max(0, footerRows(termRows) - PROMPT_BOX_ROWS - HINT_ROWS);
 }
 function paneSplitOf(rows) {
   if (!Number.isSafeInteger(rows) || rows < 2)
@@ -101725,7 +101725,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       document.displays.split
     )
   );
-  noteFacts(facts, { width: String(width) });
+  noteFacts(facts, { width: String(width), rows: String(rows) });
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
@@ -121200,15 +121200,15 @@ var FrameFeeds = class {
 // src/daemon/pane-visibility.ts
 init_globals();
 
-// src/bar-window/layout-facts.ts
+// src/tmux-layout.ts
 init_globals();
 var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
 var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
 var PANE_LAYOUT_FIELDS = PANE_LAYOUT.split("|").length;
-var ID = { pane: /^%\d+$/, session: /^\$\d+$/, window: /^@\d+$/ };
+var ID = { pane: PANE_ID, session: /^\$\d+$/, window: /^@\d+$/ };
 var count = (word) => {
-  if (!/^\d+$/.test(word))
-    throw new Error("tmux returned an invalid pane dimension");
+  if (word === void 0 || !/^\d+$/.test(word))
+    throw new Error("tmux returned an invalid count");
   return Number(word);
 };
 var flag2 = (word) => {
@@ -121234,7 +121234,7 @@ function readPaneLayout(fields4) {
     zoomed: flag2(zoomed),
     active: flag2(active2),
     running: flag2(running),
-    floating: floating === "" ? null : floating
+    floating: floating === "" ? null : floating === "none" ? 0 : 1
   };
 }
 var splitBetween = (pane, strip2) => paneSplitOf(pane.height + strip2.height);
@@ -121299,6 +121299,9 @@ function readServer(raw) {
 }
 var RETRY = { okMs: 0, failedMs: 5e3 };
 var RETRY_MAX_MS = 6e4;
+function samePanes(a, b) {
+  return !!a && a.serverPid === b.serverPid && a.panes.size === b.panes.size && [...b.panes].every(([id2, pane]) => compareStructural(a.panes.get(id2), pane));
+}
 var PaneVisibility = class {
   constructor(observer, heard, log, clock) {
     this.observer = observer;
@@ -121435,9 +121438,9 @@ var PaneVisibility = class {
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view, geometry } = read3;
-          if (!compareStructural(this.geometries.get(socket), geometry))
+          if (!samePanes(this.geometries.get(socket), geometry))
             runInAction(() => this.geometries.set(socket, geometry));
-          if (!compareStructural(held.view, view)) {
+          if (!samePanes(held.view, view)) {
             held.view = view;
             this.log(
               "info",
@@ -122578,15 +122581,19 @@ var DeclaredSurfaces = class {
       this.reconcile(s);
     };
   }
-  // The strip a client's drawing pane stands in, split off its source.
-  strip(s, c) {
-    return { source: s.source, pane: c.hello.drawing };
+  // [LAW:single-enforcer] The one writer of a client's assignment, and with
+  // it of the strip its drawing pane stands in for the session it shows.
+  assign(s, c, p2) {
+    const previous2 = c.assignment?.session;
+    c.assignment = p2;
+    if (previous2 === p2?.session) return;
+    const strip2 = { source: s.source, pane: c.hello.drawing };
+    if (previous2) this.deps.strips.fall(previous2, strip2);
+    if (p2) this.deps.strips.stand(p2.session, strip2);
   }
   remove(s, c) {
     s.clients.delete(c);
-    if (c.assignment)
-      this.deps.strips.fall(c.assignment.session, this.strip(s, c));
-    c.assignment = null;
+    this.assign(s, c, null);
     c.leave?.();
     c.leave = null;
     c.release();
@@ -122624,12 +122631,8 @@ var DeclaredSurfaces = class {
       owner: samePointer ? previous2.owner : randomUUID()
     };
     s.failure = null;
-    c.assignment = p2;
-    if (previous2?.session !== sid) {
-      if (previous2) this.deps.strips.fall(previous2.session, this.strip(s, c));
-      this.deps.strips.stand(sid, this.strip(s, c));
-      c.frame = null;
-    }
+    this.assign(s, c, p2);
+    if (previous2?.session !== sid) c.frame = null;
     c.stream.update(p2, c.frame);
     if (samePointer) {
       this.deps.announce();
@@ -122787,42 +122790,27 @@ var Strips = class {
     this.geometry = geometry;
   }
   geometry;
-  held = observable.map(
-    {},
-    { deep: false }
-  );
+  held = observable.map({}, { deep: false });
   stand(session, strip2) {
-    const strips = this.held.get(session);
-    if (strips?.has(stripKey(strip2))) return;
-    runInAction(
-      () => this.held.set(
-        session,
-        new Map([...strips ?? [], [stripKey(strip2), strip2]])
-      )
-    );
+    runInAction(() => this.held.set(session, strip2));
   }
+  // A strip falls from its session only while it is still the one the
+  // session stands in.
   fall(session, strip2) {
-    const strips = this.held.get(session);
-    if (!strips?.has(stripKey(strip2))) return;
-    const rest3 = new Map(strips);
-    rest3.delete(stripKey(strip2));
-    runInAction(
-      () => rest3.size ? this.held.set(session, rest3) : this.held.delete(session)
-    );
+    const held = this.held.get(session);
+    if (held && stripKey(held) === stripKey(strip2))
+      runInAction(() => this.held.delete(session));
   }
   // [LAW:dataflow-not-control-flow] The rows Claude's pane divides with the
-  // session's strip that stands right below it in the server's last read,
-  // or none while none does. Only one pane can stand right below a pane, so
-  // two strips never both answer.
+  // session's strip while it stands right below it in the server's last
+  // read; none while it stands elsewhere or no strip stands.
   split(session) {
-    for (const { source: source2, pane } of this.held.get(session)?.values() ?? []) {
-      const read3 = this.geometry(source2.socket);
-      const claude = read3 && paneIn(read3, source2);
-      const strip2 = read3 && paneIn(read3, { server: source2.server, pane });
-      if (claude && strip2 && tiledBelow(claude, strip2))
-        return splitBetween(claude, strip2);
-    }
-    return void 0;
+    const strip2 = this.held.get(session);
+    const read3 = strip2 && this.geometry(strip2.source.socket);
+    if (!strip2 || !read3) return void 0;
+    const claude = paneIn(read3, strip2.source);
+    const own2 = paneIn(read3, { server: strip2.source.server, pane: strip2.pane });
+    return claude && own2 && tiledBelow(claude, own2) ? splitBetween(claude, own2) : void 0;
   }
 };
 
