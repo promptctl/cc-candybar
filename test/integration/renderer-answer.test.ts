@@ -56,6 +56,7 @@ import { renderWidth } from "../../src/renderer/render-payload";
 import { parseFrame, textOf } from "../../src/render/frame";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
 import {
+  splitRowsOf,
   splitStatuslineRows,
   statuslineRows,
 } from "../../src/utils/statusline-extent";
@@ -2692,49 +2693,40 @@ test("a request's viewer fits the rows Claude Code shows of its statusline, or i
   }
 });
 
-test("while the window holds a strip, the statusline beside it stands at the strip's bound", async () => {
-  // 42 rows shared: a strip of 10 leaves the statusline 32 rows, which show 11.
+// [LAW:behavior-not-structure] Every surface that draws the viewer shows it
+// at the rows Claude Code shows of its statusline, read off the rows a strip
+// shares with Claude's pane while one stands, so the strip's own height never
+// moves it.
+test.each([
+  ["Claude Code's statusline, beside the window's strip", "native"],
+  ["the tmux pane's frames", "tmux"],
+] as const)("%s show the viewer at the strip's bound however tall the strip stands", async (_, choice) => {
+  // 42 rows shared: a strip of 10 leaves Claude's pane 32 rows, whose
+  // statusline shows 11, and a strip of 11 leaves 31, which show 10.
   const t = renderer(undefined, undefined, undefined, () => ({
     ...NO_DISPLAY_ISSUES,
-    windowSplitRows: 42,
+    splitRows: splitRowsOf(42),
   }));
-  const current = checked(undefined, "config.json5", { termRows: 32 });
-  await configure(t, current);
-  using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], {
-    termRows: 32,
-  });
-  const { drawn } = drawRender(
-    t.parts,
-    setup,
-    LIVE_REQUEST,
-    new Set(),
-    UNFOLLOWED_FEEDS,
-    null,
-  );
-  expect(drawn.geometry.rows).toBe(splitStatuslineRows(42));
-  expect(drawn.geometry.rows).toBeLessThan(statuslineRows(32));
-});
-
-test("a pane's frames keep the terminal's rows, since the pane's height follows its frame", async () => {
-  const t = renderer();
   const current = checked("%2", "config.json5", { termRows: 32 });
   fs.writeFileSync(
     current.requested.target.path!,
-    '{ globals: { renderer: "tmux" } }',
+    `{ globals: { renderer: "${choice}" } }`,
   );
   await configure(t, current);
-  using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], {
-    termRows: 32,
-  });
-  const { drawn } = drawRender(
-    t.parts,
-    setup,
-    { by: "feed", fps: MOVING_FPS },
-    new Set(["pane"] as const),
-    UNFOLLOWED_FEEDS,
-    null,
-  );
-  expect(drawn.geometry.rows).toBe(MAX_VIEWER_ROWS);
+  for (const termRows of [32, 31]) {
+    using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], {
+      termRows,
+    });
+    const { drawn } = drawRender(
+      t.parts,
+      setup,
+      choice === "tmux" ? { by: "feed", fps: MOVING_FPS } : LIVE_REQUEST,
+      new Set(choice === "tmux" ? (["pane"] as const) : []),
+      UNFOLLOWED_FEEDS,
+      null,
+    );
+    expect(drawn.geometry.rows).toBe(splitStatuslineRows(42));
+  }
 });
 
 describe("a click", () => {

@@ -5,8 +5,10 @@
 
 import {
   applyClaudeCodeReserve,
+  splitRowsOf,
   splitStatuslineRows,
   statuslineRows,
+  statuslineShows,
 } from "../../src/utils/statusline-extent";
 
 describe("applyClaudeCodeReserve", () => {
@@ -43,17 +45,26 @@ describe("splitStatuslineRows", () => {
   const heights = Array.from({ length: 80 }, (_, i) => i + 1);
 
   it("leaves the pane room to show the statusline as tall as the strip", () => {
-    for (const shared of heights) {
-      const strip = splitStatuslineRows(shared);
-      expect(strip).toBeLessThanOrEqual(statuslineRows(shared - strip));
+    for (const splitRows of heights) {
+      const strip = splitStatuslineRows(splitRows);
+      expect(strip).toBeLessThanOrEqual(statuslineRows(splitRows - strip));
     }
   });
 
   it("takes the most rows that still fit", () => {
-    for (const shared of heights) {
-      const strip = splitStatuslineRows(shared);
-      expect(strip + 1 > statuslineRows(shared - strip - 1)).toBe(true);
+    // One row more would outgrow the statusline beside it, or leave Claude's
+    // pane none.
+    for (const splitRows of heights) {
+      const strip = splitStatuslineRows(splitRows);
+      const pane = splitRows - strip - 1;
+      expect(pane < 1 || strip + 1 > statuslineRows(pane)).toBe(true);
     }
+  });
+
+  it("leaves Claude's pane a row, and takes none where it could not", () => {
+    expect(splitStatuslineRows(2)).toBe(1);
+    expect(splitStatuslineRows(1)).toBe(0);
+    expect(splitStatuslineRows(-1)).toBe(0);
   });
 
   it("settles where a bound read off the pane alone never does", () => {
@@ -63,5 +74,33 @@ describe("splitStatuslineRows", () => {
     expect(statuslineRows(42 - 10)).toBe(11);
     expect(statuslineRows(42 - 11)).toBe(10);
     expect(splitStatuslineRows(42)).toBe(10);
+  });
+});
+
+describe("splitRowsOf", () => {
+  it("admits a whole number of rows that leaves each pane one", () => {
+    expect(splitRowsOf(2)).toBe(2);
+    expect(splitRowsOf(42)).toBe(42);
+  });
+
+  it("refuses any other count", () => {
+    for (const rows of [1, 0, -3, 2.5, NaN, Infinity])
+      expect(() => splitRowsOf(rows)).toThrow(RangeError);
+  });
+});
+
+describe("statuslineShows", () => {
+  it("is the terminal's statusline rows, or nothing while they were not measured", () => {
+    expect(statuslineShows(40, undefined)).toBe(statuslineRows(40));
+    expect(statuslineShows(undefined, undefined)).toBe(Infinity);
+  });
+
+  it("holds still at the split's bound while a strip takes rows from the pane", () => {
+    // With 42 rows shared, Claude's pane shows 11 rows beside a 10-row strip
+    // and 10 beside an 11-row one; the bound stays at 10 either way.
+    const split = splitRowsOf(42);
+    expect(statuslineShows(42 - 10, split)).toBe(10);
+    expect(statuslineShows(42 - 11, split)).toBe(10);
+    expect(statuslineShows(undefined, split)).toBe(10);
   });
 });

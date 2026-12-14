@@ -17,6 +17,7 @@ import {
   type Client,
 } from "./availability.js";
 import type { PanelLayout } from "./panel-protocol.js";
+import type { SplitRows } from "../utils/statusline-extent.js";
 import {
   encodeFollowerStatus,
   readHostCommand,
@@ -59,13 +60,12 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
   const tmuxRevision = observable.box(0);
   const attachment = observable.box(0);
   const geometry = observable.box<
-    | {
-        clients: readonly Client[];
-        layout: PanelLayout;
-        splitRows: number | null;
-      }
-    | undefined
+    { clients: readonly Client[]; layout: PanelLayout } | undefined
   >(undefined, { deep: false });
+  // What the last read found of the strip: the rows it and Claude's pane
+  // divide, null for none. A failed read or a reset leaves the strip where it
+  // stands in tmux, so only a read moves it.
+  const split = observable.box<SplitRows | null>(null);
   let target: Client | undefined;
   let sourceRetired = false;
   let found = false;
@@ -94,10 +94,8 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
     { equals: compareStructural },
   );
   const sendSplit = reaction(
-    () => geometry.get()?.splitRows,
-    (rows) => {
-      if (rows !== undefined) send({ kind: "split", rows });
-    },
+    () => split.get(),
+    (rows) => send({ kind: "split", rows }),
   );
   const reads = new LayoutReads(world.clock, {
     open: () => !closed,
@@ -120,11 +118,8 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
       }
       issues.setLayout(next.issue ?? "");
       runInAction(() => {
-        geometry.set({
-          clients: next.clients,
-          layout: next.layout,
-          splitRows: next.splitRows ?? null,
-        });
+        geometry.set({ clients: next.clients, layout: next.layout });
+        split.set(next.splitRows);
         const watching = new Set(next.clients.map(clientKey));
         for (const key of observations.keys())
           if (!watching.has(key)) observations.delete(key);
@@ -140,7 +135,6 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
         geometry.set({
           clients: geometry.get()?.clients ?? [],
           layout: { kind: "layout", placement: "hidden" },
-          splitRows: null,
         }),
       );
     },

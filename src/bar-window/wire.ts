@@ -4,6 +4,7 @@ import {
   type PanelGeometry,
 } from "./panel-protocol.js";
 import { readMessage } from "./presentation.js";
+import { splitRowsOf, type SplitRows } from "../utils/statusline-extent.js";
 export type GeometryCommand = Exclude<NativeCommand, { kind: "frame" }>;
 
 // [LAW:parse-dont-validate] The pipe between the host and a window follower:
@@ -21,7 +22,7 @@ export type FollowerStatus =
   | GeometryCommand
   | { readonly kind: "following" }
   | { readonly kind: "issue"; readonly reason: string }
-  | { readonly kind: "split"; readonly rows: number | null };
+  | { readonly kind: "split"; readonly rows: SplitRows | null };
 
 export function encodeHostCommand(command: HostCommand): string {
   return JSON.stringify(command) + "\n";
@@ -51,9 +52,6 @@ export function encodeFollowerStatus(status: FollowerStatus): string {
   return JSON.stringify(status) + "\n";
 }
 
-const rowCount = (n: unknown): n is number =>
-  typeof n === "number" && Number.isSafeInteger(n) && n > 0;
-
 export function readFollowerStatus(line: string): FollowerStatus {
   const message = readMessage(line);
   if (message.kind === "clients" || message.kind === "layout")
@@ -61,7 +59,9 @@ export function readFollowerStatus(line: string): FollowerStatus {
   if (message.kind === "following") return { kind: "following" };
   if (message.kind === "split") {
     const { rows } = message;
-    if (rows === null || rowCount(rows)) return { kind: "split", rows };
+    if (rows === null) return { kind: "split", rows };
+    if (typeof rows === "number")
+      return { kind: "split", rows: splitRowsOf(rows) };
     throw new Error("Invalid window follower split");
   }
   if (message.kind !== "issue" || typeof message.reason !== "string")

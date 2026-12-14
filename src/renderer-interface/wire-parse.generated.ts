@@ -143,6 +143,7 @@ import type { Instant, Tick } from "../utils/instant.js";
 import type { IntegerPresentation } from "../utils/integer-presentation.js";
 import type { Field } from "../utils/logfmt.js";
 import type { RegionalSettings } from "../utils/region.js";
+import type { SplitRows } from "../utils/statusline-extent.js";
 import type { TodoItem } from "../utils/transcript-activity.js";
 import type { JsonValue, VarValue } from "../var-system/types.js";
 import type { EditFile, EditWrite, StoredEdit } from "./edit-storage.js";
@@ -231,6 +232,7 @@ export interface WireBrands {
   readonly SessionId: (value: unknown) => SessionId;
   readonly SessionPicks: (value: Unbranded<SessionPicks>) => SessionPicks;
   readonly SlashLine: (value: unknown) => SlashLine;
+  readonly SplitRows: (value: unknown) => SplitRows;
   readonly Tick: (value: unknown) => Tick;
 }
 
@@ -613,6 +615,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "sourceDigest",
   "sources",
   "speed",
+  "splitRows",
   "ssh",
   "stage",
   "staged",
@@ -711,7 +714,6 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "windowPlacement",
   "windowShown",
   "windowSize",
-  "windowSplitRows",
   "within",
   "workingTree",
   "workspace",
@@ -995,7 +997,7 @@ const C126 = w.literal("task-threw");
 const C127 = w.literal("store-load");
 const C128 = w.literal("unclassified");
 const C129 = w.literal("saturated");
-const C130 = new Set(["windowIssue", "windowShown", "windowSplitRows"]);
+const C130 = new Set(["windowIssue", "windowShown", "splitRows"]);
 const C131 = new Set(["origin", "config", "retained"]);
 const C132 = new Set(["projectDir", "cwd", "target"]);
 const C133 = w.literal("unknown");
@@ -3036,12 +3038,15 @@ function read_DaemonFacts(v: unknown): DaemonFacts {
     held: w.field(o, "held", read_readonly_DaemonEvent),
   };
 }
+function read_SplitRows(v: unknown): SplitRows {
+  return BRANDS.SplitRows(v);
+}
 function read_DisplayFacts(v: unknown): DisplayFacts {
   const o = w.closedFields(v, C130);
   return {
     windowIssue: w.field(o, "windowIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
-    ...w.optional(o, "windowSplitRows", w.number),
+    ...w.optional(o, "splitRows", read_SplitRows),
   };
 }
 function read_WorldState(v: unknown): WorldState {

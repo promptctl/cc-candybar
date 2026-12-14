@@ -997,11 +997,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
     displays: (session) => {
-      const windowSplitRows = windowFollowers.splitRows.get(session);
+      // The strip split off below the session's Claude pane: the window's
+      // reserved pane or the tmux bar pane, whichever lane holds one. One
+      // lane follows a session, so two stand only across a switch.
+      const splitRows =
+        windowFollowers.splitRows.get(session) ??
+        declaredSurfaces.splitRows.get(session);
       return {
         windowIssue: windowFollowers.issue(session),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
-        ...(windowSplitRows !== undefined && { windowSplitRows }),
+        ...(splitRows !== undefined && { splitRows }),
       };
     },
     daemon: () => daemonFaults.get(),

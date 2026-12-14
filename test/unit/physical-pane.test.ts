@@ -77,11 +77,13 @@ function rig(
     subscribe: (sid, sub, replaces) => feeds.subscribe(sid, sub, replaces),
     announce: () => feeds.announce(),
   });
+  // Claude's pane and the bar pane split off below it, each this many rows.
   const observe = (
     withDrawing = true,
     shown = true,
     zoomed = false,
     mouse = true,
+    rows = { source: 30, drawing: 1 },
   ) => {
     const fact = {
       shown,
@@ -89,8 +91,10 @@ function rig(
       mouse,
       process: { pid: 33, tty: "/dev/fixture" },
     };
-    const panes = new Map([[source.pane, fact]]);
-    if (withDrawing) panes.set("%2", fact);
+    const panes = new Map<string, PaneFacts>([
+      [source.pane, { ...fact, rows: rows.source }],
+    ]);
+    if (withDrawing) panes.set("%2", { ...fact, rows: rows.drawing });
     surfaces.observed(source.socket, { serverPid: 10, panes });
   };
   const hello = (): PaneHello => {
@@ -278,6 +282,7 @@ test("a source pane kept after Claude's process exited closes its bar as a pane 
     shown: true,
     zoomed: false,
     mouse: true,
+    rows: 10,
     process: { pid: 33, tty: "/dev/fixture" },
   };
   r.surfaces.observed(source.socket, {
@@ -290,6 +295,29 @@ test("a source pane kept after Claude's process exited closes its bar as a pane 
   await turn();
   expect(r.journal).toContain("refused source pane closed");
   expect(r.feeds.getStats().subscribers).toBe(0);
+});
+
+test("the rows a bar pane and Claude's pane divide hold still as the bar pane's height moves", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  expect(r.surfaces.splitRows.has(a)).toBe(false);
+  r.surfaces.enroll(r.hello(), r.stream);
+  expect(r.surfaces.splitRows.get(a)).toBe(31);
+  // The bar pane grew to its frame, taking its rows from Claude's pane.
+  r.observe(true, true, false, true, { source: 11, drawing: 20 });
+  expect(r.surfaces.splitRows.get(a)).toBe(31);
+  expect(r.journal).toContain(`bar pane sid=${JSON.stringify(a)} splitRows=31`);
+  // A zoom shows one pane whole, so neither takes the other's rows.
+  r.observe(true, true, true);
+  expect(r.surfaces.splitRows.has(a)).toBe(false);
+  r.observe();
+  expect(r.surfaces.splitRows.get(a)).toBe(31);
+  // A bar pane that stops drawing the session holds none of its rows.
+  r.surfaces.declare({ [a]: off, [b]: enabled });
+  expect(r.surfaces.splitRows.has(a)).toBe(false);
+  expect(r.journal).toContain(`bar pane sid=${JSON.stringify(a)} splitRows=-`);
 });
 
 test("confirmed release of the physical source removes its prior session membership immediately", async () => {

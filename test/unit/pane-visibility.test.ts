@@ -14,7 +14,7 @@ const hint = (socket: string, pane: string, server = SERVER[socket]!) => ({
 
 const snapshot = (pid: number, ...rows: string[]) =>
   [`B ${pid}`, ...rows, `E ${pid}`].join("\n");
-const row = "P %1 $1 1 1 0 1 1 45 /dev/ttys001";
+const row = "P %1 $1 1 1 0 1 1 45 /dev/ttys001 24";
 const readServerView = (raw: string) => readServer(raw).view;
 
 test("the snapshot shows attached current windows and every control-mode window, respecting zoom", () => {
@@ -22,12 +22,12 @@ test("the snapshot shows attached current windows and every control-mode window,
     readServerView(
       snapshot(
         7,
-        "P %1 $1 1 1 0 1 1 41 /dev/tty1",
-        "P %2 $1 1 1 0 0 1 42 /dev/tty2",
-        "P %3 $1 1 0 0 1 1 43 /dev/tty3",
-        "P %4 $2 0 1 0 1 1 44 /dev/tty4",
-        "P %5 $3 2 1 1 1 1 45 /dev/tty5",
-        "P %6 $3 2 1 1 0 1 46 /dev/tty6",
+        "P %1 $1 1 1 0 1 1 41 /dev/tty1 24",
+        "P %2 $1 1 1 0 0 1 42 /dev/tty2 24",
+        "P %3 $1 1 0 0 1 1 43 /dev/tty3 24",
+        "P %4 $2 0 1 0 1 1 44 /dev/tty4 24",
+        "P %5 $3 2 1 1 1 1 45 /dev/tty5 24",
+        "P %6 $3 2 1 1 0 1 46 /dev/tty6 24",
         ...clients,
       ),
     ).panes;
@@ -38,13 +38,14 @@ test("the snapshot shows attached current windows and every control-mode window,
 });
 
 test("linked panes are shown in the union of sessions; mouse describes visible clients", () => {
-  const linked = "P %1 $2 1 0 0 1 0 45 /dev/ttys001";
+  const linked = "P %1 $2 1 0 0 1 0 45 /dev/ttys001 24";
   const panes = (...rows: string[]) =>
     readServerView(snapshot(7, ...rows)).panes.get("%1");
   expect(panes(row, linked)).toEqual({
     shown: true,
     zoomed: false,
     mouse: true,
+    rows: 24,
     process: { pid: 45, tty: "/dev/ttys001" },
   });
   expect(panes(linked, row)).toEqual(panes(row, linked));
@@ -55,14 +56,15 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
 });
 
 test.each([
-  ["an empty split", "P %2 $1 1 1 0 0 1 - -"],
-  ["a pane kept after its process exited", "P %2 $1 1 1 0 0 1 - /dev/ttys002"],
+  ["an empty split", "P %2 $1 1 1 0 0 1 - - 24"],
+  ["a pane kept after its process exited", "P %2 $1 1 1 0 0 1 - /dev/ttys002 24"],
 ])("%s runs no process and is still a pane", (_, pane) => {
   const view = readServerView(snapshot(7, row, pane));
   expect(view.panes.get("%2")).toEqual({
     shown: true,
     zoomed: false,
     mouse: true,
+    rows: 24,
     process: null,
   });
   expect(view.panes.get("%1")?.shown).toBe(true);
@@ -79,14 +81,16 @@ test("the layout rows are kept whole and apart from the view", () => {
 });
 
 test.each([
-  "B 7\nP %1 $2 0 1 0 1 0 45 /dev/ttys001",
+  "B 7\nP %1 $2 0 1 0 1 0 45 /dev/ttys001 24",
   "B 7\nE 8",
   snapshot(7, "P %1 $2 0 1 0"),
   snapshot(7, "C $2"),
   snapshot(7, row, row.replace("45", "46")),
   // A pid with no tty is no state tmux reports.
-  snapshot(7, "P %1 $1 1 1 0 1 1 45 -"),
+  snapshot(7, "P %1 $1 1 1 0 1 1 45 - 24"),
   snapshot(7, "P %1 $1 1 1 0 1 1 -"),
+  // A pane's height is part of every row.
+  snapshot(7, "P %1 $1 1 1 0 1 1 45 /dev/ttys001"),
 ])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
   expect(() => readServerView(raw)).toThrow();
 });

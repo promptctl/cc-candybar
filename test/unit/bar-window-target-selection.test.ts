@@ -1,5 +1,10 @@
 import { clientKey, type Availability } from "../../src/bar-window/availability";
 import { WindowLayout } from "../../src/bar-window/layout";
+import { splitStatuslineRows } from "../../src/utils/statusline-extent";
+
+// The strip a bar taller than the statusline takes of a 24-row pane: the
+// rows the statusline shows beside it, of the 23 the two divide.
+const TALL = splitStatuslineRows(23);
 import { paneColumns, clientColumns } from "../helpers/tmux-layout-formats";
 import { tmuxCall } from "../helpers/tmux-guard";
 
@@ -91,7 +96,7 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
               "-d",
               "-v",
               "-l",
-              expect.stringMatching(/^(2|11)$/),
+              expect.stringMatching(new RegExp(`^(2|${TALL})$`)),
               "-t",
               "%0",
               "-P",
@@ -112,8 +117,8 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
             ]);
             if (cmd![5] === "kill-pane -t %2") reservedRows = 0;
             else {
-              expect(cmd![5]).toBe("resize-pane -y 11 -t %2");
-              reservedRows = clamp ? 10 : 11;
+              expect(cmd![5]).toBe(`resize-pane -y ${TALL} -t %2`);
+              reservedRows = clamp ? TALL - 1 : TALL;
             }
             writes++;
             break;
@@ -189,8 +194,9 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
   });
   const locating = await locate();
   expect(locating.layout.placement).toBe("hidden");
-  // A window placed over no strip divides no rows with Claude's pane.
-  expect(locating.splitRows).toBeUndefined();
+  // The strip kept for the window's return still takes rows from Claude's
+  // pane, so the statusline there stays at its bound.
+  expect(locating.splitRows).toBe(23);
   expect(reservedRows).toBe(2);
   observations.set(clientKey(a), {
     kind: "availability",
@@ -214,12 +220,17 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
   expect((await locate(b)).selected).toBeUndefined();
   expect(reservedRows).toBe(0);
   attached = [b];
+  // A bar taller than the statusline Claude Code shows beside the strip
+  // stands no taller than that statusline.
   const tall = await locate(b, 50);
-  expect(tall.layout).toMatchObject({placement:"inset", height:11});
+  expect(tall.layout).toMatchObject({
+    placement: "inset",
+    height: TALL,
+  });
   expect(tall.splitRows).toBe(23);
   const before = writes;
   textColumns = 79; // A modal scrollbar occupies a text column inside the same tile.
-  expect((await locate(b, 50)).layout.height).toBe(11);
+  expect((await locate(b, 50)).layout.height).toBe(TALL);
   expect(writes).toBe(before);
   textColumns = 80;
   observations.set(clientKey(b), {
@@ -266,6 +277,7 @@ test("closing the last source retires the follower when the tmux server exits", 
   expect(await layout.locate(2, undefined, new Map())).toEqual({
     clients: [],
     layout: { kind: "layout", placement: "hidden" },
+    splitRows: null,
     closed: true,
     issue: "Claude's tmux pane closed",
   });

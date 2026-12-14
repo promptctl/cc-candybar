@@ -18,6 +18,7 @@ import { parseSlashLine } from "../claude-input/slash-line.js";
 import { runOf } from "../facts/source-identity.js";
 import type { Instant, Tick } from "../utils/instant.js";
 import { regionOf } from "../utils/region.js";
+import { splitRowsOf } from "../utils/statusline-extent.js";
 import type { CheckedRenderRequest } from "./request-context.js";
 import type { EffectId, RequestId } from "./interface.js";
 import { parseSessionPicks } from "./stored-state.js";
@@ -69,6 +70,7 @@ export const BRANDS: WireBrands = {
   },
   RegionalSettings: (value) => minted(value, regionOf),
   ByteCount: (value) => minted(number(value), byteCountOf),
+  SplitRows: (value) => minted(number(value), splitRowsOf),
   PlacementSeed: (value) => minted(string(value), placementSeedOf),
   CheckoutPath: (value) =>
     checkoutPathOf(string(value)) ??

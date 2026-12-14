@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { observable, runInAction } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -10,6 +11,7 @@ import {
 } from "../tmux-hint.js";
 import type { Timekeeper } from "../time.js";
 import type { DaemonLogger } from "../utils/logger.js";
+import { splitRowsOf, type SplitRows } from "../utils/statusline-extent.js";
 import type { SessionId } from "./foundations/session-id.js";
 import {
   WINDOW_SERVER_REPLACED,
@@ -89,7 +91,56 @@ export class DeclaredSurfaces {
   private readonly views = new Map<string, TmuxServerView>();
   private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
   private closed = false;
+  // [LAW:one-source-of-truth] The rows each session's Claude pane and the
+  // bar pane drawing it divide between them, from the host's one read of
+  // their server. The bar pane's height follows its frame and takes its rows
+  // from Claude's pane, so only their sum holds still.
+  readonly splitRows = observable.map<SessionId, SplitRows>(
+    {},
+    { deep: false },
+  );
   constructor(private readonly deps: Dependencies) {}
+
+  // [LAW:single-enforcer] Every change to what the split is read from (a
+  // read of a server, a bar pane taking or leaving a session) measures it
+  // again here.
+  private measure(): void {
+    const next = new Map<SessionId, SplitRows>();
+    for (const s of this.sources.values()) {
+      const view = this.current(s.source);
+      const source = view?.panes.get(s.source.pane);
+      // A zoom shows one of the two whole, so neither takes the other's rows.
+      if (view === undefined || source === undefined || source.zoomed) continue;
+      for (const c of s.clients) {
+        const drawing = view.panes.get(c.hello.drawing);
+        if (c.assignment !== null && drawing !== undefined)
+          next.set(
+            c.assignment.session,
+            splitRowsOf(source.rows + drawing.rows),
+          );
+      }
+    }
+    runInAction(() => {
+      for (const sid of [...this.splitRows.keys()])
+        if (!next.has(sid)) {
+          this.splitRows.delete(sid);
+          this.logSplit(sid, undefined);
+        }
+      for (const [sid, rows] of next)
+        if (this.splitRows.get(sid) !== rows) {
+          this.splitRows.set(sid, rows);
+          this.logSplit(sid, rows);
+        }
+    });
+  }
+  // [LAW:nothing-unseen] The strip each session's bar pane holds bounds the
+  // rows of every surface showing its bar.
+  private logSplit(sid: SessionId, rows: SplitRows | undefined): void {
+    this.deps.log(
+      "info",
+      `bar pane sid=${JSON.stringify(sid)} splitRows=${rows ?? "-"}`,
+    );
+  }
 
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
@@ -236,6 +287,7 @@ export class DeclaredSurfaces {
       }
       this.reconcile(state);
     }
+    this.measure();
     // A window follows the pane its session reported, which a changed view can
     // make gone.
     this.reported();
@@ -303,6 +355,7 @@ export class DeclaredSurfaces {
   private remove(s: Physical, c: Client): void {
     s.clients.delete(c);
     c.assignment = null;
+    this.measure();
     c.leave?.();
     c.leave = null;
     c.release();
@@ -353,6 +406,7 @@ export class DeclaredSurfaces {
     };
     s.failure = null;
     c.assignment = p;
+    this.measure();
     if (previous?.session !== sid) c.frame = null;
     c.stream.update(p, c.frame);
     if (samePointer) {

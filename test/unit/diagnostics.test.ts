@@ -451,11 +451,10 @@ describe("the viewer", () => {
 });
 
 describe("the viewer's row cap", () => {
-  test("is the least of its own ceiling and every surface's bound", () => {
-    expect(viewerRowCap([])).toBe(20);
-    expect(viewerRowCap([40])).toBe(20);
-    expect(viewerRowCap([12])).toBe(12);
-    expect(viewerRowCap([12, 7])).toBe(7);
+  test("is the lesser of its own ceiling and the rows Claude Code shows of its statusline", () => {
+    expect(viewerRowCap(Infinity)).toBe(20);
+    expect(viewerRowCap(40)).toBe(20);
+    expect(viewerRowCap(12)).toBe(12);
   });
 });
 

@@ -660,7 +660,7 @@ export interface ActivityTodoPayload {
   readonly active?: string;
 }
 
-// [LAW:series-crosses-var-seam-as-string, in this repo's terms] A VarValue is a
+// [LAW:one-source-of-truth] A VarValue is a
 // scalar, so a tally crosses as `"Bash:3,Read:1"` — the SAME
 // `"<name>:<count>"` spelling `cascade` and `gauge` stops already use, which
 // sprig's `splitList` reads back into a real list inside a template. Both fields

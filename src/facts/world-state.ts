@@ -11,6 +11,7 @@ import type { FileEventsWarning } from "../daemon/foundations/file-events-warnin
 import type { LifelineWarning } from "../proc/launcher";
 import type { DaemonEvent } from "../utils/event-hold";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
+import type { SplitRows } from "../utils/statusline-extent";
 
 // [LAW:types-are-the-program] The seam between the host and a renderer: one
 // total document per session. Every field exists on every document; a fact
@@ -100,9 +101,10 @@ export interface DisplayFacts {
   readonly windowIssue: string;
   // Older recordings omit this physical display observation.
   readonly windowShown?: boolean;
-  // The rows Claude's pane and the window's strip divide between them, while
-  // the window holds a strip.
-  readonly windowSplitRows?: number;
+  // The rows Claude's pane and a strip split off below it (the tmux pane's,
+  // or the window's) divide between them, while a strip takes rows from the
+  // pane. Older recordings omit it.
+  readonly splitRows?: SplitRows;
 }
 
 export interface WorldState {

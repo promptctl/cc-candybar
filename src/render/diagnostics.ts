@@ -399,10 +399,10 @@ export function viewedIndex(
 
 // [LAW:one-source-of-truth] The viewer's ceiling: a bar that eats the screen
 // is its own failure, so the viewer is at most this many rows and at most
-// what each bound a surface showing it puts on its rows allows.
+// the rows Claude Code shows of its statusline (statuslineShows).
 export const MAX_VIEWER_ROWS = 20;
-export function viewerRowCap(bounds: readonly number[]): number {
-  return Math.min(MAX_VIEWER_ROWS, ...bounds);
+export function viewerRowCap(statuslineShows: number): number {
+  return Math.min(MAX_VIEWER_ROWS, statuslineShows);
 }
 
 export interface DiagnosticGeometry {

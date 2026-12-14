@@ -15,6 +15,8 @@ export interface PaneFacts {
   readonly shown: boolean;
   readonly zoomed: boolean;
   readonly mouse: boolean;
+  // The pane's height in rows.
+  readonly rows: number;
   // [LAW:types-are-the-program] A pane can run no process and still be a
   // pane: an empty split, or one kept after its process exited.
   readonly process: PaneProcess | null;
@@ -64,7 +66,7 @@ export function readServer(raw: string): ServerRead {
       continue;
     }
     const pane =
-      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
+      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-) (\d+)$/u.exec(
         row,
       );
     // [LAW:types-are-the-program] A pane with no pid runs nothing, whatever
@@ -80,8 +82,19 @@ export function readServer(raw: string): ServerRead {
   }
   const result = new Map<string, PaneFacts>();
   for (const row of panes) {
-    const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
-      row;
+    const [
+      ,
+      id,
+      session,
+      attached,
+      current,
+      zoomed,
+      active,
+      mouse,
+      pid,
+      tty,
+      rows,
+    ] = row;
     const previous = result.get(id!);
     const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
     const shown =
@@ -107,6 +120,7 @@ export function readServer(raw: string): ServerRead {
       shown: shown || previous?.shown === true,
       zoomed: zoomed === "1",
       mouse: mouseEnabled,
+      rows: Number(rows),
       process: running,
     });
   }

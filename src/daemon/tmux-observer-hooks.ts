@@ -70,7 +70,7 @@ export const editsHookTable = (program: string): boolean =>
 // A pane's pid and tty are reported apart: a pane kept after its process
 // exited has a tty and no pid, and the reader decides what each half means.
 const paneFacts =
-  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}";
+  "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-} #{pane_height}";
 
 type Scope = string;
 function scopeArgs(scope: Scope): string[] {

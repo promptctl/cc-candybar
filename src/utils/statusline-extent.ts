@@ -44,16 +44,48 @@ export function statuslineRows(termRows: number): number {
   );
 }
 
+// [LAW:types-are-the-program] The rows Claude's pane and a strip split off
+// below it (the tmux bar pane, or the window's reserved pane) divide between
+// them, the divider aside: each keeps at least one. Only splitRowsOf makes one.
+declare const SPLIT_ROWS: unique symbol;
+export type SplitRows = number & { readonly [SPLIT_ROWS]: true };
+
+export function splitRowsOf(rows: number): SplitRows {
+  if (!Number.isSafeInteger(rows) || rows < 2)
+    throw new RangeError(
+      `the rows a strip and Claude's pane divide are a whole number, at least 2, not ${rows}`,
+    );
+  return rows as SplitRows;
+}
+
 // The most rows a strip split off below Claude's pane may take while the
-// statusline in the rest of the pane still shows as many. `splitRows` is the rows
-// the pane and the strip divide between them, which the strip's own height
-// cannot move. A bound read off the pane's rows alone would: the strip shrinks
-// the pane, which shrinks the bound, which shrinks the strip, which grows the
-// pane, and at some heights it never settles.
+// statusline in the rest of the pane still shows as many, and none where the
+// pane could keep no row. `splitRows` is the rows the pane and the strip
+// divide between them, which the strip's own height cannot move. A bound read
+// off the pane's rows alone would: the strip shrinks the pane, which shrinks
+// the bound, which shrinks the strip, which grows the pane, and at some
+// heights it never settles.
 export function splitStatuslineRows(splitRows: number): number {
   // The strip's rows count against the pane's, so the rows that fit fall as
   // the strip grows: the answer is the largest that still fits.
-  let rows = statuslineRows(splitRows);
+  let rows = Math.max(0, Math.min(statuslineRows(splitRows), splitRows - 1));
   while (rows > 1 && rows > statuslineRows(splitRows - rows)) rows--;
   return rows;
+}
+
+// [LAW:one-source-of-truth] The most rows Claude Code shows of a statusline,
+// by what is known of the rows it has: the terminal's rows as the client
+// measured them, and, while a strip stands below Claude's pane, the rows the
+// two divide. Every surface showing the bar bounds it here, so the statusline
+// and a strip beside it show the same rows. A strip takes its rows from the
+// pane, so the pane's own measure moves with the strip; the divided rows hold
+// the bound still. Infinity while neither was measured.
+export function statuslineShows(
+  termRows: number | undefined,
+  splitRows: SplitRows | undefined,
+): number {
+  return Math.min(
+    termRows === undefined ? Infinity : statuslineRows(termRows),
+    splitRows === undefined ? Infinity : splitStatuslineRows(splitRows),
+  );
 }

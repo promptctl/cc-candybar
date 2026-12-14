@@ -11,6 +11,11 @@ import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
 
 import type { TmuxHint } from "../tmux-hint.js";
+import {
+  splitRowsOf,
+  splitStatuslineRows,
+  type SplitRows,
+} from "../utils/statusline-extent.js";
 
 // The pane Claude runs in, on the server the host started this follower for.
 export type TmuxTarget = Pick<TmuxHint, "socket" | "server" | "pane">;
@@ -19,8 +24,9 @@ interface LayoutResult {
   selected?: Client;
   layout: PanelLayout;
   // The rows Claude's pane and the reserved strip divide between them, while
-  // the window is placed over a strip.
-  splitRows?: number;
+  // the strip takes rows from the pane, the window shown over it or not; null
+  // while no strip does.
+  splitRows: SplitRows | null;
   issue?: string;
   closed?: boolean;
 }
@@ -34,6 +40,7 @@ const CLOSED = "Claude's tmux pane closed";
 const closed: LayoutResult = {
   clients: [],
   layout: { kind: "layout", placement: "hidden" },
+  splitRows: null,
   closed: true,
   issue: CLOSED,
 };
@@ -324,6 +331,7 @@ export class WindowLayout {
       return {
         clients,
         layout: hidden,
+        splitRows: null,
         issue: "The window inset needs a tiled tmux pane",
       };
     }
@@ -343,6 +351,15 @@ export class WindowLayout {
     );
     const sourceVisible = !zoomed || original[8] === "1";
     let keep = reservation;
+    // [LAW:one-source-of-truth] The rows Claude's pane and the strip divide,
+    // the divider between them aside. Resizing or removing the strip moves
+    // rows between the two and leaves the sum, so this one read answers it
+    // for every strip this pass reserves.
+    const splitRows = count(original[6]) + (keep ? count(keep[6]) : -1);
+    // A strip takes rows from Claude's pane while it stands in the tiled
+    // layout. A zoom shows the pane whole.
+    const standing = (strip: string[] | undefined): SplitRows | null =>
+      strip && !zoomed ? splitRowsOf(splitRows) : null;
     await this.remove(owned.filter((row) => !keep || row[0] !== keep[0]));
     // [LAW:single-enforcer] The same client that supplies the viewport
     // supplies its pan offsets and status rows. Neither is portable to peers.
@@ -381,10 +398,9 @@ export class WindowLayout {
         box.row + box.height <= observation.rows;
       const anchor = keep ?? original;
       const bottom = count(anchor[4]) + count(anchor[6]);
-      // Include rows we already reserved so repeated observations have the
-      // same limit. One divider separates the bar from Claude's pane.
-      const usable = count(original[6]) + (keep ? count(keep[6]) : -1);
-      const reserved = Math.min(height, Math.floor(usable / 2));
+      // [LAW:one-source-of-truth] The strip stands no taller than the
+      // statusline Claude Code shows beside it (src/utils/statusline-extent.ts).
+      const reserved = Math.min(height, splitStatuslineRows(splitRows));
       if (reserved < 1) {
         if (height > 0)
           issue ??= "Claude's tmux pane is too small for the inset reservation";
@@ -409,7 +425,13 @@ export class WindowLayout {
           tile.top - border < top + prospective.height
         );
       });
-      if (covered) return { clients, selected: client, layout: hidden };
+      if (covered)
+        return {
+          clients,
+          selected: client,
+          layout: hidden,
+          splitRows: standing(keep),
+        };
       let actual: string[];
       try {
         actual = await this.reserve(keep, reserved, original);
@@ -426,7 +448,7 @@ export class WindowLayout {
           clients,
           selected: client,
           layout: { kind: "layout", placement: "inset", ...client, ...box },
-          splitRows: usable,
+          splitRows: standing(actual),
         };
       issue ??= "Reserved pane is outside the terminal viewport";
     }
@@ -444,8 +466,11 @@ export class WindowLayout {
           (a) =>
             a.observation?.state === "visible" && "columns" in a.observation,
         );
-      if (!pending && !zoom) await this.remove([keep]);
+      if (!pending && !zoom) {
+        await this.remove([keep]);
+        keep = undefined;
+      }
     }
-    return { clients, layout: hidden, issue };
+    return { clients, layout: hidden, splitRows: standing(keep), issue };
   }
 }

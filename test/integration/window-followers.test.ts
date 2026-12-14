@@ -188,8 +188,8 @@ test("a lost observer of the session's server shows while the host holds the los
   stop();
 });
 
-test("the rows a window's strip shares with Claude's pane stand while it holds the strip", async () => {
-  const { channels, windows, clock } = followers();
+test("the rows a window's strip shares with Claude's pane stand as its follower last read them, until it ends", async () => {
+  const { channels, windows, clock, log } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
   windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
@@ -202,24 +202,42 @@ test("the rows a window's strip shares with Claude's pane stand while it holds t
   said(null);
   expect(windows.splitRows.has(a)).toBe(false);
   said(28);
-  // A report no follower writes changes nothing it reported, and says why.
+  expect(log).toHaveBeenCalledWith(
+    "info",
+    `window sid=${JSON.stringify(a)} splitRows=28`,
+  );
+  // A report no follower writes is the daemon's defect: logged, never shown
+  // on the bar, and it moves nothing the follower reported.
   said(0);
   expect(windows.splitRows.get(a)).toBe(28);
-  expect(windows.issue(a)).toBe("Error: Invalid window follower split");
-  // The strip goes with the follower.
+  expect(windows.issue(a)).toBe("");
+  expect(log).toHaveBeenCalledWith(
+    "error",
+    expect.stringContaining("unreadable follower line"),
+  );
+  // A reset leaves the strip standing in tmux until the follower reads again.
+  windows.reset(a);
+  expect(windows.splitRows.get(a)).toBe(28);
+  // So does stopping the follower, until it has ended: the strip holds its
+  // socket and goes with it.
   windows.declare(new Map());
-  expect(windows.splitRows.has(a)).toBe(false);
+  expect(windows.splitRows.get(a)).toBe(28);
   channels[0]!.finish();
   await clock.settle(0);
+  expect(windows.splitRows.has(a)).toBe(false);
 });
 
-test("a follower's status line is read through its one parser", () => {
-  const { channels, windows } = followers();
+test("a follower's status line is read through its one parser, and one it cannot read goes to the daemon log", () => {
+  const { channels, windows, log } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
   windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
   channels[0]!.opts.heard.stdout('{"kind":"issue","reason":7}\n');
-  expect(windows.issue(a)).toBe("Error: Invalid window follower status");
+  expect(windows.issue(a)).toBe("");
+  expect(log).toHaveBeenCalledWith(
+    "error",
+    `window sid=${JSON.stringify(a)} unreadable follower line: Error: Invalid window follower status`,
+  );
 });
 
 test("the servers followers lay out on are observable, so the host observes them whatever changed a demand", () => {
@@ -291,6 +309,7 @@ const read = (panes: Record<string, number | null>): TmuxServerView => ({
         shown: true,
         zoomed: false,
         mouse: false,
+        rows: 24,
         process: pid === null ? null : { pid, tty: "/dev/ttys001" },
       },
     ]),
