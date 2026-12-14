@@ -119431,19 +119431,6 @@ var Collector = class {
     const lifetime = this.lifetimes.get(session);
     if (lifetime !== void 0) lifetime.active = true;
   }
-  // [LAW:single-enforcer] A waiting delivery covers only the renderer it was
-  // routed to, so a route change ends what it covers. The mark clears, and the
-  // next stamp queues a fresh delivery, which the daemon routes to the session's
-  // new renderer. A delivery still waiting for the former renderer runs
-  // harmlessly: it reads the newest document for a renderer that is retiring
-  // the session.
-  rerouted(session) {
-    const record3 = this.records.get(session);
-    if (record3 === void 0) return;
-    runInAction(() => {
-      record3.stamped.owed = void 0;
-    });
-  }
   // A session handed to a renderer, whatever handed it: it lives until a
   // sweep finds it idle, read or not.
   handed(session) {
@@ -119637,14 +119624,17 @@ var Collector = class {
       (moved2) => runInAction(() => {
         if (moved2 === stamped.from) return;
         const changed = this.stamp({ session, stamped }, moved2);
-        if (!changed || stamped.owed !== void 0) return;
-        const ticket = {};
+        if (!changed) return;
+        const to2 = this.deps.destination(session);
+        if (stamped.owed?.to === to2) return;
+        const ticket = { to: to2 };
         stamped.owed = ticket;
         this.deps.clock.detach(
           `world state delivery ${session}`,
           () => this.deps.deliver({
             kind: "world-state",
             session,
+            to: to2,
             document: () => {
               if (stamped.owed === ticket) stamped.owed = void 0;
               return this.documentOf(session);
@@ -126478,20 +126468,21 @@ function createDaemon(inputs) {
       ...windowFollowers.visible.has(session) && { windowShown: true }
     }),
     daemon: () => daemonFaults.get(),
+    destination: nameOf4,
     clock,
     watched: (sessionId2) => windowFollowers.visible.has(sessionId2) || frameFeeds.isWatched(sessionId2),
     deliver: (event) => {
       const { session } = event;
-      const route = routes.get(session);
-      const runtime = renderers.get(nameOf4(session)) ?? primary;
       if (event.kind === "world-state")
-        return runtime.renderer.deliver(
+        return (renderers.get(event.to) ?? primary).renderer.deliver(
           () => ({
             kind: "event",
             event: { kind: "world-state", worldState: event.document() }
           }),
           []
         );
+      const route = routes.get(session);
+      const runtime = renderers.get(nameOf4(session)) ?? primary;
       const holders = new Set(
         [...renderers.values()].filter(({ stores }) => stores.holds(session))
       ).add(runtime);
@@ -126823,7 +126814,6 @@ function createDaemon(inputs) {
     const former = routes.get(session);
     routes.set(session, next3);
     if (!former || former.name === next3.name) return;
-    collector.rerouted(session);
     aggregate();
     const previous2 = renderers.get(former.name);
     if (previous2) retireUnlessRouted(previous2, session);
