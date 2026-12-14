@@ -168,9 +168,12 @@ export function sessionSource(
         sources: [...state.sources.keys()],
         effective: effective.read(),
         configFacts: {
-          // What a save writes is counted against the whole bar, whatever
-          // level the view draws.
-          ...settingCounts(whole().config, state.fileHeldSettings, pick),
+          ...settingCounts(
+            whole().config,
+            state.config,
+            state.fileHeldSettings,
+            pick,
+          ),
           picked: deps.sessionState.picked(sessionId).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess())),

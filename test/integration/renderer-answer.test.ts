@@ -55,13 +55,19 @@ import {
 } from "../../src/renderer/draw-bar";
 import { FEED_PERIODS, Feeds } from "../../src/renderer/feeds";
 import { renderWidth } from "../../src/renderer/render-payload";
-import { parseFrame, textOf } from "../../src/render/frame";
+import { parseFrame, plainOf, textOf } from "../../src/render/frame";
 import { viewLanes } from "../../src/renderer/draw-bar";
 import { LEVEL_KEY } from "../../src/config/view-level";
 import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import type { Layer } from "../../src/config/config-snapshot";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
+import { cellWidth } from "../../src/render/picker";
+import { stripRowsOf } from "../../src/render/statusline-geometry";
+import { DIAGNOSTICS_VIEWING } from "../../src/config/door";
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
+import { viewerLink } from "../helpers/diagnostics-viewer";
+import { effectsOf } from "../helpers/click";
 import {
   MOVING_FPS,
   UNFOLLOWED_FEEDS,
@@ -119,7 +125,11 @@ import {
   isBarLink,
   VERB_UNDO,
 } from "../../src/click/wire";
-import type { DaemonFacts, WorldState } from "../../src/facts/world-state";
+import type {
+  DaemonFacts,
+  DisplayFacts,
+  WorldState,
+} from "../../src/facts/world-state";
 import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 import { DAEMON_EVENT_HOLD_S, joinedEvent } from "../../src/utils/event-hold";
 import {
@@ -167,6 +177,7 @@ function renderer(
   verbs?: RendererVerbs,
   daemon?: () => DaemonFacts,
   locations?: Locations,
+  displays?: () => DisplayFacts,
 ): {
   readonly r: Renderer;
   readonly parts: MainRendererParts;
@@ -196,6 +207,7 @@ function renderer(
     },
     ...(daemon === undefined ? {} : { daemon }),
     ...(locations === undefined ? {} : { locations }),
+    ...(displays === undefined ? {} : { displays }),
   });
   const parts: MainRendererParts = {
     ...rendererParts({
@@ -266,7 +278,7 @@ function unreadableHome(): {
 }
 
 // A statusline request for the rig's session, through the host's checkpoint.
-// It passes a flag the client does not know, so its bar lists one error.
+// It passes flags the client does not know, so its bar lists one error.
 // `pane` is the tmux pane its client reports, if any, and `hookData` the
 // hook it sends.
 function checked(
@@ -275,6 +287,7 @@ function checked(
   terminal: Pick<ReaderRenderRequest, "termCols" | "termRows"> = {},
   project = PROJECT,
   hookData = rigHook(),
+  unknownFlags: readonly string[] = ["--bogus"],
 ): CheckedRenderRequest {
   const configFile = path.join(dir, file);
   fs.writeFileSync(configFile, "{}");
@@ -303,7 +316,7 @@ function checked(
           project_dir: project,
         },
       },
-      args: ["cc-candybar", "--config", configFile, "--bogus"],
+      args: ["cc-candybar", "--config", configFile, ...unknownFlags],
       cwd: project,
       encoding: "frame",
       ...keyedEnvironment(clientEnv),
@@ -2809,25 +2822,67 @@ test("overlapping requests each draw at their own client's width, then a feed an
   again.settled(TAKEN);
 });
 
-test("diagnostics use the requesting client's rows or its own default ceiling", async () => {
-  const t = renderer();
-  const current = checked(undefined, "config.json5", { termRows: 18 });
-  await configure(t, current);
-  for (const [terminal, rows] of [
-    [{ termRows: 4 }, 4],
-    [{}, MAX_VIEWER_ROWS],
-  ] as const) {
-    using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], terminal);
-    const { drawn } = drawRender(
-      t.parts,
-      setup,
-      LIVE_REQUEST,
-      new Set(),
-      UNFOLLOWED_FEEDS,
-      null,
+// [LAW:verifiable-goals] Someone who opens the viewer sees all of it, on the
+// statusline Claude Code draws and on a feed's frame alike: every row Claude
+// Code shows of a statusline and no more, the toolbar on the last, and no row
+// past the columns Claude Code keeps, so the scrollbar's column stands.
+describe("the diagnostics viewer stands whole in what Claude Code shows of a statusline", () => {
+  // Flags enough that their one message needs more rows than any bound.
+  const flags = Array.from({ length: 100 }, (_, i) => `--unknown-${i}`);
+  // The open viewer as the statusline draws it and as a feed's frame does.
+  async function viewers(termRows: number, strips: number | undefined) {
+    const terminal = { termCols: 60, termRows };
+    const t = renderer(undefined, undefined, undefined, () => ({
+      ...NO_DISPLAY_ISSUES,
+      ...(strips !== undefined && { stripRows: stripRowsOf(strips) }),
+    }));
+    const current = checked(
+      undefined,
+      "config.json5",
+      terminal,
+      PROJECT,
+      rigHook(),
+      flags,
     );
-    expect(drawn.geometry.rows).toBe(rows);
+    const statusline = async () =>
+      parseFrame(
+        presentOf(answered(await request(t, READ, current)).effects).frame,
+      );
+    const open = viewerLink(await statusline(), "open");
+    const [opens] = effectsOf(open!.url);
+    t.parts.sessionState.set(SESSION, DIAGNOSTICS_VIEWING, opens!.args[2]!);
+    answered(await followFeed(t.r));
+    const feed = parseFrame((await dueFrame(t.r)).bar);
+    return [await statusline(), feed];
   }
+  test.each([
+    ["in the client's terminal", 24, undefined, 7],
+    ["at the viewer's own ceiling", 80, undefined, MAX_VIEWER_ROWS],
+    // The strips' rows bound the bar whatever the client's terminal measures,
+    // which shrinks as a strip trading rows with it grows.
+    ["in the rows the session's strips leave it", 34, 9, 9],
+    ["in strips taller than the client's statusline", 20, 9, 9],
+    ["in a held strip shorter than the client's statusline", 40, 3, 3],
+  ])("%s", async (_, termRows, strips, rows) => {
+    for (const viewer of await viewers(termRows, strips)) {
+      expect(viewer.rows).toHaveLength(rows);
+      expect(plainOf(viewer.rows.at(-1)!.runs)).toContain("[1/1]");
+      // 60 columns less Claude Code's two margins on each side.
+      for (const row of viewer.rows)
+        expect(cellWidth(plainOf(row.runs))).toBe(56);
+      // The scrollbar's column, last in every row, from ▲ to ▼.
+      const scrollbar = viewer.rows.map((row) => plainOf(row.runs).at(-1));
+      expect([scrollbar[0], scrollbar.at(-1)]).toEqual(["▲", "▼"]);
+    }
+  });
+  // Claude Code shows no statusline in a terminal 10 rows tall, so the
+  // viewer takes the one row any bar takes: its toolbar.
+  test("in a terminal too short for a statusline", async () => {
+    for (const viewer of await viewers(10, undefined)) {
+      expect(viewer.rows).toHaveLength(1);
+      expect(plainOf(viewer.rows[0]!.runs)).toContain("[1/1]");
+    }
+  });
 });
 
 describe("a click", () => {

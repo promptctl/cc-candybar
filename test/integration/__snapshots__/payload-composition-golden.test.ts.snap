@@ -1891,7 +1891,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,
@@ -2126,7 +2126,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,
@@ -2361,7 +2361,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,
@@ -2596,7 +2596,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,
@@ -2831,7 +2831,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,
@@ -3067,7 +3067,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,
@@ -3304,7 +3304,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,
@@ -3536,7 +3536,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "effective": "middle",
   },
   "term": {
-    "cols": 118,
+    "cols": 116,
   },
   "themeDefault": {
     "differs": false,

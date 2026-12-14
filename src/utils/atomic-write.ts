@@ -17,24 +17,34 @@ import { types } from "node:util";
 // A `mode` is the file's mode exactly, past the umask; without one a new
 // file takes the umask's.
 
+// [LAW:single-enforcer] The one synchronous staging: a step that throws
+// removes the staged name and throws its own error.
+function stageThen<T>(
+  file: string,
+  bytes: string | Uint8Array,
+  mode: number | undefined,
+  publish: (staged: string) => T,
+): { readonly staged: string; readonly published: T } {
+  const staged = stagedName(file);
+  try {
+    fs.writeFileSync(staged, bytes, { flag: "wx", mode });
+    if (mode !== undefined) fs.chmodSync(staged, mode);
+    return { staged, published: publish(staged) };
+  } catch (e) {
+    throw noted(e, staged, removed(staged));
+  }
+}
+
+const removed = (staged: string) =>
+  failure(() => fs.rmSync(staged, { force: true }));
+
 // Publishes by rename: the last complete write wins.
 export function publishByRename(
   file: string,
   bytes: string | Uint8Array,
   mode?: number,
 ): void {
-  const staged = stagedName(file);
-  try {
-    fs.writeFileSync(staged, bytes, { flag: "wx", mode });
-    if (mode !== undefined) fs.chmodSync(staged, mode);
-    fs.renameSync(staged, file);
-  } catch (e) {
-    throw noted(
-      e,
-      staged,
-      failure(() => fs.rmSync(staged, { force: true })),
-    );
-  }
+  stageThen(file, bytes, mode, (name) => fs.renameSync(name, file));
 }
 
 // [LAW:effects-at-boundaries] `publishByRename` on the thread pool, for a
@@ -87,24 +97,17 @@ export function publishByLink(
   bytes: string | Uint8Array,
   mode?: number,
 ): Linked {
-  const staged = stagedName(file);
-  let outcome: Linked["outcome"];
-  try {
-    fs.writeFileSync(staged, bytes, { flag: "wx", mode });
-    if (mode !== undefined) fs.chmodSync(staged, mode);
-    outcome = taken(() => fs.linkSync(staged, file));
-  } catch (e) {
-    throw noted(
-      e,
-      staged,
-      failure(() => fs.rmSync(staged, { force: true })),
-    );
-  }
-  const removal = failure(() => fs.rmSync(staged, { force: true }));
+  const { staged: name, published: outcome } = stageThen(
+    file,
+    bytes,
+    mode,
+    (at) => taken(() => fs.linkSync(at, file)),
+  );
+  const removal = removed(name);
   return {
     outcome,
     leftover:
-      removal === null ? null : `${staged} was left behind: ${removal.message}`,
+      removal === null ? null : `${name} was left behind: ${removal.message}`,
   };
 }
 
