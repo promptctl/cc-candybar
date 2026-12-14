@@ -37,7 +37,8 @@ import {
   type LayerContent,
 } from "../config/config-snapshot.js";
 import { requireLayerText } from "./config-writes.js";
-import { LAYER_ROLES, type LayerRole } from "../config/layer-role.js";
+import { layerRank, type LayerRole } from "../config/layer-role.js";
+import { wholeBar, type WholeBar } from "../config/view-level.js";
 import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
 import type {
   DslConfig,
@@ -476,8 +477,6 @@ interface Seen extends WriteLayer {
 }
 type HeldLayer = Layer & { readonly text: string };
 
-const rank = (role: LayerRole): number => LAYER_ROLES.indexOf(role);
-
 function seenBy(layer: WriteLayer, read: (file: string) => LayerContent): Seen {
   const held = (layers: readonly Layer[]): HeldLayer[] =>
     layers.flatMap((l) => {
@@ -487,8 +486,8 @@ function seenBy(layer: WriteLayer, read: (file: string) => LayerContent): Seen {
   const { chain } = layer.snapshot;
   return {
     ...layer,
-    below: held(chain.filter((l) => rank(l.role) < rank(layer.role))),
-    above: held(chain.filter((l) => rank(l.role) > rank(layer.role))),
+    below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
+    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
   };
 }
 
@@ -528,7 +527,7 @@ function commit(
   before: string | null,
   after: string,
   refuse: (into: Seen, was: Was, will: LoadedChain) => void,
-): DslConfig {
+): WholeBar {
   const will = loadOrRefuse(into, after);
   // [LAW:one-source-of-truth] The file before the click is loaded at most
   // once, and only by a refusal that reads it; every refusal judges against
@@ -538,7 +537,9 @@ function commit(
   refuseNewDrops(into, was, will);
   refuse(into, was, will);
   store.record(into.path, before, after);
-  return will.config;
+  // [LAW:types-are-the-program] The chain a write sees is the session's
+  // whole one, which no view cuts.
+  return wholeBar(will.config);
 }
 
 // The chain the file before a click loads to, loaded when first asked; null
@@ -794,7 +795,7 @@ export function writeDrafts(
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
   placements: readonly PlacementValue[],
-): DslConfig {
+): WholeBar {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
   const { text } = editedText(into.path, before);
@@ -1051,7 +1052,7 @@ export function writePreset(
   globals: Globals,
   picks: ReadonlyArray<readonly [field: keyof Globals, raw: string]>,
   placements: ReadonlyArray<Omit<PlacementValue, "preset">>,
-): { readonly name: string; readonly config: DslConfig } {
+): { readonly name: string; readonly config: WholeBar } {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
   const { text, doc } = editedText(into.path, before);
@@ -1113,7 +1114,7 @@ export function writeThemeDefault(
   layer: WriteLayer,
   theme: string,
   look: Readonly<Record<ThemeDefaultField, string>>,
-): DslConfig {
+): WholeBar {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
   const after = setValue(

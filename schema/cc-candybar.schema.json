@@ -4615,6 +4615,13 @@
               "minLength": 1,
               "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
             },
+            "level": {
+              "enum": [
+                "user",
+                "project",
+                "local"
+              ]
+            },
             "bg": {
               "type": "string"
             },

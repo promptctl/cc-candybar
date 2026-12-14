@@ -1708,7 +1708,7 @@ describe("RenderCache frames and pins", () => {
         configs.again();
         if (which === "draft") {
           draft = cache.snapshotFor(originAt(dir, dir, undefined));
-          cache.refreshEditedView(S1);
+          cache.settleViews();
         }
       };
       try {
