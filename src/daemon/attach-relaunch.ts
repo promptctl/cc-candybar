@@ -74,6 +74,15 @@ function transcriptExists(file: string): boolean {
   return info.size > 0;
 }
 
+// Whether a request came from the pane `hint` names.
+function fromPane(
+  req: Pick<CheckedRenderRequest, "hints">,
+  hint: TmuxHint,
+): boolean {
+  const pane = paneHint(req.hints.tmux);
+  return pane !== null && paneKey(pane) === paneKey(hint);
+}
+
 // An exec acknowledgement says the helper started a program. This report
 // comes from the resumed Claude's own statusline command in its new pane.
 export function reportsAttachedClaude(
@@ -82,11 +91,9 @@ export function reportsAttachedClaude(
   originalPid: number,
   replacement: TmuxHint,
 ): boolean {
-  const pane = req && paneHint(req.hints.tmux);
-  return !!(
-    req &&
-    pane &&
-    paneKey(pane) === paneKey(replacement) &&
+  return (
+    req !== null &&
+    fromPane(req, replacement) &&
     relaunchDriverOf(req.sighting.agent) !== null &&
     req.sighting.sessionId === sid &&
     req.sighting.pid !== originalPid &&
@@ -106,14 +113,13 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   }
   async function source() {
     const req = task.latest();
-    const pane = req && paneHint(req.hints.tmux);
+    const driver = req && relaunchDriverOf(req.sighting.agent);
     if (
       !task.active() ||
-      !req ||
-      !pane ||
-      paneKey(pane) !== paneKey(hint) ||
+      req === null ||
+      driver === null ||
+      !fromPane(req, hint) ||
       req.sighting.sessionId !== sid ||
-      relaunchDriverOf(req.sighting.agent) === null ||
       req.sighting.pid !== pid ||
       req.hints.parentPid !== pid ||
       launcherFollows(req.hints)
@@ -144,9 +150,6 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     );
     if (proof.kind !== "confirmed" || proof.sid !== sid)
       refuse("Claude is no longer in the foreground of the selected pane");
-    const driver =
-      relaunchDriverOf(req.sighting.agent) ??
-      refuse("This session's agent cannot be relaunched");
     const read = await task.input.read(hint);
     if (read.kind !== "screen") refuse(read.reason);
     const state = promptState(read.snapshot, driver);
@@ -223,6 +226,28 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       "Claude reported an additional working directory that is not absolute",
     );
   const option = preloadOption(preload);
+  // [LAW:single-enforcer] The attach runtime, decided once: the bun the
+  // session configured, which its probe carries and its supervisor runs with
+  // bun's flags, or else node on the session's PATH.
+  const bun = environment[ATTACH_BUN];
+  const runtime: {
+    bin: string | null;
+    flags: readonly string[];
+    environment: Record<string, string>;
+  } =
+    bun === undefined
+      ? {
+          bin: executableOn("node", environment.PATH, (f) =>
+            regularFileWith(f, constants.X_OK),
+          ),
+          flags: [],
+          environment: {},
+        }
+      : {
+          bin: bun,
+          flags: SUPERVISOR_BUN_FLAGS,
+          environment: { [ATTACH_BUN]: bun },
+        };
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = path.join(directory, "launch");
   const client = new AbortController();
@@ -295,9 +320,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           HOME: task.home,
           PATH: environment.PATH ?? "",
           BUN_OPTIONS: option,
-          ...(environment[ATTACH_BUN] !== undefined && {
-            [ATTACH_BUN]: environment[ATTACH_BUN],
-          }),
+          ...runtime.environment,
         },
         bin: executable,
         args: ["--print", "--version"],
@@ -308,19 +331,14 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         refuse(
           "Claude could not start with the installed attach launcher. Check your configured runtime.",
         );
-      const bun = environment[ATTACH_BUN];
-      const runtime =
-        bun ??
-        executableOn("node", environment.PATH, (f) =>
-          regularFileWith(f, constants.X_OK),
-        );
-      if (!runtime) refuse("Could not locate the configured attach runtime");
+      if (!runtime.bin)
+        refuse("Could not locate the configured attach runtime");
       const check = await launcher.launch({
         cwd: "/",
         environment: {},
-        bin: runtime,
+        bin: runtime.bin,
         args: [
-          ...(bun ? SUPERVISOR_BUN_FLAGS : []),
+          ...runtime.flags,
           bunSupervisorOf(bundle),
           "--check",
           executable,
@@ -401,7 +419,9 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         "remain-on-exit",
         remain,
       ]);
-      if (!task.active()) {
+      // Called off once the replacement keeps its pane on exit: the pane
+      // stops keeping it before the helper is told.
+      const abandon = async (reason: string): Promise<never> => {
         await tmux([
           "set-option",
           "-p",
@@ -411,21 +431,11 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           "off",
         ]);
         socket.write("cancel\n");
-        refuse("The click expired before relaunch");
-      }
+        return refuse(reason);
+      };
+      if (!task.active()) await abandon("The click expired before relaunch");
       const typed = await task.input.type(hint, slashLine("/exit"), driver);
-      if (typed.kind === "refused") {
-        await tmux([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off",
-        ]);
-        socket.write("cancel\n");
-        refuse(typed.reason);
-      }
+      if (typed.kind === "refused") await abandon(typed.reason);
       if ((await replies.next()).value !== "starting")
         refuse(
           "The prepared pane could not start the replacement Claude session",
