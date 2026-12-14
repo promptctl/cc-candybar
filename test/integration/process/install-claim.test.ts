@@ -90,6 +90,7 @@ test.each([
     await install(force === "force"? ["--force"]:[],entry,{
       host:{home,tmp:home,env:{}},
       claudeSettings:{managedDir:path.join(home,"managed"),userFile:path.join(home,".claude","settings.json")},
+      antigravitySettings:path.join(home,".gemini","antigravity-cli","settings.json"),
       probe:real.probe,
       launcher:{async launch(opts){
         if(when.startsWith("registration") && opts.category==="install.lsregister") die();

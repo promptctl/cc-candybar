@@ -63,6 +63,10 @@ import { exitWith } from "./cli-plan";
 import { recordPlan, replayPlan } from "./recording-cli.js";
 import { replayRecording } from "./renderer/replay.js";
 import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
+// [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
+// as the one bundle, so no subcommand may live in a chunk beside it.
+import { runMuseFeed, museFeedOptions } from "./muse-feed/index.js";
+import { tmuxEnvValue } from "./muse-feed/parse.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
 // was loaded from, which Node's loader resolved through every link (an npm
@@ -226,9 +230,6 @@ const SUBCOMMANDS = commandTable(
     },
     // Feeds Muse sessions to the daemon from their logs. Runs until killed.
     "muse-feed": async (args) => {
-      const { runMuseFeed, museFeedOptions } =
-        await import("./muse-feed/index.js");
-      const { tmuxEnvValue } = await import("./muse-feed/parse.js");
       const world = commandWorld();
       await runMuseFeed(
         world,
