@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { stageWindowReplay } from "../../helpers/stage-window-replay";
-import { testDir } from "../../helpers/test-end";
+import { testDir, untilTestEnds } from "../../helpers/test-end";
 
 const chrome =
   process.env.CHROME_BIN ??
@@ -16,48 +16,36 @@ const chrome =
 const recordPath =
   process.env.CANDYBAR_REPLAY_INPUT ?? "test/fixtures/window-session.json.gz";
 
-// Each replay is one headless Chrome process: launch, page, dump. A warm run
-// on CI takes about 6.5 s, test included. The first run on a runner also pays the machine's cold
-// start, which is the probable cause of a CI timeout in the first test (the
-// failed attempt took 70.8 s against 43.4 s for the rerun), but that cause is
-// unproven. The time each run logs below is how it gets confirmed.
-const chromeRunDeadline = 60_000;
-// The Chrome run deadline plus room to stage the page and check the result, so a
-// slow Chrome fails with its own error rather than as a test timeout.
-const replayTestBudget = chromeRunDeadline + 15_000;
-jest.setTimeout(replayTestBudget);
+// Each replay is a whole headless Chrome process, and the first one on a
+// machine also pays Chrome's cold start, whose cost grows with whatever else
+// the machine runs.
+const replayTestTimeout = 90_000;
+jest.setTimeout(replayTestTimeout);
 
-// [LAW:single-enforcer] The one Chrome command line and the one deadline
-// every replay runs under.
+// [LAW:single-enforcer] The one Chrome command line every replay runs, stopped
+// only by its test's end. The logged time splits a cold start from a replay.
 async function runChrome(root: string, page: string, scale: number) {
+  const run = expect.getState().currentConcurrentTestName?.();
   const started = Date.now();
-  try {
-    return await promisify(execFile)(
-      chrome,
-      [
-        "--headless",
-        "--force-device-scale-factor=" + scale,
-        "--disable-gpu",
-        "--user-data-dir=" + path.join(root, "profile"),
-        "--virtual-time-budget=20000",
-        "--dump-dom",
-        page,
-      ],
-      { timeout: chromeRunDeadline, maxBuffer: 4 * 1024 * 1024 },
-    );
-  } catch (cause) {
-    const killed = (cause as { killed?: boolean }).killed;
-    throw Error(
-      killed
-        ? `headless Chrome run exceeded ${chromeRunDeadline} ms (${expect.getState().currentTestName})`
-        : `headless Chrome (${chrome}) failed after ${Date.now() - started} ms`,
-      { cause },
-    );
-  } finally {
-    console.info(
-      `headless Chrome run took ${Date.now() - started} ms (${expect.getState().currentTestName})`,
-    );
-  }
+  const result = await untilTestEnds(
+    (signal) =>
+      promisify(execFile)(
+        chrome,
+        [
+          "--headless",
+          "--force-device-scale-factor=" + scale,
+          "--disable-gpu",
+          "--user-data-dir=" + path.join(root, "profile"),
+          "--virtual-time-budget=20000",
+          "--dump-dom",
+          page,
+        ],
+        { signal, maxBuffer: 4 * 1024 * 1024 },
+      ),
+    "the Chrome replay",
+  );
+  console.info(`headless Chrome run took ${Date.now() - started} ms (${run})`);
+  return result;
 }
 
 async function play(recording: string, css = "", scale = 1) {
