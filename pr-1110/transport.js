@@ -110759,6 +110759,27 @@ var REMAIN_ON_EXIT = ["on", "off", "failed"];
 function remainOnExitOf(said3) {
   return REMAIN_ON_EXIT.find((value) => value === said3) ?? refuse3(`tmux reported remain-on-exit ${JSON.stringify(said3)}`);
 }
+function attachRuntimeOf(environment2) {
+  const bun = environment2[ATTACH_BUN];
+  if (bun === void 0) {
+    const node = executableOn(
+      "node",
+      environment2.PATH,
+      (f) => regularFileWith(f, constants.X_OK)
+    );
+    if (!node) refuse3("Could not locate the configured attach runtime");
+    return { kind: "node", bin: node };
+  }
+  if (bun === "") refuse3("Could not locate the configured attach runtime");
+  return { kind: "bun", bin: bun };
+}
+var RUNTIME_KIND = {
+  bun: {
+    flags: SUPERVISOR_BUN_FLAGS,
+    environment: (bin) => ({ [ATTACH_BUN]: bin })
+  },
+  node: { flags: [], environment: () => ({}) }
+};
 function refuse3(reason) {
   throw new BadVerbArgs(reason);
 }
@@ -110783,11 +110804,12 @@ async function attachRelaunch(task) {
   }
   async function source2() {
     const req2 = task.latest();
-    const driver2 = req2 && relaunchDriverOf(req2.sighting.agent);
-    if (!task.active() || req2 === null || driver2 === null || !fromPane(req2, hint) || req2.sighting.sessionId !== sid || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
+    if (!task.active() || req2 === null || !fromPane(req2, hint) || req2.sighting.sessionId !== sid || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
       refuse3(
         "This renderer link has expired. Open the renderer picker in the current session."
       );
+    const driver2 = relaunchDriverOf(req2.sighting.agent);
+    if (driver2 === null) refuse3("This session's agent cannot be relaunched");
     const dir = agentOf(req2.sighting.agent).processRecordDir(
       req2.sighting.dataDir,
       task.home
@@ -110874,21 +110896,7 @@ async function attachRelaunch(task) {
       "Claude reported an additional working directory that is not absolute"
     );
   const option = preloadOption(preload);
-  const bun = environment2[ATTACH_BUN];
-  const noRuntime = () => refuse3("Could not locate the configured attach runtime");
-  const runtime = bun === void 0 ? {
-    bin: executableOn(
-      "node",
-      environment2.PATH,
-      (f) => regularFileWith(f, constants.X_OK)
-    ) ?? noRuntime(),
-    flags: [],
-    environment: {}
-  } : {
-    bin: bun || noRuntime(),
-    flags: SUPERVISOR_BUN_FLAGS,
-    environment: { [ATTACH_BUN]: bun }
-  };
+  const runtime = attachRuntimeOf(environment2);
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = import_node_path6.default.join(directory, "launch");
   const client = new AbortController();
@@ -110946,7 +110954,7 @@ async function attachRelaunch(task) {
           HOME: task.home,
           PATH: environment2.PATH ?? "",
           BUN_OPTIONS: option,
-          ...runtime.environment
+          ...RUNTIME_KIND[runtime.kind].environment(runtime.bin)
         },
         bin: executable,
         args: ["--print", "--version"],
@@ -110962,7 +110970,7 @@ async function attachRelaunch(task) {
         environment: {},
         bin: runtime.bin,
         args: [
-          ...runtime.flags,
+          ...RUNTIME_KIND[runtime.kind].flags,
           bunSupervisorOf(bundle),
           "--check",
           executable
@@ -111004,6 +111012,17 @@ async function attachRelaunch(task) {
       if (current.workspace.projectDir !== cwd2 || current.workspace.currentDir !== req.sighting.workspace.currentDir || current.transcript?.path !== transcript2 || JSON.stringify(current.workspace.addedDirs) !== JSON.stringify(req.sighting.workspace.addedDirs))
         refuse3("The Claude workspace changed. Reopen the renderer picker.");
       if (!task.active()) refuse3("The click expired before relaunch");
+      const kept2 = remainOnExitOf(
+        await tmux2([
+          "show-options",
+          "-A",
+          "-p",
+          "-v",
+          "-t",
+          hint.pane,
+          "remain-on-exit"
+        ])
+      );
       timeout();
       timeout = clock.after(
         "wait for Claude resume",
@@ -111017,16 +111036,7 @@ async function attachRelaunch(task) {
         socket.write("cancel\n");
         refuse3("The click expired before relaunch");
       }
-      const remain = await tmux2([
-        "show-options",
-        "-A",
-        "-p",
-        "-v",
-        "-t",
-        hint.pane,
-        "remain-on-exit"
-      ]);
-      await remainOnExit(remainOnExitOf(remain));
+      await remainOnExit(kept2);
       const abandon = async (reason) => {
         await remainOnExit("off");
         socket.write("cancel\n");
@@ -121182,7 +121192,9 @@ function readServer(raw) {
       mouse: mouse === "1",
       process: pid2 === "-" ? null : { pid: Number(pid2), tty }
     };
-    memberships.set(id2, [...memberships.get(id2) ?? [], membership]);
+    const group = memberships.get(id2);
+    if (group) group.push(membership);
+    else memberships.set(id2, [membership]);
   }
   const panes = new Map(
     [...memberships].map(([id2, all2]) => {
