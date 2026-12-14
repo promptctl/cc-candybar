@@ -110,7 +110,18 @@ const forever = (): ClockReads => ({
   validUntil: Infinity,
 });
 let drawing: Drawing | null = null;
-let collecting: { reads: ClockReads; derivation: unknown } | undefined;
+
+// Where clock reads land: the innermost timed answer, else the draw. Outside
+// both they land in a sink nobody reads. `derivation` is the MobX derivation
+// allowed to read the clock into it; a draw's and the idle sink's is no
+// derivation at all.
+interface Sink {
+  readonly reads: ClockReads;
+  readonly derivation: unknown;
+}
+const NO_DERIVATION = Symbol("no derivation");
+const IDLE: Sink = { reads: forever(), derivation: NO_DERIVATION };
+let sink: Sink = IDLE;
 
 // A projected variable executes inside its caller's derivation. An
 // intervening ordinary computed has its own identity and may never read the
@@ -121,13 +132,13 @@ export function timedAnswer<T>(evaluate: () => T): {
   value: T;
   reads: ClockReads;
 } {
-  const previous = collecting;
+  const previous = sink;
   const reads = forever();
-  collecting = { reads, derivation: tracking() };
+  sink = { reads, derivation: tracking() };
   try {
     return { value: evaluate(), reads };
   } finally {
-    collecting = previous;
+    sink = previous;
   }
 }
 
@@ -138,8 +149,7 @@ function hear(into: ClockReads, mark: ValidityInterval): void {
 
 // Replay a cached child's observations into the parent that actually read it.
 export function hearClockReads(reads: ClockReads): void {
-  const into = collecting?.reads ?? drawing?.reads;
-  if (!into) return;
+  const into = sink.reads;
   hear(into, reads);
   if (reads.instant !== undefined) into.instant = reads.instant;
   if (reads.requiresDate) into.requiresDate = true;
@@ -189,17 +199,20 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     frame: {
       time: at,
       onValidity: (interval) => {
-        hear(collecting?.reads ?? bound.reads, interval);
+        hear(sink.reads, interval);
       },
     },
     reads: forever(),
   };
   drawing = bound;
+  const outer = sink;
+  sink = { reads: bound.reads, derivation: NO_DERIVATION };
   return {
     heard: () => bound.reads.instant ?? bound.reads.validUntil,
     validAt: (next) => validClockReads(bound.reads, next, timeline),
     [disposeSymbol]: () => {
       drawing = null;
+      sink = outer;
     },
   };
 }
@@ -224,7 +237,7 @@ export function requireDrawInput(path: string): void {
   const derivation = tracking();
   if (
     derivation &&
-    derivation !== collecting?.derivation &&
+    derivation !== sink.derivation &&
     derivation !== drawInputReader
   )
     throw new Error(
@@ -234,7 +247,7 @@ export function requireDrawInput(path: string): void {
 
 function drawInProgress(read: string): Drawing {
   const derivation = tracking();
-  if (derivation && derivation !== collecting?.derivation) {
+  if (derivation && derivation !== sink.derivation) {
     throw new Error(
       `the clock was read by a value that keeps its answer (${read}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant — name it: {{ .clock }}`,
     );
@@ -251,7 +264,7 @@ function drawInProgress(read: string): Drawing {
 const CLOCK: Clock = {
   civilDate: () => {
     const bound = drawInProgress("civil date");
-    const reads = collecting?.reads ?? bound.reads;
+    const reads = sink.reads;
     const date = dateOf(bound.at);
     if (Number.isNaN(date.getTime())) reads.instant = bound.at;
     else reads.requiresDate = true;
@@ -259,13 +272,13 @@ const CLOCK: Clock = {
   },
   now: () => {
     const bound = drawInProgress("now");
-    (collecting?.reads ?? bound.reads).instant = bound.at;
+    sink.reads.instant = bound.at;
     return dateOf(bound.at);
   },
   frame: () => drawInProgress("frame").frame,
   timeline: () => {
     const bound = drawInProgress("timeline");
-    (collecting?.reads ?? bound.reads).timeline = bound.timeline;
+    sink.reads.timeline = bound.timeline;
     return bound.timeline;
   },
 };

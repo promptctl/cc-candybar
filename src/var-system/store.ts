@@ -437,12 +437,26 @@ function assertType(
 // its own nodes, so no session's write lands in another session's values, and
 // a directory value is one node however many sessions read it.
 
-export class VariableStore {
+// What a store reads through to: a view's directory store. A directory reads
+// through to this, which holds nothing.
+interface Beneath {
+  has(name: string): boolean;
+  names(): string[];
+  find(name: string): StoreNode | undefined;
+}
+
+const NOTHING_BENEATH: Beneath = {
+  has: () => false,
+  names: () => [],
+  find: () => undefined,
+};
+
+export class VariableStore implements Beneath {
   // [LAW:one-source-of-truth] `clock` stamps when each box and document last
   // changed; a child store reads the same one as its parent.
   constructor(
     readonly clock: Pick<Timekeeper, "now" | "after">,
-    private readonly parent: VariableStore | null = null,
+    private readonly parent: Beneath = NOTHING_BENEATH,
   ) {}
 
   // [LAW:no-ambient-temporal-coupling] Which names are declared is itself
@@ -571,7 +585,7 @@ export class VariableStore {
   }
 
   has(name: string): boolean {
-    return this.nodes.has(name) || (this.parent?.has(name) ?? false);
+    return this.nodes.has(name) || this.parent.has(name);
   }
 
   getType(name: string): VarType {
@@ -644,7 +658,7 @@ export class VariableStore {
   }
 
   names(): string[] {
-    return [...(this.parent?.names() ?? []), ...this.nodes.keys()];
+    return [...this.parent.names(), ...this.nodes.keys()];
   }
 
   // Release every computed's subscriptions, so nothing outliving this store
@@ -680,8 +694,13 @@ export class VariableStore {
 
   private disposed = false;
 
+  // The node `name` names here or beneath, or none.
+  find(name: string): StoreNode | undefined {
+    return this.nodes.get(name) ?? this.parent.find(name);
+  }
+
   private requireNode(name: string): StoreNode {
-    const node = this.nodes.get(name) ?? this.parent?.requireNode(name);
+    const node = this.find(name);
     if (!node) throw new ReferenceError(`Unknown variable "${name}"`);
     return node;
   }
@@ -691,7 +710,7 @@ export class VariableStore {
   private requireOwn(name: string): StoreNode {
     const node = this.nodes.get(name);
     if (node !== undefined) return node;
-    if (this.parent?.has(name)) {
+    if (this.parent.has(name)) {
       throw new Error(
         `Variable "${name}" lives in the directory's store; a session's view cannot write it`,
       );
