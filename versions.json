@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1104",
+      "ref": "refs/pull/1104/merge",
+      "sha": "e2f016df05d8e0591483e61cf3d840e33f5f8f57",
+      "timestamp": "2026-12-14T17:09:08.959Z",
+      "commits": [
+        {
+          "sha": "e2f016df05d8e0591483e61cf3d840e33f5f8f57",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:38-07:00",
+          "message": "Merge 870db481046e198d8a603e68ebc9202a75fd6b38 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "870db481046e198d8a603e68ebc9202a75fd6b38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:37-07:00",
+          "message": "refactor(var-system): a store always reads through to what is beneath it; clock reads land in one sink\n"
+        },
+        {
+          "sha": "26bf6841e8e73cc6453254461e0fce48fc1d21a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:34-07:00",
+          "message": "refactor(var-system): a registry always holds a home and a session state; tabulate duration units\n"
+        },
+        {
+          "sha": "279f0722836ba23c7e099f8b8c62e5e91395ac2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:53-07:00",
+          "message": "refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1101",
       "ref": "refs/pull/1101/merge",
       "sha": "9a3134d2c4bd615cf0748077bab0fce5e13746bf",
