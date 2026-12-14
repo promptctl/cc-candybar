@@ -53,6 +53,32 @@ async function play(recording: string, css = "", scale = 1) {
 (process.env.CHROME_BIN || process.env.CI || fs.existsSync(chrome)
   ? describe
   : describe.skip)("Chrome window replay", () => {
+  // Every replay is its own Chrome process, and the first one on a runner
+  // also pays the machine's cold start: the binary read from disk and the
+  // font cache every profile shares. Paying that here, under its own budget,
+  // leaves each test's budget to its replay and names a slow launch as one.
+  const launchBudget = 90_000;
+  beforeAll(async () => {
+    const root = testDir("ccb-chrome-launch-");
+    const started = Date.now();
+    try {
+      await promisify(execFile)(
+        chrome,
+        [
+          "--headless",
+          "--disable-gpu",
+          "--user-data-dir=" + path.join(root, "profile"),
+          "--dump-dom",
+          "about:blank",
+        ],
+        { timeout: launchBudget },
+      );
+    } catch (error) {
+      throw Error(
+        `launching headless Chrome (${chrome}) failed after ${Date.now() - started} ms of its ${launchBudget} ms budget: ${String(error)}`,
+      );
+    }
+  }, launchBudget + 5_000);
   test("the recorded native window plays its accepted frames without a host", async () => {
     const result = await play(recordPath);
     if (!result.ok) throw Error(result.error);
