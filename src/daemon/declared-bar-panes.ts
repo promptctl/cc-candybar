@@ -364,6 +364,7 @@ export class DeclaredSurfaces {
     // same session cannot claim this one.
     const old = c.leave;
     const current = () => s.clients.has(c) && c.assignment?.owner === p.owner;
+    const shownNow = () => current() && c.assignment!.shown;
     const leave = this.deps.subscribe(
       sid,
       {
@@ -373,7 +374,8 @@ export class DeclaredSurfaces {
           pointer: { gestures: deliveredWithMouse(p.mouse), hover: null },
         },
         drawing: current,
-        presenting: () => current() && c.assignment!.shown,
+        presenting: shownNow,
+        shown: shownNow,
         frame: (json, done) => {
           if (!current()) {
             done(false);
