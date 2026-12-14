@@ -1008,8 +1008,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const { session } = event;
       const route = routes.get(session);
       const runtime = renderers.get(nameOf(session)) ?? primary;
+      // The renderer's slot reads the document through the collector's reader;
+      // a throw there is the turn's failure, as any maker's is.
       if (event.kind === "world-state")
-        return runtime.renderer.deliver(event.make, []);
+        return runtime.renderer.deliver(
+          () => ({
+            kind: "event",
+            event: { kind: "world-state", worldState: event.document() },
+          }),
+          [],
+        );
       // [LAW:single-enforcer] A retire reaches every renderer that holds the
       // session: a click goes to the renderer that drew its link, which need
       // not be the one its requests go to.

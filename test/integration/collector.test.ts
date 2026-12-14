@@ -128,10 +128,7 @@ type Landed =
   | { readonly kind: "retire"; readonly session: SessionId };
 function landedOf(event: HandedIn): Landed {
   if (event.kind === "retire") return event;
-  const made = event.make();
-  if (made.kind !== "event" || made.event.kind !== "world-state")
-    throw new Error("a world state's slot made no world state");
-  return { kind: "world-state", worldState: made.event.worldState };
+  return { kind: "world-state", worldState: event.document() };
 }
 
 // A collector over `owners`, on a clock the case moves, with a renderer that
@@ -338,13 +335,55 @@ describe("an owner landing", () => {
     collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     land("host.name", ok("box"));
     land("host.user", ok("alice"));
-    expect(held).toHaveLength(2);
+    expect(held).toHaveLength(1);
     expect(landedOf(held[0]!)).toEqual({
       kind: "world-state",
       worldState: expect.objectContaining({
         builtins: expect.objectContaining({
           hostName: expect.objectContaining({ value: "box" }),
           hostUser: expect.objectContaining({ value: "alice" }),
+        }),
+      }),
+    });
+  });
+
+  test("several landings while a world state is held queue exactly one delivery, which reads the newest document", () => {
+    const { owners, land } = handLanded();
+    const held: HandedIn[] = [];
+    const { collector } = collectorOver(owners, { held });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    land("host.name", ok("box"));
+    land("host.user", ok("alice"));
+    land("host.name", ok("cat"));
+    expect(held).toHaveLength(1);
+    expect(landedOf(held[0]!)).toEqual({
+      kind: "world-state",
+      worldState: expect.objectContaining({
+        builtins: expect.objectContaining({
+          hostName: expect.objectContaining({ value: "cat" }),
+          hostUser: expect.objectContaining({ value: "alice" }),
+        }),
+      }),
+    });
+  });
+
+  test("once a held world state's document is read, the next landing queues one more delivery, and the ones after it queue none", () => {
+    const { owners, land } = handLanded();
+    const held: HandedIn[] = [];
+    const { collector } = collectorOver(owners, { held });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    land("host.name", ok("box"));
+    expect(held).toHaveLength(1);
+    landedOf(held[0]!);
+    land("host.user", ok("alice"));
+    expect(held).toHaveLength(2);
+    land("host.user", ok("bob"));
+    expect(held).toHaveLength(2);
+    expect(landedOf(held[1]!)).toEqual({
+      kind: "world-state",
+      worldState: expect.objectContaining({
+        builtins: expect.objectContaining({
+          hostUser: expect.objectContaining({ value: "bob" }),
         }),
       }),
     });

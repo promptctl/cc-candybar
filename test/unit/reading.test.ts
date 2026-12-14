@@ -17,7 +17,7 @@ test("a read that found what is stored, by structure, moves nothing derived from
   );
   const first = source.reading.get();
   // A pending value's waiter is answered once the value changes.
-  const answer = answered(() => source.reading.get());
+  const answer = answered(() => source.reading.get(), "the source's pending reading");
   settle(source, ok({ branch: "main", ahead: 1 }));
   expect(first.kind).toBe("pending");
   await answer;

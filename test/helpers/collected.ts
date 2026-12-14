@@ -81,19 +81,21 @@ export function collected(
       if (routed !== null)
         return routed.deliver(
           event.kind === "world-state"
-            ? event.make
+            ? () => ({
+                kind: "event",
+                event: {
+                  kind: "world-state",
+                  worldState: event.document(),
+                },
+              })
             : () => ({
                 kind: "event",
                 event: { kind: "retire", session: event.session },
               }),
           [],
         );
-      if (event.kind === "world-state") {
-        const made = event.make();
-        if (made.kind !== "event" || made.event.kind !== "world-state")
-          throw new Error("a world state's slot made no world state");
-        worldStates.take(made.event.worldState);
-      } else retireSession({ renderCache: cache(), worldStates }, event.session);
+      if (event.kind === "world-state") worldStates.take(event.document());
+      else retireSession({ renderCache: cache(), worldStates }, event.session);
       await Promise.resolve();
       collector.subscribed(cache().subscriptions());
       return { kind: "answered" };

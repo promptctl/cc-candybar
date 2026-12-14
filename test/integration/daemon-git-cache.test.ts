@@ -242,7 +242,7 @@ function gitOf(
     return info.kind === "ok" && info.value.pullRequest.kind === "pending"
       ? info.value.pullRequest
       : info;
-  });
+  }, `git at ${workingDir}`);
 }
 
 // Drains a refresh a watch fire started: it has no handle of its own to await,

@@ -79,10 +79,7 @@ export function collectedRuns(
     deliver: async (event) => {
       if (event.kind === "world-state") {
         // The renderer's slot comes up here, at once, and reads the document as it stands.
-        const made = event.make();
-        if (made.kind !== "event" || made.event.kind !== "world-state")
-          throw new Error(`world state for session ${sid} was not made`);
-        const { worldState } = made.event;
+        const worldState = event.document();
         runInAction(() => latest.set(worldState));
       }
       return null;

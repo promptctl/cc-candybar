@@ -1257,7 +1257,7 @@ async function hearsRefOnlyMove(workingDir: string, branch: string): Promise<voi
       `the recursive branch watch reporting ${marker}`,
     );
   try {
-    await laneOutcome(lane);
+    await laneOutcome(lane, "the recursive branch watch's first read");
     await ready("ready");
     git("checkout", "-q", branch);
     clock.sweep();
@@ -1439,8 +1439,8 @@ describe("GitDataProvider + watchers integration", () => {
     });
     const references = new References();
     try {
-      await laneOutcome(svc.declare(references, repo));
-      await laneOutcome(svc.declare(references, repo));
+      await laneOutcome(svc.declare(references, repo), "the git read of the repo");
+      await laneOutcome(svc.declare(references, repo), "the git read of the repo");
       expect(inner.calls).toBe(1);
 
       fs.writeFileSync(path.join(repo, ".git/HEAD"), "ref: refs/heads/y\n");
@@ -1448,7 +1448,7 @@ describe("GitDataProvider + watchers integration", () => {
       await eventually(() => inner.calls === 2, "the HEAD change's re-read");
       expect(svc.getStats().changes).toBe(1);
       const { hits, misses } = svc.getStats();
-      await laneOutcome(svc.declare(references, repo));
+      await laneOutcome(svc.declare(references, repo), "the git read of the repo");
       expect(svc.getStats()).toMatchObject({ hits: hits + 1, misses });
     } finally {
       svc.close();
@@ -1468,7 +1468,7 @@ describe("GitDataProvider + watchers integration", () => {
     });
     const references = new References();
 
-    await laneOutcome(svc.declare(references, repo));
+    await laneOutcome(svc.declare(references, repo), "the git read of the repo");
     expect(inner.calls).toBe(1);
     await new Promise((r) => setTimeout(r, 400));
     expect(inner.calls).toBeGreaterThanOrEqual(3);
@@ -1491,7 +1491,7 @@ describe("GitDataProvider + watchers integration", () => {
       clock: systemTimekeeper,
       inner,
     });
-    await laneOutcome(svc.declare(new References(), repo));
+    await laneOutcome(svc.declare(new References(), repo), "the git read of the repo");
     expect(svc.getStats().watchers).toBe(1);
     svc.close();
     expect(svc.getStats().watchers).toBe(0);

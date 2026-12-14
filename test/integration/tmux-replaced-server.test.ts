@@ -177,11 +177,11 @@ describe("a hint's pane on a server that replaced its own", () => {
     });
     atTestEnd("the session names", () => names.close());
     const references = new References();
-    expect(await laneOutcome(names.declare(references, first))).toMatchObject({
+    expect(await laneOutcome(names.declare(references, first), "the tmux server name for the first server")).toMatchObject({
       kind: "failed",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await laneOutcome(names.declare(references, second))).toEqual({
+    expect(await laneOutcome(names.declare(references, second), "the tmux server name for the second server")).toEqual({
       kind: "ok",
       value: "bar",
     });

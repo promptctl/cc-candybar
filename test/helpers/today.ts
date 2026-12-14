@@ -26,7 +26,7 @@ export async function todayInfo(
   await store
     .refresh(sessionIdOf(hookData.session_id), hookData.transcript_path, "change")
     .usage();
-  await laneOutcome(lane);
+  await laneOutcome(lane, "today's set after its first scan");
   return projected(store, lane, hookData, at);
 }
 
