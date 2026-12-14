@@ -6512,12 +6512,12 @@ var require_trees = __commonJS({
       return max_blindex;
     }
     function send_all_trees(s, lcodes, dcodes, blcodes) {
-      var rank2;
+      var rank;
       send_bits(s, lcodes - 257, 5);
       send_bits(s, dcodes - 1, 5);
       send_bits(s, blcodes - 4, 4);
-      for (rank2 = 0; rank2 < blcodes; rank2++) {
-        send_bits(s, s.bl_tree[bl_order[rank2] * 2 + 1], 3);
+      for (rank = 0; rank < blcodes; rank++) {
+        send_bits(s, s.bl_tree[bl_order[rank] * 2 + 1], 3);
       }
       send_tree(s, s.dyn_ltree, lcodes - 1);
       send_tree(s, s.dyn_dtree, dcodes - 1);
@@ -6756,7 +6756,7 @@ var require_deflate = __commonJS({
       strm.msg = msg[errorCode];
       return errorCode;
     }
-    function rank2(f) {
+    function rank(f) {
       return (f << 1) - (f > 4 ? 9 : 0);
     }
     function zero(buf) {
@@ -7596,7 +7596,7 @@ var require_deflate = __commonJS({
           s.last_flush = -1;
           return Z_OK;
         }
-      } else if (strm.avail_in === 0 && rank2(flush) <= rank2(old_flush) && flush !== Z_FINISH) {
+      } else if (strm.avail_in === 0 && rank(flush) <= rank(old_flush) && flush !== Z_FINISH) {
         return err(strm, Z_BUF_ERROR);
       }
       if (s.status === FINISH_STATE && strm.avail_in !== 0) {
@@ -31077,13 +31077,13 @@ function order(data, defaultLocale2) {
       paradigms = keys3;
     }
     const defaultKey = defaultLocale2 ? equivalentKey(maximal(canonicalize(defaultLocale2))) : "";
-    const rank2 = (index) => {
+    const rank = (index) => {
       const key = equivalentKey(data.maximal[index]);
       return key === defaultKey ? 0 : hasLocaleSet(paradigms, key) ? 1 : 2;
     };
     result = [];
     for (let index = 0; index < data.tags.length; index++) setDataProperty(result, `${index}`, index);
-    apply2(sortLocaleIndexes, result, [(a, b) => rank2(a) - rank2(b)]);
+    apply2(sortLocaleIndexes, result, [(a, b) => rank(a) - rank(b)]);
     setLocaleMap(data.orders, defaultLocale2, result);
   }
   return result;
@@ -53009,7 +53009,7 @@ function divideLine(text7, width, options) {
   if (width <= 0)
     return [];
   const breaks = [];
-  const cutAt = (cell3) => {
+  const cutAt2 = (cell3) => {
     if (cell3 > 0)
       breaks.push({ cell: asCellCol(cell3), hyphen: width - used > 0 ? softHyphen : void 0 });
   };
@@ -53026,7 +53026,7 @@ function divideLine(text7, width, options) {
       const pieces = foldWord(word, width);
       let pieceStart = wordStart;
       for (let index = 0; index < pieces.length; index += 1) {
-        cutAt(pieceStart);
+        cutAt2(pieceStart);
         softHyphen = void 0;
         const fold = pieces[index];
         if (index === pieces.length - 1)
@@ -53035,7 +53035,7 @@ function divideLine(text7, width, options) {
           pieceStart += cellLen(fold);
       }
     } else {
-      cutAt(wordStart);
+      cutAt2(wordStart);
       used = cellLen(word);
     }
     wordStart += cellLen(word);
@@ -57630,13 +57630,13 @@ var FlexStrip = class _FlexStrip {
       const padLeft = computePadLeft(align, spare);
       const slotFills = computeSlotFills(align, isLast, spare, ln.itemBlockIndices.length);
       const itemRankOf = /* @__PURE__ */ new Map();
-      ln.itemBlockIndices.forEach((blockIdx, rank2) => itemRankOf.set(blockIdx, rank2));
+      ln.itemBlockIndices.forEach((blockIdx, rank) => itemRankOf.set(blockIdx, rank));
       if (padLeft > 0)
         yield new Segment(" ".repeat(padLeft));
       for (let bi = 0; bi < ln.blocks.length; bi++) {
-        const rank2 = itemRankOf.get(bi);
-        if (rank2 !== void 0 && rank2 > 0) {
-          const fill = slotFills[rank2 - 1];
+        const rank = itemRankOf.get(bi);
+        if (rank !== void 0 && rank > 0) {
+          const fill = slotFills[rank - 1];
           if (fill > 0)
             yield new Segment(" ".repeat(fill));
         }
@@ -68215,6 +68215,7 @@ init_globals();
 // src/config/layer-role.ts
 init_globals();
 var LAYER_ROLES = ["user", "project", "local"];
+var layerRank = (role) => LAYER_ROLES.indexOf(role);
 var DEFAULT_WRITE_LAYER = "user";
 function layerFlags(roles2) {
   const [user, project, local] = LAYER_ROLES;
@@ -70680,6 +70681,23 @@ function observeTransition(store, frames, session, origin, configFor, received, 
 // src/config/config-snapshot.ts
 init_globals();
 
+// src/config/view-level.ts
+init_globals();
+var LEVEL_KEY = `${SETTINGS_NS}level`;
+var VIEW_LEVELS = [...LAYER_ROLES, "every"];
+function draws2(level, role) {
+  return VIEW_LEVELS.indexOf(role) <= VIEW_LEVELS.indexOf(level);
+}
+function viewHeld(level) {
+  return level !== "every";
+}
+function levelMember(level, group) {
+  return `${level}.${group}`;
+}
+function viewLevelOf(held) {
+  return layerRoleOf(held?.split(".")[0]) ?? "every";
+}
+
 // src/utils/plain.ts
 init_globals();
 
@@ -70732,21 +70750,21 @@ function revisionOf(snapshot) {
   };
 }
 var cuts = /* @__PURE__ */ new WeakMap();
-function revisionAt(revision, level) {
+function cutAt(revision, level) {
   const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
   cuts.set(revision, held);
   const known = held.get(level);
   if (known !== void 0) return known;
   const { snapshot } = revision;
-  const above = (role) => LAYER_ROLES.indexOf(role) > LAYER_ROLES.indexOf(level);
+  const left = (layer) => !draws2(level, layer.role);
   const cut = snapshot.chain.some(
-    (layer) => above(layer.role) && layer.content.kind !== "absent"
+    (layer) => left(layer) && layer.content.kind !== "absent"
   ) ? revisionOf({
     ...snapshot,
     chain: snapshot.chain.map(
-      (layer) => above(layer.role) ? { ...layer, content: { kind: "absent" }, listed: {} } : layer
+      (layer) => left(layer) ? { ...layer, content: { kind: "absent" }, listed: {} } : layer
     )
-  }) : revision;
+  }) : null;
   held.set(level, cut);
   return cut;
 }
@@ -83807,19 +83825,6 @@ function overlayByName(base, over2) {
 
 // src/config/loader/layout.ts
 init_globals();
-
-// src/config/view-level.ts
-init_globals();
-var LEVEL_KEY = `${SETTINGS_NS}level`;
-var [, , WHOLE_BAR] = LAYER_ROLES;
-function levelMember(level, group) {
-  return `${level}.${group}`;
-}
-function viewLevelOf(held) {
-  return layerRoleOf(held?.split(".")[0]) ?? WHOLE_BAR;
-}
-
-// src/config/loader/layout.ts
 var LAYOUT_NODE_REF = "#/definitions/LayoutNode";
 var ROOT_FRAGMENT_REF = "#/definitions/RootFragment";
 var EMPTY_VERTICAL_NODE = {
@@ -84259,7 +84264,7 @@ function groupIssue(ctx, path42, message) {
     line: findKeyLine(ctx.source, ["root"])
   });
 }
-function synthesizeGroupDecls(ctx, out) {
+function synthesizeGroupDecls(ctx, out, file) {
   reservedNamespaceCollisions(ctx, out, GROUP_NS, "group nodes");
   const groups = ctx.groups;
   if (groups.length === 0) return;
@@ -84285,7 +84290,10 @@ function synthesizeGroupDecls(ctx, out) {
       }
     }
   }
-  for (const g of groups.filter((group) => group.level !== void 0)) {
+  const levelled = groups.flatMap(
+    (g) => g.level === void 0 ? [] : [{ ...g, level: g.level }]
+  );
+  for (const { level, ...g } of levelled) {
     if (g.key !== void 0)
       groupIssue(
         ctx,
@@ -84298,24 +84306,29 @@ function synthesizeGroupDecls(ctx, out) {
         g.path,
         `group "${g.name}" declares both "level" and open: true \u2014 a level group starts closed, so no session starts inside a level view nobody asked for`
       );
+    if (file !== null && !draws2(level, file))
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" asks for the "${level}" level, which leaves out this ${file} file, so the view would hide the group that closes it \u2014 declare it in a file that level draws`
+      );
   }
-  const defaultByKey = /* @__PURE__ */ new Map();
-  for (const g of groups) {
-    const { key, member } = groupState(g);
-    if (!defaultByKey.has(key))
-      defaultByKey.set(key, { member: DISCLOSURE_CLOSED, name: "" });
-    if (g.open === true) {
-      const prior = defaultByKey.get(key);
-      if (prior.member !== DISCLOSURE_CLOSED) {
-        groupIssue(
-          ctx,
-          g.path,
-          `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
-        );
-      }
-      defaultByKey.set(key, { member, name: g.name });
-    }
+  const openOn = /* @__PURE__ */ new Map();
+  for (const g of groups.filter((group) => group.open === true)) {
+    const { key } = groupState(g);
+    const prior = openOn.get(key);
+    if (prior !== void 0)
+      groupIssue(
+        ctx,
+        g.path,
+        `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
+      );
+    openOn.set(key, g);
   }
+  const defaultOf = (key) => {
+    const open2 = openOn.get(key);
+    return open2 === void 0 ? DISCLOSURE_CLOSED : groupState(open2).member;
+  };
   const variables = {};
   const actions = {};
   const segments = {};
@@ -84326,7 +84339,7 @@ function synthesizeGroupDecls(ctx, out) {
       (other) => other !== g && g.path.startsWith(other.path + ".")
     ).length;
     const indent2 = "  ".repeat(depth);
-    variables[name] = disclosureStateVar(key, defaultByKey.get(key).member);
+    variables[name] = disclosureStateVar(key, defaultOf(key));
     actions[name] = disclosureCycleAction(key, member);
     segments[name] = {
       template: disclosureTrigger(
@@ -89267,24 +89280,30 @@ function noticeLines(resolution) {
 function noFile(dflt) {
   return { ...NO_FILE, config: mergeWithDefault(NO_FILE.raw, dflt) };
 }
-function loadConfigSource(path42, source2, dflt, ctx, allowedPalettes) {
-  const parsed2 = parseDslFile(path42, source2, allowedPalettes, (refs, names) => {
-    const layer = layPlugins(
-      listedPlugins(refs, path42, ctx.listed),
-      ctx,
-      { config: dflt, rendering: ctx.beneath.rendering },
-      path42,
-      allowedPalettes
-    );
-    const owning2 = dropsOwning(layer, ctx.beneath.dropped);
-    return {
-      inherited: /* @__PURE__ */ new Set([
-        ...inheritableSegmentNames(layer.config),
-        ...names.filter((n) => owning2(n).length > 0)
-      ]),
-      layer: { plugins: layer, owning: owning2 }
-    };
-  });
+function loadConfigSource(path42, role, source2, dflt, ctx, allowedPalettes) {
+  const parsed2 = parseDslFile(
+    path42,
+    role,
+    source2,
+    allowedPalettes,
+    (refs, names) => {
+      const layer = layPlugins(
+        listedPlugins(refs, path42, ctx.listed),
+        ctx,
+        { config: dflt, rendering: ctx.beneath.rendering },
+        path42,
+        allowedPalettes
+      );
+      const owning2 = dropsOwning(layer, ctx.beneath.dropped);
+      return {
+        inherited: /* @__PURE__ */ new Set([
+          ...inheritableSegmentNames(layer.config),
+          ...names.filter((n) => owning2(n).length > 0)
+        ]),
+        layer: { plugins: layer, owning: owning2 }
+      };
+    }
+  );
   const { plugins: plugins2, owning } = parsed2.layer;
   const standing2 = withDroppedPlacements(
     mergeWithDefault(parsed2.raw, plugins2.config),
@@ -89359,7 +89378,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   };
   const base = plugins2.config;
   const layers = [];
-  for (const { path: path42, content, listed } of snapshot.chain) {
+  for (const { path: path42, role, content, listed } of snapshot.chain) {
     if (content.kind === "absent") continue;
     if (content.kind === "unreadable")
       throw new ConfigError(path42, [
@@ -89368,6 +89387,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
     const below2 = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path42,
+      role,
       content.text,
       layers.at(-1)?.config ?? base,
       {
@@ -89686,12 +89706,12 @@ function droppedByFile(filePath2, segments, ctx, presence2, beneath, filed) {
   );
 }
 function parseDslConfig(filePath2, source2, allowedPalettes = new Set(listResolvablePaletteNames()), inheritedSegments = NO_INHERITED_SEGMENTS) {
-  return parseDslFile(filePath2, source2, allowedPalettes, () => ({
+  return parseDslFile(filePath2, null, source2, allowedPalettes, () => ({
     inherited: inheritedSegments,
     layer: null
   })).raw;
 }
-function parseDslFile(filePath2, source2, allowedPalettes, under2) {
+function parseDslFile(filePath2, level, source2, allowedPalettes, under2) {
   const syntax = parseJson5Syntax(source2);
   if (syntax.kind === "invalid")
     throw new ConfigError(filePath2, [syntax.issue]);
@@ -89735,7 +89755,8 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
     json2,
     inherited,
     actionHomeOf(filePath2),
-    filePath2
+    filePath2,
+    level
   );
   const advised = [...warnings];
   if (issues.length > 0) {
@@ -89744,7 +89765,7 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
   return { raw, warnings: advised, layer };
 }
 var NO_INHERITED_SEGMENTS = /* @__PURE__ */ new Set();
-function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
+function validateTopLevel(ctx, raw, inheritedSegments, home, file, level) {
   for (const key of Object.keys(raw)) {
     if (!TOP_LEVEL_KEYS.has(key)) {
       ctx.issues.push({
@@ -89777,7 +89798,7 @@ function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
   if (raw.plugins !== void 0)
     out.plugins = validatePluginRefs(ctx, raw.plugins);
   refuseMintedKeys(ctx, out, checkMenuDecls(ctx, out));
-  synthesizeGroupDecls(ctx, out);
+  synthesizeGroupDecls(ctx, out, level);
   synthesizeEditModeToggle(ctx, out);
   reservedNamespaceCollisions(
     ctx,
@@ -98802,6 +98823,10 @@ var RenderCache = class {
   // [LAW:no-silent-failure] A frame sees the opening's error while the view
   // is absent. An open feed keeps the entry eligible for a config retry.
   openFailures = /* @__PURE__ */ new Map();
+  // [LAW:no-ambient-temporal-coupling] What each session's view was last
+  // settled toward (`settle`): the entry it draws and the revisions it and
+  // the whole bar are offered. Held until the host ends the session.
+  aims = /* @__PURE__ */ new Map();
   // [LAW:one-source-of-truth] One compile per compile key, shared by every
   // state carrying that key, and dropped with the last of them (reclaim).
   compiles = /* @__PURE__ */ new Map();
@@ -98906,12 +98931,34 @@ var RenderCache = class {
   //
   // The entry `session` draws from at `origin`, or with no session the
   // origin's whole bar: the whole entry, and over it the session's level
-  // entry when its level cuts anything.
+  // entry when its level leaves out a file.
   getOrCreate(origin, session) {
-    const whole2 = this.wholeInput(origin, session);
+    return this.entryOf(this.drawnInputs(origin, session));
+  }
+  entryOf({ whole: whole2, level }) {
     const wholeEntry = this.entryAt(whole2, null);
-    const level = this.levelInput(whole2, session);
     return level === null ? wholeEntry : this.entryAt(level, wholeEntry);
+  }
+  // What `session` draws from at `origin`: the whole bar's input, the level
+  // it views it at, and that level's input, or none when the level leaves
+  // out no file the whole bar draws. A level entry that drew every file would
+  // build the whole bar's state at the cost of an entry and a second
+  // directory registry running its sources again. Sessions at one origin and
+  // level share a level entry; over a draft it is the editing session's own.
+  drawnInputs(origin, session) {
+    const whole2 = this.wholeInput(origin, session);
+    const at = session === void 0 ? "every" : viewLevelOf(this.deps.sessionState.get(session, LEVEL_KEY));
+    const offered = cutAt(whole2.offered, at);
+    return {
+      whole: whole2,
+      at,
+      level: offered === null ? null : {
+        ...whole2,
+        key: `${whole2.key}\0level:${at}`,
+        offered,
+        cause: { kind: "level" }
+      }
+    };
   }
   // [LAW:one-source-of-truth] The shared entry is keyed by origin. An active
   // draft branches that input for one session inside the renderer.
@@ -98929,21 +98976,6 @@ var RenderCache = class {
       offered: draft,
       owner: session,
       cause: { kind: "edit" }
-    };
-  }
-  // The session's level view of `whole`, or none when its level cuts nothing:
-  // a view of every file the whole bar draws is the whole bar's entry, since
-  // a copy would build the same state at the cost of an entry and a second
-  // directory registry running its sources again. Sessions at one origin and
-  // level share it; over a draft it is the editing session's own.
-  levelInput(whole2, session) {
-    const level = session === void 0 ? WHOLE_BAR : viewLevelOf(this.deps.sessionState.get(session, LEVEL_KEY));
-    const offered = revisionAt(whole2.offered, level);
-    return offered === whole2.offered ? null : {
-      ...whole2,
-      key: `${whole2.key}\0level:${level}`,
-      offered,
-      cause: { kind: "level" }
     };
   }
   // The entry `input` names, brought up to what it offers, or a new one built
@@ -98965,7 +98997,6 @@ var RenderCache = class {
     const { loaded, selected: selected2 } = this.enter(origin, offered, null);
     const entry = {
       origin,
-      key,
       owner: owner2,
       get whole() {
         return whole2 ?? this;
@@ -99058,9 +99089,8 @@ var RenderCache = class {
   // is drawn from when that moves between requests: an edit opening, moving
   // or ending, a level held or let go, a config offered. Run as each turn
   // ends and before a due turn draws, so pushed frames and click validation
-  // see what the session draws now. Each session settles on its own: one
-  // whose load throws keeps the fault on its own entry and the failure in
-  // its own frames, and stalls no other session's settle.
+  // see what the session draws now. Each session settles on its own, and
+  // stalls no other session's settle.
   settleViews() {
     const sessions = /* @__PURE__ */ new Set([
       ...this.views.keys(),
@@ -99084,15 +99114,23 @@ var RenderCache = class {
     const view = this.views.get(sessionId2);
     const previous2 = view !== void 0 ? { entry: this.leaseOf(view).entry, requestOf: view.facts } : this.pinnedFailure(sessionId2);
     if (previous2 === void 0) return;
-    const { origin } = previous2.entry;
-    const whole2 = this.wholeInput(origin, sessionId2);
-    const target = this.levelInput(whole2, sessionId2) ?? whole2;
+    const inputs = this.drawnInputs(previous2.entry.origin, sessionId2);
+    const { whole: whole2 } = inputs;
+    const target = inputs.level ?? whole2;
+    const aim = `${target.key}\0${target.offered.digest}\0${whole2.offered.digest}`;
+    if (this.aims.get(sessionId2) === aim) return;
+    this.aims.set(sessionId2, aim);
     const drawn = this.entries.get(target.key);
     if (drawn === previous2.entry && holdsLoadOf(drawn, target.offered) && holdsLoadOf(drawn.whole, whole2.offered))
       return;
-    const entry = this.getOrCreate(origin, sessionId2);
-    if (entry !== previous2.entry)
+    const entry = this.entryOf(inputs);
+    if (entry !== previous2.entry) {
       this.viewOf(entry, entry.state, previous2.requestOf(sessionId2), "reload");
+      this.log(
+        "info",
+        `session view moved sid=${JSON.stringify(sessionId2)} level=${inputs.at} entry=${JSON.stringify(target.key)}`
+      );
+    }
     this.dropOwned(sessionId2, /* @__PURE__ */ new Set([entry, entry.whole]));
     this.observers.onViewChanged?.(sessionId2);
   }
@@ -99213,7 +99251,7 @@ var RenderCache = class {
           source: this.deps.source,
           changed: (sid) => this.observers.onViewChanged?.(sid),
           log: this.log,
-          configAccess: () => this.accessTo(entry.whole)
+          configAccess: () => this.accessTo(entry)
         },
         currentRequest === void 0 ? void 0 : () => currentRequest(sessionId2)
       );
@@ -99238,14 +99276,19 @@ var RenderCache = class {
   }
   // [LAW:one-source-of-truth] A draft holds its original file content for
   // preview. Only the current host observation says if it can write through.
-  accessTo(entry) {
-    const held = this.configDeliveries.get(originKey(entry.origin));
+  //
+  // What may be written is the whole bar's at every level, since a save
+  // writes files the view may leave out. A load is said by the whole bar's
+  // and then the drawn level's, so a level that does not load is said too.
+  accessTo(drawn) {
+    const { whole: whole2 } = drawn;
+    const held = this.configDeliveries.get(originKey(whole2.origin));
     if (held === void 0)
       return {
         kind: "unavailable",
         error: "No current config is held for this session"
       };
-    const error = entry.fault ?? entry.lastError;
+    const error = [whole2, drawn].map((entry) => entry.fault ?? entry.lastError).find((thrown2) => thrown2 !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
     for (const { role, path: path42, content } of held.snapshot.chain)
       if (content.kind === "unreadable")
@@ -99253,7 +99296,7 @@ var RenderCache = class {
           kind: "unavailable",
           error: `The ${role} config layer at ${path42} could not be read: ${content.error}`
         };
-    return { kind: "available", roles: entry.state.writable };
+    return { kind: "available", roles: whole2.state.writable };
   }
   leaseOf(view) {
     const lease = this.viewReferences.get(view);
@@ -99289,6 +99332,7 @@ var RenderCache = class {
   // sweep): its view closes, and the failure no feed shows goes with it.
   retireSession(sessionId2) {
     this.openFailures.delete(sessionId2);
+    this.aims.delete(sessionId2);
     const view = this.views.get(sessionId2);
     if (view !== void 0) this.retireView(view, "idle");
     this.presentations.retire(sessionId2);
@@ -101652,9 +101696,10 @@ function viewLanes(parts, sessionId2, committed) {
     const { renderCache } = parts;
     const reference = __using(_stack, renderCache.referenceView(sessionId2));
     if (reference === null) return null;
-    const { whole: whole2 } = reference.entry;
-    const surface = committed ?? (whole2 === reference.entry ? null : { settings: parts.sessionState, state: whole2.state });
-    if (surface === null) return declaredLane(reference.view.source.effective());
+    const surface = committed ?? {
+      settings: parts.sessionState,
+      state: reference.entry.whole.state
+    };
     const { config, authoredRoots: authoredRoots2 } = surface.state;
     return declaredLane(
       resolveEffectiveGlobals(
@@ -101983,7 +102028,9 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     sessionState.get(sessionId2, CLICK_MODE_KEY),
     surfaceOf(pointer)
   );
-  const levelHeld = viewLevelOf(sessionState.get(sessionId2, LEVEL_KEY)) !== WHOLE_BAR;
+  const levelHeld = viewHeld(
+    viewLevelOf(sessionState.get(sessionId2, LEVEL_KEY))
+  );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),
     drawing: drawing2,
@@ -102203,8 +102250,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
           tick: readings.tick,
           // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
           // and a level view held, are open state as a menu is: the same idle
-          // period ends them. A view can be held by a group its own level
-          // cuts away, which no click can then close.
+          // period ends them.
           shown: frame2.rows.some((row) => row.kind === "menu") || modeIsOpen(mode) || levelHeld,
           timeoutS: effective.menuTimeout
         }
@@ -105502,7 +105548,6 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
     );
   return { ...layer, snapshot, home };
 }
-var rank = (role) => LAYER_ROLES.indexOf(role);
 function seenBy(layer, read3) {
   const held = (layers) => layers.flatMap((l) => {
     const text7 = requireLayerText(l.path, read3(l.path));
@@ -105511,8 +105556,8 @@ function seenBy(layer, read3) {
   const { chain } = layer.snapshot;
   return {
     ...layer,
-    below: held(chain.filter((l) => rank(l.role) < rank(layer.role))),
-    above: held(chain.filter((l) => rank(l.role) > rank(layer.role)))
+    below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
+    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role)))
   };
 }
 function heldLayer(layer, text7) {
@@ -106310,15 +106355,15 @@ function proveLoadsAsLayer(ctx, origin, file, text7, read3) {
   return proveLoads(heldLayer2(ctx, origin, layer.role), text7, read3);
 }
 function sessionConfig(ctx) {
-  return ctx.configFor(sessionOrigin(ctx));
+  return ctx.configFor(sessionOrigin(ctx), ctx.session);
 }
 function menuContext(ctx, sid, config) {
   return {
     gate: ctx.gates.state.gateFor(config)
   };
 }
-function nestOf(ctx, origin) {
-  return origin === null ? NO_NEST : disclosureNest(ctx.configFor(origin));
+function nestOf(ctx, origin, session) {
+  return origin === null ? NO_NEST : disclosureNest(ctx.configFor(origin, session));
 }
 function heldLayer2(ctx, origin, role) {
   return writeLayerOf(
@@ -106358,7 +106403,7 @@ var setConfig = (args, ctx) => {
     args: [key = "", incoming = ""]
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate2 = ctx.gates.config.gateFor(config);
   if (!key) {
     throw new BadVerbArgs(
@@ -106399,7 +106444,7 @@ var stepConfig = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate2 = ctx.gates.config.gateFor(config);
   const params = gate2.rangeParamsFor(key);
   if (!params) {
@@ -106598,7 +106643,7 @@ var ringConfig = (args, ctx) => {
     args: [name = "", ...rest3]
   } = configArgs(ctx, "ring-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const into = heldLayer2(ctx, origin, role);
   const { ring, next: next3, turn } = landRing(
     "ring-config",
@@ -106663,7 +106708,7 @@ var save = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const pick2 = (key) => ctx.sessionState.get(sid, key);
   const drafts = settingDrafts(config, pick2);
   const placements = placementDrafts(config, pick2);
@@ -106721,7 +106766,7 @@ var savePreset = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-preset", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const snapshot = presetSnapshot(
     config,
     (key) => ctx.sessionState.get(sid, key)
@@ -106756,7 +106801,7 @@ var saveThemeDefault = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-theme-default", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const save2 = themeDefaultSave(
     config,
     (key) => ctx.sessionState.get(sid, key)
@@ -106798,7 +106843,7 @@ var resetConfig = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys3 } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config.gateFor(ctx.configFor(origin)).listKeys();
+  const known = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session)).listKeys();
   const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known.includes(k));
   if (unknown2.length > 0) {
     throw new BadVerbArgs(
@@ -106823,7 +106868,7 @@ var applyLayoutOp2 = (args, ctx) => {
     args: [key = "", opToken = ""]
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin));
+  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate2.listKeys().join(", ")})`
@@ -106891,7 +106936,7 @@ var slash2 = (args, ctx) => {
   const [line = ""] = args;
   const sid = ctx.session;
   const declared = Object.values(
-    ctx.configFor(sessionOrigin(ctx)).actions
+    ctx.configFor(sessionOrigin(ctx), ctx.session).actions
   ).filter((a) => "slash" in a);
   const action2 = declared.find((a) => a.slash === line);
   if (action2 === void 0) {
@@ -106926,14 +106971,14 @@ var slash2 = (args, ctx) => {
 function runOf3({ action: action2, capture: capture4 }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
-  const actions = ctx.configFor(origin).actions;
+  const actions = ctx.configFor(origin, ctx.session).actions;
   const decl = Object.hasOwn(actions, action2) ? actions[action2] : void 0;
   if (decl === void 0 || !("run" in decl)) {
     throw new BadVerbArgs(
       `"${action2}" is not a run action this session's config declares`
     );
   }
-  const sources = ctx.sourcesFor(origin);
+  const sources = ctx.sourcesFor(origin, ctx.session);
   return {
     kind: "run",
     session: sid,
@@ -107019,8 +107064,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const draft = origin === null || ctx.edits.revision(origin, sid) === null ? null : ctx.edits.draft(sid);
   const scoped = draft === null ? ctx : {
     ...ctx,
-    snapshotFor: (of) => ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of),
-    configFor: (of) => ctx.configFor(of, sid)
+    snapshotFor: (of) => ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of)
   };
   const edit = draft?.begin(
     (file, text7, read3) => proveLoadsAsLayer(scoped, origin, file, text7, read3)
@@ -107034,7 +107078,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const failures = [];
   const sessionState = closingView(
     writes2,
-    (target) => target === sid ? nestOf(scoped, origin) : NO_NEST,
+    (target) => target === sid ? nestOf(scoped, origin, sid) : NO_NEST,
     (line) => ctx.log("info", line)
   );
   const navigation = (edit?.navigation ?? ctx.navigation).begin(
@@ -107072,7 +107116,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
           destination,
           files,
           ctx.snapshotFor(origin),
-          settingTable(scoped.configFor(origin)).rows
+          settingTable(scoped.configFor(origin, sid)).rows
         );
         proveSettingPicks(
           {
@@ -107130,7 +107174,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     if (origin !== null && picks.some((p2) => isPlacementDraftKey(p2.key))) {
       const touched = new Set(picks.map((p2) => p2.key));
       const guards = /* @__PURE__ */ new Set();
-      for (const row of settingTable(scoped.configFor(origin)).placements) {
+      for (const row of settingTable(scoped.configFor(origin, sid)).placements) {
         const floor3 = rangeOf(row.decl)?.atLeast;
         if (floor3 === void 0) continue;
         const floorKey = row.key.slice(0, -row.setting.length) + floor3;
@@ -107152,21 +107196,21 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const observe2 = received !== void 0 && origin !== null && ctx.observeSettings ? ctx.observeSettings(
     sid,
     origin,
-    () => scoped.configFor(origin),
+    () => scoped.configFor(origin, sid),
     received,
     animate,
     ruleSeeds
   ) : void 0;
   const before = received !== void 0 && (ctx.settingsChanged || observe2) && origin !== null && (observe2 || journal.writtenFile !== void 0 || saved !== null || requested.finish !== void 0 || aside.held(sid).has(EDIT_MODE_KEY) || [...journal.writes(sid).keys()].some(
     (key) => key === EDIT_MODE_KEY || isSettingKey(key)
-  )) ? visibleSettings(scoped.configFor(origin), pick2) : null;
+  )) ? visibleSettings(scoped.configFor(origin, sid), pick2) : null;
   const dealPicks = new Map(
     [...chosen].flatMap(
       ([key, choice2]) => choice2.options ? [[key, choice2]] : []
     )
   );
   const dealValues = observe2 && animate && origin !== null && dealPicks.size ? visibleSettings(
-    scoped.configFor(origin),
+    scoped.configFor(origin, sid),
     (key) => dealPicks.get(key)?.value ?? pick2(key)
   ) : null;
   const consequence = () => {
@@ -107302,7 +107346,7 @@ function runClick(click2, ctx) {
 }
 function closeIdleMenus(sid, context, idle, ctx, effects) {
   journaled("menu-idle", sid, context, ctx, effects, (c) => {
-    const nest = nestOf(c, c.context?.durable.origin ?? null);
+    const nest = nestOf(c, c.context?.durable.origin ?? null, sid);
     const depth = c.edits.draft(sid)?.depth();
     const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(sessionConfig(c), (key) => c.sessionState.get(sid, key)) > 0;
     const roots = openRoots(nest, (key) => c.sessionState.get(sid, key)).filter(
@@ -107311,18 +107355,17 @@ function closeIdleMenus(sid, context, idle, ctx, effects) {
     const modeOpen = modeIsOpen(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY))
     );
-    const levelHeld = viewLevelOf(c.sessionState.get(sid, LEVEL_KEY)) !== WHOLE_BAR;
+    const levelHeld = viewHeld(viewLevelOf(c.sessionState.get(sid, LEVEL_KEY)));
+    const closing2 = /* @__PURE__ */ new Set([
+      ...roots.map(({ key }) => key),
+      ...levelHeld ? [LEVEL_KEY] : []
+    ]);
     const closed2 = [
-      ...new Map(
-        [
-          ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
-          ...levelHeld ? [{ key: LEVEL_KEY, value: DISCLOSURE_CLOSED }] : [],
-          ...modeOpen ? [
-            { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
-            { key: HOVER_KEY, value: NO_HOVER }
-          ] : []
-        ].map((write) => [write.key, write])
-      ).values()
+      ...[...closing2].map((key) => ({ key, value: DISCLOSURE_CLOSED })),
+      ...modeOpen ? [
+        { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
+        { key: HOVER_KEY, value: NO_HOVER }
+      ] : []
     ];
     c.menu.choose(sid, closed2, () => menuContext(c, sid, sessionConfig(c)));
     c.log(
@@ -108523,7 +108566,7 @@ function build(booted, attached, settingsChanged) {
     // config the bar draws next, never one a newer offer replaced.
     configFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.config,
     // The storage folders of the same entry `configFor` reads the config of.
-    sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
+    sourcesFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.sources,
     diagnosticCopy: (sessionId2, by, key) => renderCache.drawnCopy(sessionId2, by, key)
   };
   return mainRenderer(
