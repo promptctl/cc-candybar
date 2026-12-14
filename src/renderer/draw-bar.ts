@@ -117,6 +117,7 @@ import {
   diagnosticPanel,
   type DiagnosticGeometry,
 } from "../render/diagnostics.js";
+import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
@@ -618,10 +619,24 @@ export function drawRender(
     terminal === undefined
       ? payload.term.cols
       : renderWidth(terminal, view.source.sighting());
+  // [LAW:one-source-of-truth] One bound for every surface: the rows Claude
+  // Code shows of a statusline in the client's terminal, or, while the
+  // session's strips bound the bar, the rows they leave it, which hold still
+  // as a strip grows and shrinks.
   const rows = viewerRowCap(
-    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+    statuslineBound(
+      terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+      document.displays.stripRows,
+    ),
   );
-  noteFacts(facts, { width: String(width) });
+  // [LAW:nothing-unseen] The rows the viewer may draw beside its width, and
+  // the strips' rows that set them while strips bound the bar, so a viewer
+  // cut short reads off its draw.
+  noteFacts(facts, {
+    width: String(width),
+    rows: String(rows),
+    strips: String(document.displays.stripRows ?? "-"),
+  });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every
   // render inside its hold, and past it by a request until an answer has

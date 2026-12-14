@@ -2,11 +2,10 @@ import type { SessionId } from "./foundations/session-id.js";
 import { parseSessionId } from "./foundations/session-id.js";
 import type { PaneHello, Response } from "./foundations/protocol.js";
 import { parseResponse } from "./foundations/protocol.js";
-import { isServerPid } from "../tmux-hint.js";
+import { isServerPid, PANE_ID } from "../tmux-hint.js";
 
 export const INSTANCE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-export const PANE_ID = /^%[0-9]+$/;
 
 export type { PaneHello } from "./foundations/protocol.js";
 export function parsePaneHello(raw: Partial<PaneHello>): PaneHello | null {
@@ -33,7 +32,12 @@ export interface PanePlacement {
   readonly session: SessionId;
   readonly owner: string;
   readonly shown: boolean;
+  // Its window is zoomed, which a resize would unzoom.
   readonly zoomed: boolean;
+  // The host asks no resize of it: its layout holds its height, or the host
+  // could not read its layout. The host places the pane again when the layout
+  // changes, since a layout can stop holding it while its height stays put.
+  readonly held: boolean;
   readonly mouse: boolean;
 }
 
@@ -66,6 +70,8 @@ export function parsePaneUpdate(raw: unknown): {
     typeof raw.shown !== "boolean" ||
     !("zoomed" in raw) ||
     typeof raw.zoomed !== "boolean" ||
+    !("held" in raw) ||
+    typeof raw.held !== "boolean" ||
     !("mouse" in raw) ||
     typeof raw.mouse !== "boolean" ||
     !("frame" in raw)
@@ -79,6 +85,7 @@ export function parsePaneUpdate(raw: unknown): {
       owner: raw.owner,
       shown: raw.shown,
       zoomed: raw.zoomed,
+      held: raw.held,
       mouse: raw.mouse,
     },
     frame: raw.frame === null ? null : parseResponse(raw.frame),

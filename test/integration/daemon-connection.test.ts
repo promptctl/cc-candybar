@@ -938,6 +938,7 @@ describe("a connection over a stream", () => {
         session: sessionIdOf("first"),
         shown: true,
         zoomed: false,
+        held: false,
         mouse: true,
       };
       const next = { ...placement, session: sessionIdOf("second") };
