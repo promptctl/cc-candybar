@@ -62,6 +62,22 @@ export interface SessionSighting {
   readonly fields?: Readonly<Record<string, JsonValue>>;
 }
 
+// [LAW:types-are-the-program] Which sighting failure each hook section's
+// failure is, for every section.
+const SECTION_FACT: Readonly<
+  Record<keyof HookSections, keyof SightingFactsFailed>
+> = {
+  totalCostUsd: "cost",
+  costMetrics: "costMetrics",
+  contextWindow: "context",
+  fiveHour: "fiveHour",
+  sevenDay: "sevenDay",
+};
+const SECTIONS = Object.keys(SECTION_FACT) as ReadonlyArray<keyof HookSections>;
+
+// The rate windows a sighting carries, each its own hook section.
+const RATE_WINDOWS = ["fiveHour", "sevenDay"] as const;
+
 // [LAW:effects-at-boundaries] Pure: the translation of one checked hook
 // payload into a sighting. The sections and facts arrive already parsed by
 // the agent's profile at the one checkpoint; a section that failed to parse is
@@ -120,39 +136,34 @@ export function sightingOfHook(
       }),
     };
   }
-  const fiveHour =
-    sections.fiveHour.kind === "ok"
-      ? {
-          usedPercentage: sections.fiveHour.value.used_percentage,
-          resetsAt: sections.fiveHour.value.resets_at,
-        }
-      : undefined;
-  const sevenDay =
-    sections.sevenDay.kind === "ok"
-      ? {
-          usedPercentage: sections.sevenDay.value.used_percentage,
-          resetsAt: sections.sevenDay.value.resets_at,
-        }
-      : undefined;
-  if (fiveHour !== undefined || sevenDay !== undefined)
-    facts.rateLimits = {
-      ...(fiveHour !== undefined && { fiveHour }),
-      ...(sevenDay !== undefined && { sevenDay }),
-    };
+  const rateLimits = Object.fromEntries(
+    RATE_WINDOWS.flatMap((window) => {
+      const section = sections[window];
+      return section.kind === "ok"
+        ? [
+            [
+              window,
+              {
+                usedPercentage: section.value.used_percentage,
+                resetsAt: section.value.resets_at,
+              },
+            ],
+          ]
+        : [];
+    }),
+  );
+  if (Object.keys(rateLimits).length > 0) facts.rateLimits = rateLimits;
   Object.assign(facts, agentFacts);
-  const factsFailed: {
-    -readonly [K in keyof SightingFactsFailed]: SightingFactsFailed[K];
-  } = {};
-  if (sections.totalCostUsd.kind === "failed")
-    factsFailed.cost = sections.totalCostUsd.reason;
-  if (sections.costMetrics.kind === "failed")
-    factsFailed.costMetrics = sections.costMetrics.reason;
-  if (sections.contextWindow.kind === "failed")
-    factsFailed.context = sections.contextWindow.reason;
-  if (sections.fiveHour.kind === "failed")
-    factsFailed.fiveHour = sections.fiveHour.reason;
-  if (sections.sevenDay.kind === "failed")
-    factsFailed.sevenDay = sections.sevenDay.reason;
+  // [LAW:one-source-of-truth] Each section that failed is the failure of the
+  // fact it carries, named by the one table.
+  const factsFailed: SightingFactsFailed = Object.fromEntries(
+    SECTIONS.flatMap((section) => {
+      const read = sections[section];
+      return read.kind === "failed"
+        ? [[SECTION_FACT[section], read.reason]]
+        : [];
+    }),
+  );
   // [LAW:one-source-of-truth] The client's parent names the agent only when
   // the agent spawned the client; a feeder's own pid names no session, so a
   // feeder's session has the process its payload names.
@@ -250,7 +261,9 @@ function omitKeys(
 // sighting says of cost, context and rate limits (hookSectionsError reads
 // these, as it read the hook's).
 export function sectionsOfSighting(sighting: SessionSighting): HookSections {
-  const { facts, factsFailed } = sighting;
+  // A sighting that claims no facts, or no failures, claims none of each.
+  const facts: SightingFacts = sighting.facts ?? {};
+  const factsFailed: SightingFactsFailed = sighting.factsFailed ?? {};
   const outcome = <T>(
     value: T | undefined,
     reason: string | undefined,
@@ -260,12 +273,13 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
       : value !== undefined
         ? ok(value)
         : ABSENT;
+  // A window the agent says it has none of (null) is one it does not claim.
   const rateWindow = (
     window: { usedPercentage: number; resetsAt: number } | null | undefined,
     reason: string | undefined,
   ): Outcome<HookRateWindow> =>
     outcome(
-      window === undefined || window === null
+      window == null
         ? undefined
         : {
             used_percentage: window.usedPercentage,
@@ -273,13 +287,14 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
           },
       reason,
     );
+  const rateLimits = facts.rateLimits ?? {};
   return {
-    totalCostUsd: outcome(facts?.costUsd, factsFailed?.cost),
+    totalCostUsd: outcome(facts.costUsd, factsFailed.cost),
     costMetrics: outcome<HookCostMetrics>(
-      facts?.durationMs !== undefined &&
-        facts?.apiDurationMs !== undefined &&
-        facts?.linesAdded !== undefined &&
-        facts?.linesRemoved !== undefined
+      facts.durationMs !== undefined &&
+        facts.apiDurationMs !== undefined &&
+        facts.linesAdded !== undefined &&
+        facts.linesRemoved !== undefined
         ? {
             total_duration_ms: facts.durationMs,
             total_api_duration_ms: facts.apiDurationMs,
@@ -287,10 +302,10 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
             total_lines_removed: facts.linesRemoved,
           }
         : undefined,
-      factsFailed?.costMetrics,
+      factsFailed.costMetrics,
     ),
     contextWindow: outcome<HookContextWindow>(
-      facts?.context === undefined
+      facts.context === undefined
         ? undefined
         : {
             context_window_size: facts.context.windowSize,
@@ -313,9 +328,9 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
                     },
             }),
           },
-      factsFailed?.context,
+      factsFailed.context,
     ),
-    fiveHour: rateWindow(facts?.rateLimits?.fiveHour, factsFailed?.fiveHour),
-    sevenDay: rateWindow(facts?.rateLimits?.sevenDay, factsFailed?.sevenDay),
+    fiveHour: rateWindow(rateLimits.fiveHour, factsFailed.fiveHour),
+    sevenDay: rateWindow(rateLimits.sevenDay, factsFailed.sevenDay),
   };
 }
