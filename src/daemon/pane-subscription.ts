@@ -34,9 +34,9 @@ export interface PanePlacement {
   readonly shown: boolean;
   // Its window is zoomed, which a resize would unzoom.
   readonly zoomed: boolean;
-  // The layout holds its height, as the host last read it: a resize gives it
-  // no rows. The host places the pane again when the layout changes, since a
-  // layout can stop holding it while its height stays put.
+  // The host asks no resize of it: its layout holds its height, or the host
+  // could not read its layout. The host places the pane again when the layout
+  // changes, since a layout can stop holding it while its height stays put.
   readonly held: boolean;
   readonly mouse: boolean;
 }

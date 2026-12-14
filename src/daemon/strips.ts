@@ -23,7 +23,8 @@ interface Tiled {
 
 // [LAW:single-enforcer] Claude's pane and the strip as the strip's server last
 // tiled them, and how the strip's height meets Claude's pane there; none until
-// the host has read both.
+// the host has read both. A strip it has not read is neither resized nor
+// bounds the bar: how a resize would move it is unknown, and so is its height.
 function tiled(strip: Strip, read: ServerGeometry | null): Tiled | undefined {
   const claude = read ? paneIn(read, strip.source) : undefined;
   const own = read
@@ -66,7 +67,6 @@ export function stripBound(
 }
 
 // Whether the strip keeps the rows the person gives it, as its server last
-// tiled it. One whose layout the host could not read is held too: no resize
-// is asked of a layout nobody could read.
+// tiled it, or the host has not read it.
 export const heldStrip = (strip: Strip, read: ServerGeometry | null): boolean =>
   (tiled(strip, read)?.sizing.kind ?? "held") === "held";
