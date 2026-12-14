@@ -324,9 +324,7 @@ export class ManagedStorage {
   private asked(folder: string, trigger: Trigger): boolean {
     const was = this.folders.get(folder);
     if (was?.kind === "watching") {
-      const read = this.readAt(folder);
-      if (read.kind === "unreadable" || this.present(was, read)) {
-        was.unread = read.kind === "unreadable" ? read.reason : null;
+      if (this.reread(was)) {
         // [LAW:single-enforcer] The registry's judge, reached through an
         // acquire that joins the slot; its handle goes at once, so no watch
         // opens or closes but one the judge reopens.
@@ -335,8 +333,7 @@ export class ManagedStorage {
           .release();
         return this.settle(folder);
       }
-      // [LAW:nothing-unseen] Record the loss before attempting to provision again.
-      this.lostAt(was, read);
+      // [LAW:nothing-unseen] The loss is recorded before provisioning again.
       if (trigger === "config") this.moved(folder, this.made(folder));
       return true;
     }
@@ -424,9 +421,27 @@ export class ManagedStorage {
     }
   }
 
-  // Whether a read found the folder a generation's watch opened on.
-  private present(was: Watching, read: Read): boolean {
-    return read.kind === "found" && sameIdentity(read.identity, was.identity);
+  // [LAW:single-enforcer] A generation's folder read again: kept while the
+  // path holds the folder its watch opened on, or while the stat fails (which
+  // says nothing of whether the folder moved), with the failure as its unread
+  // fault; lost, and recorded, when the path is gone or holds another folder.
+  private reread(watching: Watching): boolean {
+    const read = this.readAt(watching.key.folder);
+    switch (read.kind) {
+      case "unreadable":
+        watching.unread = read.reason;
+        return true;
+      case "found":
+        if (sameIdentity(read.identity, watching.identity)) {
+          watching.unread = null;
+          return true;
+        }
+        this.lostAt(watching, "replaced");
+        return false;
+      case "gone":
+        this.lostAt(watching, "gone");
+        return false;
+    }
   }
 
   private refreshFolders(changed: ReadonlySet<string>): void {
@@ -546,23 +561,17 @@ export class ManagedStorage {
   // as a removal does. Lost only if the path is gone or holds another folder;
   // a stat that fails keeps the generation. True when readings should move.
   private judged(watching: Watching): boolean {
-    const read = this.readAt(watching.key.folder);
-    if (read.kind === "unreadable" || this.present(watching, read)) {
-      watching.unread = read.kind === "unreadable" ? read.reason : null;
-      return this.settle(watching.key.folder);
-    }
-    this.lostAt(watching, read);
-    return true;
+    return this.reread(watching) ? this.settle(watching.key.folder) : true;
   }
 
   // A generation's folder found gone or replaced: the generation ends,
   // and the event asks for another read from the path.
-  private lostAt(watching: Watching, read: Read): void {
+  private lostAt(watching: Watching, now: "gone" | "replaced"): void {
     const { key } = watching;
     this.lost++;
     this.logger(
       "info",
-      `plugin storage lost folder=${valueOf(key.folder)} generation=${key.generation} now=${read.kind === "gone" ? "gone" : "replaced"}`,
+      `plugin storage lost folder=${valueOf(key.folder)} generation=${key.generation} now=${now}`,
     );
     this.moved(key.folder, { kind: "lost" });
   }
