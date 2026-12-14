@@ -76,8 +76,7 @@ export function stepDeltaIssue(
     : null;
 }
 
-// Each arm of a control domain by name, so what varies by arm is a table
-// the compiler holds to every arm.
+// Each arm of a control domain by name, for per-arm tables.
 interface ControlArms {
   readonly bool: "bool";
   readonly range: Extract<ControlDomain, SettingRange>;
@@ -88,7 +87,7 @@ interface ControlArms {
 type ControlArm = keyof ControlArms;
 type ByArm<R> = { readonly [K in ControlArm]: (domain: ControlArms[K]) => R };
 
-// [LAW:single-enforcer] The one place a control domain's arm is asked.
+// [LAW:single-enforcer] The one place a domain's arm is asked.
 function armOf(domain: ControlDomain): ControlArm {
   if (domain === "bool") return "bool";
   if ("min" in domain) return "range";

@@ -315,8 +315,7 @@ export function nodeAt(root: Node, path: readonly string[]): Node | undefined {
   return node;
 }
 
-// The object at an object path: where a member is added or removed, which
-// only an object holds.
+// The object at an object path, where a member is added or removed.
 function objectAt(root: Node, path: readonly string[]): ObjectNode | undefined {
   const node = nodeAt(root, path);
   return node?.kind === "object" ? node : undefined;
@@ -507,28 +506,20 @@ interface LineEnd {
   readonly next: number;
 }
 
-// Whether a member is followed by its comma: the style a sibling added
-// beside it mirrors.
+// [LAW:dataflow-not-control-flow] A member's own comma is the style a
+// sibling added after it mirrors: the comma it adds, and an inline sibling's
+// separator and tail.
 type Comma = "," | "";
-
-// [LAW:dataflow-not-control-flow] What a sibling added after a member writes,
-// by the member's own comma: the comma it adds to the member, and the
-// separator and tail an inline sibling takes.
-const COMMA_STYLE: Readonly<
-  Record<
-    Comma,
-    { readonly added: Comma; readonly sep: string; readonly tail: Comma }
-  >
-> = {
+const COMMA_STYLE = {
   ",": { added: "", sep: " ", tail: "," },
   "": { added: ",", sep: ", ", tail: "" },
-};
+} as const;
 
+// `afterComma` is the member's end when it has none.
 interface Trailer {
-  readonly comma: Comma;
-  // Past the comma, or the member's end when it has none.
-  readonly afterComma: number;
-  readonly line: LineEnd | null;
+  comma: Comma;
+  afterComma: number;
+  line: LineEnd | null;
 }
 
 /**
