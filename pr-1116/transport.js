@@ -114805,7 +114805,7 @@ async function sight(parts, birth, launchId, order3) {
     );
     return;
   }
-  const renderer = parts.rendererFor?.(req, birth.registration.execution, order3) ?? parts.renderer;
+  const renderer = parts.rendererFor(req, birth.registration.execution, order3);
   takeUp(parts, birth, order3);
   parts.log("info", eventLine("session launched", facts));
   const releaseSession = requestedTurn(
@@ -115667,11 +115667,11 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         );
         if (admission.kind === "refused")
           return renderRecord(exitedAgentRender(admission.reason));
-        const renderer2 = parts.rendererFor?.(
+        const renderer2 = parts.rendererFor(
           checked.req,
           checked.registration.execution,
           order3
-        ) ?? parts.renderer;
+        );
         const sections = sectionsOfSighting(checked.req.sighting);
         sighted(checked.req, sections, "drawing");
         takeUp(parts, checked, order3);
@@ -122808,23 +122808,24 @@ var LaunchedSessions = class {
         verdict.sessions.push(session);
         return;
       case "unread":
-      case void 0:
-        launch.agents.set(pid2, { kind: "reading", sessions: [session] });
+      case void 0: {
+        const waiting = [session];
+        launch.agents.set(pid2, { kind: "reading", sessions: waiting });
         this.deps.clock.detach(
           `launch ${launch.id} reads ${pid2}`,
-          () => this.read(launch, pid2)
+          () => this.read(launch, pid2, waiting)
         );
+      }
     }
   }
   // [LAW:nothing-unseen] A process that named the launch and is not its
   // agent, or whose parents could not be read, is said.
-  async read(launch, pid2) {
+  // `waiting` is the sessions its process reported while it was read.
+  async read(launch, pid2, waiting) {
     const descent = await runsUnder(pid2, launch.pid, this.deps.probe);
-    const waiting = launch.agents.get(pid2);
-    const sessions = waiting?.kind === "reading" ? waiting.sessions : [];
     if (descent.kind === "under") {
       launch.agents.set(pid2, AGENT);
-      for (const session of sessions) this.join(launch, session);
+      for (const session of waiting) this.join(launch, session);
       return;
     }
     launch.agents.set(pid2, { kind: descent.kind });
@@ -122853,18 +122854,10 @@ var LaunchedSessions = class {
   join(launch, session) {
     const holder = this.holding(session);
     if (holder === launch) return;
-    const kept2 = launch.released.has(session) ? "a restart released it" : holder === void 0 ? null : `launch ${holder.id} holds it`;
-    if (kept2 !== null) {
-      this.deps.log(
-        "info",
-        eventLine("launch left session out", [
-          ["sid", session],
-          ["launch", launch.id],
-          ["why", kept2]
-        ])
-      );
-      return;
-    }
+    if (launch.released.has(session))
+      return this.leftOut(launch, session, "a restart released it");
+    if (holder !== void 0)
+      return this.leftOut(launch, session, `launch ${holder.id} holds it`);
     switch (launch.phase.kind) {
       case "standing":
         launch.sessions = [...launch.sessions, session];
@@ -122873,8 +122866,22 @@ var LaunchedSessions = class {
         this.deps.ended(/* @__PURE__ */ new Set([session]));
         return;
       case "let-go":
-        return;
+        return this.leftOut(
+          launch,
+          session,
+          "the launch was let go, so its sessions end by their silence"
+        );
     }
+  }
+  leftOut(launch, session, why) {
+    this.deps.log(
+      "info",
+      eventLine("launch left session out", [
+        ["sid", session],
+        ["launch", launch.id],
+        ["why", why]
+      ])
+    );
   }
   // [LAW:no-silent-failure] A launch's lifeline closed: its agent is gone and
   // its sessions end, or it runs on and the launch is let go. Either is said.
