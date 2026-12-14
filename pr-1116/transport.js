@@ -101070,6 +101070,7 @@ function firstLine(s) {
 var NOTHING_TO_ASK = {
   "not-found": true,
   "no-directory": true,
+  "directory-denied": false,
   "not-runnable": false,
   failed: false
 };
@@ -109733,12 +109734,18 @@ var CWD_ERRNOS = /* @__PURE__ */ new Set(["ENOENT", "ENOTDIR", "EACCES", "EPERM"
 function directoryProblem(cwd2) {
   try {
     const found3 = statSync(cwd2, { throwIfNoEntry: false });
-    if (found3 === void 0) return "does not exist";
-    if (!found3.isDirectory()) return "is not a directory";
+    if (found3 === void 0)
+      return { kind: "no-directory", dir: cwd2, problem: "does not exist" };
+    if (!found3.isDirectory())
+      return { kind: "no-directory", dir: cwd2, problem: "is not a directory" };
     accessSync(cwd2, constants.X_OK);
     return null;
   } catch (err) {
-    return `cannot be entered (${err.code ?? String(err)})`;
+    return {
+      kind: "directory-denied",
+      dir: cwd2,
+      code: err.code ?? String(err)
+    };
   }
 }
 function spawnFailureOf(err, program2, chosen) {
@@ -109748,7 +109755,7 @@ function spawnFailureOf(err, program2, chosen) {
   const code = err.code ?? "";
   if (cwd2 !== void 0 && CWD_ERRNOS.has(code)) {
     const problem = directoryProblem(cwd2);
-    if (problem !== null) return { kind: "no-directory", dir: cwd2, problem };
+    if (problem !== null) return problem;
   }
   if (code === "ENOENT") return { kind: "not-found", program: program2 };
   if (NOT_RUNNABLE.has(code)) return { kind: "not-runnable", program: program2, code };
@@ -109762,6 +109769,8 @@ function spawnFailureText(failure2) {
       return `${failure2.program} cannot be run (${failure2.code})`;
     case "no-directory":
       return `working directory ${failure2.problem}: ${failure2.dir}`;
+    case "directory-denied":
+      return `working directory cannot be entered (${failure2.code}): ${failure2.dir}`;
     case "failed":
       return failure2.message;
   }
@@ -114705,6 +114714,69 @@ function sentEnvironment(key, raw) {
 
 // src/daemon/launch-reply.ts
 init_globals();
+
+// src/daemon/take-up.ts
+init_globals();
+
+// src/daemon/session-continuity.ts
+init_globals();
+var MAX_PROCESSES = 256;
+var continuityFacts = (continuity) => continuity.kind === "continues" ? { continuity: "continues", continues: continuity.session } : { continuity: continuity.why };
+var SessionContinuity = class {
+  constructor(startOf3) {
+    this.startOf = startOf3;
+  }
+  startOf;
+  shown = /* @__PURE__ */ new Map();
+  // [LAW:types-are-the-program] Determine whether a new session continues the
+  // previous session shown by the same Claude Code process, consuming the
+  // ProcessRecordSource already parsed by checkRenderRequest. Returns
+  // undefined when the session is not new or unchanged. A reused pid only
+  // continues when the process start timestamp matches.
+  observe(session, source2, isNewSession) {
+    if (source2.kind === "none")
+      return isNewSession ? { kind: "none", why: "process-not-reported" } : void 0;
+    const { pid: pid2, recordDir } = source2;
+    const previous2 = this.shown.get(pid2);
+    if (previous2?.session === session) {
+      putNewest(this.shown, pid2, previous2);
+      return void 0;
+    }
+    const start = this.startOf(recordDir, pid2);
+    putNewest(this.shown, pid2, { session, start });
+    evictedPast(this.shown, MAX_PROCESSES);
+    if (!isNewSession) return void 0;
+    if (previous2 === void 0)
+      return { kind: "none", why: "process-showed-none" };
+    if (start === null) return { kind: "none", why: "process-has-no-record" };
+    return previous2.start === start ? { kind: "continues", session: previous2.session } : { kind: "none", why: "process-id-reused" };
+  }
+};
+
+// src/daemon/take-up.ts
+function takeUp(parts, checked, order3) {
+  const session = checked.req.sighting.sessionId;
+  parts.frameFeeds.note(session, checked.req, order3);
+  const continuity = parts.continuity.observe(
+    session,
+    checked.processRecord,
+    !parts.sessionBook.holds(session)
+  );
+  const continued = continuity?.kind === "continues" ? parts.continueSession(continuity.session, session) : null;
+  if (continuity !== void 0)
+    parts.log(
+      "info",
+      eventLine("session new", [
+        ["sid", session],
+        ...Object.entries(continuityFacts(continuity)),
+        ...continued === null ? [] : [["continued", continued]]
+      ])
+    );
+  if (parts.frameFeeds.latest(session) === checked.req)
+    parts.sessionBook.record(checked);
+}
+
+// src/daemon/launch-reply.ts
 async function launched(parts, req, order3) {
   const checked = checkLaunchRequest(req, { accountHome: parts.accountHome });
   if (!checked.ok)
@@ -115227,41 +115299,6 @@ function recordingCommandOf(value) {
   );
 }
 
-// src/daemon/session-continuity.ts
-init_globals();
-var MAX_PROCESSES = 256;
-var continuityFacts = (continuity) => continuity.kind === "continues" ? { continuity: "continues", continues: continuity.session } : { continuity: continuity.why };
-var SessionContinuity = class {
-  constructor(startOf3) {
-    this.startOf = startOf3;
-  }
-  startOf;
-  shown = /* @__PURE__ */ new Map();
-  // [LAW:types-are-the-program] Determine whether a new session continues the
-  // previous session shown by the same Claude Code process, consuming the
-  // ProcessRecordSource already parsed by checkRenderRequest. Returns
-  // undefined when the session is not new or unchanged. A reused pid only
-  // continues when the process start timestamp matches.
-  observe(session, source2, isNewSession) {
-    if (source2.kind === "none")
-      return isNewSession ? { kind: "none", why: "process-not-reported" } : void 0;
-    const { pid: pid2, recordDir } = source2;
-    const previous2 = this.shown.get(pid2);
-    if (previous2?.session === session) {
-      putNewest(this.shown, pid2, previous2);
-      return void 0;
-    }
-    const start = this.startOf(recordDir, pid2);
-    putNewest(this.shown, pid2, { session, start });
-    evictedPast(this.shown, MAX_PROCESSES);
-    if (!isNewSession) return void 0;
-    if (previous2 === void 0)
-      return { kind: "none", why: "process-showed-none" };
-    if (start === null) return { kind: "none", why: "process-has-no-record" };
-    return previous2.start === start ? { kind: "continues", session: previous2.session } : { kind: "none", why: "process-id-reused" };
-  }
-};
-
 // src/daemon/reply.ts
 var toldAtOnce = (urlV, verdict, land) => awaitsVerdict(urlV) ? { when: "at-once", verdict, land } : { when: "never", land };
 function replyOf(resp, exitAfterFlush = null, settled = NOTHING_TO_SETTLE) {
@@ -115466,27 +115503,6 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
   if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
     return refuse5("BAD_REQUEST", "unknown kind");
   return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
-}
-function takeUp(parts, checked, order3) {
-  const session = checked.req.sighting.sessionId;
-  parts.frameFeeds.note(session, checked.req, order3);
-  const continuity = parts.continuity.observe(
-    session,
-    checked.processRecord,
-    !parts.sessionBook.holds(session)
-  );
-  const continued = continuity?.kind === "continues" ? parts.continueSession(continuity.session, session) : null;
-  if (continuity !== void 0)
-    parts.log(
-      "info",
-      eventLine("session new", [
-        ["sid", session],
-        ...Object.entries(continuityFacts(continuity)),
-        ...continued === null ? [] : [["continued", continued]]
-      ])
-    );
-  if (parts.frameFeeds.latest(session) === checked.req)
-    parts.sessionBook.record(checked);
 }
 async function replyTo(parts, req, timedOut, accepted, clientLeft) {
   const {
@@ -122632,6 +122648,12 @@ var TmuxSourceAuthority = class {
 init_globals();
 var ADMITTED = { kind: "admitted" };
 var AGENT = { kind: "agent" };
+var REFUSED_ONCE_ENDED = {
+  agent: true,
+  reading: true,
+  unread: true,
+  elsewhere: false
+};
 var NOTHING_RELEASED = () => {
 };
 var without4 = (xs, x) => new Set([...xs].filter((y) => y !== x));
@@ -122658,7 +122680,7 @@ var LaunchedSessions = class {
       released: /* @__PURE__ */ new Set(),
       agents: /* @__PURE__ */ new Map([[facts.pid, AGENT]]),
       lifeline: 0,
-      phase: { kind: "standing" }
+      agentEnded: false
     });
     launch.lifeline += 1;
     const lifeline = launch.lifeline;
@@ -122691,7 +122713,8 @@ var LaunchedSessions = class {
     const { sessionId: sessionId2, pid: pid2 } = sighting2;
     if (launchId === void 0 || pid2 === void 0) return ADMITTED;
     const ended = this.endedLaunches.get(launchId);
-    if (ended !== void 0 && ended.agents.has(pid2) && this.deps.clock.monotonic() < ended.until)
+    const found3 = ended?.launch.agents.get(pid2);
+    if (ended !== void 0 && found3 !== void 0 && REFUSED_ONCE_ENDED[found3.kind] && this.deps.clock.monotonic() < ended.until)
       return {
         kind: "refused",
         reason: `session ${JSON.stringify(sessionId2)} came from launch ${launchId}, whose agent has exited`
@@ -122731,9 +122754,8 @@ var LaunchedSessions = class {
     return () => {
       launch.released = without4(launch.released, session);
       if (this.holding(session) !== void 0) return;
-      const { phase } = launch;
-      if (phase.kind === "standing") this.join(launch, session);
-      else if (phase.agentEnded) this.deps.ended(/* @__PURE__ */ new Set([session]));
+      if (this.standing.has(launch)) this.join(launch, session);
+      else if (launch.agentEnded) this.deps.ended(/* @__PURE__ */ new Set([session]));
     };
   }
   // How many launches stand.
@@ -122761,13 +122783,14 @@ var LaunchedSessions = class {
     const verdict = launch.agents.get(pid2);
     switch (verdict?.kind) {
       case "agent":
-        this.joinReported(launch, session);
+        this.join(launch, session);
         return;
-      case "other":
+      case "elsewhere":
         return;
       case "reading":
         verdict.sessions.push(session);
         return;
+      case "unread":
       case void 0:
         launch.agents.set(pid2, { kind: "reading", sessions: [session] });
         this.deps.clock.detach(
@@ -122777,42 +122800,39 @@ var LaunchedSessions = class {
     }
   }
   // [LAW:nothing-unseen] A process that named the launch and is not its
-  // agent, or cannot be told, is said.
+  // agent, or whose parents could not be read, is said.
   async read(launch, pid2) {
     const descent = await runsUnder(pid2, launch.pid, this.deps.probe);
     const waiting = launch.agents.get(pid2);
     const sessions = waiting?.kind === "reading" ? waiting.sessions : [];
     if (descent.kind === "under") {
       launch.agents.set(pid2, AGENT);
-      for (const session of sessions) this.joinReported(launch, session);
+      for (const session of sessions) this.join(launch, session);
       return;
     }
-    launch.agents.set(pid2, { kind: "other" });
+    launch.agents.set(pid2, { kind: descent.kind });
     this.deps.log(
       "info",
-      eventLine("launch named by another process", [
+      eventLine(UNSEEN_DESCENT[descent.kind], [
         ["launch", launch.id],
         ["pid", String(pid2)],
         ["why", descent.why]
       ])
     );
   }
-  // A session the launch's agent reported joins the launch while it stands,
-  // unless a restart took it from the launch.
-  joinReported(launch, session) {
-    if (launch.phase.kind === "standing" && !launch.released.has(session))
-      this.join(launch, session);
-  }
   leave(launch, session) {
     launch.sessions = launch.sessions.filter((s) => s !== session);
   }
-  // Takes a session into a launch, unless another launch holds it: a session
-  // belongs to the launch it came to first until that launch lets it go, so
-  // a hold from an agent that has already exited cannot take a session a
-  // live agent's launch holds, and end it.
+  // [LAW:single-enforcer] The one way into a launch, for a session its
+  // launcher holds and for one its agent reported. A launch takes a session
+  // only while it stands, never one a restart took from it, and never one
+  // another launch holds: a session belongs to the launch it came to first
+  // until that launch lets it go, so a hold from an agent that has already
+  // exited cannot take a session a live agent's launch holds, and end it.
   // [LAW:nothing-unseen] A session left with the launch that holds it is
   // said: the launch that named it will not end it.
   join(launch, session) {
+    if (!this.standing.has(launch) || launch.released.has(session)) return;
     const holder = this.holding(session);
     if (holder === launch) return;
     if (holder !== void 0) {
@@ -122837,10 +122857,9 @@ var LaunchedSessions = class {
       startOf2(await launch.start),
       this.deps.probe
     );
-    if (launch.lifeline !== lifeline || launch.phase.kind !== "standing")
-      return;
+    if (launch.lifeline !== lifeline || !this.standing.has(launch)) return;
     this.standing.delete(launch);
-    launch.phase = { kind: "closed", agentEnded: !verdict.live };
+    launch.agentEnded = !verdict.live;
     this.deps.log(
       "info",
       eventLine(verdict.live ? "launch let go" : "launch ended", [
@@ -122856,17 +122875,16 @@ var LaunchedSessions = class {
     for (const [id3, ended] of this.endedLaunches)
       if (ended.until <= now3) this.endedLaunches.delete(id3);
     this.endedLaunches.set(launch.id, {
-      agents: agentsOf(launch),
+      launch,
       until: now3 + SESSION_SWEEP_MS
     });
     this.deps.ended(new Set(launch.sessions));
   }
 };
-var agentsOf = (launch) => new Set(
-  [...launch.agents].flatMap(
-    ([pid2, verdict]) => verdict.kind === "agent" ? [pid2] : []
-  )
-);
+var UNSEEN_DESCENT = {
+  elsewhere: "launch named by another process",
+  unread: "launch cannot tell its agent"
+};
 async function runsUnder(pid2, ancestor, probe2) {
   const seen = /* @__PURE__ */ new Set();
   for (let at = pid2; at !== ancestor; ) {
@@ -122876,7 +122894,7 @@ async function runsUnder(pid2, ancestor, probe2) {
     const read3 = await probe2.parentOf(at);
     if (read3.kind === "unavailable")
       return {
-        kind: "elsewhere",
+        kind: "unread",
         why: `process ${at}'s parent cannot be read: ${read3.detail}`
       };
     at = read3.pid;

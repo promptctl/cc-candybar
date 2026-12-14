@@ -4,74 +4,81 @@
     {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
-      "sha": "5180d672bebb4f3d34335e9ceb182b379ba90892",
-      "timestamp": "2026-12-14T21:02:39.785Z",
+      "sha": "a57b46b9c87d39ff7d8d7ccc51c8755790684207",
+      "timestamp": "2026-12-14T21:21:54.589Z",
       "commits": [
         {
-          "sha": "5180d672bebb4f3d34335e9ceb182b379ba90892",
+          "sha": "a57b46b9c87d39ff7d8d7ccc51c8755790684207",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T21:01:03Z",
-          "message": "Merge ddcd9474b7d56e00d09ff0b3cd2d2d8c020d4662 into b50c6330df028883479dd5e777cb530f25a2ea57\n"
+          "timestamp": "2026-12-14T21:20:33Z",
+          "message": "Merge fabc7190aa65f96b8e4da95a951c45fa6e99cca8 into b50c6330df028883479dd5e777cb530f25a2ea57\n"
         },
         {
-          "sha": "ddcd9474b7d56e00d09ff0b3cd2d2d8c020d4662",
+          "sha": "fabc7190aa65f96b8e4da95a951c45fa6e99cca8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:20:18-07:00",
+          "message": "fix(launch): one way into a launch, and every lifeline end told alike\n\nA launch now takes a session by one rule, whether its launcher's hold names\nit or its agent reports it: only while the launch stands, never one a restart\nreleased, never one another launch holds. A reconnecting launcher's hold can\nno longer bring back a session a restart took, which the launch's end would\nthen have ended.\n\nA process whose parents cannot be read is said as such and read again at its\nnext report, instead of being judged to run elsewhere for good. An ended\nlaunch reads its own record, not a frozen copy, and refuses every late report\nbut one from a process it found running elsewhere, so a dying agent's last\nreport, sent while its process was being read, is refused too.\n\nA working directory that is there but refuses entry is its own spawn failure,\nso a PR lookup in it stays a visible failure, not an absent PR.\n\nThe relaunch helper tells the daemon its agent ended as the Node launcher\ndoes: on the follower's backoff, for twice the longest reconnect wait, a\nbound the protocol check now mirrors. The Node launcher no longer says the\ndaemon never took a launch it held on that last hold. A reopening cancels the\none it replaces. The step that takes a request up as a session's data moves\nbelow the render reply and the launch's birth, ending their import cycle.\n"
+        },
+        {
+          "sha": "019e52cbeac7e99b8ca6f662f258c50a9a1415e7",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T14:00:47-07:00",
           "message": "fix(launch): a launch counts only its own agent, and is one record per id\n\nEvery process a launched agent starts inherits the launch's id, a tmux server\nand every pane it later opens included, so the id alone let a session in such\na pane join the launch, take its pane claim and be ended with it. A report now\njoins the launch its environment names only when its process is the launched\nprocess or runs under it. The process table answers that once per process,\nread off the report path, so a report is never kept waiting on `ps`; its\nsession joins once the read settles. An ended launch refuses only its own\nagent's late reports.\n\nA launcher that reconnects now holds the same launch record on its new\nconnection, so a restart's release and its undo act on the record that\nstands; the close of a replaced connection judges nothing.\n\nThe relaunch helper hands every terminal signal back to its default once it\nreaps the agent, before the lifeline's close, so no SIGTERM is forwarded to a\npid the kernel may have reused.\n\nThe process probe gains the parent of a pid, promised by its contract for\nboth the fake and the system probe.\n"
         },
         {
-          "sha": "3c14858351d3d4418f7ffb535cd9483301253b97",
+          "sha": "cc5ff49881ea884266910f2c7e5cc77cea181f86",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T13:34:12-07:00",
           "message": "fix(launch): a launch is known by its id, and is held on its own\n\nReview pass 2 of the launch.\n\n- A launch has an id its launcher sets in the agent's environment\n  (CC_CANDYBAR_LAUNCH_ID), so every report the agent sends names it: a\n  report joins the launch its environment names, whatever process sent it,\n  whichever session it moved to, and across a daemon restart. Pids are no\n  longer how a report finds its launch.\n- A hold never takes a session another launch holds, so an exited agent's\n  last hold cannot end a session a restart handed to a live agent. A hold of\n  the same launch takes it up whole. A session a restart released never\n  rejoins the launch it left.\n- A launch stands before its start time is read, and is acked on the hold\n  alone; its birth is drawn in after as detached work whose failure is\n  logged, choosing its renderer before it becomes the session's data.\n- The launcher's birth reports exactly the environment the agent runs in.\n- One birth projection (birthOf) for the command and the host's check; a\n  minted id the agent cannot start under throws before anything runs.\n- An exited agent's late report is answered as abandoned, not malformed.\n- One reopening unit for every follower of a daemon stream, the lifeline's\n  included; the Rust lifeline uses the follower's backoff rule.\n- The helper's handoff words and the plan's launch id are mirrored rows.\n- Spawn-failure classification is total; signals are handled from before\n  the agent's spawn and handed back once it is reaped.\n"
         },
         {
-          "sha": "727dc1676b38333c8fc7a2bce0ffdc5129bbdefa",
+          "sha": "5529cc7e3e6afd58035b90eedb4eb681d381fe09",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T12:55:21-07:00",
           "message": "fix(launch): a birth is taken only once held, and a launch's facts live in one place\n\nReview pass 1 of the launch.\n\n- A launch's connection is told `{ok:true, launch:\"held\"}` once the daemon\n  holds it. Both launchers (the CLI and the relaunch helper) count the birth\n  as taken only then, resend it on a close before, reset their backoff only\n  after a held connection, and on an agent that exits between daemons send\n  one last hold so the daemon still ends the session at once.\n- A birth becomes the session's data through the render path's own step\n  (takeUp): continuity, \"session new\", the newest-request rule. Its hold is\n  released if the birth throws, and a birth behind the agent's own report is\n  said in the log.\n- LaunchedSessions keeps one set of standing launches and derives every\n  lookup from it; a restart's release is provisional until the new agent\n  has spawned, and a takeover between launches is logged.\n- Relaunch facts sit on the candybar birth (idArgs, idPattern, relaunch), so\n  a process-born agent cannot declare a restart; the restart's resume is the\n  copied resume line's command.\n- The launch checkpoint parses its frame strictly: no coerced agent or id,\n  one birth or none, and the born id checked through bornSessionOf.\n- The launched agent starts with exactly the environment its birth reports.\n- A spawn failure is a value (SpawnFailure) on LaunchResult as well as text;\n  \"not on PATH\" replaces Node's errno text, and the forge check reads the\n  kind instead of matching ENOENT.\n- Exit status is a total projection of {exit|signal} in TS and Rust; the\n  helper blocks the terminal's signals across its spawn.\n"
         },
         {
-          "sha": "eed28812745ef0ee1908b54050410f2177e88721",
+          "sha": "37d852688f958fc6a06f2df08a495b515fee4373",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T12:15:38-07:00",
           "message": "feat(relaunch): a relaunch starts the agent from its definition and ends when it exits\n\nRestarting a session under the attach launcher now builds both of its\ncommands, the resume and a fresh start under the session's id, from the\nagent's own launch, with the running session's runtime options carried in\nfront. A change to how Claude Code resumes or passes added directories is\nmade once, for the copied resume line, a launch and a restart alike, and\nadded directories are no longer passed twice.\n\nAn agent restarts in place because of facts its definition states (a\nrelaunch block: preload variable, carried flags, version probe, stripped\nvariables, exit line, managed-directory marker), not a capability flag.\nAntigravity CLI states none: it takes no id to start a session under.\n\nThe native helper in the prepared pane spawns the agent and waits for it\ninstead of exec'ing, holds the session on the daemon socket with the same\nhold frame the CLI launcher sends (reconnecting across a daemon restart),\npasses a termination on, and exits with the agent's status. So a restarted\nsession ends the moment its agent exits. The restart releases the session\nfrom any launch holding it before typing the exit, so the old launch's end\ncannot end the session being started again.\n"
         },
         {
-          "sha": "d07eb6c06346ed05dd5304bbfef99459ab438e5a",
+          "sha": "e8e9ca5271e9a7d85fd099a12771514c8735091b",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T12:01:27-07:00",
           "message": "feat(cli): `cc-candybar launch <agent> [dir]` starts an agent under the bar\n\nThe agent starts on the person's terminal, in its own directory and under\nthe session id candybar chose, as if they had started it themselves: what\nthey type and the terminal's signals reach it, and the command exits with\nits status. Meanwhile the command holds the daemon connection that a\nlaunched session is known by, so the bar pane opens before the agent reports\nanything and closes the moment it exits.\n\nThe command writes nothing while the agent has the terminal. A refusal, or a\ndaemon it never reached, is said after the agent exits. A program that is\nnot there is said at once, with a shell's status (127, or 126 for one it\ncannot run).\n"
         },
         {
-          "sha": "c0b8e08a7143f8543285cd855b58b1c391f9406c",
+          "sha": "f6e95daba236b8c2741c166339c11203d752a96d",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:49:06-07:00",
           "message": "feat(daemon): a launched session is known from its spawn until its exit\n\nA launcher's `launch` frame stands on its connection for the agent's whole\nlife. A birth sights the session the agent starts as, through the same\ncheckpoint and context turn a render takes but no draw, so the bar and the\npane know it before the agent reports. When the connection closes, the\ndaemon asks whether the agent's process still runs: if it is gone, every\nsession the launch came to hold retires at once and its pane is given up; if\nit still runs, the launch is let go and its sessions end by silence.\n\nA launch holds every session and process that reported through it, so a\ncleared session and a wrapper's child are ended with it, and its pane claim\nis always the launched process's. An ended launch refuses its own processes'\nlate reports for one sweep. A held launch keeps its current session past\nthe silence sweep, and daemon-stats counts launches.\n"
         },
         {
-          "sha": "e9114cc41fd6eb81de68e54887f1bd84969f33cc",
+          "sha": "5a01ab80a24bafe73145c86e8dfc6a71c9c06061",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:27:06-07:00",
           "message": "feat(daemon): a session whose agent ended goes at once\n\nA session retires only by silence today: 2.5 to 5 minutes after its last\nrequest, and never while a pane's bar watches it, so an agent that exited\nunder a shell leaves its bar standing. The collector gains a second trigger\ninto its one retire, for a session whose agent ended: it goes now, after\nany turn still drawing it. The pane authority drops an ended session's\nclaims and gives up a pane it owns, so the pane's bar retires with it, and\na read under way cannot hand the pane back. Nothing calls them yet; the\nlaunch that knows when its agent ended does next.\n"
         },
         {
-          "sha": "ebf25f1bdd1aed6d3111c5a7bb65a1391c24e344",
+          "sha": "bc899490fc998ffeae1103cc47729f8783611d43",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:24:54-07:00",
           "message": "feat(proc): a launch that hands the child the terminal\n\ncandybar is about to start coding agents a person works in, and such an\nagent needs the terminal as if started alone: typing, output, resize and the\nterminal's interrupt and suspend. Every launch so far leads its own group\nwith piped streams and dies with a lifeline. The foreground launch is the\nfourth lifetime: the child shares its starter's group (the terminal's\nforeground), inherits its streams, and ends by its own exit, a signal to its\npid or its owner's close, never by a lifeline, since the terminal owns the\nperson's job. The fake spawner now keeps a group only for a child that leads\none, as the OS does, and both spawners prove it in the contract.\n"
         },
         {
-          "sha": "a9ca1fe88e4c3991c1d073bebb58d23dc099ba8b",
+          "sha": "0dbf0df6bdb5e3ca63d70db35e4afe0dd9058426",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:19:37-07:00",
