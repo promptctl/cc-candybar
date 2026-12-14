@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "d7d4e07bb289b741ebf9ae6f69926501e3b79da2",
+      "timestamp": "2026-12-14T19:35:28.480Z",
+      "commits": [
+        {
+          "sha": "d7d4e07bb289b741ebf9ae6f69926501e3b79da2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:32:32-07:00",
+          "message": "fix(test): run a process-tier worker per two cores (#1115)\n\n* fix(test): run a process-tier worker per two cores so test budgets stop paying for neighbours' cold starts\n\n* fix(test): derive the process tier's worker count and job limit from the CI evidence\n\n* fix(test): cite the process tier's worker count as its one source and name the binding limit"
+        }
+      ]
+    },
+    {
       "version": "pr-1103",
       "ref": "refs/pull/1103/merge",
       "sha": "48ba6fd5ccbb582eb57da18d8594bb9742a9753a",
@@ -577,21 +592,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:54:25-07:00",
           "message": "test(utils): characterize describe-value's output\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "88547fe4c40d6a5840fd8c158a4d52e3c38b449f",
-      "timestamp": "2026-12-14T19:07:50.232Z",
-      "commits": [
-        {
-          "sha": "88547fe4c40d6a5840fd8c158a4d52e3c38b449f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-14T19:05:24Z",
-          "message": "chore(release): set `package.json` to 1.283.0\n\n## [1.283.0](https://github.com/promptctl/cc-candybar/compare/v1.282.0...v1.283.0) (2026-12-14)\n\n### Features\n\n* **settings:** draw a session's bar at one saved level ([#1106](https://github.com/promptctl/cc-candybar/issues/1106)) ([bc40fb9](https://github.com/promptctl/cc-candybar/commit/bc40fb9db51eff0481d4baa772e5f7d36a72ae9d))\n"
         }
       ]
     },
