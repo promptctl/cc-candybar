@@ -49652,21 +49652,21 @@ var Segment = class _Segment {
    * Merges contiguous segments with the same style.
    */
   static *simplify(segments) {
-    let pending2;
+    let pending;
     for (const segment of segments) {
-      if (!pending2) {
-        pending2 = segment;
+      if (!pending) {
+        pending = segment;
         continue;
       }
-      if (stylesEqual(pending2.style, segment.style) && !segment.isControl && !pending2.isControl) {
-        pending2 = new _Segment(pending2.text + segment.text, pending2.style);
+      if (stylesEqual(pending.style, segment.style) && !segment.isControl && !pending.isControl) {
+        pending = new _Segment(pending.text + segment.text, pending.style);
       } else {
-        yield pending2;
-        pending2 = segment;
+        yield pending;
+        pending = segment;
       }
     }
-    if (pending2)
-      yield pending2;
+    if (pending)
+      yield pending;
   }
   /**
    * Yields segments with links removed.
@@ -54762,17 +54762,17 @@ function shownAsLaid(run2) {
 function* turnedBack(segments) {
   let run2 = [];
   let laid = false;
-  let pending2 = [];
+  let pending = [];
   const flush = () => {
-    pending2.push(...laid ? shownAsLaid(run2) : run2);
+    pending.push(...laid ? shownAsLaid(run2) : run2);
     run2 = [];
     laid = false;
   };
   for (const segment of segments) {
     if (segment.isControl) {
       flush();
-      yield* joined(pending2);
-      pending2 = [];
+      yield* joined(pending);
+      pending = [];
       yield segment;
       continue;
     }
@@ -54784,10 +54784,10 @@ function* turnedBack(segments) {
       if (isBreak || run2.length > 0 && faceOf(run2[0].style) !== faceOf(segment.style))
         flush();
       if (isBreak) {
-        pending2.push({ text: text7, style: segment.style, source: segment });
+        pending.push({ text: text7, style: segment.style, source: segment });
         if (text7 === "\n") {
-          yield* joined(pending2);
-          pending2 = [];
+          yield* joined(pending);
+          pending = [];
         }
       } else {
         run2.push({ text: text7, style: segment.style, source: segment });
@@ -54796,7 +54796,7 @@ function* turnedBack(segments) {
     }
   }
   flush();
-  yield* joined(pending2);
+  yield* joined(pending);
 }
 function* joined(pieces) {
   let text7 = "";
@@ -84802,20 +84802,20 @@ var NAME_ARGS = {
 };
 function* actionBindings(code) {
   let cursor = 0;
-  let pending2 = 0;
+  let pending = 0;
   let site = "action";
   for (const s of [...code.matchAll(STRING_LITERAL_RE)]) {
     const between = code.slice(cursor, s.index);
     const kw = BINDING_KEYWORD_RE.exec(between);
     if (kw !== null) {
-      pending2 = NAME_ARGS[kw[1]];
+      pending = NAME_ARGS[kw[1]];
       site = kw[1] === "action" || kw[1] === "unavailable" || kw[1] === "memberChecks" ? "action" : "options";
     } else if (between.trim() !== "") {
-      pending2 = 0;
+      pending = 0;
     }
-    if (pending2 > 0) {
+    if (pending > 0) {
       yield { name: s[0].slice(1, -1), site, index: s.index };
-      pending2--;
+      pending--;
     }
     cursor = s.index + s[0].length;
   }
@@ -91889,8 +91889,8 @@ function gateOf2(template, scope) {
   try {
     return evaluateWhen(template, scope) ? SHOWN : HIDDEN;
   } catch (e) {
-    const pending2 = readPending(e);
-    return pending2 !== void 0 ? { kind: "pending", variable: pending2.variable } : {
+    const pending = readPending(e);
+    return pending !== void 0 ? { kind: "pending", variable: pending.variable } : {
       kind: "failed",
       message: e instanceof Error ? e.message : String(e)
     };
@@ -92330,8 +92330,8 @@ var VariableStore = class {
     try {
       return ok(["scalar", node.type, String(node.read())]);
     } catch (e) {
-      const pending2 = readPending(e);
-      return pending2 !== void 0 ? PENDING : ok(["failed", e instanceof Error ? e.message : String(e)]);
+      const pending = readPending(e);
+      return pending !== void 0 ? PENDING : ok(["failed", e instanceof Error ? e.message : String(e)]);
     }
   }
   // [LAW:types-are-the-program] Introspection (src/renderer/debug.ts) needs
@@ -93032,10 +93032,10 @@ var SourceRegistry = class _SourceRegistry {
         this.lastErrors.delete(name);
         return result;
       } catch (e) {
-        const pending2 = readPending(e);
-        if (pending2 !== void 0) {
+        const pending = readPending(e);
+        if (pending !== void 0) {
           this.lastErrors.delete(name);
-          throw pending2;
+          throw pending;
         }
         return this.failedScalar(name, e, fallback);
       }
@@ -93171,8 +93171,8 @@ var SourceRegistry = class _SourceRegistry {
               parsedKey.evaluate(buildScope(this.store)).map((f) => f.plain).join("")
             );
           } catch (e) {
-            const pending2 = readPending(e);
-            return pending2 !== void 0 ? PENDING : failed(
+            const pending = readPending(e);
+            return pending !== void 0 ? PENDING : failed(
               `cache key: ${e instanceof Error ? e.message : String(e)}`,
               "read"
             );
@@ -96031,9 +96031,9 @@ function ownAnswer(evaluate) {
   try {
     return { kind: "drawn", segment: evaluate() };
   } catch (err) {
-    const pending2 = readPending(err);
-    if (pending2 === void 0) throw err;
-    return waitingOn(pending2);
+    const pending = readPending(err);
+    if (pending === void 0) throw err;
+    return waitingOn(pending);
   }
 }
 function drawnRows2(segment, layoutOf, id2) {
@@ -96150,8 +96150,8 @@ function errorAffix(affix, node, scope, ctx) {
   try {
     return ctx.evaluateOnce(node, scope, ctx.palette, affix).fragments;
   } catch (err) {
-    const pending2 = readPending(err);
-    if (pending2 !== void 0) ctx.pendingRead(pending2);
+    const pending = readPending(err);
+    if (pending !== void 0) ctx.pendingRead(pending);
     else
       ctx.brokenPlacement(
         node.placement.id,
@@ -96585,10 +96585,10 @@ var ViewParts = class {
               name: template.evaluate(this.scope).map((f) => f.plain).join("")
             };
           } catch (e) {
-            const pending2 = readPending(e);
-            return pending2 !== void 0 ? {
+            const pending = readPending(e);
+            return pending !== void 0 ? {
               kind: "pending",
-              variable: pending2.variable
+              variable: pending.variable
             } : {
               kind: "failed",
               error: e instanceof Error ? e.message : String(e)
@@ -102667,9 +102667,9 @@ var ConfigWrites = class {
   // A panel can sample its view between host messages. Publish the latest
   // snapshot of the written origin in the same action as the session result.
   offer(origin, apply5) {
-    const pending2 = this.inFlight;
-    if (this.guarded && pending2?.of.origin && pending2.of.files.length && originKey(pending2.of.origin) === originKey(origin)) {
-      pending2.offer = apply5;
+    const pending = this.inFlight;
+    if (this.guarded && pending?.of.origin && pending.of.files.length && originKey(pending.of.origin) === originKey(origin)) {
+      pending.offer = apply5;
     } else apply5();
   }
   // The origin of the click whose changes are on their way, if one's are.
@@ -103458,15 +103458,15 @@ var SettingsHistory = class {
       historyOf: (sessionId2) => working.get(sessionId2) ?? this.history(sessionId2),
       move: (sessionId2, history) => working.set(sessionId2, history)
     };
-    const pending2 = /* @__PURE__ */ new Map();
+    const pending = /* @__PURE__ */ new Map();
     const note = (sessionId2, change) => {
-      const changes = pending2.get(sessionId2) ?? /* @__PURE__ */ new Map();
+      const changes = pending.get(sessionId2) ?? /* @__PURE__ */ new Map();
       const earlier = changes.get(identity2(change));
       changes.set(
         identity2(change),
         change.kind === "session" && earlier?.kind === "session" ? { ...change, before: earlier.before } : change
       );
-      pending2.set(sessionId2, changes);
+      pending.set(sessionId2, changes);
     };
     const sessionState = recordingView(
       held,
@@ -103476,7 +103476,7 @@ var SettingsHistory = class {
       }
     );
     const step4 = () => {
-      for (const [sessionId2, pendingChanges] of pending2) {
+      for (const [sessionId2, pendingChanges] of pending) {
         const changes = [...pendingChanges.values()].map(recorded).filter(
           (c) => c.kind === "session" ? c.before !== c.after : c.changes.length > 0
         );
@@ -103486,7 +103486,7 @@ var SettingsHistory = class {
             future: []
           });
       }
-      pending2.clear();
+      pending.clear();
     };
     return {
       sessionState,
@@ -103501,7 +103501,7 @@ var SettingsHistory = class {
           digest: digestOf(file)
         };
         const all2 = click2.files.land(file, before, after);
-        const earlier = pending2.get(sessionId2)?.get(identity2({ ...target, prepared: all2 }));
+        const earlier = pending.get(sessionId2)?.get(identity2({ ...target, prepared: all2 }));
         const start = earlier?.kind === "layer" ? earlier.prepared.before : before;
         note(sessionId2, {
           ...target,
@@ -110328,8 +110328,8 @@ var ephemeralSessionFile = () => {
     }
   };
 };
-function readThrough(pending2, disk, session) {
-  const planned = pending2.get(session);
+function readThrough(pending, disk, session) {
+  const planned = pending.get(session);
   if (planned === void 0) return disk.read(session);
   return planned.kind === "write" ? { value: planned.value, dropped: [] } : NOTHING_READ2;
 }
@@ -110478,23 +110478,23 @@ function toldStanding(store, storage, told) {
     });
   });
 }
-function landedFrom(pending2, landed) {
+function landedFrom(pending, landed) {
   for (const [session, planned] of landed)
-    if (pending2.get(session) === planned) pending2.delete(session);
+    if (pending.get(session) === planned) pending.delete(session);
 }
 var boundTookText = (name, session) => `${name} write of session ${JSON.stringify(session)} was dropped: the bound removed its directory as it was held`;
 var savedText = (wrote) => `written=${wrote.written} removed=${wrote.removed} bytes=${wrote.bytes}`;
 function sessionFileAtOnce(name, disk, logger) {
   const landings = new Landings();
-  const pending2 = /* @__PURE__ */ new Map();
-  disk.evicted((session) => pending2.delete(session));
+  const pending = /* @__PURE__ */ new Map();
+  disk.evicted((session) => pending.delete(session));
   const write = () => {
-    if (pending2.size === 0) return LANDED;
-    const planned = new Map(pending2);
+    if (pending.size === 0) return LANDED;
+    const planned = new Map(pending);
     let landed = LANDED;
     try {
       const wrote = disk.writeNow(planned);
-      landedFrom(pending2, planned);
+      landedFrom(pending, planned);
       logger(
         "info",
         `${name} saved ${savedText(wrote)} sessions=${planned.size}`
@@ -110509,14 +110509,14 @@ function sessionFileAtOnce(name, disk, logger) {
   return {
     file: disk.file,
     observe: () => disk.observe(),
-    read: (session) => readThrough(pending2, disk, session),
+    read: (session) => readThrough(pending, disk, session),
     evicted: (listener) => disk.evicted(listener),
     put: (session, value) => {
       const planned = disk.plan(session, value);
       if (planned === null) {
-        pending2.delete(session);
+        pending.delete(session);
         logger("info", boundTookText(name, session));
-      } else pending2.set(session, planned);
+      } else pending.set(session, planned);
       write();
     },
     landed: (listener) => landings.listen(listener),
@@ -110998,24 +110998,16 @@ init_globals();
 // src/utils/reading.ts
 init_globals();
 function unread2() {
-  return observable.box(pending(), { deep: false });
-}
-function pending() {
-  let land;
-  const landed = new Promise((resolve2) => {
-    land = resolve2;
-  });
-  return { kind: "pending", landed, land };
+  return observable.box(PENDING, { deep: false });
 }
 function settle2(source2, outcome) {
   const prior = source2.reading.get();
   if (prior.kind !== "pending" && compareStructural(prior, outcome)) return;
   runInAction(() => source2.reading.set(outcome));
-  if (prior.kind === "pending") prior.land();
 }
 function renew(source2) {
   if (source2.reading.get().kind !== "pending")
-    runInAction(() => source2.reading.set(pending()));
+    runInAction(() => source2.reading.set(PENDING));
 }
 function answerPending(source2, outcome) {
   if (source2.reading.get().kind === "pending") settle2(source2, outcome);
@@ -112498,9 +112490,9 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     return failed2(host, failure2, statedSoFar());
   }
   async function answered() {
-    const unlessClosing = (event) => () => closing2.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event };
+    const unlessClosing = (event) => () => closing2.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event: event() };
     const abandoned = () => !closing2.aborted && recipient.gone();
-    const worldState = collector.requested(req, environment2);
+    collector.requested(req, environment2);
     const release3 = collector.referenceSession(session);
     let configured;
     const drawnBy2 = (turn) => {
@@ -112533,7 +112525,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       return drawn;
     };
     const drawOnce = async () => {
-      const draw3 = unlessClosing({ kind: "request", id: id2, context: req });
+      const draw3 = unlessClosing(() => ({ kind: "request", id: id2, context: req }));
       const turn = await host.answer(
         () => abandoned() ? DRAW_ABANDONED : draw3()
       );
@@ -112546,13 +112538,13 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       if (drawn === null) return { kind: "unpresented", turn };
       return { kind: "answered", turn, answer: drawn };
     };
-    let ending = null;
+    let ending;
     try {
-      const context = unlessClosing({
+      const context = unlessClosing(() => ({
         kind: "context",
         context: req,
-        worldState
-      });
+        worldState: collector.documentOf(session)
+      }));
       configured = await host.answer(context);
       if (selectedAfterContext && !closing2.aborted) {
         ({ host, configured } = await selectedAfterContext(
@@ -112580,30 +112572,27 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
           "its config turn: "
         );
       }
-      if (!abandoned()) {
-        const leftUntilClient = recipient.clientEndsAt === null ? "-" : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
-        noteFacts(facts, {
-          deadline: `${req.deadline.kind}:${leftUntilClient}`
-        });
-        ending = await drawOnce();
-        noteFacts(facts, { ended: ending.kind });
-      }
+      const leftUntilClient = recipient.clientEndsAt === null ? "-" : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
+      noteFacts(facts, {
+        deadline: `${req.deadline.kind}:${leftUntilClient}`
+      });
+      ending = await drawOnce();
+      noteFacts(facts, { ended: ending.kind });
     } finally {
       release3();
     }
-    const delivered = ending === null ? null : ending.turn;
+    const delivered = ending.turn;
     const framed2 = made?.turn ?? delivered;
-    if (framed2 !== null) recorded2(facts, framed2);
-    const drawHop = delivered === null ? 0 : delivered.hopMs;
+    recorded2(facts, framed2);
     noteFacts(facts, {
       configured: msOf2(configured.turnMs),
-      drew: msOf2(delivered?.turnMs ?? null),
-      mailbox: `${configured.queuedMs + (delivered?.queuedMs ?? 0)}ms`,
-      hop: configured.hopMs === null || drawHop === null ? "-" : `${configured.hopMs + drawHop}ms`,
+      drew: msOf2(delivered.turnMs),
+      mailbox: `${configured.queuedMs + delivered.queuedMs}ms`,
+      hop: configured.hopMs === null || delivered.hopMs === null ? "-" : `${configured.hopMs + delivered.hopMs}ms`,
       renderer: host.name
     });
     const stated = statedSoFar();
-    if (ending === null || ending.kind === "abandoned")
+    if (ending.kind === "abandoned")
       return {
         outcome: DRAW_ABANDONED,
         clean: false,
@@ -112612,21 +112601,20 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
         seen: "failed",
         settled: NOTHING_TO_SETTLE
       };
-    const ended = ending;
     noteFacts(facts, {
-      effects: ended.turn.effects.map((e) => e.kind === "present" ? `present:${e.surface}` : e.kind).join(",") || "-"
+      effects: ending.turn.effects.map((e) => e.kind === "present" ? `present:${e.surface}` : e.kind).join(",") || "-"
     });
-    if (ended.kind === "closed")
+    if (ending.kind === "closed")
       return failed2(host, failureOf(new DaemonClosing("render")), stated);
-    if (ended.kind === "threw") return failed2(host, ended.failure, stated);
-    if (ended.kind === "unpresented")
+    if (ending.kind === "threw") return failed2(host, ending.failure, stated);
+    if (ending.kind === "unpresented")
       return failed2(
         host,
         failureOf(new Error(`presented no statusline frame for request ${id2}`)),
         stated
       );
-    const done = (present, reason) => settle3(ended.turn, present, reason);
-    const presented = ended.answer;
+    const done = (present, reason) => settle3(ending.turn, present, reason);
+    const presented = ending.answer;
     const encodeFrom = clock.monotonic();
     let resp;
     try {
@@ -116604,16 +116592,16 @@ var GitService = class {
       this.commitTimes.set(oid, hit);
       return hit;
     }
-    const pending2 = this.readCommitTimestamp(gitDir, oid);
-    this.commitTimes.set(oid, pending2);
-    void pending2.then(
+    const pending = this.readCommitTimestamp(gitDir, oid);
+    this.commitTimes.set(oid, pending);
+    void pending.then(
       (outcome) => {
-        if (outcome.kind !== "ok" && this.commitTimes.get(oid) === pending2) {
+        if (outcome.kind !== "ok" && this.commitTimes.get(oid) === pending) {
           this.commitTimes.delete(oid);
         }
       },
       () => {
-        if (this.commitTimes.get(oid) === pending2) {
+        if (this.commitTimes.get(oid) === pending) {
           this.commitTimes.delete(oid);
         }
       }
@@ -116623,7 +116611,7 @@ var GitService = class {
       if (oldest === void 0) break;
       this.commitTimes.delete(oldest);
     }
-    return pending2;
+    return pending;
   }
   // The spawn itself. Naming the commit rather than leaving it implicit in HEAD is
   // what makes the value content-addressed, and it closes a race the implicit form
@@ -117164,20 +117152,20 @@ function step3(state, entry) {
   const turn = atBoundary(state, entry);
   const activity = entry.activity;
   if (activity === void 0) return turn;
-  let pending2 = turn.pending;
+  let pending = turn.pending;
   let done = turn.done;
   if (activity.started !== void 0) {
-    pending2 = [...pending2, ...activity.started];
+    pending = [...pending, ...activity.started];
   }
   for (const id2 of activity.finished ?? []) {
-    const at = pending2.findIndex((call) => call.id === id2);
+    const at = pending.findIndex((call) => call.id === id2);
     if (at < 0) continue;
-    done = bump2(done, pending2[at].name);
-    pending2 = [...pending2.slice(0, at), ...pending2.slice(at + 1)];
+    done = bump2(done, pending[at].name);
+    pending = [...pending.slice(0, at), ...pending.slice(at + 1)];
   }
   return {
     ...turn,
-    pending: pending2,
+    pending,
     done,
     todos: activity.todos ?? turn.todos
   };
@@ -119396,20 +119384,20 @@ var Collector = class {
     equals: compareStructural
   });
   // [LAW:single-enforcer] A request names the session's keys: they are
-  // declared again and stamped in one action, and that stamp is returned to
-  // go with the session's `context`. The record's reaction runs when the action ends,
-  // finds the read this stamp took, and hands in nothing alone. A request for
-  // a retiring session makes it live again.
+  // declared again and stamped in one action. The record's reaction runs when
+  // the action ends, finds the read this stamp took, and hands in nothing
+  // alone. A request for a retiring session makes it live again. Nothing is
+  // returned: the document a renderer takes is read at its slot by
+  // `documentOf`, never carried from here.
   requested(context, environment2) {
     const request2 = { context, environment: environment2 };
     const sessionId2 = context.sighting.sessionId;
     this.named(sessionId2);
-    const document = runInAction(() => {
+    runInAction(() => {
       const held = this.records.get(sessionId2);
       if (held === void 0) {
-        const opened2 = this.open(sessionId2, request2);
-        this.records.set(sessionId2, opened2);
-        return opened2.stamped.document;
+        this.records.set(sessionId2, this.open(sessionId2, request2));
+        return;
       }
       const { phase } = held;
       if (phase.kind === "live")
@@ -119419,10 +119407,21 @@ var Collector = class {
       const live = phase.kind === "live" ? phase : this.live(held, request2);
       held.phase = live;
       this.stamp(held, live.inputs.get());
-      return held.stamped.document;
     });
     this.armSweep();
-    return document;
+  }
+  // [LAW:single-enforcer] The one reader of a session's document for every
+  // world state the renderer takes. A record exists for as long as anything can
+  // ask: a request references its session before its context is queued, and a
+  // retiring record is deleted only after its retire, queued behind any
+  // world-state delivery, settles.
+  documentOf(session) {
+    const record3 = this.records.get(session);
+    if (record3 === void 0)
+      throw new Error(
+        `no record of session ${JSON.stringify(session)} to read its document`
+      );
+    return record3.stamped.document;
   }
   // A click is a person's input naming the session, as a request is, so the
   // next sweep keeps it whatever the click's turn draws in the meantime. A
@@ -119643,21 +119642,15 @@ var Collector = class {
     );
     return { kind: "live", ...reader, stop: stop2 };
   }
-  // [LAW:single-enforcer] The one maker of a world state's event: the session's
-  // document as it stands when the renderer's slot comes up. A session nothing
-  // reads when its slot comes up has no document to send, and its slot says so.
+  // The world state's maker: the session's document as it stands when the
+  // renderer's slot comes up. A session retired while its delivery waited is
+  // an ordinary race, and its document still goes. A missing record throws
+  // from `documentOf`, and the host makes that throw the turn's failure.
   worldStateMade(session) {
-    return () => {
-      const live = this.currentSession(session);
-      return live ? {
-        kind: "event",
-        event: { kind: "world-state", worldState: live.worldState }
-      } : failureOf(
-        new BadVerbArgs(
-          `session ${JSON.stringify(session)} has no live view when its world state comes up`
-        )
-      );
-    };
+    return () => ({
+      kind: "event",
+      event: { kind: "world-state", worldState: this.documentOf(session) }
+    });
   }
   // [LAW:single-enforcer] The one taker of a session's references: every keyed
   // entry at its locator's keys and each subscribed plugin source, taken in
@@ -121786,8 +121779,8 @@ var DeclaredSurfaces = class {
 
 // src/daemon/foundations/run-authorization.ts
 init_globals();
-function authorizeRun(signer, pending2, captures) {
-  const { declaration: _declaration, capture: capture4, ...request2 } = pending2;
+function authorizeRun(signer, pending, captures) {
+  const { declaration: _declaration, capture: capture4, ...request2 } = pending;
   const { action: action2, session } = request2;
   const evidence = captures[capture4];
   if (evidence === void 0 || evidence.session !== session || evidence.action !== action2) {
@@ -121796,7 +121789,7 @@ function authorizeRun(signer, pending2, captures) {
   const { evaluated: evaluated2, mac } = evidence;
   let verified;
   try {
-    verified = signer.verify(runLinkFields(pending2, evaluated2), mac);
+    verified = signer.verify(runLinkFields(pending, evaluated2), mac);
   } catch (error) {
     return { kind: "failed", reason: failureOf(error).message };
   }
@@ -128034,9 +128027,9 @@ var WatcherRegistry = class {
   // its own acquire.
   closeSlot(slot, cause) {
     const { window: window2 } = slot;
-    const { pending: pending2 } = window2;
-    if (pending2 !== null && pending2.changes.delete(slot) && pending2.changes.size === 0) {
-      pending2.cancel();
+    const { pending } = window2;
+    if (pending !== null && pending.changes.delete(slot) && pending.changes.size === 0) {
+      pending.cancel();
       window2.pending = null;
     }
     for (const listener of slot.listeners.values()) this.left(listener, cause);

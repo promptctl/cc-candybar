@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1097",
+      "ref": "refs/pull/1097/merge",
+      "sha": "dda01ecf970f183085823669ed3b32e73f69d57d",
+      "timestamp": "2026-12-14T13:44:14.642Z",
+      "commits": [
+        {
+          "sha": "dda01ecf970f183085823669ed3b32e73f69d57d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T13:42:45Z",
+          "message": "Merge 36776d1b13319b415004fa30c1f1dc03c0e164b5 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "36776d1b13319b415004fa30c1f1dc03c0e164b5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:42:30-07:00",
+          "message": "fix(render): read every world state the renderer takes at its mailbox slot\n\nA request's context carried the document `requested()` read when the\nrequest arrived, so a context queued behind a collector push could step\nthe renderer back to an older document, silently. The collector now has\none reader of a session's document, and the context and the push both\nmake their event with it when their slot comes up. `requested()` returns\nnothing, so a stale capture cannot be written.\n\nA world state for a session retired while its delivery waited goes out\nwith the record's document, which the renderer records as no live\nsession, rather than as a bad request.\n\nThe draw always runs through `drawOnce`, whose admission already refuses\na gone recipient, so a request's ending is never null.\n\nWhat is left of the wait goes: the landing promise each pending value\ncarried for a waiter (production had none, only tests), `answered`,\n`laneOutcome`, `Sampled`, and `parseFact`, which nothing called. Tests\nwait on a source's observable reading with MobX `when`, and the facts\nwire contract goes through the generated wire parser.\n\nThe e2e ask loop throws when a value is still pending at its budget,\nnaming the values and the event that drew them. The reads-only e2e\ncompares first reads again, after settling the today scan's first read.\n"
+        },
+        {
+          "sha": "af44125cc3602d721e1900213f428aacc4106366",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:20:36-07:00",
+          "message": "fix(render): a statusline request draws once and never waits for a newer world state\n\nA request draws once from the world state the daemon holds and answers.\nThe wait that held a request for a newer world state is deleted, with the\nworld-state sequence number, the draw's report of what it still owes, the\nwait's endings and deadline budget, and the pending reasons that only\ndecided whether to wait. Pending is one state.\n\nWorld-state delivery reads the session's document when the renderer's\nmailbox slot comes up, so an older document can no longer reach the\nrenderer after a newer one (the race behind \"world state seq N ... does\nnot follow the held seq M\").\n\nThe client still sends its deadline; the daemon reads it for lateness\ndiagnostics and to abandon a draw whose client has hung up.\n\nRefs: brandon-render-1mo2.k8q\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1099",
       "ref": "refs/pull/1099/merge",
       "sha": "18d43283910a31aaebcde787cb51047540950286",
@@ -42,28 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T06:24:20-07:00",
           "message": "fix(tmux): hear a tmux server through one control-mode client and write nothing into it\n\nThe daemon used to claim an entry on 29 of the user's tmux hooks, keep a\nglobal @ccb_observer_* option, and run a detached guardian per server to\nremove them again. It now runs one `tmux -C` client per observed server as\nits own child. One format subscription is the whole read, sent within a\nsecond of any change in any session; a focus move triggers an immediate read\nof the same format. The reader's own client is a row the parser takes off its\nsession's count, and a tmux that can't list clients (before 3.4) loses the\nobservation with that reason.\n\nRefs: candybar-tmux-events-y457.ew6\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1097",
-      "ref": "refs/pull/1097/merge",
-      "sha": "5221adfd0563fdf6697fe23c10751897390e52cd",
-      "timestamp": "2026-12-14T13:24:00.615Z",
-      "commits": [
-        {
-          "sha": "5221adfd0563fdf6697fe23c10751897390e52cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T13:22:32Z",
-          "message": "Merge af44125cc3602d721e1900213f428aacc4106366 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
-        },
-        {
-          "sha": "af44125cc3602d721e1900213f428aacc4106366",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:20:36-07:00",
-          "message": "fix(render): a statusline request draws once and never waits for a newer world state\n\nA request draws once from the world state the daemon holds and answers.\nThe wait that held a request for a newer world state is deleted, with the\nworld-state sequence number, the draw's report of what it still owes, the\nwait's endings and deadline budget, and the pending reasons that only\ndecided whether to wait. Pending is one state.\n\nWorld-state delivery reads the session's document when the renderer's\nmailbox slot comes up, so an older document can no longer reach the\nrenderer after a newer one (the race behind \"world state seq N ... does\nnot follow the held seq M\").\n\nThe client still sends its deadline; the daemon reads it for lateness\ndiagnostics and to abandon a draw whose client has hung up.\n\nRefs: brandon-render-1mo2.k8q\n"
         }
       ]
     },
