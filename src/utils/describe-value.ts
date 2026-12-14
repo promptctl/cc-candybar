@@ -136,11 +136,13 @@ export function describeValue(
     return { lines, cut: false };
   }
   // An owner's own fields, labelled; a key a proxy no longer reports is none.
-  const ownFields = (owner: object, keys: Array<string | symbol>) =>
-    keys.flatMap((key) => {
+  // Read lazily, so a descriptor past the budget is never asked for.
+  function* ownFields(owner: object, keys: Array<string | symbol>) {
+    for (const key of keys) {
       const field = Object.getOwnPropertyDescriptor(owner, key);
-      return field === undefined ? [] : [{ key, field }];
-    });
+      if (field !== undefined) yield { key, field };
+    }
+  }
 
   function errorDetail(item: Error): string {
     const original = crossed(item);
@@ -149,25 +151,27 @@ export function describeValue(
       .filter(Boolean)
       .join(": ");
     const cause = Object.getOwnPropertyDescriptor(item, "cause");
-    // An AggregateError's errors are an own, non-enumerable array; its holes
-    // have no keys.
+    // An AggregateError's errors are an own, non-enumerable array. Every
+    // index slot is one of its errors, enumerable or not; its holes have no
+    // keys.
     const errors: unknown = Object.getOwnPropertyDescriptor(
       item,
       "errors",
     )?.value;
     const listed = Array.isArray(errors) ? errors : [];
-    const fields = [
-      ...ownFields(listed, Object.keys(listed)).map(({ key, field }) => ({
-        key: `errors[${String(key)}]`,
-        field,
-      })),
-      ...ownFields(
+    function* fields() {
+      const slots = Reflect.ownKeys(listed).filter(
+        (key) => indexOf(key, listed.length) >= 0,
+      );
+      for (const { key, field } of ownFields(listed, slots))
+        yield { key: `errors[${String(key)}]`, field };
+      yield* ownFields(
         item,
         Object.keys(item).filter((key) => !ERROR_HEADER_KEYS.has(key)),
-      ),
-    ];
+      );
+    }
     const { lines } = take(
-      fields,
+      fields(),
       ({ key, field }) => `${String(key)}: ${descriptorText(field)}`,
     );
     const causeLines = cause ? ["cause: " + descriptorText(cause)] : [];
@@ -197,14 +201,21 @@ export function describeValue(
       next = end + 1;
       return skipped > 0 ? [`<${skipped} empty>`] : [];
     };
-    const fields = ownFields(item, Reflect.ownKeys(item)).filter(
-      ({ field }) => field.enumerable,
-    );
-    const { lines, cut } = take(fields, fieldText);
+    function* fields() {
+      for (const entry of ownFields(item, Reflect.ownKeys(item)))
+        if (entry.field.enumerable) yield entry;
+    }
+    const { lines, cut } = take(fields(), fieldText);
     // The holes after the last field are no item: they show, free, unless
     // the list was cut before its end.
     const parts = cut ? lines : [...lines, ...holes(length)];
-    function fieldText({ key, field }: (typeof fields)[number]): string {
+    function fieldText({
+      key,
+      field,
+    }: {
+      key: string | symbol;
+      field: PropertyDescriptor;
+    }): string {
       const index = indexOf(key, length);
       return index >= 0
         ? [...holes(index), descriptorText(field)].join(", ")
