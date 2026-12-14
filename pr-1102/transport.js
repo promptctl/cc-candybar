@@ -121598,19 +121598,9 @@ function readServer(raw) {
   const controlled = /* @__PURE__ */ new Set();
   const rowsOfPanes = [];
   const layout = [];
-  const places = /* @__PURE__ */ new Map();
-  const windows = /* @__PURE__ */ new Map();
   for (const row of rows) {
     if (/^[LKW] /.test(row)) {
       layout.push(row);
-      if (row.startsWith("L ")) {
-        const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
-        places.set(place.pane, place);
-      }
-      if (row.startsWith("W ")) {
-        const { window: window2, root } = readWindowLayout(row.slice(2).split("|"));
-        windows.set(window2, root);
-      }
       continue;
     }
     const client = /^C (\$\d+) ([01])$/.exec(row);
@@ -121648,18 +121638,38 @@ function readServer(raw) {
       return [id3, { ...first2, shown, mouse }];
     })
   );
-  const geometry = /* @__PURE__ */ new Map();
+  let geometry;
+  try {
+    geometry = { kind: "ok", value: readGeometry(serverPid, layout) };
+  } catch (err) {
+    geometry = {
+      kind: "failed",
+      reason: err instanceof Error ? err.message : String(err)
+    };
+  }
+  return { view: { serverPid, panes }, geometry, layout: layout.join("\n") };
+}
+function readGeometry(serverPid, rows) {
+  const places = /* @__PURE__ */ new Map();
+  const windows = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    if (row.startsWith("L ")) {
+      const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
+      places.set(place.pane, place);
+    }
+    if (row.startsWith("W ")) {
+      const { window: window2, root } = readWindowLayout(row.slice(2).split("|"));
+      windows.set(window2, root);
+    }
+  }
+  const panes = /* @__PURE__ */ new Map();
   for (const [pane, place] of places) {
     const windowLayout = windows.get(place.window);
     if (!windowLayout)
       throw new Error("tmux listed a pane in a window it gave no layout for");
-    geometry.set(pane, { ...place, windowLayout });
+    panes.set(pane, { ...place, windowLayout });
   }
-  return {
-    view: { serverPid, panes },
-    geometry: { serverPid, panes: geometry },
-    layout: layout.join("\n")
-  };
+  return { serverPid, panes };
 }
 var samePane = (a, b) => a.zoomed === b.zoomed && a.process?.pid === b.process?.pid && a.process?.tty === b.process?.tty;
 function sameView(a, b) {
@@ -121681,8 +121691,8 @@ var PaneVisibility = class {
   servers = /* @__PURE__ */ new Map();
   // [LAW:one-source-of-truth] Where each observed server last read its panes
   // tiled. A loss leaves it standing, since the server's layout is then
-  // unknown, not gone; it goes only with its observation. Observable, so a
-  // strip's split follows it.
+  // unknown, not gone; it goes with its observation, or when a read finds a
+  // layout the host cannot read. Observable, so a strip's split follows it.
   geometries = observable.map(
     {},
     { deep: false }
@@ -121757,6 +121767,7 @@ var PaneVisibility = class {
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
       layout: null,
+      unreadable: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
       close: null,
@@ -121806,7 +121817,17 @@ var PaneVisibility = class {
           const moved2 = held.layout !== read3.layout;
           if (moved2) {
             held.layout = read3.layout;
-            runInAction(() => this.geometries.set(socket, read3.geometry));
+            const { geometry } = read3;
+            const unreadable3 = geometry.kind === "failed" ? geometry.reason : null;
+            if (unreadable3 !== null && unreadable3 !== held.unreadable)
+              this.log(
+                "warn",
+                `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable3}`
+              );
+            held.unreadable = unreadable3;
+            runInAction(
+              () => geometry.kind === "ok" ? this.geometries.set(socket, geometry.value) : this.geometries.delete(socket)
+            );
           }
           const { view } = read3;
           if (!sameView(held.view, view)) {
@@ -122801,7 +122822,7 @@ function stripBound(strips, geometry) {
   });
   return bounds2.length ? stripRowsOf(Math.min(...bounds2)) : void 0;
 }
-var heldStrip = (strip2, read3) => tiled(strip2, read3)?.sizing.kind === "held";
+var heldStrip = (strip2, read3) => (tiled(strip2, read3)?.sizing.kind ?? "held") === "held";
 
 // src/daemon/declared-bar-panes.ts
 var paneChoice = (declared) => declared === void 0 ? "no-view" : declared.lane === "pane" ? "pane" : "other";
