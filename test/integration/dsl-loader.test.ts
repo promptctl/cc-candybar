@@ -2466,15 +2466,13 @@ describe("a file's load — editability advisory", () => {
       undefined,
       dir,
     );
-    const warnings: string[] = [];
-    const loaded = loadSnapshot(snapshot, dir, DEFAULT_DSL_CONFIG, {
-      warned: (lines) => warnings.push(...lines.map(({ message }) => message)),
-    });
+    const loaded = loadSnapshot(snapshot, dir, DEFAULT_DSL_CONFIG);
     expect(loaded.layers).toEqual([]);
     expect(loaded.config.segments.directory).toMatchObject({
       template: expect.any(String),
     });
-    expect(warnings).toEqual([]);
+    expect(loaded.warnings).toEqual([]);
+    expect(loaded.broken).toEqual([]);
   });
 });
 
@@ -2652,7 +2650,7 @@ describe("a snapshot's listed definitions", () => {
   // [LAW:no-silent-failure] The loader reads a plugin only from what discovery
   // handed it: an entry the layer lists that discovery did not read is the
   // load's error, naming the entry and the file that lists it.
-  test("an entry missing from the layer's listed definitions is a ConfigError naming it and the layer", () => {
+  test("an entry missing from the layer's listed definitions leaves the layer out, naming it and the entry", () => {
     const file = "/home/u/.config/cc-candybar/config.json5";
     const snapshot: ConfigSnapshot = {
       chain: [
@@ -2670,18 +2668,9 @@ describe("a snapshot's listed definitions", () => {
       notices: [],
       watch: null,
     };
-    let caught: unknown;
-    try {
-      loadSnapshot(snapshot, "/home/u", DEFAULT_DSL_CONFIG, {
-        warned: () => {},
-      });
-    } catch (e) {
-      caught = e;
-    }
-    if (!(caught instanceof ConfigError))
-      throw new Error("expected ConfigError");
-    expect(caught.file).toBe(file);
-    expect(caught.message).toContain(`"./p/plugin.json5"`);
-    expect(caught.message).toContain(file);
+    const { broken } = loadSnapshot(snapshot, "/home/u", DEFAULT_DSL_CONFIG);
+    expect(broken.map((e) => e.file)).toEqual([file]);
+    expect(broken[0]!.message).toContain(`"./p/plugin.json5"`);
+    expect(broken[0]!.message).toContain(file);
   });
 });

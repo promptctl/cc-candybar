@@ -18,12 +18,12 @@ import { homeLayer } from "../../src/config/dsl-loader";
 import { loadDiscovered, originOf } from "../helpers/config-host";
 import { SessionState } from "../../src/renderer/session-state";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { bareGates } from "../helpers/gates";
 import { loadChain } from "../helpers/discovered-load";
 import { contentOfText } from "../../src/config/config-snapshot";
 import type { LayerRole } from "../../src/config/layer-role";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import {
+  deletePreset,
   deleteValues,
   writePreset,
   writeValues,
@@ -139,16 +139,16 @@ test("a click a project layer would hide is refused, naming the layer", () => {
   expect(fs.readFileSync(userFile, "utf8")).toBe(before);
 });
 
-// [LAW:verifiable-goals] A click's cost is its loads of the whole chain. A
-// write to the top layer hides nothing, so it loads only its result; the file
-// before it is loaded only where a layer above could hide what the write
-// changes.
-test("a write to the top layer loads the chain once, and one under a layer above loads the file before it too", () => {
+// [LAW:verifiable-goals] A click's cost is its loads of the whole chain: the
+// files as it found them, which its write inherits through and the refusals
+// compare against, and as it leaves them — once each, whatever layer it writes
+// and however many refusals read the first.
+test("a value click loads the chain twice, before and after, at the top layer or under one", () => {
   const loads = jest.spyOn(loader, "loadSnapshot");
   const store = { read: EDITS_IN_PLACE.read, record: () => {} };
   try {
     writeValues(store, projectLayer("project"), [["menuGlyph", "T"]]);
-    expect(loads).toHaveBeenCalledTimes(1);
+    expect(loads).toHaveBeenCalledTimes(2);
     loads.mockClear();
     fs.writeFileSync(projectFile, "{}");
     writeValues(store, projectLayer("user"), [["menuGlyph", "Q"]]);
@@ -175,6 +175,41 @@ test("a click that repairs a broken user file is not refused under a project lay
   expect(fs.readFileSync(userFile, "utf8")).toContain("nord");
 });
 
+// candybar-normal-app-lx3m.4w1: a file the chain leaves out is its author's,
+// and refuses no click that writes another file; a click is refused only for
+// the files it leaves broken.
+describe("a click beside a broken file", () => {
+  test("a write to the user's file lands while the project file does not load", () => {
+    fs.writeFileSync(projectFile, `{ segments: { bad: { template: "{{ .nope }}" } }, root: { h: ["bad"] } }`);
+    writeValues(EDITS_IN_PLACE, projectLayer("user"), [["menuGlyph", "Q"]]);
+    expect(fs.readFileSync(userFile, "utf8")).toContain(`"Q"`);
+  });
+
+  test("a write to the broken file is refused, naming its error", () => {
+    fs.writeFileSync(projectFile, `{ segments: { bad: { template: "{{ .nope }}" } }, root: { h: ["bad"] } }`);
+    const before = fs.readFileSync(projectFile, "utf8");
+    expect(() =>
+      writeValues(EDITS_IN_PLACE, projectLayer("project"), [
+        ["menuGlyph", "Q"],
+      ]),
+    ).toThrow(new RegExp(`would not load after this click[\\s\\S]*${projectFile}[\\s\\S]*nope`));
+    expect(fs.readFileSync(projectFile, "utf8")).toBe(before);
+  });
+
+  test("a click that would stop another file loading is refused, naming that file", () => {
+    fs.writeFileSync(
+      userFile,
+      `{ presets: { mine: {} }, segments: { mine: { template: "USERSEG" } }, root: { h: ["mine"] } }`,
+    );
+    fs.writeFileSync(projectFile, `{ globals: { preset: "mine" } }`);
+    const before = fs.readFileSync(userFile, "utf8");
+    expect(() =>
+      deletePreset(EDITS_IN_PLACE, projectLayer("user"), "mine"),
+    ).toThrow(new RegExp(`would not load after this click[\\s\\S]*${projectFile}`));
+    expect(fs.readFileSync(userFile, "utf8")).toBe(before);
+  });
+});
+
 test("save-as-preset never mints a name a project layer declares", () => {
   fs.writeFileSync(projectFile, `{ presets: { "custom-1": {} } }`);
   const { name } = writePreset(
@@ -186,6 +221,23 @@ test("save-as-preset never mints a name a project layer declares", () => {
     [],
   );
   expect(name).toBe("custom-2");
+});
+
+// A broken file declares its names again once it is fixed, and a copy minted
+// under one would merge into its preset then: its names are avoided as a
+// loading file's are, and a file whose names cannot be read refuses the copy.
+test("save-as-preset avoids a broken file's preset names, and is refused beside a file that does not parse", () => {
+  fs.writeFileSync(
+    projectFile,
+    `{ presets: { "custom-1": {} }, segments: { bad: { template: "{{ .nope }}" } }, root: { h: ["bad"] } }`,
+  );
+  const save = () =>
+    writePreset(EDITS_IN_PLACE, projectLayer(), "default", {}, [], []);
+  expect(save().name).toBe("custom-2");
+  fs.writeFileSync(projectFile, `{ presets: { "custom-1": `);
+  expect(save).toThrow(
+    new RegExp(`${projectFile} does not parse, so a new preset's name could collide`),
+  );
 });
 
 // A file above the user's inherits what the user's file says: a structural
@@ -267,36 +319,33 @@ describe("a write to a layer above the user's", () => {
     ).toThrow(/would change nothing on the bar/);
   });
 
-  test("a user-layer write refuses an unreadable neighbouring layer before recording it", () => {
+  // A file the click cannot read is broken, so the bar is drawn without it,
+  // and a write to another file lands as it would without it.
+  test("a user-layer write lands beside an unreadable neighbouring layer", () => {
     const layer = projectLayer("user");
-    const before = fs.readFileSync(userFile, "utf8");
     const record = jest.fn();
     const target = layer.snapshot.chain.find(({ role }) => role === "project");
     expect(target).toBeDefined();
-    expect(() =>
-      writeValues(
-        {
-          read: (file) =>
-            file === target?.path
-              ? { kind: "unreadable", error: "EACCES" }
-              : EDITS_IN_PLACE.read(file),
-          record,
-        },
-        layer,
-        [["menuGlyph", "Q"]],
-      ),
-    ).toThrow(/\.cc-candybar\.json5 could not be read \(EACCES\)/);
-    expect(record).not.toHaveBeenCalled();
-    expect(fs.readFileSync(userFile, "utf8")).toBe(before);
+    writeValues(
+      {
+        read: (file) =>
+          file === target?.path
+            ? { kind: "unreadable", error: "EACCES" }
+            : EDITS_IN_PLACE.read(file),
+        record,
+      },
+      layer,
+      [["menuGlyph", "Q"]],
+    );
+    expect(record.mock.calls.map(([file, , after]) => [file, after])).toEqual([
+      [userFile, expect.stringContaining("Q")],
+    ]);
   });
 
-  test("a write over a layer beneath that does not load is refused, naming why", () => {
+  test("a write over a broken layer beneath lands, inheriting what the bar draws", () => {
     fs.writeFileSync(userFile, `{ globals: { menuGlyph: `);
-    expect(() =>
-      writeValues(EDITS_IN_PLACE, projectLayer("project"), [
-        ["menuGlyph", "P"],
-      ]),
-    ).toThrow(/^refused: a layer beneath .* does not load/);
+    writeValues(EDITS_IN_PLACE, projectLayer("project"), [["menuGlyph", "P"]]);
+    expect(fs.readFileSync(projectFile, "utf8")).toContain("P");
   });
 
   // What a file inherits is the merge of the layers beneath it, never a
@@ -623,13 +672,12 @@ describe("a project layer inserting into the user's row", () => {
   });
   // The bar's own load of the chain: what it draws, and what it dropped.
   const barLoad = () => {
-    const warnings: string[] = [];
     const loaded = loadChain(
       [homeLayer(userFile), { path: projectFile, role: "project" }],
       DEFAULT_DSL_CONFIG,
-      { warned: (w) => warnings.push(...w.map(({ message }) => message)) },
       { locs: locations(host), cwd: project },
     );
+    const warnings = loaded.warnings.map(({ message }) => message);
     const drawn = (preset: string) =>
       [
         ...walkNodes(fragmentNode(loaded.config.presets[preset]!.root!)),
@@ -678,7 +726,13 @@ describe("a project layer inserting into the user's row", () => {
       expect(outcome.message).toContain(projectFile);
       expect(outcome.message).toContain("insert.0.after");
     }
-    expect(() => barLoad()).toThrow(/insert\.0\.after/);
+    // The bar leaves the repo's file out and draws the user's.
+    const { broken, drawn } = barLoad();
+    expect(broken.map((e) => [e.file, e.message])).toEqual([
+      [projectFile, expect.stringContaining("insert.0.after")],
+    ]);
+    expect(drawn("default")).toEqual(expect.arrayContaining(["mine"]));
+    expect(drawn("default")).not.toContain("theirs");
   });
 
   test("an inserted cell's label and another preset's editable label of the same id each read their own text", () => {
@@ -786,16 +840,20 @@ describe("a project layer inserting into the user's row", () => {
     expect(warnings.filter((w) => w.includes("insert.0"))).toEqual([]);
   });
 
-  test("an error the user's own bar has still refuses it, with or without the repo's cells", () => {
+  test("an error the user's own file has breaks it, not the repo's cells", () => {
     userRow(`{ rows: { status: { h: ["mine", "other", { seg: "other" }] } } }`);
     writeProject(`[{ seg: "theirs", after: "mine" }]`);
-    expect(() => barLoad()).toThrow(/2 placements with the id "other"/);
+    const { layers, broken } = barLoad();
+    expect(broken.map((e) => [e.file, e.message])).toEqual([
+      [userFile, expect.stringMatching(/2 placements with the id "other"/)],
+    ]);
+    expect(layers.map((l) => l.path)).toEqual([projectFile]);
   });
 });
 
-// The chain without the layer is a config nobody wrote, so the load fails
-// naming the file, and the bar keeps its last good state.
-test("a layer that could not be read fails the load naming it", () => {
+// A layer that could not be read is a broken file: the bar draws the rest of
+// the chain and names it.
+test("a layer that could not be read is left out, naming it", () => {
   fs.mkdirSync(projectFile);
   const loaded = loadDiscovered(project, project, undefined, {
     region: SAMPLE_REGION,
@@ -803,7 +861,6 @@ test("a layer that could not be read fails the load naming it", () => {
     stateDir: stateDir(host),
     locations: locations(host),
     sessionState: new SessionState(),
-    gates: bareGates(),
   });
   try {
     expect(loaded.snapshot.chain.map((l) => [l.role, l.content.kind])).toEqual([
@@ -811,9 +868,12 @@ test("a layer that could not be read fails the load naming it", () => {
       ["project", "unreadable"],
       ["local", "absent"],
     ]);
-    expect(loaded.kind).toBe("failed");
-    expect(loaded.error).toContain(projectFile);
-    expect(loaded.error).toContain("not a file");
+    expect(loaded.error).toBeNull();
+    expect(loaded.broken.map((e) => e.message)).toEqual([
+      expect.stringMatching(
+        new RegExp(`${projectFile}[\\s\\S]*could not be read[\\s\\S]*not a file`),
+      ),
+    ]);
   } finally {
     loaded.state?.registry.dispose();
   }

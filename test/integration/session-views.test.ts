@@ -34,7 +34,6 @@ import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { type Launcher } from "../../src/proc/launcher";
 import { answerRepo } from "../helpers/repo-approval";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import {
@@ -112,7 +111,6 @@ function makeCache(
       clock: systemTimekeeper,
       stateDir: stateDir(HOST),
       locations: locs(),
-      gates: bareGates(),
       sessionState: new SessionState(),
       watchers,
       source: SOURCES_NOTHING,
@@ -349,8 +347,8 @@ test("a view referenced by a render in flight is disposed only when the render r
 
 // [LAW:no-ambient-temporal-coupling] The instant is the draw's, and a
 // directory is never drawn: a key over it could only be answered by whichever
-// session's draw last touched the directory, so it is refused at load.
-test("a source keyed on the instant is refused at load, naming the period that re-runs it", () => {
+// session's draw last touched the directory, so its file is refused at load.
+test("a source keyed on the instant breaks its file at load, naming the period that re-runs it", () => {
   fs.writeFileSync(
     path.join(dir, ".cc-candybar.json5"),
     JSON.stringify({
@@ -367,8 +365,10 @@ test("a source keyed on the instant is refused at load, naming the period that r
   );
   const { cache } = makeCache();
   const entry = cache.getOrCreate(originOf(dir, dir, undefined));
-  expect(entry.lastError).toContain('cache.key calls "now"');
-  expect(entry.lastError).toContain('cache: { ttl: "<duration>" }');
+  expect(entry.lastError).toBeNull();
+  const said = entry.lastBroken.map((e) => e.message).join("\n");
+  expect(said).toContain('cache.key calls "now"');
+  expect(said).toContain('cache: { ttl: "<duration>" }');
 });
 
 // A key over the depth reads a session's setting, which only its view holds:

@@ -81,7 +81,6 @@ import { whenObserved } from "../helpers/observed-value";
 import { eventually } from "../helpers/test-end";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import {
   configHost,
   followManagedStorage,
@@ -276,7 +275,6 @@ function rig(): Rig {
       clock: systemTimekeeper,
       locations: locations(host),
       sessionState,
-      gates: bareGates(),
       log,
       source: sessionSource({
         sessionState,
@@ -432,7 +430,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -523,7 +520,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(
@@ -556,7 +552,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -674,7 +669,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(pluginLoadLine(loaded.layers, loaded.state!)).toContain(

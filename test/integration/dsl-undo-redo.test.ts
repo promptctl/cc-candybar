@@ -469,7 +469,7 @@ describe("undo/redo click → the session's settings history", () => {
     writeFileSync(durable.configPath, handEdited);
 
     await expect(press(runtime, "back")).rejects.toThrow(
-      /the config file would not load after this click/,
+      /a config file would not load after this click[\s\S]*actions\.broken\.do/,
     );
     expect(durable.text()).toBe(handEdited);
   });

@@ -116,7 +116,6 @@ import { ReloadSignal } from "../helpers/reload-signal";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { instantOf } from "../../src/utils/instant";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -1018,7 +1017,6 @@ function makeCache(reloads?: ReloadSignal): {
       clock: systemTimekeeper,
       stateDir: stateDir(durable.host),
       locations: locations(durable.host),
-      gates: bareGates(),
       sessionState,
       watchers,
       source: SOURCES_NOTHING,
@@ -1219,7 +1217,6 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
         clock: systemTimekeeper,
         stateDir: stateDir(durable.host),
         locations: locations(durable.host),
-        gates: bareGates(),
         sessionState,
         watchers,
         source: SOURCES_NOTHING,

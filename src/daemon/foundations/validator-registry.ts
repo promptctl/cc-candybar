@@ -14,6 +14,18 @@ import { clickValue } from "../../click/wire-value.js";
 // read this from the SAME functions, so "what does a range/allow-list/int
 // spec mean" cannot drift between session and config gates.
 
+// [LAW:types-are-the-program] What an action table that cannot gate its
+// clicks throws: a key no click can address, a built-in re-claimed, two
+// contributions that contradict each other on one key. Its own class, so the
+// loader judges it as a mistake in the config that wrote it, and anything
+// else thrown here stays a defect.
+export class ActionTableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ActionTableError";
+  }
+}
+
 // [LAW:types-are-the-program] Discriminated union — every legal return is
 // either an accepted-and-canonicalized string or a structured rejection
 // reason. There is no third state (no `null`, no thrown exception path
@@ -89,7 +101,7 @@ export function makeAllowListValidator(
   // Check the list when the gate is built, before its first click.
   const refused = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused.length)
-    throw new Error(
+    throw new ActionTableError(
       `makeAllowListValidator(${label}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused.map((option) => JSON.stringify(option)).join(", ")}`,
     );
   const allowedSet: ReadonlySet<string> = new Set(allowed);
@@ -175,7 +187,7 @@ export function mergeKeySpecs(
       ranges.length ||
       specs.some((s) => s.kind === "domain" && s.domain.parse !== domain.parse)
     ) {
-      throw new Error(
+      throw new ActionTableError(
         `${noun} action table: key "${key}" is declared with incompatible value domains`,
       );
     }
@@ -184,7 +196,7 @@ export function mergeKeySpecs(
         clickValue.parse(value) === null || domain.parse(value) === null,
     );
     if (outside !== undefined) {
-      throw new Error(
+      throw new ActionTableError(
         `${noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain.description})`,
       );
     }
@@ -195,7 +207,7 @@ export function mergeKeySpecs(
   }
   const nonInt = allowed.filter((v) => !INT_RE.test(v));
   if (nonInt.length > 0) {
-    throw new Error(
+    throw new ActionTableError(
       `${noun} action table: key "${key}" is an integer spec (a paged ` +
         `cursor or a bounded value) but a click writes non-integer ` +
         `value(s) to it (${nonInt.join(", ")}). A ${noun} key has one key ` +
@@ -203,7 +215,7 @@ export function mergeKeySpecs(
     );
   }
   if (hasInt && ranges.length > 0) {
-    throw new Error(
+    throw new ActionTableError(
       `${noun} action table: key "${key}" is declared as both a paged ` +
         `cursor (int) and a bounded value (range) — a ${noun} key has one key ` +
         `shape. Use distinct keys.`,
@@ -217,7 +229,7 @@ export function mergeKeySpecs(
       return n < min || n > max;
     });
     if (outOfRange.length > 0) {
-      throw new Error(
+      throw new ActionTableError(
         `${noun} action table: key "${key}" is a bounded range [${min},${max}] ` +
           `but a click writes out-of-range value(s) to it ` +
           `(${outOfRange.join(", ")}). The range gate would clamp them, storing a ` +
@@ -335,7 +347,7 @@ function createGate(
   };
   for (const { key, spec } of derived) {
     if (daemonKeys.has(key) && spec.kind !== "allow-list") {
-      throw new Error(
+      throw new ActionTableError(
         `${noun} gate: key "${key}" is written by the daemon's own links as ` +
           `one of a list of values, and cannot be declared as ` +
           `${domain[spec.kind]}. ` +
@@ -352,11 +364,11 @@ function createGate(
   ];
   for (const { key, spec } of mergeContributions(contributions, noun)) {
     if (clickValue.parse(key) === null)
-      throw new Error(
+      throw new ActionTableError(
         `${noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`,
       );
     if (Object.hasOwn(baseline, key)) {
-      throw new Error(
+      throw new ActionTableError(
         `${noun} gate: key "${key}" is a built-in ${noun} key and cannot be ` +
           `re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`,
       );

@@ -66,7 +66,6 @@ import {
   repoConfigsPath,
 } from "../../src/daemon/config-discovery/repo-configs";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { configHost, originOf, type ConfigHost } from "../helpers/config-host";
 import {
   revisionOf,
@@ -137,7 +136,6 @@ function makeCache(
       editRevision: () => null,
       clock: systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState,
       log,
       source: SOURCES_NOTHING,
@@ -201,13 +199,12 @@ describe("RenderCache", () => {
   });
 
   // The resolver's presence predicate is not `existsSync`: a named file
-  // behind an unsearchable directory is `unreadable`: the load fails naming
-  // the file and the stat's own EACCES, and the bar draws its last good
-  // config, the bundled default before any loaded (liveness — the watcher
-  // recovers when the directory opens). Never the `missing` notice claiming
-  // a correct path was not found.
+  // behind an unsearchable directory is `unreadable`: a broken file, named
+  // with the stat's own EACCES, and the bar draws the chain without it, here
+  // the bundled default (liveness — the watcher recovers when the directory
+  // opens). Never the `missing` notice claiming a correct path was not found.
   test(
-    "an explicit path behind an unsearchable directory fails its load naming the file, over the default",
+    "an explicit path behind an unsearchable directory is a broken file naming itself, over the default",
     () => {
       const { cache, originAt, cleanups } = makeCache();
       const { dir, cleanup } = mkConfigDir();
@@ -225,9 +222,10 @@ describe("RenderCache", () => {
       try {
         const entry = cache.getOrCreate(originAt(dir, dir, cfg));
         expect(entry.configLayers).toEqual([]);
-        expect(entry.lastError).toContain(cfg);
-        expect(entry.lastError).toContain("could not be read");
-        expect(entry.lastError).toContain("EACCES");
+        expect(entry.lastError).toBeNull();
+        expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+          [cfg, expect.stringMatching(/could not be read[\s\S]*EACCES/)],
+        ]);
         expect(messagesOf(entry.lastWarnings).join("\n")).not.toContain(
           "Config file not found",
         );
@@ -377,9 +375,9 @@ describe("RenderCache", () => {
 
   // [LAW:verifiable-goals] candybar-settings-ui-0gz: a config that fails its
   // FIRST load — before the entry ever held a good one — still renders, from
-  // the bundled default, with the error beside it. Broken the way it broke
-  // live: a stale `{{ menu }}` call missing its trigger displays.
-  test("a config that fails on first sight renders the bundled default under its error", async () => {
+  // the bundled default, with the broken file named beside it. Broken the way
+  // it broke live: a stale `{{ menu }}` call missing its trigger displays.
+  test("a config broken on first sight renders the bundled default and names the file", async () => {
     const { dir, cleanup } = mkConfigDir();
     const { dir: bare, cleanup: cleanupBare } = mkConfigDir();
     const { cache, originAt, cleanups, reloads } = makeCache();
@@ -400,11 +398,15 @@ describe("RenderCache", () => {
         }),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, cfg));
-      // The error is loud AND names the file...
-      expect(entry.lastError).toMatch(/trigger needs a display/);
+      // The error is loud AND names the file, which stays the menu's door to
+      // fix it and a level a save can name (its own load refuses the write)...
+      expect(entry.lastError).toBeNull();
+      expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+        [cfg, expect.stringMatching(/trigger needs a display/)],
+      ]);
       expect(entry.configLayers).toEqual([cfg]);
-      expect(entry.state.configPath).toBeNull();
-      expect(entry.state.writable).toEqual([]);
+      expect(entry.state.configPath).toBe(cfg);
+      expect(entry.state.writable).toContain("user");
       // ...while the state is the bundled default's: the same tree a
       // no-file entry builds, settings menu included — one synthesis, not a
       // second "safe mode" config.
@@ -432,6 +434,7 @@ describe("RenderCache", () => {
         ),
       );
       expect(entry.lastError).toBeNull();
+      expect(entry.lastBroken).toEqual([]);
       expect(layoutSegments(rootNode(entry.state.config.root))).toContain("t");
       expect(entry.state.configPath).toBe(cfg);
       expect(entry.state.writable).toContain("user");
@@ -442,9 +445,13 @@ describe("RenderCache", () => {
     }
   });
 
-  test("last-known-good preserved when a hot reload introduces a broken config", async () => {
+  // A file broken by a hot reload is left out, as it is from a load that
+  // starts after the break: the bar is a function of the files, never of
+  // what the daemon happened to load before.
+  test("a hot reload that breaks the config draws the chain without it, as a fresh load of the same files does", async () => {
     const { dir, cleanup } = mkConfigDir();
     const { cache, originAt, cleanups, reloads } = makeCache();
+    const restarted = makeCache();
     try {
       // Step 1: write a valid config file, populate the cache from it.
       const cfg = join(dir, ".cc-candybar.json5");
@@ -462,22 +469,31 @@ describe("RenderCache", () => {
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
       expect(entry.lastError).toBeNull();
       const goodState = entry.state;
-      // Pin the specific state's identity — build-then-swap means a
-      // failed reload must not touch this object reference.
-      const goodConfigRef = goodState.config;
 
       // Step 2: overwrite the file with garbage. The watcher fires, the
-      // cache reloads, buildState throws (JSON5 parse error), and the
-      // entry's `state` should be the SAME object as before.
+      // cache reloads, and the file is left out and named.
       await reloads.after(entry, () =>
         writeFileSync(cfg, "this is not JSON5 {{{ broken"),
       );
 
-      expect(entry.lastError).not.toBeNull();
-      expect(entry.state).toBe(goodState); // identity preserved
-      expect(entry.state.config).toBe(goodConfigRef);
+      expect(entry.lastError).toBeNull();
+      expect(entry.state).not.toBe(goodState);
+      expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+        [cfg, expect.stringMatching(/JSON5 syntax error/)],
+      ]);
+      expect(layoutSegments(rootNode(entry.state.config.root))).not.toContain(
+        "s",
+      );
+      // A daemon started after the break loads the same files to the same.
+      const fresh = restarted.cache.getOrCreate(
+        restarted.originAt(dir, dir, undefined),
+      );
+      expect(fresh.state.load.key).toBe(entry.state.load.key);
+      expect(fresh.lastBroken.map((e) => e.message)).toEqual(
+        entry.lastBroken.map((e) => e.message),
+      );
     } finally {
-      for (const fn of cleanups) fn();
+      for (const fn of [...cleanups, ...restarted.cleanups]) fn();
       cleanup();
     }
   });
@@ -975,7 +991,10 @@ describe("RenderCache", () => {
         DUPLICATE_KEY_CONFIG.replace("{{ .x }}", "{{ .nope }}"),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain("nope");
+      expect(entry.lastError).toBeNull();
+      expect(entry.lastBroken.map((e) => e.message).join("\n")).toContain(
+        "nope",
+      );
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
         `${cfg}:8: duplicate key "padding"`,
       );
@@ -997,7 +1016,10 @@ describe("RenderCache", () => {
         DUPLICATE_KEY_CONFIG.replace(`root: { h: ["s"] },`, `bogus: true,`),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain('Unknown top-level key "bogus"');
+      expect(entry.lastError).toBeNull();
+      expect(entry.lastBroken.map((e) => e.message).join("\n")).toContain(
+        'Unknown top-level key "bogus"',
+      );
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
         `${cfg}:8: duplicate key "padding"`,
       );
@@ -1007,20 +1029,19 @@ describe("RenderCache", () => {
     }
   });
 
-  test("a partial-load warning survives beside a validator-derivation throw", () => {
+  // An action table that cannot gate its clicks is the loader's verdict on
+  // the file, like any other mistake in it: the file is left out, named, and
+  // no state is ever built from it.
+  test("an action table that cannot gate its clicks breaks its file, naming the conflict", () => {
     const { dir, cleanup } = mkConfigDir();
     const { cache, originAt, cleanups } = makeCache();
     try {
       const cfg = join(dir, ".cc-candybar.json5");
-      // `s.v` declared twice — once top-level, once segment-local — is the
-      // register pass's partial-load warning; a non-integer literal aimed at
-      // a key another action bounds as a range throws in validator derivation
-      // AFTER the register pass, so the warning must already be on the strip.
+      // A non-integer literal aimed at a key another action bounds as a range.
       writeFileSync(
         cfg,
         JSON.stringify({
           variables: {
-            "s.v": { kind: "literal", value: "top" },
             k: { kind: "state", key: "k", default: "0" },
           },
           actions: {
@@ -1029,7 +1050,6 @@ describe("RenderCache", () => {
           },
           segments: {
             s: {
-              vars: { v: { kind: "literal", value: "local" } },
               template: '{{ action "lit" "a" }} {{ action "step" "b" }}',
             },
           },
@@ -1037,8 +1057,10 @@ describe("RenderCache", () => {
         }),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain('key "k" is an integer spec');
-      expect(messagesOf(entry.lastWarnings).join("\n")).toContain('Variable "s.v"');
+      expect(entry.lastError).toBeNull();
+      expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+        [cfg, expect.stringContaining('key "k" is an integer spec')],
+      ]);
     } finally {
       for (const fn of cleanups) fn();
       cleanup();
@@ -1498,7 +1520,6 @@ describe("RenderCache close", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         source: SOURCES_NOTHING,
       },
@@ -1557,7 +1578,6 @@ describe("RenderCache frames and pins", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         log: (_level, line) => logs.push(line),
         source,
@@ -1681,7 +1701,6 @@ describe("RenderCache frames and pins", () => {
           region: SAMPLE_REGION,
           clock: systemTimekeeper,
           locations: locations(host),
-          gates: bareGates(),
           sessionState: new SessionState(),
           currentRequest: () => latest,
           editRevision: (_origin, session) =>
@@ -1790,7 +1809,6 @@ describe("RenderCache frames and pins", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         log: () => {},
         source: (view) => {

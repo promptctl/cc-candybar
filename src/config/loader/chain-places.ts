@@ -245,7 +245,7 @@ function noticeLines(resolution: ConfigResolution): readonly string[] {
       return [
         `Config file not found: ${resolution.path} — using the bundled base until it appears`,
       ];
-    // The file's layer fails the load, which names it.
+    // The file's layer is a broken file, which the load names.
     case "unreadable":
       return [];
   }

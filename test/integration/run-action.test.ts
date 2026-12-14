@@ -79,7 +79,6 @@ import { throughout } from "../../scripts/lib/until";
 import { textOf } from "../../src/render/frame";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { PENDING } from "../../src/utils/outcome";
 import { SourceRuns } from "../../src/daemon/source-runs";
@@ -265,7 +264,6 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
       sessionState,
       watchers,
       reloaded: (folders) => providers.managedStorage.recheck(folders),
-      gates: bareGates(),
       log,
       source: sessionSource({
         sessionState,
@@ -460,7 +458,6 @@ describe("a run's declaration", () => {
       stateDir: stateDir(HOST),
       locations: locs(),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -488,7 +485,6 @@ describe("a run's declaration", () => {
       stateDir: stateDir(HOST),
       locations: locs(),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();

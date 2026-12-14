@@ -566,7 +566,10 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
 }
 
 describe("a statusline request", () => {
-  test("a replacement keeps the selected plugin build and the current error until valid removal", async () => {
+  // candybar-normal-app-lx3m.4w1: a broken file is left out with what it
+  // listed, and a replacement renderer draws the same chain from the same
+  // files, until an edit makes the file load.
+  test("a replacement draws a broken file's chain as the live renderer did, until an edit makes it load", async () => {
     const context = checked();
     const origin = context.requested;
     const file = path.join(dir, "config.json5");
@@ -586,8 +589,6 @@ describe("a statusline request", () => {
     const { discovery, published, draw, reload, replace, entry } =
       await restartableRendererHost(context);
     expect(await draw()).toContain("VALID-PLUGIN");
-    const good = discovery.snapshotOf(origin);
-    if (good === null) throw new Error("missing accepted config");
     expect(discovery.retainedOf(origin)).toBe("current");
     const originalSources = published.at(-1)?.sources[SESSION];
     expect(originalSources).toEqual([
@@ -598,28 +599,32 @@ describe("a statusline request", () => {
       fs.writeFileSync(file, text);
       await reload(file);
     };
+    const brokenOf = () =>
+      entry().lastBroken.map((e) => [e.file, e.message]);
     await edit("{ invalid syntax");
-    expect(await draw()).toContain("VALID-PLUGIN");
-    expect(discovery.retainedOf(origin)).toBe(good);
-    const error = entry().lastError;
-    expect(error).not.toBeNull();
+    expect(await draw()).not.toContain("VALID-PLUGIN");
+    expect(published.at(-1)?.sources[SESSION]).toEqual([]);
+    expect(discovery.retainedOf(origin)).toBe("current");
+    expect(entry().lastError).toBeNull();
+    const broken = brokenOf();
+    expect(broken).toEqual([[file, expect.stringMatching(/JSON5 syntax error/)]]);
 
     await replace();
-    expect(published.at(-1)?.sources[SESSION]).toEqual(originalSources);
-    expect(await draw()).toContain("VALID-PLUGIN");
-    expect(entry().lastError).toBe(error);
-    expect(discovery.retainedOf(origin)).toBe(good);
+    expect(await draw()).not.toContain("VALID-PLUGIN");
+    expect(published.at(-1)?.sources[SESSION]).toEqual([]);
+    expect(brokenOf()).toEqual(broken);
+    expect(discovery.retainedOf(origin)).toBe("current");
 
     await edit(
       "{ segments: { s: { template: 'AFTER-REMOVAL' } }, root: { h: ['s'] } }",
     );
     expect(published.at(-1)?.sources[SESSION]).toEqual([]);
     expect(await draw()).toContain("AFTER-REMOVAL");
-    expect(entry().lastError).toBeNull();
+    expect(brokenOf()).toEqual([]);
     expect(discovery.retainedOf(origin)).toBe("current");
   });
 
-  test("withdrawing project approval replaces the live last-good build even while config is invalid", async () => {
+  test("withdrawing project approval drops the repository's plugin while the authored config is broken", async () => {
     const context = checked(undefined, "config.json5", {}, dir);
     const origin = context.requested;
     const file = path.join(dir, "config.json5");
@@ -645,11 +650,16 @@ describe("a statusline request", () => {
     });
     expect(await draw()).toContain("APPROVED-PLUGIN");
     expect(published.at(-1)?.managedFolders).toContain(folder);
+    const brokenOf = () =>
+      entry().lastBroken.map((e) => [e.file, e.message]);
     fs.writeFileSync(file, "{ invalid syntax");
     await reload(file);
-    expect(await draw()).toContain("APPROVED-PLUGIN");
-    const error = entry().lastError;
-    expect(error).not.toBeNull();
+    // The file that placed the plugin's segment is left out; the approved
+    // repository's plugin still loads beneath it.
+    expect(await draw()).not.toContain("APPROVED-PLUGIN");
+    expect(entry().lastError).toBeNull();
+    const broken = brokenOf();
+    expect(broken).toEqual([[file, expect.stringMatching(/JSON5 syntax error/)]]);
 
     {
       using drawing = reference();
@@ -664,11 +674,11 @@ describe("a statusline request", () => {
     }
     const live = await draw();
     const liveFolders = published.at(-1)?.managedFolders;
-    expect(entry().lastError).toBe(error);
+    expect(brokenOf()).toEqual(broken);
 
     await replace();
     expect(await draw()).not.toContain("APPROVED-PLUGIN");
-    expect(entry().lastError).toBe(error);
+    expect(brokenOf()).toEqual(broken);
     expect(live).not.toContain("APPROVED-PLUGIN");
     expect(liveFolders).not.toContain(folder);
 
@@ -679,9 +689,13 @@ describe("a statusline request", () => {
     await reload(file);
     expect(await draw()).toContain("RECOVERED");
     expect(entry().lastError).toBeNull();
+    expect(brokenOf()).toEqual([]);
   });
 
-  test("the bundled fallback follows project discovery while the authored config is invalid", async () => {
+  // The bar drawn without a broken authored file is a function of the files:
+  // an edit that leaves the file broken moves only what names it, and keeps
+  // the state and its views.
+  test("the bar drawn without a broken authored file follows project discovery", async () => {
     const context = checked(undefined, "config.json5", {}, dir);
     const file = path.join(dir, "config.json5");
     fs.writeFileSync(file, "{ invalid syntax");
@@ -698,14 +712,16 @@ describe("a statusline request", () => {
     const { discovery, published, draw, reload, replace, entry } =
       await restartableRendererHost(context);
     const folders = () => published.at(-1)?.managedFolders;
+    const messages = () => entry().lastBroken.map((e) => e.message);
     const fallback = entry().state;
-    const error = entry().lastError;
-    expect(error).not.toBeNull();
+    const said = messages();
+    expect(entry().lastBroken.map((e) => e.file)).toEqual([file]);
+    expect(entry().lastError).toBeNull();
     expect(folders()).not.toContain(folder);
 
     fs.writeFileSync(file, "\n\n{ another invalid edit");
     await reload(file);
-    expect(entry().lastError).not.toBe(error);
+    expect(messages()).not.toEqual(said);
     expect(entry().state).toBe(fallback);
 
     const state = stateDir({ env: {}, home: dir, tmp: dir });
@@ -718,17 +734,17 @@ describe("a statusline request", () => {
       standing: "approved",
     });
     const liveFolders = folders();
-    const latestError = entry().lastError;
+    const latest = messages();
     await draw();
     await replace();
     expect(folders()).toContain(folder);
-    expect(entry().lastError).toBe(latestError);
+    expect(messages()).toEqual(latest);
     expect(liveFolders).toEqual(folders());
 
     fs.rmSync(plugin, { recursive: true });
     await reload(definition);
     expect(folders()).not.toContain(folder);
-    expect(entry().lastError).toBe(latestError);
+    expect(messages()).toEqual(latest);
     expect(book.read()).toEqual(recorded);
     const remaining = folders();
     await replace();

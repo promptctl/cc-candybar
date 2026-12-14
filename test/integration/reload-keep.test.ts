@@ -17,7 +17,6 @@ import { SessionState } from "../../src/renderer/session-state";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { configHost } from "../helpers/config-host";
 import { type Timekeeper } from "../../src/time";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -77,7 +76,6 @@ function rig(
       editRevision: () => null,
       clock: opts.clock ?? systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
@@ -174,19 +172,22 @@ test("a kept state still carries the warning its build earned", () => {
   expect(messagesOf(r.entry().lastWarnings).join("\n")).toContain(`Variable "v"`);
 });
 
-test("a build that throws at its gates shows its own warning beside the error, and the old state stays", () => {
+// An action table that cannot gate its clicks is the loader's verdict on the
+// file: the reload builds the bar without it and names the conflict.
+test("an action table that cannot gate breaks its file: the reload draws without it, naming the conflict", () => {
   const r = rig();
   r.write(CONFIG);
   const state = r.entry().state;
   r.write(`{
-  variables: { v: { kind: "template", template: "{{ if }}" } },
   actions: { a: { set: "k", to: "x" }, b: { set: "k", int: true } },
 }`);
-  expect(r.reload()).toBe("failed");
+  expect(r.reload()).toBe("built");
   const entry = r.entry();
-  expect(entry.lastError).toContain(`key "k"`);
-  expect(messagesOf(entry.lastWarnings).join("\n")).toContain(`Variable "v"`);
-  expect(entry.state).toBe(state);
+  expect(entry.lastError).toBeNull();
+  expect(entry.lastBroken.map((e) => e.message).join("\n")).toContain(
+    `key "k"`,
+  );
+  expect(entry.state).not.toBe(state);
 });
 
 test("a change only to a warning keeps the state and updates the warning", () => {

@@ -24,10 +24,7 @@ import { heldClock } from "../helpers/held-clock";
 // charges for a compiled config.
 
 function registerStdlib() {
-  const warnings: string[] = [];
-  const { config, dropped } = loadChain([], DEFAULT_DSL_CONFIG, {
-    warned: (lines) => warnings.push(...lines.map(({ message }) => message)),
-  });
+  const { config, dropped, warnings } = loadChain([], DEFAULT_DSL_CONFIG);
   expect({ warnings, dropped }).toEqual({ warnings: [], dropped: [] });
   const store = new VariableStore(heldClock(new Date(0)));
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());

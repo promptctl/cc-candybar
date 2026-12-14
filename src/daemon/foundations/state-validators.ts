@@ -29,6 +29,7 @@ import {
 import type { DslConfig } from "../../config/dsl-types";
 import { memberDomainOf, settingTable } from "../../config/setting-table";
 import {
+  ActionTableError,
   createKeyspace,
   mergeContributions,
   type Keyspace,
@@ -124,7 +125,7 @@ function actionKeySpecs(
   if ("toggleMember" in a) {
     const domain = memberDomainOf(settingTable(config).rows.get(a.set));
     if (domain === undefined)
-      throw new Error(`no multi-select setting at "${a.set}"`);
+      throw new ActionTableError(`no multi-select setting at "${a.set}"`);
     return [{ key: a.set, spec: { kind: "domain", domain } }];
   }
   if ("int" in a) {

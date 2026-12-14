@@ -26,8 +26,16 @@ import type {
   EffectOutcome,
   LandedLayer,
 } from "../renderer-interface/interface.js";
-import { contentOfText } from "../config/config-snapshot.js";
-import { loadSnapshot } from "../config/dsl-loader.js";
+import {
+  contentOfText,
+  type Layer,
+  type LayerContent,
+} from "../config/config-snapshot.js";
+import {
+  brokenByWrite,
+  loadSnapshot,
+  type LoadedChain,
+} from "../config/dsl-loader.js";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import { answeredBook } from "./config-discovery/repo-configs.js";
@@ -96,6 +104,17 @@ const refused = (reason: string): ConfigLanding => ({
   kind: "refused",
   reason: `${reason} — nothing was written`,
 });
+
+// A file of the chain the change does not write, as the loader takes it: one
+// the host cannot read is a broken file, as discovery's is, so it refuses no
+// write to another file.
+function neighbourContent(read: () => string | null): LayerContent {
+  try {
+    return contentOfText(read());
+  } catch (e) {
+    return { kind: "unreadable", error: asError(e).message };
+  }
+}
 
 // The file a change's target names, or why it names none.
 function landsIn(
@@ -201,24 +220,48 @@ export function performChanges(
       });
     }
     // A concurrent edit invalidates the renderer's proof of the full result.
-    // Read the final chain once per rebased origin before the first rename.
+    // Read the final chain once per rebased origin before the first rename,
+    // and refuse what the write leaves broken (brokenByWrite), as the click
+    // that made it was refused.
     if (files.snapshotOf && home !== undefined)
       for (const origin of toProve.values()) {
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)
           return refused("the configuration for this edit is no longer held");
-        const chain = snapshot.chain.map((layer) => {
-          const rewrite = rewrites.get(entryOf(resolvedTarget(layer.path)));
-          return {
-            ...layer,
-            content: contentOfText(
-              rewrite ? rewrite.will : files.readText(layer.path),
-            ),
-          };
-        });
-        loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
-          warned: () => {},
-        });
+        const rewriteOf = (layer: Layer) =>
+          rewrites.get(entryOf(resolvedTarget(layer.path)));
+        const chainWith = (side: "was" | "will"): LoadedChain =>
+          loadSnapshot(
+            {
+              ...snapshot,
+              chain: snapshot.chain.map((layer) => {
+                const rewrite = rewriteOf(layer);
+                return {
+                  ...layer,
+                  content: rewrite
+                    ? contentOfText(rewrite[side])
+                    : neighbourContent(() => files.readText(layer.path)),
+                };
+              }),
+            },
+            home,
+            DEFAULT_DSL_CONFIG,
+          );
+        const written = new Set(
+          snapshot.chain
+            .filter((layer) => rewriteOf(layer) !== undefined)
+            .map((layer) => layer.path),
+        );
+        let was: LoadedChain | undefined;
+        const broken = brokenByWrite(
+          () => (was ??= chainWith("was")),
+          chainWith("will"),
+          written,
+        );
+        if (broken.length > 0)
+          return refused(
+            `the config would not load after this change — ${broken.map((e) => e.message).join("\n")}`,
+          );
       }
     // [LAW:single-enforcer] A local layer a change creates is one person's,
     // so git never shows it: its repository's shared exclude names it, in the

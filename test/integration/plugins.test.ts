@@ -592,7 +592,6 @@ test("the daemon's load records the plugins it merged and dropped", () => {
     clock: systemTimekeeper,
     stateDir: stateDir(host),
     locations: locations(host),
-    gates: bareGates(),
     sessionState: new SessionState(),
   });
   try {
@@ -649,7 +648,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -692,7 +690,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -749,7 +746,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -767,7 +763,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -815,7 +810,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -904,7 +898,6 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
       },
     );
@@ -1100,7 +1093,6 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         watchers,
         source: SOURCES_NOTHING,
@@ -1204,7 +1196,6 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
       });
       loaded.state?.registry.dispose();
@@ -1714,7 +1705,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -1732,7 +1722,7 @@ describe("an installed plugin", () => {
 
   // A config that fails its first load still renders the seeded default; the
   // seed searches the entry's repo, so the plugin that would fix it reloads.
-  test("a failed first load still watches the repo's plugin root", async () => {
+  test("a first load that leaves its file out still watches the repo's plugin root", async () => {
     const reloads = new ReloadSignal();
     const watchers = new WatcherRegistry({
       watchDirectory: manualDirectoryWatches().open,
@@ -1754,7 +1744,6 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         watchers,
         source: SOURCES_NOTHING,
@@ -1773,7 +1762,7 @@ describe("an installed plugin", () => {
         `{ segments: { s: { template: "{{ .plugins.lit.nope }}" } }, root: { h: ["s"] } }`,
       );
       const entry = cache.getOrCreate(originOf(repo, repo, p));
-      expect(entry.lastError).not.toBeNull();
+      expect(entry.lastBroken.map((e) => e.file)).toEqual([p]);
       // A plugin dropped in the repo's root moves the origin's config.
       const dropped = path.join(repo, ".cc-candybar/plugins/lit/plugin.json5");
       await reloads.after(entry, () => {
@@ -1866,7 +1855,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -1945,7 +1933,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -2084,7 +2071,6 @@ describe("a repo's plugin beside an installed one of its name", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {

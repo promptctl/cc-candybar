@@ -449,26 +449,28 @@ describe("level groups", () => {
   // A view leaves out every file above its level, so a group in one of
   // those files would hide the very toggle that closes its view.
   test("a level group sits in a file its level draws", () => {
-    const load = (role: LayerRole, level: LayerRole) =>
-      loadChain(
-        [{ role, path: `/${role}.json5` }],
-        DEFAULT_DSL_CONFIG,
-        { warned: () => {} },
-        { texts: () => levelGroup("").replace("level: 'user'", `level: '${level}'`) },
-      );
-    expect(() => load("project", "user")).toThrow(
-      /asks for the "user" level, which leaves out this project file/,
-    );
-    expect(() => load("local", "project")).toThrow(
-      /asks for the "project" level, which leaves out this local file/,
-    );
+    // What leaves the file out of the chain, if anything does.
+    const brokenBy = (role: LayerRole, level: LayerRole) =>
+      loadChain([{ role, path: `/${role}.json5` }], DEFAULT_DSL_CONFIG, {
+        texts: () => levelGroup("").replace("level: 'user'", `level: '${level}'`),
+      }).broken.map((e) => e.message);
+    expect(brokenBy("project", "user")).toEqual([
+      expect.stringMatching(
+        /asks for the "user" level, which leaves out this project file/,
+      ),
+    ]);
+    expect(brokenBy("local", "project")).toEqual([
+      expect.stringMatching(
+        /asks for the "project" level, which leaves out this local file/,
+      ),
+    ]);
     for (const [role, level] of [
       ["user", "user"],
       ["project", "project"],
       ["project", "local"],
       ["local", "local"],
     ] as const)
-      expect(() => load(role, level)).not.toThrow();
+      expect(brokenBy(role, level)).toEqual([]);
   });
 
   test("a level that is no saved level is refused", () => {

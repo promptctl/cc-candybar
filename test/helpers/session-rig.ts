@@ -34,7 +34,6 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { instantOf } from "../../src/utils/instant";
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
-import { bareGates } from "./gates";
 import { locs } from "./host";
 import type { Locations } from "../../src/config/loader/chain-places";
 import {
@@ -199,7 +198,6 @@ export function sessionRig(
       locations,
       sessionState,
       watchers,
-      gates: bareGates(),
       log,
       source: sessionSource({
         sessionState,

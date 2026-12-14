@@ -117,7 +117,7 @@ export function clickParts(
       managedFolders: () => [],
       referenceView: () => null,
       configure: (origin, snapshot) => {
-        const loaded = loadSnapshot(snapshot, HOST.home, DEFAULT_DSL_CONFIG, { warned: () => {} });
+        const loaded = loadSnapshot(snapshot, HOST.home, DEFAULT_DSL_CONFIG);
         delivered.set(originKey(origin), loaded.config);
       },
       holdsConfig: (origin) => delivered.has(originKey(origin)),

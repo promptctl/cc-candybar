@@ -29,13 +29,11 @@ describe("unresolvedReads over the loader's own chain", () => {
       mkdirSync(dirname(join(tmp, name)), { recursive: true });
       writeFileSync(join(tmp, name), text);
     }
-    const warnings: string[] = [];
     const loaded = loadChain(
       layers.map((name) => homeLayer(join(tmp, name))),
       DEFAULT_DSL_CONFIG,
-      { warned: (ws) => warnings.push(...ws.map(({ message }) => message)) },
     );
-    return { ...loaded, warnings };
+    return { ...loaded, warnings: loaded.warnings.map((w) => w.message) };
   };
 
   test("a rendering plugin's segment, its settings and a placement's override", () => {

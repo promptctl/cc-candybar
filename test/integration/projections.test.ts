@@ -25,7 +25,6 @@ import path from "node:path";
 import { pluginLoadLine } from "../../src/renderer/render-cache";
 import { SessionState } from "../../src/renderer/session-state";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { loadDiscovered } from "../helpers/config-host";
@@ -229,7 +228,6 @@ test("the config load line names the load's projections", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(HOST),
       locations: locs(),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     expect(loaded.error).toBeNull();

@@ -14,7 +14,7 @@ import {
 import type { Layer } from "../../src/config/config-snapshot";
 import { contentOfText } from "../../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { walkNodes } from "../../src/config/dsl-types";
+import { walkNodes, type DslConfig } from "../../src/config/dsl-types";
 import { presetRoot } from "../../src/config/presets";
 import { loadSnapshot } from "../../src/config/dsl-loader";
 import {
@@ -54,16 +54,19 @@ const snapshotOf = (chain: readonly Layer[]) => ({
 
 // The live loader over the user's file holding `text`, as a click's commit
 // loads it: the config the bar would draw, and what the load warned.
-function load(text: string) {
-  const warnings: Advisory[] = [];
-  const { config } = loadSnapshot(
+function load(text: string): {
+  readonly config: DslConfig;
+  readonly warnings: readonly Advisory[];
+} {
+  const { config, warnings, broken } = loadSnapshot(
     snapshotOf([
       { role: "user", path: USER, content: contentOfText(text), listed: {} },
     ]),
     HOME,
     DEFAULT_DSL_CONFIG,
-    { warned: (w) => warnings.push(...w) },
   );
+  // A click's commit refuses a text its own file does not load as.
+  if (broken.length > 0) throw broken[0];
   return { config, warnings };
 }
 
@@ -133,7 +136,9 @@ describe("a file that holds no value", () => {
     ]);
     const save = () => writePreset(store, layer(USER), "default", {}, [], []);
     expect(save).toThrow(BadVerbArgs);
-    expect(save).toThrow(`${PROJECT}, above ${USER}, does not load`);
+    expect(save).toThrow(
+      `${PROJECT} does not parse, so a new preset's name could collide`,
+    );
     expect(save).toThrow(HOLDS_NO_VALUE);
     expect(recorded).toEqual([]);
   });
@@ -279,7 +284,8 @@ const presetLook = (settings: object) =>
 
 test("an inherited fixed style must exist in the final catalogue", () => {
   const user = presetLook({ paletteStyle: "projectStyle" });
-  const loaded = (project: string) =>
+  // The files the chain leaves out, by what refused them.
+  const broken = (project: string) =>
     loadSnapshot(
       click([
         [USER, user],
@@ -287,10 +293,11 @@ test("an inherited fixed style must exist in the final catalogue", () => {
       ]).layer(USER).snapshot,
       HOME,
       DEFAULT_DSL_CONFIG,
-      { warned: () => {} },
-    );
-  expect(() => loaded("{}")).toThrow(/paletteStyle.*projectStyle/);
-  expect(() => loaded("{styles:{projectStyle:{}}}")).not.toThrow();
+    ).broken.map((e) => [e.file, e.message]);
+  expect(broken("{}")).toEqual([
+    [USER, expect.stringMatching(/paletteStyle.*projectStyle/)],
+  ]);
+  expect(broken("{styles:{projectStyle:{}}}")).toEqual([]);
 });
 
 // A save drawn at the user level: nothing a bar draws there is left unsettled.

@@ -24,7 +24,7 @@ A session that views its bar at one saved level draws from an entry of its own l
 
 ## Retire, then reclaim when unreferenced
 
-A render in flight references the state it draws with. Eviction and reload swap the map at once and retire the state they no longer serve. One place disposes states, and only once a state is retired and no render references it. So a render always finishes on the state it took its payload from, never on one disposed while it awaited the payload. A reload builds the new state completely before swapping, so a broken config keeps the last good one.
+A render in flight references the state it draws with. Eviction and reload swap the map at once and retire the state they no longer serve. One place disposes states, and only once a state is retired and no render references it. So a render always finishes on the state it took its payload from, never on one disposed while it awaited the payload. A reload builds the new state completely before swapping, so a load or build that throws keeps the state it had. A broken config file is no such failure: the load draws the chain without it (config.md).
 
 In the stats, a retired count that climbs while the cache size holds steady means a render never returned.
 

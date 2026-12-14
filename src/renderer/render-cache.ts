@@ -37,10 +37,11 @@ import { laneDefaultsAfterReset } from "./lane-handoff.js";
 import { PresentedFrames, type FrameCandidate } from "./presented-frames.js";
 import {
   loadSnapshot,
+  unreadableFiles,
   type LoadedChain,
   type LoadedFile,
-  ConfigError,
   type Advisory,
+  type BrokenFileError,
   type DroppedFileError,
 } from "../config/dsl-loader.js";
 import type { LayerRole } from "../config/layer-role.js";
@@ -79,7 +80,6 @@ import {
   type ByteCount,
 } from "../daemon/foundations/memory-limit.js";
 import { rendererFailureOf } from "../daemon/foundations/verb-error.js";
-import { deriveActionGates, type Gates } from "../daemon/foundations/gates.js";
 import { presetNames, presetRoot } from "../config/presets.js";
 import { resolveEffectiveGlobals } from "../config/effective-globals.js";
 import {
@@ -206,8 +206,6 @@ export interface RenderDeps<
     origin: RenderOrigin,
     session: SessionId,
   ) => ConfigRevision | null;
-  // The gates a load builds against (StateDeps).
-  gates: Gates;
   // What a view draws from (src/renderer/session-source.ts); a test drawing no
   // view's own payload passes SOURCES_NOTHING.
   source: SourceOf<S>;
@@ -229,9 +227,6 @@ export interface StateDeps {
   // Where the user's home is: a `~` in a plugin's data path names it.
   readonly locations: Locations;
   readonly sessionState: SessionStateRW;
-  // The gates a config's sessions click through, which a load builds once so a
-  // config that cannot gate fails there.
-  readonly gates: Gates;
   // The compile for a config's compile key. A cache shares one between every
   // entry whose config compiles alike (RenderCache's table); a one-shot load
   // has no other entry to share with and compiles its own.
@@ -278,17 +273,22 @@ export interface RenderCacheObservers {
 export type ReloadedEntry = Readonly<
   Pick<
     CacheEntry,
-    "origin" | "configLayers" | "revision" | "lastError" | "lastWarnings"
+    | "origin"
+    | "configLayers"
+    | "revision"
+    | "lastError"
+    | "lastWarnings"
+    | "lastBroken"
   >
 > & { readonly state: Readonly<Pick<DslRenderState, "config">> };
 
 // [LAW:types-are-the-program] The DSL render state for an entry is one
 // bundle, never null: an entry can ALWAYS render. It is seeded with the
-// bundled default's state at creation and
-// replaced by each config that loads; a config that fails to load leaves it
-// as it was. So the bar under a load error is the best config the entry has
-// — the last one that loaded, or the bundled default before any has — and
-// the settings menu (the door back to the file) exists from the first
+// bundled default's state at creation and replaced by each load; a broken
+// file is no failure, since the load takes the rest of the chain and names it
+// (`lastBroken`). A load or build that throws is a defect, and leaves the
+// state as it was — the last one built, or the bundled default before any —
+// so the settings menu (the door back to the file) exists from the first
 // render, through the same synthesis every config gets.
 //
 // `store` and `registry` are the entry's DIRECTORY home: the sources no
@@ -436,8 +436,9 @@ export interface LoadCause {
 
 // [LAW:nothing-unseen] Every (re)load's outcome, success and failure alike:
 // why it ran, whether it built a state or kept the one served, the files it
-// resolved, what failed or warned, the repository the origin's directories
-// belong to and how it stands, and why its worktree link could not be proven.
+// resolved, which of them it drew without and why, what failed or warned, the
+// repository the origin's directories belong to and how it stands, and why
+// its worktree link could not be proven.
 export function configLoadedLine(
   entry: ReloadedEntry,
   cause: LoadCause,
@@ -445,7 +446,8 @@ export function configLoadedLine(
 ): string {
   const { repo } = entry.revision.snapshot;
   const { projectDir, cwd } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  const broken = entry.lastBroken;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : JSON.stringify(broken.map((e) => e.message))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 
 export function configDisposeLine(
@@ -455,18 +457,19 @@ export function configDisposeLine(
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
 }
 
-// [LAW:one-source-of-truth] Each entry tracks the last *valid* DSL state +
-// the last error AND last warning from a reload attempt. A state is only
-// ever replaced by a state — a load failure means "show the error but keep
-// rendering with what we had", and what we had is the bundled default until
-// a config loads. Errors are scoped to the cache key (which includes cwd /
-// projectDir) so a broken config in repo A cannot pollute repo B.
+// [LAW:one-source-of-truth] Each entry tracks the last DSL state built + the
+// last error AND last warning from a reload attempt. A state is only ever
+// replaced by a state — a load or build that throws means "show the error but
+// keep rendering with what we had", and what we had is the bundled default
+// until a state is built. Errors are scoped to the cache key (which includes
+// cwd / projectDir) so a defect loading repo A's config cannot touch repo B's.
 //
 // [LAW:one-type-per-behavior] error and warning are distinct severities, so
-// they get distinct channels. `lastError` is load-fatal (config didn't
-// parse / validate); `lastWarnings` are advisory (e.g., extension collision —
+// they get distinct channels. `lastError` is a load that threw (a defect);
+// `lastBroken` names each file the load drew without (an error the person can
+// fix in that file); `lastWarnings` are advisory (e.g., extension collision —
 // load succeeded but something the user should know about). The render path
-// surfaces both through one diagnostics composer in src/renderer/draw-bar.ts.
+// surfaces them through one diagnostics composer in src/renderer/draw-bar.ts.
 // [LAW:types-are-the-program] `projectDir` and `cwd` are required inputs to
 // every render request. The wire boundary in render-checkpoint.ts validates the
 // underlying hookData and returns BAD_REQUEST when either is absent, so by
@@ -501,6 +504,10 @@ export interface CacheEntry {
   // not read the load either, so it still lands on the host's offer.
   fault: string | null;
   lastWarnings: readonly Advisory[];
+  // [LAW:no-silent-failure] Each file of the chain the latest load drew
+  // without, naming why. A fact of the files' texts, as the warnings are, not
+  // of the state: two texts that draw one bar share it, and only this moves.
+  lastBroken: readonly BrokenFileError[];
   readonly state: DslRenderState;
 }
 
@@ -605,27 +612,27 @@ export function userAuthoredRoots(
 // what became of it: a state `built`, the served state `kept` because the
 // resolve named the inputs it was built from, or `failed`, with the error and
 // the file to blame. A state XOR an error, never both, never neither.
-// `warnings` and `layers` are facts of the attempt regardless of arm
-// (collision detection runs on a broken file too).
+// `warnings`, `broken` and `layers` are facts of the attempt regardless of
+// arm (collision detection runs on a broken file too).
 export type LoadOutcome = {
   readonly layers: readonly string[];
-  readonly warnings: readonly Advisory[];
-} & (
-  | {
-      readonly kind: "built" | "kept";
-      readonly state: DslRenderState;
-      readonly error: null;
-    }
-  | {
-      readonly kind: "failed";
-      readonly state: null;
-      readonly error: string;
-      // What was thrown, its type and stack intact: a defect in the load is
-      // told apart from a config the load refused by this, never by its
-      // message.
-      readonly cause: unknown;
-    }
-);
+} & TextFacts &
+  (
+    | {
+        readonly kind: "built" | "kept";
+        readonly state: DslRenderState;
+        readonly error: null;
+      }
+    | {
+        readonly kind: "failed";
+        readonly state: null;
+        readonly error: string;
+        // What was thrown, its type and stack intact: a defect in the load is
+        // told apart from a config the load refused by this, never by its
+        // message.
+        readonly cause: unknown;
+      }
+  );
 
 // What a load did with what it read, for the `config loaded` line.
 export type Settled = LoadOutcome["kind"];
@@ -669,21 +676,26 @@ type LoadFacts = Pick<
   | "sources"
 >;
 
-// What resolving a config's files came to: the load, and the advisories the
-// resolve earned. The advisories are the text's own (a duplicate key names its
-// line), which the load's key does not cover, so two texts that load alike
-// share the load and each keep their own advisories.
-export interface Resolved {
+// What a load said about its files' texts: the advisories they earned, and
+// each file it drew without and why. Both are the texts' own (a duplicate key,
+// a syntax error, each names its line), which the load's key does not cover,
+// so two texts that load alike share the load and each keep what they said.
+export interface TextFacts {
+  readonly warnings: readonly Advisory[];
+  readonly broken: readonly BrokenFileError[];
+}
+
+// What resolving a config's files came to: the load, and what the texts said.
+export interface Resolved extends TextFacts {
   readonly kind: "resolved";
   readonly load: Load;
-  readonly warnings: readonly Advisory[];
 }
 
 // A load the table holds, with each text that loaded to it: by the digest of
-// the files read (`ConfigRevision.load`), the advisories that text earned.
+// the files read (`ConfigRevision.load`), what that text said.
 interface HeldLoad {
   readonly load: Load;
-  readonly texts: Map<string, readonly Advisory[]>;
+  readonly texts: Map<string, TextFacts>;
 }
 
 // An attempt at a state from a load: the served state `kept` when it was
@@ -746,6 +758,11 @@ function loadKey({ loaded, files, sources }: LoadOutput): string {
       // diagnostics the drops ride the state, positions and all, so a state
       // kept across an edit that moved a drop would name the old line.
       dropped: loaded.dropped.map((e) => e.message),
+      // Not keyed: the texts' own, each resolve's (`TextFacts`). The files a
+      // load takes are keyed above, so an edit to a broken file that leaves
+      // it broken keeps the state and its views.
+      broken: null,
+      warnings: null,
       // Not keyed: placed from the layers' own configs and inserts, keyed
       // above.
       placed: null,
@@ -778,21 +795,17 @@ function declaredSources(config: DslConfig): DeclaredSources {
   return sources;
 }
 
-// [LAW:single-enforcer] Load a chain from its files: each layer validated
-// over the layers it joins, so cross-ref diagnostics name the failing file's
-// own paths and lines, and every advisory a layer earns appended before its
-// validation, so a cross-ref failure still carries them (a duplicate key
-// names its line beside the error).
+// [LAW:single-enforcer] Load a chain from its files: the files that load
+// together drawn, each broken one named (loadSnapshot), and every advisory
+// the load earned — a broken file's own beside its error (a duplicate key
+// names its line). A throw is the load's defect, which the attempt records.
 function resolveLoad(
   files: LoadSource,
   home: string,
   region: RegionalSettings,
 ): Resolved | Failed {
-  const warnings: Advisory[] = [];
   try {
-    const loaded = loadSnapshot(files, home, DEFAULT_DSL_CONFIG, {
-      warned: (w) => warnings.push(...w),
-    });
+    const loaded = loadSnapshot(files, home, DEFAULT_DSL_CONFIG);
     const output = {
       loaded,
       files: configFiles(files.chain),
@@ -805,11 +818,11 @@ function resolveLoad(
         compile: compileIdentityOf(loaded.config, region),
         facts: loadFacts(output),
       },
-      warnings,
+      warnings: loaded.warnings,
+      broken: loaded.broken,
     };
   } catch (err) {
-    if (err instanceof ConfigError) warnings.push(...err.warnings);
-    return { kind: "failed", cause: err, warnings };
+    return { kind: "failed", cause: err, warnings: [] };
   }
 }
 
@@ -851,7 +864,7 @@ export class LoadTable {
     }
     const shared = this.loads.get(fresh.load.key);
     const held = shared ?? { load: fresh.load, texts: new Map() };
-    held.texts.set(source, fresh.warnings);
+    held.texts.set(source, { warnings: fresh.warnings, broken: fresh.broken });
     this.loads.set(fresh.load.key, held);
     // [LAW:nothing-unseen] Every resolve is a line, as every compile is, so a
     // directory that resolves what another already did shows in the log.
@@ -890,8 +903,8 @@ export class LoadTable {
     const failed = this.failures.get(source);
     if (failed !== undefined) return failed;
     for (const { load, texts } of this.loads.values()) {
-      const warnings = texts.get(source);
-      if (warnings !== undefined) return { kind: "resolved", load, warnings };
+      const said = texts.get(source);
+      if (said !== undefined) return { kind: "resolved", load, ...said };
     }
     return null;
   }
@@ -1004,16 +1017,11 @@ function buildRenderState(
     const probe = registry.view();
     warnings.push(...declareDslVariables(config, probe, at, VIEW_SCOPE));
     probe.dispose();
-    // [LAW:no-silent-failure] The gates this config's sessions click through
-    // are derived from its action table on demand (`gates`),
-    // so nothing is installed here. They are built once now so an action
-    // table that cannot gate — a built-in key re-claimed, two actions that
-    // contradict each other on one key — fails this load, never the first
-    // click. Memoized on the config, so a load's later states pay nothing.
-    deriveActionGates(deps.gates, config);
   } catch (err) {
+    // [LAW:no-silent-failure] Nothing a file says fails a build: the loader
+    // judged the config whole, its action table included. A throw here is the
+    // build's defect, carried with the advisories earned before it.
     registry.dispose();
-    if (err instanceof ConfigError) warnings.push(...err.warnings);
     return { kind: "failed", cause: err, warnings };
   }
 
@@ -1043,7 +1051,7 @@ function buildRenderState(
 // beside its error, and a reused state keeps the warnings its build earned.
 function settle(
   snapshot: ConfigSnapshot,
-  resolveWarnings: readonly Advisory[],
+  { warnings: resolveWarnings, broken }: TextFacts,
   attempt: Attempt,
 ): LoadOutcome {
   const layers = configPaths(snapshot);
@@ -1066,6 +1074,7 @@ function settle(
         layers,
         kind: attempt.kind,
         warnings: warnings(attempt.state.buildWarnings),
+        broken,
         state: attempt.state,
         error: null,
       };
@@ -1074,6 +1083,7 @@ function settle(
         layers,
         kind: "failed",
         warnings: warnings(attempt.warnings),
+        broken,
         state: null,
         error: thrown(attempt.cause),
         cause: attempt.cause,
@@ -1093,7 +1103,8 @@ export function loadOrigin(
 ): LoadOutcome {
   const { snapshot } = revision;
   const resolved = loads.resolve(revision);
-  if (resolved.kind === "failed") return settle(snapshot, [], resolved);
+  if (resolved.kind === "failed")
+    return settle(snapshot, { warnings: [], broken: [] }, resolved);
   const { load } = resolved;
   // [LAW:one-source-of-truth] The checkout is the snapshot's: discovery read
   // it for this origin's directory.
@@ -1104,7 +1115,7 @@ export function loadOrigin(
     served !== null && buildKeyOf(served) === buildKeyOf({ load, at })
       ? { kind: "kept", state: served }
       : buildRenderState(load, at, deps);
-  return settle(snapshot, resolved.warnings, attempt);
+  return settle(snapshot, resolved, attempt);
 }
 
 // [LAW:single-enforcer] Without an allowed last-good build, render the bundled
@@ -1140,12 +1151,24 @@ const NO_WRITABLE_LAYERS: readonly LayerRole[] = [];
 
 // [LAW:types-are-the-program] A view can offer writes or show why its
 // current config blocks them, even while it draws an older preview.
+// `unreadable` names each file the current observation cannot read, which is
+// why its role is missing from `roles`.
 export type ConfigAccess =
-  | { readonly kind: "available"; readonly roles: readonly LayerRole[] }
+  | {
+      readonly kind: "available";
+      readonly roles: readonly LayerRole[];
+      readonly unreadable: readonly BrokenFileError[];
+    }
   | { readonly kind: "unavailable"; readonly error: string };
 
 export function writableRoles(access: ConfigAccess): readonly LayerRole[] {
   return access.kind === "available" ? access.roles : NO_WRITABLE_LAYERS;
+}
+
+// The files a view cannot write because the host cannot read them now; none
+// is said where no write is available at all, whose error is said instead.
+export function unreadableOf(access: ConfigAccess): readonly BrokenFileError[] {
+  return access.kind === "available" ? access.unreadable : [];
 }
 
 // [LAW:one-source-of-truth] A session's view of one entry's state: the
@@ -1269,7 +1292,11 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     source: sourceOf,
     changed,
     log,
-    configAccess = () => ({ kind: "available", roles: state.writable }),
+    configAccess = () => ({
+      kind: "available",
+      roles: state.writable,
+      unreadable: [],
+    }),
     whole,
   }: ViewDeclaring<S>,
   currentRequest?: () => F,
@@ -1715,6 +1742,7 @@ export class RenderCache<
       lastError: loaded.error,
       fault: null,
       lastWarnings: loaded.warnings,
+      lastBroken: loaded.broken,
       get state() {
         return this.selected.state;
       },
@@ -1727,6 +1755,7 @@ export class RenderCache<
       lastError: observable,
       fault: observable,
       lastWarnings: observableRef,
+      lastBroken: observableRef,
     });
     // [LAW:single-enforcer] Reference, insert, then bound and notify. From the
     // moment the entry is in the map it is reachable for eviction and
@@ -2107,13 +2136,16 @@ export class RenderCache<
         .map((entry) => entry.fault ?? entry.lastError)
         .find((thrown) => thrown !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
-    for (const { role, path, content } of held.snapshot.chain)
-      if (content.kind === "unreadable")
-        return {
-          kind: "unavailable",
-          error: `The ${role} config layer at ${path} could not be read: ${content.error}`,
-        };
-    return { kind: "available", roles: whole.state.writable };
+    // The files a click may write are the current observation's, whatever an
+    // open edit's preview pinned: one the host cannot read now is no place to
+    // write, and is named as the reason. Any other broken file closes nothing
+    // — the bar names it, and each write proves its own file loads.
+    const { chain } = held.snapshot;
+    return {
+      kind: "available",
+      roles: configFiles(chain).writable,
+      unreadable: unreadableFiles(chain),
+    };
   }
 
   private leaseOf(view: SessionView<S, F>): ViewReferences {
@@ -2504,8 +2536,9 @@ export class RenderCache<
   // Re-populate `entry` from `snapshot`, for `cause`.
   //
   // - Load success: swap the fresh state in, retire the prior one.
-  // - Load failure: keep the prior state if still approved, otherwise serve
-  //   the current snapshot's bundled default. Both report the load error.
+  // - A load or build that throws: keep the prior state if still approved,
+  //   otherwise serve the current snapshot's bundled default. Both report the
+  //   error.
   //
   // [LAW:single-enforcer] hot-reload contract: any reload that produces a
   // new DslConfig retires the old state, and `reclaim` disposes its
@@ -2561,6 +2594,7 @@ export class RenderCache<
       entry.lastError = loaded.error;
       entry.fault = null;
       entry.lastWarnings = loaded.warnings;
+      entry.lastBroken = loaded.broken;
     });
     // Every step after the take runs whatever another throws, and their
     // throws are raised together: a step one throw skipped would stay

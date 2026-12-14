@@ -21,7 +21,6 @@ import {
   CLICK_VERBS,
 } from "../helpers/click";
 import { answerRepo } from "../helpers/repo-approval";
-import { bareGates } from "../helpers/gates";
 import { encodeSegments } from "../../src/click/wire";
 import { type VerbContext } from "../../src/renderer/verbs";
 import { SessionState } from "../../src/renderer/session-state";
@@ -88,7 +87,6 @@ function session(): {
       clock: systemTimekeeper,
       stateDir: stateDir(durable.host),
       locations: locations(durable.host),
-      gates: bareGates(),
       sessionState,
       watchers,
       source: SOURCES_NOTHING,

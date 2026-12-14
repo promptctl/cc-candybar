@@ -7,7 +7,6 @@ import { diskFiles } from "../../src/daemon/config-discovery/discovery-files";
 import {
   loadConfigSource,
   loadSnapshot,
-  type ChainTrace,
   type ConfigLayer,
   type LoadContext,
   type LoadedChain,
@@ -47,7 +46,6 @@ export function loadFile(
 export function loadChain(
   chain: readonly ConfigLayer[],
   dflt: DslConfig,
-  trace: ChainTrace,
   {
     locs = testLocs(),
     cwd,
@@ -64,5 +62,5 @@ export function loadChain(
     sessionPlugins(installedRoots(locs), diskFiles.checkout(cwd ?? locs.home)),
     chain.map((l) => layerOf(l.role, l.path, content(l.path), locs.home)),
   );
-  return loadSnapshot(snapshot, locs.home, dflt, trace);
+  return loadSnapshot(snapshot, locs.home, dflt);
 }

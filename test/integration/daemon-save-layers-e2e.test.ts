@@ -14,6 +14,7 @@ import path from "node:path";
 
 import { linksOf } from "../../src/click/read";
 import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/disclosure";
+import { LAYER_ROLES } from "../../src/config/layer-role";
 import {
   openFrameStream,
   type StreamEnd,
@@ -96,6 +97,13 @@ const globalsOf = (file: string): Record<string, unknown> =>
 
 const SID = "save-layers";
 
+// The levels the open save menu offers, as it draws them, lowest first.
+const LEVELS: ReadonlySet<string> = new Set(LAYER_ROLES);
+const levelsOffered = (frame: Parameters<typeof linksOf>[0]): string[] =>
+  linksOf(frame)
+    .map(({ text }) => text)
+    .filter((text) => LEVELS.has(text));
+
 async function draftWrap(
   daemon: InWorkerDaemon,
   project: string,
@@ -131,7 +139,11 @@ const ASKING = `{
 `;
 
 describe("save writes the layer it is asked for", () => {
-  test("settings offers no save or durable reset when the config has no writable layer", async () => {
+  // A file that cannot be read is broken: it is never written over, and it
+  // withdraws its own level alone. The save menu offers every level whose
+  // file can be written, and the resets, which write the user's file, are
+  // withdrawn.
+  test("an unreadable user's file withdraws its own level from the save and the durable resets, and the other levels stay offered", async () => {
     await withProject(ASKING, async ({ daemon, project, userFile }) => {
       fs.rmSync(userFile);
       fs.mkdirSync(userFile);
@@ -140,14 +152,19 @@ describe("save writes the layer it is asked for", () => {
       const drafted = await render(daemon, SID, project);
       expect(textOf(drafted)).toContain("☐ wrap");
       const labels = linksOf(drafted).map(({ text }) => text);
-      for (const label of ["💾 save 1", "↺", "⟲"]) {
+      for (const label of ["↺", "⟲"]) {
         expect(labels).not.toContain(label);
       }
+      await click(daemon, linkTo(drafted, "💾 save 1"));
+      expect(levelsOffered(await render(daemon, SID, project))).toEqual([
+        "project",
+        "local",
+      ]);
       expect(fs.statSync(userFile).isDirectory()).toBe(true);
     });
   });
 
-  test("a failed reload keeps the draft but withdraws save until a layer loads", async () => {
+  test("a reload that breaks the user's file keeps the draft, and the save offers the user's level again once the file reads", async () => {
     await withProject(ASKING, async ({ daemon, project, userFile }) => {
       await draftWrap(daemon, project);
       expect(textOf(await render(daemon, SID, project))).toContain("💾 save 1");
@@ -158,18 +175,22 @@ describe("save writes the layer it is asked for", () => {
         SID,
         project,
         (frame) => textOf(frame).includes("⚠"),
-        "a config load failure over the current draft",
+        "the broken user's file named over the current draft",
       );
       expect(textOf(retained)).toContain("☐ wrap");
-      expect(textOf(retained)).not.toContain("💾 save 1");
+      await click(daemon, linkTo(retained, "💾 save 1"));
+      expect(levelsOffered(await render(daemon, SID, project))).toEqual([
+        "project",
+        "local",
+      ]);
       fs.rmSync(userFile, { recursive: true });
       fs.writeFileSync(userFile, ASKING);
       await renderUntil(
         daemon,
         SID,
         project,
-        (frame) => textOf(frame).includes("💾 save 1"),
-        "save to return with the readable file",
+        (frame) => levelsOffered(frame).includes("user"),
+        "the user's level offered again with the readable file",
       );
     });
   });

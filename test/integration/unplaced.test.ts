@@ -144,35 +144,32 @@ describe("withoutUnplaced", () => {
   });
 });
 
-describe("a chain whose merge fails", () => {
+describe("a chain with a broken file", () => {
   // The lower file places a segment nothing declares, which the bar draws
-  // past; the upper file names an action nothing declares, which refuses it.
+  // past; the upper file names an action nothing declares, which breaks it.
   const FILES: Record<string, string> = {
     "/lower.json5": `{ segments: { a: { template: "a" } }, root: { h: ["a", "ghost"] } }`,
     "/upper.json5": `{ segments: { t: { template: '{{ action "nope" "x" }}' } }, root: { h: ["t"] } }`,
   };
-  test("is blamed on the error that refused it, not on a lower file's undeclared placement", () => {
-    const load = () =>
-      loadChain(
-        ["/lower.json5", "/upper.json5"].map(homeLayer),
-        DEFAULT_DSL_CONFIG,
-        { warned: () => {} },
-        { texts: (p) => FILES[p]! },
-      );
-    expect(load).toThrow(ConfigError);
-    expect(load).toThrow(/upper\.json5[\s\S]*nope/);
-    expect(load).not.toThrow(/ghost/);
+  test("leaves out the file its error names, not a lower file with an undeclared placement", () => {
+    const { layers, broken, dropped } = loadChain(
+      ["/lower.json5", "/upper.json5"].map(homeLayer),
+      DEFAULT_DSL_CONFIG,
+      { texts: (p) => FILES[p]! },
+    );
+    expect(layers.map((l) => l.path)).toEqual(["/lower.json5"]);
+    expect(broken.map((e) => e.file)).toEqual(["/upper.json5"]);
+    expect(broken[0]!.message).toMatch(/upper\.json5[\s\S]*nope/);
+    expect(broken[0]!.message).not.toMatch(/ghost/);
+    expect(dropped.map((e) => e.file)).toEqual(["/lower.json5"]);
   });
 });
 
 describe("a lower layer's undeclared placement", () => {
   const chain = (files: Record<string, string>) =>
-    loadChain(
-      Object.keys(files).map(homeLayer),
-      DEFAULT_DSL_CONFIG,
-      { warned: () => {} },
-      { texts: (p) => files[p]! },
-    );
+    loadChain(Object.keys(files).map(homeLayer), DEFAULT_DSL_CONFIG, {
+      texts: (p) => files[p]!,
+    });
   const LOWER = `{ segments: { a: { template: "a" } }, root: { h: ["a", "gti"] } }`;
 
   test("is dropped and reported against the file that wrote it, at its own line, whether or not the file above drops its own", () => {

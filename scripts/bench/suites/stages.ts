@@ -177,7 +177,6 @@ export const STAGES: readonly Benchmark[] = [
             ),
             locs.home,
             DEFAULT_DSL_CONFIG,
-            { warned: () => {} },
           );
         });
         return measured([{ name: "load", samples: ms }]);

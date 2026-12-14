@@ -7,7 +7,6 @@ import {
 // A config fixture uses the same loader, compiler, collector and DSL renderer as the statusline.
 import type { ConfigSnapshot } from "../../../src/config/config-snapshot";
 import { locations } from "../../../src/daemon/paths";
-import { createGates, deriveActionGates } from "../../../src/daemon/foundations/gates";
 import { diskFiles } from "../../../src/daemon/config-discovery/discovery-files";
 import {
   installedRoots,
@@ -121,15 +120,17 @@ export function prepareSnapshot(
   const layers = snapshot.chain
     .filter((l) => l.content.kind === "text")
     .map((l) => l.path);
-  const loaded = loadSnapshot(snapshot, world.host.home, DEFAULT_DSL_CONFIG, {
-    warned: (w) => warnings.push(...w.map(({ message }) => message)),
-  });
+  const loaded = loadSnapshot(snapshot, world.host.home, DEFAULT_DSL_CONFIG);
+  warnings.push(...loaded.warnings.map(({ message }) => message));
+  // [LAW:no-silent-failure] A fixture draws the config it names whole: a file
+  // the bar would draw without is the fixture's error, not a quieter draw.
+  if (loaded.broken.length > 0)
+    throw new Error(loaded.broken.map((e) => e.message).join("\n"));
   const { config } = loaded;
   const authored = userAuthoredRoots(
     loaded.layers,
     configFiles(snapshot.chain).user,
   );
-  deriveActionGates(createGates(), config);
   const store = new VariableStore(world.clock);
   const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({

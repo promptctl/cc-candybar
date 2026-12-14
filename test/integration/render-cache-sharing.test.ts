@@ -50,7 +50,6 @@ import { LEVEL_KEY } from "../../src/config/view-level";
 import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { handedIn } from "../helpers/stored-state";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { configHost, originOf } from "../helpers/config-host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
@@ -89,14 +88,12 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
   });
   cleanups.push(() => watchers.closeAll());
   const sessionState = new SessionState();
-  const gates = bareGates();
   const cache = new RenderCache(
     {
       region: SAMPLE_REGION,
       editRevision: () => null,
       clock: systemTimekeeper,
       locations: locs(),
-      gates,
       sessionState,
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
@@ -114,7 +111,6 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
   cleanups.push(() => configs.close());
   return {
     cache,
-    gates,
     originAt: configs.at,
     configs,
     lines,
@@ -317,9 +313,9 @@ describe("entries share a compile exactly when their configs compile alike", () 
     expect(cache.stats).toMatchObject({ size: 4, compiles: 1, loads: 1 });
   });
 
-  // A config that fails to load fails alike in every directory, so a restart
-  // with many sessions open over it refuses it once, not once per directory.
-  test("a config that fails to load is resolved once across its entries", () => {
+  // A broken config is broken alike in every directory, so a restart with
+  // many sessions open over it resolves it once, not once per directory.
+  test("a broken config is resolved once across its entries", () => {
     const { cache, originAt, lines } = makeCache(64 * COMPILE_BYTES);
     const broken = file("broken.json5", `{ variables: { x: { kind: "bogus" } } }`);
     const entries = ["a", "b", "c"].map((d) => {
@@ -327,9 +323,10 @@ describe("entries share a compile exactly when their configs compile alike", () 
       fs.mkdirSync(cwd);
       return cache.getOrCreate(originAt(cwd, cwd, broken));
     });
-    for (const e of entries) expect(e.lastError).not.toBeNull();
+    for (const e of entries)
+      expect(e.lastBroken.map((b) => b.file)).toEqual([broken]);
     expect(
-      lines.filter((l) => l.startsWith("render-cache load failed ")),
+      lines.filter((l) => l.startsWith("render-cache load ")),
     ).toHaveLength(1);
   });
 
@@ -350,38 +347,21 @@ describe("entries share a compile exactly when their configs compile alike", () 
   });
 });
 
-// A load can fail after its compile is built: the gates are derived from the
-// action table last. The table learns a compile only from a state it serves,
-// so the refused load leaves none that nothing could ever reclaim.
-test("a load that fails after compiling leaves no compile behind", () => {
-  const { cache, originAt, sessionState } = makeCache(64 * COMPILE_BYTES);
+// An action table that cannot gate its clicks is the loader's verdict on its
+// file, so the file is left out before anything is compiled from it: the
+// entry's one load draws the chain without it, through the one compile.
+test("a file whose actions cannot gate is left out before any compile of it", () => {
+  const { cache, originAt } = makeCache(64 * COMPILE_BYTES);
   const clash = file(
     "clash.json5",
     `{ actions: { step: { set: "k", min: 0, max: 3, by: 1 }, flip: { set: "k", cycle: ["x", "y"] } } }`,
   );
   const entry = cache.getOrCreate(originAt(dir, dir, clash));
-  expect(entry.lastError).toMatch(/key "k" is an integer spec/);
-  // The entry draws the bundled default: its compile is the only one held.
-  // The refused config's load stays while the entry names it, so another
-  // directory refuses it without resolving it again.
-  expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 2 });
-});
-
-test("a load reports an action that claims a daemon-held key before its first click", () => {
-  const { cache, gates, originAt } = makeCache(Number.MAX_SAFE_INTEGER);
-  const release = gates.state.register("daemon.example", []);
-  try {
-    const config = file(
-      "held.json5",
-      `{ actions: { page: { set: 'daemon.example', int: true } } }`,
-    );
-    const entry = cache.getOrCreate(originAt(dir, dir, config));
-    expect(entry.lastError).toContain(
-      'key "daemon.example" is written by the daemon\'s own links',
-    );
-  } finally {
-    release();
-  }
+  expect(entry.lastError).toBeNull();
+  expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+    [clash, expect.stringMatching(/key "k" is an integer spec/)],
+  ]);
+  expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 1 });
 });
 
 describe("the cache is bounded by bytes", () => {

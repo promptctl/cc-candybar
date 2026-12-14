@@ -138,6 +138,26 @@ export class DroppedFileError extends ConfigError {
   }
 }
 
+// [LAW:types-are-the-program] A file of the chain that does not load, so the
+// bar is drawn without it, and the prompt a click on its ⚠ copies. `file` is
+// the file left out; the message is what refused it, which names the file the
+// refusal was reported against — almost always the same one.
+export class BrokenFileError extends ConfigError {
+  readonly prompt: string;
+
+  constructor(file: string, cause: ConfigError) {
+    super(file, cause.issues);
+    this.name = "BrokenFileError";
+    this.message = cause.message;
+    this.prompt = [
+      "Fix my cc-candybar statusline config. One of its files does not load, so the bar is drawn without it.",
+      `Config file to fix: ${file}`,
+      this.message,
+      "Make this file load without changing any other config file.",
+    ].join("\n\n");
+  }
+}
+
 // ─── Best-effort source-line lookup ──────────────────────────────────────────
 
 // Walk source forward, finding each path component as a JSON5 key in turn.

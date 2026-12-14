@@ -16,6 +16,10 @@ import path from "node:path";
 
 import { renderConfig } from "../helpers/config-fixture";
 import { configResolutionNotice } from "../../src/config/dsl-loader";
+import {
+  BrokenFileError,
+  ConfigError,
+} from "../../src/config/loader/diagnostics";
 import { resolutionOf } from "../helpers/config-search";
 import {
   repoUnreadNotice,
@@ -289,6 +293,7 @@ const loadedEntry: ReloadedEntry = {
   revision: revisionOf(NO_SNAPSHOT),
   lastError: null,
   lastWarnings: [],
+  lastBroken: [],
   state: undefined as never,
 };
 
@@ -312,6 +317,24 @@ test("the config loaded event names the repository's standing, and why its workt
   };
   const line = configLoadedLine(entry, { kind: "open" }, "built");
   expect(line).toContain(` repo=awaiting:/a unproven="/x is not there" `);
+});
+
+test("the config loaded event names each file the load drew without, and why", () => {
+  const file = "/p/.cc-candybar.json5";
+  const broken = new BrokenFileError(
+    file,
+    new ConfigError(file, [{ path: "", message: "could not be read: EACCES" }]),
+  );
+  expect(configLoadedLine(loadedEntry, { kind: "open" }, "built")).toContain(
+    " broken=none ",
+  );
+  expect(
+    configLoadedLine(
+      { ...loadedEntry, lastBroken: [broken] },
+      { kind: "open" },
+      "built",
+    ),
+  ).toContain(` broken=${JSON.stringify([broken.message])} `);
 });
 
 test("the question captures its session, directory and decision on each answer", () => {

@@ -32,6 +32,7 @@ import { type SessionId } from "../daemon/foundations/session-id";
 import type { EffectId } from "../renderer-interface/interface";
 import { repoQuestions } from "../config/repo-question";
 import {
+  unreadableOf,
   writableRoles,
   type CacheEntry,
   type RenderCache,
@@ -39,6 +40,7 @@ import {
   type SessionReference,
   type SessionView,
 } from "./render-cache";
+import type { BrokenFileError } from "../config/dsl-loader";
 import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
 import {
@@ -679,6 +681,22 @@ export function drawRender(
           },
         ]
       : []),
+    // A broken file is about itself, so a fix that leaves it broken for
+    // another reason stays its one message; it copies the prompt that fixes
+    // it. It is said once, whichever load left it out: the whole bar's, the
+    // drawn level's, or the host's current read, which an open edit's
+    // preview pinned past and which is why its write is withheld.
+    ...brokenFiles([
+      ...entry.whole.lastBroken,
+      ...entry.lastBroken,
+      ...unreadableOf(configAccess),
+    ]).map(
+      (e): DrawError => ({
+        about: aboutSubject("broken", e.file),
+        text: e.message,
+        copy: e.prompt,
+      }),
+    ),
     ...state.dropped.map(
       (e): DrawError => ({
         about: aboutSubject("dropped", e.file),
@@ -1195,14 +1213,25 @@ export function drawRender(
   };
 }
 
+// Each broken file once, the first naming of it kept: two loads that left one
+// file out say one thing about it.
+function brokenFiles(
+  named: readonly BrokenFileError[],
+): readonly BrokenFileError[] {
+  return named.filter(
+    (e, i) => named.findIndex((other) => other.file === e.file) === i,
+  );
+}
+
 // [LAW:types-are-the-program] What each error a draw lists is, named once:
-// the kind its fault is noted by, and what it is about: the file a dropped
-// write names, or the task that threw.
+// the kind its fault is noted by, and what it is about: the broken file, the
+// file a dropped write names, or the task that threw.
 type DrawErrorKind =
   | "refused-args"
   | "hints"
   | "hook"
   | "load"
+  | "broken"
   | "dropped"
   | "click"
   | "task-threw";

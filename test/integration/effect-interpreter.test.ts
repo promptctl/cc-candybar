@@ -19,6 +19,7 @@ import {
 } from "../../src/daemon/effect-interpreter.js";
 import type { RenderOrigin } from "../../src/config-hint.js";
 import type { LayerRole } from "../../src/config/layer-role.js";
+import type { Layer } from "../../src/config/config-snapshot.js";
 import {
   repoConfigs,
   repoConfigsPath,
@@ -501,4 +502,53 @@ test("a disjoint edit cannot make a range illegal during host rebase", () => {
   );
   expect(result).toMatchObject({reason:expect.stringContaining("warnAt")});
   expect(read(user)).toBe(concurrent);
+});
+
+// candybar-normal-app-lx3m.4w1: the host's proof refuses what the renderer's
+// refuses — a write that leaves its file, or another that loaded, broken —
+// and nothing else: a neighbour it cannot read is a broken file, as
+// discovery's is, and refuses no write to another file.
+describe("a host rebase beside a broken file", () => {
+  const rebased = (before: string, after: string, concurrent: string, chain: Layer[]) => {
+    const proposed = change(user, before, after);
+    fs.writeFileSync(user, concurrent);
+    return performChanges(
+      [{...proposed,target:{...proposed.target,digest:digestOf(user),sourceDigest:digestOf(JSON.stringify(before))}}],
+      null, {...places, snapshotOf: () => ({
+        chain, repo:null,plugins:[],strays:[],checkout:null,notices:[],watch:null,
+      })}, undefined, undefined, undefined, dir,
+    );
+  };
+  const userLayer = (text: string): Layer =>
+    ({role:"user",path:user,listed:{},content:{kind:"text",text}});
+  const projectLayer = (content: Layer["content"]): Layer =>
+    ({role:"project",path:project,listed:{},content});
+
+  test("lands beside a neighbour it cannot read", () => {
+    const before = "{globals:{padding:1,menuGlyph:'A'}}";
+    fs.rmSync(project);
+    fs.mkdirSync(project);
+    const result = rebased(
+      before,
+      before.replace("'A'", "'B'"),
+      before.replace("padding:1", "padding:2"),
+      [userLayer(before), projectLayer({kind:"unreadable",error:"EISDIR"})],
+    );
+    expect(result).toMatchObject({kind:"ok"});
+    expect(read(user)).toMatch(/padding:2,menuGlyph:'B'/);
+  });
+
+  test("refuses a write that would stop another file loading, naming it", () => {
+    const before = "{presets:{mine:{},other:{}},globals:{padding:1}}";
+    const concurrent = before.replace("padding:1", "padding:2");
+    fs.writeFileSync(project, "{globals:{preset:'mine'}}");
+    const result = rebased(
+      before,
+      before.replace("mine:{},", ""),
+      concurrent,
+      [userLayer(before), projectLayer({kind:"text",text:"{globals:{preset:'mine'}}"})],
+    );
+    expect(result).toMatchObject({kind:"refused",reason:expect.stringContaining(project)});
+    expect(read(user)).toBe(concurrent);
+  });
 });

@@ -34,7 +34,6 @@ import type { LayerRole } from "../../src/config/layer-role";
 import { LEVEL_KEY } from "../../src/config/view-level";
 import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
-import { bareGates } from "../helpers/gates";
 import { handedIn } from "../helpers/stored-state";
 
 const S1 = sessionIdOf("s1");
@@ -98,7 +97,6 @@ function levelCache(
       editRevision: () => null,
       clock: systemTimekeeper,
       locations: locations(HOST),
-      gates: bareGates(),
       sessionState,
       source,
       log: (_level, line) => {
@@ -233,6 +231,7 @@ describe("a session's bar at one saved level", () => {
       expect(whole).toEqual({
         kind: "available",
         roles: ["user", "project", "local"],
+        unreadable: [],
       });
       for (const level of ["user", "project"] as const) {
         hold(S1, level);
@@ -245,9 +244,10 @@ describe("a session's bar at one saved level", () => {
   });
 
   // A view held while every file loads; then the local file it cuts can no
-  // longer be read. The view at global still loads, and a file nobody could
-  // read is never written over.
-  test("a file the view cuts that could not be read still blocks every write", () => {
+  // longer be read. The view at global still loads, a file nobody could read
+  // is never written over, and it is named as the reason; the files that do
+  // load stay writable.
+  test("a file the view cuts that could not be read blocks its own write, and is named", () => {
     const { cache, hold, request, padding } = levelCache();
     try {
       cache.configure(origin(), THREE());
@@ -265,8 +265,14 @@ describe("a session's bar at one saved level", () => {
       using reference = cache.referenceView(S1);
       expect(padding(reference!.entry)).toBe(1);
       expect(reference!.view.configAccess()).toMatchObject({
-        kind: "unavailable",
-        error: expect.stringContaining("could not be read: EACCES"),
+        kind: "available",
+        roles: ["user", "project"],
+        unreadable: [
+          expect.objectContaining({
+            file: join(dir, "local.json5"),
+            message: expect.stringContaining("could not be read: EACCES"),
+          }),
+        ],
       });
     } finally {
       cache.close();
@@ -276,7 +282,9 @@ describe("a session's bar at one saved level", () => {
   // A view held while every file loads; then the local file it cuts stops
   // loading. The view at global loads; the whole bar does not, so a save
   // from the view would be refused, and the bar offers none.
-  test("a file the view cuts that does not load still blocks every write", () => {
+  // A file the view cuts that does not load is broken for the whole bar: it
+  // is named there, and closes no write to a file that loads.
+  test("a file the view cuts that does not load blocks no other write, and is named", () => {
     const { cache, hold, request, padding } = levelCache();
     try {
       cache.configure(origin(), THREE());
@@ -293,15 +301,21 @@ describe("a session's bar at one saved level", () => {
       request(S1);
       using reference = cache.referenceView(S1);
       expect(padding(reference!.entry)).toBe(1);
-      expect(reference!.view.configAccess().kind).toBe("unavailable");
+      expect(reference!.view.configAccess()).toMatchObject({
+        kind: "available",
+        roles: ["user", "project", "local"],
+      });
+      expect(reference!.entry.whole.lastBroken.map((e) => e.file)).toEqual([
+        join(dir, "local.json5"),
+      ]);
     } finally {
       cache.close();
     }
   });
 
   // The user's file draws an action only the project's declares: the whole
-  // bar loads, the files up to global do not, and the bar says so rather
-  // than draw a level it cannot.
+  // bar loads, the files up to global do not, and the level is drawn without
+  // the user's file, which it names, rather than failing.
   test("a level whose own files do not load says so on the bar", () => {
     const { cache, hold, request } = levelCache();
     try {
@@ -326,10 +340,11 @@ describe("a session's bar at one saved level", () => {
       expect(access().kind).toBe("available");
       hold(S1, "user");
       cache.settleViews();
-      expect(access()).toMatchObject({
-        kind: "unavailable",
-        error: expect.stringContaining("extra"),
-      });
+      expect(access().kind).toBe("available");
+      using reference = cache.referenceView(S1);
+      expect(
+        reference!.entry.lastBroken.map((e) => [e.file, e.message]),
+      ).toEqual([[join(dir, "user.json5"), expect.stringContaining("extra")]]);
     } finally {
       cache.close();
     }
