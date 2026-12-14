@@ -122662,16 +122662,30 @@ var LaunchedSessions = class {
     this.deps = deps;
   }
   deps;
-  standing = /* @__PURE__ */ new Set();
-  endedLaunches = /* @__PURE__ */ new Map();
+  launches = /* @__PURE__ */ new Map();
   // Holds a launch for as long as its lifeline stands, and returns what its
   // lifeline's close does: the launch ends if its agent is gone, and is let go
   // if the agent runs on without its launcher, its sessions then ending by
-  // silence like any other.
+  // silence like any other. A hold of a launch that has already ended (its
+  // launcher's last word, sent after the host judged its agent gone) changes
+  // nothing.
   // [LAW:no-ambient-temporal-coupling] The launch stands before the first
   // await, so a report that arrives meanwhile joins it.
   async hold(facts) {
-    const launch = this.launch(facts.launchId) ?? this.stand({
+    const known = this.current(facts.launchId);
+    if (known?.phase.kind === "ended") {
+      this.deps.log(
+        "info",
+        eventLine("launch held after its end", [
+          ["agent", facts.agent],
+          ["pid", String(facts.pid)],
+          ["launch", facts.launchId]
+        ])
+      );
+      return () => {
+      };
+    }
+    const launch = known ?? this.add({
       agent: facts.agent,
       pid: facts.pid,
       id: facts.launchId,
@@ -122680,7 +122694,7 @@ var LaunchedSessions = class {
       released: /* @__PURE__ */ new Set(),
       agents: /* @__PURE__ */ new Map([[facts.pid, AGENT]]),
       lifeline: 0,
-      agentEnded: false
+      phase: { kind: "standing" }
     });
     launch.lifeline += 1;
     const lifeline = launch.lifeline;
@@ -122702,25 +122716,23 @@ var LaunchedSessions = class {
     );
   }
   // [LAW:single-enforcer] The one judge of a report against the launches:
-  // one the launch its environment names finds is its agent's joins it,
-  // unless a restart took its session from that launch, and one from an
-  // ended launch's agent is refused. A report from a process that only
-  // inherited the launch's id is any other session's.
+  // one the standing launch its environment names finds is its agent's joins
+  // it, and one from an ended launch's agent is refused. A report from a
+  // process that only inherited the launch's id is any other session's.
   // [LAW:no-ambient-temporal-coupling] A report never waits on the launch's
   // reading of its process: it is answered now, and its session joins once
   // the process is known to be the agent's.
   admit(sighting2, launchId) {
     const { sessionId: sessionId2, pid: pid2 } = sighting2;
-    if (launchId === void 0 || pid2 === void 0) return ADMITTED;
-    const ended = this.endedLaunches.get(launchId);
-    const found3 = ended?.launch.agents.get(pid2);
-    if (ended !== void 0 && found3 !== void 0 && REFUSED_ONCE_ENDED[found3.kind] && this.deps.clock.monotonic() < ended.until)
+    const launch = launchId === void 0 ? void 0 : this.current(launchId);
+    const found3 = pid2 === void 0 ? void 0 : launch?.agents.get(pid2);
+    if (launch?.phase.kind === "ended" && found3 !== void 0 && REFUSED_ONCE_ENDED[found3.kind])
       return {
         kind: "refused",
-        reason: `session ${JSON.stringify(sessionId2)} came from launch ${launchId}, whose agent has exited`
+        reason: `session ${JSON.stringify(sessionId2)} came from launch ${launch.id}, whose agent has exited`
       };
-    const launch = this.launch(launchId);
-    if (launch !== void 0) this.reported(launch, pid2, sessionId2);
+    if (launch?.phase.kind === "standing" && pid2 !== void 0)
+      this.reported(launch, pid2, sessionId2);
     return ADMITTED;
   }
   // [LAW:one-source-of-truth] The claim a session's report makes on its pane:
@@ -122744,8 +122756,8 @@ var LaunchedSessions = class {
   // exits, cannot end the session the restart starts again and holds next,
   // and the old agent's last reports cannot bring it back into the old
   // launch. A restart called off before its new agent started gives the
-  // session back: to its launch if it stands, to its end if its agent has
-  // ended meanwhile.
+  // session back to its launch, which ends it at once if its agent has ended
+  // meanwhile.
   release(session) {
     const launch = this.holding(session);
     if (launch === void 0) return NOTHING_RELEASED;
@@ -122753,27 +122765,32 @@ var LaunchedSessions = class {
     launch.released = /* @__PURE__ */ new Set([...launch.released, session]);
     return () => {
       launch.released = without4(launch.released, session);
-      if (this.holding(session) !== void 0) return;
-      if (this.standing.has(launch)) this.join(launch, session);
-      else if (launch.agentEnded) this.deps.ended(/* @__PURE__ */ new Set([session]));
+      this.join(launch, session);
     };
   }
   // How many launches stand.
   get size() {
-    return this.standing.size;
+    return [...this.launches.values()].filter(
+      (launch) => launch.phase.kind === "standing"
+    ).length;
   }
-  stand(launch) {
-    this.standing.add(launch);
+  add(launch) {
+    this.launches.set(launch.id, launch);
     return launch;
   }
-  launch(id3) {
-    return this.find((launch) => launch.id === id3);
+  // The launch by its id, once every ended launch whose sweep has passed is
+  // forgotten.
+  current(id3) {
+    const now3 = this.deps.clock.monotonic();
+    for (const [key, launch] of this.launches)
+      if (launch.phase.kind === "ended" && launch.phase.until <= now3)
+        this.launches.delete(key);
+    return this.launches.get(id3);
   }
   holding(session) {
-    return this.find((launch) => launch.sessions.includes(session));
-  }
-  find(is2) {
-    for (const launch of this.standing) if (is2(launch)) return launch;
+    for (const launch of this.launches.values())
+      if (launch.phase.kind === "standing" && launch.sessions.includes(session))
+        return launch;
     return void 0;
   }
   // A session one of the launch's processes reported: it joins at once from
@@ -122823,30 +122840,41 @@ var LaunchedSessions = class {
   leave(launch, session) {
     launch.sessions = launch.sessions.filter((s) => s !== session);
   }
-  // [LAW:single-enforcer] The one way into a launch, for a session its
-  // launcher holds and for one its agent reported. A launch takes a session
-  // only while it stands, never one a restart took from it, and never one
-  // another launch holds: a session belongs to the launch it came to first
-  // until that launch lets it go, so a hold from an agent that has already
-  // exited cannot take a session a live agent's launch holds, and end it.
-  // [LAW:nothing-unseen] A session left with the launch that holds it is
-  // said: the launch that named it will not end it.
+  // [LAW:single-enforcer] The one way a session comes to a launch, whether
+  // its launcher's hold names it, its agent reports it, or a restart gives it
+  // back. A launch never takes one a restart took from it, nor one another
+  // launch holds: a session belongs to the launch it came to first until
+  // that launch lets it go, so a hold from an agent that has already exited
+  // cannot take a session a live agent's launch holds, and end it. Otherwise
+  // the launch's phase decides: a standing launch holds it, an ended one ends
+  // it now as it ended its others, and one let go leaves it to its silence as
+  // it left its others.
+  // [LAW:nothing-unseen] A session a launch left out is said, with why.
   join(launch, session) {
-    if (!this.standing.has(launch) || launch.released.has(session)) return;
     const holder = this.holding(session);
     if (holder === launch) return;
-    if (holder !== void 0) {
+    const kept2 = launch.released.has(session) ? "a restart released it" : holder === void 0 ? null : `launch ${holder.id} holds it`;
+    if (kept2 !== null) {
       this.deps.log(
         "info",
-        eventLine("launch already held", [
+        eventLine("launch left session out", [
           ["sid", session],
-          ["by", holder.id],
-          ["not", launch.id]
+          ["launch", launch.id],
+          ["why", kept2]
         ])
       );
       return;
     }
-    launch.sessions = [...launch.sessions, session];
+    switch (launch.phase.kind) {
+      case "standing":
+        launch.sessions = [...launch.sessions, session];
+        return;
+      case "ended":
+        this.deps.ended(/* @__PURE__ */ new Set([session]));
+        return;
+      case "let-go":
+        return;
+    }
   }
   // [LAW:no-silent-failure] A launch's lifeline closed: its agent is gone and
   // its sessions end, or it runs on and the launch is let go. Either is said.
@@ -122857,9 +122885,8 @@ var LaunchedSessions = class {
       startOf2(await launch.start),
       this.deps.probe
     );
-    if (launch.lifeline !== lifeline || !this.standing.has(launch)) return;
-    this.standing.delete(launch);
-    launch.agentEnded = !verdict.live;
+    if (launch.lifeline !== lifeline || launch.phase.kind !== "standing")
+      return;
     this.deps.log(
       "info",
       eventLine(verdict.live ? "launch let go" : "launch ended", [
@@ -122870,14 +122897,15 @@ var LaunchedSessions = class {
         ["why", `its agent ${verdict.why}`]
       ])
     );
-    if (verdict.live) return;
-    const now3 = this.deps.clock.monotonic();
-    for (const [id3, ended] of this.endedLaunches)
-      if (ended.until <= now3) this.endedLaunches.delete(id3);
-    this.endedLaunches.set(launch.id, {
-      launch,
-      until: now3 + SESSION_SWEEP_MS
-    });
+    if (verdict.live) {
+      launch.phase = { kind: "let-go" };
+      this.launches.delete(launch.id);
+      return;
+    }
+    launch.phase = {
+      kind: "ended",
+      until: this.deps.clock.monotonic() + SESSION_SWEEP_MS
+    };
     this.deps.ended(new Set(launch.sessions));
   }
 };

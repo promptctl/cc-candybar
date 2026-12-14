@@ -2,81 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1114",
-      "ref": "refs/pull/1114/merge",
-      "sha": "2fa209b915bee3d7ce251799375810fb55505ce0",
-      "timestamp": "2026-12-14T21:28:31.496Z",
-      "commits": [
-        {
-          "sha": "2fa209b915bee3d7ce251799375810fb55505ce0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T21:27:18Z",
-          "message": "Merge 96a994d483c5dc9e1eef96087233810aee7b7ac1 into b50c6330df028883479dd5e777cb530f25a2ea57\n"
-        },
-        {
-          "sha": "96a994d483c5dc9e1eef96087233810aee7b7ac1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:27:14-07:00",
-          "message": "Merge branch 'main' into fix/replay-chrome-launch-budget"
-        },
-        {
-          "sha": "66f0f989c4cab3ecd136771cb2ce3f8e5a163522",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T13:31:51-07:00",
-          "message": "Merge branch 'main' into fix/replay-chrome-launch-budget"
-        },
-        {
-          "sha": "35b3dd30a2e93054b1f24b80f60184d93023ae73",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:41:12-07:00",
-          "message": "Merge branch 'main' into fix/replay-chrome-launch-budget"
-        },
-        {
-          "sha": "5f1e0dd3cec7b4263a75a343c2d05d9273e85286",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:25:02-07:00",
-          "message": "fix(test): let the test's end stop Chrome and size the replay timeout for a cold start\n"
-        },
-        {
-          "sha": "b11d990818063bf68b69532087043cf3563ca4be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:22:49-07:00",
-          "message": "fix(test): name the Chrome deadline for the whole run it bounds\n"
-        },
-        {
-          "sha": "fc8f697aef1ff8e3c0ea3274a3b961e4bf5855eb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:21:34-07:00",
-          "message": "fix(test): run every Chrome replay through one deadline that names the launch and logs its time\n\nReplaces the beforeAll warm-up: one function builds the Chrome command line, applies one 60 s deadline whose expiry throws a launch error with the cause attached, and logs each run's duration so a CI log can separate launch from replay. The per-test budget is the deadline plus 15 s, set in the file.\n"
-        },
-        {
-          "sha": "44a4f6d613274e35267a642e3f7a08740ebdfd7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:17:51-07:00",
-          "message": "fix(test): launch Chrome once under its own budget before the window replays\n\nEach replay is its own headless Chrome process. The first one on a runner also paid the machine's cold start inside its 30 s test budget, and on a loaded CI runner (run 49351148401) it timed out as a replay failure while the six later replays passed at ~6.5 s each. A beforeAll now launches Chrome once with a 90 s budget and fails loudly naming the launch and its elapsed time.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
-      "sha": "a57b46b9c87d39ff7d8d7ccc51c8755790684207",
-      "timestamp": "2026-12-14T21:21:54.589Z",
+      "sha": "d580eaff23e5cab01d874251f81252fca10e3800",
+      "timestamp": "2026-12-14T21:37:21.611Z",
       "commits": [
         {
-          "sha": "a57b46b9c87d39ff7d8d7ccc51c8755790684207",
+          "sha": "d580eaff23e5cab01d874251f81252fca10e3800",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T21:20:33Z",
-          "message": "Merge fabc7190aa65f96b8e4da95a951c45fa6e99cca8 into b50c6330df028883479dd5e777cb530f25a2ea57\n"
+          "timestamp": "2026-12-14T21:36:07Z",
+          "message": "Merge 83f60a6c44d9ea0ca1bd12c62021a826c80341c9 into b50c6330df028883479dd5e777cb530f25a2ea57\n"
+        },
+        {
+          "sha": "83f60a6c44d9ea0ca1bd12c62021a826c80341c9",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:35:54-07:00",
+          "message": "fix(launch): a launch's phase is one value, and the last hold keeps its bound\n\nA launch is one record by its id whose phase is one value: standing on its\nlauncher's connection, let go, or ended until one sweep has passed. Whether a\nlaunch stands, whether its agent ended and how long it refuses late reports\nwere three facts kept in three places, and a hold of an ended launch built a\nsecond record under the same id. Now that hold changes nothing, and the way\ninto a launch reads the phase: a standing launch holds the session, an ended\none ends it at once (a session its agent reported while its process was\nstill being read no longer outlives the launch), and one let go leaves it to\nits silence. A session a launch leaves out is logged with why.\n\nThe relaunch helper's last hold measures the time left after each try, so a\ndaemon that takes the hold and never answers it is given up on within the\nmirrored bound, said as its silence, never as a zero read timeout.\n"
         },
         {
           "sha": "fabc7190aa65f96b8e4da95a951c45fa6e99cca8",
@@ -147,6 +90,70 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:19:37-07:00",
           "message": "feat(agents): an agent's launch says how its session is named at birth\n\nA bar that sights a session when candybar starts its agent has to name the\nsession the agent's own reports will name, or one agent shows as two. That\nis a fact of each agent, so it lives on its launch: Claude Code takes the id\ncandybar chooses after --session-id, and Antigravity CLI names a session\nwith no conversation yet by its own process id. freshLaunchOf is the one\nprojection that turns it into a start command and the session the started\nprocess is; the agy hook reads the same prefix, so the two cannot drift.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1114",
+      "ref": "refs/pull/1114/merge",
+      "sha": "2fa209b915bee3d7ce251799375810fb55505ce0",
+      "timestamp": "2026-12-14T21:28:31.496Z",
+      "commits": [
+        {
+          "sha": "2fa209b915bee3d7ce251799375810fb55505ce0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:27:18Z",
+          "message": "Merge 96a994d483c5dc9e1eef96087233810aee7b7ac1 into b50c6330df028883479dd5e777cb530f25a2ea57\n"
+        },
+        {
+          "sha": "96a994d483c5dc9e1eef96087233810aee7b7ac1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:27:14-07:00",
+          "message": "Merge branch 'main' into fix/replay-chrome-launch-budget"
+        },
+        {
+          "sha": "66f0f989c4cab3ecd136771cb2ce3f8e5a163522",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T13:31:51-07:00",
+          "message": "Merge branch 'main' into fix/replay-chrome-launch-budget"
+        },
+        {
+          "sha": "35b3dd30a2e93054b1f24b80f60184d93023ae73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:41:12-07:00",
+          "message": "Merge branch 'main' into fix/replay-chrome-launch-budget"
+        },
+        {
+          "sha": "5f1e0dd3cec7b4263a75a343c2d05d9273e85286",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:25:02-07:00",
+          "message": "fix(test): let the test's end stop Chrome and size the replay timeout for a cold start\n"
+        },
+        {
+          "sha": "b11d990818063bf68b69532087043cf3563ca4be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:22:49-07:00",
+          "message": "fix(test): name the Chrome deadline for the whole run it bounds\n"
+        },
+        {
+          "sha": "fc8f697aef1ff8e3c0ea3274a3b961e4bf5855eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:21:34-07:00",
+          "message": "fix(test): run every Chrome replay through one deadline that names the launch and logs its time\n\nReplaces the beforeAll warm-up: one function builds the Chrome command line, applies one 60 s deadline whose expiry throws a launch error with the cause attached, and logs each run's duration so a CI log can separate launch from replay. The per-test budget is the deadline plus 15 s, set in the file.\n"
+        },
+        {
+          "sha": "44a4f6d613274e35267a642e3f7a08740ebdfd7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:17:51-07:00",
+          "message": "fix(test): launch Chrome once under its own budget before the window replays\n\nEach replay is its own headless Chrome process. The first one on a runner also paid the machine's cold start inside its 30 s test budget, and on a loaded CI runner (run 49351148401) it timed out as a replay failure while the six later replays passed at ~6.5 s each. A beforeAll now launches Chrome once with a 90 s budget and fails loudly naming the launch and its elapsed time.\n"
         }
       ]
     },
