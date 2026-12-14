@@ -4,15 +4,22 @@
     {
       "version": "pr-1097",
       "ref": "refs/pull/1097/merge",
-      "sha": "47ca6ede779f3fc921c54cb13383e03a08805627",
-      "timestamp": "2026-12-14T14:41:15.283Z",
+      "sha": "cdc586507b699559c1dafb4bc230e310ba05c138",
+      "timestamp": "2026-12-14T14:47:12.143Z",
       "commits": [
         {
-          "sha": "47ca6ede779f3fc921c54cb13383e03a08805627",
+          "sha": "cdc586507b699559c1dafb4bc230e310ba05c138",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:40:03Z",
-          "message": "Merge 134c90752b47028a19747bff7b5794b32a3ab38d into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+          "timestamp": "2026-12-14T14:45:50Z",
+          "message": "Merge 4f81c9ec4b2a6d0505a431a3b434b9f8e8aa5cc8 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "4f81c9ec4b2a6d0505a431a3b434b9f8e8aa5cc8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:45:38-07:00",
+          "message": "docs(render): say what reads a session's document beside its one reader\n"
         },
         {
           "sha": "134c90752b47028a19747bff7b5794b32a3ab38d",
