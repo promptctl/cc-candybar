@@ -24,7 +24,9 @@ interface Painter {
 // frame and has nothing to put back: every frame is drawn through React.
 const UNPAINTED: Painter = { paintNext: () => undefined, restore: () => {} };
 // [LAW:no-defensive-null-guards] No tick is scheduled, so cancelling one
-// cancels nothing, and every tick is cancelled the same way.
+// cancels nothing, and every tick is cancelled the same way. The page's own
+// copy of the clock's `cancelsNothing`: the page bundle cannot load the
+// module that reads Node's timers.
 const NOTHING_SCHEDULED = (): void => {};
 
 export function bindWebKitEngine(bridge: RendererBridge): void {

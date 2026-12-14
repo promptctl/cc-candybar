@@ -83,6 +83,10 @@ export interface Timekeeper {
 // to `report`, and the task is otherwise run as the source runs it. A timer's
 // sync throw is reported where it is caught, since only the loop is beneath
 // it; a detached task's, as its rejection is, since its caller is.
+// [LAW:no-defensive-null-guards] What cancels a timer not yet armed: nothing,
+// so every timer is cancelled the same way.
+export const cancelsNothing = (): void => {};
+
 export function clockOver(
   source: TimerSource,
   report: ReportThrow,
@@ -104,30 +108,44 @@ export function clockOver(
     }
     settle(task, settled);
   };
-  function arm(
-    task: string,
-    ms: number,
-    fire: Task,
-    options: TimerOptions | undefined,
-    repeat: boolean,
-  ) {
+  const finite = (task: string, ms: number): void => {
     if (!Number.isFinite(ms))
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
-    const delay = Math.max(repeat ? 1 : 0, ms);
+  };
+  // Runs once at its deadline. A native timer can fire early or wait at most
+  // MAX_TIMER_MS, so it is armed again for what remains.
+  function once(task: string, ms: number, fire: Task, options?: TimerOptions) {
+    finite(task, ms);
     const callback = run(task, fire);
-    let deadline = source.monotonic() + delay;
+    const deadline = source.monotonic() + Math.max(0, ms);
+    let cancel = cancelsNothing;
+    const wait = (span: number) => {
+      cancel = source.timer(Math.min(span, MAX_TIMER_MS), due, options);
+    };
+    function due() {
+      const remaining = deadline - source.monotonic();
+      if (remaining > 0) wait(remaining);
+      else callback();
+    }
+    wait(Math.max(0, ms));
+    return () => cancel();
+  }
+  // Runs each period, at least a millisecond. A native interval already armed
+  // for the span is kept; only an early callback or a multi-week period arms a
+  // new span.
+  function every(task: string, ms: number, fire: Task, options?: TimerOptions) {
+    finite(task, ms);
+    const period = Math.max(1, ms);
+    const callback = run(task, fire);
+    let deadline = source.monotonic() + period;
     let armedFor: number | undefined;
-    let cancel: (() => void) | undefined;
+    let cancel = cancelsNothing;
     function schedule(wait: number) {
       const span = Math.min(wait, MAX_TIMER_MS);
-      // A native interval is already armed for the same span. Replace it
-      // only when an early callback or a multi-week period needs a new span.
-      if (repeat && span === armedFor) return;
-      if (repeat) cancel?.();
+      if (span === armedFor) return;
+      cancel();
       armedFor = span;
-      cancel = repeat
-        ? source.interval(span, due, options)
-        : source.timer(span, due, options);
+      cancel = source.interval(span, due, options);
     }
     function due() {
       const now = source.monotonic();
@@ -136,21 +154,19 @@ export function clockOver(
         schedule(remaining);
         return;
       }
-      if (repeat) {
-        deadline = now + delay;
-        schedule(delay);
-      }
+      deadline = now + period;
+      schedule(period);
       callback();
     }
-    if (repeat) Object.defineProperty(due, "name", { value: task });
-    schedule(delay);
-    return () => cancel?.();
+    Object.defineProperty(due, "name", { value: task });
+    schedule(period);
+    return () => cancel();
   }
   return {
     now: () => source.now(),
     monotonic: () => source.monotonic(),
-    after: (task, ms, fire, options) => arm(task, ms, fire, options, false),
-    every: (task, ms, fire, options) => arm(task, ms, fire, options, true),
+    after: once,
+    every,
     defer: (task, fire) => source.turn(run(task, fire)),
     detach: (task, fire) => {
       let settled: unknown;

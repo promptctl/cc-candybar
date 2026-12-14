@@ -45,7 +45,12 @@ import type { Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { types } from "node:util";
-import { elapsedMs, type Monotonic, type Timekeeper } from "../time";
+import {
+  cancelsNothing,
+  elapsedMs,
+  type Monotonic,
+  type Timekeeper,
+} from "../time";
 import { publishByLink } from "../utils/atomic-write";
 import { withoutRepositoryScopedEnv } from "../repository-cli";
 import type { SpawnedChild, Spawner } from "./spawner";
@@ -310,10 +315,6 @@ function refusalOf(
 // resolve. SIGTERM lets well-behaved children flush/clean up; SIGKILL is the
 // backstop so the promise cannot resolve while the child is still alive.
 const TIMEOUT_KILL_GRACE_MS = 250;
-
-// [LAW:no-defensive-null-guards] A timer not armed is cleared by clearing
-// nothing, so every launch clears its timers the same way.
-const disarmed = (): void => {};
 
 // The OS has no event for a process group's end, so a launch whose child has
 // ended samples for it.
@@ -806,9 +807,9 @@ async function launchPiped(
     let settled = false;
     // What clears each timer the launch has armed; one not armed clears
     // nothing.
-    let timer = disarmed;
-    let killTimer = disarmed;
-    let groupEndTimer = disarmed;
+    let timer = cancelsNothing;
+    let killTimer = cancelsNothing;
+    let groupEndTimer = cancelsNothing;
     let concludeTurn: (() => void) | null = null;
     // [LAW:dataflow-not-control-flow] Whether the close was caused by *our*
     // termination — and which — is data we have to carry. The OS doesn't tell
