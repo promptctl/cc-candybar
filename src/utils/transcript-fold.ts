@@ -91,14 +91,15 @@ export class TranscriptFold<S> {
     // since we last folded it, so the prior state stands. The hit counts as a
     // use, so an active session whose transcript is momentarily unchanged is
     // not evicted ahead of idle ones; an answer already standing is not
-    // stored again, so no view reading it wakes.
-    if (held?.folded && stamp !== "" && held.folded.cursor.stamp === stamp) {
-      const { folded, answer } = held;
-      if (answer.kind === "ok" && answer.value === folded.value) {
+    // stored again, so no view reading it wakes. No stamp ("") matches no
+    // cursor, whose stamp is always a read's.
+    if (prior?.cursor.stamp === stamp) {
+      const { answer } = held!; // `prior` is the held session's fold
+      if (answer.kind === "ok" && answer.value === prior.value) {
         this.sessions.touch(sessionId);
         return answer;
       }
-      return this.store(sessionId, folded, { kind: "ok", value: folded.value });
+      return this.store(sessionId, prior, { kind: "ok", value: prior.value });
     }
 
     const startedAt = this.clock.monotonic();
