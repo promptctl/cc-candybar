@@ -73,7 +73,7 @@ export function externalFeederDefinition<Id extends string>(
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    resume: null,
+    launch: null,
   };
 }
 

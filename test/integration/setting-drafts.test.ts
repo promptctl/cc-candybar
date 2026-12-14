@@ -4,6 +4,7 @@
 // `padding: 0`, which wins over top-level `globals` while it is active — the
 // case that decides where a save must write and what a pick compares against.
 
+import { wholeBar } from "../../src/config/view-level";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { locs } from "../helpers/host";
 import { mergeWithDefault } from "../../src/config/dsl-loader";
@@ -31,7 +32,7 @@ const picks =
   (key: string): string | null =>
     p[key] ?? null;
 const drafts = (source: string, p: Record<string, string>) =>
-  settingDrafts(config(source), picks(p)).map(
+  settingDrafts(wholeBar(config(source)), picks(p)).map(
     ({ sessionKey, value, target }) => ({
       sessionKey,
       value,

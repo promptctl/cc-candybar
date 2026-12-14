@@ -1,5 +1,6 @@
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
+import { wholeBar } from "../../src/config/view-level";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:behavior-not-structure] A plugin, end to end, as the two programs that
@@ -1031,6 +1032,10 @@ describe("an installed plugin", () => {
         source: SOURCES_NOTHING,
         changed: () => {},
         log: () => {},
+        whole: () => ({
+          config: wholeBar(unread.state!.config),
+          authoredRoots: unread.state!.authoredRoots,
+        }),
       });
       try {
         const s = unread.state!;
