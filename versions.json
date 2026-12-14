@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1095",
+      "ref": "refs/pull/1095/merge",
+      "sha": "7a4a998b5adf50915c7d715fdffe29b7e39f39c7",
+      "timestamp": "2026-12-14T11:54:48.751Z",
+      "commits": [
+        {
+          "sha": "7a4a998b5adf50915c7d715fdffe29b7e39f39c7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T04:53:30-07:00",
+          "message": "Merge a44bd26de0c05d9f2a31e7dae9dbc058535f2840 into 543e73c77a517163b424d542a11455632d6f7bda\n"
+        },
+        {
+          "sha": "a44bd26de0c05d9f2a31e7dae9dbc058535f2840",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T04:52:50-07:00",
+          "message": "fix(url-handler): a click goes down a forward only when the forward takes the connection\n\nThe handler took any file in ~/.cc-candybar/remote naming a link's key as a\nlive ssh forward. ssh leaves that file behind when the connection that bound\nit ends, and one left by an ssh session into the Mac itself names the Mac's\nown key, so every click on the Mac's own bars went to a socket nothing listens\non and was lost with \"the ssh forward for key … did not take the link\".\n\nThe handler now connects to each forward file naming the signer in turn and\nsends the frame on the first that accepts, else to its own daemon. A connect\ncarries none of the link. Every forward passed over is kept as what connect\nreturned, logged with the click, and named in the notice of a click that did\nnot land. Choosing the newest file by mtime, which stood in for liveness, is\ngone.\n\nThe socket half moves out of main.swift into delivery.swift, which has no\nAppKit, so check.sh runs it against real unix sockets: a stale socket file\nnaming the signer beside a listening daemon, a live forward beside a dead one,\nevery forward dead with no daemon, a path that is no socket, and a file gone\nafter the listing.\n\nTicket: candybar-ssh-links-16rz.god\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "543e73c77a517163b424d542a11455632d6f7bda",
