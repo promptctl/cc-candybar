@@ -492,6 +492,18 @@ const OUTPUT_LIMIT_ERROR = `output exceeded ${MAX_CAPTURED_BYTES} bytes`;
 export const timedOutError = (timeoutMs: number): string =>
   `timed out after ${timeoutMs / 1000} s`;
 
+// [LAW:parse-dont-validate] A launch's bound: a positive span, or none when
+// the launch states none. A span that is no positive number is the caller's
+// defect, refused loudly rather than read as "run forever".
+function deadlineOf(timeoutMs: number | undefined): number | null {
+  if (timeoutMs === undefined) return null;
+  if (!(Number.isFinite(timeoutMs) && timeoutMs > 0))
+    throw new RangeError(
+      `launch timeout must be a positive span: ${timeoutMs}`,
+    );
+  return timeoutMs;
+}
+
 // [LAW:single-enforcer] One reader per stream for the stream's whole life, and
 // one count of its bytes against MAX_CAPTURED_BYTES. While the launch runs it
 // decodes, keeping at most the bound and saying `full` past it, so the pipe
@@ -529,15 +541,7 @@ function capture(
   // Released at settle, so a drain holds nothing of the launch's result.
   let onEnd: CaptureEnds | null = ends;
   let end: DrainEnd = "closed";
-  // [LAW:no-silent-failure] A pipe's read error, before settle or after, is
-  // counted where it happens, never thrown into the launcher's loop. Before
-  // settle it ends the launch, so its truncated capture is never an `ok` one;
-  // after, it is a pipe event the bar shows.
-  stream?.on("error", (err) => {
-    stats.onPipeError(category);
-    if (onEnd === null) pipeEvent(state, "read-error", category);
-    else onEnd.failed(err);
-  });
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk: Buffer) => {
     if (onEnd === null) {
       dropped += chunk.length;
@@ -636,6 +640,24 @@ const captured = (stdinInput: string | Buffer | undefined): Pipes => ({
   },
 });
 
+// [LAW:no-silent-failure] A pipe's read error, before settle or after, is
+// counted where it happens, never thrown into the launcher's loop. Before
+// settle it ends the launch, so its truncated output is never an `ok` one;
+// after, it is a pipe event the bar shows. Captured and relayed streams alike.
+function reportReadErrors(
+  state: LaunchState,
+  category: LaunchCategory,
+  stream: Readable | null,
+  ends: () => CaptureEnds | null,
+): void {
+  stream?.on("error", (err) => {
+    state.scope.stats.onPipeError(category);
+    const live = ends();
+    if (live === null) pipeEvent(state, "read-error", category);
+    else live.failed(err);
+  });
+}
+
 // [LAW:single-enforcer] A channel's stream, decoded as it comes and heard
 // whole: nothing is kept, so nothing is bounded. A read error ends the launch
 // as a captured stream's does.
@@ -647,16 +669,15 @@ function relay(
   heard: (text: string) => void,
 ): Captured {
   const decoder = new StringDecoder("utf8");
-  stream?.on("error", (err) => {
-    state.scope.stats.onPipeError(category);
-    ends.failed(err);
-  });
+  let onEnd: CaptureEnds | null = ends;
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk: Buffer) => {
     const text = decoder.write(chunk);
     if (text !== "") heard(text);
   });
   return {
     take: () => {
+      onEnd = null;
       const tail = decoder.end();
       if (tail !== "") heard(tail);
       return "";
@@ -715,6 +736,7 @@ async function launchPiped(
   pipes: Pipes,
 ): Promise<LaunchResult> {
   const { stats, clock } = state.scope;
+  const deadline = deadlineOf(opts.timeoutMs);
   const refused = admit(state, opts.category, opts.signal);
   if (refused !== null) return refused;
   const t0 = clock.monotonic();
@@ -908,21 +930,26 @@ async function launchPiped(
     // `error` event settles that case. kill() on a pid-less child signals the
     // wrong target (verified: it can terminate the caller), so escalation is
     // gated on the pid actually existing.
+    // A group that ended between polls has nothing left to signal, and its id
+    // may no longer be the launch's.
+    const gone = () =>
+      (child.exitCode !== null || child.signalCode !== null) &&
+      (guarded === undefined || spawner.groupGone(guarded));
     const terminate = (cause: Terminated) => {
       if (terminated !== null) return;
-      // A group that ended between polls has nothing left to signal, and its id
-      // may no longer be the launch's. It did not time out; an abort and an
-      // overflow, which happened, still stand.
-      const ended = child.exitCode !== null || child.signalCode !== null;
-      if (ended && (guarded === undefined || spawner.groupGone(guarded))) {
-        terminated = cause.reason === "timeout" ? null : cause;
+      terminated = cause;
+      // An abort and an overflow happened, so they stand over an end the
+      // group reached on its own.
+      if (gone()) {
         groupEnded();
         return;
       }
-      terminated = cause;
       timer();
       unlisten();
       const pid = child.pid;
+      // [LAW:dataflow-not-control-flow] exception: a child whose spawn failed
+      // asynchronously has no pid, and signalling an undefined pid can reach
+      // the caller's own group; its `error` event settles the launch.
       if (pid !== undefined) {
         // Escalation armed first, so a refused SIGTERM's cleanup clears it.
         // Concluding here is not behind the group's end: a group holding an
@@ -968,12 +995,12 @@ async function launchPiped(
 
     child.on("close", conclude);
 
-    const { timeoutMs } = opts;
-    if (timeoutMs && timeoutMs > 0) {
-      timer = clock.after(`${opts.category} launch timeout`, timeoutMs, () =>
-        terminate({ reason: "timeout", error: timedOutError(timeoutMs) }),
-      );
-    }
+    // A group already gone when its deadline comes did not time out.
+    if (deadline !== null)
+      timer = clock.after(`${opts.category} launch timeout`, deadline, () => {
+        if (gone()) groupEnded();
+        else terminate({ reason: "timeout", error: timedOutError(deadline) });
+      });
     opts.signal?.addEventListener("abort", onAbort, { once: true });
     state.inFlight.add(onAbort);
 

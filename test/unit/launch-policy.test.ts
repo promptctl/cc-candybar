@@ -1,6 +1,10 @@
-import { UNMETERED } from "../../src/proc/launch";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
-import { createLauncher, MAX_CAPTURED_BYTES } from "../../src/proc/launch";
+import {
+  createLauncher,
+  MAX_CAPTURED_BYTES,
+  UNMETERED,
+} from "../../src/proc/launch";
+import { PassThrough } from "node:stream";
 import { EventEmitter } from "node:events";
 import type { Spawner } from "../../src/proc/spawner";
 import {
@@ -228,6 +232,55 @@ describe("a launch over a scripted OS", () => {
 });
 
 describe("an owner's launcher over a scripted OS", () => {
+  // A pipe a descendant still holds after its launch settled, which then fails
+  // to read: a captured launch and a channel say so alike.
+  test.each(["captured", "relayed"] as const)(
+    "a %s pipe that fails to read after its launch settled is a pipe event",
+    async (form) => {
+      const r = rig();
+      r.spawner.program(shell("leaves a reader"), exits(0));
+      const held = Object.assign(new PassThrough(), {
+        ref() {},
+        unref() {},
+      });
+      const spawner: Spawner = {
+        ...r.spawner,
+        spawn: (bin, args, options) =>
+          Object.assign(r.spawner.spawn(bin, args, options), {
+            stdout: held,
+          }),
+      };
+      const warnings: unknown[] = [];
+      const launcher = createLauncher(
+        {
+          stats: UNMETERED,
+          inherited: {},
+          signal: r.ownerSignal,
+          observeWarnings: (change) => warnings.push(change),
+        },
+        r.clock,
+        spawner,
+      );
+      const opts = sh("leaves a reader");
+      const ended =
+        form === "captured"
+          ? launcher.launch(opts)
+          : launcher.launchChannel({
+              ...opts,
+              heard: { stdout: () => {}, stderr: () => {} },
+            }).ended;
+      expect(await settled(r, ended)).toMatchObject({ ok: true });
+      held.destroy(new Error("the descendant's pipe broke"));
+      await r.advance(0);
+      expect(warnings).toEqual([
+        {
+          kind: "launch-pipes",
+          text: expect.stringContaining("output failed to read"),
+        },
+      ]);
+    },
+  );
+
   test("a job whose native spawn cannot allocate stdio returns a failure and consumes the native error", async () => {
     const r = rig();
     const spawner: Spawner = {
