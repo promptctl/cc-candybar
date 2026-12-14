@@ -125,7 +125,6 @@ function inputsOf(hook: Pick<ViewFacts, "sighting" | "sections">) {
     prices: settledPrices,
     clock: systemTimekeeper,
     host: hostOf({}, { home: dir }),
-    sweepIntervalMs: 0,
   });
   stores.push(usageStore);
   const deps = withTranscriptLanes({

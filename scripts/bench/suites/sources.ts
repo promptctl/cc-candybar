@@ -142,7 +142,6 @@ const coldFold = ([
           host: world.host,
           prices: PRICES,
           clock: world.clock,
-          sweepIntervalMs: 0,
         });
         await folded(store, transcript, turns);
       });
@@ -181,7 +180,6 @@ const warmFold = (
         host: world.host,
         prices: PRICES,
         clock: world.clock,
-        sweepIntervalMs: 0,
       });
       let turns = WARM_TURNS;
       await folded(store, transcript, turns);

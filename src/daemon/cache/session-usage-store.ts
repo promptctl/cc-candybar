@@ -119,14 +119,16 @@ export const TRANSCRIPT_LISTING: TranscriptListing = {
 const SPEED_RING_CAPACITY = 64;
 
 function speedSampleOf(
-  { breakdown, turnOpen }: SessionRecord,
+  { usage, turnOpen }: SessionRecord,
   atMs: number,
 ): SpeedSample {
   // Prompt-side = raw input plus both cache lanes (all tokens fed to the model);
   // output = generated. total = the same sum the store's `tokens` projection
-  // uses, so `total === input + output`. [LAW:one-source-of-truth]
-  const input = breakdown.input + breakdown.cacheCreation + breakdown.cacheRead;
-  const output = breakdown.output;
+  // uses, so `total === input + output`. [LAW:one-source-of-truth] The empty
+  // session states no breakdown; its sample counts zero.
+  const b = usage.tokenBreakdown ?? emptyBreakdown();
+  const input = b.input + b.cacheCreation + b.cacheRead;
+  const output = b.output;
   return { input, output, total: input + output, atMs, turnOpen };
 }
 
@@ -141,14 +143,12 @@ interface SessionRecord {
   // the ones it adds.
   unowned: readonly UnownedSidechain[];
   usage: TranscriptUsage;
-  // The token sums `usage` states, zero for the empty session (whose `usage`
-  // states none), so a speed sample reads counts whatever the session holds.
-  breakdown: TokenBreakdown;
   days: DayLedgers;
   turnOpen: boolean;
-  transcriptStamp: string;
-  // "" for the empty session, which lies under no directory's roots.
-  transcriptPath: string;
+  // The main transcript's stamp at the fold, null while none has been read.
+  transcriptStamp: string | null;
+  // null for a session nothing has been folded for.
+  transcriptPath: string | null;
 }
 
 // Everything the store holds for one session, living exactly as long as the
@@ -163,9 +163,10 @@ interface SessionRecord {
 // see, so a write in place — which they would not — does not compile.
 interface SessionSlot {
   lastSeenAt: number;
-  // A session with nothing folded yet holds the empty record, an ordinary
-  // record with no files and no days.
   readonly record: SessionRecord;
+  // [LAW:no-ambient-temporal-coupling] How many records have landed in this
+  // slot: a fold stores only over the count it started from.
+  readonly landed: number;
   // [LAW:one-source-of-truth] The recent tok/s observations, a bounded ring
   // (oldest→newest). tok/s is a derivative of the SAME token totals the record
   // owns; the baseline (prior counts + time) is the ring's last element, not a
@@ -221,7 +222,7 @@ interface Scanned {
 }
 
 const DEFAULT_STALE_AGE_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 // How far behind a never-rendering session's work `today` may run, and how
 // soon a scan that failed — which is `today`'s failure until one lands — is
 // tried again.
@@ -245,19 +246,17 @@ function emptyBreakdown(): TokenBreakdown {
   return { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 };
 }
 
-// [LAW:types-are-the-program] The session nothing has been folded for: no
-// transcript read yet, or none to read. Its stamp is no stamp, so the first
-// read with bytes misses, and its path is under no roots.
-const EMPTY_RECORD: SessionRecord = {
+// [LAW:types-are-the-program] A session nothing has been folded for, built
+// fresh for each slot: no transcript read, so no stamp and no path.
+const emptyRecord = (): SessionRecord => ({
   files: new Map(),
   unowned: [],
   usage: EMPTY_USAGE,
-  breakdown: emptyBreakdown(),
   days: new Map(),
   turnOpen: false,
-  transcriptStamp: "",
-  transcriptPath: "",
-};
+  transcriptStamp: null,
+  transcriptPath: null,
+});
 
 function addBreakdown(into: TokenBreakdown, add: TokenBreakdown): void {
   into.input += add.input;
@@ -265,9 +264,6 @@ function addBreakdown(into: TokenBreakdown, add: TokenBreakdown): void {
   into.cacheCreation += add.cacheCreation;
   into.cacheRead += add.cacheRead;
 }
-
-// What a response no price is found for adds to the sums.
-const UNPRICED = { cost: 0, unpriced: 1 } as const;
 
 // [LAW:one-source-of-truth] The incremental fold of ONE append-only transcript
 // file (a session's main transcript or one agent sidechain): the sums over
@@ -279,9 +275,9 @@ const UNPRICED = { cost: 0, unpriced: 1 } as const;
 interface FileFold {
   entries: number; // responses whose usage is folded (0 ⇒ empty session, all-null)
   cost: number; // of the responses a price was found for
-  // The responses no price was found for, by the model they name ("" for
+  // The responses no price was found for, by the model they name (null for
   // none): their cost is left out of `cost` and the day sums.
-  unpriced: ReadonlyMap<string, number>;
+  unpriced: ReadonlyMap<string | null, number>;
   breakdown: TokenBreakdown;
   days: DayLedgers; // keys >= seed cutoff only (pruned on fold)
   // An agent sidechain's entries move no turn (turnOpenAfter), so only the
@@ -349,11 +345,10 @@ async function foldFile(
       entry.costUSD ?? costOf((table ??= await prices()), entry.message);
     // [LAW:no-silent-failure] A response no price is found for adds nothing to
     // the sums and is counted, so the store reports what they leave out.
-    let charge: { readonly cost: number; readonly unpriced: number } = UNPRICED;
-    if (price === null) {
-      const model = entry.message.model ?? "";
-      unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
-    } else charge = { cost: price, unpriced: 0 };
+    const charge = { cost: price ?? 0, unpriced: price === null ? 1 : 0 };
+    // A message that names no model is tallied under no model (null).
+    const model = entry.message.model ?? null;
+    if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
     const counts = tokenCounts(u);
     cost += charge.cost;
     addBreakdown(breakdown, counts);
@@ -379,7 +374,7 @@ async function foldFile(
 type Refolded = {
   readonly files: Map<string, Folded<FileFold>>;
   readonly unowned: readonly UnownedSidechain[];
-  readonly mainStamp: string;
+  readonly mainStamp: string | null;
   // Whether the session's turn is open: the main transcript's fold alone,
   // since a sidechain's entries move no turn (turnOpenAfter).
   readonly turnOpen: boolean;
@@ -396,6 +391,12 @@ type Refolded = {
 // transcript drop the lines this one drops, and only this store folds the
 // sidechains.
 // [LAW:effects-at-boundaries] Pure: the store's one record write logs them.
+// A file's fold, the empty fold for a file not folded.
+const foldAt = (
+  files: ReadonlyMap<string, Folded<FileFold>>,
+  path: string,
+): FileFold => files.get(path)?.value ?? EMPTY_FILE_FOLD;
+
 function lossLines(prior: SessionRecord, record: SessionRecord): string[] {
   const logged = new Set(prior.unowned.map((sidechain) => sidechain.path));
   return [
@@ -408,11 +409,13 @@ function lossLines(prior: SessionRecord, record: SessionRecord): string[] {
         : [];
     }),
     ...[...record.files].flatMap(([path, { value }]) => {
-      const before = prior.files.get(path)?.value.unpriced;
+      const before = foldAt(prior.files, path).unpriced;
       return [...value.unpriced]
-        .filter(([model, responses]) => before?.get(model) !== responses)
+        .filter(([model, responses]) => before.get(model) !== responses)
         .map(([model, responses]) =>
-          unpricedResponsesText(path, model, responses),
+          // [LAW:one-source-of-truth] exception: the loss text spells no
+          // model as "" until it takes null itself.
+          unpricedResponsesText(path, model ?? "", responses),
         );
     }),
     ...record.unowned
@@ -427,7 +430,6 @@ function lossLines(prior: SessionRecord, record: SessionRecord): string[] {
 // same distinction the old `entries.length === 0` arm carried.
 function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
   usage: TranscriptUsage;
-  breakdown: TokenBreakdown;
   days: DayLedgers;
 } {
   let count = 0;
@@ -443,7 +445,7 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
     draft.union(f.days);
   }
   const days = draft.done();
-  if (count === 0) return { usage: EMPTY_USAGE, breakdown: bd, days };
+  if (count === 0) return { usage: EMPTY_USAGE, days };
   const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
   return {
     usage: {
@@ -454,16 +456,15 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
       tokens,
       tokenBreakdown: bd,
     },
-    breakdown: bd,
     days,
   };
 }
 
 // Whether a transcript path lies under one of a directory set's `projects/`
-// roots — exactly when its session's `today` is that set's. The empty
-// session's "" starts with no root.
-function under(path: string, roots: readonly string[]): boolean {
-  return roots.some((root) => path.startsWith(root));
+// roots — exactly when its session's `today` is that set's. A session nothing
+// was folded for lies under none.
+function under(path: string | null, roots: readonly string[]): boolean {
+  return path !== null && roots.some((root) => path.startsWith(root));
 }
 
 // [LAW:effects-at-boundaries] One directory set's day sums: each day some
@@ -569,7 +570,7 @@ export class SessionUsageStore {
   // rescan's reads are its `today` scan's.
   private readonly usage: Refreshes<RefreshTrigger>;
   private sweeps = 0;
-  // A store built with no sweep interval sweeps only when asked.
+  private landings = 0;
   private readonly stopSweep: () => void;
   private closed = false;
   private readonly clock: Pick<
@@ -589,7 +590,6 @@ export class SessionUsageStore {
     // periods, and the instants the store stamps, ages and cuts off by.
     clock: Pick<Timekeeper, "now" | "monotonic" | "after" | "every" | "detach">;
     staleAgeMs?: number;
-    sweepIntervalMs?: number;
     rescan?: Every;
     // [LAW:single-enforcer] One injection point, as on GitDataProvider: the
     // daemon passes its log; every other consumer keeps the debug-routed
@@ -623,13 +623,12 @@ export class SessionUsageStore {
       ledger: opts.ledger,
       clock: this.clock,
     });
-    const interval = opts.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;
-    this.stopSweep =
-      interval > 0
-        ? this.clock.every("usage sweep", interval, () => this.sweepStale(), {
-            unref: true,
-          })
-        : () => {};
+    this.stopSweep = this.clock.every(
+      "usage sweep",
+      SWEEP_INTERVAL_MS,
+      () => this.sweepStale(),
+      { unref: true },
+    );
   }
 
   getStats(): {
@@ -772,9 +771,11 @@ export class SessionUsageStore {
     sessionId: SessionId,
     roots: readonly string[],
   ): Ok<Readonly<Record<string, DayUsage>>> | Failed {
-    const failure = this.sessions.get(sessionId)?.failure.get() ?? null;
+    const slot = this.sessions.get(sessionId);
+    if (slot === undefined) return ok({});
+    const failure = slot.failure.get();
     if (failure !== null) return failed(failure, "read");
-    const record = this.recordOf(sessionId);
+    const { record } = slot;
     return ok(
       under(record.transcriptPath, roots) ? {} : dayTotals([record.days]),
     );
@@ -851,9 +852,9 @@ export class SessionUsageStore {
     // The transcript's stamp as the caller observed it.
     stamp: string,
   ): Promise<Ingested> {
-    this.see(sessionId);
-    const existing = this.recordOf(sessionId);
-    if (stamp !== "" && existing.transcriptStamp === stamp) {
+    const existing = this.see(sessionId)?.record ?? emptyRecord();
+    // A record whose main transcript was never read has no stamp to match.
+    if (existing.transcriptStamp === stamp) {
       tally.hits++;
       return ok(existing);
     }
@@ -879,16 +880,17 @@ export class SessionUsageStore {
     // `.kind`, so a rejected promise from the refold (a throw inside its
     // reads or its fold) would escape the Outcome contract entirely; any
     // throw maps to `failed`.
-    let refolded: {
-      prior: SessionRecord;
-      outcome: Ok<Refolded> | Failed;
-    };
+    let refolded: { prior: number; outcome: Ok<Refolded> | Failed };
     try {
       refolded = await this.flight.run(`${sessionId}:${stamp}`, async () => {
-        const prior = this.recordOf(sessionId);
+        const slot = this.sessions.get(sessionId);
         return {
-          prior,
-          outcome: await this.refold(sessionId, transcript, prior),
+          prior: slot?.landed ?? 0,
+          outcome: await this.refold(
+            sessionId,
+            transcript,
+            slot?.record ?? emptyRecord(),
+          ),
         };
       });
     } catch (error) {
@@ -905,20 +907,22 @@ export class SessionUsageStore {
       transcriptStamp: mainStamp,
       transcriptPath: transcript.path,
     };
-    // Store only over the record this fold started from. A sweep of that
-    // record mid-flight is a change too, so its slot is not brought back.
-    const landed = this.recordOf(sessionId);
+    // Store only over the landing this fold started from. Landings count up
+    // across the store, so a slot swept mid-flight (and any made since) counts
+    // below it: a sweep is a change too, and its slot is not brought back.
+    const landed = this.sessions.get(sessionId)?.landed ?? 0;
     if (landed === prior) {
       this.stored(sessionId, record);
       return ok(record);
     }
-    if (landed === EMPTY_RECORD) return ok(record);
+    if (landed < prior) return ok(record);
     // [LAW:no-ambient-temporal-coupling] Another fold landed first — a
     // rescan's at an older stamp, say. Fold again over it at this stamp, so
     // the newer fold is never the one dropped: an incremental read of what
     // lies past it, or a hit when it already covers this stamp. Each retry
     // starts from what landed, so the stored record only advances.
-    return this.ingest(sessionId, transcript, tally, stamp);
+    // The refresh counted its miss once; the retry counts nothing more.
+    return this.ingest(sessionId, transcript, { hits: 0, misses: 0 }, stamp);
   }
 
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
@@ -928,13 +932,10 @@ export class SessionUsageStore {
   private stored(sessionId: SessionId, record: SessionRecord): void {
     const slot = this.hold(sessionId);
     for (const line of lossLines(slot.record, record)) this.log("warn", line);
-    runInAction(() => this.sessions.set(sessionId, { ...slot, record }));
-  }
-
-  // The session's record as the store holds it: the empty record while the
-  // store holds nothing for it.
-  private recordOf(sessionId: SessionId): SessionRecord {
-    return this.sessions.get(sessionId)?.record ?? EMPTY_RECORD;
+    const landed = ++this.landings;
+    runInAction(() =>
+      this.sessions.set(sessionId, { ...slot, record, landed }),
+    );
   }
 
   // The one write of `lastSeenAt`: the session's slot, refreshed as seen, or
@@ -951,7 +952,8 @@ export class SessionUsageStore {
     if (seen) return seen;
     const slot: SessionSlot = {
       lastSeenAt: this.clock.now(),
-      record: EMPTY_RECORD,
+      record: emptyRecord(),
+      landed: 0,
       ring: [],
       sampledAt: null,
       failure: observable.box<string | null>(null),
@@ -1031,7 +1033,7 @@ export class SessionUsageStore {
     const agents = found.value;
     for (const line of longLineLog(agents.longLines)) this.log("info", line);
     const newFiles = new Map<string, Folded<FileFold>>();
-    let mainStamp = "";
+    let mainStamp: string | null = null;
     // [LAW:no-ambient-temporal-coupling] What each file is when it reads
     // absent. The main transcript with no bytes yet keeps its prior fold, and
     // its absence leaves mainStamp empty, so the next render's stamp gate
@@ -1066,7 +1068,7 @@ export class SessionUsageStore {
       unowned: agents.unowned,
       ...mergeFolds(newFiles),
       mainStamp,
-      turnOpen: newFiles.get(transcriptPath)?.value.turnOpen ?? false,
+      turnOpen: foldAt(newFiles, transcriptPath).turnOpen,
     });
   }
 
@@ -1176,7 +1178,7 @@ export class SessionUsageStore {
         }
         this.sessions.delete(sid);
         dropped++;
-        if (record === EMPTY_RECORD) noRecord++;
+        if (record.transcriptPath === null) noRecord++;
       }
     });
     if (dropped > 0) this.sweeps++;

@@ -93,7 +93,6 @@ function lanes(windows: TranscriptWindows) {
       prices: settledPrices,
       clock,
       host: HOST,
-      sweepIntervalMs: 0,
     }),
     context: new ContextProvider({ windows, clock, ledger }),
     metrics: new MetricsProvider({ windows, clock, ledger }),

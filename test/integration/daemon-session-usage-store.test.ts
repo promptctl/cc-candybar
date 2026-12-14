@@ -137,14 +137,12 @@ describe("SessionUsageStore — session projection", () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(t, usageLine("a", new Date(), 0.01));
     const table = jest.fn(settledPrices.table);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: { table },
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("A", t);
@@ -173,13 +171,11 @@ describe("SessionUsageStore — session projection", () => {
     const ledger = new RefreshLedger((level, msg) =>
       lines.push(`${level} ${msg}`),
     );
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       ledger,
     });
     const usage = () => ledger.snapshot().find((r) => r.name === "usage");
@@ -199,9 +195,7 @@ describe("SessionUsageStore — session projection", () => {
       const hb = hook("B", broken);
       await Promise.all([
         usageFold(store, SID_B, hb.transcript_path),
-        store
-          .refresh(SID_B, claudeTranscript(broken), "change")
-          .speed(Date.now()),
+        store.refresh(SID_B, claudeTranscript(broken), "change").speed(Date.now()),
       ]);
       expect(usage()).toMatchObject({ refreshes: { change: 2 }, failures: 1 });
       expect(lines.filter((l) => l.startsWith("warn usage refresh"))).toEqual([
@@ -228,14 +222,12 @@ describe("SessionUsageStore — session projection", () => {
       t,
       usageLine("a1", new Date(), 0.01) + usageLine("a2", new Date(), 0.02),
     );
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const info = await usageFold(store, SID_A, t);
@@ -288,14 +280,12 @@ describe("SessionUsageStore — session projection", () => {
     );
     const lines: string[] = [];
     const logger: DaemonLogger = (_level, msg) => lines.push(msg);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     try {
@@ -332,25 +322,17 @@ describe("SessionUsageStore — session projection", () => {
         content: [],
       });
     const only = join(dir, "U.jsonl");
-    writeFileSync(
-      only,
-      response("g1", "gemini-4-neon") + response("g2", "gemini-4-neon"),
-    );
+    writeFileSync(only, response("g1", "gemini-4-neon") + response("g2", "gemini-4-neon"));
     const mixed = join(dir, "M.jsonl");
-    writeFileSync(
-      mixed,
-      response("c", "claude-sonnet-4-5") + response("g", "gemini-4-neon"),
-    );
+    writeFileSync(mixed, response("c", "claude-sonnet-4-5") + response("g", "gemini-4-neon"));
     const lines: string[] = [];
     const logger: DaemonLogger = (_level, msg) => lines.push(msg);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     try {
@@ -383,14 +365,12 @@ describe("SessionUsageStore — session projection", () => {
     writeFileSync(t, usageLine("a", lastWeek, 0.01));
     const lines: string[] = [];
     const logger: DaemonLogger = (_level, msg) => lines.push(msg);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
       logger,
     });
@@ -415,14 +395,12 @@ describe("SessionUsageStore — session projection", () => {
     writeFileSync(t, usageLine("a", at, 0.01));
     const lines: string[] = [];
     const logger: DaemonLogger = (_level, msg) => lines.push(msg);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
       logger,
     });
@@ -442,14 +420,12 @@ describe("SessionUsageStore — session projection", () => {
   test("sweepStale holds a stale record with today's work before any `today` is asked", async () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(t, usageLine("a", new Date(), 0.01));
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
     });
     try {
@@ -469,14 +445,12 @@ describe("SessionUsageStore — session projection", () => {
     let now = Date.now();
     const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
     const logger: DaemonLogger = (_level, msg) => lines.push(msg);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
       logger,
     });
@@ -488,9 +462,7 @@ describe("SessionUsageStore — session projection", () => {
       expect(store.getStats()).toMatchObject({ size: 0 });
       expect(lines).toContain("usageStore sweep dropped=1 noRecord=1 held=0");
       // The ring went with it: the next observation starts a new one.
-      const next = await store
-        .refresh(SID_R, claudeTranscript(""), "change")
-        .speed(2_000);
+      const next = await store.refresh(SID_R, claudeTranscript(""), "change").speed(2_000);
       if (next.kind !== "ok") throw new Error("no observation");
       expect(next.value.samples.map((s) => s.atMs)).toEqual([2_000]);
     } finally {
@@ -510,14 +482,12 @@ describe("SessionUsageStore — session projection", () => {
     writeFileSync(b, usageLine("b", lastWeek, 0.01));
     let now = Date.now();
     const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 300,
     });
     try {
@@ -540,14 +510,12 @@ describe("SessionUsageStore — session projection", () => {
   // nothing is answered, and a refresh that finds no transcript answers the
   // empty record — two facts a draw must not confuse.
   test("a draw before the session's refresh is not answered; after one it is what the refresh answered", async () => {
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       expect(store.usageOf(SID_H)).toEqual(PENDING);
@@ -570,14 +538,12 @@ describe("SessionUsageStore — session projection", () => {
     const t = join(dir, "A.jsonl");
     const at = new Date();
     writeFileSync(t, usageLine("a", at, 0.01));
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const elsewhere = ["/not/this/dir/"];
@@ -619,14 +585,12 @@ describe("SessionUsageStore — session projection", () => {
         block("msg-1", "req-1") +
         block("msg-2", "req-2"),
     );
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const info = await usageFold(store, SID_A, t);
@@ -652,21 +616,19 @@ describe("SessionUsageStore — session projection", () => {
     const t = join(dir, "A.jsonl");
     const at = new Date();
     writeFileSync(t, usageLine("a", at, 0.01));
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // The session's own refresh has landed, but no scan has.
       await usageFold(store, SID_A, t);
-      expect(
-        todayNow(store, references, hook("A", t), dir, instantOf(at)),
-      ).toBe(PENDING);
+      expect(todayNow(store, references, hook("A", t), dir, instantOf(at))).toBe(
+        PENDING,
+      );
       const today = await todayInfo(
         store,
         references,
@@ -675,9 +637,9 @@ describe("SessionUsageStore — session projection", () => {
         instantOf(at),
       );
       expect(today.kind).toBe("ok");
-      expect(
-        todayNow(store, references, hook("A", t), dir, instantOf(at)),
-      ).toEqual(today);
+      expect(todayNow(store, references, hook("A", t), dir, instantOf(at))).toEqual(
+        today,
+      );
     } finally {
       store.close();
     }
@@ -686,14 +648,12 @@ describe("SessionUsageStore — session projection", () => {
   test("K concurrent reads of one (session, mtime) parse once", async () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(t, usageLine("a", new Date(), 0.01));
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("A", t);
@@ -703,14 +663,12 @@ describe("SessionUsageStore — session projection", () => {
 
       // Fresh store: K concurrent first-reads coalesce onto
       // one flight, so cumulative fs ops stay near a single parse, not K×.
-      const store2 = new SessionUsageStore({
-        windows: transcriptWindows(),
+      const store2 = new SessionUsageStore({ windows: transcriptWindows(),
         ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         prices: settledPrices,
         clock: systemTimekeeper,
         host: HOST,
-        sweepIntervalMs: 0,
       });
       const kConcurrent = await countFsOps(() =>
         Promise.all(
@@ -776,14 +734,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   // directory, whichever other directories have been seen.
   test("a second session's directory is seeded on first sight and keeps its own sum", async () => {
     const other = mkdtempSync(join(tmpdir(), "cc-candybar-store-other-"));
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const odir = join(other, "projects", "proj");
@@ -852,14 +808,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   });
 
   test("seed aggregates today cost across every session", async () => {
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const info = await todayInfo(
@@ -885,14 +839,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   // seed ingesting more sessions evicted the oldest out of `today` unseen.
   test("today sums every session the seed ingests, however many", async () => {
     const many = mkdtempSync(join(tmpdir(), "cc-candybar-store-many-"));
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const SESSIONS = 300;
@@ -924,14 +876,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   // responses under their original ids, with a fork mark or without one.
   test("today counts a response once however many session files hold a copy of it", async () => {
     const tree = mkdtempSync(join(tmpdir(), "cc-candybar-store-fork-"));
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const at = new Date();
@@ -983,14 +933,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const PERIOD_MS = 50;
     const lines: string[] = [];
     const logger: DaemonLogger = (level, msg) => lines.push(`${level} ${msg}`);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: PERIOD_MS, failedMs: PERIOD_MS },
       logger,
     });
@@ -1012,13 +960,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
         return info.kind === "ok" ? info.value.cost : info.kind;
       };
 
-      const seeded = await todayInfo(
-        store,
-        references,
-        hd,
-        tree,
-        instantOf(noon),
-      );
+      const seeded = await todayInfo(store, references, hd, tree, instantOf(noon));
       expect(seeded.kind === "ok" && seeded.value.cost).toBeCloseTo(3, 5);
       // The lane answers the sums, so what tracks it (a view's one reaction)
       // moves when the rescan's records land.
@@ -1037,10 +979,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
       // No request comes: the held set's period rescans it, and the draw's
       // lookup sees both sessions in the turn their records land.
-      await eventually(
-        () => cost() === 15,
-        "the rescan counting both sessions",
-      );
+      await eventually(() => cost() === 15, "the rescan counting both sessions");
       expect(moved).toBeGreaterThan(0);
       stop();
       expect(store.scanStats().refreshes.first).toBe(1);
@@ -1089,14 +1028,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       lines.push(`${level} ${msg}`);
     };
     const ledger = new RefreshLedger(logger);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger,
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 50 },
       logger,
     });
@@ -1113,21 +1050,13 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       );
       const hd = hook("active", active);
 
-      const first = await todayInfo(
-        store,
-        references,
-        hd,
-        tree,
-        instantOf(noon),
-      );
+      const first = await todayInfo(store, references, hd, tree, instantOf(noon));
       expect(first).toEqual({
         kind: "failed",
         failedAt: "read",
         reason: "usage scan: scan broke",
       });
-      expect(todayNow(store, references, hd, tree, instantOf(noon))).toEqual(
-        first,
-      );
+      expect(todayNow(store, references, hd, tree, instantOf(noon))).toEqual(first);
       expect(lines).toEqual(
         expect.arrayContaining([
           expect.stringMatching(
@@ -1139,15 +1068,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       );
 
       await eventually(
-        () =>
-          todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
+        () => todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
         "the retried scan landing",
       );
       const info = todayNow(store, references, hd, tree, instantOf(noon));
       expect(info.kind === "ok" && info.value.cost).toBeCloseTo(5, 5);
-      expect(
-        ledger.snapshot().find((row) => row.name === "today"),
-      ).toMatchObject({
+      expect(ledger.snapshot().find((row) => row.name === "today")).toMatchObject({
         scope: "configDir",
         failures: 1,
         refreshes: { first: 1, period: 1 },
@@ -1168,14 +1094,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const tree = mkdtempSync(join(tmpdir(), "cc-candybar-store-unread-"));
     const pdir = join(tree, "projects", "proj");
     const headless = join(pdir, "headless.jsonl");
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 50 },
     });
     try {
@@ -1188,13 +1112,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       chmodSync(headless, 0o000);
       const hd = hook("active", active);
 
-      const first = await todayInfo(
-        store,
-        references,
-        hd,
-        tree,
-        instantOf(noon),
-      );
+      const first = await todayInfo(store, references, hd, tree, instantOf(noon));
       expect(first.kind).toBe("failed");
       if (first.kind !== "failed") return;
       expect(first.reason).toMatch(
@@ -1203,8 +1121,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
 
       chmodSync(headless, 0o644);
       await eventually(
-        () =>
-          todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
+        () => todayNow(store, references, hd, tree, instantOf(noon)).kind === "ok",
         "the retried scan reading the session",
       );
       const info = todayNow(store, references, hd, tree, instantOf(noon));
@@ -1224,14 +1141,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
     const locked = join(tree, "projects", "locked");
     const lines: string[] = [];
     const logger: DaemonLogger = (level, msg) => lines.push(`${level} ${msg}`);
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 60_000 },
       logger,
     });
@@ -1274,14 +1189,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   test("a projects directory the scan cannot list is today's failure", async () => {
     const tree = mkdtempSync(join(tmpdir(), "cc-candybar-store-noprojects-"));
     const projects = join(tree, "projects");
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 60_000 },
     });
     try {
@@ -1307,25 +1220,17 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   // `today` is the day sums at the frame's own day: past local midnight, with
   // no record changed and nothing read, it is the new day's — nothing spent.
   test("a frame past midnight reads the new day with no refresh", async () => {
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("sess-0-0", activePath);
       const now = new Date();
-      const answered = await todayInfo(
-        store,
-        references,
-        hd,
-        root,
-        instantOf(now),
-      );
+      const answered = await todayInfo(store, references, hd, root, instantOf(now));
       expect(answered.kind).toBe("ok");
       const tomorrow = new Date(now);
       tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
@@ -1351,14 +1256,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   });
 
   test("after the seed, N renders with an unchanged session do ZERO transcript fs work", async () => {
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("sess-0-0", activePath);
@@ -1385,14 +1288,12 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   });
 
   test("a changed session re-parses only itself, not the tree", async () => {
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("sess-0-0", activePath);
@@ -1418,18 +1319,16 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
   });
 
   test("a closed store answers a late declaration of today as closed", () => {
-    const store = new SessionUsageStore({
-      windows: transcriptWindows(),
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     store.close();
-    expect(
-      store.declareToday(new References(), claudeTodayTarget([])).current(),
-    ).toEqual(failed("usage store closed", "read"));
+    expect(store.declareToday(new References(), claudeTodayTarget([])).current()).toEqual(
+      failed("usage store closed", "read"),
+    );
   });
 });

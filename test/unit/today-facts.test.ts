@@ -47,31 +47,15 @@ const SET: DaySums = {
 test("the recorded calendar selects the host bucket at midnight and spans both lengths of DST day", () => {
   const calendar = calendarIn("America/New_York");
   const instant = (iso: string) => instantOf(new Date(iso));
-  const facts = {
-    sums: {
-      "2024-03-09": day(9, 90),
-      "2024-03-10": day(10, 100),
-    },
-    own: {},
-  };
-  expect(todayOf(ok(facts), instant("2024-03-10T04:59:59Z"), calendar)).toEqual(
-    { cost: 9, unpriced: 0, tokens: 90 },
-  );
-  expect(todayOf(ok(facts), instant("2024-03-10T05:00:00Z"), calendar)).toEqual(
-    { cost: 10, unpriced: 0, tokens: 100 },
-  );
-  expect(calendar.nextMidnight(Date.parse("2024-03-10T05:00:00Z"))).toBe(
-    Date.parse("2024-03-11T04:00:00Z"),
-  );
-  expect(calendar.nextMidnight(Date.parse("2024-11-03T04:00:00Z"))).toBe(
-    Date.parse("2024-11-04T05:00:00Z"),
-  );
-  expect(calendar.previousMidnight(Date.parse("2024-03-11T04:00:00Z"))).toBe(
-    Date.parse("2024-03-10T05:00:00Z"),
-  );
-  expect(calendar.previousMidnight(Date.parse("2024-11-04T05:00:00Z"))).toBe(
-    Date.parse("2024-11-03T04:00:00Z"),
-  );
+  const facts = { sums: {
+    "2024-03-09": day(9, 90), "2024-03-10": day(10, 100),
+  }, own: {} };
+  expect(todayOf(ok(facts), instant("2024-03-10T04:59:59Z"), calendar)).toEqual({ cost: 9, unpriced: 0, tokens: 90 });
+  expect(todayOf(ok(facts), instant("2024-03-10T05:00:00Z"), calendar)).toEqual({ cost: 10, unpriced: 0, tokens: 100 });
+  expect(calendar.nextMidnight(Date.parse("2024-03-10T05:00:00Z"))).toBe(Date.parse("2024-03-11T04:00:00Z"));
+  expect(calendar.nextMidnight(Date.parse("2024-11-03T04:00:00Z"))).toBe(Date.parse("2024-11-04T05:00:00Z"));
+  expect(calendar.previousMidnight(Date.parse("2024-03-11T04:00:00Z"))).toBe(Date.parse("2024-03-10T05:00:00Z"));
+  expect(calendar.previousMidnight(Date.parse("2024-11-04T05:00:00Z"))).toBe(Date.parse("2024-11-03T04:00:00Z"));
 });
 
 test.each([
@@ -82,23 +66,16 @@ test.each([
   ["US/Eastern", "2110-07-15T03:59:59Z", "2110-07-14", -14400],
   ["America/New_York", "2110-07-15T03:59:59Z", "2110-07-14", -14400],
   ["Africa/Casablanca", "2026-11-30T23:30:00Z", "2026-11-30", 0],
-] as const)(
-  "uses the shipped transition rules for %s at %s",
-  (zone, iso, dayKey, offsetSeconds) => {
-    const calendar = calendarIn(zone);
-    const date = new Date(iso);
-    expect(calendar.dayKey(date)).toBe(dayKey);
-    expect(calendar.partsAt(date).offsetSeconds).toBe(offsetSeconds);
-  },
-);
+] as const)("uses the shipped transition rules for %s at %s", (zone, iso, dayKey, offsetSeconds) => {
+  const calendar = calendarIn(zone);
+  const date = new Date(iso);
+  expect(calendar.dayKey(date)).toBe(dayKey);
+  expect(calendar.partsAt(date).offsetSeconds).toBe(offsetSeconds);
+});
 
 describe("projectToday", () => {
   test("sums the day of the draw's instant out of the set", () => {
-    const today = projectToday(
-      { sums: SET.sums, own: {} },
-      NOON,
-      SAMPLE_CALENDAR,
-    );
+    const today = projectToday({ sums: SET.sums, own: {} }, NOON, SAMPLE_CALENDAR);
     expect(today).toMatchObject({
       kind: "ok",
       value: { cost: 4, tokens: 40, date: key(NOON) },
@@ -107,26 +84,19 @@ describe("projectToday", () => {
 
   test("the day turning over moves it with no owner moving", () => {
     const facts: TodayFacts = { sums: SET.sums, own: {} };
-    expect(projectToday(facts, NOON, SAMPLE_CALENDAR)).toMatchObject({
-      value: { cost: 4 },
-    });
-    expect(projectToday(facts, NEXT_DAY, SAMPLE_CALENDAR)).toMatchObject({
-      value: { cost: 1 },
-    });
+    expect(projectToday(facts, NOON, SAMPLE_CALENDAR)).toMatchObject({ value: { cost: 4 } });
+    expect(projectToday(facts, NEXT_DAY, SAMPLE_CALENDAR)).toMatchObject({ value: { cost: 1 } });
   });
 
   test("a day nothing was recorded on is absent", () => {
     const later = instantOf(new Date(2031, 0, 9, 12, 0, 0));
-    expect(
-      projectToday({ sums: SET.sums, own: {} }, later, SAMPLE_CALENDAR),
-    ).toEqual(ABSENT);
+    expect(projectToday({ sums: SET.sums, own: {} }, later, SAMPLE_CALENDAR)).toEqual(ABSENT);
   });
 
   test("the session's own day adds to the set's", () => {
     const today = projectToday(
       { sums: SET.sums, own: { [key(NOON)]: day(0.5, 5) } },
-      NOON,
-      SAMPLE_CALENDAR,
+      NOON, SAMPLE_CALENDAR,
     );
     expect(today).toMatchObject({ value: { cost: 4.5, tokens: 45 } });
   });
@@ -134,8 +104,7 @@ describe("projectToday", () => {
   test("the session's own day counts when the set holds none", () => {
     const today = projectToday(
       { sums: {}, own: { [key(NOON)]: day(2, 20) } },
-      NOON,
-      SAMPLE_CALENDAR,
+      NOON, SAMPLE_CALENDAR,
     );
     expect(today).toMatchObject({ value: { cost: 2, tokens: 20 } });
   });
@@ -190,30 +159,19 @@ describe("todayOf", () => {
   const facts: TodayFacts = { sums: SET.sums, own: {} };
 
   test("an ok fact is the day's cost and tokens", () => {
-    expect(todayOf(ok(facts), NOON, SAMPLE_CALENDAR)).toEqual({
-      cost: 4,
-      unpriced: 0,
-      tokens: 40,
-    });
+    expect(todayOf(ok(facts), NOON, SAMPLE_CALENDAR)).toEqual({ cost: 4, unpriced: 0, tokens: 40 });
   });
 
   // A day's cost is a lower bound when any of its responses had no price,
   // whether the directory's sums or the session's own days hold them.
   test("a day's cost says how many responses it leaves out, from the sums and the session's own", () => {
     const today = key(NOON);
-    const leaving = (cost: number, unpriced: number) => ({
-      ...day(cost, 10),
-      unpriced,
-    });
+    const leaving = (cost: number, unpriced: number) => ({ ...day(cost, 10), unpriced });
     const mixed: TodayFacts = {
       sums: { [today]: leaving(4, 2) },
       own: { [today]: leaving(1, 3) },
     };
-    expect(todayOf(ok(mixed), NOON, SAMPLE_CALENDAR)).toEqual({
-      cost: 5,
-      unpriced: 5,
-      tokens: 20,
-    });
+    expect(todayOf(ok(mixed), NOON, SAMPLE_CALENDAR)).toEqual({ cost: 5, unpriced: 5, tokens: 20 });
   });
 
   test("a fact not answered yet is not answered yet", () => {
@@ -221,9 +179,7 @@ describe("todayOf", () => {
   });
 
   test("a failed or absent fact draws nothing", () => {
-    expect(
-      todayOf(failed("scan broke", "read"), NOON, SAMPLE_CALENDAR),
-    ).toBeUndefined();
+    expect(todayOf(failed("scan broke", "read"), NOON, SAMPLE_CALENDAR)).toBeUndefined();
     expect(todayOf(ABSENT, NOON, SAMPLE_CALENDAR)).toBeUndefined();
   });
 });

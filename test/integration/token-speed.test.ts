@@ -151,7 +151,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const first = await store.refresh(S_2, claudeTranscript(t), "change").speed(1_000);
@@ -185,7 +184,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const writes = [
@@ -221,7 +219,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const first = await store.refresh(U_2, claudeTranscript(t), "first").speed(1_000);
@@ -244,7 +241,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // Establish a baseline (output 5) at the first transcript state.
@@ -278,7 +274,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // Three growing transcript states, each a distinct mtime ⇒ a new sample.
@@ -318,7 +313,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
