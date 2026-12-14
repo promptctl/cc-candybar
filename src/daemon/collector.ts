@@ -8,11 +8,11 @@
 //
 // [LAW:single-enforcer] One reader of every session's document, `documentOf`,
 // called at the instant the renderer's mailbox slot comes up, never when the
-// stamp lands. At most one world-state delivery waits per session for the
-// renderer it is routed to. A stamp whose destination matches the waiting
-// delivery's queues nothing, because that delivery reads the newest document at
-// its slot. A stamp whose destination differs queues a fresh delivery, and the
-// reader clears only its own mark.
+// stamp lands. At most one world-state delivery waits per session per renderer.
+// A stamp whose destination has a delivery waiting queues nothing, because that
+// delivery reads the newest document at its slot. A stamp whose destination has
+// none queues a fresh delivery, and each delivery's reader clears only its own
+// mark.
 //
 // [LAW:no-ambient-temporal-coupling] The collector owns the session's
 // lifetime: a session idle across a whole sweep, with no open feed and no
@@ -129,21 +129,20 @@ interface DeclaredFor<Context extends LaneKeys> {
   readonly subscriptions: Subscribed;
 }
 
-// The session's latest document, the read it was stamped from, and the mark of
-// the world-state delivery waiting for its renderer, if one waits. The mark is
-// the delivery's own ticket, so a delivery that reads late clears only its own
-// mark. The mark lives with the record's stamps, so a record that is deleted or
-// re-opened starts clean.
+// The session's latest document, the read it was stamped from, and the marks of
+// the world-state deliveries waiting, one per renderer at most, each keyed by
+// the renderer it is for. A mark is the delivery's own ticket, so a delivery
+// that reads late clears only its own mark. The marks live with the record's
+// stamps, so a record that is deleted or re-opened starts with none.
 interface Stamped {
   document: WorldState;
   from: StampInputs;
-  owed: DeliveryTicket | undefined;
+  owed: Map<RendererName, DeliveryTicket>;
 }
 
-// One queued world-state delivery, compared by identity, and the renderer it is for.
-interface DeliveryTicket {
-  readonly to: RendererName;
-}
+// One queued world-state delivery, compared by identity: a fresh object per
+// delivery, so no field is needed to tell two deliveries for one renderer apart.
+type DeliveryTicket = object;
 
 // What a session reads: the references its declaration took, and what the owners
 // hold at them.
@@ -308,10 +307,10 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
 
   // [LAW:single-enforcer] The one reader of a session's document: every world
   // state a renderer takes, and every read of the document beside a stamp, goes
-  // through here. A record exists for as long as anything can ask: a request
-  // references its session before its context is queued, and a retiring record
-  // is deleted only after its retire, queued behind any world-state delivery,
-  // settles.
+  // through here. A request references its session before its context is
+  // queued. A renderer that holds the session keeps its record until its own
+  // retire, which queues behind any delivery to that renderer. A delivery whose
+  // record is gone fails its turn loudly.
   documentOf(session: SessionId): WorldState {
     const record = this.records.get(session);
     if (record === undefined)
@@ -490,7 +489,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       throw e;
     }
     const stamped: Stamped = observable(
-      { document, from: first, owed: undefined },
+      { document, from: first, owed: new Map<RendererName, DeliveryTicket>() },
       { document: observableRef, from: false, owed: false },
     );
     return observable(
@@ -561,15 +560,17 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
           // [LAW:single-enforcer] The destination is decided once, here, and the
           // delivery carries it. A waiting delivery for the same renderer reads the
           // document at its slot, so it covers this stamp; one waiting for another
-          // renderer does not, so a fresh one queues beside it.
+          // renderer does not, so a fresh one queues beside it. Every renderer's
+          // waiting delivery is kept, so a destination that flips back to a renderer
+          // whose delivery still waits queues nothing.
           const to = this.deps.destination(session);
-          if (stamped.owed?.to === to) return;
-          const ticket: DeliveryTicket = { to };
-          stamped.owed = ticket;
+          if (stamped.owed.has(to)) return;
+          const ticket: DeliveryTicket = {};
+          stamped.owed.set(to, ticket);
           // [LAW:no-ambient-temporal-coupling] The mark clears inside the read,
           // before the document is taken: a stamp that lands after the read
           // finds no delivery owed and queues a fresh one, so none is lost.
-          // Only this delivery's own mark clears: a stale delivery for another
+          // Only this delivery's own mark clears: a stale delivery for the same
           // renderer may read late while a fresh one waits.
           this.deps.clock.detach(`world state delivery ${session}`, () =>
             this.deps.deliver({
@@ -577,7 +578,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
               session,
               to,
               document: () => {
-                if (stamped.owed === ticket) stamped.owed = undefined;
+                if (stamped.owed.get(to) === ticket) stamped.owed.delete(to);
                 return this.documentOf(session);
               },
             }),

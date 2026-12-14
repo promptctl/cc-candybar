@@ -94,8 +94,8 @@ export interface Arrival {
 
 // [LAW:one-source-of-truth] When the client hangs up, on the clock the
 // connection's timer runs on: the instant it stated, translated from the wall
-// clock at arrival, or nothing for a client that states none. Its loss of the
-// recipient is read against this and nothing else.
+// clock at arrival, or nothing for a client that states none. The reply reads the
+// recipient's loss against this beside the connection's own backstop and hang-up.
 export function clientEndsOf(
   deadline: ClientDeadline,
   arrival: Arrival,

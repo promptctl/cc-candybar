@@ -438,6 +438,24 @@ describe("an owner landing", () => {
     expect(held).toHaveLength(2);
   });
 
+  test("a destination that flips A, B, A queues nothing for the return to A while A's first delivery still waits", () => {
+    const { owners, land } = handLanded();
+    const held: HandedIn[] = [];
+    let to = MAIN;
+    const { collector } = collectorOver(owners, { held, destination: () => to });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    land("host.name", ok("box"));
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatchObject({ kind: "world-state", to: MAIN });
+    to = OTHER;
+    land("host.user", ok("alice"));
+    expect(held).toHaveLength(2);
+    expect(held[1]).toMatchObject({ kind: "world-state", to: OTHER });
+    to = MAIN;
+    land("host.user", ok("bob"));
+    expect(held).toHaveLength(2);
+  });
+
   test("after a request moved the keys, is read at the new keys only", () => {
     const { owners, land } = handLanded();
     const { collector, handedIn } = collectorOver(owners);

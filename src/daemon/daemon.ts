@@ -1010,14 +1010,23 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // [LAW:single-enforcer] A world state goes to the renderer the collector
       // stamped on it. The renderer's slot reads the document through the
       // collector's reader; a throw there is the turn's failure, as any maker's is.
-      if (event.kind === "world-state")
-        return (renderers.get(event.to) ?? primary).renderer.deliver(
+      if (event.kind === "world-state") {
+        // [LAW:no-silent-failure] Renderers are never removed, so one the collector
+        // stamped a delivery for must exist; a missing one is a broken invariant,
+        // not a reason to send the world state somewhere else.
+        const runtime = renderers.get(event.to);
+        if (runtime === undefined)
+          throw new Error(
+            `no renderer ${event.to} to deliver the world state of session ${JSON.stringify(session)} to`,
+          );
+        return runtime.renderer.deliver(
           () => ({
             kind: "event",
             event: { kind: "world-state", worldState: event.document() },
           }),
           [],
         );
+      }
       const route = routes.get(session);
       const runtime = renderers.get(nameOf(session)) ?? primary;
       // [LAW:single-enforcer] A retire reaches every renderer that holds the
