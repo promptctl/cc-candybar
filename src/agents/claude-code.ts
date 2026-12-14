@@ -185,15 +185,14 @@ export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
   };
 }
 
-// @info Claude Code prints each statusline row inset by a fixed left margin,
-// so a row rendered at the full raw column count would be shifted right past
-// the terminal edge and soft-wrap its trailing cells. The reserve is exactly
-// that left margin — NOT a right-side overlay budget: the version,
-// autoupdate and "Remote Control" hints render on their own right-aligned
-// lines below the bar and never overlap a statusline row. Verified
-// empirically against a live Claude Code statusline; re-measure if Claude
-// Code's gutter changes.
-export const CLAUDE_STATUSLINE_RESERVE = 2;
+// @info Claude Code prints each statusline row inset two columns on each side
+// and cuts the row at what is left, ending it in "…", so a row drawn wider
+// loses its right end: a full-width row's scrollbar column first. The reserve
+// is both margins, NOT a right-side overlay budget: the version, autoupdate
+// and "Remote Control" hints render on their own right-aligned lines below
+// the bar and never overlap a statusline row. Measured against Claude Code
+// 2.1.332; re-measure if Claude Code's gutter changes.
+export const CLAUDE_STATUSLINE_RESERVE = 4;
 
 export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> = {
   id: CLAUDE_CODE_AGENT_ID,

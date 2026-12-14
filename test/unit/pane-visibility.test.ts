@@ -2,6 +2,7 @@ import { autorun } from "mobx";
 import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
+import { TmuxColumn } from "../helpers/tmux-column";
 
 // The pid each socket's snapshot below names.
 const SERVER: Readonly<Record<string, number>> = { "/a": 7, "/b": 8 };
@@ -68,14 +69,76 @@ test.each([
   expect(view.panes.get("%1")?.shown).toBe(true);
 });
 
-test("the layout rows are kept whole and apart from the view", () => {
+// A `PANE_LAYOUT` row: pane %1 of window @1, `rows` tall.
+const placed = (pane: string, top: number, rows: number, session = "$1") =>
+  `L ${pane}|${session}|@1|0|${top}|80|${rows}|0|1|1|`;
+
+test("the layout rows are kept whole, and place each pane once however many sessions link its window", () => {
   const layout = [
-    "L %1|$1|@1|0|0|80|23|0|1",
+    placed("%1", 0, 23),
+    placed("%1", 0, 23, "$2"),
     "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
   ];
   const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
   expect(read.layout).toBe(layout.join("\n"));
   expect(read.view).toEqual(readServer(snapshot(7, row, "C $1 0")).view);
+  expect(read.geometry.panes).toEqual(
+    new Map([
+      [
+        "%1",
+        {
+          pane: "%1",
+          window: "@1",
+          left: 0,
+          top: 0,
+          width: 80,
+          height: 23,
+          zoomed: false,
+          active: true,
+          running: true,
+          floating: null,
+        },
+      ],
+    ]),
+  );
+  expect(() => readServer(snapshot(7, row, "L %1|$1|@1|0|0|80|23|0|1"))).toThrow(
+    "tmux returned an incomplete pane layout row",
+  );
+});
+
+test("a pane that only moves is published to what reads its place and to nothing that reads visibility, and a loss leaves its place standing", () => {
+  const { visibility, registrations, changed, log } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const column = new TmuxColumn([["%1", 30]]);
+  column.split("%1", "%2", 2);
+  const read = () =>
+    registrations
+      .at(-1)!
+      .events.snapshot(
+        snapshot(7, row, ...["%1", "%2"].map((p) => "L " + column.layoutRow(p))),
+      );
+  const heights: number[][] = [];
+  const stop = autorun(() =>
+    heights.push(
+      [...(visibility.geometry("/a")?.panes.values() ?? [])].map(
+        (pane) => pane.height,
+      ),
+    ),
+  );
+  read();
+  read();
+  column.resize("%1", 24);
+  read();
+  expect(heights).toEqual([[], [27, 2], [24, 5]]);
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledTimes(1);
+  registrations.at(-1)!.events.lost("guardian died");
+  expect(visibility.view("/a")).toBeNull();
+  expect(heights.at(-1)).toEqual([24, 5]);
+  // Only a server no longer observed takes its place with it.
+  visibility.reconcile(new Set());
+  expect(visibility.geometry("/a")).toBeNull();
+  stop();
 });
 
 test.each([
@@ -146,7 +209,7 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
   const { visibility, registrations, moved } = harness();
   visibility.reconcile(new Set(["/a"]));
   const [a] = registrations;
-  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1`;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
   // The first read of an observation is news: nothing was read before it.
   a!.events.snapshot(snapshot(7, row, pane(80)));
   expect(moved.mock.calls).toEqual([["/a"]]);
@@ -247,7 +310,7 @@ test("a lost server is observed again on its own, later each time it stays lost,
 test("a loss wakes the followers once as it begins, a failed restart wakes none, and the first read after it wakes them once more", () => {
   const { visibility, registrations, moved, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
-  const layout = "L %1|$1|@1|0|0|80|23|0|1";
+  const layout = placed("%1", 0, 23);
   registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
   moved.mockClear();
   registrations.at(-1)!.events.lost("guardian died");

@@ -14,7 +14,7 @@ export class ObserverCommands {
   tables =
     "S g\npane-exited\nafter-set-hook\nafter-refresh-client\nS gw\nS $0\nafter-set-hook[7] user\nS @0\nS %0\npane-exited[18] user\n";
   rows =
-    "B 71\nP %0 $0 1 1 0 1 1 200 /dev/pts/0\nC $0 0\nL %0|$0|@0|0|0|80|24|0|1|1\nK /dev/pts/0|200|$0|@0|0|0|0|bottom|off\nE 71\n";
+    "B 71\nP %0 $0 1 1 0 1 1 200 /dev/pts/0\nC $0 0\nL %0|$0|@0|0|0|80|24|0|1|1|\nK /dev/pts/0|200|$0|@0|0|0|0|bottom|off\nE 71\n";
   dirty = true;
   renew = false;
   live = false;

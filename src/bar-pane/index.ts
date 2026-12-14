@@ -26,6 +26,7 @@ import { DRAWING, RESTORED, paint, paintChanges, paintedLines } from "./paint";
 import { readMouse } from "./mouse";
 import { reportPointer, type Followed } from "./report";
 import { singleFlight } from "./single-flight";
+import { resizeBarPane } from "./resize";
 import { touchOf } from "./hit-test";
 import { deliveredWithMouse } from "./pointer";
 import type { OwnerFacts } from "../daemon/foundations/protocol";
@@ -181,16 +182,7 @@ async function drawBarPane(
     if (desiredRows !== process.stdout.rows && !placement.zoomed)
       // Missed: the pane keeps its height, and the next draw asks again.
       resizeAnswered(
-        await runTmuxAsync(world.launcher, tmux, "bar-pane.tmux", [
-          [
-            "if-shell",
-            "-F",
-            "-t",
-            tmux.pane,
-            "#{==:#{window_zoomed_flag},0}",
-            `resize-pane -t ${tmux.pane} -y ${desiredRows}`,
-          ],
-        ]),
+        await resizeBarPane(world.launcher, tmux, pane, desiredRows),
       );
     if (!placement?.shown) return;
     const current = text();

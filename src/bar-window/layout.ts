@@ -1,14 +1,16 @@
 import { isPlainObject } from "../config/loader/validate-core.js";
 import {
-  reservationCommand,
-  reservationPredicate,
-  type Reservation,
-} from "./reservation.js";
-import { CLIENT_LAYOUT, PANE_LAYOUT } from "./layout-facts.js";
+  CLIENT_LAYOUT,
+  PANE_LAYOUT,
+  PANE_LAYOUT_FIELDS,
+  readPaneLayout,
+  type PaneLayout,
+} from "./layout-facts.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
+import { statuslinePlace } from "../render/statusline-geometry.js";
 
 import type { TmuxHint } from "../tmux-hint.js";
 
@@ -22,11 +24,15 @@ interface LayoutResult {
   closed?: boolean;
 }
 
-class InsetHeightError extends Error {}
+// One row of the follower's pane read: the pane and, on Claude's pane alone,
+// its window's layout.
+interface PaneRow {
+  readonly layout: PaneLayout;
+  readonly windowLayout: string;
+}
+
 class ServerEnded extends Error {}
 
-// The follower's reservation goes with it, so a closed source leaves nothing
-// to remove here.
 const CLOSED = "Claude's tmux pane closed";
 const closed: LayoutResult = {
   clients: [],
@@ -35,10 +41,8 @@ const closed: LayoutResult = {
   issue: CLOSED,
 };
 
-// The split embeds its unique owner in the pane's immutable start command.
-// A title set later could race the first read or change during a user's session.
-const panesFormat = (mine: string, source: string) =>
-  `${PANE_LAYOUT}|${mine}|#{?#{==:#{pane_id},${source}},#{window_layout},}`;
+const panesFormat = (source: string) =>
+  `${PANE_LAYOUT}|#{?#{==:#{pane_id},${source}},#{window_layout},}`;
 
 // tmux's layout leaves give the allocated tile, including a modal scrollbar.
 // A 3.8 session reports a versioned JSON tree. Older servers and legacy
@@ -99,21 +103,6 @@ function layoutTiles(layout: string): Tile[] {
   );
 }
 
-function tilesBelow(tiles: Tile[], pane: string): Set<string> {
-  const source = tiles.find((tile) => tile.pane === pane);
-  if (!source) throw new Error("tmux layout is missing the source pane");
-  const below = source.top + source.height + 1;
-  return new Set(
-    tiles
-      .filter(
-        (tile) =>
-          tile.width === source.width &&
-          tile.left === source.left &&
-          tile.top === below,
-      )
-      .map((tile) => tile.pane),
-  );
-}
 // A client's activity only orders clients. It moves on every keystroke, which
 // tmux reports no event for, so nothing wakes a follower when it alone moves.
 const CLIENTS = `${CLIENT_LAYOUT}|#{client_activity}`;
@@ -131,20 +120,14 @@ function fields(output: string): string[][] {
 }
 
 export class WindowLayout {
-  private readonly predicate: string;
   constructor(
     private readonly launcher: Pick<Launcher, "launch">,
     readonly target: TmuxTarget,
-    private readonly reservation: Reservation,
-    // The tmux this follower runs, which the reservation pane calls back.
-    private readonly executable: string,
-  ) {
-    this.predicate = reservationPredicate(reservation.title);
-  }
+  ) {}
 
-  // [LAW:single-enforcer] Every read and change is made on the server the
-  // target names, so a server replaced at the socket is one that ended: the
-  // runner's `gone` covers it, whether or not the host observes it.
+  // [LAW:single-enforcer] Every read is made on the server the target names,
+  // so a server replaced at the socket is one that ended: the runner's `gone`
+  // covers it, whether or not the host observes it.
   private async tmux(...commands: Commands): Promise<string> {
     const result = await runTmuxAsync(
       this.launcher,
@@ -158,100 +141,22 @@ export class WindowLayout {
     return result.stdout;
   }
 
-  private async panes(): Promise<string[][]> {
+  private async panes(): Promise<PaneRow[]> {
     return fields(
       await this.tmux([
         "list-panes",
         "-a",
         "-F",
-        panesFormat(this.predicate, this.target.pane),
+        panesFormat(this.target.pane),
       ]),
-    );
-  }
-  private mine(row: string[]): boolean {
-    return row[11] === "1";
-  }
-
-  private async changeReservation(
-    id: string,
-    command: "kill-pane" | `resize-pane -y ${number}`,
-  ): Promise<void> {
-    if (!/^%\d+$/.test(id)) throw new Error("Invalid tmux pane id");
-    await this.tmux([
-      "if-shell",
-      "-F",
-      "-t",
-      id,
-      this.predicate,
-      `${command} -t ${id}`,
-    ]);
-  }
-
-  private async remove(panes: string[][]): Promise<void> {
-    for (const id of new Set(
-      panes.filter((row) => this.mine(row)).map((row) => row[0]!),
-    )) {
-      await this.changeReservation(id, "kill-pane");
-    }
-  }
-
-  private rejectedGeometry?: string;
-
-  private async reserve(
-    existing: string[] | undefined,
-    height: number,
-    source: string[],
-  ): Promise<string[]> {
-    if (existing && count(existing[6]) === height) return existing;
-    const shape = JSON.stringify([
-      source.slice(0, 7),
-      existing?.slice(0, 7),
-      height,
-    ]);
-    const refusal = "tmux could not reserve the requested inset height";
-    // A clamped split can itself emit layout events. Only retry it after
-    // its inputs change, even if closing it restores the old source bounds.
-    if (this.rejectedGeometry === shape) throw new InsetHeightError(refusal);
-    let id = existing?.[0];
-    if (id) {
-      try {
-        await this.changeReservation(id, `resize-pane -y ${height}`);
-      } catch (error) {
-        await this.remove([existing!]);
-        throw error;
-      }
-    } else {
-      id = (
-        await this.tmux([
-          "split-window",
-          "-d",
-          "-v",
-          "-l",
-          String(height),
-          "-t",
-          this.target.pane,
-          "-P",
-          "-F",
-          "#{pane_id}",
-          ...reservationCommand(this.reservation, {
-            executable: this.executable,
-            socket: this.target.socket,
-          }),
-        ])
-      ).trim();
-      if (!/^%\d+$/.test(id))
-        throw new Error("tmux did not return the reserved pane's id");
-    }
-    const actual = (await this.panes()).find(
-      (pane) => pane[0] === id && this.mine(pane),
-    );
-    if (!actual || count(actual[6]) !== height) {
-      this.rejectedGeometry = shape;
-      if (actual) await this.remove([actual]);
-      throw new InsetHeightError(refusal);
-    }
-    this.rejectedGeometry = undefined;
-    return actual;
+    ).map((row) => {
+      if (row.length !== PANE_LAYOUT_FIELDS + 1)
+        throw new Error("tmux returned an incomplete pane row");
+      return {
+        layout: readPaneLayout(row.slice(0, PANE_LAYOUT_FIELDS)),
+        windowLayout: row[PANE_LAYOUT_FIELDS]!,
+      };
+    });
   }
 
   async locate(
@@ -281,17 +186,19 @@ export class WindowLayout {
     ]);
     // Both reads are on the target's server, so a replacement between them
     // fails the later one and the two never describe different servers.
-    const source = panes.filter((row) => row[0] === this.target.pane);
-    const owned = panes.filter((row) => this.mine(row));
+    const source = panes.filter((row) => row.layout.pane === this.target.pane);
     const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
     // A pane kept after Claude's process exited holds no Claude.
-    if (source[0]?.[9] !== "1") return closed;
+    if (source[0]?.layout.running !== true) return closed;
     const attached = clientRows
       .filter(
         (row) =>
           row[4] === "0" &&
           row[0]?.startsWith("/dev/") &&
-          source.some((pane) => pane[1] === row[2] && pane[2] === row[3]),
+          source.some(
+            ({ layout }) =>
+              layout.session === row[2] && layout.window === row[3],
+          ),
       )
       .map((row) => {
         const client = { tty: row[0]!, pid: count(row[1]) };
@@ -310,37 +217,29 @@ export class WindowLayout {
     );
     const clients = attached.map((a) => a.client);
     const original = source[0];
-    const zoomed = original[7] === "1";
-    // [LAW:one-source-of-truth] The reserved strip follows the source pane's
-    // columns. A user split can leave the old strip under two neighbours.
-    // Zoom temporarily hides the real tiled geometry until the pane unzooms.
-    // A split of a floating pane makes another independently positioned
-    // floating pane. It cannot reserve rows in the terminal's tiled layout.
-    if (original[10]) {
-      await this.remove(owned);
-      return {
-        clients,
-        layout: hidden,
-        issue: "The window inset needs a tiled tmux pane",
-      };
-    }
+    const claude = original.layout;
+    const zoomed = claude.zoomed;
+    // Zoom hides every pane but the zoomed one until the window unzooms.
     const floating = new Map(
       panes
-        .filter((row) => row[2] === original[2] && row[10])
-        .map((row) => [row[0]!, row[10] === "none" ? 0 : 1] as const),
+        .filter(
+          ({ layout }) =>
+            layout.window === claude.window &&
+            layout.floating !== null &&
+            layout.pane !== claude.pane,
+        )
+        .map(
+          ({ layout }) =>
+            [layout.pane, layout.floating === "none" ? 0 : 1] as const,
+        ),
     );
     const tiles =
-      !zoomed && (owned.length || floating.size)
-        ? layoutTiles(original[12]!)
-        : [];
-    const below =
-      owned.length && !zoomed ? tilesBelow(tiles, this.target.pane) : undefined;
-    const reservation = owned.find(
-      (row) => row[2] === original[2] && (zoomed || below?.has(row[0]!)),
-    );
-    const sourceVisible = !zoomed || original[8] === "1";
-    let keep = reservation;
-    await this.remove(owned.filter((row) => !keep || row[0] !== keep[0]));
+      !zoomed && floating.size ? layoutTiles(original.windowLayout) : [];
+    const sourceVisible = !zoomed || claude.active;
+    // [LAW:one-source-of-truth] The panel lies over the rows Claude Code
+    // draws its statusline in, which Claude's pane alone decides, so the
+    // window reserves no rows of its own.
+    const statusline = statuslinePlace(claude.height, height);
     // [LAW:single-enforcer] The same client that supplies the viewport
     // supplies its pan offsets and status rows. Neither is portable to peers.
     let issue: string | undefined;
@@ -361,86 +260,47 @@ export class WindowLayout {
         issue ??= observation.reason;
         continue;
       }
-      if (zoomed) continue;
+      // Until the page reports its content's rows there is nothing to lay.
+      if (statusline.rows < 1) continue;
       const status = row[8] === "on" ? 1 : row[8] === "off" ? 0 : count(row[8]);
       const xOffset = count(row[5] || "0");
       const yOffset = count(row[6] || "0") - (row[7] === "top" ? status : 0);
-      const bounds = (pane: string[], top: number, rows: number) => ({
-        column: count(pane[3]) - xOffset,
-        row: top - yOffset,
-        width: count(pane[5]),
-        height: rows,
-      });
-      const fits = (box: ReturnType<typeof bounds>) =>
-        box.column >= 0 &&
-        box.row >= 0 &&
-        box.column + box.width <= observation.columns &&
-        box.row + box.height <= observation.rows;
-      const anchor = keep ?? original;
-      const bottom = count(anchor[4]) + count(anchor[6]);
-      // Include rows we already reserved so repeated observations have the
-      // same limit. One divider separates the bar from Claude's pane.
-      const usable = count(original[6]) + (keep ? count(keep[6]) : -1);
-      const reserved = Math.min(height, Math.floor(usable / 2));
-      if (reserved < 1) {
-        if (height > 0)
-          issue ??= "Claude's tmux pane is too small for the inset reservation";
+      const box = {
+        column: claude.left - xOffset,
+        row: claude.top + statusline.top - yOffset,
+        width: claude.width,
+        height: statusline.rows,
+      };
+      if (
+        box.column < 0 ||
+        box.row < 0 ||
+        box.column + box.width > observation.columns ||
+        box.row + box.height > observation.rows
+      ) {
+        issue ??= "Claude's statusline is outside the terminal viewport";
         continue;
       }
-      const prospective = bounds(anchor, bottom - reserved, reserved);
-      if (!fits(prospective)) {
-        issue ??= "Reserved pane is outside the terminal viewport";
-        continue;
-      }
-      // A native panel floats above the entire terminal window. Its inset
-      // must yield even when only the border of a floating tmux pane covers it.
+      // A native panel floats above the entire terminal window. It must yield
+      // even when only the border of a floating tmux pane covers the rows.
+      const left = box.column + xOffset,
+        top = box.row + yOffset;
       const covered = tiles.some((tile) => {
         const border = floating.get(tile.pane);
         if (border === undefined) return false;
-        const left = prospective.column + xOffset,
-          top = prospective.row + yOffset;
         return (
           left < tile.left + tile.width + border &&
-          tile.left - border < left + prospective.width &&
+          tile.left - border < left + box.width &&
           top < tile.top + tile.height + border &&
-          tile.top - border < top + prospective.height
+          tile.top - border < top + box.height
         );
       });
-      if (covered) return { clients, selected: client, layout: hidden };
-      let actual: string[];
-      try {
-        actual = await this.reserve(keep, reserved, original);
-      } catch (error) {
-        if (!(error instanceof InsetHeightError)) throw error;
-        issue ??= error.message;
-        keep = undefined;
-        continue;
-      }
-      keep = actual;
-      const box = bounds(actual, count(actual[4]), count(actual[6]));
-      if (fits(box))
-        return {
-          clients,
-          selected: client,
-          layout: { kind: "layout", placement: "inset", ...client, ...box },
-        };
-      issue ??= "Reserved pane is outside the terminal viewport";
-    }
-    if (keep) {
-      const pending = attached.some(
-        (a) =>
-          a.key === preferredKey &&
-          (!a.observation ||
-            a.observation.state === "locating" ||
-            a.observation.state === "remeasuring"),
-      );
-      const zoom =
-        zoomed &&
-        attached.some(
-          (a) =>
-            a.observation?.state === "visible" && "columns" in a.observation,
-        );
-      if (!pending && !zoom) await this.remove([keep]);
+      return {
+        clients,
+        selected: client,
+        layout: covered
+          ? hidden
+          : { kind: "layout", placement: "inset", ...client, ...box },
+      };
     }
     return { clients, layout: hidden, issue };
   }

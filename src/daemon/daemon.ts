@@ -81,6 +81,7 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
+import { Strips } from "./strips.js";
 import { linkSignerOver } from "../click/link-signer.js";
 import { authorizeRun } from "./foundations/run-authorization.js";
 import { tryClickViaDaemon } from "./client.js";
@@ -784,7 +785,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   let sessionsUsingTerminalPanes = new Set<SessionId>();
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
+  // [LAW:one-source-of-truth] Each session's strips, read against the host's
+  // one observer of each tmux server.
+  const strips = new Strips((socket) => paneVisibility.geometry(socket));
   const declaredSurfaces = new DeclaredSurfaces({
+    strips,
     paneOf: (session) => {
       const latest = frameFeeds.latest(session);
       return latest === null
@@ -996,10 +1001,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // after a request, so the parts exist by then.
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
-    displays: (session) => ({
-      windowIssue: windowFollowers.issue(session),
-      ...(windowFollowers.visible.has(session) && { windowShown: true }),
-    }),
+    displays: (session) => {
+      const split = strips.split(session);
+      return {
+        windowIssue: windowFollowers.issue(session),
+        ...(windowFollowers.visible.has(session) && { windowShown: true }),
+        ...(split !== undefined && { split }),
+      };
+    },
     daemon: () => daemonFaults.get(),
     destination: nameOf,
     clock,

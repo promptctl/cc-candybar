@@ -12,7 +12,7 @@ import { eventually, testDir } from "../../helpers/test-end";
 import { windowTerminal } from "../../helpers/window-terminal";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "record a live narrow pending cell and a menu shrunk to the reserved rows",
+  "record a live narrow pending cell and a menu shrunk to the statusline's rows",
   async () => {
     const root = testDir("ccb-replay-");
     const marker = "REPLAY";
@@ -59,7 +59,10 @@ import { windowTerminal } from "../../helpers/window-terminal";
     const terminal = await windowTerminal(root, "replay");
     const { tty, pane } = terminal;
     tty("split-window", "-d", "-h", "-l", "83", "-t", pane, "sleep 900");
-    tty("split-window", "-d", "-v", "-l", "26", "-t", pane, "sleep 900");
+    // Claude's pane keeps 21 of the window's 35 rows, a pane tiled below
+    // it, and Claude Code shows five statusline rows in 21, which the panel
+    // lies over: the 9-row menu is fitted into those five rows' 80px.
+    tty("split-window", "-d", "-v", "-l", "13", "-t", pane, "sleep 900");
     const columns = Number(
       tty("display-message", "-p", "-t", pane, "#{pane_width}"),
     );

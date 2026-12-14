@@ -116,6 +116,7 @@ import {
   diagnosticPanel,
   type DiagnosticGeometry,
 } from "../render/diagnostics.js";
+import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
@@ -613,8 +614,15 @@ export function drawRender(
     terminal === undefined
       ? payload.term.cols
       : renderWidth(terminal, view.source.sighting());
+  // [LAW:one-source-of-truth] One bound for every surface: the rows Claude
+  // Code shows of a statusline in the client's terminal, and, while a strip
+  // stands below Claude's pane, beside the tallest strip its split leaves
+  // room for, which holds still as the strip grows and shrinks.
   const rows = viewerRowCap(
-    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+    statuslineBound(
+      terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+      document.displays.split,
+    ),
   );
   noteFacts(facts, { width: String(width) });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this

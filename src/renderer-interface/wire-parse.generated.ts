@@ -121,6 +121,7 @@ import type {
   Region,
 } from "../render/drawn-link.js";
 import type { PublishedRegion, WireFrame } from "../render/frame.js";
+import type { PaneSplit } from "../render/statusline-geometry.js";
 import type { ActivityInfo, ToolTally } from "../segments/activity.js";
 import type { AutoCompactWindow } from "../segments/autocompact.js";
 import type {
@@ -219,6 +220,7 @@ export interface WireBrands {
   readonly CheckoutPath: (value: unknown) => CheckoutPath;
   readonly EffectId: (value: unknown) => EffectId;
   readonly Instant: (value: unknown) => Instant;
+  readonly PaneSplit: (value: unknown) => PaneSplit;
   readonly PlacementSeed: (value: unknown) => PlacementSeed;
   readonly RegionalSettings: (
     value: Unbranded<RegionalSettings>,
@@ -611,6 +613,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "sourceDigest",
   "sources",
   "speed",
+  "split",
   "ssh",
   "stage",
   "staged",
@@ -995,7 +998,7 @@ const C123 = w.literal("task-threw");
 const C124 = w.literal("store-load");
 const C125 = w.literal("unclassified");
 const C126 = w.literal("saturated");
-const C127 = new Set(["windowIssue", "windowShown"]);
+const C127 = new Set(["windowIssue", "windowShown", "split"]);
 const C128 = new Set(["origin", "config", "retained"]);
 const C129 = new Set(["projectDir", "cwd", "target"]);
 const C130 = w.literal("unknown");
@@ -3022,11 +3025,15 @@ function read_DaemonFacts(v: unknown): DaemonFacts {
     held: w.field(o, "held", read_readonly_DaemonEvent),
   };
 }
+function read_PaneSplit(v: unknown): PaneSplit {
+  return BRANDS.PaneSplit(v);
+}
 function read_DisplayFacts(v: unknown): DisplayFacts {
   const o = w.closedFields(v, C127);
   return {
     windowIssue: w.field(o, "windowIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
+    ...w.optional(o, "split", read_PaneSplit),
   };
 }
 function read_WorldState(v: unknown): WorldState {

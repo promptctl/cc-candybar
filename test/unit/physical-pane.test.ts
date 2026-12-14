@@ -1,5 +1,10 @@
-import type { PaneFacts } from "../../src/daemon/pane-visibility";
+import type {
+  PaneFacts,
+  ServerGeometry,
+} from "../../src/daemon/pane-visibility";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
+import { Strips } from "../../src/daemon/strips";
+import { TmuxColumn } from "../helpers/tmux-column";
 import type { BarPaneEdge, ManagedPane } from "../../src/daemon/lane-setup";
 import type { PaneHello, PaneStream } from "../../src/daemon/pane-subscription";
 import { FrameFeeds } from "../../src/daemon/frame-feed";
@@ -65,6 +70,8 @@ function rig(
       return { kind: "answered" };
     },
   });
+  let placed: ServerGeometry | null = null;
+  const strips = new Strips(() => placed);
   const surfaces = new DeclaredSurfaces({
     clock,
     host,
@@ -76,6 +83,7 @@ function rig(
     inPane: (_src, act) => act(),
     subscribe: (sid, sub, replaces) => feeds.subscribe(sid, sub, replaces),
     announce: () => feeds.announce(),
+    strips,
   });
   const observe = (
     withDrawing = true,
@@ -90,7 +98,13 @@ function rig(
       process: { pid: 33, tty: "/dev/fixture" },
     };
     const panes = new Map([[source.pane, fact]]);
-    if (withDrawing) panes.set("%2", fact);
+    // Claude's pane, and the drawing pane split off it: 20 and 3 rows.
+    const column = new TmuxColumn([[source.pane, 24]]);
+    if (withDrawing) {
+      panes.set("%2", fact);
+      column.split(source.pane, "%2", 3);
+    }
+    placed = { serverPid: 10, panes: column.geometry() };
     surfaces.observed(source.socket, { serverPid: 10, panes });
   };
   const hello = (): PaneHello => {
@@ -118,6 +132,7 @@ function rig(
     edge,
     feeds,
     surfaces,
+    strips,
     observe,
     hello,
     stream,
@@ -183,6 +198,20 @@ test("hidden and unknown placement retain the acknowledged handoff, move once on
   r.disappear();
   await turn();
   expect(r.edge.open).toHaveBeenCalledTimes(1);
+});
+
+test("the drawing pane is its session's strip while assigned the session, and bounds that session's bar alone", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  expect(r.strips.split(a)).toBeUndefined();
+  r.surfaces.enroll(r.hello(), r.stream);
+  expect([r.strips.split(a), r.strips.split(b)]).toEqual([23, undefined]);
+  r.surfaces.confirmed(source, b);
+  expect([r.strips.split(a), r.strips.split(b)]).toEqual([undefined, 23]);
+  r.surfaces.declare({ [a]: enabled, [b]: off });
+  expect(r.strips.split(b)).toBeUndefined();
 });
 
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {

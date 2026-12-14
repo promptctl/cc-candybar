@@ -11,6 +11,7 @@ import type { FileEventsWarning } from "../daemon/foundations/file-events-warnin
 import type { LifelineWarning } from "../proc/launcher";
 import type { DaemonEvent } from "../utils/event-hold";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
+import type { PaneSplit } from "../render/statusline-geometry";
 
 // [LAW:types-are-the-program] The seam between the host and a renderer: one
 // total document per session. Every field exists on every document; a fact
@@ -100,6 +101,9 @@ export interface DisplayFacts {
   readonly windowIssue: string;
   // Older recordings omit this physical display observation.
   readonly windowShown?: boolean;
+  // The rows Claude's pane divides with a strip a surface stands in right
+  // below it, which bound every surface's bar; absent while none stands.
+  readonly split?: PaneSplit;
 }
 
 export interface WorldState {
