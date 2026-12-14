@@ -123645,7 +123645,10 @@ var deliveredOf = (turn) => ({
 });
 var UNFOLLOWED2 = { kind: "unfollowed" };
 var UNDECLARED = { kind: "undeclared" };
-var moves = (held, next3) => held.kind === "undeclared" || held.value !== next3;
+var ORIGINS = ["configs"];
+var SELECTIONS = ["configSelections"];
+var DEMAND = ["sources", "managedFolders", "lanes"];
+var moves = (held, next3, part) => held.kind === "undeclared" || part.some((field2) => held.value[field2] !== next3[field2]);
 var CONFIG_WHY = {
   "config-subscribed": "subscribed",
   "config-landed": "config"
@@ -123693,7 +123696,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const prepareStart = (event, borrow) => {
     const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
-    for (const origin of origins.kind === "declared" ? origins.value : [])
+    for (const origin of origins.kind === "declared" ? origins.value.configs : [])
       wanted.set(originKey(origin), origin);
     for (const { context } of event.sessions)
       wanted.set(originKey(context.requested), context.requested);
@@ -124097,7 +124100,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named3 = [];
-    const moved3 = moves(origins, subscriptions.configs);
+    const moved3 = moves(origins, subscriptions, ORIGINS);
     if (moved3) {
       const next3 = /* @__PURE__ */ new Map();
       for (const origin of subscriptions.configs) {
@@ -124109,7 +124112,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         } else next3.set(key, before);
       }
       configs = next3;
-      origins = { kind: "declared", value: subscriptions.configs };
+      origins = { kind: "declared", value: subscriptions };
     }
     if (requested !== null) {
       const key = originKey(requested);
@@ -124127,14 +124130,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       if (followFailure !== null)
         return { kind: "failed", failure: followFailure };
       const entries2 = subscriptions.configSelections;
-      if (moves(selected2, entries2)) {
+      if (moves(selected2, subscriptions, SELECTIONS)) {
         world.configs.selected(entries2, (origin) => {
           const delivered = deliveryOf(originKey(origin));
           return delivered.kind === "received" ? delivered.config : void 0;
         });
-        selected2 = { kind: "declared", value: entries2 };
+        selected2 = { kind: "declared", value: subscriptions };
       }
-      if ((demand.kind === "undeclared" || demand.value.sources !== subscriptions.sources || demand.value.managedFolders !== subscriptions.managedFolders || demand.value.lanes !== subscriptions.lanes) && recordTaken(
+      if (moves(demand, subscriptions, DEMAND) && recordTaken(
         "subscriptions",
         () => collector.subscribed(subscriptions)
       ) !== null)
@@ -124341,7 +124344,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         if (made.event.kind === "start" && slotted2.turn.kind === "answered")
           borrowed = KEPT;
         if (made.event.kind === "click" && borrowed.kind === "borrowed" && origins.kind === "declared")
-          borrowed = { kind: "borrowed", restore: origins.value };
+          borrowed = { kind: "borrowed", restore: origins.value.configs };
         return { event: made.event, slotted: slotted2 };
       } finally {
         if (borrowed.kind === "borrowed") {
@@ -124365,7 +124368,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const { turn } = await taken2(make, {
       actsOn,
       at: "last",
-      pending: session === null ? NO_WATCH : pendingClick(session),
+      pending: session === null ? NO_PENDING_CLICK : pendingClick(session),
       stages: stager
     });
     return { ...turn, stages: stages() };
@@ -124471,10 +124474,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
 var factOf = (name, value) => value === null ? [] : [[name, value]];
 var tookOf = (turnMs) => turnMs === null ? null : `${turnMs}ms`;
 var listOf = (name, values2) => values2.length === 0 ? [] : [[name, values2.join(",")]];
+var NO_PENDING_CLICK = () => () => {
+};
 var daemonInput = (at) => ({
   actsOn: ACTS_ON_DAEMON,
   at,
-  pending: NO_WATCH,
+  pending: NO_PENDING_CLICK,
   stages: UNTIMED
 });
 var KEPT = { kind: "kept" };
