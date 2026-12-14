@@ -364,23 +364,10 @@ export async function refuseClosingInbound(
 // but a subscribe, the compiler naming one added to the protocol until it is,
 // and the event its outcome is written as.
 export type ReplyRequest = Exclude<Request, SubscribeRequest | PaneEnrollment>;
-const REPLY_EVENTS: Readonly<
-  Record<ReplyRequest["kind"], "render" | "click" | "request">
-> = {
-  recording: "request",
-  render: "render",
-  [SESSION_RENDER_KIND]: "render",
-  pointer: "request",
-  shutdown: "request",
-  stats: "request",
-  click: "click",
-  debug: "request",
-};
-
 // The kind is untrusted JSON, and one no reply is for leaves no event of its own.
 const eventOf = (kind: unknown): "render" | "click" | "request" =>
-  typeof kind === "string" && Object.hasOwn(REPLY_EVENTS, kind)
-    ? REPLY_EVENTS[kind as ReplyRequest["kind"]]
+  typeof kind === "string" && Object.hasOwn(REPLIES, kind)
+    ? REPLIES[kind as ReplyRequest["kind"]].event
     : "request";
 
 // [LAW:single-enforcer] The checkpoint's one refusal: the request is
@@ -518,13 +505,11 @@ export async function handleRequest(
   // carries — a name no kind has, or no name at all, which `Object.hasOwn`
   // would coerce into one — is refused here, so replyTo is total over the
   // kinds it is typed for.
-  if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
+  if (typeof req.kind !== "string" || !Object.hasOwn(REPLIES, req.kind))
     return refuse("BAD_REQUEST", "unknown kind");
   return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
 }
 
-// What a reply is made from: the request's daemon and its connection's
-// verdict on it so far.
 interface ReplyCall {
   readonly parts: DaemonParts;
   readonly timedOut: () => boolean;
@@ -532,13 +517,16 @@ interface ReplyCall {
   readonly clientLeft: () => boolean;
 }
 
-// [LAW:one-type-per-behavior] Each request kind's reply, given the request of
-// that kind.
+// [LAW:one-type-per-behavior] Each request kind's row: the event its outcome
+// is written as, and its reply, given the request of that kind.
 type Replies = {
-  readonly [K in ReplyRequest["kind"]]: (
-    call: ReplyCall,
-    req: Extract<ReplyRequest, { kind: K }>,
-  ) => Promise<Reply>;
+  readonly [K in ReplyRequest["kind"]]: {
+    readonly event: "render" | "click" | "request";
+    readonly reply: (
+      call: ReplyCall,
+      req: Extract<ReplyRequest, { kind: K }>,
+    ) => Promise<Reply>;
+  };
 };
 
 // The reply to a request of any kind but a subscribe, past the connection's
@@ -552,7 +540,7 @@ export async function replyTo(
 ): Promise<Reply> {
   // [LAW:types-are-the-program] exception: TypeScript cannot correlate a
   // request's kind with its row, which the table's type checks per kind.
-  const reply = REPLIES[req.kind] as (
+  const reply = REPLIES[req.kind].reply as (
     call: ReplyCall,
     req: ReplyRequest,
   ) => Promise<Reply>;
@@ -841,72 +829,86 @@ const replyToStats = async ({ parts }: ReplyCall): Promise<Reply> => {
 };
 
 const REPLIES: Replies = {
-  shutdown: async () => {
-    return replyOf({ ok: true, output: "" }, 0);
+  shutdown: {
+    event: "request",
+    reply: async () => {
+      return replyOf({ ok: true, output: "" }, 0);
+    },
   },
-  recording: async ({ parts }, req) => {
-    try {
-      const command = recordingCommandOf(req.command);
-      return stay({ ok: true, output: await parts.recordRenderer(command) });
-    } catch (error) {
-      const failure = failureOf(error);
-      return stay({
-        ok: false,
-        code: failure.kind === "bad-request" ? "BAD_REQUEST" : "RENDER_FAILED",
-        error: failure.message,
-        daemonV: PROTOCOL_VERSION,
+  recording: {
+    event: "request",
+    reply: async ({ parts }, req) => {
+      try {
+        const command = recordingCommandOf(req.command);
+        return stay({ ok: true, output: await parts.recordRenderer(command) });
+      } catch (error) {
+        const failure = failureOf(error);
+        return stay({
+          ok: false,
+          code:
+            failure.kind === "bad-request" ? "BAD_REQUEST" : "RENDER_FAILED",
+          error: failure.message,
+          daemonV: PROTOCOL_VERSION,
+        });
+      }
+    },
+  },
+  pointer: {
+    event: "request",
+    reply: async ({ parts }, req) => {
+      const session = parseSessionId(req.sessionId);
+      if (!session.ok)
+        return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
+      const owner = parseOwner(req.owner);
+      if (owner.kind !== "ok")
+        return refusal("BAD_REQUEST", `pointer's ${owner.reason}`);
+      const admitted = parts.frameFeeds.pointerOf(session.id, owner.value);
+      return admitted.kind === "ok"
+        ? stay({ ok: true, output: "" })
+        : refusal("BAD_REQUEST", admitted.reason);
+    },
+  },
+  stats: { event: "request", reply: replyToStats },
+  render: { event: "render", reply: replyToRender },
+  [SESSION_RENDER_KIND]: { event: "render", reply: replyToRender },
+  click: {
+    event: "click",
+    reply: async ({ parts, timedOut, accepted, clientLeft }, req) => {
+      const { outcome } = await clickEvent(
+        parts,
+        accepted,
+        timedOut,
+        clientLeft,
+        (facts, click) => clickOutcome(parts, req, facts, click),
+      );
+      return stay(clickReply(outcome));
+    },
+  },
+  debug: {
+    event: "request",
+    reply: async ({ parts }, req) => {
+      // [LAW:single-enforcer] One trust-boundary check at the wire edge —
+      // `what` is untrusted JSON. isDebugWhat narrows it to the discriminated
+      // union the introspector consumes; an invalid value short-circuits
+      // here, not deep inside buildDebugSnapshot.
+      if (!isDebugWhat(req.what)) {
+        return stay({
+          ok: false,
+          // [LAW:no-silent-failure] Include the allowed values so a
+          // CLI consumer (or operator) sees what is supported without
+          // grep — same pattern as the set-state verb's unknown-key error
+          // in src/daemon/foundations/state-validators.ts.
+          error: `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`,
+          code: "BAD_REQUEST",
+          daemonV: PROTOCOL_VERSION,
+        });
+      }
+      const { snapshot } = await parts.renderer.command({
+        kind: "debug",
+        what: req.what,
       });
-    }
-  },
-  pointer: async ({ parts }, req) => {
-    const { frameFeeds } = parts;
-    const session = parseSessionId(req.sessionId);
-    if (!session.ok)
-      return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
-    const owner = parseOwner(req.owner);
-    if (owner.kind !== "ok")
-      return refusal("BAD_REQUEST", `pointer's ${owner.reason}`);
-    const admitted = frameFeeds.pointerOf(session.id, owner.value);
-    return admitted.kind === "ok"
-      ? stay({ ok: true, output: "" })
-      : refusal("BAD_REQUEST", admitted.reason);
-  },
-  stats: replyToStats,
-  render: replyToRender,
-  [SESSION_RENDER_KIND]: replyToRender,
-  click: async ({ parts, timedOut, accepted, clientLeft }, req) => {
-    const { outcome } = await clickEvent(
-      parts,
-      accepted,
-      timedOut,
-      clientLeft,
-      (facts, click) => clickOutcome(parts, req, facts, click),
-    );
-    return stay(clickReply(outcome));
-  },
-  debug: async ({ parts }, req) => {
-    const { renderer } = parts;
-    // [LAW:single-enforcer] One trust-boundary check at the wire edge —
-    // `what` is untrusted JSON. isDebugWhat narrows it to the discriminated
-    // union the introspector consumes; an invalid value short-circuits
-    // here, not deep inside buildDebugSnapshot.
-    if (!isDebugWhat(req.what)) {
-      return stay({
-        ok: false,
-        // [LAW:no-silent-failure] Include the allowed values so a
-        // CLI consumer (or operator) sees what is supported without
-        // grep — same pattern as the set-state verb's unknown-key error
-        // in src/daemon/foundations/state-validators.ts.
-        error: `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`,
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION,
-      });
-    }
-    const { snapshot } = await renderer.command({
-      kind: "debug",
-      what: req.what,
-    });
-    return stay({ ok: true, debug: snapshot });
+      return stay({ ok: true, debug: snapshot });
+    },
   },
 };
 
