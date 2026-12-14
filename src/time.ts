@@ -1,4 +1,4 @@
-import { nothing } from "./utils/nothing.js";
+import { nothing } from "./utils/nothing";
 import { clearImmediate, setImmediate } from "node:timers";
 
 // [LAW:effects-at-boundaries] Time as an input: what the wall and the monotonic

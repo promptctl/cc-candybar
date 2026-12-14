@@ -64,8 +64,8 @@ export function daemonWorld(
   const host = machineHost();
   const log = logOf(host, clock);
   const intoLog = (change: WarningChange): void => {
-    const { level, error } = warningOf(change);
-    log.log(level, error.message);
+    const { level, message } = warningOf(change);
+    log.log(level, message);
   };
   return { ...worldOver(clock, host, intoLog), log };
 }

@@ -1,6 +1,6 @@
-import { span } from "./launcher.js";
 import {
   OWNER_CONTEXT,
+  span,
   type Launcher,
   type LaunchOpts,
   type LaunchResult,

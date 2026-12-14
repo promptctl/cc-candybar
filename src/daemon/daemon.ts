@@ -552,8 +552,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         clock.failed("unreleased job termination", change.error);
         return;
       }
-      const { level, error } = warningOf(change);
-      log(level, error.message);
+      const { level, message } = warningOf(change);
+      log(level, message);
       if (change.kind === "launch-pipes") launchPipes.occur(change.text);
       else restateOnceBuilt();
     },
