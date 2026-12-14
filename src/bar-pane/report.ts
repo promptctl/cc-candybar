@@ -8,12 +8,12 @@
 import type { OwnerFacts } from "../daemon/foundations/protocol";
 import { describeFailure } from "../daemon/client-transport";
 import type { tryPointerViaDaemon } from "../daemon/client";
+import type { PanePlacement } from "../daemon/pane-subscription";
 
 // The pane's hold on the session it follows: whether the host holds its stream.
-export interface Followed {
-  readonly sessionId: string;
-  readonly wire: { attached: boolean };
-}
+export type Followed =
+  | { readonly attached: false }
+  | { readonly attached: true; readonly sessionId: string };
 
 export async function reportPointer(
   followed: Followed,
@@ -24,8 +24,35 @@ export async function reportPointer(
   facts: () => OwnerFacts,
   fail: (message: string) => void,
 ): Promise<void> {
-  if (!followed.wire.attached) return;
+  if (!followed.attached) return;
   const sent = await send(followed.sessionId, facts());
   if (sent.kind !== "ok")
     fail(`pointer report failed: ${describeFailure(sent)}`);
 }
+
+// [LAW:types-are-the-program] What the pane follows. Before the host's first
+// placement it follows nothing. Placed, the host holds its stream until the
+// stream fails; a pane whose stream failed still shows, and says why, but
+// sends the host nothing until the next placement holds the stream again.
+export type Follow =
+  | { readonly kind: "unplaced" }
+  | {
+      readonly kind: "placed";
+      readonly placement: PanePlacement;
+      readonly stream: "held" | "failed";
+    };
+
+// The pane shows a bar only while placed and shown.
+export const shown = (follow: Follow): boolean =>
+  follow.kind === "placed" && follow.placement.shown;
+
+// The host hears the pane only while it holds the stream of a shown pane.
+export const heard = (follow: Follow): Followed =>
+  shown(follow) && follow.kind === "placed" && follow.stream === "held"
+    ? { attached: true, sessionId: follow.placement.session }
+    : { attached: false };
+// Whether two moments belong to one placement's owner.
+export const sameOwner = (a: Follow, b: Follow): boolean =>
+  a.kind === "placed" &&
+  b.kind === "placed" &&
+  a.placement.owner === b.placement.owner;

@@ -24,29 +24,15 @@ import { type Timekeeper } from "../time";
 import { runTmuxAsync, type TmuxRun } from "../proc/tmux";
 import { DRAWING, RESTORED, paint, paintChanges, paintedLines } from "./paint";
 import { readMouse } from "./mouse";
-import { reportPointer, type Followed } from "./report";
+import { heard, reportPointer, sameOwner, shown, type Follow } from "./report";
 import { singleFlight } from "./single-flight";
 import { touchOf } from "./hit-test";
 import { deliveredWithMouse } from "./pointer";
 import type { OwnerFacts } from "../daemon/foundations/protocol";
 import type { HitMap } from "../render/hit-map";
-import type { SessionId } from "../daemon/foundations/session-id";
 
 const TMUX_PATIENCE_MS = 5000;
 
-// [LAW:no-defensive-null-guards] Before the host's first placement the pane
-// follows no session, shows nothing and holds no stream: an ordinary
-// placement, so every reader reads one the same way.
-type Placement = Omit<PanePlacement, "session"> & {
-  readonly session: SessionId | null;
-};
-const UNPLACED: Placement = {
-  session: null,
-  owner: "",
-  shown: false,
-  zoomed: false,
-  mouse: false,
-};
 type TmuxMissed = Exclude<TmuxRun, { kind: "ok" }>;
 
 // [LAW:one-type-per-behavior] How long one tmux call may go unanswered before
@@ -125,7 +111,7 @@ async function drawBarPane(
     instance,
   });
   if (!hello) throw new Error("invalid managed tmux pane identity");
-  let placement = UNPLACED;
+  let follow: Follow = { kind: "unplaced" };
 
   process.stdout.write(DRAWING);
   // [LAW:effects-at-boundaries] The terminal's mouse reports are read raw and
@@ -149,11 +135,10 @@ async function drawBarPane(
     process.exit(1);
   };
 
-  let following: Followed = { sessionId: "", wire: { attached: false } };
   let frame: string | null = null;
   let hits: HitMap = [];
   let hover: string | null = null;
-  const facts = (): OwnerFacts => ({
+  const facts = (placement: PanePlacement) => (): OwnerFacts => ({
     id: placement.owner,
     gestures: [...deliveredWithMouse(placement.mouse)],
     hover,
@@ -163,13 +148,15 @@ async function drawBarPane(
   // in flight are the one report after it, so the host never ends on an older
   // one and a burst is not a queue of identical requests.
   const report = singleFlight(async () => {
-    const { owner } = placement;
+    const sent = follow;
+    if (sent.kind === "unplaced") return;
     await reportPointer(
-      following,
+      heard(sent),
       (sessionId, owned) => tryPointerViaDaemon(world, sessionId, owned),
-      facts,
+      facts(sent.placement),
       (message) => {
-        if (placement.owner === owner && following.wire.attached) fail(message);
+        // A failure says nothing once another owner holds the pane.
+        if (sameOwner(sent, follow) && heard(follow).attached) fail(message);
       },
     );
   }, die);
@@ -190,9 +177,10 @@ async function drawBarPane(
   // zoomed pane, which a resize would unzoom. The height compared is the
   // pane's own, so an unzoom or a hand resize is put right too.
   const drawOnce = async (): Promise<void> => {
-    if (!placement.shown) return;
+    const drawing = follow;
+    if (drawing.kind === "unplaced" || !drawing.placement.shown) return;
     const desiredRows = paintedLines(text()).length;
-    if (desiredRows !== process.stdout.rows && !placement.zoomed)
+    if (desiredRows !== process.stdout.rows && !drawing.placement.zoomed)
       // Missed: the pane keeps its height, and the next draw asks again.
       resizeAnswered(
         await runTmuxAsync(world.launcher, tmux, "bar-pane.tmux", [
@@ -206,7 +194,7 @@ async function drawBarPane(
           ],
         ]),
       );
-    if (!placement.shown) return;
+    if (!shown(follow)) return;
     const current = text();
     const { rows, columns } = process.stdout;
     const bytes =
@@ -233,9 +221,9 @@ async function drawBarPane(
   const focusAnswered = tmuxPatience(world.clock);
   let pressing: Promise<void> = Promise.resolve();
   const press = (link: string | undefined): void => {
-    const { owner } = placement;
+    const pressed = follow;
     pressing = pressing.then(async () => {
-      if (owner !== placement.owner) return;
+      if (!sameOwner(pressed, follow)) return;
       if (link !== undefined) {
         const sent = await tryClickViaDaemon(world, link);
         if (sent.kind !== "ok") fail(`click failed: ${describeFailure(sent)}`);
@@ -263,7 +251,7 @@ async function drawBarPane(
     if (chunk.includes("\x03")) process.exit(130);
     const read = readMouse(unread + chunk);
     unread = read.rest;
-    if (!following.wire.attached || !placement.shown) return;
+    if (!heard(follow).attached) return;
     for (const event of read.events) {
       const touch = touchOf(hits, process.stdout.rows, event);
       if (touch === null) continue;
@@ -284,20 +272,21 @@ async function drawBarPane(
       hello,
       world.clock,
       ({ placement: next, frame: response }) => {
-        const changed = placement.session !== next.session;
+        const was = follow;
+        const changed =
+          was.kind === "unplaced" || was.placement.session !== next.session;
         const pointerChanged =
-          placement.owner !== next.owner ||
           changed ||
-          placement.mouse !== next.mouse ||
-          !following.wire.attached;
+          was.placement.owner !== next.owner ||
+          was.placement.mouse !== next.mouse ||
+          !heard(was).attached;
         if (changed) {
           hits = [];
           frame = null;
           status = "waiting for pane " + pane + "'s bar";
         }
-        if (changed || (!placement.shown && next.shown)) painted = null;
-        placement = next;
-        following = { sessionId: next.session, wire: { attached: next.shown } };
+        if (changed || (!shown(was) && next.shown)) painted = null;
+        follow = { kind: "placed", placement: next, stream: "held" };
         if (pointerChanged) {
           hover = null;
           if (next.shown) report();
@@ -305,15 +294,16 @@ async function drawBarPane(
         if (response) {
           const outcome = renderOutcomeOf(response);
           frame = planOutcome(outcome, world.host.env.XDG_STATE_HOME).output;
+          // A frame that is no bar has no targets.
           hits =
             outcome.kind === "ok" && response.ok && "hits" in response
-              ? (response.hits?.slice(0, paintedLines(frame).length) ?? [])
+              ? response.hits.slice(0, paintedLines(frame).length)
               : [];
         }
         redraw();
       },
       (reason) => {
-        following.wire.attached = false;
+        if (follow.kind === "placed") follow = { ...follow, stream: "failed" };
         painted = null;
         fail(reason);
       },

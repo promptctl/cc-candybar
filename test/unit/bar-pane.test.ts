@@ -5,7 +5,7 @@
 import { tmuxPatience } from "../../src/bar-pane";
 import { parseBarPaneArgv as parseArgs } from "../../src/bar-pane/args";
 import { paint, paintChanges } from "../../src/bar-pane/paint";
-import { reportPointer } from "../../src/bar-pane/report";
+import { heard, reportPointer } from "../../src/bar-pane/report";
 import { singleFlight } from "../../src/bar-pane/single-flight";
 import type { ClientOutcome } from "../../src/daemon/client";
 import type { TmuxRun } from "../../src/proc/tmux";
@@ -222,7 +222,7 @@ describe("bar-pane pointer report", () => {
     const { sent, send } = sends();
     const failures: string[] = [];
     await reportPointer(
-      { sessionId: "s", wire: { attached: false } },
+      { attached: false },
       send,
       () => facts,
       (m) => failures.push(m),
@@ -231,9 +231,20 @@ describe("bar-pane pointer report", () => {
     expect(failures).toEqual([]);
   });
 
+  it("sends nothing for a pointer moved before the host placed the pane", async () => {
+    const { sent, send } = sends();
+    await reportPointer(
+      heard({ kind: "unplaced" }),
+      send,
+      () => facts,
+      () => {},
+    );
+    expect(sent).toEqual([]);
+  });
+
   it("sends the facts as they stand while the stream is held, and says a failure it meets", async () => {
     const { sent, send } = sends();
-    const followed = { sessionId: "s", wire: { attached: true } };
+    const followed = { attached: true, sessionId: "s" } as const;
     await reportPointer(
       followed,
       send,
