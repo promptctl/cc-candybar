@@ -16,9 +16,9 @@ import { todayReading } from "../../src/daemon/readings";
 import { dateOf, instantOf } from "../../src/utils/instant";
 import {
   ABSENT,
+  PENDING,
   failed,
   ok,
-  pendingOf,
   type Outcome,
 } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
@@ -159,10 +159,8 @@ describe("todayOf", () => {
     expect(todayOf(ok(facts), NOON, SAMPLE_CALENDAR)).toEqual({ cost: 4, tokens: 40 });
   });
 
-  test("a fact not answered yet is not answered yet, in the reason it gave", () => {
-    expect(todayOf(pendingOf("superseded"), NOON, SAMPLE_CALENDAR)).toEqual(
-      pendingOf("superseded"),
-    );
+  test("a fact not answered yet is not answered yet", () => {
+    expect(todayOf(PENDING, NOON, SAMPLE_CALENDAR)).toEqual(PENDING);
   });
 
   test("a failed or absent fact draws nothing", () => {

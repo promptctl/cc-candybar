@@ -49,10 +49,9 @@ import {
   failed,
   isPending,
   ok,
-  pendingOf,
+  PENDING,
   type Outcome,
   type Pending,
-  type PendingWhy,
   type Reading,
 } from "../utils/outcome.js";
 import { isBundledPreset } from "./bundled-presets.js";
@@ -83,7 +82,6 @@ import {
 } from "../config/globals-fields.js";
 import { type Instant } from "../utils/instant.js";
 import type { Fact } from "../facts/fact.js";
-import { spelled } from "../facts/awaited.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SourceRun } from "../var-system/sources.js";
 import type { ViewFacts } from "../renderer-interface/request-context";
@@ -164,9 +162,8 @@ export function effectiveInputs(effective: EffectiveGlobals): EffectiveInputs {
 // `when`/inline guards, never by branching in this code.
 // [LAW:types-are-the-program] `P` is how a field a source answers says "not
 // answered yet": a draw takes every value as it stands, so a payload drawn
-// from may carry `Pending` (`DrawnPayload`). A request waits only for what it
-// draws pending for a first answer; `RenderPayload` (`P = never`) is the
-// shape that carries none.
+// from may carry `Pending` (`DrawnPayload`); `RenderPayload` (`P = never`) is
+// the shape that carries none.
 export interface RenderPayloadOf<P>
   extends Pick<CheckedHookData, HookPayloadKey>, ValuedInputs {
   // env-style values surfaced as paths so the DSL can read them via `input`
@@ -842,13 +839,12 @@ export function renderWidth(hints: Pick<ClientHints, "termCols">): number {
 }
 
 // [LAW:dataflow-not-control-flow] A value derived from several lanes is not
-// answered while any of them is not: it waits for the first that is pending,
-// and says why that one is.
+// answered while any of them is not.
 function firstPending(
   ...lanes: ReadonlyArray<Reading<unknown>>
 ): Pending | undefined {
   const lane = lanes.find((l) => l.kind === "pending");
-  return lane?.kind === "pending" ? pendingOf(lane.why) : undefined;
+  return lane?.kind === "pending" ? PENDING : undefined;
 }
 
 // What a payload is composed from besides the document: the hook's
@@ -905,7 +901,7 @@ export function composePayload(
     speed: unstamped(built.speed),
     autoCompact: unstamped(built.autocompact),
     git: unstamped(built.git),
-    pr: spelled(unstamped(built.pr)),
+    pr: unstamped(built.pr),
     tmux: unstamped(built.tmux),
     hostName: unstamped(built.hostName),
     hostUser: unstamped(built.hostUser),
@@ -921,7 +917,7 @@ export function composePayload(
   ): U | Pending | undefined => {
     switch (reading.kind) {
       case "pending":
-        return pendingOf(reading.why);
+        return PENDING;
       case "failed":
       case "absent":
         return undefined;
@@ -940,22 +936,16 @@ export function composePayload(
   // reach the payload as values.
   const git =
     lanes.git.kind === "pending"
-      ? pendingOf(lanes.git.why)
+      ? PENDING
       : lanes.git.kind === "ok"
-        ? projectGitInfo(lanes.git.value, lanes.pr, pendingOf)
+        ? projectGitInfo(lanes.git.value, lanes.pr)
         : undefined;
   const tmuxValue =
-    lanes.tmux.kind === "pending"
-      ? pendingOf(lanes.tmux.why)
-      : valueOf(lanes.tmux)?.session;
+    lanes.tmux.kind === "pending" ? PENDING : valueOf(lanes.tmux)?.session;
   const hostName =
-    lanes.hostName.kind === "pending"
-      ? pendingOf(lanes.hostName.why)
-      : valueOf(lanes.hostName);
+    lanes.hostName.kind === "pending" ? PENDING : valueOf(lanes.hostName);
   const hostUser =
-    lanes.hostUser.kind === "pending"
-      ? pendingOf(lanes.hostUser.why)
-      : valueOf(lanes.hostUser);
+    lanes.hostUser.kind === "pending" ? PENDING : valueOf(lanes.hostUser);
   // The controls are capped to the model's context window, so they are not
   // answered while the window is not.
   const autoCompactValue =
@@ -1045,7 +1035,7 @@ export function composePayload(
     ...effectiveInputs(effective),
     history: draw.history,
     navigation: { back: draw.back },
-    // The live width for feeds and source keys. A waiting request can
+    // The live width for feeds and source keys. A request can
     // project its own columns into its draw without replacing this payload.
     term: { cols: renderWidth(hints) },
     ...settingCounts,
@@ -1079,7 +1069,7 @@ export function composePayload(
     // drawn by the template reading it.
     ...projectSources(draw.sources, (name) => {
       const reading = unstamped(sourceFactOf(facts, name));
-      return reading.kind === "pending" ? pendingOf(reading.why) : reading;
+      return reading.kind === "pending" ? PENDING : reading;
     }),
   };
   return payload;
@@ -1089,43 +1079,39 @@ export function composePayload(
 // world state carries it. The host learns a view's sources from the output of
 // the turn that opened it, so the world state that turn drew from carries none
 // of them yet, and each is not read yet: pending, never missing, so a segment
-// over it waits rather than drawing its default.
+// over it draws pending rather than its default.
 export const sourceFactOf = (
   facts: Pick<WorldState, "sources">,
   name: string,
-): Fact<SourceValue> => facts.sources[name] ?? pendingOf("unread");
+): Fact<SourceValue> => facts.sources[name] ?? PENDING;
 
-// What the draw knows of each source the view declares, including the
-// reason it is pending. Both check and the render record read these values.
+// What the draw knows of each source the view declares. Both check and the
+// render record read these values.
 export function sourceSummaryOf(
   names: readonly string[],
   runs: ReadonlyMap<string, SourceRun>,
   facts: Pick<WorldState, "sources" | "runs">,
 ): {
   readonly count: number;
-  readonly pending: ReadonlyArray<{
-    readonly name: string;
-    readonly why: PendingWhy;
-  }>;
+  readonly pending: readonly string[];
   readonly failed: readonly FailedSource[];
 } {
-  const named: ReadonlyArray<readonly [string, Reading<unknown, PendingWhy>]> =
-    [
-      ...names.map((name) => [name, sourceFactOf(facts, name)] as const),
-      ...[...runs].map(
-        ([name, run]) =>
-          [
-            name,
-            run.kind === "ok"
-              ? (facts.runs[run.value.digest] ?? UNREAD_RUN).reading
-              : run,
-          ] as const,
-      ),
-    ];
+  const named: ReadonlyArray<readonly [string, Reading<unknown>]> = [
+    ...names.map((name) => [name, sourceFactOf(facts, name)] as const),
+    ...[...runs].map(
+      ([name, run]) =>
+        [
+          name,
+          run.kind === "ok"
+            ? (facts.runs[run.value.digest] ?? UNREAD_RUN).reading
+            : run,
+        ] as const,
+    ),
+  ];
   return {
     count: named.length,
     pending: named.flatMap(([name, fact]) =>
-      fact.kind === "pending" ? [{ name, why: fact.why }] : [],
+      fact.kind === "pending" ? [name] : [],
     ),
     failed: named.flatMap(([name, fact]) =>
       fact.kind === "failed"
@@ -1143,8 +1129,7 @@ export function sourceFieldsOf(summary: ReturnType<typeof sourceSummaryOf>): {
 } {
   return {
     sources: String(summary.count),
-    sourcesPending:
-      summary.pending.map(({ name, why }) => `${name}:${why}`).join(",") || "-",
+    sourcesPending: summary.pending.join(",") || "-",
     sourcesFailed: summary.failed.map(({ name }) => name).join(",") || "-",
   };
 }
@@ -1215,7 +1200,7 @@ export function instantFacts(
   at: Instant,
   calendar: ZonedCalendar,
 ): { readonly today: TodayPayload | Pending | undefined } {
-  return { today: todayOf(spelled(builtins.today), at, calendar) };
+  return { today: todayOf(builtins.today, at, calendar) };
 }
 
 // [LAW:one-source-of-truth] `today` at a draw's instant: the day of the
@@ -1224,11 +1209,11 @@ export function instantFacts(
 // moving (DRAW_PROJECTIONS, src/config/payload-inputs.ts). A failed scan or
 // ingest is logged by its owner, the usage store.
 export function todayOf(
-  fact: Reading<TodayFacts, PendingWhy>,
+  fact: Reading<TodayFacts>,
   at: Instant,
   calendar: ZonedCalendar,
 ): TodayPayload | Pending | undefined {
-  if (fact.kind === "pending") return pendingOf(fact.why);
+  if (fact.kind === "pending") return PENDING;
   if (fact.kind !== "ok") return undefined;
   const today = projectToday(fact.value, at, calendar);
   return today.kind === "ok"
@@ -1245,7 +1230,7 @@ export function projectAutoCompact(
 ): AutoCompactPayload | Pending | undefined {
   switch (outcome.kind) {
     case "pending":
-      return pendingOf(outcome.why);
+      return PENDING;
     case "absent":
       return undefined;
     case "failed":
@@ -1326,11 +1311,10 @@ function pickNonNull<T extends Readonly<Record<string, number | null>>>(
 // fallback chain fills the declared default and records a last_error). It
 // performs no effect ([LAW:effects-at-boundaries]): the git refresh that read a
 // failure is what logged it.
-function projectGitInfo<P>(
+function projectGitInfo(
   info: GitRead,
-  pullRequest: Reading<PullRequest, PendingWhy>,
-  pending: (why: PendingWhy) => P,
-): GitPayloadOf<P> {
+  pullRequest: Reading<PullRequest>,
+): GitPayloadOf<Pending> {
   const field = <T>(oc: Outcome<T>): T | undefined =>
     oc.kind === "ok" ? oc.value : undefined;
 
@@ -1351,15 +1335,15 @@ function projectGitInfo<P>(
   // for the operator. `absent` is still a missing key (no PR / no forge →
   // segment off).
   // A PR not answered yet is every PR field not answered: the cell it draws
-  // waits at its width while the rest of git draws as it stands.
+  // keeps its width while the rest of git draws as it stands.
   const pr =
     pullRequest.kind === "pending"
       ? pullRequest
       : prOfHead(pullRequest, info.head);
-  let prFields: PrPayload | PrPendingOf<P> = {};
+  let prFields: PrPayload | PrPendingOf<Pending> = {};
   switch (pr.kind) {
     case "pending": {
-      const p = pending(pr.why);
+      const p = PENDING;
       prFields = {
         prNumber: p,
         prState: p,

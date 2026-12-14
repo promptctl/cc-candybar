@@ -21,7 +21,7 @@ import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { GitInfo, PrState, PullRequest } from "../../src/segments/git";
 import {
   ABSENT,
-  pendingOf,
+  PENDING,
   failed,
   ok,
   type Outcome,
@@ -585,7 +585,7 @@ describe("payloadOf — git PR projection", () => {
   );
 
   test("the PR fact is pending while git is, and none without a repository", () => {
-    expect(prFactOf(pendingOf("unread"))).toBe("pending");
+    expect(prFactOf(PENDING)).toBe("pending");
     expect(prFactOf(undefined)).toBe("-");
   });
 
@@ -842,110 +842,5 @@ describe("payloadOf — config file and resume command", () => {
     expect(payload.resumeCommand).toBe(
       "cd /tmp && claude --resume test-session",
     );
-  });
-});
-
-// A request waits only for first answers. A value the daemon itself made
-// stale (a click's move) may take as long as the program the click ran, so a
-// request after it draws the loading cell at once rather than waiting out its
-// deadline.
-describe("what a request waits on", () => {
-  test("a superseded lane is not waited on: the request after a click draws it pending at once", async () => {
-    let current: Current<string> = {
-      kind: "pending",
-      why: "unread",
-      landed: Promise.resolve().then(() => {
-        current = ok("work");
-      }),
-    };
-    const deps = depsWith(ABSENT, [], {
-      tmuxService: { declare: () => ({ current: () => current }) },
-    });
-    const request = () =>
-      requestPayload(
-        hookData("/no/such/transcript.jsonl"),
-        instantOf(new Date()),
-        deps,
-        undefined,
-        EFFECTIVE_GLOBALS,
-        {
-          ...NO_HINTS,
-          tmux: { socket: "/s", pane: "%7", server: 1, truecolor: null },
-        },
-        NO_CONFIG_FILE,
-      );
-    // The key's first read is waited on.
-    expect((await request()).tmux).toEqual({ pane: "%7", session: "work" });
-    // A click supersedes it with a read that never lands; the request draws at
-    // once. Any lane stands in: the wait asks why a lane is pending, never
-    // which lane it is, and the owners that supersede pin their own state
-    // (keyed-source, managed-storage and run-action tests).
-    current = {
-      kind: "pending",
-      why: "superseded",
-      landed: new Promise(() => {}),
-    };
-    expect((await request()).tmux).toEqual({
-      pane: "%7",
-      session: pendingOf("superseded"),
-    });
-  });
-
-  // Totality puts both in every first bar, and both are slow and external: a
-  // scan of the transcript tree and a forge's network call. A first bar that
-  // waited on either would be as slow as the slowest. The landings here never
-  // resolve, so a request that awaited one would never return.
-  test("a first bar awaits neither today's day sums nor the branch's PR: both draw pending and land on a later draw", async () => {
-    const unanswered = {
-      kind: "pending",
-      why: "unread",
-      landed: new Promise<void>(() => {}),
-    } as const;
-    const at = instantOf(new Date());
-    let sums: Current<DaySums> = unanswered;
-    let pullRequest: Current<PullRequest> = unanswered;
-    const deps = depsWith(ABSENT, [], {
-      gitProvider: {
-        declare: () => ({
-          current: () => ok(gitRead({ branch: "feature", pullRequest })),
-        }),
-      },
-      usageStore: {
-        ...fakeUsage({
-          usage: async () => ABSENT,
-        }),
-        declareToday: () => ({ current: () => sums }),
-      },
-    });
-    const draw = () =>
-      requestPayload(
-        hookData("/no/such/transcript.jsonl"),
-        at,
-        deps,
-        undefined,
-        EFFECTIVE_GLOBALS,
-        NO_HINTS,
-        NO_CONFIG_FILE,
-      );
-
-    const first = await draw();
-    // Deferred, not unread: the frame draws them pending, and no request
-    // owes the wait for them.
-    expect(first.git).toMatchObject({
-      branch: "feature",
-      prNumber: pendingOf("deferred"),
-    });
-    expect(first.today).toEqual(pendingOf("deferred"));
-
-    sums = ok(sumsOf(at, 1.5, 10));
-    pullRequest = ok({
-      number: 76,
-      state: "open",
-      url: "https://example.test/x/y/pull/76",
-      head: "c0ffee",
-    });
-    const later = await draw();
-    expect(later.git).toMatchObject({ branch: "feature", prNumber: 76 });
-    expect(later.today).toMatchObject({ cost: 1.5 });
   });
 });

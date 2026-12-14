@@ -82,7 +82,7 @@ import {
 import { instantAt, instantOf } from "../utils/instant.js";
 import {
   latenessOf,
-  renderDeadlines,
+  clientEndsOf,
   type Lateness,
   REQUEST_TIMEOUT_MS,
 } from "./foundations/request-deadline.js";
@@ -724,7 +724,7 @@ export async function replyTo(
     }
     // [LAW:one-source-of-truth] A request is late by the deadline the
     // checkpoint read, whatever its verdict, and the instant it arrived at,
-    // which its draw waits by.
+    // which the client's deadline is read against.
     const lateness = latenessOf(deadlineRead(checked), arrival);
     if ("need" in checked) {
       stats.environmentMisses++;
@@ -800,11 +800,7 @@ export async function replyTo(
           );
         if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
           parts.sessionBook.record(checked);
-        const { waitEndsAt, clientEndsAt } = renderDeadlines(
-          checked.req.deadline,
-          accepted.at,
-          arrival,
-        );
+        const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
         answered = await answerStatusline(
           renderer,
           parts.publishFrame,
@@ -819,7 +815,7 @@ export async function replyTo(
           parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
           order,
           {
-            waitEndsAt,
+            clientEndsAt,
             // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
             // comes from the connection's phase or its reply deadline.
             gone: () =>

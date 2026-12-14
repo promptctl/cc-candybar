@@ -28,7 +28,6 @@ import {
 import { SourceRuns } from "../../../src/daemon/source-runs";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
 import type { HostReadings, ViewSource } from "../../../src/dsl/view-source";
-import { awaits } from "../../../src/facts/awaited";
 import {
   UNREAD_ENV,
   UNREAD_RUN,
@@ -78,8 +77,14 @@ export function collectedRuns(
     clock: systemTimekeeper,
     watched: () => false,
     deliver: async (event) => {
-      if (event.kind === "world-state")
-        runInAction(() => latest.set(event.worldState));
+      if (event.kind === "world-state") {
+        // The renderer's slot comes up here, at once, and reads the document as it stands.
+        const made = event.make();
+        if (made.kind !== "event" || made.event.kind !== "world-state")
+          throw new Error(`world state for session ${sid} was not made`);
+        const { worldState } = made.event;
+        runInAction(() => latest.set(worldState));
+      }
       return null;
     },
     log: () => {},
@@ -103,15 +108,14 @@ export function collectedRuns(
     run: (digest) => document().runs[digest] ?? UNREAD_RUN,
     env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
   };
-  // A case waits for its runs to be done, which is more than a request
-  // waits for: every run the registry names that the host has not yet read
-  // an answer for, a re-run under a moved key included (its old value stands
-  // on the bar, so a draw owes nothing for it).
+  // A case is settled once no run the registry names is still pending: a run
+  // the host has not answered for yet holds the case open. A re-run under a
+  // moved key is not counted, since its old value stands on the bar.
   const stragglers = (): string[] =>
     [...registry.namedRuns()]
       .filter(([, run]) => {
         const { reading } = readings.run(run.digest);
-        return reading.kind === "pending" && awaits(reading.why);
+        return reading.kind === "pending";
       })
       .map(([name]) => name);
   // Ends the reference whichever comes first, the case's close or the registry's

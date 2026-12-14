@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { CacheExpiryProvider, cacheExpiresAt } from "../../src/segments/cache";
-import { ABSENT, pendingOf, ok } from "../../src/utils/outcome";
+import { ABSENT, PENDING, ok } from "../../src/utils/outcome";
 import { mainChain } from "../helpers/transcript-records";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
@@ -167,7 +167,7 @@ describe("CacheExpiryProvider", () => {
 
   test("a draw before any request reads it as not answered yet", () => {
     expect(new CacheExpiryProvider(systemTimekeeper, new RefreshLedger()).expiryOf("s")).toEqual(
-      pendingOf("unread"),
+      PENDING,
     );
   });
 

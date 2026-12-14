@@ -254,7 +254,7 @@ test("an environment declaration without a value is recordable, including absent
   const context = checked().req;
   for (const reading of [
     ABSENT,
-    pending("unread"),
+    pending(),
     failed("not reported", "read"),
   ]) {
     const worldState = facts(new Map([[SELECTED, reading]]));

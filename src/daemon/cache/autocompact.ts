@@ -24,7 +24,7 @@ import { valueOf } from "../../utils/logfmt.js";
 import {
   failed,
   ok,
-  pendingOf,
+  PENDING,
   type Outcome,
   type Reading,
 } from "../../utils/outcome.js";
@@ -95,7 +95,7 @@ export class AutoCompactProvider {
   // The window as the last refresh left it, for a draw: the file is not
   // touched.
   stored(settingsPath: string): Reading<AutoCompactWindow> {
-    return this.known.get(settingsPath)?.outcome ?? pendingOf("unread");
+    return this.known.get(settingsPath)?.outcome ?? PENDING;
   }
 
   getStats(): SourceStats {

@@ -361,19 +361,13 @@ describe("ManagedStorage reads", () => {
     await answered(lane);
     const one = r.storage.supersede(r.folder, A);
     const two = r.storage.supersede(r.folder, A);
-    expect(lane.current()).toMatchObject({
-      kind: "pending",
-      why: "superseded",
-    });
+    expect(lane.current()).toMatchObject({ kind: "pending" });
     r.write(A, '"after"');
     r.watches.opened[0]!.changed("session-a.json");
     await new Promise((resolve) => setTimeout(resolve, 100));
     one();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(lane.current()).toMatchObject({
-      kind: "pending",
-      why: "superseded",
-    });
+    expect(lane.current()).toMatchObject({ kind: "pending" });
     expect(refreshes(r, "change")).toHaveLength(0);
     two();
     expect(await answered(lane)).toEqual(ok("after"));

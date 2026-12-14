@@ -14,7 +14,7 @@ The gap is listed per proposal section: what the code does today, what the backl
 
 **Change.**
 - New ticket, under `candybar-isolated-daemon-bfab`: *A session's facts are one total document.* Define `SessionFacts` with `pending` as a value; the payload composes from it. Done when every built-in is in every payload and the bar is byte-identical for a config that read everything before. Depends on the two unblocking tickets below.
-- New ticket: *`today` and the PR fact stop blocking the first bar.* `today` leaves the first-request wait and lands through its reaction; PR leaves the first-request wait and gains a forge concurrency cap and backoff. This is in the gather draft and nowhere in the backlog.
+- New ticket: *`today` and the PR fact stop blocking the first bar.* `today` draws `…` at first and lands through its reaction; PR stops costing the first bar its latency and gains a forge concurrency cap and backoff. This is in the gather draft and nowhere in the backlog.
 - Edit `.cbz`: its constructor's output is `SessionFacts` per session, pushed on change, so the Sources piece and Gather are the same thing. Edit `.ncz`: Drawing takes `SessionFacts`, not the providers. That turns a dependency edge the backlog already draws into the seam.
 - The `.ghb` vocabulary ticket (standard graphics terms) should add "built-in source" for what the code calls a lane in the payload, since `SessionFacts.builtins` is where that word lands.
 

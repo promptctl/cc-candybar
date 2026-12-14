@@ -13,7 +13,7 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import type { ClaudeHookData } from "../../src/utils/claude";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, failed, ok, PENDING } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 import { mainChain } from "../helpers/transcript-records";
@@ -326,8 +326,8 @@ describe("metricsOver", () => {
   });
 
   it("carries a fold not answered or failed as it stands", () => {
-    expect(metricsOver(pendingOf("unread"), hook(cost))).toEqual(
-      pendingOf("unread"),
+    expect(metricsOver(PENDING, hook(cost))).toEqual(
+      PENDING,
     );
     const failure = failed("unreadable", "read");
     expect(metricsOver(failure, hook(cost))).toBe(failure);

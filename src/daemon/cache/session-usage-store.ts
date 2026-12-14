@@ -33,7 +33,7 @@ import {
   ABSENT,
   failed,
   ok,
-  pendingOf,
+  PENDING,
   type Outcome,
   type Reading,
 } from "../../utils/outcome";
@@ -635,7 +635,7 @@ export class SessionUsageStore {
   // empty record its refresh answers for it.
   usageOf(sessionId: SessionId): Reading<TranscriptUsage> {
     const slot = this.sessions.get(sessionId);
-    if (slot === undefined) return pendingOf("unread");
+    if (slot === undefined) return PENDING;
     const failure = slot.failure.get();
     if (failure !== null) return failed(failure, "read");
     return ok(slot.record?.usage ?? EMPTY_USAGE);
@@ -799,7 +799,7 @@ export class SessionUsageStore {
   // The session's speed as its last refresh observed it, for a draw: a frame
   // takes no sample, so how often the bar is drawn moves no rate.
   speedOf(sessionId: SessionId): Reading<SpeedObservation> {
-    return this.sessions.get(sessionId)?.speed.get() ?? pendingOf("unread");
+    return this.sessions.get(sessionId)?.speed.get() ?? PENDING;
   }
 
   // stamp-gated, coalesced re-parse of ONE session. `ok` is its record,

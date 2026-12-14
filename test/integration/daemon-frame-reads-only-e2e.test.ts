@@ -147,12 +147,19 @@ test("a moving pane reads the same source until its host period refreshes it", a
     );
 
     const after = (await statsOf(daemon.daemon)).sources.records;
+    // A source's `first` read is its one initial read. The first frame no longer
+    // waits for it, so it may land inside the window; only the moving frames'
+    // reads are what this test forbids.
     for (const { name, scope, refreshes } of after) {
       const previous = before.find(
         (record) => record.name === name && record.scope === scope,
       );
-      const { period: _period, ...other } = refreshes;
-      const { period: _previousPeriod, ...prior } = previous?.refreshes ?? {};
+      const { period: _period, first: _first, ...other } = refreshes;
+      const {
+        period: _previousPeriod,
+        first: _previousFirst,
+        ...prior
+      } = previous?.refreshes ?? {};
       expect({ source: `${scope}/${name}`, other }).toEqual({
         source: `${scope}/${name}`,
         other: prior,

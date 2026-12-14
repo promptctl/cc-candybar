@@ -7,9 +7,10 @@
 // references no lane and stamps nothing.
 //
 // [LAW:no-ambient-temporal-coupling] The renderer receives each session's
-// documents in the order the collector made them: a request's document is the
-// one `requested` returns, which goes with the session's `context` ahead of the
-// request, and every later stamp that moved is handed in alone, from here.
+// documents in the order their mailbox slots come up: a request's document is
+// the one `requested` returns, which goes with the session's `context` ahead of
+// the request, and every later stamp that moved is handed in alone, from here,
+// read at the instant its slot comes up, so the newest stamp is what lands.
 //
 // [LAW:no-ambient-temporal-coupling] The collector owns the session's
 // lifetime: a session idle across a whole sweep, with no open feed and no
@@ -23,7 +24,6 @@ import {
   observableRef,
   reaction,
   runInAction,
-  when,
   type IComputedValue,
   type IObservableValue,
 } from "mobx";
@@ -34,7 +34,6 @@ import {
   shortDigest,
 } from "../facts/world-state.js";
 import {
-  type Event,
   type Subscription,
   type Subscriptions,
 } from "../renderer-interface/interface.js";
@@ -61,6 +60,9 @@ import type { SessionEnvironment } from "./foundations/session-env.js";
 import { valueOf } from "../utils/logfmt.js";
 import { noFormFor, UNKNOWN_TAG } from "../renderer-interface/unknown.js";
 import type { CollectorStats } from "./foundations/stats-snapshot";
+import { failureOf } from "./foundations/host-failure.js";
+import { BadVerbArgs } from "./foundations/verb-error.js";
+import type { Made } from "./renderer-host.js";
 
 // [LAW:no-ambient-temporal-coupling] The collector's one timer, armed by the
 // first session and stopped with the last: every interval it retires each
@@ -69,8 +71,15 @@ import type { CollectorStats } from "./foundations/stats-snapshot";
 // or session file 2.5 to 5 minutes after the session's last request.
 export const SESSION_SWEEP_MS = 150_000;
 
-// What the collector hands a renderer of its own accord.
-export type HandedIn = Extract<Event, { kind: "world-state" | "retire" }>;
+// What the collector hands a renderer of its own accord. A world state's event
+// is made when its mailbox slot comes up, from the session's document then.
+export type HandedIn =
+  | {
+      readonly kind: "world-state";
+      readonly session: SessionId;
+      readonly make: () => Made;
+    }
+  | { readonly kind: "retire"; readonly session: SessionId };
 
 export interface CollectorDeps {
   // The owners every lane is read from, and the log for those whose owner
@@ -111,14 +120,6 @@ interface DeclaredFor<Context extends LaneKeys> {
   readonly request: CollectedRequest<Context>;
   readonly subscriptions: Subscribed;
 }
-
-// [LAW:types-are-the-program] How a request's wait for the next world state
-// ended: one later than the draw's was stamped, the session is no longer
-// read, or the wait's own signal ended it first.
-export type Moved =
-  | { readonly kind: "moved" }
-  | { readonly kind: "gone" }
-  | { readonly kind: "aborted" };
 
 // The session's latest document and the read it was stamped from.
 interface Stamped {
@@ -236,9 +237,8 @@ function release({
 }
 
 export class Collector<Context extends LaneKeys = LaneKeys> {
-  // [LAW:one-source-of-truth] Observable as far as a request's wait reads
-  // them (`moved`): which sessions are read, each one's phase and its latest
-  // stamp.
+  // [LAW:one-source-of-truth] Which sessions are read, each one's phase and
+  // its latest stamp.
   private readonly records = observable.map<SessionId, SessionRecord<Context>>(
     undefined,
     { deep: false },
@@ -288,32 +288,6 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     });
     this.armSweep();
     return document;
-  }
-
-  // [LAW:single-enforcer] A request's wait for its draw's owed answers: until
-  // the session is stamped later than `after` (the world state the draw read),
-  // or is no longer read, or `signal` ends it. The wait triggers no read: the
-  // owners' reads follow the world, and each stamp they move goes to the
-  // renderer ahead of the request, so the request's next draw reads the world
-  // state the wait ended on. A renderer that did not take it says so by what
-  // the draw reports: it throws, or reads the world state it already drew.
-  async moved(
-    session: SessionId,
-    after: number,
-    signal: AbortSignal,
-  ): Promise<Moved> {
-    const read = (): Moved | null => {
-      const record = this.records.get(session);
-      if (record?.phase.kind !== "live") return { kind: "gone" };
-      return record.stamped.document.seq > after ? { kind: "moved" } : null;
-    };
-    try {
-      await when(() => read() !== null, { signal });
-    } catch (e) {
-      // The signal's abort is the one rejection the wait expects.
-      if (!signal.aborted) throw e;
-    }
-    return read() ?? { kind: "aborted" };
   }
 
   // A click is a person's input naming the session, as a request is, so the
@@ -552,13 +526,14 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
           // The read a request's stamp already took.
           if (moved === stamped.from) return;
           // [LAW:no-ambient-temporal-coupling] A stamp and its delivery are
-          // one action, so a request's wait (`moved`) sees only a stamp
-          // whose world state is already in the mailbox, ahead of its turn.
+          // one action: the world state is queued in the mailbox as the stamp
+          // lands, and read again when its slot comes up.
           if (this.stamp({ session, stamped }, moved))
             this.deps.clock.detach(`world state delivery ${session}`, () =>
               this.deps.deliver({
                 kind: "world-state",
-                worldState: stamped.document,
+                session,
+                make: this.worldStateMade(session),
               }),
             );
         }),
@@ -572,6 +547,25 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       },
     );
     return { kind: "live", ...reader, stop };
+  }
+
+  // [LAW:single-enforcer] The one maker of a world state's event: the session's
+  // document as it stands when the renderer's slot comes up. A session nothing
+  // reads when its slot comes up has no document to send, and its slot says so.
+  private worldStateMade(session: SessionId): () => Made {
+    return () => {
+      const live = this.currentSession(session);
+      return live
+        ? {
+            kind: "event",
+            event: { kind: "world-state", worldState: live.worldState },
+          }
+        : failureOf(
+            new BadVerbArgs(
+              `session ${JSON.stringify(session)} has no live view when its world state comes up`,
+            ),
+          );
+    };
   }
 
   // [LAW:single-enforcer] The one taker of a session's references: every keyed

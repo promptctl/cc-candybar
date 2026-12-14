@@ -8,13 +8,13 @@ import { todayReading } from "../../src/daemon/readings";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import type { References } from "../../src/utils/references";
 import type { Instant } from "../../src/utils/instant";
-import { pendingOf } from "../../src/utils/outcome";
+import { PENDING } from "../../src/utils/outcome";
 import { laneOutcome } from "../../src/utils/reading";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 // `today` once its set's first scan has landed: the set declared, the
-// session's own refresh and the scan awaited here (a request awaits only the
-// refresh), then the day of the fact at `at`.
+// session's own refresh and the scan awaited here, then the day of the fact
+// at `at`.
 export async function todayInfo(
   store: SessionUsageStore,
   references: References,
@@ -40,7 +40,7 @@ export function todayNow(
   at: Instant,
 ) {
   const lane = store.declareToday(references, claudeConfigDir);
-  if (lane.current().kind === "pending") return pendingOf("unread");
+  if (lane.current().kind === "pending") return PENDING;
   return projected(store, lane, hookData, at);
 }
 

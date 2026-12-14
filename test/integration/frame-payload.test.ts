@@ -19,7 +19,7 @@ import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { NO_CONFIG_FILE } from "../helpers/config-file-facts";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, failed, pendingOf, ok } from "../../src/utils/outcome";
+import { ABSENT, failed, PENDING, ok } from "../../src/utils/outcome";
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { checkedHook } from "../../scripts/lib/hook-data";
@@ -147,7 +147,7 @@ function counted(pr: unknown = ABSENT) {
     hints: HINTS,
     lanes,
   });
-  // A request: its wait, then the view's payload it draws.
+  // A request: its arrival refreshes what it triggers, then the view's payload it draws.
   const request = async () => {
     await settleLanes(inputs());
     return payloadOf(inputs(), DRAW);
@@ -191,9 +191,9 @@ describe("a frame's payload", () => {
   test("draws every lane no request has answered as not answered yet", () => {
     const { inputs, today } = counted();
     const payload = payloadOf(inputs(), DRAW);
-    expect(today()).toEqual(pendingOf("unread"));
-    expect(payload.git).toEqual(pendingOf("unread"));
-    expect(payload.tmux).toEqual({ pane: "%7", session: pendingOf("unread") });
+    expect(today()).toEqual(PENDING);
+    expect(payload.git).toEqual(PENDING);
+    expect(payload.tmux).toEqual({ pane: "%7", session: PENDING });
     for (const lane of [
       payload.session,
       payload.context,
@@ -203,7 +203,7 @@ describe("a frame's payload", () => {
       payload.autocompact,
       payload.speed,
     ]) {
-      expect(lane).toEqual(pendingOf("unread"));
+      expect(lane).toEqual(PENDING);
     }
   });
 
@@ -225,7 +225,7 @@ describe("a frame's payload", () => {
     const payload = payloadOf(inputs(), DRAW);
     expect(payload.context).toBeUndefined();
     expect(payload.git).toMatchObject({ branch: "main" });
-    expect(payload.session).not.toEqual(pendingOf("unread"));
+    expect(payload.session).not.toEqual(PENDING);
     // Logged by the frame's read, which no request's failures reach.
     expect(logs).toContainEqual(
       expect.stringMatching(/^error context read threw: Error: context bug/),
@@ -269,16 +269,15 @@ describe("a frame's payload", () => {
       ...inputs(),
       sighting: { ...HOOK.sighting, sessionId: sessionIdOf("other") },
     };
-    expect(payloadOf(other, DRAW).autocompact).toEqual(pendingOf("unread"));
+    expect(payloadOf(other, DRAW).autocompact).toEqual(PENDING);
     expect(payloadOf(inputs(), DRAW).autocompact).not.toEqual(
-      pendingOf("unread"),
+      PENDING,
     );
   });
 
   test("a PR not answered yet draws only the PR's fields as not answered", async () => {
     const pr = {
       kind: "pending",
-      why: "unread",
       landed: new Promise<void>(() => {}),
     };
     const { inputs } = counted(pr);
@@ -289,11 +288,11 @@ describe("a frame's payload", () => {
     const { git } = payloadOf(inputs(), DRAW);
     expect(git).toMatchObject({ branch: "main", sha: "abc1234" });
     expect(git).toMatchObject({
-      prNumber: pendingOf("deferred"),
-      prState: pendingOf("deferred"),
-      prUrl: pendingOf("deferred"),
-      prError: pendingOf("deferred"),
-      prEarlier: pendingOf("deferred"),
+      prNumber: PENDING,
+      prState: PENDING,
+      prUrl: PENDING,
+      prError: PENDING,
+      prEarlier: PENDING,
     });
   });
 

@@ -44,10 +44,10 @@ A directory nobody draws stops spawning when its last session lets go.
 
 ### 4. A session's subscriptions reach the host before its request does
 
-The router delivers a session's `config` event before that session's request. The `config` turn opens the session in the renderer and returns its subscriptions. The host declares them, and the request then waits on a world state that names every run it needs.
+The router delivers a session's `config` event before that session's request. The `config` turn opens the session in the renderer and returns its subscriptions. The host declares them, and the request then draws once from the world state that names every run it needs.
 
-- A session joining a cluster finds each run referenced and read, so its request does not wait.
-- A session whose run is new waits for its first reading, up to the client's deadline.
+- A session joining a cluster finds each run referenced and read, so its draw has every value.
+- A session whose run is new draws `…` for it until its first reading lands; the request does not wait for it.
 - A key that moves inside a turn is a new run served stale-while-revalidate: the old reading stands until the new one lands.
 
 ### 5. One canonical form

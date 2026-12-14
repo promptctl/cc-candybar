@@ -232,7 +232,7 @@ describe("KeyedSource", () => {
     });
   });
 
-  test("a supersede of a stored value: pending, superseded, until the read its resume starts", async () => {
+  test("a supersede of a stored value: pending, until the read its resume starts", async () => {
     const f = fakeRead();
     source = sourceOf(f.read);
     const references = new References();
@@ -240,10 +240,7 @@ describe("KeyedSource", () => {
     f.answer(0, ok("before"));
     await first;
     const resume = source.supersede("a");
-    expect(source.declare(references, "a").current()).toMatchObject({
-      kind: "pending",
-      why: "superseded",
-    });
+    expect(source.declare(references, "a").current()).toMatchObject({ kind: "pending" });
     resume();
     const next = laneOutcome(source.declare(references, "a"));
     f.answer(1, ok("after"));
@@ -256,13 +253,10 @@ describe("KeyedSource", () => {
     });
   });
 
-  test("a key's first read is pending as unread", () => {
+  test("a key's first read is pending", () => {
     const f = fakeRead();
     source = sourceOf(f.read);
-    expect(source.declare(new References(), "a").current()).toMatchObject({
-      kind: "pending",
-      why: "unread",
-    });
+    expect(source.declare(new References(), "a").current()).toMatchObject({ kind: "pending" });
   });
 
   test("a supersede holds back every trigger of its key until it resumes", async () => {
@@ -296,10 +290,7 @@ describe("KeyedSource", () => {
     one();
     one();
     expect(f.calls).toHaveLength(1);
-    expect(source.declare(references, "a").current()).toMatchObject({
-      kind: "pending",
-      why: "superseded",
-    });
+    expect(source.declare(references, "a").current()).toMatchObject({ kind: "pending" });
     two();
     expect(f.calls).toHaveLength(2);
   });

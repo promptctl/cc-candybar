@@ -6,7 +6,7 @@ import type { MetricsFold } from "../segments/metrics";
 import type { TranscriptUsage } from "../segments/session";
 import type { JsonValue } from "../var-system/types";
 import type { Fact } from "./fact";
-import { pendingOf } from "../utils/outcome";
+import { PENDING } from "../utils/outcome";
 import type { FileEventsWarning } from "../daemon/foundations/file-events-warnings";
 import type { LifelineWarning } from "../proc/launcher";
 import type { DaemonEvent } from "../utils/event-hold";
@@ -39,12 +39,12 @@ export interface RunFact {
 
 // An `env` variable no world state carries yet: the host has not handed it
 // in.
-export const UNREAD_ENV: Fact<string> = pendingOf("unread");
+export const UNREAD_ENV: Fact<string> = PENDING;
 
 // [LAW:types-are-the-program] A run no world state carries yet: never read,
 // with no watch to fault.
 export const UNREAD_RUN: RunFact = {
-  reading: pendingOf("unread"),
+  reading: PENDING,
   fault: null,
 };
 
@@ -104,7 +104,6 @@ export interface DisplayFacts {
 
 export interface WorldState {
   readonly session: SessionId;
-  readonly seq: number;
   readonly builtins: BuiltinFacts;
   readonly sources: Readonly<Record<SourceId, Fact<SourceValue>>>;
   readonly runs: Readonly<Record<string, RunFact>>;

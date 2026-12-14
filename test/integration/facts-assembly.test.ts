@@ -25,7 +25,7 @@ import {
   ABSENT,
   failed,
   ok,
-  pendingOf,
+  PENDING,
   type Outcome,
 } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
@@ -138,7 +138,6 @@ const sampled = async (r: ReturnType<typeof rig>) => {
   return r;
 };
 
-const PENDING = pendingOf("unread");
 const BUILTIN_KEYS = [
   "activity",
   "autocompact",
@@ -193,7 +192,6 @@ describe("a session's facts document", () => {
     expect(Object.keys(doc.builtins).sort()).toEqual([...BUILTIN_KEYS]);
     expect(doc.builtins).toEqual(expected);
     expect(doc.session).toBe(SID);
-    expect(doc.seq).toBe(1);
   });
 
   test("is total before any owner has answered, every fact pending", () => {
@@ -298,7 +296,7 @@ describe("a session's facts document", () => {
       expect(again).toBe(first);
     });
 
-    test("one answer moving moves its instant and the sequence, and nothing else", async () => {
+    test("one answer moving moves its instant, and nothing else", async () => {
       const r = await sampled(rig());
       const first = assembleFacts(
         undefined,
@@ -317,7 +315,6 @@ describe("a session's facts document", () => {
         at(60),
         NO_DISPLAY_ISSUES,
       );
-      expect(second.seq).toBe(2);
       expect(second.builtins.cache).toEqual({
         kind: "failed",
         reason: "refresh threw",
@@ -339,7 +336,6 @@ describe("a session's facts document", () => {
         at(120),
         NO_DISPLAY_ISSUES,
       );
-      expect(third.seq).toBe(3);
       expect(third.builtins.cache).toEqual({
         kind: "ok",
         value: 1_700_003_600,
@@ -371,7 +367,6 @@ describe("a session's facts document", () => {
         NO_DISPLAY_ISSUES,
       );
       expect(second.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
-      expect(second.seq).toBe(2);
       for (const key of BUILTIN_KEYS) {
         expect(second.builtins[key]).toBe(first.builtins[key]);
       }
@@ -379,7 +374,7 @@ describe("a session's facts document", () => {
   });
 
   describe("a stamp that threw", () => {
-    test("is the prior document with its stamp failure and the next seq; the same failure again is that document", async () => {
+    test("is the prior document with its stamp failure; the same failure again is that document", async () => {
       const r = await sampled(rig());
       const first = assembleFacts(
         undefined,
@@ -390,7 +385,6 @@ describe("a session's facts document", () => {
         NO_DISPLAY_ISSUES,
       );
       const failedOnce = failedStamp(first, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES);
-      expect(failedOnce.seq).toBe(first.seq + 1);
       expect(failedOnce.builtins).toBe(first.builtins);
       expect(failedOnce.stampFailure).toBe("the read broke");
       expect(failedStamp(failedOnce, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES)).toBe(
@@ -407,7 +401,6 @@ describe("a session's facts document", () => {
         daemonFactsOf(FILE_EVENTS_STALLED),
         NO_DISPLAY_ISSUES,
       );
-      expect(moved.seq).toBe(failedOnce.seq + 1);
       expect(moved.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
       expect(moved.builtins).toBe(first.builtins);
       expect(first.stampFailure).toBeNull();
@@ -420,7 +413,6 @@ describe("a session's facts document", () => {
         at(60),
         NO_DISPLAY_ISSUES,
       );
-      expect(clean.seq).toBe(failedOnce.seq + 1);
       expect(clean.stampFailure).toBeNull();
     });
   });

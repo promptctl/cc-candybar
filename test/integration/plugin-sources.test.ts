@@ -67,7 +67,7 @@ import { resolvePath, SourceRegistry } from "../../src/var-system/sources";
 import { UNFOLLOWED_FEEDS, type Drawing } from "../../src/config/lanes";
 import { renderConfig, type ConfigDraw } from "../helpers/config-fixture";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, failed, ok, PENDING } from "../../src/utils/outcome";
 import type { Run } from "../../src/facts/source-identity";
 import { settledLane } from "../../src/utils/reading";
 import { installFromRepo } from "../../src/plugin-install";
@@ -809,7 +809,7 @@ describe("a source's document", () => {
 
   test("reads the payload's reading at its own name: pending, ok, absent, failed", () => {
     for (const reading of [
-      pendingOf("unread"),
+      PENDING,
       ok({ home: "/h" }),
       ABSENT,
       { kind: "failed", reason: "bad json" },
@@ -906,7 +906,7 @@ function statusline(r: Rig, configFile: string) {
       checked.req,
       TEST_ENVIRONMENT,
       ++id as RequestId,
-      { waitEndsAt: systemTimekeeper.monotonic() + 5000, gone: () => false },
+      { clientEndsAt: null, gone: () => false },
       facts,
     );
     answered.settled(TAKEN);
@@ -916,13 +916,15 @@ function statusline(r: Rig, configFile: string) {
 }
 
 describe("a session's first bar", () => {
-  // The session's config reaches the renderer ahead of its request, so the
-  // view's sources are subscribed before the request waits.
+  // A request draws once from the world state, so the file's value must have
+  // landed in it first: the view's source answers before the draw reads it.
   test("draws a source its session file already holds, not its pending cells", async () => {
     const r = rig();
-    const ask = statusline(r, config(["plugins.p.gated"]));
+    const file = config(["plugins.p.gated"]);
     programWrites(storageOf(), "s1", { home: "here" });
-    expect((await ask()).text).toContain("home=here");
+    const view = viewOf(r, file);
+    await answered(view);
+    expect(draw(view).text).toContain("home=here");
   });
 
   test("draws it again on the first request after the session was retired", async () => {
@@ -964,7 +966,7 @@ describe("the session subscribes to every source the config declares", () => {
       carried: Object.keys(view.source.facts().sources),
       reading: resolvePath(view.source.payload(), STATUS),
     }));
-    expect(seen).toEqual({ carried: [], reading: pendingOf("unread") });
+    expect(seen).toEqual({ carried: [], reading: PENDING });
   });
 
   test("a config placing no segment that reads the source still declares and holds it", async () => {
@@ -999,9 +1001,9 @@ describe("the session subscribes to every source the config declares", () => {
           runs: {},
           sources: {
             "plugins.a.s": restamp(undefined, ok({}), at),
-            "plugins.b.s": pendingOf("unread"),
+            "plugins.b.s": PENDING,
             "plugins.c.s": restamp(undefined, ABSENT, at),
-            "plugins.d.s": pendingOf("superseded"),
+            "plugins.d.s": PENDING,
             // Its config stopped declaring it: no longer counted.
             "plugins.gone.s": restamp(undefined, ok({}), at),
           },
@@ -1011,19 +1013,19 @@ describe("the session subscribes to every source the config declares", () => {
       // plugins.e.s is declared and not yet in the world state: not read yet.
       sources: "5",
       sourcesPending:
-        "plugins.b.s:unread,plugins.d.s:superseded,plugins.e.s:unread",
+        "plugins.b.s,plugins.d.s,plugins.e.s",
       sourcesFailed: "-",
     });
     // A shell source whose key has not answered names no run, and is counted
     // and pending all the same.
     expect(
-      sourcesFactOf([], new Map([["probe", pendingOf("unread")]]), {
+      sourcesFactOf([], new Map([["probe", PENDING]]), {
         runs: {},
         sources: {},
       }),
     ).toEqual({
       sources: "1",
-      sourcesPending: "probe:unread",
+      sourcesPending: "probe",
       sourcesFailed: "-",
     });
     // One whose key failed before answering will not answer: it says so.
@@ -1086,7 +1088,7 @@ describe("a session's world state", () => {
     const view = viewOf(r, config(["mine"]));
     const doc = view.source.facts();
     expect(Object.keys(doc.builtins).sort()).toEqual(BUILTINS);
-    expect(doc.sources).toEqual({ [STATUS]: pendingOf("unread") });
+    expect(doc.sources).toEqual({ [STATUS]: PENDING });
     expect(doc.session).toBe("s1");
   });
 
@@ -1122,7 +1124,6 @@ describe("a session's world state", () => {
     const after = [a.source.facts(), b.source.facts()];
     for (const [i, doc] of after.entries()) {
       expect(doc.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
-      expect(doc.seq).toBe(before[i]!.seq + 1);
       for (const key of BUILTINS) {
         expect(doc.builtins[key as keyof typeof doc.builtins]).toBe(
           before[i]!.builtins[key as keyof typeof doc.builtins],

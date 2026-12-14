@@ -5,7 +5,7 @@ import {
   type IObservableValue,
 } from "mobx";
 import type { Timekeeper } from "../time";
-import type { FactPendingWhy, Outcome, Pending } from "./outcome";
+import type { Outcome, Pending } from "./outcome";
 
 // What a waiter awaits: the read that will answer a pending value.
 export interface Landing {
@@ -20,7 +20,7 @@ export interface Landing {
 // never on a poll. Every owner of a shared source (the repos, panes and
 // session files) holds its values in this one shape; dropping the landing
 // leaves the plain `Pending` a facts document carries.
-export type Held<T> = (Pending<FactPendingWhy> & Landing) | Outcome<T>;
+export type Held<T> = (Pending & Landing) | Outcome<T>;
 
 // [LAW:no-ambient-temporal-coupling] A source's stored value, observable, so a
 // derivation over it — a view's payload (brandon-unfiled-3248.8ro6, step 4) —
@@ -32,17 +32,15 @@ export interface Readable<T> {
 
 // A source's stored value before its first read.
 export function unread<T>(): IObservableValue<Held<T>> {
-  return observable.box<Held<T>>(pending("unread"), { deep: false });
+  return observable.box<Held<T>>(pending(), { deep: false });
 }
 
-export function pending(
-  why: FactPendingWhy,
-): Pending<FactPendingWhy> & Landing {
+export function pending(): Pending & Landing {
   let land!: () => void;
   const landed = new Promise<void>((resolve) => {
     land = resolve;
   });
-  return { kind: "pending", why, landed, land };
+  return { kind: "pending", landed, land };
 }
 
 // [LAW:single-enforcer] A read that found what is stored stores nothing, by
@@ -56,16 +54,11 @@ export function settle<T>(source: Readable<T>, outcome: Outcome<T>): void {
 }
 
 // The stored value no longer answers what its source reads (a new key, a
-// superseding move): it is pending until a fresh read lands, for `why`. A
-// value already pending keeps the landing its readers wait on, and a key never
-// answered stays `unread` whatever made it pending again.
-export function renew<T>(source: Readable<T>, why: FactPendingWhy): void {
-  const prior = source.reading.get();
-  if (prior.kind !== "pending") {
-    runInAction(() => source.reading.set(pending(why)));
-  } else if (prior.why !== why && why === "unread") {
-    runInAction(() => source.reading.set({ ...prior, why }));
-  }
+// superseding move): it is pending until a fresh read lands. A value already
+// pending keeps the landing its readers wait on.
+export function renew<T>(source: Readable<T>): void {
+  if (source.reading.get().kind !== "pending")
+    runInAction(() => source.reading.set(pending()));
 }
 
 // A source its owner is dropping: a reader waiting on its pending value is
@@ -83,8 +76,8 @@ export function answerPending<T>(
 // draw's); a reader that must have an answer waits it out (`answered`).
 export type Current<T> = Outcome<T> | Waiting;
 
-// Not answered yet, why, and the landing to wait for.
-export interface Waiting extends Pending<FactPendingWhy> {
+// Not answered yet, and the landing to wait for.
+export interface Waiting extends Pending {
   readonly landed: Promise<void>;
 }
 
@@ -101,8 +94,8 @@ export function currentOf<T>(source: Readable<T>): Current<T> {
 }
 
 // [LAW:one-source-of-truth] The one wait for an answer: the read itself, asked
-// again once what it waited on lands, so a value made pending again while a
-// reader waits (a new key, a superseding move) is waited out too.
+// again once what it is pending on lands, so a value made pending again while
+// a reader holds on (a new key, a superseding move) is answered too.
 export async function answered<A>(read: () => A | Waiting): Promise<A> {
   for (;;) {
     const current = read();
@@ -187,7 +180,7 @@ export function settledLane<T>(outcome: Outcome<T>): Lane<T> {
   return { current: () => outcome };
 }
 
-// A lane's answer, waited for while it is not answered yet.
+// A lane's answer, which a reader holds on to while it is not answered yet.
 export function laneOutcome<T>(lane: Lane<T>): Promise<Outcome<T>> {
   return answered(() => lane.current());
 }

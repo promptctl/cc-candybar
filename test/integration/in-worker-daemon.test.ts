@@ -32,10 +32,7 @@ import { logLines } from "../../src/daemon/log";
 import { logPath } from "../../src/daemon/paths";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import { renderRequestOf } from "../../scripts/lib/daemon/requests";
-import {
-  DRAW_RESERVE_MS,
-  REQUEST_TIMEOUT_MS,
-} from "../../src/daemon/foundations/request-deadline";
+import { REQUEST_TIMEOUT_MS } from "../../src/daemon/foundations/request-deadline";
 import { parseFrame, textOf, type Frame } from "../../src/render/frame";
 import {
   click,
@@ -377,11 +374,8 @@ describe("a daemon in this worker", () => {
     );
   });
 
-  // [LAW:one-source-of-truth] A request's budget is its deadline less its
-  // arrival, so a held daemon's client states the deadline on the daemon's clock.
-  // 120 ms is under the backstop the wait clamps to, and less the reserve it
-  // is not the figure an unstated deadline gets, so the event's figure is that
-  // deadline's and nothing else's.
+  // [LAW:one-source-of-truth] The deadline a request logs is the one its client
+  // stated, read on the daemon's clock, so a held daemon's client states it there.
   test("a client of a held daemon states its deadline on that daemon's clock", async () => {
     const sid = "in-worker-held";
     const clock = heldClock(new Date(Date.now() - 60_000), reportingClock);
@@ -392,7 +386,7 @@ describe("a daemon in this worker", () => {
       deadline: daemon.now() + 120,
     });
     const [event] = await renderLines(env, sid);
-    expect(event).toContain(` deadline=stated:${120 - DRAW_RESERVE_MS}ms `);
+    expect(event).toContain(` deadline=stated:120ms `);
   });
 
   test("the env is held until the last daemon over it stops, however often one is stopped", async () => {

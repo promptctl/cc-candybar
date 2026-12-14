@@ -162,14 +162,13 @@ export function assembleFacts(
   }
   return {
     session,
-    seq: prior === undefined ? 1 : prior.seq + 1,
     ...parts,
   };
 }
 
 // [LAW:single-enforcer] The other way a document is minted: a stamp that threw
-// keeps the readings of `prior` and says why, with the next `seq`, so the bar's
-// ⚠ says it is drawn from older facts. The daemon's facts are read apart from
+// keeps the readings of `prior` and says why, so the bar's ⚠ says it is drawn
+// from older facts. The daemon's facts are read apart from
 // the session's owners, so they are `daemon` as it stands whatever threw. A
 // failure for the reason already held, over the daemon's facts already held,
 // is that document, so a fault that persists mints nothing per landing; the
@@ -190,7 +189,6 @@ export function failedStamp(
     ...prior,
     displays,
     daemon,
-    seq: prior.seq + 1,
     stampFailure: reason,
   };
 }

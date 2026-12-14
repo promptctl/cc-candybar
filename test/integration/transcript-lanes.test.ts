@@ -96,7 +96,7 @@ test("a session's first declaration reads every lane once, and answers pending u
   close.push(() => lanes.close());
   const references = new References();
   const lane = references.declare(() => lanes.declare(references, FOLLOWED)).result;
-  expect(lane.current()).toMatchObject({ kind: "pending", why: "unread" });
+  expect(lane.current()).toMatchObject({ kind: "pending" });
   await clock.settle(0);
   expect(lane.current()).toEqual({ kind: "ok", value: null });
   expect(calls.sort()).toEqual(readAll("first").sort());

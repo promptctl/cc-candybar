@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { ContextProvider } from "../../src/daemon/cache/context-provider";
 import { contextOver } from "../../src/segments/context";
-import { failed, ok, pendingOf } from "../../src/utils/outcome";
+import { failed, ok, PENDING } from "../../src/utils/outcome";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import type { HookContextWindow } from "../../src/utils/claude";
 import type { Outcome } from "../../src/utils/outcome";
@@ -48,7 +48,7 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), window);
+    const outcome = contextOver(PENDING, window);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 168,912 of a 1M window is ~17% used → ~83% left. A 200k limit would have
@@ -73,7 +73,7 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), window);
+    const outcome = contextOver(PENDING, window);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     expect(outcome.value.percentage).toBe(42);
@@ -93,7 +93,7 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), window);
+    const outcome = contextOver(PENDING, window);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 200k / 1M = 20% used → 80% left, with NO 33k buffer skew.
@@ -132,13 +132,13 @@ describe("the context window's sourcing", () => {
       },
     });
     const native = contextOver(ok(5), window);
-    expect(contextOver(pendingOf("unread"), window)).toEqual(native);
+    expect(contextOver(PENDING, window)).toEqual(native);
     expect(contextOver(failed("unreadable", "read"), window)).toEqual(native);
   });
 
   it("is the fold's own answer while it has no tokens and the hook no window", () => {
-    expect(contextOver(pendingOf("unread"), hookWindow())).toEqual(
-      pendingOf("unread"),
+    expect(contextOver(PENDING, hookWindow())).toEqual(
+      PENDING,
     );
   });
 });

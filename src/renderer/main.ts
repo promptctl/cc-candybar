@@ -339,8 +339,12 @@ export function mainRenderer(
           throw new Error(
             `config is pending for session ${JSON.stringify(current.sighting.sessionId)}`,
           );
-        const { frame, delivery, displayedEvents, awaiting, trouble } =
-          answerRequest(parts, current, event.context.hints, record);
+        const { frame, delivery, displayedEvents, trouble } = answerRequest(
+          parts,
+          current,
+          event.context.hints,
+          record,
+        );
         // Its answer opened the session's view, so it waits for none.
         opening.delete(current.sighting.sessionId);
         effects.push({
@@ -351,7 +355,6 @@ export function mainRenderer(
           request: event.id,
           frame,
           displayedEvents,
-          awaiting,
           trouble,
         });
         return;

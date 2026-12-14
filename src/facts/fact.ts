@@ -1,10 +1,9 @@
 import { compareStructural } from "mobx";
 import type { Instant } from "../utils/instant";
 import {
-  pendingOf,
+  PENDING,
   type FailedAt,
   type Outcome,
-  type FactPendingWhy,
   type Pending,
   type Reading,
 } from "../utils/outcome";
@@ -18,7 +17,7 @@ import { isJsonValue, type JsonValue } from "../var-system/types";
 // the change, not of the read: a read that found the same thing moves nothing.
 // `failedAt` is the phase that failed; `at` is when.
 export type Answered<T> = Outcome<T> & { readonly at: Instant };
-export type Fact<T> = Pending<FactPendingWhy> | Answered<T>;
+export type Fact<T> = Pending | Answered<T>;
 
 // [LAW:types-are-the-program] What survives `JSON.stringify` and `JSON.parse`
 // as itself. A value type that cannot (a Map becomes `{}`, a Promise `{}`, a
@@ -57,7 +56,7 @@ export function restamp<T>(
   next: Reading<T>,
   at: Instant,
 ): Fact<T> {
-  if (next.kind === "pending") return pendingOf(next.why);
+  if (next.kind === "pending") return PENDING;
   if (prior !== undefined && prior.kind !== "pending") {
     const { at: _at, ...held } = prior;
     if (compareStructural(held, next)) return prior;
@@ -76,10 +75,6 @@ export class FactParseError extends Error {
   }
 }
 
-const PENDING_WHYS: ReadonlySet<unknown> = new Set<FactPendingWhy>([
-  "unread",
-  "superseded",
-]);
 const FAILED_ATS: ReadonlySet<unknown> = new Set<FailedAt>(["read", "parse"]);
 
 export function parseFact(json: unknown, where: string): Fact<JsonValue> {
@@ -95,10 +90,7 @@ export function parseFact(json: unknown, where: string): Fact<JsonValue> {
   };
   switch (o.kind) {
     case "pending":
-      if (!PENDING_WHYS.has(o.why)) {
-        throw new FactParseError(where, `pending for ${String(o.why)}`);
-      }
-      return pendingOf(o.why as FactPendingWhy);
+      return PENDING;
     case "ok":
       if (!isJsonValue(o.value)) {
         throw new FactParseError(where, "ok with a value that is not JSON");

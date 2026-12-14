@@ -39,7 +39,7 @@ import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { References } from "../../src/utils/references";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, pendingOf, failed } from "../../src/utils/outcome";
+import { ABSENT, PENDING, failed } from "../../src/utils/outcome";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
 import { eventually } from "../helpers/test-end";
 import { todayInfo, todayNow } from "../helpers/today";
@@ -475,7 +475,7 @@ describe("SessionUsageStore — session projection", () => {
     });
     try {
       const bare = { session_id: "H" } as ClaudeHookData;
-      expect(store.usageOf(SID_H)).toEqual(pendingOf("unread"));
+      expect(store.usageOf(SID_H)).toEqual(PENDING);
       const answered = await usageFold(store, SID_H, bare.transcript_path);
       expect(answered.kind).toBe("ok");
       expect(store.usageOf(SID_H)).toEqual(answered);
@@ -587,7 +587,7 @@ describe("SessionUsageStore — session projection", () => {
       // The session's own refresh has landed, but no scan has.
       await usageFold(store, SID_A, t);
       expect(todayNow(store, references, hook("A", t), dir, instantOf(at))).toBe(
-        pendingOf("unread"),
+        PENDING,
       );
       const today = await todayInfo(
         store,

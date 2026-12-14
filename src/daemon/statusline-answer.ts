@@ -1,7 +1,7 @@
 // A render request answered by its renderer: the host delivers the session's
-// context, waits on its world state, then delivers the request, performs the
-// effects the request's turn returned, and answers the client with the one
-// frame presented for it, in the encoding the client asked for.
+// context, then the request's one draw, performs the effects that draw's turn
+// returned, and answers the client with the one frame presented for it, in the
+// encoding the client asked for.
 
 import type {
   Notification,
@@ -11,7 +11,6 @@ import type {
 } from "../renderer-interface/interface.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
-import { waitWithin } from "../utils/reading.js";
 import type { CheckoutLocation } from "../utils/git-root.js";
 import type { Outcome } from "../utils/outcome.js";
 import { failedWith, RENDER_ANSWERS } from "./foundations/render-answers.js";
@@ -59,25 +58,13 @@ const DRAW_ABANDONED: Failure = {
   detail: "the statusline reply has no recipient",
 };
 
-// [LAW:types-are-the-program] How the request's draws ended, with what each
-// ending answers from: the last turn drawn, and the frame it presented where
-// one answers.
+// [LAW:types-are-the-program] How the request's draw ended, with what it
+// answers from: the turn drawn, and the frame it presented where one answers.
 type Ending =
-  // A frame answers: it owes nothing, or what it owes will not come in time
-  // (`deadline`; `gone`, the session no longer read) or at all (`stalled`, a
-  // failed stamp; `stale`, a redraw that read no world state newer than the
-  // draw before it, so what was stamped never reached the renderer), `cause`
-  // saying why for the last two.
   | {
-      readonly kind: "settled" | "deadline" | "gone";
+      readonly kind: "answered";
       readonly turn: HostTurn;
       readonly answer: Present;
-    }
-  | {
-      readonly kind: "stalled" | "stale";
-      readonly turn: HostTurn;
-      readonly answer: Present;
-      readonly cause: string;
     }
   // No frame answers: the draw threw, presented nothing, or was refused for
   // the daemon's close or the recipient's leaving.
@@ -89,14 +76,6 @@ type Ending =
   | { readonly kind: "unpresented"; readonly turn: HostTurn }
   | { readonly kind: "closed"; readonly turn: HostTurn }
   | { readonly kind: "abandoned"; readonly turn: HostTurn };
-
-interface Drawing {
-  readonly ending: Ending;
-  readonly draws: number;
-  readonly waited: number;
-  // What the first draw owed, the names this request waited for.
-  readonly waitedFor: readonly string[];
-}
 
 // [LAW:no-silent-failure] A request whose turn did not answer it is answered
 // with a failure naming the renderer, never with an empty bar. `error` is what
@@ -169,17 +148,19 @@ export async function answerStatusline(
   publish: PublishFrame,
   collector: Pick<
     Collector<CheckedRenderRequest>,
-    "requested" | "referenceSession" | "moved"
+    "requested" | "referenceSession"
   >,
-  clock: Pick<Timekeeper, "monotonic" | "now" | "after" | "failed">,
-  // The daemon's close, which ends the request's wait.
+  clock: Pick<Timekeeper, "monotonic">,
+  // The daemon's close, which refuses the request's turns.
   closing: AbortSignal,
   locate: Locate,
   arrived: CheckedRenderRequest,
   environment: SessionEnvironment,
   id: RequestId,
   recipient: {
-    readonly waitEndsAt: number;
+    // When the client hangs up, on the monotonic clock; nothing for a client
+    // that states no deadline.
+    readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
   },
   facts: RequestFacts,
@@ -200,11 +181,11 @@ export async function answerStatusline(
     settledPresents.add(present);
     turn.settlePresentation(present, reason);
   };
-  // The last frame the request's draws made, whatever became of it, and the
+  // The last frame the request's draw made, whatever became of it, and the
   // turn that made it. A turn refused for the close or the recipient's
   // leaving draws nothing, and one that threw before presenting leaves the
   // frame before it the request's latest word.
-  // Typed by its initializer: the draws assign it inside `answered`, which
+  // Typed by its initializer: the draw assigns it inside `answered`, which
   // the compiler does not follow into the catch.
   let made = null as {
     readonly present: Present;
@@ -214,7 +195,7 @@ export async function answerStatusline(
   // request's event says why, and the bar does not offer to initialize Git.
   // [LAW:one-source-of-truth] What the event states of what went wrong is
   // what the request reached: its checkout's lookup, and the last frame its
-  // draws made.
+  // draw made.
   const statedSoFar = (): Stated => ({
     session,
     checkoutError,
@@ -242,10 +223,9 @@ export async function answerStatusline(
     const abandoned = (): boolean => !closing.aborted && recipient.gone();
     const worldState = collector.requested(req, environment);
     // [LAW:no-ambient-temporal-coupling] The request references its session from its
-    // context to its answer, wait included, so no sweep retires it between.
+    // context to its answer, draw included, so no sweep retires it between.
     const release = collector.referenceSession(session);
     let configured: HostTurn;
-    let drawing: Drawing | null = null;
     // [LAW:types-are-the-program] Every present a turn returned, in its order,
     // is performed or refused: the first statusline frame for this request is
     // the one the turn drew for it, and nothing else may answer it. A turn that
@@ -282,129 +262,40 @@ export async function answerStatusline(
       }
       return drawn;
     };
-    // [LAW:single-enforcer] The draw is the definition of what a request waits
-    // for: each draw says what it still owes (`Present.awaiting`), and the
-    // request waits only for that, within its deadline, then draws again. A
-    // draw that owes nothing, or whose owing cannot be paid, ends it, with the
-    // cause said.
-    const drawnUntilEnded = async (): Promise<Drawing> => {
+    // [LAW:single-enforcer] The request's one draw: admitted only while the
+    // reply has a recipient, and the frame it presents is the request's answer.
+    // A draw that presents nothing, or threw, ends the request with its cause.
+    const drawOnce = async (): Promise<Ending> => {
       const draw = unlessClosing({ kind: "request", id, context: req });
-      let draws = 0;
-      let waited = 0;
-      let waitedFor: readonly string[] = [];
-      // The world state the draw before read: a redraw that reads no later one
-      // after a wait that ended on a stamp was not handed what was stamped.
-      let drewSeq = -1;
-      for (;;) {
-        // [LAW:no-ambient-temporal-coupling] Admit a draw only while the reply
-        // has a recipient. A closure or deadline can land while the mailbox is
-        // serving something else.
-        const turn = await host.answer(() =>
-          abandoned() ? DRAW_ABANDONED : draw(),
-        );
-        draws++;
-        const drawn = drawnBy(turn);
-        if (drawn !== null) made = { present: drawn, turn };
-        const ended = (ending: Ending): Drawing => ({
-          ending,
-          draws,
-          waited,
-          waitedFor,
-        });
-        if (turn.kind === "threw") {
-          // A draw refused for the recipient's leaving, or for the close, is
-          // those endings: neither is a throw of the renderer's, and a throw
-          // while the close is under way is still the renderer's.
-          if (turn.failure === DRAW_ABANDONED)
-            return ended({ kind: "abandoned", turn });
-          return ended(
-            turn.failure.kind === "closing"
-              ? { kind: "closed", turn }
-              : { kind: "threw", turn, failure: turn.failure },
-          );
-        }
-        if (drawn === null) return ended({ kind: "unpresented", turn });
-        const answer = drawn;
-        // [LAW:single-enforcer] A draw is admitted only while the reply has a
-        // recipient (above), and a frame it drew stands as its answer. One the
-        // wait ended on is a later moment: a recipient that left during it
-        // refuses the frame, so nothing is published for no one.
-        const answersAfterWait = (
-          ending: Extract<Ending, { readonly answer: Present }>,
-        ): Drawing => {
-          if (!abandoned()) return ended(ending);
-          settle(turn, answer, DRAW_ABANDONED.message);
-          return ended({ kind: "abandoned", turn });
-        };
-        const { awaiting } = answer;
-        if (awaiting.kind === "settled")
-          return ended({ kind: "settled", turn, answer });
-        if (draws === 1) waitedFor = awaiting.names;
-        if (awaiting.seq <= drewSeq)
-          return ended({
-            kind: "stale",
-            turn,
-            answer,
-            cause: `the renderer drew world state ${awaiting.seq} again after a wait for one later than ${drewSeq}`,
-          });
-        drewSeq = awaiting.seq;
-        if (awaiting.kind === "stalled")
-          return ended({
-            kind: "stalled",
-            turn,
-            answer,
-            cause: awaiting.reason,
-          });
-        const left = recipient.waitEndsAt - clock.monotonic();
-        if (left <= 0) return ended({ kind: "deadline", turn, answer });
-        const waitFrom = clock.monotonic();
-        const wait = await waitWithin(
-          `render wait ${session}`,
-          (signal) => collector.moved(session, awaiting.seq, signal),
-          left,
-          clock,
-          closing,
-        );
-        waited += elapsedMs(clock, waitFrom);
-        // [LAW:no-ambient-temporal-coupling] The close has begun, so no draw
-        // may follow into the views its teardown is closing: the frame drawn
-        // is refused, and the request answers closing. A wait whose own signal
-        // ended it as its answer was taken ended the same way.
-        const closed = (): Drawing => {
-          settle(turn, answer, "the daemon closed");
-          return ended({ kind: "closed", turn });
-        };
-        if (wait.end === "closed") return closed();
-        if (wait.end === "deadline")
-          return answersAfterWait({ kind: "deadline", turn, answer });
-        switch (wait.value.kind) {
-          case "aborted":
-            if (closing.aborted) return closed();
-            return answersAfterWait({ kind: "deadline", turn, answer });
-          case "gone":
-            return answersAfterWait({ kind: "gone", turn, answer });
-          case "moved":
-            // A frame replaced is never shown: refused, so the renderer commits
-            // nothing of it.
-            settle(
-              turn,
-              answer,
-              abandoned()
-                ? DRAW_ABANDONED.message
-                : "a later draw of this request replaces it",
-            );
-            if (abandoned()) return ended({ kind: "abandoned", turn });
-        }
+      // [LAW:no-ambient-temporal-coupling] Admit the draw only while the reply
+      // has a recipient. A closure or deadline can land while the mailbox is
+      // serving something else.
+      const turn = await host.answer(() =>
+        abandoned() ? DRAW_ABANDONED : draw(),
+      );
+      const drawn = drawnBy(turn);
+      if (drawn !== null) made = { present: drawn, turn };
+      if (turn.kind === "threw") {
+        // A draw refused for the recipient's leaving, or for the close, is
+        // those endings: neither is a throw of the renderer's, and a throw
+        // while the close is under way is still the renderer's.
+        if (turn.failure === DRAW_ABANDONED) return { kind: "abandoned", turn };
+        return turn.failure.kind === "closing"
+          ? { kind: "closed", turn }
+          : { kind: "threw", turn, failure: turn.failure };
       }
+      if (drawn === null) return { kind: "unpresented", turn };
+      return { kind: "answered", turn, answer: drawn };
     };
+    let ending: Ending | null = null;
     try {
       // [LAW:no-ambient-temporal-coupling] The host owns the order: the
       // session's context goes first, with the world state read at the
       // request's keys, and its output's subscriptions reach the collector as
-      // the turn answers, so the wait covers every run the view names. The
-      // wait is the host's, between the two turns, and holds no place in the
+      // the turn answers, so the draw covers every run the view names. The
+      // draw is the host's, after the context, and holds no place in the
       // mailbox: another input's turn that lands meanwhile, one that evicts
-      // the session's view included, moves what the wait covers.
+      // the session's view included, moves what the draw reads.
       const context = unlessClosing({
         kind: "context",
         context: req,
@@ -432,7 +323,7 @@ export async function answerStatusline(
         );
       }
       // [LAW:single-enforcer] The context's matching config turn is part of
-      // readiness. Its failure ends this request before the collector wait.
+      // readiness. Its failure ends this request before the draw.
       if (configured.configFailure !== undefined) {
         noteFacts(facts, { renderer: host.name });
         return failed(
@@ -443,34 +334,32 @@ export async function answerStatusline(
         );
       }
       // [LAW:effects-at-boundaries] The context still serves the shared
-      // session, including panes. Only the draws and their wait belong to the
-      // connection that asked for the reply.
+      // session, including panes. Only the draw belongs to the connection that
+      // asked for the reply.
       if (!abandoned()) {
+        const leftUntilClient =
+          recipient.clientEndsAt === null
+            ? "-"
+            : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
         noteFacts(facts, {
-          deadline: `${req.deadline.kind}:${Math.round(recipient.waitEndsAt - clock.monotonic())}ms`,
+          deadline: `${req.deadline.kind}:${leftUntilClient}`,
         });
-        drawing = await drawnUntilEnded();
-        noteFacts(facts, {
-          draws: String(drawing.draws),
-          waited: `${drawing.waited}ms`,
-          waitedFor: drawing.waitedFor.join(",") || "-",
-          ended: drawing.ending.kind,
-          cause: "cause" in drawing.ending ? drawing.ending.cause : "-",
-        });
+        ending = await drawOnce();
+        noteFacts(facts, { ended: ending.kind });
       }
     } finally {
       release();
     }
-    const delivered = drawing === null ? null : drawing.ending.turn;
+    const delivered = ending === null ? null : ending.turn;
     // [LAW:one-source-of-truth] The event's draw facts are the frame's whose
-    // trouble it states: the last frame a draw made, else the turn that ended
-    // the draws, such as a first draw that threw, with what it reached.
+    // trouble it states: the last frame the draw made, else the turn that ended
+    // the draw, such as a draw that threw, with what it reached.
     const framed = made?.turn ?? delivered;
     if (framed !== null) recorded(facts, framed);
     // [LAW:nothing-unseen] Both turns' times in the renderer, their waits in
     // the mailbox and their hops, beside `took`: what the renderer and reaching
-    // it cost this request. `drew=` is what the draw's reserve is held to
-    // (DRAW_RESERVE_MS), with `encoded=` for its bytes.
+    // it cost this request. `drew=` is the draw's own turn, with `encoded=` for
+    // its bytes.
     const drawHop = delivered === null ? 0 : delivered.hopMs;
     noteFacts(facts, {
       configured: msOf(configured.turnMs),
@@ -483,7 +372,7 @@ export async function answerStatusline(
       renderer: host.name,
     });
     const stated = statedSoFar();
-    if (drawing === null || drawing.ending.kind === "abandoned")
+    if (ending === null || ending.kind === "abandoned")
       return {
         outcome: DRAW_ABANDONED,
         clean: false,
@@ -492,25 +381,25 @@ export async function answerStatusline(
         seen: "failed",
         settled: NOTHING_TO_SETTLE,
       };
-    const { ending } = drawing;
+    const ended: Ending = ending;
     noteFacts(facts, {
       effects:
-        ending.turn.effects
+        ended.turn.effects
           .map((e) => (e.kind === "present" ? `present:${e.surface}` : e.kind))
           .join(",") || "-",
     });
-    if (ending.kind === "closed")
+    if (ended.kind === "closed")
       return failed(host, failureOf(new DaemonClosing("render")), stated);
-    if (ending.kind === "threw") return failed(host, ending.failure, stated);
-    if (ending.kind === "unpresented")
+    if (ended.kind === "threw") return failed(host, ended.failure, stated);
+    if (ended.kind === "unpresented")
       return failed(
         host,
         failureOf(new Error(`presented no statusline frame for request ${id}`)),
         stated,
       );
     const done = (present: Present, reason: string | null): void =>
-      settle(ending.turn, present, reason);
-    const presented = ending.answer;
+      settle(ended.turn, present, reason);
+    const presented = ended.answer;
     const encodeFrom = clock.monotonic();
     let resp: Response;
     try {
@@ -524,17 +413,16 @@ export async function answerStatusline(
       done(presented, `encoding its frame threw: ${failure.message}`);
       return failed(host, failure, stated, "its frame could not be encoded: ");
     }
-    // [LAW:nothing-unseen] The bytes' share of the draw's reserve, beside
+    // [LAW:nothing-unseen] The bytes' share of the draw's time, beside
     // `drew=`.
     noteFacts(facts, { encoded: `${elapsedMs(clock, encodeFrom)}ms` });
     return {
       outcome: { kind: "ok" },
       resp,
       seen: presented.frame.motion,
-      // [LAW:single-enforcer] Clean is the one ending that owes nothing, with
-      // nothing drawn pending: a frame drawn at its deadline, stalled, stale or
-      // for a session gone is no plain render.
-      clean: ending.kind === "settled" && presented.frame.pending.length === 0,
+      // [LAW:single-enforcer] Clean is a frame drawn with nothing pending: one
+      // that still draws a value pending is no plain render.
+      clean: presented.frame.pending.length === 0,
       stated: { session, checkoutError, trouble: presented.trouble },
       settled: (delivery) =>
         done(

@@ -256,7 +256,7 @@ function branchOf(outcome: Outcome<GitRead>): string | undefined {
 // The PR's key is not known to be the branch's now (`PrSource.missed`).
 function owe(pr: PrSource): void {
   pr.missed = true;
-  renew(pr, "unread");
+  renew(pr);
 }
 
 // [LAW:no-silent-failure] A pass that read no branch has none to key an owed
@@ -722,7 +722,7 @@ export class GitDataProvider {
       owe(pr);
       return "owed";
     }
-    renew(pr, "unread");
+    renew(pr);
     pr.missed = false;
     this.clock.detach(pr.period.task, () => this.readPr(state, pr, "first"));
     return "looked-up";

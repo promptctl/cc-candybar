@@ -29,10 +29,9 @@ import {
 import {
   isPending,
   ok,
-  pendingOf,
+  PENDING,
   type Ok,
   type Pending,
-  type PendingWhy,
   type Reading,
 } from "../utils/outcome.js";
 import type { Timekeeper } from "../time";
@@ -66,9 +65,9 @@ const unwritten = (value: VarValue | Pending): value is Pending =>
   isPending(value);
 
 // What a written node holds: a box's value, or a document's reading.
-// A document as a draw reads it: a source's reading, whose pending may be
-// `deferred` when the document is derived from the draw's payload.
-export type DocumentReading = Reading<JsonValue, PendingWhy>;
+// A document as a draw reads it: a source's reading, pending until the
+// document has been read.
+export type DocumentReading = Reading<JsonValue>;
 
 export type StoredValue = VarValue | Pending | DocumentReading;
 
@@ -106,7 +105,6 @@ class BoxNode implements VarNode {
     if (unwritten(value)) {
       throw new PendingValueError(
         this.name,
-        value.why,
         `variable "${this.name}" has no value yet: nothing has written it`,
       );
     }
@@ -588,8 +586,8 @@ export class VariableStore {
   // observers see, with pending blocking a first run and failures counting
   // as changes. A document key uses the store's own structural comparison.
   //
-  // [LAW:types-are-the-program] What it is pending for passes through: a key
-  // over a value no request waits for is no key a request waits for either.
+  // [LAW:types-are-the-program] Pending passes through: a key over a value not
+  // answered yet is not answered yet either.
   changeKey(name: string): Pending | Ok<VariableKey> {
     const node = this.requireNode(name);
     if (node.kind === "document") {
@@ -609,7 +607,7 @@ export class VariableStore {
     } catch (e) {
       const pending = readPending(e);
       return pending !== undefined
-        ? pendingOf(pending.why)
+        ? PENDING
         : ok(["failed", e instanceof Error ? e.message : String(e)]);
     }
   }

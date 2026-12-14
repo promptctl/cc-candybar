@@ -1005,12 +1005,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     watched: (sessionId) =>
       windowFollowers.visible.has(sessionId) || frameFeeds.isWatched(sessionId),
     deliver: (event) => {
-      const session =
-        event.kind === "retire" ? event.session : event.worldState.session;
+      const { session } = event;
       const route = routes.get(session);
       const runtime = renderers.get(nameOf(session)) ?? primary;
       if (event.kind === "world-state")
-        return runtime.renderer.deliver(() => ({ kind: "event", event }), []);
+        return runtime.renderer.deliver(event.make, []);
       // [LAW:single-enforcer] A retire reaches every renderer that holds the
       // session: a click goes to the renderer that drew its link, which need
       // not be the one its requests go to.

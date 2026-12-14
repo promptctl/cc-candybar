@@ -100,16 +100,14 @@ export class WorldStates {
   }
 }
 
-// [LAW:single-enforcer] Admission and collector pushes use the same sequence
-// rule. A repeated document keeps its identity so its readers need not wake.
+// [LAW:single-enforcer] Admission and collector pushes take the same rule: the
+// document replaces the held one, except that a document structurally equal to
+// it keeps the held object, so its readers need not wake.
 function nextDocument(
   document: WorldState,
   held: WorldState | undefined,
 ): WorldState {
-  if (held === undefined || document.seq > held.seq) return document;
-  if (document.seq === held.seq && compareStructural(document, held))
-    return held;
-  throw new Error(
-    `world state seq ${document.seq} for session ${JSON.stringify(document.session)} does not follow the held seq ${held.seq}`,
-  );
+  return held !== undefined && compareStructural(document, held)
+    ? held
+    : document;
 }

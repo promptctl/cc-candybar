@@ -375,9 +375,8 @@ export interface NodeRenderCtx {
   // What the view's last drawn frame showed of the placement `id`: none in a
   // view that has drawn none, or where the walk never reached it.
   lastDrawn(id: string): PlacementRecord<RenderedLine> | undefined;
-  // A source whose value this frame drew as not answered yet, and what it is
-  // pending for.
-  waited(read: PendingRead): void;
+  // A source whose value this frame drew as not answered yet.
+  pendingRead(read: PendingRead): void;
   fittedText(cell: LaidCell): RichText;
   wrappedWidths(cell: LaidCell): readonly number[] | undefined;
   // The styles the placement's region deals it in `palette`, its authored
@@ -1043,10 +1042,9 @@ type OwnAnswer =
   | { readonly kind: "drawn"; readonly segment: EvaluatedSegment }
   | ({ readonly kind: "waiting" } & PendingRead);
 
-const waitingOn = ({ variable, why }: PendingRead): OwnAnswer => ({
+const waitingOn = ({ variable }: PendingRead): OwnAnswer => ({
   kind: "waiting",
   variable,
-  why,
 });
 
 // [LAW:single-enforcer] `readPending` is the one thing that tells not answered
@@ -1158,7 +1156,7 @@ function waitingRows(
   bodyOpen: boolean,
   layoutOf: (baseStyle: Style) => Layout,
 ): OwnRows | null {
-  ctx.waited(read);
+  ctx.pendingRead(read);
   const last = ctx.lastDrawn(node.placement.id);
   if (last?.kind === "hidden") return null;
   const styles = ctx.decorations(node, palette);
@@ -1277,7 +1275,7 @@ function errorAffix(
   } catch (err) {
     // [LAW:single-enforcer] `readPending` is the one thing that tells them apart.
     const pending = readPending(err);
-    if (pending !== undefined) ctx.waited(pending);
+    if (pending !== undefined) ctx.pendingRead(pending);
     else
       ctx.brokenPlacement(
         node.placement.id,

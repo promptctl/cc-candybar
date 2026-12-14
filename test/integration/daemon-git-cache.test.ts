@@ -1155,11 +1155,10 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
     // Stored, b's values wait for b's PR rather than wear a's.
     inner.remoteGate.resolve();
     await tick();
-    // b's PR is a key never answered, which a request waits for.
+    // b's PR is a key never answered, so a request answers pending for it.
     const now = svc.declare(references, "/repo").current();
     expect(now.kind === "ok" && now.value.pullRequest).toMatchObject({
       kind: "pending",
-      why: "unread",
     });
     let read: Outcome<GitInfo> | null = null;
     void gitOf(svc, references, "/repo").then((out) => (read = out));

@@ -13,7 +13,7 @@ import type {
 import type { GitInfo, PullRequest } from "../../src/segments/git";
 import type { Current } from "../../src/utils/reading";
 import { instantOf, type Instant } from "../../src/utils/instant";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, PENDING, failed, ok } from "../../src/utils/outcome";
 
 const at = (seconds: number): Instant => instantOf(new Date(seconds * 1000));
 
@@ -85,17 +85,17 @@ describe("restamp: at is the instant this answer first differed", () => {
 
   it("pending comes out as the plain pending, and an answer after it takes the instant", () => {
     const waiting = {
-      ...pendingOf("unread"),
+      ...PENDING,
       landed: new Promise<void>(() => {}),
       land: () => {},
     };
     const fact = restamp(undefined, waiting, at(10));
-    expect(fact).toEqual({ kind: "pending", why: "unread" });
-    expect(Object.keys(fact)).toEqual(["kind", "why"]);
+    expect(fact).toEqual({ kind: "pending" });
+    expect(Object.keys(fact)).toEqual(["kind"]);
     expect(restamp(fact, found(1), at(20))).toMatchObject({ at: at(20) });
     expect(
-      restamp(restamp(fact, found(1), at(20)), pendingOf("unread"), at(30)),
-    ).toEqual(pendingOf("unread"));
+      restamp(restamp(fact, found(1), at(20)), PENDING, at(30)),
+    ).toEqual(PENDING);
   });
 });
 
@@ -104,8 +104,7 @@ describe("parseFact", () => {
     parseFact(JSON.parse(JSON.stringify(fact)), "test");
 
   it.each<[string, Fact<unknown>]>([
-    ["pending, unread", pendingOf("unread")],
-    ["pending, superseded", pendingOf("superseded")],
+    ["pending", PENDING],
     ["ok", { kind: "ok", value: { a: [1, "x", null, true] }, at: at(1) }],
     ["absent", { kind: "absent", at: at(2) }],
     [
@@ -124,8 +123,6 @@ describe("parseFact", () => {
     ["a string", "pending"],
     ["an array", []],
     ["an unknown kind", { kind: "later" }],
-    ["a pending that gives no reason", { kind: "pending" }],
-    ["a pending for a reason of its own", { kind: "pending", why: "asleep" }],
     ["an ok without an instant", { kind: "ok", value: 1 }],
     ["an ok whose instant is not finite", { kind: "ok", value: 1, at: null }],
     ["an ok whose value is not JSON", { kind: "ok", value: { n: NaN }, at: 1 }],
@@ -142,7 +139,7 @@ describe("parseFact", () => {
   // A source's own document can spell a pending. It is the ok arm's value
   // there, so it is a value, and the reading around it is still an ok.
   it("a document that spells pending is the value of an ok", () => {
-    const spelled = { kind: "pending", why: "unread" };
+    const spelled = { kind: "pending", note: "unread" };
     expect(through({ kind: "ok", value: spelled, at: at(5) })).toEqual({
       kind: "ok",
       value: spelled,

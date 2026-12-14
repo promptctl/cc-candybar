@@ -28,7 +28,7 @@ test("a read that found what is stored, by structure, moves nothing derived from
   expect(moves).toEqual(["ok", "ok", "failed"]);
   // A renewed value is pending, and the read after it lands even when it
   // found what was stored before.
-  renew(source, "unread");
+  renew(source);
   settle(source, failed("git exited 128", "read"));
   expect(moves).toEqual(["ok", "ok", "failed", "pending", "failed"]);
   stop();

@@ -123,7 +123,6 @@ export function worldStateOf(session: SessionId): WorldState {
   const absent = { ...ABSENT, at: AT };
   return {
     session,
-    seq: 1,
     builtins: {
       session: absent,
       today: absent,

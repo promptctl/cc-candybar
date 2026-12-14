@@ -1,67 +1,24 @@
-// When a statusline request's wait ends (brandon-unfiled-3248.8ro6, §4c): by
-// its client's stated deadline or the connection's backstop, whichever is
-// first, less the draw's reserve — and, from a client too old to state one,
-// by the earliest an old client gives up at.
+// When a statusline client hangs up (src/daemon/foundations/request-deadline.ts):
+// the instant the client states, read on the clock the connection's timer runs on.
 
 import {
-  CONNECT_TIMEOUT_MS,
-  TOTAL_BUDGET_MS,
-} from "../../src/daemon/foundations/protocol";
-import {
-  DRAW_RESERVE_MS,
-  REQUEST_TIMEOUT_MS,
+  clientEndsOf,
   parseClientDeadline,
-  renderDeadlines,
 } from "../../src/daemon/foundations/request-deadline";
 
-// A request accepted at 1000 ms on the monotonic clock, beginning 10 ms later,
-// at a wall-clock instant of 5_000_000 ms.
-const ACCEPTED = 1000;
+// A request arriving at a wall-clock instant of 5_000_000 ms, read at 1010 ms
+// on the monotonic clock.
 const ARRIVAL = { epochMs: 5_000_000, monoMs: 1010 };
 
-describe("a request's source wait and reply deadlines", () => {
-  test("a stated deadline ends the wait the reserve before it", () => {
+describe("when a statusline client hangs up", () => {
+  test("a stated deadline is the monotonic instant it names", () => {
     expect(
-      renderDeadlines(
-        { kind: "stated", at: ARRIVAL.epochMs + 100 },
-        ACCEPTED,
-        ARRIVAL,
-      ),
-    ).toEqual({
-      waitEndsAt: ARRIVAL.monoMs + 100 - DRAW_RESERVE_MS,
-      clientEndsAt: ARRIVAL.monoMs + 100,
-    });
+      clientEndsOf({ kind: "stated", at: ARRIVAL.epochMs + 100 }, ARRIVAL),
+    ).toBe(ARRIVAL.monoMs + 100);
   });
 
-  test("a deadline past the backstop waits only until the backstop's reserve", () => {
-    expect(
-      renderDeadlines(
-        { kind: "stated", at: ARRIVAL.epochMs + 60_000 },
-        ACCEPTED,
-        ARRIVAL,
-      ),
-    ).toEqual({
-      waitEndsAt: ACCEPTED + REQUEST_TIMEOUT_MS - DRAW_RESERVE_MS,
-      clientEndsAt: ARRIVAL.monoMs + 60_000,
-    });
-  });
-
-  test("an old client can take a reply until the backstop even after its estimated wait", () => {
-    expect(renderDeadlines({ kind: "unstated" }, ACCEPTED, ARRIVAL)).toEqual({
-      waitEndsAt:
-        ACCEPTED + TOTAL_BUDGET_MS - CONNECT_TIMEOUT_MS - DRAW_RESERVE_MS,
-      clientEndsAt: null,
-    });
-  });
-
-  test("a deadline already inside the reserve leaves no wait", () => {
-    expect(
-      renderDeadlines(
-        { kind: "stated", at: ARRIVAL.epochMs + 5 },
-        ACCEPTED,
-        ARRIVAL,
-      ).waitEndsAt,
-    ).toBeLessThan(ARRIVAL.monoMs);
+  test("a client that states no deadline has no end the daemon can read", () => {
+    expect(clientEndsOf({ kind: "unstated" }, ARRIVAL)).toBeNull();
   });
 });
 

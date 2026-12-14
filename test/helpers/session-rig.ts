@@ -31,7 +31,7 @@ import { SessionState } from "../../src/renderer/session-state";
 import { EMPTY_HISTORY_DEPTH } from "../../src/renderer/settings-history";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
 import { bareGates } from "./gates";
 import { locs } from "./host";
@@ -260,7 +260,7 @@ export function requestOf() {
 
 // A request of the session over `configFile`, as the daemon makes one: the
 // request and the world state read at its keys taken as the daemon's renderer
-// takes them, the view held, and its wait settled as the daemon settles one.
+// takes them, and the view held.
 export async function settledRequest(
   rig: SessionRig,
   dir: string,
@@ -285,8 +285,7 @@ export async function settledRequest(
   return held.view;
 }
 
-// A session's view under `preset` (the config's own when null), its request
-// settled as the daemon settles one.
+// A session's view under `preset` (the config's own when null).
 export async function openSettled(
   rig: SessionRig,
   dir: string,
