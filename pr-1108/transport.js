@@ -669,7 +669,7 @@ var require_base64_js = __commonJS({
 var require_ieee754 = __commonJS({
   "node_modules/.pnpm/ieee754@1.2.1/node_modules/ieee754/index.js"(exports) {
     init_globals();
-    exports.read = function(buffer, offset, isLE, mLen, nBytes) {
+    exports.read = function(buffer, offset2, isLE, mLen, nBytes) {
       var e, m;
       var eLen = nBytes * 8 - mLen - 1;
       var eMax = (1 << eLen) - 1;
@@ -677,17 +677,17 @@ var require_ieee754 = __commonJS({
       var nBits = -7;
       var i = isLE ? nBytes - 1 : 0;
       var d = isLE ? -1 : 1;
-      var s = buffer[offset + i];
+      var s = buffer[offset2 + i];
       i += d;
       e = s & (1 << -nBits) - 1;
       s >>= -nBits;
       nBits += eLen;
-      for (; nBits > 0; e = e * 256 + buffer[offset + i], i += d, nBits -= 8) {
+      for (; nBits > 0; e = e * 256 + buffer[offset2 + i], i += d, nBits -= 8) {
       }
       m = e & (1 << -nBits) - 1;
       e >>= -nBits;
       nBits += mLen;
-      for (; nBits > 0; m = m * 256 + buffer[offset + i], i += d, nBits -= 8) {
+      for (; nBits > 0; m = m * 256 + buffer[offset2 + i], i += d, nBits -= 8) {
       }
       if (e === 0) {
         e = 1 - eBias;
@@ -699,7 +699,7 @@ var require_ieee754 = __commonJS({
       }
       return (s ? -1 : 1) * m * Math.pow(2, e - mLen);
     };
-    exports.write = function(buffer, value, offset, isLE, mLen, nBytes) {
+    exports.write = function(buffer, value, offset2, isLE, mLen, nBytes) {
       var e, m, c;
       var eLen = nBytes * 8 - mLen - 1;
       var eMax = (1 << eLen) - 1;
@@ -738,13 +738,13 @@ var require_ieee754 = __commonJS({
           e = 0;
         }
       }
-      for (; mLen >= 8; buffer[offset + i] = m & 255, i += d, m /= 256, mLen -= 8) {
+      for (; mLen >= 8; buffer[offset2 + i] = m & 255, i += d, m /= 256, mLen -= 8) {
       }
       e = e << mLen | m;
       eLen += mLen;
-      for (; eLen > 0; buffer[offset + i] = e & 255, i += d, e /= 256, eLen -= 8) {
+      for (; eLen > 0; buffer[offset2 + i] = e & 255, i += d, e /= 256, eLen -= 8) {
       }
-      buffer[offset + i - d] |= s * 128;
+      buffer[offset2 + i - d] |= s * 128;
     };
   }
 });
@@ -1355,9 +1355,9 @@ var require_buffer = __commonJS({
     Buffer5.prototype.lastIndexOf = function lastIndexOf(val, byteOffset, encoding) {
       return bidirectionalIndexOf(this, val, byteOffset, encoding, false);
     };
-    function hexWrite(buf, string2, offset, length) {
-      offset = Number(offset) || 0;
-      const remaining = buf.length - offset;
+    function hexWrite(buf, string2, offset2, length) {
+      offset2 = Number(offset2) || 0;
+      const remaining = buf.length - offset2;
       if (!length) {
         length = remaining;
       } else {
@@ -1374,33 +1374,33 @@ var require_buffer = __commonJS({
       for (i = 0; i < length; ++i) {
         const parsed2 = parseInt(string2.substr(i * 2, 2), 16);
         if (numberIsNaN(parsed2)) return i;
-        buf[offset + i] = parsed2;
+        buf[offset2 + i] = parsed2;
       }
       return i;
     }
-    function utf8Write(buf, string2, offset, length) {
-      return blitBuffer(utf8ToBytes2(string2, buf.length - offset), buf, offset, length);
+    function utf8Write(buf, string2, offset2, length) {
+      return blitBuffer(utf8ToBytes2(string2, buf.length - offset2), buf, offset2, length);
     }
-    function asciiWrite(buf, string2, offset, length) {
-      return blitBuffer(asciiToBytes(string2), buf, offset, length);
+    function asciiWrite(buf, string2, offset2, length) {
+      return blitBuffer(asciiToBytes(string2), buf, offset2, length);
     }
-    function base64Write(buf, string2, offset, length) {
-      return blitBuffer(base64ToBytes(string2), buf, offset, length);
+    function base64Write(buf, string2, offset2, length) {
+      return blitBuffer(base64ToBytes(string2), buf, offset2, length);
     }
-    function ucs2Write(buf, string2, offset, length) {
-      return blitBuffer(utf16leToBytes(string2, buf.length - offset), buf, offset, length);
+    function ucs2Write(buf, string2, offset2, length) {
+      return blitBuffer(utf16leToBytes(string2, buf.length - offset2), buf, offset2, length);
     }
-    Buffer5.prototype.write = function write(string2, offset, length, encoding) {
-      if (offset === void 0) {
+    Buffer5.prototype.write = function write(string2, offset2, length, encoding) {
+      if (offset2 === void 0) {
         encoding = "utf8";
         length = this.length;
-        offset = 0;
-      } else if (length === void 0 && typeof offset === "string") {
-        encoding = offset;
+        offset2 = 0;
+      } else if (length === void 0 && typeof offset2 === "string") {
+        encoding = offset2;
         length = this.length;
-        offset = 0;
-      } else if (isFinite(offset)) {
-        offset = offset >>> 0;
+        offset2 = 0;
+      } else if (isFinite(offset2)) {
+        offset2 = offset2 >>> 0;
         if (isFinite(length)) {
           length = length >>> 0;
           if (encoding === void 0) encoding = "utf8";
@@ -1413,9 +1413,9 @@ var require_buffer = __commonJS({
           "Buffer.write(string, encoding, offset[, length]) is no longer supported"
         );
       }
-      const remaining = this.length - offset;
+      const remaining = this.length - offset2;
       if (length === void 0 || length > remaining) length = remaining;
-      if (string2.length > 0 && (length < 0 || offset < 0) || offset > this.length) {
+      if (string2.length > 0 && (length < 0 || offset2 < 0) || offset2 > this.length) {
         throw new RangeError("Attempt to write outside buffer bounds");
       }
       if (!encoding) encoding = "utf8";
@@ -1423,21 +1423,21 @@ var require_buffer = __commonJS({
       for (; ; ) {
         switch (encoding) {
           case "hex":
-            return hexWrite(this, string2, offset, length);
+            return hexWrite(this, string2, offset2, length);
           case "utf8":
           case "utf-8":
-            return utf8Write(this, string2, offset, length);
+            return utf8Write(this, string2, offset2, length);
           case "ascii":
           case "latin1":
           case "binary":
-            return asciiWrite(this, string2, offset, length);
+            return asciiWrite(this, string2, offset2, length);
           case "base64":
-            return base64Write(this, string2, offset, length);
+            return base64Write(this, string2, offset2, length);
           case "ucs2":
           case "ucs-2":
           case "utf16le":
           case "utf-16le":
-            return ucs2Write(this, string2, offset, length);
+            return ucs2Write(this, string2, offset2, length);
           default:
             if (loweredCase) throw new TypeError("Unknown encoding: " + encoding);
             encoding = ("" + encoding).toLowerCase();
@@ -1589,431 +1589,431 @@ var require_buffer = __commonJS({
       Object.setPrototypeOf(newBuf, Buffer5.prototype);
       return newBuf;
     };
-    function checkOffset(offset, ext, length) {
-      if (offset % 1 !== 0 || offset < 0) throw new RangeError("offset is not uint");
-      if (offset + ext > length) throw new RangeError("Trying to access beyond buffer length");
+    function checkOffset(offset2, ext, length) {
+      if (offset2 % 1 !== 0 || offset2 < 0) throw new RangeError("offset is not uint");
+      if (offset2 + ext > length) throw new RangeError("Trying to access beyond buffer length");
     }
-    Buffer5.prototype.readUintLE = Buffer5.prototype.readUIntLE = function readUIntLE(offset, byteLength2, noAssert) {
-      offset = offset >>> 0;
+    Buffer5.prototype.readUintLE = Buffer5.prototype.readUIntLE = function readUIntLE(offset2, byteLength2, noAssert) {
+      offset2 = offset2 >>> 0;
       byteLength2 = byteLength2 >>> 0;
-      if (!noAssert) checkOffset(offset, byteLength2, this.length);
-      let val = this[offset];
+      if (!noAssert) checkOffset(offset2, byteLength2, this.length);
+      let val = this[offset2];
       let mul2 = 1;
       let i = 0;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        val += this[offset + i] * mul2;
+        val += this[offset2 + i] * mul2;
       }
       return val;
     };
-    Buffer5.prototype.readUintBE = Buffer5.prototype.readUIntBE = function readUIntBE(offset, byteLength2, noAssert) {
-      offset = offset >>> 0;
+    Buffer5.prototype.readUintBE = Buffer5.prototype.readUIntBE = function readUIntBE(offset2, byteLength2, noAssert) {
+      offset2 = offset2 >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) {
-        checkOffset(offset, byteLength2, this.length);
+        checkOffset(offset2, byteLength2, this.length);
       }
-      let val = this[offset + --byteLength2];
+      let val = this[offset2 + --byteLength2];
       let mul2 = 1;
       while (byteLength2 > 0 && (mul2 *= 256)) {
-        val += this[offset + --byteLength2] * mul2;
+        val += this[offset2 + --byteLength2] * mul2;
       }
       return val;
     };
-    Buffer5.prototype.readUint8 = Buffer5.prototype.readUInt8 = function readUInt8(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 1, this.length);
-      return this[offset];
+    Buffer5.prototype.readUint8 = Buffer5.prototype.readUInt8 = function readUInt8(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 1, this.length);
+      return this[offset2];
     };
-    Buffer5.prototype.readUint16LE = Buffer5.prototype.readUInt16LE = function readUInt16LE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 2, this.length);
-      return this[offset] | this[offset + 1] << 8;
+    Buffer5.prototype.readUint16LE = Buffer5.prototype.readUInt16LE = function readUInt16LE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 2, this.length);
+      return this[offset2] | this[offset2 + 1] << 8;
     };
-    Buffer5.prototype.readUint16BE = Buffer5.prototype.readUInt16BE = function readUInt16BE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 2, this.length);
-      return this[offset] << 8 | this[offset + 1];
+    Buffer5.prototype.readUint16BE = Buffer5.prototype.readUInt16BE = function readUInt16BE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 2, this.length);
+      return this[offset2] << 8 | this[offset2 + 1];
     };
-    Buffer5.prototype.readUint32LE = Buffer5.prototype.readUInt32LE = function readUInt32LE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 4, this.length);
-      return (this[offset] | this[offset + 1] << 8 | this[offset + 2] << 16) + this[offset + 3] * 16777216;
+    Buffer5.prototype.readUint32LE = Buffer5.prototype.readUInt32LE = function readUInt32LE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 4, this.length);
+      return (this[offset2] | this[offset2 + 1] << 8 | this[offset2 + 2] << 16) + this[offset2 + 3] * 16777216;
     };
-    Buffer5.prototype.readUint32BE = Buffer5.prototype.readUInt32BE = function readUInt32BE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 4, this.length);
-      return this[offset] * 16777216 + (this[offset + 1] << 16 | this[offset + 2] << 8 | this[offset + 3]);
+    Buffer5.prototype.readUint32BE = Buffer5.prototype.readUInt32BE = function readUInt32BE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 4, this.length);
+      return this[offset2] * 16777216 + (this[offset2 + 1] << 16 | this[offset2 + 2] << 8 | this[offset2 + 3]);
     };
-    Buffer5.prototype.readBigUInt64LE = defineBigIntMethod(function readBigUInt64LE(offset) {
-      offset = offset >>> 0;
-      validateNumber(offset, "offset");
-      const first2 = this[offset];
-      const last2 = this[offset + 7];
+    Buffer5.prototype.readBigUInt64LE = defineBigIntMethod(function readBigUInt64LE(offset2) {
+      offset2 = offset2 >>> 0;
+      validateNumber(offset2, "offset");
+      const first2 = this[offset2];
+      const last2 = this[offset2 + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset, this.length - 8);
+        boundsError(offset2, this.length - 8);
       }
-      const lo = first2 + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 24;
-      const hi = this[++offset] + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + last2 * 2 ** 24;
+      const lo = first2 + this[++offset2] * 2 ** 8 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 24;
+      const hi = this[++offset2] + this[++offset2] * 2 ** 8 + this[++offset2] * 2 ** 16 + last2 * 2 ** 24;
       return BigInt(lo) + (BigInt(hi) << BigInt(32));
     });
-    Buffer5.prototype.readBigUInt64BE = defineBigIntMethod(function readBigUInt64BE(offset) {
-      offset = offset >>> 0;
-      validateNumber(offset, "offset");
-      const first2 = this[offset];
-      const last2 = this[offset + 7];
+    Buffer5.prototype.readBigUInt64BE = defineBigIntMethod(function readBigUInt64BE(offset2) {
+      offset2 = offset2 >>> 0;
+      validateNumber(offset2, "offset");
+      const first2 = this[offset2];
+      const last2 = this[offset2 + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset, this.length - 8);
+        boundsError(offset2, this.length - 8);
       }
-      const hi = first2 * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + this[++offset];
-      const lo = this[++offset] * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + last2;
+      const hi = first2 * 2 ** 24 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + this[++offset2];
+      const lo = this[++offset2] * 2 ** 24 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + last2;
       return (BigInt(hi) << BigInt(32)) + BigInt(lo);
     });
-    Buffer5.prototype.readIntLE = function readIntLE(offset, byteLength2, noAssert) {
-      offset = offset >>> 0;
+    Buffer5.prototype.readIntLE = function readIntLE(offset2, byteLength2, noAssert) {
+      offset2 = offset2 >>> 0;
       byteLength2 = byteLength2 >>> 0;
-      if (!noAssert) checkOffset(offset, byteLength2, this.length);
-      let val = this[offset];
+      if (!noAssert) checkOffset(offset2, byteLength2, this.length);
+      let val = this[offset2];
       let mul2 = 1;
       let i = 0;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        val += this[offset + i] * mul2;
+        val += this[offset2 + i] * mul2;
       }
       mul2 *= 128;
       if (val >= mul2) val -= Math.pow(2, 8 * byteLength2);
       return val;
     };
-    Buffer5.prototype.readIntBE = function readIntBE(offset, byteLength2, noAssert) {
-      offset = offset >>> 0;
+    Buffer5.prototype.readIntBE = function readIntBE(offset2, byteLength2, noAssert) {
+      offset2 = offset2 >>> 0;
       byteLength2 = byteLength2 >>> 0;
-      if (!noAssert) checkOffset(offset, byteLength2, this.length);
+      if (!noAssert) checkOffset(offset2, byteLength2, this.length);
       let i = byteLength2;
       let mul2 = 1;
-      let val = this[offset + --i];
+      let val = this[offset2 + --i];
       while (i > 0 && (mul2 *= 256)) {
-        val += this[offset + --i] * mul2;
+        val += this[offset2 + --i] * mul2;
       }
       mul2 *= 128;
       if (val >= mul2) val -= Math.pow(2, 8 * byteLength2);
       return val;
     };
-    Buffer5.prototype.readInt8 = function readInt8(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 1, this.length);
-      if (!(this[offset] & 128)) return this[offset];
-      return (255 - this[offset] + 1) * -1;
+    Buffer5.prototype.readInt8 = function readInt8(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 1, this.length);
+      if (!(this[offset2] & 128)) return this[offset2];
+      return (255 - this[offset2] + 1) * -1;
     };
-    Buffer5.prototype.readInt16LE = function readInt16LE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 2, this.length);
-      const val = this[offset] | this[offset + 1] << 8;
+    Buffer5.prototype.readInt16LE = function readInt16LE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 2, this.length);
+      const val = this[offset2] | this[offset2 + 1] << 8;
       return val & 32768 ? val | 4294901760 : val;
     };
-    Buffer5.prototype.readInt16BE = function readInt16BE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 2, this.length);
-      const val = this[offset + 1] | this[offset] << 8;
+    Buffer5.prototype.readInt16BE = function readInt16BE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 2, this.length);
+      const val = this[offset2 + 1] | this[offset2] << 8;
       return val & 32768 ? val | 4294901760 : val;
     };
-    Buffer5.prototype.readInt32LE = function readInt32LE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 4, this.length);
-      return this[offset] | this[offset + 1] << 8 | this[offset + 2] << 16 | this[offset + 3] << 24;
+    Buffer5.prototype.readInt32LE = function readInt32LE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 4, this.length);
+      return this[offset2] | this[offset2 + 1] << 8 | this[offset2 + 2] << 16 | this[offset2 + 3] << 24;
     };
-    Buffer5.prototype.readInt32BE = function readInt32BE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 4, this.length);
-      return this[offset] << 24 | this[offset + 1] << 16 | this[offset + 2] << 8 | this[offset + 3];
+    Buffer5.prototype.readInt32BE = function readInt32BE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 4, this.length);
+      return this[offset2] << 24 | this[offset2 + 1] << 16 | this[offset2 + 2] << 8 | this[offset2 + 3];
     };
-    Buffer5.prototype.readBigInt64LE = defineBigIntMethod(function readBigInt64LE(offset) {
-      offset = offset >>> 0;
-      validateNumber(offset, "offset");
-      const first2 = this[offset];
-      const last2 = this[offset + 7];
+    Buffer5.prototype.readBigInt64LE = defineBigIntMethod(function readBigInt64LE(offset2) {
+      offset2 = offset2 >>> 0;
+      validateNumber(offset2, "offset");
+      const first2 = this[offset2];
+      const last2 = this[offset2 + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset, this.length - 8);
+        boundsError(offset2, this.length - 8);
       }
-      const val = this[offset + 4] + this[offset + 5] * 2 ** 8 + this[offset + 6] * 2 ** 16 + (last2 << 24);
-      return (BigInt(val) << BigInt(32)) + BigInt(first2 + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 24);
+      const val = this[offset2 + 4] + this[offset2 + 5] * 2 ** 8 + this[offset2 + 6] * 2 ** 16 + (last2 << 24);
+      return (BigInt(val) << BigInt(32)) + BigInt(first2 + this[++offset2] * 2 ** 8 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 24);
     });
-    Buffer5.prototype.readBigInt64BE = defineBigIntMethod(function readBigInt64BE(offset) {
-      offset = offset >>> 0;
-      validateNumber(offset, "offset");
-      const first2 = this[offset];
-      const last2 = this[offset + 7];
+    Buffer5.prototype.readBigInt64BE = defineBigIntMethod(function readBigInt64BE(offset2) {
+      offset2 = offset2 >>> 0;
+      validateNumber(offset2, "offset");
+      const first2 = this[offset2];
+      const last2 = this[offset2 + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset, this.length - 8);
+        boundsError(offset2, this.length - 8);
       }
       const val = (first2 << 24) + // Overflow
-      this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + this[++offset];
-      return (BigInt(val) << BigInt(32)) + BigInt(this[++offset] * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + last2);
+      this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + this[++offset2];
+      return (BigInt(val) << BigInt(32)) + BigInt(this[++offset2] * 2 ** 24 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + last2);
     });
-    Buffer5.prototype.readFloatLE = function readFloatLE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 4, this.length);
-      return ieee754.read(this, offset, true, 23, 4);
+    Buffer5.prototype.readFloatLE = function readFloatLE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 4, this.length);
+      return ieee754.read(this, offset2, true, 23, 4);
     };
-    Buffer5.prototype.readFloatBE = function readFloatBE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 4, this.length);
-      return ieee754.read(this, offset, false, 23, 4);
+    Buffer5.prototype.readFloatBE = function readFloatBE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 4, this.length);
+      return ieee754.read(this, offset2, false, 23, 4);
     };
-    Buffer5.prototype.readDoubleLE = function readDoubleLE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 8, this.length);
-      return ieee754.read(this, offset, true, 52, 8);
+    Buffer5.prototype.readDoubleLE = function readDoubleLE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 8, this.length);
+      return ieee754.read(this, offset2, true, 52, 8);
     };
-    Buffer5.prototype.readDoubleBE = function readDoubleBE(offset, noAssert) {
-      offset = offset >>> 0;
-      if (!noAssert) checkOffset(offset, 8, this.length);
-      return ieee754.read(this, offset, false, 52, 8);
+    Buffer5.prototype.readDoubleBE = function readDoubleBE(offset2, noAssert) {
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkOffset(offset2, 8, this.length);
+      return ieee754.read(this, offset2, false, 52, 8);
     };
-    function checkInt(buf, value, offset, ext, max2, min2) {
+    function checkInt(buf, value, offset2, ext, max2, min2) {
       if (!Buffer5.isBuffer(buf)) throw new TypeError('"buffer" argument must be a Buffer instance');
       if (value > max2 || value < min2) throw new RangeError('"value" argument is out of bounds');
-      if (offset + ext > buf.length) throw new RangeError("Index out of range");
+      if (offset2 + ext > buf.length) throw new RangeError("Index out of range");
     }
-    Buffer5.prototype.writeUintLE = Buffer5.prototype.writeUIntLE = function writeUIntLE(value, offset, byteLength2, noAssert) {
+    Buffer5.prototype.writeUintLE = Buffer5.prototype.writeUIntLE = function writeUIntLE(value, offset2, byteLength2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
+      offset2 = offset2 >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) {
         const maxBytes = Math.pow(2, 8 * byteLength2) - 1;
-        checkInt(this, value, offset, byteLength2, maxBytes, 0);
+        checkInt(this, value, offset2, byteLength2, maxBytes, 0);
       }
       let mul2 = 1;
       let i = 0;
-      this[offset] = value & 255;
+      this[offset2] = value & 255;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        this[offset + i] = value / mul2 & 255;
+        this[offset2 + i] = value / mul2 & 255;
       }
-      return offset + byteLength2;
+      return offset2 + byteLength2;
     };
-    Buffer5.prototype.writeUintBE = Buffer5.prototype.writeUIntBE = function writeUIntBE(value, offset, byteLength2, noAssert) {
+    Buffer5.prototype.writeUintBE = Buffer5.prototype.writeUIntBE = function writeUIntBE(value, offset2, byteLength2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
+      offset2 = offset2 >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) {
         const maxBytes = Math.pow(2, 8 * byteLength2) - 1;
-        checkInt(this, value, offset, byteLength2, maxBytes, 0);
+        checkInt(this, value, offset2, byteLength2, maxBytes, 0);
       }
       let i = byteLength2 - 1;
       let mul2 = 1;
-      this[offset + i] = value & 255;
+      this[offset2 + i] = value & 255;
       while (--i >= 0 && (mul2 *= 256)) {
-        this[offset + i] = value / mul2 & 255;
+        this[offset2 + i] = value / mul2 & 255;
       }
-      return offset + byteLength2;
+      return offset2 + byteLength2;
     };
-    Buffer5.prototype.writeUint8 = Buffer5.prototype.writeUInt8 = function writeUInt8(value, offset, noAssert) {
+    Buffer5.prototype.writeUint8 = Buffer5.prototype.writeUInt8 = function writeUInt8(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 1, 255, 0);
-      this[offset] = value & 255;
-      return offset + 1;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 1, 255, 0);
+      this[offset2] = value & 255;
+      return offset2 + 1;
     };
-    Buffer5.prototype.writeUint16LE = Buffer5.prototype.writeUInt16LE = function writeUInt16LE(value, offset, noAssert) {
+    Buffer5.prototype.writeUint16LE = Buffer5.prototype.writeUInt16LE = function writeUInt16LE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 2, 65535, 0);
-      this[offset] = value & 255;
-      this[offset + 1] = value >>> 8;
-      return offset + 2;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 2, 65535, 0);
+      this[offset2] = value & 255;
+      this[offset2 + 1] = value >>> 8;
+      return offset2 + 2;
     };
-    Buffer5.prototype.writeUint16BE = Buffer5.prototype.writeUInt16BE = function writeUInt16BE(value, offset, noAssert) {
+    Buffer5.prototype.writeUint16BE = Buffer5.prototype.writeUInt16BE = function writeUInt16BE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 2, 65535, 0);
-      this[offset] = value >>> 8;
-      this[offset + 1] = value & 255;
-      return offset + 2;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 2, 65535, 0);
+      this[offset2] = value >>> 8;
+      this[offset2 + 1] = value & 255;
+      return offset2 + 2;
     };
-    Buffer5.prototype.writeUint32LE = Buffer5.prototype.writeUInt32LE = function writeUInt32LE(value, offset, noAssert) {
+    Buffer5.prototype.writeUint32LE = Buffer5.prototype.writeUInt32LE = function writeUInt32LE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
-      this[offset + 3] = value >>> 24;
-      this[offset + 2] = value >>> 16;
-      this[offset + 1] = value >>> 8;
-      this[offset] = value & 255;
-      return offset + 4;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 4, 4294967295, 0);
+      this[offset2 + 3] = value >>> 24;
+      this[offset2 + 2] = value >>> 16;
+      this[offset2 + 1] = value >>> 8;
+      this[offset2] = value & 255;
+      return offset2 + 4;
     };
-    Buffer5.prototype.writeUint32BE = Buffer5.prototype.writeUInt32BE = function writeUInt32BE(value, offset, noAssert) {
+    Buffer5.prototype.writeUint32BE = Buffer5.prototype.writeUInt32BE = function writeUInt32BE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
-      this[offset] = value >>> 24;
-      this[offset + 1] = value >>> 16;
-      this[offset + 2] = value >>> 8;
-      this[offset + 3] = value & 255;
-      return offset + 4;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 4, 4294967295, 0);
+      this[offset2] = value >>> 24;
+      this[offset2 + 1] = value >>> 16;
+      this[offset2 + 2] = value >>> 8;
+      this[offset2 + 3] = value & 255;
+      return offset2 + 4;
     };
-    function wrtBigUInt64LE(buf, value, offset, min2, max2) {
-      checkIntBI(value, min2, max2, buf, offset, 7);
+    function wrtBigUInt64LE(buf, value, offset2, min2, max2) {
+      checkIntBI(value, min2, max2, buf, offset2, 7);
       let lo = Number(value & BigInt(4294967295));
-      buf[offset++] = lo;
+      buf[offset2++] = lo;
       lo = lo >> 8;
-      buf[offset++] = lo;
+      buf[offset2++] = lo;
       lo = lo >> 8;
-      buf[offset++] = lo;
+      buf[offset2++] = lo;
       lo = lo >> 8;
-      buf[offset++] = lo;
+      buf[offset2++] = lo;
       let hi = Number(value >> BigInt(32) & BigInt(4294967295));
-      buf[offset++] = hi;
+      buf[offset2++] = hi;
       hi = hi >> 8;
-      buf[offset++] = hi;
+      buf[offset2++] = hi;
       hi = hi >> 8;
-      buf[offset++] = hi;
+      buf[offset2++] = hi;
       hi = hi >> 8;
-      buf[offset++] = hi;
-      return offset;
+      buf[offset2++] = hi;
+      return offset2;
     }
-    function wrtBigUInt64BE(buf, value, offset, min2, max2) {
-      checkIntBI(value, min2, max2, buf, offset, 7);
+    function wrtBigUInt64BE(buf, value, offset2, min2, max2) {
+      checkIntBI(value, min2, max2, buf, offset2, 7);
       let lo = Number(value & BigInt(4294967295));
-      buf[offset + 7] = lo;
+      buf[offset2 + 7] = lo;
       lo = lo >> 8;
-      buf[offset + 6] = lo;
+      buf[offset2 + 6] = lo;
       lo = lo >> 8;
-      buf[offset + 5] = lo;
+      buf[offset2 + 5] = lo;
       lo = lo >> 8;
-      buf[offset + 4] = lo;
+      buf[offset2 + 4] = lo;
       let hi = Number(value >> BigInt(32) & BigInt(4294967295));
-      buf[offset + 3] = hi;
+      buf[offset2 + 3] = hi;
       hi = hi >> 8;
-      buf[offset + 2] = hi;
+      buf[offset2 + 2] = hi;
       hi = hi >> 8;
-      buf[offset + 1] = hi;
+      buf[offset2 + 1] = hi;
       hi = hi >> 8;
-      buf[offset] = hi;
-      return offset + 8;
+      buf[offset2] = hi;
+      return offset2 + 8;
     }
-    Buffer5.prototype.writeBigUInt64LE = defineBigIntMethod(function writeBigUInt64LE(value, offset = 0) {
-      return wrtBigUInt64LE(this, value, offset, BigInt(0), BigInt("0xffffffffffffffff"));
+    Buffer5.prototype.writeBigUInt64LE = defineBigIntMethod(function writeBigUInt64LE(value, offset2 = 0) {
+      return wrtBigUInt64LE(this, value, offset2, BigInt(0), BigInt("0xffffffffffffffff"));
     });
-    Buffer5.prototype.writeBigUInt64BE = defineBigIntMethod(function writeBigUInt64BE(value, offset = 0) {
-      return wrtBigUInt64BE(this, value, offset, BigInt(0), BigInt("0xffffffffffffffff"));
+    Buffer5.prototype.writeBigUInt64BE = defineBigIntMethod(function writeBigUInt64BE(value, offset2 = 0) {
+      return wrtBigUInt64BE(this, value, offset2, BigInt(0), BigInt("0xffffffffffffffff"));
     });
-    Buffer5.prototype.writeIntLE = function writeIntLE(value, offset, byteLength2, noAssert) {
+    Buffer5.prototype.writeIntLE = function writeIntLE(value, offset2, byteLength2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
+      offset2 = offset2 >>> 0;
       if (!noAssert) {
         const limit = Math.pow(2, 8 * byteLength2 - 1);
-        checkInt(this, value, offset, byteLength2, limit - 1, -limit);
+        checkInt(this, value, offset2, byteLength2, limit - 1, -limit);
       }
       let i = 0;
       let mul2 = 1;
       let sub2 = 0;
-      this[offset] = value & 255;
+      this[offset2] = value & 255;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        if (value < 0 && sub2 === 0 && this[offset + i - 1] !== 0) {
+        if (value < 0 && sub2 === 0 && this[offset2 + i - 1] !== 0) {
           sub2 = 1;
         }
-        this[offset + i] = (value / mul2 >> 0) - sub2 & 255;
+        this[offset2 + i] = (value / mul2 >> 0) - sub2 & 255;
       }
-      return offset + byteLength2;
+      return offset2 + byteLength2;
     };
-    Buffer5.prototype.writeIntBE = function writeIntBE(value, offset, byteLength2, noAssert) {
+    Buffer5.prototype.writeIntBE = function writeIntBE(value, offset2, byteLength2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
+      offset2 = offset2 >>> 0;
       if (!noAssert) {
         const limit = Math.pow(2, 8 * byteLength2 - 1);
-        checkInt(this, value, offset, byteLength2, limit - 1, -limit);
+        checkInt(this, value, offset2, byteLength2, limit - 1, -limit);
       }
       let i = byteLength2 - 1;
       let mul2 = 1;
       let sub2 = 0;
-      this[offset + i] = value & 255;
+      this[offset2 + i] = value & 255;
       while (--i >= 0 && (mul2 *= 256)) {
-        if (value < 0 && sub2 === 0 && this[offset + i + 1] !== 0) {
+        if (value < 0 && sub2 === 0 && this[offset2 + i + 1] !== 0) {
           sub2 = 1;
         }
-        this[offset + i] = (value / mul2 >> 0) - sub2 & 255;
+        this[offset2 + i] = (value / mul2 >> 0) - sub2 & 255;
       }
-      return offset + byteLength2;
+      return offset2 + byteLength2;
     };
-    Buffer5.prototype.writeInt8 = function writeInt8(value, offset, noAssert) {
+    Buffer5.prototype.writeInt8 = function writeInt8(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 1, 127, -128);
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 1, 127, -128);
       if (value < 0) value = 255 + value + 1;
-      this[offset] = value & 255;
-      return offset + 1;
+      this[offset2] = value & 255;
+      return offset2 + 1;
     };
-    Buffer5.prototype.writeInt16LE = function writeInt16LE(value, offset, noAssert) {
+    Buffer5.prototype.writeInt16LE = function writeInt16LE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 2, 32767, -32768);
-      this[offset] = value & 255;
-      this[offset + 1] = value >>> 8;
-      return offset + 2;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 2, 32767, -32768);
+      this[offset2] = value & 255;
+      this[offset2 + 1] = value >>> 8;
+      return offset2 + 2;
     };
-    Buffer5.prototype.writeInt16BE = function writeInt16BE(value, offset, noAssert) {
+    Buffer5.prototype.writeInt16BE = function writeInt16BE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 2, 32767, -32768);
-      this[offset] = value >>> 8;
-      this[offset + 1] = value & 255;
-      return offset + 2;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 2, 32767, -32768);
+      this[offset2] = value >>> 8;
+      this[offset2 + 1] = value & 255;
+      return offset2 + 2;
     };
-    Buffer5.prototype.writeInt32LE = function writeInt32LE(value, offset, noAssert) {
+    Buffer5.prototype.writeInt32LE = function writeInt32LE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
-      this[offset] = value & 255;
-      this[offset + 1] = value >>> 8;
-      this[offset + 2] = value >>> 16;
-      this[offset + 3] = value >>> 24;
-      return offset + 4;
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 4, 2147483647, -2147483648);
+      this[offset2] = value & 255;
+      this[offset2 + 1] = value >>> 8;
+      this[offset2 + 2] = value >>> 16;
+      this[offset2 + 3] = value >>> 24;
+      return offset2 + 4;
     };
-    Buffer5.prototype.writeInt32BE = function writeInt32BE(value, offset, noAssert) {
+    Buffer5.prototype.writeInt32BE = function writeInt32BE(value, offset2, noAssert) {
       value = +value;
-      offset = offset >>> 0;
-      if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
+      offset2 = offset2 >>> 0;
+      if (!noAssert) checkInt(this, value, offset2, 4, 2147483647, -2147483648);
       if (value < 0) value = 4294967295 + value + 1;
-      this[offset] = value >>> 24;
-      this[offset + 1] = value >>> 16;
-      this[offset + 2] = value >>> 8;
-      this[offset + 3] = value & 255;
-      return offset + 4;
+      this[offset2] = value >>> 24;
+      this[offset2 + 1] = value >>> 16;
+      this[offset2 + 2] = value >>> 8;
+      this[offset2 + 3] = value & 255;
+      return offset2 + 4;
     };
-    Buffer5.prototype.writeBigInt64LE = defineBigIntMethod(function writeBigInt64LE(value, offset = 0) {
-      return wrtBigUInt64LE(this, value, offset, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
+    Buffer5.prototype.writeBigInt64LE = defineBigIntMethod(function writeBigInt64LE(value, offset2 = 0) {
+      return wrtBigUInt64LE(this, value, offset2, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
     });
-    Buffer5.prototype.writeBigInt64BE = defineBigIntMethod(function writeBigInt64BE(value, offset = 0) {
-      return wrtBigUInt64BE(this, value, offset, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
+    Buffer5.prototype.writeBigInt64BE = defineBigIntMethod(function writeBigInt64BE(value, offset2 = 0) {
+      return wrtBigUInt64BE(this, value, offset2, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
     });
-    function checkIEEE754(buf, value, offset, ext, max2, min2) {
-      if (offset + ext > buf.length) throw new RangeError("Index out of range");
-      if (offset < 0) throw new RangeError("Index out of range");
+    function checkIEEE754(buf, value, offset2, ext, max2, min2) {
+      if (offset2 + ext > buf.length) throw new RangeError("Index out of range");
+      if (offset2 < 0) throw new RangeError("Index out of range");
     }
-    function writeFloat(buf, value, offset, littleEndian, noAssert) {
+    function writeFloat(buf, value, offset2, littleEndian, noAssert) {
       value = +value;
-      offset = offset >>> 0;
+      offset2 = offset2 >>> 0;
       if (!noAssert) {
-        checkIEEE754(buf, value, offset, 4, 34028234663852886e22, -34028234663852886e22);
+        checkIEEE754(buf, value, offset2, 4, 34028234663852886e22, -34028234663852886e22);
       }
-      ieee754.write(buf, value, offset, littleEndian, 23, 4);
-      return offset + 4;
+      ieee754.write(buf, value, offset2, littleEndian, 23, 4);
+      return offset2 + 4;
     }
-    Buffer5.prototype.writeFloatLE = function writeFloatLE(value, offset, noAssert) {
-      return writeFloat(this, value, offset, true, noAssert);
+    Buffer5.prototype.writeFloatLE = function writeFloatLE(value, offset2, noAssert) {
+      return writeFloat(this, value, offset2, true, noAssert);
     };
-    Buffer5.prototype.writeFloatBE = function writeFloatBE(value, offset, noAssert) {
-      return writeFloat(this, value, offset, false, noAssert);
+    Buffer5.prototype.writeFloatBE = function writeFloatBE(value, offset2, noAssert) {
+      return writeFloat(this, value, offset2, false, noAssert);
     };
-    function writeDouble(buf, value, offset, littleEndian, noAssert) {
+    function writeDouble(buf, value, offset2, littleEndian, noAssert) {
       value = +value;
-      offset = offset >>> 0;
+      offset2 = offset2 >>> 0;
       if (!noAssert) {
-        checkIEEE754(buf, value, offset, 8, 17976931348623157e292, -17976931348623157e292);
+        checkIEEE754(buf, value, offset2, 8, 17976931348623157e292, -17976931348623157e292);
       }
-      ieee754.write(buf, value, offset, littleEndian, 52, 8);
-      return offset + 8;
+      ieee754.write(buf, value, offset2, littleEndian, 52, 8);
+      return offset2 + 8;
     }
-    Buffer5.prototype.writeDoubleLE = function writeDoubleLE(value, offset, noAssert) {
-      return writeDouble(this, value, offset, true, noAssert);
+    Buffer5.prototype.writeDoubleLE = function writeDoubleLE(value, offset2, noAssert) {
+      return writeDouble(this, value, offset2, true, noAssert);
     };
-    Buffer5.prototype.writeDoubleBE = function writeDoubleBE(value, offset, noAssert) {
-      return writeDouble(this, value, offset, false, noAssert);
+    Buffer5.prototype.writeDoubleBE = function writeDoubleBE(value, offset2, noAssert) {
+      return writeDouble(this, value, offset2, false, noAssert);
     };
     Buffer5.prototype.copy = function copy2(target, targetStart, start, end) {
       if (!Buffer5.isBuffer(target)) throw new TypeError("argument should be a Buffer");
@@ -2173,13 +2173,13 @@ var require_buffer = __commonJS({
       }
       return `${val.slice(0, i)}${res}`;
     }
-    function checkBounds(buf, offset, byteLength2) {
-      validateNumber(offset, "offset");
-      if (buf[offset] === void 0 || buf[offset + byteLength2] === void 0) {
-        boundsError(offset, buf.length - (byteLength2 + 1));
+    function checkBounds(buf, offset2, byteLength2) {
+      validateNumber(offset2, "offset");
+      if (buf[offset2] === void 0 || buf[offset2 + byteLength2] === void 0) {
+        boundsError(offset2, buf.length - (byteLength2 + 1));
       }
     }
-    function checkIntBI(value, min2, max2, buf, offset, byteLength2) {
+    function checkIntBI(value, min2, max2, buf, offset2, byteLength2) {
       if (value > max2 || value < min2) {
         const n = typeof min2 === "bigint" ? "n" : "";
         let range;
@@ -2194,7 +2194,7 @@ var require_buffer = __commonJS({
         }
         throw new errors2.ERR_OUT_OF_RANGE("value", range, value);
       }
-      checkBounds(buf, offset, byteLength2);
+      checkBounds(buf, offset2, byteLength2);
     }
     function validateNumber(value, name) {
       if (typeof value !== "number") {
@@ -2308,11 +2308,11 @@ var require_buffer = __commonJS({
     function base64ToBytes(str) {
       return base64.toByteArray(base64clean(str));
     }
-    function blitBuffer(src, dst, offset, length) {
+    function blitBuffer(src, dst, offset2, length) {
       let i;
       for (i = 0; i < length; ++i) {
-        if (i + offset >= dst.length || i >= src.length) break;
-        dst[i + offset] = src[i];
+        if (i + offset2 >= dst.length || i >= src.length) break;
+        dst[i + offset2] = src[i];
       }
       return i;
     }
@@ -2734,8 +2734,8 @@ var require_dist = __commonJS({
       var token;
       var key;
       var root;
-      var parse3 = function parse4(text7, reviver) {
-        source2 = String(text7);
+      var parse3 = function parse4(text8, reviver) {
+        source2 = String(text8);
         parseState = "start";
         stack = [];
         pos = 0;
@@ -3376,8 +3376,8 @@ var require_dist = __commonJS({
       }
       function unicodeEscape() {
         var buffer2 = "";
-        var count = 4;
-        while (count-- > 0) {
+        var count2 = 4;
+        while (count2-- > 0) {
           var c2 = peek();
           if (!util.isHexDigit(c2)) {
             throw invalidChar(read3());
@@ -4638,13 +4638,13 @@ var require_JsHistogram = __commonJS({
         this.updateMinAndMax(value);
         this.incrementTotalCount();
       }
-      handleRecordException(count, value) {
+      handleRecordException(count2, value) {
         if (!this.autoResize) {
           throw new Error("Value " + value + " is outside of histogram covered range");
         }
         this.resize(value);
         var countsIndex = this.countsArrayIndex(value);
-        this.addToCountAtIndex(countsIndex, count);
+        this.addToCountAtIndex(countsIndex, count2);
         this.highestTrackableValue = this.highestEquivalentValue(this.valueFromIndex(this.countsArrayLength - 1));
       }
       countsArrayIndex(value) {
@@ -4864,15 +4864,15 @@ var require_JsHistogram = __commonJS({
           this.recordSingleValue(missingValue);
         }
       }
-      recordCountAtValue(count, value) {
+      recordCountAtValue(count2, value) {
         const countsIndex = this.countsArrayIndex(value);
         if (countsIndex >= this.countsArrayLength) {
-          this.handleRecordException(count, value);
+          this.handleRecordException(count2, value);
         } else {
-          this.addToCountAtIndex(countsIndex, count);
+          this.addToCountAtIndex(countsIndex, count2);
         }
         this.updateMinAndMax(value);
-        this.addToTotalCount(count);
+        this.addToTotalCount(count2);
       }
       /**
        * Record a value in the histogram (adding to the value's current count)
@@ -4881,8 +4881,8 @@ var require_JsHistogram = __commonJS({
        * @param count The number of occurrences of this value to record
        * @throws ArrayIndexOutOfBoundsException (may throw) if value is exceeds highestTrackableValue
        */
-      recordValueWithCount(value, count) {
-        this.recordCountAtValue(count, value);
+      recordValueWithCount(value, count2) {
+        this.recordCountAtValue(count2, value);
       }
       /**
        * Record a value in the histogram.
@@ -4908,13 +4908,13 @@ var require_JsHistogram = __commonJS({
       recordValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples) {
         this.recordSingleValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples);
       }
-      recordValueWithCountAndExpectedInterval(value, count, expectedIntervalBetweenValueSamples) {
-        this.recordCountAtValue(count, value);
+      recordValueWithCountAndExpectedInterval(value, count2, expectedIntervalBetweenValueSamples) {
+        this.recordCountAtValue(count2, value);
         if (expectedIntervalBetweenValueSamples <= 0) {
           return;
         }
         for (let missingValue = value - expectedIntervalBetweenValueSamples; missingValue >= expectedIntervalBetweenValueSamples; missingValue -= expectedIntervalBetweenValueSamples) {
-          this.recordCountAtValue(count, missingValue);
+          this.recordCountAtValue(count2, missingValue);
         }
       }
       /**
@@ -6410,7 +6410,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count = 0;
+      var count2 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6421,21 +6421,21 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count < max_count && curlen === nextlen) {
+        if (++count2 < max_count && curlen === nextlen) {
           continue;
-        } else if (count < min_count) {
-          s.bl_tree[curlen * 2] += count;
+        } else if (count2 < min_count) {
+          s.bl_tree[curlen * 2] += count2;
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             s.bl_tree[curlen * 2]++;
           }
           s.bl_tree[REP_3_6 * 2]++;
-        } else if (count <= 10) {
+        } else if (count2 <= 10) {
           s.bl_tree[REPZ_3_10 * 2]++;
         } else {
           s.bl_tree[REPZ_11_138 * 2]++;
         }
-        count = 0;
+        count2 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -6454,7 +6454,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count = 0;
+      var count2 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6464,27 +6464,27 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count < max_count && curlen === nextlen) {
+        if (++count2 < max_count && curlen === nextlen) {
           continue;
-        } else if (count < min_count) {
+        } else if (count2 < min_count) {
           do {
             send_code(s, curlen, s.bl_tree);
-          } while (--count !== 0);
+          } while (--count2 !== 0);
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             send_code(s, curlen, s.bl_tree);
-            count--;
+            count2--;
           }
           send_code(s, REP_3_6, s.bl_tree);
-          send_bits(s, count - 3, 2);
-        } else if (count <= 10) {
+          send_bits(s, count2 - 3, 2);
+        } else if (count2 <= 10) {
           send_code(s, REPZ_3_10, s.bl_tree);
-          send_bits(s, count - 3, 3);
+          send_bits(s, count2 - 3, 3);
         } else {
           send_code(s, REPZ_11_138, s.bl_tree);
-          send_bits(s, count - 11, 7);
+          send_bits(s, count2 - 11, 7);
         }
-        count = 0;
+        count2 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -8475,20 +8475,20 @@ var require_inftrees = __commonJS({
       var base = null;
       var base_index = 0;
       var end;
-      var count = new utils.Buf16(MAXBITS + 1);
+      var count2 = new utils.Buf16(MAXBITS + 1);
       var offs = new utils.Buf16(MAXBITS + 1);
       var extra = null;
       var extra_index = 0;
       var here_bits, here_op, here_val;
       for (len2 = 0; len2 <= MAXBITS; len2++) {
-        count[len2] = 0;
+        count2[len2] = 0;
       }
       for (sym = 0; sym < codes; sym++) {
-        count[lens[lens_index + sym]]++;
+        count2[lens[lens_index + sym]]++;
       }
       root = bits;
       for (max2 = MAXBITS; max2 >= 1; max2--) {
-        if (count[max2] !== 0) {
+        if (count2[max2] !== 0) {
           break;
         }
       }
@@ -8502,7 +8502,7 @@ var require_inftrees = __commonJS({
         return 0;
       }
       for (min2 = 1; min2 < max2; min2++) {
-        if (count[min2] !== 0) {
+        if (count2[min2] !== 0) {
           break;
         }
       }
@@ -8512,7 +8512,7 @@ var require_inftrees = __commonJS({
       left = 1;
       for (len2 = 1; len2 <= MAXBITS; len2++) {
         left <<= 1;
-        left -= count[len2];
+        left -= count2[len2];
         if (left < 0) {
           return -1;
         }
@@ -8522,7 +8522,7 @@ var require_inftrees = __commonJS({
       }
       offs[1] = 0;
       for (len2 = 1; len2 < MAXBITS; len2++) {
-        offs[len2 + 1] = offs[len2] + count[len2];
+        offs[len2 + 1] = offs[len2] + count2[len2];
       }
       for (sym = 0; sym < codes; sym++) {
         if (lens[lens_index + sym] !== 0) {
@@ -8585,7 +8585,7 @@ var require_inftrees = __commonJS({
           huff = 0;
         }
         sym++;
-        if (--count[len2] === 0) {
+        if (--count2[len2] === 0) {
           if (len2 === max2) {
             break;
           }
@@ -8599,7 +8599,7 @@ var require_inftrees = __commonJS({
           curr = len2 - drop2;
           left = 1 << curr;
           while (curr + drop2 < max2) {
-            left -= count[curr + drop2];
+            left -= count2[curr + drop2];
             if (left <= 0) {
               break;
             }
@@ -10344,12 +10344,12 @@ var require_JsHistogram_encoding = __commonJS({
       const countsLimit = self2.countsArrayIndex(self2.maxValue) + 1;
       let srcIndex = 0;
       while (srcIndex < countsLimit) {
-        const count = self2.getCountAtIndex(srcIndex++);
-        if (count < 0) {
-          throw new Error("Cannot encode histogram containing negative counts (" + count + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
+        const count2 = self2.getCountAtIndex(srcIndex++);
+        if (count2 < 0) {
+          throw new Error("Cannot encode histogram containing negative counts (" + count2 + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
         }
         let zerosCount = 0;
-        if (count == 0) {
+        if (count2 == 0) {
           zerosCount = 1;
           while (srcIndex < countsLimit && self2.getCountAtIndex(srcIndex) == 0) {
             zerosCount++;
@@ -10359,7 +10359,7 @@ var require_JsHistogram_encoding = __commonJS({
         if (zerosCount > 1) {
           ZigZagEncoding_1.default.encode(buffer, -zerosCount);
         } else {
-          ZigZagEncoding_1.default.encode(buffer, count);
+          ZigZagEncoding_1.default.encode(buffer, count2);
         }
       }
     }
@@ -10388,12 +10388,12 @@ var require_JsHistogram_encoding = __commonJS({
       const endPosition = sourceBuffer.position + lengthInBytes;
       while (sourceBuffer.position < endPosition) {
         let zerosCount = 0;
-        let count = ZigZagEncoding_1.default.decode(sourceBuffer);
-        if (count < 0) {
-          zerosCount = -count;
+        let count2 = ZigZagEncoding_1.default.decode(sourceBuffer);
+        if (count2 < 0) {
+          zerosCount = -count2;
           dstIndex += zerosCount;
         } else {
-          self2.setCountAtIndex(dstIndex++, count);
+          self2.setCountAtIndex(dstIndex++, count2);
         }
       }
       return dstIndex;
@@ -14118,19 +14118,19 @@ var require_File = __commonJS({
       seekTo(position) {
         this.position = position;
       }
-      write(buf, offset = 0, length = buf.length, position) {
+      write(buf, offset2 = 0, length = buf.length, position) {
         const append2 = !!(this.flags & O_APPEND);
         const explicit = !append2 && typeof position === "number";
         const pos = append2 ? this.node.getSize() : explicit ? position : this.position;
-        const bytes = this.node.write(buf, offset, length, pos);
+        const bytes = this.node.write(buf, offset2, length, pos);
         if (!explicit)
           this.position = pos + bytes;
         return bytes;
       }
-      read(buf, offset = 0, length = buf.byteLength, position) {
+      read(buf, offset2 = 0, length = buf.byteLength, position) {
         const explicit = typeof position === "number";
         const pos = explicit ? position : this.position;
-        const bytes = this.node.read(buf, offset, length, pos);
+        const bytes = this.node.read(buf, offset2, length, pos);
         if (!explicit)
           this.position = pos + bytes;
         return bytes;
@@ -14581,12 +14581,12 @@ var require_Superblock = __commonJS({
             fd = id2;
           else
             fd = this.open((0, util_1.pathToFilename)(id2), flagsNum, modeNum);
-          let offset = 0;
+          let offset2 = 0;
           let length = buf.length;
           try {
             while (length > 0) {
-              const written2 = this.write(fd, buf, offset, length, null);
-              offset += written2;
+              const written2 = this.write(fd, buf, offset2, length, null);
+              offset2 += written2;
               length -= written2;
             }
           } finally {
@@ -14594,21 +14594,21 @@ var require_Superblock = __commonJS({
               this.close(fd);
           }
         };
-        this.read = (fd, buffer, offset, length, position) => {
-          if (offset < 0)
-            throw (0, argErrors_1.outOfRange)("offset", ">= 0 && <= 9007199254740991", offset);
+        this.read = (fd, buffer, offset2, length, position) => {
+          if (offset2 < 0)
+            throw (0, argErrors_1.outOfRange)("offset", ">= 0 && <= 9007199254740991", offset2);
           if (length === 0)
             return 0;
           if (length < 0)
             throw (0, argErrors_1.outOfRange)("length", ">= 0", length);
-          if (offset + length > buffer.byteLength) {
-            throw (0, argErrors_1.outOfRange)("length", "<= " + (buffer.byteLength - offset), length);
+          if (offset2 + length > buffer.byteLength) {
+            throw (0, argErrors_1.outOfRange)("length", "<= " + (buffer.byteLength - offset2), length);
           }
           const file = this.getFileByFdOrThrow(fd, "read");
           if (file.node.isSymlink()) {
             throw (0, errors_1.createError)("EPERM", "read", file.link.getPath());
           }
-          return file.read(buffer, Number(offset), Number(length), position === -1 || typeof position !== "number" ? void 0 : position);
+          return file.read(buffer, Number(offset2), Number(length), position === -1 || typeof position !== "number" ? void 0 : position);
         };
         this.readv = (fd, buffers, position) => {
           const file = this.getFileByFdOrThrow(fd, "read");
@@ -15264,12 +15264,12 @@ var require_Superblock = __commonJS({
         delete this.fds[file.fd];
         this.releasedFds.push(file.fd);
       }
-      write(fd, buf, offset, length, position) {
+      write(fd, buf, offset2, length, position) {
         const file = this.getFileByFdOrThrow(fd, "write");
         if (file.node.isSymlink()) {
           throw (0, errors_1.createError)("EBADF", "write", file.link.getPath());
         }
-        const bytes = file.write(buf, offset, length, position === -1 || typeof position !== "number" ? void 0 : position);
+        const bytes = file.write(buf, offset2, length, position === -1 || typeof position !== "number" ? void 0 : position);
         if (bytes > 0)
           this.emit(new FsEvent_1.FsEvent(2, file.link.steps, file.node, file.link));
         return bytes;
@@ -15657,19 +15657,19 @@ var require_readWriteArgs = __commonJS({
         if (!ArrayBuffer.isView(buffers[i]))
           throw (0, argErrors_1.invalidArgType)(name, "an ArrayBufferView[]", buffers);
     };
-    var validateOffsetLengthRead = (offset, length, bufferLength) => {
-      if (offset < 0)
-        throw (0, argErrors_1.outOfRange)("offset", ">= 0", offset);
+    var validateOffsetLengthRead = (offset2, length, bufferLength) => {
+      if (offset2 < 0)
+        throw (0, argErrors_1.outOfRange)("offset", ">= 0", offset2);
       if (length < 0)
         throw (0, argErrors_1.outOfRange)("length", ">= 0", length);
-      if (offset + length > bufferLength)
-        throw (0, argErrors_1.outOfRange)("length", "<= " + (bufferLength - offset), length);
+      if (offset2 + length > bufferLength)
+        throw (0, argErrors_1.outOfRange)("length", "<= " + (bufferLength - offset2), length);
     };
-    var validateOffsetLengthWrite = (offset, length, byteLength) => {
-      if (offset > byteLength)
-        throw (0, argErrors_1.outOfRange)("offset", "<= " + byteLength, offset);
-      if (length > byteLength - offset)
-        throw (0, argErrors_1.outOfRange)("length", "<= " + (byteLength - offset), length);
+    var validateOffsetLengthWrite = (offset2, length, byteLength) => {
+      if (offset2 > byteLength)
+        throw (0, argErrors_1.outOfRange)("offset", "<= " + byteLength, offset2);
+      if (length > byteLength - offset2)
+        throw (0, argErrors_1.outOfRange)("length", "<= " + (byteLength - offset2), length);
       if (length < 0)
         throw (0, argErrors_1.outOfRange)("length", ">= 0", length);
       (0, validators_1.validateInt32)(length, "length", 0);
@@ -15693,21 +15693,21 @@ var require_readWriteArgs = __commonJS({
     var getReadSyncArgs = (argc, buffer, a, b, c) => {
       (0, validators_1.validateBuffer)(buffer);
       const view = buffer;
-      let offset = a;
+      let offset2 = a;
       let length = b;
       let position = c;
       if (argc <= 3 || typeof a === "object") {
         if (a !== void 0)
           validateOptions(a, "options");
         const options = a ?? {};
-        offset = options.offset !== void 0 ? options.offset : 0;
-        length = options.length !== void 0 ? options.length : view.byteLength - offset;
+        offset2 = options.offset !== void 0 ? options.offset : 0;
+        length = options.length !== void 0 ? options.length : view.byteLength - offset2;
         position = options.position !== void 0 ? options.position : null;
       }
-      if (offset === void 0)
-        offset = 0;
+      if (offset2 === void 0)
+        offset2 = 0;
       else
-        (0, validators_1.validateInteger)(offset, "offset", 0);
+        (0, validators_1.validateInteger)(offset2, "offset", 0);
       length = length | 0;
       if (position === void 0 || position === null)
         position = -1;
@@ -15716,15 +15716,15 @@ var require_readWriteArgs = __commonJS({
       if (length !== 0) {
         if (view.byteLength === 0)
           throw (0, argErrors_1.invalidArgValue)("buffer", view, "is empty and cannot be written");
-        validateOffsetLengthRead(offset, length, view.byteLength);
+        validateOffsetLengthRead(offset2, length, view.byteLength);
       }
-      return { buffer: view, offset, length, position: readPosition(position) };
+      return { buffer: view, offset: offset2, length, position: readPosition(position) };
     };
     exports.getReadSyncArgs = getReadSyncArgs;
     var getReadArgs = (argc, buffer, a, b, c, d) => {
       let buf = buffer;
       let params = null;
-      let offset = a;
+      let offset2 = a;
       let length = b;
       let position = c;
       let callback = d;
@@ -15747,16 +15747,16 @@ var require_readWriteArgs = __commonJS({
         if (params !== void 0)
           validateOptions(params, "options");
         const source2 = params ?? {};
-        offset = source2.offset !== void 0 ? source2.offset : 0;
-        length = source2.length !== void 0 ? source2.length : buf?.byteLength - offset;
+        offset2 = source2.offset !== void 0 ? source2.offset : 0;
+        length = source2.length !== void 0 ? source2.length : buf?.byteLength - offset2;
         position = source2.position !== void 0 ? source2.position : null;
       }
       (0, validators_1.validateBuffer)(buf);
       (0, validators_1.validateFunction)(callback, "cb");
-      if (offset === void 0 || offset === null)
-        offset = 0;
+      if (offset2 === void 0 || offset2 === null)
+        offset2 = 0;
       else
-        (0, validators_1.validateInteger)(offset, "offset", 0);
+        (0, validators_1.validateInteger)(offset2, "offset", 0);
       length = length | 0;
       if (position === void 0 || position === null)
         position = -1;
@@ -15765,14 +15765,14 @@ var require_readWriteArgs = __commonJS({
       if (length !== 0) {
         if (buf.byteLength === 0)
           throw (0, argErrors_1.invalidArgValue)("buffer", buf, "is empty and cannot be written");
-        validateOffsetLengthRead(offset, length, buf.byteLength);
+        validateOffsetLengthRead(offset2, length, buf.byteLength);
       }
-      return { buffer: buf, offset, length, position: readPosition(position), callback };
+      return { buffer: buf, offset: offset2, length, position: readPosition(position), callback };
     };
     exports.getReadArgs = getReadArgs;
     var getHandleReadArgs = (bufferOrParams, a, b, c) => {
       let buf = bufferOrParams;
-      let offset = a;
+      let offset2 = a;
       let length = b;
       let position = c;
       if (!ArrayBuffer.isView(buf)) {
@@ -15780,23 +15780,23 @@ var require_readWriteArgs = __commonJS({
           validateOptions(bufferOrParams, "options");
         const source2 = bufferOrParams ?? {};
         buf = source2.buffer !== void 0 ? source2.buffer : buffer_1.Buffer.alloc(READ_BUFFER_SIZE);
-        offset = source2.offset !== void 0 ? source2.offset : 0;
-        length = source2.length !== void 0 ? source2.length : buf.byteLength - offset;
+        offset2 = source2.offset !== void 0 ? source2.offset : 0;
+        length = source2.length !== void 0 ? source2.length : buf.byteLength - offset2;
         position = source2.position !== void 0 ? source2.position : null;
         (0, validators_1.validateBuffer)(buf);
       }
-      if (offset !== null && typeof offset === "object") {
-        const options = offset;
-        offset = options.offset !== void 0 ? options.offset : 0;
-        length = options.length !== void 0 ? options.length : buf.byteLength - offset;
+      if (offset2 !== null && typeof offset2 === "object") {
+        const options = offset2;
+        offset2 = options.offset !== void 0 ? options.offset : 0;
+        length = options.length !== void 0 ? options.length : buf.byteLength - offset2;
         position = options.position !== void 0 ? options.position : null;
       }
-      if (offset === void 0 || offset === null)
-        offset = 0;
+      if (offset2 === void 0 || offset2 === null)
+        offset2 = 0;
       else
-        (0, validators_1.validateInteger)(offset, "offset", 0);
+        (0, validators_1.validateInteger)(offset2, "offset", 0);
       if (length === void 0 || length === null)
-        length = buf.byteLength - offset;
+        length = buf.byteLength - offset2;
       if (position === void 0 || position === null)
         position = -1;
       else
@@ -15804,39 +15804,39 @@ var require_readWriteArgs = __commonJS({
       if (length !== 0) {
         if (buf.byteLength === 0)
           throw (0, argErrors_1.invalidArgValue)("buffer", buf, "is empty and cannot be written");
-        validateOffsetLengthRead(offset, length, buf.byteLength);
+        validateOffsetLengthRead(offset2, length, buf.byteLength);
       }
-      return { buffer: buf, offset, length, position: readPosition(position) };
+      return { buffer: buf, offset: offset2, length, position: readPosition(position) };
     };
     exports.getHandleReadArgs = getHandleReadArgs;
     var getHandleWriteArgs = (data, a, b, c) => {
       if (data?.byteLength === 0)
         return null;
-      let offset = a;
+      let offset2 = a;
       let length = b;
       let position = c;
       if (ArrayBuffer.isView(data)) {
         const view = data;
-        if (typeof offset === "object") {
-          const options = offset ?? {};
-          offset = options.offset !== void 0 ? options.offset : 0;
-          length = options.length !== void 0 ? options.length : view.byteLength - offset;
+        if (typeof offset2 === "object") {
+          const options = offset2 ?? {};
+          offset2 = options.offset !== void 0 ? options.offset : 0;
+          length = options.length !== void 0 ? options.length : view.byteLength - offset2;
           position = options.position !== void 0 ? options.position : null;
         }
-        if (offset === void 0 || offset === null)
-          offset = 0;
+        if (offset2 === void 0 || offset2 === null)
+          offset2 = 0;
         else
-          (0, validators_1.validateInteger)(offset, "offset", 0);
+          (0, validators_1.validateInteger)(offset2, "offset", 0);
         if (typeof length !== "number")
-          length = view.byteLength - offset;
-        validateOffsetLengthWrite(offset, length, view.byteLength);
-        return { buffer: viewToBuffer(view), offset, length, position: seekPosition(position) };
+          length = view.byteLength - offset2;
+        validateOffsetLengthWrite(offset2, length, view.byteLength);
+        return { buffer: viewToBuffer(view), offset: offset2, length, position: seekPosition(position) };
       }
       validateStringAfterArrayBufferView(data, "buffer");
       const str = data;
       validateEncoding(str, length);
       const buf = (0, buffer_1.bufferFrom)(str, toEncoding(length));
-      return { buffer: buf, offset: 0, length: buf.length, position: seekPosition(offset) };
+      return { buffer: buf, offset: 0, length: buf.length, position: seekPosition(offset2) };
     };
     exports.getHandleWriteArgs = getHandleWriteArgs;
     var getVectorArgs = (buffers, position) => {
@@ -15853,35 +15853,35 @@ var require_readWriteArgs = __commonJS({
     exports.getVectorCallbackArgs = getVectorCallbackArgs;
     var getWriteArgs = (fd, a, b, c, d, e) => {
       (0, validators_1.validateInt32)(fd, "fd", 0);
-      let offset = b;
+      let offset2 = b;
       let length = c;
       let position = d;
       let callback = e;
       if (ArrayBuffer.isView(a)) {
         const view = a;
         if (!callback)
-          callback = position || length || offset;
+          callback = position || length || offset2;
         (0, validators_1.validateFunction)(callback, "cb");
-        if (typeof offset === "object") {
-          const options = offset ?? {};
-          offset = options.offset !== void 0 ? options.offset : 0;
-          length = options.length !== void 0 ? options.length : view.byteLength - offset;
+        if (typeof offset2 === "object") {
+          const options = offset2 ?? {};
+          offset2 = options.offset !== void 0 ? options.offset : 0;
+          length = options.length !== void 0 ? options.length : view.byteLength - offset2;
           position = options.position !== void 0 ? options.position : null;
         }
-        if (offset === void 0 || offset === null || typeof offset === "function")
-          offset = 0;
+        if (offset2 === void 0 || offset2 === null || typeof offset2 === "function")
+          offset2 = 0;
         else
-          (0, validators_1.validateInteger)(offset, "offset", 0);
+          (0, validators_1.validateInteger)(offset2, "offset", 0);
         if (typeof length !== "number")
-          length = view.byteLength - offset;
-        validateOffsetLengthWrite(offset, length, view.byteLength);
-        return [fd, false, viewToBuffer(view), offset, length, seekPosition(position), callback];
+          length = view.byteLength - offset2;
+        validateOffsetLengthWrite(offset2, length, view.byteLength);
+        return [fd, false, viewToBuffer(view), offset2, length, seekPosition(position), callback];
       }
       validateStringAfterArrayBufferView(a, "buffer");
       if (typeof position !== "function") {
-        if (typeof offset === "function") {
-          position = offset;
-          offset = null;
+        if (typeof offset2 === "function") {
+          position = offset2;
+          offset2 = null;
         } else
           position = length;
         length = "utf8";
@@ -15891,37 +15891,37 @@ var require_readWriteArgs = __commonJS({
       callback = position;
       (0, validators_1.validateFunction)(callback, "cb");
       const buf = (0, buffer_1.bufferFrom)(str, toEncoding(length));
-      return [fd, true, buf, 0, buf.length, seekPosition(offset), callback];
+      return [fd, true, buf, 0, buf.length, seekPosition(offset2), callback];
     };
     exports.getWriteArgs = getWriteArgs;
     var getWriteSyncArgs = (fd, a, b, c, d) => {
-      let offset = b;
+      let offset2 = b;
       let length = c;
       let position = d;
       if (ArrayBuffer.isView(a)) {
         const view = a;
-        if (typeof offset === "object") {
-          const options = offset ?? {};
-          offset = options.offset !== void 0 ? options.offset : 0;
-          length = options.length !== void 0 ? options.length : view.byteLength - offset;
+        if (typeof offset2 === "object") {
+          const options = offset2 ?? {};
+          offset2 = options.offset !== void 0 ? options.offset : 0;
+          length = options.length !== void 0 ? options.length : view.byteLength - offset2;
           position = options.position !== void 0 ? options.position : null;
         }
-        if (offset === void 0 || offset === null)
-          offset = 0;
+        if (offset2 === void 0 || offset2 === null)
+          offset2 = 0;
         else
-          (0, validators_1.validateInteger)(offset, "offset", 0);
+          (0, validators_1.validateInteger)(offset2, "offset", 0);
         if (typeof length !== "number")
-          length = view.byteLength - offset;
-        validateOffsetLengthWrite(offset, length, view.byteLength);
+          length = view.byteLength - offset2;
+        validateOffsetLengthWrite(offset2, length, view.byteLength);
         (0, fs_core_1.validateFd)(fd);
-        return [fd, viewToBuffer(view), offset, length, seekPosition(position)];
+        return [fd, viewToBuffer(view), offset2, length, seekPosition(position)];
       }
       validateStringAfterArrayBufferView(a, "buffer");
       const str = a;
       validateEncoding(str, length);
       (0, fs_core_1.validateFd)(fd);
       const buf = (0, buffer_1.bufferFrom)(str, toEncoding(length));
-      return [fd, buf, 0, buf.length, seekPosition(offset)];
+      return [fd, buf, 0, buf.length, seekPosition(offset2)];
     };
     exports.getWriteSyncArgs = getWriteSyncArgs;
   }
@@ -20235,17 +20235,17 @@ var require_writable = __commonJS({
         }
       }
     }
-    function afterWriteTick({ stream, state, count, cb }) {
+    function afterWriteTick({ stream, state, count: count2, cb }) {
       state.afterWriteTickInfo = null;
-      return afterWrite(stream, state, count, cb);
+      return afterWrite(stream, state, count2, cb);
     }
-    function afterWrite(stream, state, count, cb) {
+    function afterWrite(stream, state, count2, cb) {
       const needDrain = !state.ending && !stream.destroyed && state.length === 0 && state.needDrain;
       if (needDrain) {
         state.needDrain = false;
         stream.emit("drain");
       }
-      while (count-- > 0) {
+      while (count2-- > 0) {
         state.pendingcb--;
         cb();
       }
@@ -23708,8 +23708,8 @@ var require_Writer = __commonJS({
           return writeLength;
         } else if (from) {
           const uint8 = this.uint8;
-          const offset = uint8.byteOffset + this.x;
-          const buf = from(uint8.buffer).subarray(offset, offset + maxLength);
+          const offset2 = uint8.byteOffset + this.x;
+          const buf = from(uint8.buffer).subarray(offset2, offset2 + maxLength);
           const writeLength = buf.write(str, 0, maxLength, "utf8");
           this.x += writeLength;
           return writeLength;
@@ -23723,15 +23723,15 @@ var require_Writer = __commonJS({
       utf8Native(str) {
         const length = str.length;
         const uint8 = this.uint8;
-        let offset = this.x;
+        let offset2 = this.x;
         let pos = 0;
         while (pos < length) {
           let value = str.charCodeAt(pos++);
           if ((value & 4294967168) === 0) {
-            uint8[offset++] = value;
+            uint8[offset2++] = value;
             continue;
           } else if ((value & 4294965248) === 0) {
-            uint8[offset++] = value >> 6 & 31 | 192;
+            uint8[offset2++] = value >> 6 & 31 | 192;
           } else {
             if (value >= 55296 && value <= 56319) {
               if (pos < length) {
@@ -23743,18 +23743,18 @@ var require_Writer = __commonJS({
               }
             }
             if ((value & 4294901760) === 0) {
-              uint8[offset++] = value >> 12 & 15 | 224;
-              uint8[offset++] = value >> 6 & 63 | 128;
+              uint8[offset2++] = value >> 12 & 15 | 224;
+              uint8[offset2++] = value >> 6 & 63 | 128;
             } else {
-              uint8[offset++] = value >> 18 & 7 | 240;
-              uint8[offset++] = value >> 12 & 63 | 128;
-              uint8[offset++] = value >> 6 & 63 | 128;
+              uint8[offset2++] = value >> 18 & 7 | 240;
+              uint8[offset2++] = value >> 12 & 63 | 128;
+              uint8[offset2++] = value >> 6 & 63 | 128;
             }
           }
-          uint8[offset++] = value & 63 | 128;
+          uint8[offset2++] = value & 63 | 128;
         }
-        const writeLength = offset - this.x;
-        this.x = offset;
+        const writeLength = offset2 - this.x;
+        this.x = offset2;
         return writeLength;
       }
       ascii(str) {
@@ -24515,22 +24515,22 @@ var require_v18 = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var fromCharCode2 = String.fromCharCode;
     exports.default = (buf, start, length) => {
-      let offset = start;
-      const end = offset + length;
+      let offset2 = start;
+      const end = offset2 + length;
       const points = [];
-      while (offset < end) {
-        let code = buf[offset++];
+      while (offset2 < end) {
+        let code = buf[offset2++];
         if ((code & 128) !== 0) {
-          const octet2 = buf[offset++] & 63;
+          const octet2 = buf[offset2++] & 63;
           if ((code & 224) === 192) {
             code = (code & 31) << 6 | octet2;
           } else {
-            const octet3 = buf[offset++] & 63;
+            const octet3 = buf[offset2++] & 63;
             if ((code & 240) === 224) {
               code = (code & 31) << 12 | octet2 << 6 | octet3;
             } else {
               if ((code & 248) === 240) {
-                const octet4 = buf[offset++] & 63;
+                const octet4 = buf[offset2++] & 63;
                 let unit = (code & 7) << 18 | octet2 << 12 | octet3 << 6 | octet4;
                 if (unit > 65535) {
                   unit -= 65536;
@@ -24745,27 +24745,27 @@ var require_v10 = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var fromCharCode2 = String.fromCharCode;
     exports.default = (buf, start, length) => {
-      let offset = start;
-      const end = offset + length;
+      let offset2 = start;
+      const end = offset2 + length;
       let str = "";
-      while (offset < end) {
-        const octet1 = buf[offset++];
+      while (offset2 < end) {
+        const octet1 = buf[offset2++];
         if ((octet1 & 128) === 0) {
           str += fromCharCode2(octet1);
           continue;
         }
-        const octet2 = buf[offset++] & 63;
+        const octet2 = buf[offset2++] & 63;
         if ((octet1 & 224) === 192) {
           str += fromCharCode2((octet1 & 31) << 6 | octet2);
           continue;
         }
-        const octet3 = buf[offset++] & 63;
+        const octet3 = buf[offset2++] & 63;
         if ((octet1 & 240) === 224) {
           str += fromCharCode2((octet1 & 31) << 12 | octet2 << 6 | octet3);
           continue;
         }
         if ((octet1 & 248) === 240) {
-          const octet4 = buf[offset++] & 63;
+          const octet4 = buf[offset2++] & 63;
           let unit = (octet1 & 7) << 18 | octet2 << 12 | octet3 << 6 | octet4;
           if (unit > 65535) {
             unit -= 65536;
@@ -24812,14 +24812,14 @@ var require_CachedUtf8Decoder = __commonJS({
         for (let i = 0; i < 31; i++)
           this.caches.push([]);
       }
-      get(bytes, offset, size) {
+      get(bytes, offset2, size) {
         const records = this.caches[size - 1];
         const len2 = records.length;
         FIND_CHUNK: for (let i = 0; i < len2; i++) {
           const record3 = records[i];
           const recordBytes = record3.bytes;
           for (let j = 0; j < size; j++)
-            if (recordBytes[j] !== bytes[offset + j])
+            if (recordBytes[j] !== bytes[offset2 + j])
               continue FIND_CHUNK;
           return record3.value;
         }
@@ -24834,14 +24834,14 @@ var require_CachedUtf8Decoder = __commonJS({
         else
           records.push(record3);
       }
-      decode(bytes, offset, size) {
+      decode(bytes, offset2, size) {
         if (!size)
           return "";
-        const cachedValue = this.get(bytes, offset, size);
+        const cachedValue = this.get(bytes, offset2, size);
         if (cachedValue !== null)
           return cachedValue;
-        const value = (0, v10_1.default)(bytes, offset, size);
-        const copy2 = Uint8Array.prototype.slice.call(bytes, offset, offset + size);
+        const value = (0, v10_1.default)(bytes, offset2, size);
+        const copy2 = Uint8Array.prototype.slice.call(bytes, offset2, offset2 + size);
         this.store(copy2, value);
         return value;
       }
@@ -24991,12 +24991,12 @@ var require_CborDecoderBase = __commonJS({
             }
             this.reader.x++;
             const res = new Uint8Array(size);
-            let offset = 0;
+            let offset2 = 0;
             const length = list4.length;
             for (let i = 0; i < length; i++) {
               const arr = list4[i];
-              res.set(arr, offset);
-              offset += arr.length;
+              res.set(arr, offset2);
+              offset2 += arr.length;
             }
             return res;
           }
@@ -25443,10 +25443,10 @@ var require_CborDecoder = __commonJS({
        * @param offset Offset at which the value starts.
        * @param size Expected size of the value.
        */
-      validate(value, offset = 0, size = value.length) {
+      validate(value, offset2 = 0, size = value.length) {
         this.reader.reset(value);
-        this.reader.x = offset;
-        const start = offset;
+        this.reader.x = offset2;
+        const start = offset2;
         this.skipAny();
         const end = this.reader.x;
         if (end - start !== size)
@@ -25759,7 +25759,7 @@ var require_createToBase64Bin = __commonJS({
       const doAddPadding = pad.length === 1;
       const E = doAddPadding ? pad.charCodeAt(0) : 0;
       const EE = doAddPadding ? E << 8 | E : 0;
-      return (uint8, start, length, dest, offset) => {
+      return (uint8, start, length, dest, offset2) => {
         const extraLength = length % 3;
         const baseLength = length - extraLength;
         for (; start < baseLength; start += 3) {
@@ -25768,17 +25768,17 @@ var require_createToBase64Bin = __commonJS({
           const o3 = uint8[start + 2];
           const v1 = o1 << 4 | o2 >> 4;
           const v2 = (o2 & 15) << 8 | o3;
-          dest.setInt32(offset, (table2[v1] << 16) + table2[v2]);
-          offset += 4;
+          dest.setInt32(offset2, (table2[v1] << 16) + table2[v2]);
+          offset2 += 4;
         }
         if (extraLength === 1) {
           const o1 = uint8[baseLength];
           if (doAddPadding) {
-            dest.setInt32(offset, (table2[o1 << 4] << 16) + EE);
-            offset += 4;
+            dest.setInt32(offset2, (table2[o1 << 4] << 16) + EE);
+            offset2 += 4;
           } else {
-            dest.setInt16(offset, table2[o1 << 4]);
-            offset += 2;
+            dest.setInt16(offset2, table2[o1 << 4]);
+            offset2 += 2;
           }
         } else if (extraLength) {
           const o1 = uint8[baseLength];
@@ -25786,16 +25786,16 @@ var require_createToBase64Bin = __commonJS({
           const v1 = o1 << 4 | o2 >> 4;
           const v2 = (o2 & 15) << 2;
           if (doAddPadding) {
-            dest.setInt32(offset, (table2[v1] << 16) + (table[v2] << 8) + E);
-            offset += 4;
+            dest.setInt32(offset2, (table2[v1] << 16) + (table[v2] << 8) + E);
+            offset2 += 4;
           } else {
-            dest.setInt16(offset, table2[v1]);
-            offset += 2;
-            dest.setInt8(offset, table[v2]);
-            offset += 1;
+            dest.setInt16(offset2, table2[v1]);
+            offset2 += 2;
+            dest.setInt8(offset2, table[v2]);
+            offset2 += 1;
           }
         }
-        return offset;
+        return offset2;
       };
     };
     exports.createToBase64Bin = createToBase64Bin;
@@ -26111,7 +26111,7 @@ var require_createFromBase64Bin = __commonJS({
         table[chars.charCodeAt(i)] = i;
       const doExpectPadding = pad.length === 1;
       const PAD = doExpectPadding ? pad.charCodeAt(0) : 0;
-      return (view, offset, length) => {
+      return (view, offset2, length) => {
         if (!length)
           return new Uint8Array(0);
         let padding = 0;
@@ -26119,7 +26119,7 @@ var require_createFromBase64Bin = __commonJS({
           padding = 4 - length % 4;
           length += padding;
         } else {
-          const end = offset + length;
+          const end = offset2 + length;
           const last2 = end - 1;
           if (view.getUint8(last2) === PAD) {
             padding = 1;
@@ -26129,11 +26129,11 @@ var require_createFromBase64Bin = __commonJS({
         }
         if (length % 4 !== 0)
           throw new Error("Base64 string length must be a multiple of 4");
-        const mainEnd = offset + length - (padding ? 4 : 0);
+        const mainEnd = offset2 + length - (padding ? 4 : 0);
         const bufferLength = (length >> 2) * 3 - padding;
         const buf = new Uint8Array(bufferLength);
         let j = 0;
-        let i = offset;
+        let i = offset2;
         for (; i < mainEnd; i += 4) {
           const word2 = view.getUint32(i);
           const octet02 = word2 >>> 24;
@@ -27327,14 +27327,14 @@ var require_volume = __commonJS({
           this.wrapAsync(this._readfile, [id2, flagsNum, opts.encoding], callback);
         };
         this.writeSync = (fd, a, b, c, d) => {
-          const [, buf, offset, length, position] = (0, util_2.getWriteSyncArgs)(fd, a, b, c, d);
-          return this._write(fd, buf, offset, length, position);
+          const [, buf, offset2, length, position] = (0, util_2.getWriteSyncArgs)(fd, a, b, c, d);
+          return this._write(fd, buf, offset2, length, position);
         };
         this.write = (fd, a, b, c, d, e) => {
-          const [, , buf, offset, length, position, cb] = (0, util_2.getWriteArgs)(fd, a, b, c, d, e);
+          const [, , buf, offset2, length, position, cb] = (0, util_2.getWriteArgs)(fd, a, b, c, d, e);
           Promise.resolve().then(() => {
             try {
-              cb(null, this._write(fd, buf, offset, length, position), a);
+              cb(null, this._write(fd, buf, offset2, length, position), a);
             } catch (err) {
               cb(err, 0, a);
             }
@@ -27910,20 +27910,20 @@ var require_volume = __commonJS({
         this.realpathSync = realpathSyncImpl;
         this.realpathSync.native = realpathSyncImpl;
         this.readSync = function(fd, a, b, c, d) {
-          const { buffer, offset, length, position } = (0, readWriteArgs_1.getReadSyncArgs)(arguments.length, a, b, c, d);
+          const { buffer, offset: offset2, length, position } = (0, readWriteArgs_1.getReadSyncArgs)(arguments.length, a, b, c, d);
           (0, fs_core_1.validateFd)(fd);
-          return self2._core.read(fd, buffer, offset, length, position);
+          return self2._core.read(fd, buffer, offset2, length, position);
         };
         this.read = function(fd, a, b, c, d, e) {
           (0, validators_1.validateInt32)(fd, "fd", 0);
-          const { buffer, offset, length, position, callback } = (0, readWriteArgs_1.getReadArgs)(arguments.length, a, b, c, d, e);
+          const { buffer, offset: offset2, length, position, callback } = (0, readWriteArgs_1.getReadArgs)(arguments.length, a, b, c, d, e);
           if (length === 0) {
             queueMicrotask(() => callback(null, 0, buffer));
             return;
           }
           Promise.resolve().then(() => {
             try {
-              callback(null, self2._core.read(fd, buffer, offset, length, position), buffer);
+              callback(null, self2._core.read(fd, buffer, offset2, length, position), buffer);
             } catch (err) {
               callback(err, 0, buffer);
             }
@@ -27959,8 +27959,8 @@ var require_volume = __commonJS({
       mountSync(mountpoint, json2) {
         this._core.fromJSON(json2, mountpoint);
       }
-      _write(fd, buf, offset, length, position) {
-        return this._core.write(fd, buf, offset, length, position);
+      _write(fd, buf, offset2, length, position) {
+        return this._core.write(fd, buf, offset2, length, position);
       }
       writevBase(fd, buffers, position) {
         this._core.getFileByFdOrThrow(fd, "write");
@@ -32357,24 +32357,24 @@ function ToDateTimeFormattable(value) {
         kind,
         epochNanoseconds: bigIntFrom(result)
       };
-      const text7 = ToString(result);
-      const calendarStart = stringIndexOf$2(text7, "[u-ca=");
-      const calendar = calendarStart < 0 ? void 0 : stringSlice$2(text7, calendarStart + 6, -1);
-      const yearEnd = text7[0] === "+" || text7[0] === "-" ? 7 : 4;
+      const text8 = ToString(result);
+      const calendarStart = stringIndexOf$2(text8, "[u-ca=");
+      const calendar = calendarStart < 0 ? void 0 : stringSlice$2(text8, calendarStart + 6, -1);
+      const yearEnd = text8[0] === "+" || text8[0] === "-" ? 7 : 4;
       let epochNanoseconds = bigIntFrom(0);
       if (kind !== "PlainTime") {
-        const year = numberFrom(stringSlice$2(text7, 0, yearEnd));
-        const month = numberFrom(stringSlice$2(text7, yearEnd + 1, yearEnd + 3));
-        const day = numberFrom(stringSlice$2(text7, yearEnd + 4, yearEnd + 6));
+        const year = numberFrom(stringSlice$2(text8, 0, yearEnd));
+        const month = numberFrom(stringSlice$2(text8, yearEnd + 1, yearEnd + 3));
+        const day = numberFrom(stringSlice$2(text8, yearEnd + 4, yearEnd + 6));
         const days = DayFromYear(year) + monthStarts$1[month - 1] + day - 1 + (month > 2 && DaysInYear(year) === 366 ? 1 : 0);
         epochNanoseconds = bigIntFrom(days) * bigIntFrom(864e11);
       }
       if (kind === "PlainTime" || kind === "PlainDateTime") {
         const timeStart = kind === "PlainTime" ? 0 : yearEnd + 7;
-        const hour = numberFrom(stringSlice$2(text7, timeStart, timeStart + 2));
-        const minute = numberFrom(stringSlice$2(text7, timeStart + 3, timeStart + 5));
-        const second = numberFrom(stringSlice$2(text7, timeStart + 6, timeStart + 8));
-        const fraction = text7[timeStart + 8] === "." ? stringSlice$2(text7, timeStart + 9, calendarStart < 0 ? void 0 : calendarStart) : "";
+        const hour = numberFrom(stringSlice$2(text8, timeStart, timeStart + 2));
+        const minute = numberFrom(stringSlice$2(text8, timeStart + 3, timeStart + 5));
+        const second = numberFrom(stringSlice$2(text8, timeStart + 6, timeStart + 8));
+        const fraction = text8[timeStart + 8] === "." ? stringSlice$2(text8, timeStart + 9, calendarStart < 0 ? void 0 : calendarStart) : "";
         epochNanoseconds += bigIntFrom(hour * 3600 + minute * 60 + second) * bigIntFrom(1e9) + bigIntFrom(stringSlice$2(fraction + "000000000", 0, 9));
       } else epochNanoseconds += bigIntFrom(432e11);
       return {
@@ -32460,8 +32460,8 @@ function formatOffset(offsetNanoseconds) {
 function CanonicalizeTimeZoneName(tz, { zoneNames, uppercaseLinks }) {
   if (tz.length === 0) return void 0;
   if (tz[0] === "+" || tz[0] === "-") {
-    const offset = UTCOffsetNanoseconds(tz);
-    return offset === void 0 ? void 0 : formatOffset(offset);
+    const offset2 = UTCOffsetNanoseconds(tz);
+    return offset2 === void 0 ? void 0 : formatOffset(offset2);
   }
   const uppercasedTz = apply$4(toUpperCase$1, tz, []);
   if (uppercasedTz === "UTC" || uppercasedTz === "ETC/UTC" || uppercasedTz === "ETC/GMT") return "UTC";
@@ -32893,16 +32893,16 @@ function NearestTimeZoneLocalAfter(local, data) {
   const day = 864e5;
   const milliseconds = numberFrom((local - (local % millisecond + millisecond) % millisecond) / millisecond);
   const first2 = milliseconds - day;
-  const valid = (offset) => numberIsInteger(offset) && offset > -86400 && offset < 86400;
+  const valid = (offset2) => numberIsInteger(offset2) && offset2 > -86400 && offset2 < 86400;
   let validOffsets = valid(TimeZoneOffset(first2, data)[0]);
   let nearest;
   return VisitTimeZoneBoundaries(first2, milliseconds + 3 * day, data, (boundary) => {
-    const offset = TimeZoneOffset(boundary, data)[0];
-    if (!valid(offset)) {
+    const offset2 = TimeZoneOffset(boundary, data)[0];
+    if (!valid(offset2)) {
       validOffsets = false;
       return;
     }
-    const projected = bigIntFrom(boundary) * millisecond + bigIntFrom(offset) * second;
+    const projected = bigIntFrom(boundary) * millisecond + bigIntFrom(offset2) * second;
     if (projected > local && (nearest === void 0 || projected < nearest)) nearest = projected;
   }) && validOffsets ? nearest : void 0;
 }
@@ -33075,17 +33075,17 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style2, { nf, nf2 
   const minuteStart = stringIndexOf2(pattern2, "m");
   if (minuteStart < 0 ? style2 === "long" || mins !== 0 || seconds !== 0 : minuteStart < hourEnd) return void 0;
   const formatHours = style2 === "long" ? nf2 : nf;
-  let offset = stringSlice2(pattern2, 0, hourStart) + formatHours(hours);
-  if (minuteStart < 0) offset += stringSlice2(pattern2, hourEnd);
+  let offset2 = stringSlice2(pattern2, 0, hourStart) + formatHours(hours);
+  if (minuteStart < 0) offset2 += stringSlice2(pattern2, hourEnd);
   else {
     let minuteEnd = minuteStart + 1;
     while (minuteEnd < pattern2.length && pattern2[minuteEnd] === "m") minuteEnd++;
     const separator = stringSlice2(pattern2, hourEnd, minuteStart);
-    if (style2 === "long" || mins || seconds) offset += separator + nf2(mins);
-    if (seconds) offset += separator + nf2(seconds);
-    offset += stringSlice2(pattern2, minuteEnd);
+    if (style2 === "long" || mins || seconds) offset2 += separator + nf2(mins);
+    if (seconds) offset2 += separator + nf2(seconds);
+    offset2 += stringSlice2(pattern2, minuteEnd);
   }
-  const result = insertLocaleValue(gmtFormat, offset);
+  const result = insertLocaleValue(gmtFormat, offset2);
   if (stringIndexOf2(result, "\u200E") < 0 && stringIndexOf2(result, "\u200F") < 0) return result;
   let normalized = "";
   for (let index = 0; index < result.length; index++) {
@@ -33097,7 +33097,7 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style2, { nf, nf2 
 }
 function lastTwoCodePoints(value) {
   let start = value.length;
-  for (let count = 0; count < 2 && start > 0; count++) {
+  for (let count2 = 0; count2 < 2 && start > 0; count2++) {
     start--;
     if (value[start] >= "\uDC00" && value[start] <= "\uDFFF" && start > 0 && value[start - 1] >= "\uD800" && value[start - 1] <= "\uDBFF") start--;
   }
@@ -34029,8 +34029,8 @@ function BasicFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray$1(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
+  const count2 = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     const fields4 = getDateTimePatternFields(format);
     if (hour12 !== void 0 && fields4.hour !== void 0 && fields4.hour12 === true !== hour12) continue;
@@ -34140,8 +34140,8 @@ function BestFitFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
+  const count2 = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     if (hour12 !== void 0) {
       const fields4 = getDateTimePatternFields(format);
@@ -35162,8 +35162,8 @@ function temporalLocalMilliseconds(local) {
   if (local < 0 && local % candidateMillisecond) milliseconds--;
   return numberFrom(milliseconds);
 }
-function validTemporalOffset(offset) {
-  return numberIsInteger(offset) && offset > -86400 && offset < 86400;
+function validTemporalOffset(offset2) {
+  return numberIsInteger(offset2) && offset2 > -86400 && offset2 < 86400;
 }
 function validTemporalInstant(instant) {
   return instant >= -instantLimit && instant <= instantLimit;
@@ -35171,10 +35171,10 @@ function validTemporalInstant(instant) {
 function temporalCandidates(local, zone) {
   const localMilliseconds = temporalLocalMilliseconds(local);
   const candidates = [];
-  VisitTimeZoneOffsets(localMilliseconds - dayMilliseconds, localMilliseconds + dayMilliseconds, zone, (offset) => {
-    if (!validTemporalOffset(offset)) return;
-    const instant = local - bigIntFrom(offset) * candidateSecond;
-    if (arrayIncludes2(candidates, instant) || TimeZoneOffset(localMilliseconds - offset * 1e3, zone)[0] !== offset) return;
+  VisitTimeZoneOffsets(localMilliseconds - dayMilliseconds, localMilliseconds + dayMilliseconds, zone, (offset2) => {
+    if (!validTemporalOffset(offset2)) return;
+    const instant = local - bigIntFrom(offset2) * candidateSecond;
+    if (arrayIncludes2(candidates, instant) || TimeZoneOffset(localMilliseconds - offset2 * 1e3, zone)[0] !== offset2) return;
     setDataProperty2(candidates, candidates.length, instant);
   });
   return candidates;
@@ -35238,8 +35238,8 @@ Object.defineProperty(formatToParts, /* @__PURE__ */ Symbol.for("@formatjs/intl-
   const zone = temporalTimeZoneData(this);
   if (!zone?.length || !validTemporalInstant(instant)) return void 0;
   if (direction) return TimeZoneTransition(instant, direction, zone);
-  const [offset] = TimeZoneOffset(temporalLocalMilliseconds(instant), zone);
-  return validTemporalOffset(offset) ? bigIntFrom(offset) * candidateSecond : void 0;
+  const [offset2] = TimeZoneOffset(temporalLocalMilliseconds(instant), zone);
+  return validTemporalOffset(offset2) ? bigIntFrom(offset2) * candidateSecond : void 0;
 } });
 var timeZoneDataGeneration = {};
 Object.defineProperty(formatToParts, /* @__PURE__ */ Symbol.for("@formatjs/intl-datetimeformat/nearestTemporalLocalAfter"), { value(local) {
@@ -35300,8 +35300,8 @@ function zoneOffsetMilliseconds(formatter, epoch) {
   return getApplicableZoneData(epoch, dataTimeZone, DateTimeFormat.tzData)[0] / 1e6;
 }
 function gregorianFields(formatter, epoch) {
-  const offset = zoneOffsetMilliseconds(formatter, epoch);
-  const local = epoch + offset;
+  const offset2 = zoneOffsetMilliseconds(formatter, epoch);
+  const local = epoch + offset2;
   return {
     year: YearFromTime(local),
     month: MonthFromTime(local) + 1,
@@ -35311,7 +35311,7 @@ function gregorianFields(formatter, epoch) {
     minute: MinFromTime(local),
     second: SecFromTime(local),
     ms: msFromTime(local),
-    offsetSeconds: offset / 1e3
+    offsetSeconds: offset2 / 1e3
   };
 }
 var intervalCandidates = /* @__PURE__ */ new WeakMap();
@@ -39538,7 +39538,7 @@ function diagnosticMessage(value) {
 function describeValue(value, crossed) {
   const path42 = /* @__PURE__ */ new Set();
   let remaining = 100;
-  const limit = (text7) => text7.length > 4096 ? text7.slice(0, 4096) + "\u2026" : text7;
+  const limit = (text8) => text8.length > 4096 ? text8.slice(0, 4096) + "\u2026" : text8;
   function describe3(item2) {
     if (--remaining < 0 || path42.size >= 10) return "\u2026";
     try {
@@ -39602,7 +39602,7 @@ function describeValue(value, crossed) {
         ["unicodeSets", "v"],
         ["sticky", "y"]
       ];
-      return "/" + read3("source") + "/" + flags.filter(([key]) => read3(key)).map(([, flag2]) => flag2).join("");
+      return "/" + read3("source") + "/" + flags.filter(([key]) => read3(key)).map(([, flag3]) => flag3).join("");
     }
     const fields4 = [];
     if (item2 instanceof Map || item2 instanceof Set) {
@@ -39756,8 +39756,8 @@ var isLeap = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
 function daysIn(year, month) {
   return month === 2 ? isLeap(year) ? 29 : 28 : [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
-function rfc3339Ms(text7) {
-  const m = RFC3339.exec(text7);
+function rfc3339Ms(text8) {
+  const m = RFC3339.exec(text8);
   if (m === null) return null;
   const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number);
   const offsetHours = Number(m[10] ?? 0);
@@ -39772,9 +39772,9 @@ function rfc3339Ms(text7) {
 // src/utils/transcript-activity.ts
 init_globals();
 var COMMAND_NAME = /<command-name>\s*([^<\s][^<]*?)\s*<\/command-name>/;
-function slashCommand(text7) {
-  if (typeof text7 !== "string") return void 0;
-  return COMMAND_NAME.exec(text7)?.[1];
+function slashCommand(text8) {
+  if (typeof text8 !== "string") return void 0;
+  return COMMAND_NAME.exec(text8)?.[1];
 }
 function todoItems(input) {
   const todos2 = input?.todos;
@@ -39784,9 +39784,9 @@ function todoItems(input) {
     if (typeof raw !== "object" || raw === null) continue;
     const { content, activeForm, status } = raw;
     const active2 = status === "in_progress";
-    const text7 = active2 && typeof activeForm === "string" ? activeForm : content;
-    if (typeof text7 !== "string") continue;
-    items2.push({ text: text7, active: active2, done: status === "completed" });
+    const text8 = active2 && typeof activeForm === "string" ? activeForm : content;
+    if (typeof text8 !== "string") continue;
+    items2.push({ text: text8, active: active2, done: status === "completed" });
   }
   return items2;
 }
@@ -39851,9 +39851,9 @@ function messageKindOf(type3, parsed2, msg) {
   if (firstBlockType(msg) === "tool_result") return "tool-result";
   const origin = typeof parsed2.origin === "object" && parsed2.origin !== null ? parsed2.origin.kind : void 0;
   if (origin !== void 0 && origin !== "human") return "turn";
-  const text7 = turnText(msg.content).trimStart();
-  if (text7.startsWith("[Request interrupted by user")) return "interrupt";
-  return parsed2.isMeta === true || parsed2.isCompactSummary === true || CLAUDE_CODE_TEXT.test(text7) ? "harness" : "prompt";
+  const text8 = turnText(msg.content).trimStart();
+  if (text8.startsWith("[Request interrupted by user")) return "interrupt";
+  return parsed2.isMeta === true || parsed2.isCompactSummary === true || CLAUDE_CODE_TEXT.test(text8) ? "harness" : "prompt";
 }
 var TURN_GOES_ON = /* @__PURE__ */ new Set([
   void 0,
@@ -39894,11 +39894,11 @@ function usageOf(usage) {
   const given = usage;
   const counts = {};
   for (const key of USAGE_COUNTS) {
-    const count = given[key];
-    if (count === void 0 || count === null) continue;
-    if (typeof count !== "number" || !Number.isFinite(count))
+    const count2 = given[key];
+    if (count2 === void 0 || count2 === null) continue;
+    if (typeof count2 !== "number" || !Number.isFinite(count2))
       return { kind: "malformed" };
-    counts[key] = count;
+    counts[key] = count2;
   }
   return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "counts", counts };
 }
@@ -41399,7 +41399,7 @@ var VS16 = 65039;
 var EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
 var SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
 var PRINTABLE_ASCII = pattern(/^[ -~]*$/);
-var isPrintableAscii = (text7) => PRINTABLE_ASCII.test(text7);
+var isPrintableAscii = (text8) => PRINTABLE_ASCII.test(text8);
 var WORD_JOINER = "\u2060";
 function isPrepend(character) {
   return isPrependCodePoint(character.codePointAt(0));
@@ -41407,8 +41407,8 @@ function isPrepend(character) {
 function standsAlone(character, next3) {
   return next3 !== "" && isPrepend(character) && cellLen(next3) > 0;
 }
-function endsOnPrepend(text7) {
-  const last2 = LAST_CHARACTER.exec(text7)?.[0];
+function endsOnPrepend(text8) {
+  const last2 = LAST_CHARACTER.exec(text8)?.[0];
   return last2 !== void 0 && isPrepend(last2);
 }
 var LAST_CHARACTER = pattern(/[\s\S]$/u);
@@ -41424,18 +41424,18 @@ function* ownCells({ index, segment }) {
   yield { index: index + at, segment: segment.slice(at) };
 }
 var leadsWithPrepend = (segment) => isPrependCodePoint(segment.codePointAt(0));
-function* clustersOf(text7) {
-  for (const cluster of graphemeSegments(text7)) {
+function* clustersOf(text8) {
+  for (const cluster of graphemeSegments(text8)) {
     if (leadsWithPrepend(cluster.segment))
       yield* ownCells(cluster);
     else
       yield cluster;
   }
 }
-function indexedClusters(text7) {
-  const clusters = Array.from(clustersOf(text7));
+function indexedClusters(text8) {
+  const clusters = Array.from(clustersOf(text8));
   return (at) => {
-    if (at < 0 || at >= text7.length) return void 0;
+    if (at < 0 || at >= text8.length) return void 0;
     let lo = 0, hi = clusters.length;
     while (lo + 1 < hi) {
       const middle = Math.floor((lo + hi) / 2);
@@ -41445,16 +41445,16 @@ function indexedClusters(text7) {
     return clusters[lo];
   };
 }
-function endedPrepends(text7, after) {
-  if (isPrintableAscii(text7))
-    return text7;
+function endedPrepends(text8, after) {
+  if (isPrintableAscii(text8))
+    return text8;
   let any2 = false;
-  for (const character of text7)
+  for (const character of text8)
     if (any2 = isPrepend(character))
       break;
   if (!any2)
-    return text7;
-  const characters = Array.from(text7);
+    return text8;
+  const characters = Array.from(text8);
   let out;
   for (const [index, character] of characters.entries()) {
     const next3 = characters[index + 1] ?? after;
@@ -41464,7 +41464,7 @@ function endedPrepends(text7, after) {
     if (out !== void 0)
       out += ends ? character + WORD_JOINER : character;
   }
-  return out ?? text7;
+  return out ?? text8;
 }
 function dispositionCells(codePoint) {
   const disposition = dispositionOf(codePoint);
@@ -41483,23 +41483,23 @@ function dispositionCells(codePoint) {
 }
 var WITHHELD = pattern(new RegExp(controlClass((disposition) => disposition !== "keep"), "u"));
 var SELECTOR = pattern(/\p{Variation_Selector}/u);
-function selectsAGlyph(text7, index) {
-  const previous2 = Array.from(text7.slice(Math.max(0, index - 2), index)).at(-1);
+function selectsAGlyph(text8, index) {
+  const previous2 = Array.from(text8.slice(Math.max(0, index - 2), index)).at(-1);
   return previous2 === void 0 || dispositionCells(previous2.codePointAt(0)) > 0;
 }
-function replaceZeroWidth(text7, replacement) {
-  if (text7.match(WITHHELD) === null)
-    return text7;
+function replaceZeroWidth(text8, replacement) {
+  if (text8.match(WITHHELD) === null)
+    return text8;
   const gone = /* @__PURE__ */ new Set();
   const extended = new RegExp(`${EXTENDER}*`, "uy");
   let scanned = 0;
   const takeJoiners = (last2) => {
-    for (let at2 = last2; text7[at2] === ZWJ_CHARACTER; at2 -= 1)
+    for (let at2 = last2; text8[at2] === ZWJ_CHARACTER; at2 -= 1)
       gone.add(at2);
   };
-  for (const match of text7.matchAll(new RegExp(`(${SUBDIVISION_FLAG})|${WITHHELD.source}`, "gu"))) {
-    const [found3, flag2] = match;
-    if (flag2 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text7, match.index))
+  for (const match of text8.matchAll(new RegExp(`(${SUBDIVISION_FLAG})|${WITHHELD.source}`, "gu"))) {
+    const [found3, flag3] = match;
+    if (flag3 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text8, match.index))
       continue;
     gone.add(match.index);
     takeJoiners(match.index - 1);
@@ -41507,30 +41507,30 @@ function replaceZeroWidth(text7, replacement) {
     if (end < scanned)
       continue;
     extended.lastIndex = end;
-    extended.test(text7);
+    extended.test(text8);
     scanned = extended.lastIndex;
-    const joiner = text7.slice(end, scanned).lastIndexOf(ZWJ_CHARACTER);
+    const joiner = text8.slice(end, scanned).lastIndexOf(ZWJ_CHARACTER);
     if (joiner >= 0)
       takeJoiners(end + joiner);
   }
   if (gone.size === 0)
-    return text7;
+    return text8;
   let kept2 = "";
   let at = 0;
-  for (const character of text7) {
+  for (const character of text8) {
     kept2 += gone.has(at) ? replacement(character) : character;
     at += character.length;
   }
   return kept2;
 }
-function wireText(text7) {
-  return replaceZeroWidth(text7, () => "");
+function wireText(text8) {
+  return replaceZeroWidth(text8, () => "");
 }
-function richCells(text7) {
+function richCells(text8) {
   let cells = 0;
   let widenable = false;
   let joined2 = false;
-  for (const ch of text7) {
+  for (const ch of text8) {
     const codePoint = ch.codePointAt(0);
     if (joined2) {
       joined2 = false;
@@ -41547,10 +41547,10 @@ function richCells(text7) {
   }
   return cells;
 }
-function measure(text7) {
-  if (isPrintableAscii(text7))
-    return text7.length;
-  const drawn = wireText(text7);
+function measure(text8) {
+  if (isPrintableAscii(text8))
+    return text8.length;
+  const drawn = wireText(text8);
   if (!SEPARATOR_STYLES.test(drawn))
     return richCells(drawn);
   let cells = 0;
@@ -41558,10 +41558,10 @@ function measure(text7) {
     cells += richCells(segment);
   return cells;
 }
-function cellLen(text7) {
-  if (text7.length === 0)
+function cellLen(text8) {
+  if (text8.length === 0)
     return 0;
-  return text7.length <= 64 ? cellLenMemo.get(text7, measure) : measure(text7);
+  return text8.length <= 64 ? cellLenMemo.get(text8, measure) : measure(text8);
 }
 function asCellCol(n) {
   return n;
@@ -41575,29 +41575,29 @@ function asCodePoint(n) {
 function cellCount(n) {
   return n > 0 ? Math.floor(n) : 0;
 }
-function splitText(text7, position) {
+function splitText(text8, position) {
   if (position <= 0)
-    return ["", text7];
-  if (position >= cellLen(text7))
-    return [text7, ""];
-  const left = cellFit(text7, position);
-  return [left + " ".repeat(position - cellLen(left)), text7.slice(left.length)];
+    return ["", text8];
+  if (position >= cellLen(text8))
+    return [text8, ""];
+  const left = cellFit(text8, position);
+  return [left + " ".repeat(position - cellLen(left)), text8.slice(left.length)];
 }
-function cutCells(text7, positions) {
+function cutCells(text8, positions) {
   const pieces = [];
   let start = 0;
   let lead = 0;
   let at = 0;
   let col = 0;
   let next3 = 0;
-  for (const glyph of clustersFrom(text7, asCodePoint(0))) {
+  for (const glyph of clustersFrom(text8, asCodePoint(0))) {
     if (next3 === positions.length)
       break;
     const end = col + cellLen(glyph);
     let from = col;
     for (; next3 < positions.length && positions[next3] < end; next3++) {
       const cut = positions[next3];
-      pieces.push(" ".repeat(lead) + text7.slice(start, at) + " ".repeat(cut - from));
+      pieces.push(" ".repeat(lead) + text8.slice(start, at) + " ".repeat(cut - from));
       lead = 0;
       start = cut === col ? at : at + glyph.length;
       from = cut;
@@ -41607,20 +41607,20 @@ function cutCells(text7, positions) {
     at += glyph.length;
     col = end;
   }
-  pieces.push(" ".repeat(lead) + text7.slice(start));
+  pieces.push(" ".repeat(lead) + text8.slice(start));
   return pieces;
 }
-function chopCells(text7, maxWidth) {
-  if (maxWidth <= 0 || text7.length === 0)
-    return [text7];
-  return Array.from(cellRows(text7, () => maxWidth), ({ start, end }) => text7.slice(start, end));
+function chopCells(text8, maxWidth) {
+  if (maxWidth <= 0 || text8.length === 0)
+    return [text8];
+  return Array.from(cellRows(text8, () => maxWidth), ({ start, end }) => text8.slice(start, end));
 }
-function* cellRows(text7, capOf) {
+function* cellRows(text8, capOf) {
   let row = 0;
   let start = 0;
   let at = 0;
   let cells = 0;
-  for (const glyph of clustersFrom(text7, asCodePoint(0))) {
+  for (const glyph of clustersFrom(text8, asCodePoint(0))) {
     const width = cellLen(glyph);
     if (at > start && cells + width > capOf(row)) {
       yield { start: asCodePoint(start), end: asCodePoint(at) };
@@ -41634,48 +41634,48 @@ function* cellRows(text7, capOf) {
   if (at > start)
     yield { start: asCodePoint(start), end: asCodePoint(at) };
 }
-function graphemes(text7) {
-  if (isPrintableAscii(text7))
-    return text7.split("");
-  return Array.from(clustersFrom(text7, asCodePoint(0)));
+function graphemes(text8) {
+  if (isPrintableAscii(text8))
+    return text8.split("");
+  return Array.from(clustersFrom(text8, asCodePoint(0)));
 }
-function* clustersFrom(text7, start) {
-  if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text7)) {
-    for (let i = start; i < text7.length; i++)
-      yield text7[i];
+function* clustersFrom(text8, start) {
+  if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text8)) {
+    for (let i = start; i < text8.length; i++)
+      yield text8[i];
     return;
   }
   if (start === 0) {
-    for (const cluster of clustersOf(text7))
+    for (const cluster of clustersOf(text8))
       yield cluster.segment;
     return;
   }
-  for (const { index, segment } of clustersOf(text7)) {
+  for (const { index, segment } of clustersOf(text8)) {
     const end = index + segment.length;
-    if (end > start) yield text7.slice(Math.max(start, index), end);
+    if (end > start) yield text8.slice(Math.max(start, index), end);
   }
 }
-function* clustersBefore(text7, end) {
-  if (Number.isInteger(end) && end <= text7.length && isPrintableAscii(text7)) {
+function* clustersBefore(text8, end) {
+  if (Number.isInteger(end) && end <= text8.length && isPrintableAscii(text8)) {
     for (let i = end; i > 0; i--)
-      yield text7[i - 1];
+      yield text8[i - 1];
     return;
   }
   const clusters = [];
-  for (const cluster of clustersOf(text7)) {
+  for (const cluster of clustersOf(text8)) {
     if (cluster.index >= end) break;
     clusters.push(cluster);
   }
   for (let i = clusters.length - 1; i >= 0; i--) {
     const { index, segment } = clusters[i];
-    yield text7.slice(index, Math.min(end, index + segment.length));
+    yield text8.slice(index, Math.min(end, index + segment.length));
   }
 }
-function cellFit(text7, cap) {
-  return text7.slice(0, fitLength(clustersFrom(text7, asCodePoint(0)), cap));
+function cellFit(text8, cap) {
+  return text8.slice(0, fitLength(clustersFrom(text8, asCodePoint(0)), cap));
 }
-function cellFitEnd(text7, cap) {
-  return text7.slice(text7.length - fitLength(clustersBefore(text7, asCodePoint(text7.length)), cap));
+function cellFitEnd(text8, cap) {
+  return text8.slice(text8.length - fitLength(clustersBefore(text8, asCodePoint(text8.length)), cap));
 }
 function fitLength(clusters, cap) {
   let w = 0;
@@ -41689,8 +41689,8 @@ function fitLength(clusters, cap) {
   }
   return n;
 }
-function cellFitFrom(text7, startCU, cap) {
-  return asCodePoint(startCU + fitLength(clustersFrom(text7, startCU), cap));
+function cellFitFrom(text8, startCU, cap) {
+  return asCodePoint(startCU + fitLength(clustersFrom(text8, startCU), cap));
 }
 function clusterStart(s, cu) {
   if (isPrintableAscii(s)) return asCodePoint(cu >= 0 && cu < s.length ? Math.floor(cu) : cu);
@@ -41714,8 +41714,8 @@ function parseTabSize(n) {
   }
   return n;
 }
-function expandTabs(text7, tabSize) {
-  const [head2, ...rest3] = text7.split("	");
+function expandTabs(text8, tabSize) {
+  const [head2, ...rest3] = text8.split("	");
   const tabAt = [];
   const grownBy = [];
   const columnAfter = (piece, column2) => {
@@ -41725,18 +41725,18 @@ function expandTabs(text7, tabSize) {
   let expanded = head2;
   let before = head2;
   let column = 0;
-  let offset = head2.length;
+  let offset2 = head2.length;
   let grown = 0;
   for (const piece of rest3) {
     column = columnAfter(before, column);
     const spaces = tabSize - column % tabSize;
     grown += spaces - 1;
-    tabAt.push(offset);
+    tabAt.push(offset2);
     grownBy.push(grown);
     expanded += " ".repeat(spaces) + piece;
     column += spaces;
     before = piece;
-    offset += 1 + piece.length;
+    offset2 += 1 + piece.length;
   }
   const offsetOf = (at) => {
     let low = 0;
@@ -43437,7 +43437,7 @@ function heldTo(palette, intent, ground, fit, drawnAt) {
   return fit({ candidate: drawn, ground, floor: floor3, drawnAt, tint, shades: shades.map((s) => s.compositeOver(ground)) });
 }
 var nearestOf = (pool2, color) => pool2.reduce((best, s) => best === void 0 || roundingDistance(s[1], color) < roundingDistance(best[1], color) ? s : best, void 0);
-function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
+function slotted(palette, text8, ground, fit, drawnAt, terminal, table) {
   const [groundSpec, groundShown] = nearestOf(table, ground);
   const contrast = ([, shown]) => contrastRatio(shown, groundShown);
   const stated = (intent) => heldTo(palette, intent, ground, asIs, DRAWN_AT_TRUECOLOR);
@@ -43460,7 +43460,7 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
     const statedColor = stated(intent);
     return write(intent, statedColor, visible, nearestOf(visible, statedColor)) ?? visible.reduce((a, b) => contrast(b) > contrast(a) ? b : a);
   };
-  const under2 = heldUnder(text7);
+  const under2 = heldUnder(text8);
   if (under2 !== void 0 && fit !== asIs) {
     const over3 = writeText(palette, under2, ground, { fit, drawnAt });
     const dims = drawnAt.depth !== ColorDepth.WINDOWS;
@@ -43470,18 +43470,18 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
     };
     const above = contrastRatio(shows2(over3), groundShown) - HELD_PAST_MARGIN;
     const options = (dims ? [false, true] : [false]).flatMap((dim) => visible.map(([spec]) => dim ? { color: spec, bgcolor: groundSpec, dim } : { color: spec, bgcolor: groundSpec })).map((written2) => [written2, shows2(written2)]).filter(([, shown]) => shown.hex !== groundShown.hex);
-    const chosen2 = nearestOf(options.filter((o) => contrast(o) <= above), stated(text7)) ?? options.filter((o) => contrast(o) < above + HELD_PAST_MARGIN).reduce((a, b) => a === void 0 || contrast(b) > contrast(a) ? b : a, void 0);
+    const chosen2 = nearestOf(options.filter((o) => contrast(o) <= above), stated(text8)) ?? options.filter((o) => contrast(o) < above + HELD_PAST_MARGIN).reduce((a, b) => a === void 0 || contrast(b) > contrast(a) ? b : a, void 0);
     return chosen2 === void 0 ? over3 : chosen2[0];
   }
-  const body = recedesFrom(text7);
+  const body = recedesFrom(text8);
   if (body === void 0)
-    return { color: drawn(text7)[0], bgcolor: groundSpec };
+    return { color: drawn(text8)[0], bgcolor: groundSpec };
   const over2 = drawn(body);
   const receding = table.filter((s) => s[1].hex !== groundShown.hex && s[1].hex !== over2[1].hex && contrast(s) < contrast(over2));
   const sixteen = drawnAt.depth === ColorDepth.STANDARD || drawnAt.depth === ColorDepth.WINDOWS;
-  const statedText = stated(text7);
+  const statedText = stated(text8);
   const candidate = (sixteen ? receding.find(([spec]) => spec.number === terminal.mutedSlot) : void 0) ?? nearestOf(receding, statedText);
-  const chosen = candidate === void 0 ? void 0 : write(text7, statedText, receding, candidate);
+  const chosen = candidate === void 0 ? void 0 : write(text8, statedText, receding, candidate);
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
@@ -43531,13 +43531,13 @@ function familyRule(hue, role) {
   const rules = FAMILIES[hue];
   return Object.hasOwn(rules, role) ? rules[role] : void 0;
 }
-var turnOf = ({ spread, count, n }) => 180 + (n - 1 - (count - 1) / 2) * (spread / Math.max(count - 1, 1));
+var turnOf = ({ spread, count: count2, n }) => 180 + (n - 1 - (count2 - 1) / 2) * (spread / Math.max(count2 - 1, 1));
 var FAN_SHAPE = "a fan is fan-<spread>-<count>-<n>";
 var FAN_RULES = [
   [(fan) => [fan.spread, fan.count, fan.n].every(Number.isSafeInteger), `${FAN_SHAPE}, three integers no larger than ${Number.MAX_SAFE_INTEGER}`],
-  [({ count, n }) => n >= 1 && n <= count, `${FAN_SHAPE} and n runs from 1 to count`],
+  [({ count: count2, n }) => n >= 1 && n <= count2, `${FAN_SHAPE} and n runs from 1 to count`],
   [({ spread }) => spread <= 360, `${FAN_SHAPE} and spread is at most 360`],
-  [({ spread, count }) => count === 1 || spread > 0 && spread < 360, `a fan of more than one hue spreads over more than 0\xB0 and less than 360\xB0, so no two of its hues meet`]
+  [({ spread, count: count2 }) => count2 === 1 || spread > 0 && spread < 360, `a fan of more than one hue spreads over more than 0\xB0 and less than 360\xB0, so no two of its hues meet`]
 ];
 var PLAIN_INT = pattern(/^(0|[1-9]\d*)$/);
 function fanOf(word) {
@@ -43552,14 +43552,14 @@ function readHarmony(name) {
   const groups = HARMONY_NAME.exec(name)?.groups;
   if (groups === void 0)
     return { kind: "other" };
-  const { text: text7 = "", accent: accent2, word, rest: rest3 = "" } = groups;
+  const { text: text8 = "", accent: accent2, word, rest: rest3 = "" } = groups;
   const fan = fanOf(word);
   if (typeof fan === "string")
     return { kind: "miss", reason: fan };
   const broken = FAN_RULES.find(([holds3]) => !holds3(fan));
   if (broken !== void 0)
     return { kind: "miss", reason: broken[1] };
-  const member = `${text7}${accent2}${rest3}`;
+  const member = `${text8}${accent2}${rest3}`;
   const isMember = (role) => role === accent2 || familyRule(accent2, role) !== void 0;
   if (!isMember(member))
     return { kind: "miss", reason: `a harmony hue takes the suffixes ${accent2} takes: ${suffixesOf(accent2)}` };
@@ -43680,7 +43680,7 @@ var COMPONENT_TEXT = {
 var isComponentText = (role) => Object.hasOwn(COMPONENT_TEXT, role);
 var drawnAs = (role, at) => role === "background" ? at(role) : at(role).compositeOver(drawnAs(GROUND[role] ?? "background", at));
 var groundOf = (role, at) => drawnAs(COMPONENT_TEXT[role].ground, at);
-var componentFloor = (text7) => textFloor("intent" in text7 ? text7.intent : "foreground");
+var componentFloor = (text8) => textFloor("intent" in text8 ? text8.intent : "foreground");
 var heldOnGround = (role, color, at) => {
   const ground = groundOf(role, at);
   const floor3 = componentFloor(COMPONENT_TEXT[role]);
@@ -43689,8 +43689,8 @@ var heldOnGround = (role, color, at) => {
   return ensureContrastToward(drawn, ground, floor3, contrastRatio(own2, ground) >= floor3 ? own2 : contrastFor(ground));
 };
 var componentRule = (role) => (at) => {
-  const text7 = COMPONENT_TEXT[role];
-  return "intent" in text7 ? neutralText(text7.intent, groundOf(role, at)) : heldOnGround(role, at(text7.color), at);
+  const text8 = COMPONENT_TEXT[role];
+  return "intent" in text8 ? neutralText(text8.intent, groundOf(role, at)) : heldOnGround(role, at(text8.color), at);
 };
 var componentRules = Object.fromEntries(Object.keys(COMPONENT_TEXT).map((role) => [role, componentRule(role)]));
 var same = (role) => (at) => at(role);
@@ -49079,7 +49079,7 @@ function anchorsEqual(a, b) {
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/protocol.js
-var isAscii = (text7) => /^[\x00-\x7F]*$/.test(text7);
+var isAscii = (text8) => /^[\x00-\x7F]*$/.test(text8);
 function drawable(options, chosen, ascii2, glyphs2 = String) {
   return options.asciiOnly === true && !isAscii(glyphs2(chosen)) ? ascii2 : chosen;
 }
@@ -49297,8 +49297,8 @@ var Segment = class _Segment {
   text;
   style;
   control;
-  constructor(text7, style2, control2) {
-    this.text = text7;
+  constructor(text8, style2, control2) {
+    this.text = text8;
     this.style = style2;
     this.control = control2;
   }
@@ -49329,7 +49329,7 @@ var Segment = class _Segment {
     return this.cutAt([position]);
   }
   cutAt(positions) {
-    return cutCells(this.text, positions).map((text7, piece) => new _Segment(text7, piece === 0 ? this.style : this.style?.shiftedBy(positions[piece - 1])));
+    return cutCells(this.text, positions).map((text8, piece) => new _Segment(text8, piece === 0 ? this.style : this.style?.shiftedBy(positions[piece - 1])));
   }
   // --- Static factories ---
   static _line = new _Segment("\n");
@@ -49446,12 +49446,12 @@ var Segment = class _Segment {
         currentLine.push(segment);
         continue;
       }
-      const text7 = segment.text;
-      if (!text7.includes("\n")) {
+      const text8 = segment.text;
+      if (!text8.includes("\n")) {
         currentLine.push(segment);
         continue;
       }
-      const parts = text7.split("\n");
+      const parts = text8.split("\n");
       for (let i = 0; i < parts.length; i++) {
         if (i > 0) {
           lines2.push(currentLine);
@@ -49753,23 +49753,23 @@ var Segment = class _Segment {
     if (cuts.length === 0)
       return [[...segments]];
     const sections = [[]];
-    let offset = 0;
+    let offset2 = 0;
     let next3 = 0;
     for (const segment of segments) {
-      const end = offset + segment.cellLength;
+      const end = offset2 + segment.cellLength;
       const inside = [];
       for (; next3 < cuts.length && cuts[next3] < end; next3++) {
         const cut = cuts[next3];
-        if (cut <= offset)
+        if (cut <= offset2)
           sections.push([]);
         else
-          inside.push(asCellCol(cut - offset));
+          inside.push(asCellCol(cut - offset2));
       }
       const [head2, ...rest3] = inside.length === 0 ? [segment] : segment.cutAt(inside);
       sections[sections.length - 1].push(head2);
       for (const piece of rest3)
         sections.push(piece.hasText ? [piece] : []);
-      offset = end;
+      offset2 = end;
     }
     for (; next3 < cuts.length; next3++)
       sections.push([]);
@@ -49841,20 +49841,20 @@ function stylesEqual(a, b) {
 }
 function rowClusters(pieces) {
   const out = [];
-  const flush = (text7) => {
-    for (const cluster of graphemes(text7))
+  const flush = (text8) => {
+    for (const cluster of graphemes(text8))
       out.push(cluster);
   };
   let stretch = "";
   let atEnd;
-  for (const { text: text7, style: style2 } of pieces) {
+  for (const { text: text8, style: style2 } of pieces) {
     const end = style2?.textEnd === true;
     if (end !== atEnd) {
       flush(stretch);
       stretch = "";
       atEnd = end;
     }
-    stretch += text7;
+    stretch += text8;
   }
   flush(stretch);
   return out;
@@ -52315,11 +52315,11 @@ var ACTIVE_CLASSES = /* @__PURE__ */ new Set(["R", "AL", "AN", "LRE", "RLE", "LR
 var ACTIVE = pattern(new RegExp(`[${CLASS_RANGES.filter(([, , index]) => ACTIVE_CLASSES.has(BIDI_CLASSES[index])).map(([first2, last2]) => `${hex(first2)}-${hex(last2)}`).join("")}]`, "u"));
 var EXPLICIT = pattern(/[\u202a-\u202e\u2066-\u2069]/);
 var MARKS = pattern(/[\u200e\u200f\u061c]/);
-function withoutExplicit(text7) {
-  return text7.match(EXPLICIT) === null ? text7 : text7.replace(new RegExp(EXPLICIT.source, "g"), "");
+function withoutExplicit(text8) {
+  return text8.match(EXPLICIT) === null ? text8 : text8.replace(new RegExp(EXPLICIT.source, "g"), "");
 }
-function withoutMarks(text7) {
-  return text7.match(MARKS) === null ? text7 : text7.replace(new RegExp(MARKS.source, "g"), "");
+function withoutMarks(text8) {
+  return text8.match(MARKS) === null ? text8 : text8.replace(new RegExp(MARKS.source, "g"), "");
 }
 var isIsolateOpener = (opener) => isIsolateInitiator(classOf(opener.codePointAt(0)));
 function opened(openers = "") {
@@ -52352,22 +52352,22 @@ function advance(open2, character) {
   }
   return true;
 }
-function openersOf(text7) {
+function openersOf(text8) {
   const open2 = opened();
-  for (const character of text7)
+  for (const character of text8)
     advance(open2, character);
   return open2.stack.join("");
 }
-function openersAlong(text7) {
+function openersAlong(text8) {
   let open2 = opened();
   let read3 = 0;
-  return (offset) => {
-    if (offset < read3) {
+  return (offset2) => {
+    if (offset2 < read3) {
       open2 = opened();
       read3 = 0;
     }
-    for (; read3 < offset; read3 += 1)
-      advance(open2, text7[read3]);
+    for (; read3 < offset2; read3 += 1)
+      advance(open2, text8[read3]);
     return open2.stack.slice(0, MAX_DEPTH).join("");
   };
 }
@@ -52380,8 +52380,8 @@ function closing(content) {
 function closed(content) {
   return content + closing(content);
 }
-function isBidi(text7) {
-  return text7.match(ACTIVE) !== null;
+function isBidi(text8) {
+  return text8.match(ACTIVE) !== null;
 }
 var isIsolateInitiator = (type3) => type3 === "LRI" || type3 === "RLI" || type3 === "FSI";
 var isRemoved = (type3) => type3 === "LRE" || type3 === "RLE" || type3 === "LRO" || type3 === "RLO" || type3 === "PDF" || type3 === "BN";
@@ -52690,12 +52690,12 @@ function resolveParagraph(codePoints, direction) {
   }
   return { level, levels: resolved.map((value, index) => isRemoved(original[index]) ? REMOVED : value) };
 }
-function paragraphLevel(text7) {
-  const types2 = Array.from(text7, (character) => classOf(character.codePointAt(0)));
+function paragraphLevel(text8) {
+  const types2 = Array.from(text8, (character) => classOf(character.codePointAt(0)));
   return firstStrongLevel(types2, matchIsolates(types2).pdiOf, 0, types2.length);
 }
-function paragraph(text7, direction) {
-  const codePoints = Array.from(text7, (character) => character.codePointAt(0));
+function paragraph(text8, direction) {
+  const codePoints = Array.from(text8, (character) => character.codePointAt(0));
   const { level, levels } = resolveParagraph(codePoints, direction);
   const units2 = [];
   codePoints.forEach((codePoint, index) => {
@@ -52776,17 +52776,17 @@ function shaped(clusters) {
       next3 += step4;
     return joinings[next3] ?? UNJOINED;
   };
-  return clusters.map((text7, at) => {
+  return clusters.map((text8, at) => {
     const own2 = joinings[at];
     if (!own2.letter)
-      return text7;
+      return text8;
     const before = neighbour(at, -1);
     const joinsBefore = own2.toPrevious && (before.toNext || before.separator);
     const joinsAfter = own2.toNext && (own2.separator || neighbour(at, 1).toPrevious);
-    const forms = FORMS_OF.get(text7.codePointAt(0));
+    const forms = FORMS_OF.get(text8.codePointAt(0));
     const wanted = joinsBefore ? joinsAfter ? MEDIAL : FINAL : joinsAfter ? INITIAL : ISOLATED;
-    const form = forms[wanted] || text7.codePointAt(0);
-    return String.fromCodePoint(form) + text7.slice(1).replaceAll(ZWNJ, "").replaceAll(ZWJ2, "");
+    const form = forms[wanted] || text8.codePointAt(0);
+    return String.fromCodePoint(form) + text8.slice(1).replaceAll(ZWNJ, "").replaceAll(ZWJ2, "");
   });
 }
 
@@ -52794,15 +52794,15 @@ function shaped(clusters) {
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
-function drawnTail(text7) {
-  const tail = text7.slice(THROUGH_CONTENT.exec(text7)?.[0].length ?? 0);
+function drawnTail(text8) {
+  const tail = text8.slice(THROUGH_CONTENT.exec(text8)?.[0].length ?? 0);
   return Array.from(tail).filter((character) => cellLen(character) > 0).join("");
 }
 function hangingWhitespace(line) {
   return hangingCells(Segment.plainOf(line));
 }
-function hangingCells(text7) {
-  return cellLen(TRAILING_WHITESPACE_RE.exec(drawnTail(text7))?.[0] ?? "");
+function hangingCells(text8) {
+  return cellLen(TRAILING_WHITESPACE_RE.exec(drawnTail(text8))?.[0] ?? "");
 }
 function rowOf2(shown, last2) {
   const row = [...shown];
@@ -52810,8 +52810,8 @@ function rowOf2(shown, last2) {
 }
 function rewritten(line, keep3) {
   return line.map((segment) => {
-    const text7 = keep3(segment.text);
-    return text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
+    const text8 = keep3(segment.text);
+    return text8 === segment.text ? segment : new Segment(text8, segment.style, segment.control);
   });
 }
 var UNTOUCHED = (line) => ({ line, oriented: false, orient: (shown) => [...shown] });
@@ -52842,8 +52842,8 @@ function sided(style2, level, turned) {
   return right;
 }
 function displayed(shown, levels, paragraphLevel2) {
-  const text7 = Segment.plainOf(shown);
-  const finished = lineLevels(text7, levels, paragraphLevel2);
+  const text8 = Segment.plainOf(shown);
+  const finished = lineLevels(text8, levels, paragraphLevel2);
   const styles = shown.flatMap((segment) => new Array(segment.text.length).fill(segment.style));
   const glyphs2 = rowClusters(shown);
   const levelOf2 = clusterLevels(glyphs2, finished, paragraphLevel2, (unit2) => styles[unit2]?.textEnd === true);
@@ -52885,41 +52885,41 @@ function clusterLevels(clusters, finished, paragraphLevel2, noCharacter) {
   }
   return out;
 }
-var shownRemovals = (text7) => withoutMarks(withoutExplicit(text7));
+var shownRemovals = (text8) => withoutMarks(withoutExplicit(text8));
 var REMOVALS = {
   plain: withoutExplicit,
-  logical: (text7) => text7,
+  logical: (text8) => text8,
   visual: shownRemovals,
   words: shownRemovals
 };
 function removes(order3, character) {
   return REMOVALS[order3](character) === "";
 }
-function paragraphLevelOf(text7, direction) {
-  return direction ?? paragraphLevel(text7);
+function paragraphLevelOf(text8, direction) {
+  return direction ?? paragraphLevel(text8);
 }
 function reorder(line, order3, direction) {
   if (direction === void 0 && !isBidi(Segment.plainOf(line)))
     return UNTOUCHED(line);
   if (order3 === "plain")
     return UNTOUCHED(rewritten(line, REMOVALS.plain));
-  const text7 = Segment.plainOf(line);
+  const text8 = Segment.plainOf(line);
   if (order3 === "logical") {
-    const level2 = paragraphLevelOf(text7, direction);
-    const openersAt = openersAlong(text7);
+    const level2 = paragraphLevelOf(text8, direction);
+    const openersAt = openersAlong(text8);
     return {
       line,
       oriented: true,
-      orient: (shown, start, source2) => withStamp(rowOf2(shown, start + source2.length === text7.length), { order: "logical", level: level2, opens: openersAt(start) })
+      orient: (shown, start, source2) => withStamp(rowOf2(shown, start + source2.length === text8.length), { order: "logical", level: level2, opens: openersAt(start) })
     };
   }
-  const { level, levels } = paragraph(text7, direction);
+  const { level, levels } = paragraph(text8, direction);
   const consumed = rewritten(line, REMOVALS[order3]);
   const kept2 = Segment.plainOf(consumed);
   const keptLevels = [];
   let at = 0;
-  for (let unit = 0; unit < text7.length; unit += 1) {
-    if (text7[unit] === kept2[at]) {
+  for (let unit = 0; unit < text8.length; unit += 1) {
+    if (text8[unit] === kept2[at]) {
       keptLevels.push(levels[unit]);
       at += 1;
     }
@@ -52934,28 +52934,28 @@ function reorder(line, order3, direction) {
     }
   };
 }
-function measured(text7, order3) {
-  return isBidi(text7) ? REMOVALS[order3](text7) : text7;
+function measured(text8, order3) {
+  return isBidi(text8) ? REMOVALS[order3](text8) : text8;
 }
-function drawnOffsets(text7) {
+function drawnOffsets(text8) {
   const drawn = /* @__PURE__ */ new Set();
   let unit = 0;
-  for (const character of text7) {
+  for (const character of text8) {
     if (character === "	" || cellLen(character) > 0)
       drawn.add(unit);
     unit += character.length;
   }
   return drawn;
 }
-function edges(text7, order3, direction) {
-  const units2 = order3 === "plain" || direction === void 0 && !isBidi(text7) ? Array.from({ length: text7.length }, (_, unit) => unit) : ordered(text7, direction);
-  const offsets2 = drawnOffsets(text7);
+function edges(text8, order3, direction) {
+  const units2 = order3 === "plain" || direction === void 0 && !isBidi(text8) ? Array.from({ length: text8.length }, (_, unit) => unit) : ordered(text8, direction);
+  const offsets2 = drawnOffsets(text8);
   const drawn = units2.filter((unit) => offsets2.has(unit));
   return { left: drawn[0] ?? 0, right: drawn.at(-1) ?? 0 };
 }
-function ordered(text7, direction) {
-  const { level, levels } = paragraph(text7, direction);
-  return visualOrder(lineLevels(text7, levels, level));
+function ordered(text8, direction) {
+  const { level, levels } = paragraph(text8, direction);
+  return visualOrder(lineLevels(text8, levels, level));
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/wrap.js
@@ -52966,9 +52966,9 @@ var BREAKABLE = pattern(new RegExp(`[${SOFT_HYPHEN}${ZWSP}]`, "u"));
 var UNDRAWN = "\\s\\p{Cf}\\p{Mn}";
 var OPENING = pattern(new RegExp(`^[${UNDRAWN}]*`, "u"));
 var THROUGH_LAST_GLYPH = pattern(new RegExp(`^[^]*[^${UNDRAWN}]`, "u"));
-function* words(text7) {
+function* words(text8) {
   const re = /[^\S\ufeff]*[\S\ufeff]+[^\S\ufeff]*/y;
-  for (let match = re.exec(text7); match !== null; match = re.exec(text7)) {
+  for (let match = re.exec(text8); match !== null; match = re.exec(text8)) {
     yield match[0];
   }
 }
@@ -52985,8 +52985,8 @@ function breaksIn(word) {
   const end = THROUGH_LAST_GLYPH.exec(word)?.[0].length ?? 0;
   return [...found3].filter((at) => at > start && at < end).sort((a, b) => a - b);
 }
-function* piecesOf(text7) {
-  for (const word of words(text7)) {
+function* piecesOf(text8) {
+  for (const word of words(text8)) {
     let start = 0;
     for (const at of breaksIn(word)) {
       const piece = word.slice(start, at);
@@ -52998,14 +52998,14 @@ function* piecesOf(text7) {
     yield { text: last2, cells: widthOf(last2), hyphenates: false };
   }
 }
-function wordWidths(text7) {
-  return Array.from(piecesOf(text7), (piece) => piece.cells);
+function wordWidths(text8) {
+  return Array.from(piecesOf(text8), (piece) => piece.cells);
 }
 function foldWord(word, width) {
   const pieces = chopCells(word, width);
   return cellLen(pieces[0]) > width ? ["", ...pieces] : pieces;
 }
-function divideLine(text7, width, options) {
+function divideLine(text8, width, options) {
   if (width <= 0)
     return [];
   const breaks = [];
@@ -53015,9 +53015,9 @@ function divideLine(text7, width, options) {
   };
   let used = 0;
   let wordStart = 0;
-  let offset = 0;
+  let offset2 = 0;
   let softHyphen;
-  for (const piece of piecesOf(text7)) {
+  for (const piece of piecesOf(text8)) {
     const word = piece.text;
     const wordWidth = piece.cells;
     if (width - used >= wordWidth + (piece.hyphenates ? 1 : 0)) {
@@ -53039,8 +53039,8 @@ function divideLine(text7, width, options) {
       used = cellLen(word);
     }
     wordStart += cellLen(word);
-    offset += word.length;
-    softHyphen = piece.hyphenates ? asCodePoint(offset - 1) : void 0;
+    offset2 += word.length;
+    softHyphen = piece.hyphenates ? asCodePoint(offset2 - 1) : void 0;
   }
   return breaks;
 }
@@ -53053,12 +53053,12 @@ init_globals();
 var FNV1A_START = 2166136261;
 var utf8 = new TextEncoder();
 var withByte = (hash2, byte) => Math.imul(hash2 ^ byte, 16777619);
-function fnv1aAfter(text7, from = FNV1A_START) {
+function fnv1aAfter(text8, from = FNV1A_START) {
   let hash2 = from;
-  for (let i = 0; i < text7.length; i++) {
-    const code = text7.charCodeAt(i);
+  for (let i = 0; i < text8.length; i++) {
+    const code = text8.charCodeAt(i);
     if (code > 127) {
-      for (const byte of utf8.encode(text7.slice(i)))
+      for (const byte of utf8.encode(text8.slice(i)))
         hash2 = withByte(hash2, byte);
       break;
     }
@@ -53066,18 +53066,18 @@ function fnv1aAfter(text7, from = FNV1A_START) {
   }
   return hash2;
 }
-function fnv1a(text7) {
-  return (fnv1aAfter(text7) >>> 0).toString(16).padStart(8, "0");
+function fnv1a(text8) {
+  return (fnv1aAfter(text8) >>> 0).toString(16).padStart(8, "0");
 }
-function fnv1aUnit(text7, from = FNV1A_START) {
-  return (fnv1aAfter(text7, from) >>> 0) / 4294967296;
+function fnv1aUnit(text8, from = FNV1A_START) {
+  return (fnv1aAfter(text8, from) >>> 0) / 4294967296;
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
-function stripOscControls(text7) {
-  return text7.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, "");
+function stripOscControls(text8) {
+  return text8.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, "");
 }
 function osc8Open(url) {
   const clean2 = stripOscControls(url);
@@ -53085,8 +53085,8 @@ function osc8Open(url) {
 }
 var OSC8_CLOSE = "\x1B]8;;\x1B\\";
 var OSC8 = pattern(new RegExp(`(?:\\x1b\\]|\\x9d)8;([^;${STRING_STOPS}]*);([^${STRING_STOPS}]*)(?:\\x1b\\\\|\\x07|\\x9c)`));
-function osc8Sequences(text7) {
-  return [...text7.matchAll(new RegExp(OSC8.source, "g"))].map((m) => ({
+function osc8Sequences(text8) {
+  return [...text8.matchAll(new RegExp(OSC8.source, "g"))].map((m) => ({
     index: m.index,
     length: m[0].length,
     params: m[1],
@@ -53156,11 +53156,11 @@ function standIn(character) {
   const codePoint = character.codePointAt(0);
   return dispositionOf(codePoint) === "pictured" ? pictureOf(codePoint) : "\n";
 }
-function stripControlChars(text7) {
-  return text7.match(STRIPPED) === null ? text7 : text7.split(STRIPPED).join("");
+function stripControlChars(text8) {
+  return text8.match(STRIPPED) === null ? text8 : text8.split(STRIPPED).join("");
 }
-function sanitized(text7) {
-  const stripped = stripControlChars(text7);
+function sanitized(text8) {
+  const stripped = stripControlChars(text8);
   return stripped.match(STOOD_IN_FOR) === null ? stripped : stripped.replace(new RegExp(STOOD_IN_FOR.source, "gu"), standIn);
 }
 function sanitizeStyleLink(style2) {
@@ -53215,24 +53215,24 @@ var Span = class _Span {
   toString() {
     return `Span(${this.start}, ${this.end})`;
   }
-  split(offset) {
-    if (offset <= this.start || offset >= this.end)
+  split(offset2) {
+    if (offset2 <= this.start || offset2 >= this.end)
       return [this, void 0];
     return [
-      new _Span(this.start, offset, this.style),
-      new _Span(offset, this.end, this.style)
+      new _Span(this.start, offset2, this.style),
+      new _Span(offset2, this.end, this.style)
     ];
   }
   move(delta) {
     return new _Span(this.start + delta, this.end + delta, this.style);
   }
-  rightCrop(offset) {
-    if (offset >= this.end)
+  rightCrop(offset2) {
+    if (offset2 >= this.end)
       return this;
-    return new _Span(this.start, Math.min(this.end, offset), this.style);
+    return new _Span(this.start, Math.min(this.end, offset2), this.style);
   }
-  extend(count) {
-    return new _Span(this.start, this.end + count, this.style);
+  extend(count2) {
+    return new _Span(this.start, this.end + count2, this.style);
   }
 };
 var LEVEL_OF = { ltr: 0, rtl: 1 };
@@ -53245,8 +53245,8 @@ var TextContent = class {
   _tail = new State(void 0);
   _format;
   _tabSize;
-  constructor(text7, options) {
-    this._text = new State(text7 ? sanitized(text7) : "");
+  constructor(text8, options) {
+    this._text = new State(text8 ? sanitized(text8) : "");
     this._format = new State({
       // [LAW:single-enforcer] `admitStyle` is the boundary that sanitizes
       // any link URL crossing into a RichText; downstream trusts the invariant.
@@ -53263,8 +53263,8 @@ var TextContent = class {
   _unclosed() {
     return this._tail.get() ?? this.plain;
   }
-  _replaceText(text7, tail) {
-    this._text.set(text7);
+  _replaceText(text8, tail) {
+    this._text.set(text8);
     this._tail.set(tail);
   }
   /** The paragraph level this text states, if it states one. */
@@ -53362,9 +53362,9 @@ var TextContent = class {
     const base = this.resolvedStyle(options);
     if (this._text.get().length === 0)
       return base;
-    const text7 = this._text.get();
-    const shown = edges(text7, options.textOrder ?? "plain", this._level());
-    const pos = clusterStart(text7, asCodeUnit(side === "left" ? shown.left : shown.right));
+    const text8 = this._text.get();
+    const shown = edges(text8, options.textOrder ?? "plain", this._level());
+    const pos = clusterStart(text8, asCodeUnit(side === "left" ? shown.left : shown.right));
     let result = base;
     for (const span of this._spans.get()) {
       if (span.start <= pos && pos < span.end) {
@@ -53380,10 +53380,10 @@ var TextContent = class {
         throw new Error("Style argument must not be provided when appending RichText");
       }
       const own2 = this._text.get() + closing(this._unclosed());
-      const offset = own2.length;
-      const moved2 = content._spans.get().map((span) => span.move(offset));
+      const offset2 = own2.length;
+      const moved2 = content._spans.get().map((span) => span.move(offset2));
       this._replaceText(own2 + closed(content._text.get()), "");
-      this._addSpan(offset, this._text.get().length, content._format.get().style);
+      this._addSpan(offset2, this._text.get().length, content._format.get().style);
       for (const span of moved2)
         this._spans.push(span);
       return this;
@@ -53407,8 +53407,8 @@ var TextContent = class {
     return this.slice(resolved, resolved + 1);
   }
   slice(start, end) {
-    const text7 = this._text.get();
-    const len2 = text7.length;
+    const text8 = this._text.get();
+    const len2 = text8.length;
     const s = start ?? 0;
     const e = end ?? len2;
     const resolvedStart = s < 0 ? Math.max(0, len2 + s) : Math.min(s, len2);
@@ -53416,7 +53416,7 @@ var TextContent = class {
     if (resolvedStart >= resolvedEnd) {
       return this.blankCopy();
     }
-    const slicedText = text7.slice(resolvedStart, resolvedEnd);
+    const slicedText = text8.slice(resolvedStart, resolvedEnd);
     const result = this.blankCopy(slicedText);
     for (const span of this._spans.get()) {
       const spanStart = Math.max(span.start, resolvedStart) - resolvedStart;
@@ -53451,12 +53451,12 @@ var TextContent = class {
     return this;
   }
   _highlightRegex(pattern2, style2) {
-    const text7 = this._text.get();
-    let count = 0;
+    const text8 = this._text.get();
+    let count2 = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
     const re = new RegExp(pattern2.source, flags);
     let match;
-    while ((match = re.exec(text7)) !== null) {
+    while ((match = re.exec(text8)) !== null) {
       if (match[0].length === 0) {
         re.lastIndex++;
         continue;
@@ -53473,17 +53473,17 @@ var TextContent = class {
             }
           }
         }
-        count++;
+        count2++;
         continue;
       }
       this._addSpan(match.index, match.index + match[0].length, style2 ?? "");
-      count++;
+      count2++;
     }
-    return count;
+    return count2;
   }
   _highlightWords(words3, style2, options) {
     const caseSensitive = options?.caseSensitive !== false;
-    let count = 0;
+    let count2 = 0;
     for (const word of words3) {
       if (word.length === 0)
         continue;
@@ -53493,10 +53493,10 @@ var TextContent = class {
       let match;
       while ((match = re.exec(this._text.get())) !== null) {
         this._addSpan(match.index, match.index + match[0].length, style2);
-        count++;
+        count2++;
       }
     }
-    return count;
+    return count2;
   }
   // --- Copy Operations ---
   /** A new owner of these spans. The spans themselves are immutable. */
@@ -53512,17 +53512,17 @@ var TextContent = class {
   toBuilder() {
     return this._copyInto(new RichTextBuilder("", { tabSize: this._tabSize }));
   }
-  blankCopy(text7) {
-    return new RichText(text7 ?? "", { ...this._format.get(), tabSize: this._tabSize });
+  blankCopy(text8) {
+    return new RichText(text8 ?? "", { ...this._format.get(), tabSize: this._tabSize });
   }
   // --- Splitting ---
   split(separator) {
     const sep = separator ?? "\n";
-    const text7 = this._text.get();
+    const text8 = this._text.get();
     const parts = [];
     let start = 0;
     while (true) {
-      const idx = text7.indexOf(sep, start);
+      const idx = text8.indexOf(sep, start);
       if (idx === -1) {
         parts.push(this.slice(start));
         break;
@@ -53537,9 +53537,9 @@ var TextContent = class {
       return [this.copy()];
     const parts = [];
     let prev = 0;
-    for (const offset of offsets2) {
-      parts.push(this.slice(prev, offset));
-      prev = offset;
+    for (const offset2 of offsets2) {
+      parts.push(this.slice(prev, offset2));
+      prev = offset2;
     }
     parts.push(this.slice(prev));
     return parts;
@@ -53552,8 +53552,8 @@ var TextContent = class {
     }
     return this;
   }
-  _pad(count, char) {
-    const padding = sanitized(char ?? " ").repeat(count);
+  _pad(count2, char) {
+    const padding = sanitized(char ?? " ").repeat(count2);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._replaceText(padding + this._text.get() + padding);
     return this;
@@ -53569,14 +53569,14 @@ var TextContent = class {
     this._replaceText(expanded.text);
     return this;
   }
-  _padLeft(count, char) {
-    const padding = sanitized(char ?? " ").repeat(count);
+  _padLeft(count2, char) {
+    const padding = sanitized(char ?? " ").repeat(count2);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._replaceText(padding + this._text.get());
     return this;
   }
-  _padRight(count, char) {
-    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count));
+  _padRight(count2, char) {
+    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count2));
     return this;
   }
   _setLength(length) {
@@ -53587,10 +53587,10 @@ var TextContent = class {
     }
     return this;
   }
-  _extendStyle(count) {
+  _extendStyle(count2) {
     const oldLen = this._text.get().length;
-    this._replaceText(this._text.get() + " ".repeat(count));
-    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count) : s));
+    this._replaceText(this._text.get() + " ".repeat(count2));
+    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count2) : s));
     return this;
   }
   // --- Truncation ---
@@ -53720,8 +53720,8 @@ var TextContent = class {
   }
   // --- Token Appending ---
   _appendTokens(tokens) {
-    for (const [text7, style2] of tokens) {
-      this._append(new RichText(text7, { style: style2 }));
+    for (const [text8, style2] of tokens) {
+      this._append(new RichText(text8, { style: style2 }));
     }
     return this;
   }
@@ -53738,8 +53738,8 @@ var TextContent = class {
     }
     return result;
   }
-  static styled(text7, style2) {
-    const result = new RichText(text7);
+  static styled(text8, style2) {
+    const result = new RichText(text8);
     result._stylize(style2);
     return result;
   }
@@ -53834,9 +53834,9 @@ var RichText = class _RichText extends TextContent {
    */
   _layout(options) {
     const format = this._format.get();
-    const { text: text7, offsetOf } = expandTabs(this._text.get(), this._tabSize);
-    const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text7.length));
-    const whole2 = { text: text7, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
+    const { text: text8, offsetOf } = expandTabs(this._text.get(), this._tabSize);
+    const clamp = (offset2) => Math.max(0, Math.min(offsetOf(offset2), text8.length));
+    const whole2 = { text: text8, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
     const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
     const overflow = format.overflow ?? options.overflow ?? "fold";
     const noWrap = format.noWrap || (options.noWrap ?? false);
@@ -53848,7 +53848,7 @@ var RichText = class _RichText extends TextContent {
     const base = this.resolvedStyle(options);
     const stated = this._level();
     const rows = [];
-    for (const raw of divided(whole2, lineRanges(text7))) {
+    for (const raw of divided(whole2, lineRanges(text8))) {
       const directed = stated !== void 0 || isBidi(raw.text);
       const line = directed ? without(raw, (character) => removes(order3, character)) : raw;
       const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold" });
@@ -53912,29 +53912,29 @@ var RichText = class _RichText extends TextContent {
   rstrip() {
     return this.copy()._rstrip();
   }
-  pad(count, char) {
-    return this.copy()._pad(count, char);
+  pad(count2, char) {
+    return this.copy()._pad(count2, char);
   }
   expandTabs() {
     if (!this.plain.includes("	"))
       return this;
     return this.copy()._expandTabs();
   }
-  padLeft(count, char) {
-    if (count === 0)
+  padLeft(count2, char) {
+    if (count2 === 0)
       return this;
-    return this.copy()._padLeft(count, char);
+    return this.copy()._padLeft(count2, char);
   }
-  padRight(count, char) {
-    if (count === 0)
+  padRight(count2, char) {
+    if (count2 === 0)
       return this;
-    return this.copy()._padRight(count, char);
+    return this.copy()._padRight(count2, char);
   }
   setLength(length) {
     return this.copy()._setLength(length);
   }
-  extendStyle(count) {
-    return this.copy()._extendStyle(count);
+  extendStyle(count2) {
+    return this.copy()._extendStyle(count2);
   }
   truncate(width, options) {
     if (this.cellLength <= width)
@@ -53953,14 +53953,14 @@ var RichText = class _RichText extends TextContent {
     return this.copy()._appendTokens(tokens);
   }
   highlightRegex(pattern2, style2) {
-    const text7 = this.copy();
-    text7._highlightRegex(pattern2, style2);
-    return text7;
+    const text8 = this.copy();
+    text8._highlightRegex(pattern2, style2);
+    return text8;
   }
   highlightWords(words3, style2, options) {
-    const text7 = this.copy();
-    text7._highlightWords(words3, style2, options);
-    return text7;
+    const text8 = this.copy();
+    text8._highlightWords(words3, style2, options);
+    return text8;
   }
 };
 var stableText = () => true;
@@ -54078,22 +54078,22 @@ function ownOrientation(order3, level) {
     return { line, oriented, orient: (shown) => orient(shown, 0, Segment.plainOf(line)) };
   };
 }
-function lineRanges(text7) {
+function lineRanges(text8) {
   const ranges = [];
   let start = 0;
-  for (let at = text7.indexOf("\n"); at >= 0; at = text7.indexOf("\n", at + 1)) {
+  for (let at = text8.indexOf("\n"); at >= 0; at = text8.indexOf("\n", at + 1)) {
     ranges.push([start, at]);
     start = at + 1;
   }
-  ranges.push([start, text7.length]);
+  ranges.push([start, text8.length]);
   return ranges;
 }
-function rowRanges(text7, breaks) {
+function rowRanges(text8, breaks) {
   const bounds2 = [0];
   let unit = 0;
   let cell3 = 0;
   let next3 = 0;
-  for (const cluster of graphemes(text7)) {
+  for (const cluster of graphemes(text8)) {
     const width = cellLen(cluster);
     for (; next3 < breaks.length && cell3 + width > breaks[next3].cell; next3 += 1)
       bounds2.push(unit);
@@ -54101,8 +54101,8 @@ function rowRanges(text7, breaks) {
     cell3 += width;
   }
   for (; next3 < breaks.length; next3 += 1)
-    bounds2.push(text7.length);
-  bounds2.push(text7.length);
+    bounds2.push(text8.length);
+  bounds2.push(text8.length);
   return bounds2.slice(0, -1).map((start, index) => [start, bounds2[index + 1]]);
 }
 function divided(draft, ranges) {
@@ -54129,16 +54129,16 @@ function divided(draft, ranges) {
 }
 function without(draft, drops) {
   const gone = [0];
-  let text7 = "";
+  let text8 = "";
   for (const character of draft.text) {
     const dropped2 = drops(character);
     if (!dropped2)
-      text7 += character;
+      text8 += character;
     for (let unit = 0; unit < character.length; unit += 1)
       gone.push(gone.at(-1) + (dropped2 ? 1 : 0));
   }
   const spans = draft.spans.map((span) => new Span(span.start - gone[span.start], span.end - gone[span.end], span.style)).filter((span) => span.hasLength);
-  return { text: text7, spans };
+  return { text: text8, spans };
 }
 function spliced(draft, start, end, insert, cover) {
   const delta = insert.length - (end - start);
@@ -54171,9 +54171,9 @@ function fitted(draft, maxWidth, overflow, ellipsis) {
   return trimmed(draft, kept2, " ".repeat(blank2) + marker2);
 }
 function trimmed(draft, kept2, tail) {
-  const text7 = draft.text.slice(0, kept2) + tail;
-  const spans = draft.spans.filter((span) => span.start < text7.length).map((span) => new Span(span.start, Math.min(span.end, text7.length), span.style));
-  return { text: text7, spans };
+  const text8 = draft.text.slice(0, kept2) + tail;
+  const spans = draft.spans.filter((span) => span.start < text8.length).map((span) => new Span(span.start, Math.min(span.end, text8.length), span.style));
+  return { text: text8, spans };
 }
 function filled(draft, maxWidth, base, options) {
   const words3 = draft.text.split(" ");
@@ -54194,8 +54194,8 @@ function filled(draft, maxWidth, base, options) {
       separators.push(end);
     end += index < gaps ? 1 : 0;
   });
-  const styleAt = (offset) => {
-    const at = clusterStart(draft.text, asCodeUnit(offset));
+  const styleAt = (offset2) => {
+    const at = clusterStart(draft.text, asCodeUnit(offset2));
     return draft.spans.reduce((style2, span) => span.start <= at && at < span.end ? style2.add(resolveStyle(options, span.style)) : style2, base);
   };
   let result = spliced(draft, end, draft.text.length, "", INHERIT);
@@ -54208,15 +54208,15 @@ function filled(draft, maxWidth, base, options) {
   return result;
 }
 function drawnSegments(draft, base, options) {
-  const { text: text7, spans } = clustered(draft);
+  const { text: text8, spans } = clustered(draft);
   const inner = /* @__PURE__ */ new Set();
   for (const span of spans) {
     inner.add(span.start);
     inner.add(span.end);
   }
   inner.delete(0);
-  inner.delete(text7.length);
-  const boundaries = [0, ...[...inner].sort((a, b) => a - b), text7.length];
+  inner.delete(text8.length);
+  const boundaries = [0, ...[...inner].sort((a, b) => a - b), text8.length];
   const pieceAt = new Map(boundaries.map((position, piece) => [position, piece]).reverse());
   const styles = boundaries.slice(0, -1).map(() => base);
   const covered = styles.map(() => false);
@@ -54227,18 +54227,18 @@ function drawnSegments(draft, base, options) {
       covered[piece] = true;
     }
   }
-  const segments = styles.map((style2, piece) => new Segment(text7.slice(boundaries[piece], boundaries[piece + 1]), style2.isNull ? void 0 : style2));
+  const segments = styles.map((style2, piece) => new Segment(text8.slice(boundaries[piece], boundaries[piece + 1]), style2.isNull ? void 0 : style2));
   return { segments, covered };
 }
 function clustered(draft) {
-  const { text: text7, spans } = draft;
+  const { text: text8, spans } = draft;
   if (spans.length === 0)
     return draft;
-  const boundary = graphemeBoundaries(text7);
-  const edge = (offset) => boundary(asCodeUnit(offset));
+  const boundary = graphemeBoundaries(text8);
+  const edge = (offset2) => boundary(asCodeUnit(offset2));
   if (spans.every((span) => edge(span.start) === span.start && edge(span.end) === span.end))
     return draft;
-  return { text: text7, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
+  return { text: text8, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/strip.js
@@ -54663,27 +54663,27 @@ var STARTS_EXTENDED = pattern(new RegExp(`^${EXTENDER}`, "u"));
 var AN_EXTENDER = pattern(new RegExp(`^${EXTENDER}$`, "u"));
 var TRAILING_JOINERS = pattern(new RegExp(`${ZWJ_CHARACTER}+$`, "u"));
 var ENDS_CLUSTER = pattern(/[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]$/u);
-function edged(text7, reaches) {
-  const opens = reaches && STARTS_EXTENDED.test(text7);
-  if (!opens && !text7.endsWith(ZWJ_CHARACTER))
-    return text7;
+function edged(text8, reaches) {
+  const opens = reaches && STARTS_EXTENDED.test(text8);
+  if (!opens && !text8.endsWith(ZWJ_CHARACTER))
+    return text8;
   let opening2 = 0;
-  for (const character of opens ? text7 : "") {
+  for (const character of opens ? text8 : "") {
     if (!AN_EXTENDER.test(character) || cellLen(character) > 0)
       break;
     opening2 += character.length;
   }
-  return text7.slice(opening2).replace(TRAILING_JOINERS, "");
+  return text8.slice(opening2).replace(TRAILING_JOINERS, "");
 }
-function balanced(text7, open2) {
-  return Array.from(text7, (character) => advance(open2, character) ? character : "").join("");
+function balanced(text8, open2) {
+  return Array.from(text8, (character) => advance(open2, character) ? character : "").join("");
 }
 function* isolated(run2, { level, opens }) {
   const open2 = opened(opens);
   yield new Segment((level === 1 ? RLI : LRI) + opens);
   for (const segment of run2) {
-    const text7 = balanced(segment.text, open2);
-    yield text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
+    const text8 = balanced(segment.text, open2);
+    yield text8 === segment.text ? segment : new Segment(text8, segment.style, segment.control);
   }
   yield new Segment(closersOf(open2.stack.join("")) + PDI);
 }
@@ -54696,8 +54696,8 @@ function* prependsEnded(segments) {
   let last2;
   let between = [];
   const release3 = (after) => {
-    const text7 = last2 === void 0 ? "" : endedPrepends(last2.text, after);
-    const out = last2 === void 0 ? between : [text7 === last2.text ? last2 : new Segment(text7, last2.style, last2.control), ...between];
+    const text8 = last2 === void 0 ? "" : endedPrepends(last2.text, after);
+    const out = last2 === void 0 ? between : [text8 === last2.text ? last2 : new Segment(text8, last2.style, last2.control), ...between];
     last2 = void 0;
     between = [];
     return out;
@@ -54722,10 +54722,10 @@ function* withEdges(segments) {
       yield segment;
       continue;
     }
-    const text7 = edged(segment.text, reaches);
-    if (text7 !== "")
-      reaches = !ENDS_CLUSTER.test(text7) && !endsOnPrepend(text7);
-    yield text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
+    const text8 = edged(segment.text, reaches);
+    if (text8 !== "")
+      reaches = !ENDS_CLUSTER.test(text8) && !endsOnPrepend(text8);
+    yield text8 === segment.text ? segment : new Segment(text8, segment.style, segment.control);
   }
 }
 var RIGHT_TO_LEFT_SCRIPT = pattern(new RegExp(`^[${[
@@ -54768,8 +54768,8 @@ var UNSCRIPTED = pattern(/^[\p{Script=Common}\p{Script=Inherited}\p{Script=Unkno
 var RUN_BREAKS = String.raw`[\p{Emoji_Presentation}\0\t \n\u2002\u2500-\u259f\u25c9\u25cb\u25cf\u25d6\u25d7\u25dc-\u25e5\u2800-\u28ff\ue0b0-\ue0bf\ue0d6\ue0d7\uee00-\uee0b\uf5d0-\uf60d\u{1fb00}-\u{1fbae}\u{1fbce}-\u{1fbef}\u{1cd00}-\u{1cde5}\u{1cc1b}-\u{1cc3f}\u{1ce16}-\u{1ce19}\u{1ce51}-\u{1ceaf}]`;
 var SPLIT_AT_BREAKS = pattern(new RegExp(`(${RUN_BREAKS})`, "u"));
 function shapedRightToLeft(run2) {
-  for (const { text: text7 } of run2)
-    for (const character of text7)
+  for (const { text: text8 } of run2)
+    for (const character of text8)
       if (!UNSCRIPTED.test(character))
         return RIGHT_TO_LEFT_SCRIPT.test(character);
   return false;
@@ -54815,20 +54815,20 @@ function* turnedBack(segments) {
       continue;
     }
     const visual = segment.style?.bidi?.order === "visual";
-    for (const [index, text7] of segment.text.split(SPLIT_AT_BREAKS).entries()) {
-      if (text7 === "")
+    for (const [index, text8] of segment.text.split(SPLIT_AT_BREAKS).entries()) {
+      if (text8 === "")
         continue;
       const isBreak = index % 2 === 1;
       if (isBreak || run2.length > 0 && faceOf(run2[0].style) !== faceOf(segment.style))
         flush();
       if (isBreak) {
-        pending.push({ text: text7, style: segment.style, source: segment });
-        if (text7 === "\n") {
+        pending.push({ text: text8, style: segment.style, source: segment });
+        if (text8 === "\n") {
           yield* joined(pending);
           pending = [];
         }
       } else {
-        run2.push({ text: text7, style: segment.style, source: segment });
+        run2.push({ text: text8, style: segment.style, source: segment });
         laid ||= visual;
       }
     }
@@ -54837,18 +54837,18 @@ function* turnedBack(segments) {
   yield* joined(pending);
 }
 function* joined(pieces) {
-  let text7 = "";
+  let text8 = "";
   let from;
-  const written2 = (piece) => text7 === piece.source.text && piece.style === piece.source.style ? piece.source : new Segment(text7, piece.style);
+  const written2 = (piece) => text8 === piece.source.text && piece.style === piece.source.style ? piece.source : new Segment(text8, piece.style);
   for (const piece of pieces) {
-    if (from !== void 0 && text7 !== "" && (piece.source !== from.source || piece.style !== from.style)) {
+    if (from !== void 0 && text8 !== "" && (piece.source !== from.source || piece.style !== from.style)) {
       yield written2(from);
-      text7 = "";
+      text8 = "";
     }
-    text7 += piece.text;
+    text8 += piece.text;
     from = piece;
   }
-  if (from !== void 0 && text7 !== "")
+  if (from !== void 0 && text8 !== "")
     yield written2(from);
 }
 function* contained(segments, order3) {
@@ -54872,8 +54872,8 @@ function* contained(segments, order3) {
       continue;
     }
     yield* flush();
-    const text7 = withoutExplicit(segment.text);
-    yield text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
+    const text8 = withoutExplicit(segment.text);
+    yield text8 === segment.text ? segment : new Segment(text8, segment.style, segment.control);
   }
   yield* flush();
 }
@@ -54886,11 +54886,11 @@ function shownOn(segment, destination) {
 function encoded(segment, destination) {
   if (segment.isControl)
     return "";
-  const { text: text7, style: style2 } = shownOn(segment, destination);
-  if (text7.length === 0 || style2 === void 0)
-    return text7;
+  const { text: text8, style: style2 } = shownOn(segment, destination);
+  if (text8.length === 0 || style2 === void 0)
+    return text8;
   const codes = destination.colorSystem === null ? "" : style2.toSgrCodes(destination.colorSystem, destination.underlines);
-  const styled = codes.length > 0 ? `\x1B[${codes}m${text7}\x1B[0m` : text7;
+  const styled = codes.length > 0 ? `\x1B[${codes}m${text8}\x1B[0m` : text8;
   const link = destination.hyperlinks ? style2.link : void 0;
   return link === void 0 ? styled : `${osc8Open(link)}${styled}${OSC8_CLOSE}`;
 }
@@ -54921,9 +54921,9 @@ var CSI_FIELDS = pattern(new RegExp(`^(?<params>${String.raw`[\x30-\x3f]`}*)(?<i
 var ESC_LINE_BREAKS = new Set(CONTROL_CODES.filter((row) => row.disposition === "line-break").flatMap((row) => Array.from({ length: row.last - row.first + 1 }, (_, at) => row.first + at).filter(isC1)).map((code) => String.fromCharCode(code - 64)));
 var TAB_STOP = 8;
 var tabStop = (index) => index * TAB_STOP + 1;
-var back = (column, count) => column - count;
-var forward = (column, count) => column + count;
-var to = (_column, count) => count;
+var back = (column, count2) => column - count2;
+var forward = (column, count2) => column + count2;
+var to = (_column, count2) => count2;
 var MOTIONS = {
   D: back,
   j: back,
@@ -54931,10 +54931,10 @@ var MOTIONS = {
   a: forward,
   G: to,
   "`": to,
-  I: (column, count) => tabStop(Math.floor((column - 1) / TAB_STOP) + count),
-  Z: (column, count) => tabStop(Math.ceil((column - 1) / TAB_STOP) - count)
+  I: (column, count2) => tabStop(Math.floor((column - 1) / TAB_STOP) + count2),
+  Z: (column, count2) => tabStop(Math.ceil((column - 1) / TAB_STOP) - count2)
 };
-var moved = (column, motion, count, margin) => Math.min(Math.max(margin, column), Math.max(1, MOTIONS[motion](column, count)));
+var moved = (column, motion, count2, margin) => Math.min(Math.max(margin, column), Math.max(1, MOTIONS[motion](column, count2)));
 var EDITS = { X: eraseCells, P: deleteCells, "@": insertCells };
 var REPEAT_FINAL = "b";
 var repeatable = (cluster) => cluster !== "	" && !/\p{Cc}/u.test(cluster) && cellLen(cluster) > 0;
@@ -54973,14 +54973,14 @@ function csiToken({ escape, params, intermediates, final }) {
     return SGR_PARAMS.test(params) ? { kind: "sgr", params } : undrawn;
   if (final === "K")
     return ERASE_PARAMS.test(params) ? { kind: "erase", mode: params || "0" } : undrawn;
-  const count = countOf(params);
-  if (count === void 0)
+  const count2 = countOf(params);
+  if (count2 === void 0)
     return undrawn;
   if (Object.hasOwn(MOTIONS, final))
-    return { kind: "move", motion: final, count };
+    return { kind: "move", motion: final, count: count2 };
   if (Object.hasOwn(EDITS, final))
-    return { kind: "edit", edit: final, count };
-  return final === REPEAT_FINAL ? { kind: "repeat", count, escape } : undrawn;
+    return { kind: "edit", edit: final, count: count2 };
+  return final === REPEAT_FINAL ? { kind: "repeat", count: count2, escape } : undrawn;
 }
 var GROUND3 = { kind: "ground" };
 var sequenceAt = (start, lexeme, introducer, csi) => ({ kind: "sequence", start, lexeme, introducer, csi, collected: "" });
@@ -55001,19 +55001,19 @@ function completed(introducer, csi, collected, final) {
   if (fields4 === void 0)
     return { kind: "undrawn", escape };
   const { params = "", intermediates = "" } = fields4;
-  const count = final === "E" && intermediates === "" ? countOf(params) : void 0;
-  if (count !== void 0)
-    return { kind: "break", end: escape, relocates: count > 1 };
+  const count2 = final === "E" && intermediates === "" ? countOf(params) : void 0;
+  if (count2 !== void 0)
+    return { kind: "break", end: escape, relocates: count2 > 1 };
   return { kind: "csi", escape, params, intermediates, final };
 }
 function lex(bytes) {
   const lexemes = [];
-  let text7 = "";
+  let text8 = "";
   let state = GROUND3;
   const flush = () => {
-    if (text7 !== "")
-      lexemes.push({ kind: "text", text: text7 });
-    text7 = "";
+    if (text8 !== "")
+      lexemes.push({ kind: "text", text: text8 });
+    text8 = "";
   };
   const emit = (lexeme) => {
     flush();
@@ -55034,7 +55034,7 @@ function lex(bytes) {
       case "ground": {
         const length = ran(run2, at);
         if (length > 0) {
-          text7 += bytes.slice(at, at + length);
+          text8 += bytes.slice(at, at + length);
           return length;
         }
         const lineBreak2 = breakOf(char);
@@ -55045,7 +55045,7 @@ function lex(bytes) {
           const lexeme = lexemes.length;
           state = STRING_C1.has(code) ? { kind: "string", start: at, lexeme, introducer: char, payload: at + 1, escaped: false } : sequenceAt(at, lexeme, char, code === CSI_C1);
         } else
-          text7 += char;
+          text8 += char;
         return 1;
       }
       case "sequence": {
@@ -55306,25 +55306,25 @@ function erase(cells, column, mode) {
   if (mode !== "1")
     cells.length = Math.min(column, cells.length);
 }
-function eraseCells(cells, column, count) {
+function eraseCells(cells, column, count2) {
   splitWide(cells, column);
-  splitWide(cells, column + count);
-  if (column + count >= cells.length)
+  splitWide(cells, column + count2);
+  if (column + count2 >= cells.length)
     cells.length = Math.min(column, cells.length);
   else
-    cells.fill(BLANK, column, column + count);
+    cells.fill(BLANK, column, column + count2);
 }
-function deleteCells(cells, column, count) {
+function deleteCells(cells, column, count2) {
   splitWide(cells, column);
-  splitWide(cells, column + count);
-  cells.splice(column, count);
+  splitWide(cells, column + count2);
+  cells.splice(column, count2);
 }
-function insertCells(cells, column, count, margin) {
+function insertCells(cells, column, count2, margin) {
   if (column >= cells.length)
     return;
   const end = Math.max(margin + 1, cells.length);
   splitWide(cells, column);
-  cells.splice(column, 0, ...Array.from({ length: Math.min(count, end - column) }, () => BLANK));
+  cells.splice(column, 0, ...Array.from({ length: Math.min(count2, end - column) }, () => BLANK));
   splitWide(cells, end);
   cells.length = Math.min(cells.length, end);
 }
@@ -55337,9 +55337,9 @@ var CHARSETS = {
   A: /* @__PURE__ */ new Map([["#", "\xA3"]])
 };
 var charsetOf = (final) => Object.hasOwn(CHARSETS, final) ? final : "B";
-function drawnIn(charset, text7) {
+function drawnIn(charset, text8) {
   const glyphs2 = CHARSETS[charset];
-  return glyphs2.size === 0 ? text7 : text7.replace(/[\x21-\x7e]/g, (ascii2) => glyphs2.get(ascii2) ?? ascii2);
+  return glyphs2.size === 0 ? text8 : text8.replace(/[\x21-\x7e]/g, (ascii2) => glyphs2.get(ascii2) ?? ascii2);
 }
 var DEFAULT_WIDTH = 80;
 var DEFAULT_RENDITION = { sgr: NULL_STYLE, sets: ["B", "B"], shifted: 0 };
@@ -55398,8 +55398,8 @@ function drawLine(stream, line, start) {
     switch (token.kind) {
       case "text": {
         const style2 = stream.sgr.withLink(stream.link);
-        const text7 = drawnIn(stream.sets[stream.shifted], token.text);
-        const clusters = graphemes(text7);
+        const text8 = drawnIn(stream.sets[stream.shifted], token.text);
+        const clusters = graphemes(text8);
         for (const cluster of clusters)
           column += draw(cells, column, cluster, style2);
         const final = clusters.at(-1);
@@ -55512,8 +55512,8 @@ function assembled(cells) {
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
-function setIntoLine(text7) {
-  return text7.withFormat({ end: "" }).withPlain(text7.plain.replaceAll("\n", " ")).expandTabs();
+function setIntoLine(text8) {
+  return text8.withFormat({ end: "" }).withPlain(text8.plain.replaceAll("\n", " ")).expandTabs();
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/effect.js
@@ -55717,13 +55717,13 @@ var Recolored = class {
       yield segment;
       return;
     }
-    let offset = 0;
+    let offset2 = 0;
     for (const run2 of runs) {
-      const placed3 = base.shiftedBy(offset);
+      const placed3 = base.shiftedBy(offset2);
       const shifted = sameAttributes(run2.attributes, attributes) ? placed3 : placed3.withAttributes(cellAttributes(run2.attributes));
       const style2 = writesAlike(run2.drawn, wire) ? shifted : repainted(shifted, run2.drawn, wire);
       yield new Segment(run2.text, style2);
-      offset += run2.cells;
+      offset2 += run2.cells;
     }
   }
   /**
@@ -55882,8 +55882,8 @@ function walkGlyphs(segments) {
     });
   });
 }
-function inked(text7) {
-  return text7.trim() !== "";
+function inked(text8) {
+  return text8.trim() !== "";
 }
 function walk(looked) {
   const placed3 = walkGlyphs(looked.map(({ segment }) => segment));
@@ -57201,66 +57201,66 @@ function showGlyphs(placed3, frame2, effect) {
   standsApart(placed3.flat(), shown.flat(), seamCounts.get(effect, () => new Memo()));
   return shown;
 }
-function reglyphText(text7, effect, options) {
-  const { placed: placed3, cells } = placeGlyphs([new Segment(text7.plain)], options.key);
-  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text7, placed3[0], showGlyphs(placed3, frame2, effect)[0]));
+function reglyphText(text8, effect, options) {
+  const { placed: placed3, cells } = placeGlyphs([new Segment(text8.plain)], options.key);
+  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text8, placed3[0], showGlyphs(placed3, frame2, effect)[0]));
 }
-function rewritten2(text7, glyphs2, shown) {
+function rewritten2(text8, glyphs2, shown) {
   if (shown.every((s, i) => s === glyphs2[i].glyph))
-    return text7;
+    return text8;
   const plain = shown.join("");
   if (shown.every((s, i) => s.length === glyphs2[i].glyph.length))
-    return text7.withPlain(plain);
+    return text8.withPlain(plain);
   const from = [0];
   const to2 = [0];
   glyphs2.forEach(({ glyph }, i) => {
     from.push(from[i] + glyph.length);
     to2.push(to2[i] + shown[i].length);
   });
-  const moved2 = (offset) => {
+  const moved2 = (offset2) => {
     let i = 0, end = from.length;
     while (i + 1 < end) {
       const mid = Math.floor((i + end) / 2);
-      if (from[mid] <= offset)
+      if (from[mid] <= offset2)
         i = mid;
       else
         end = mid;
     }
-    return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
+    return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset2 - from[i], shown[i].length);
   };
-  const result = text7.blankCopy(plain).toBuilder();
-  for (const span of text7.spans)
+  const result = text8.blankCopy(plain).toBuilder();
+  for (const span of text8.spans)
     result.stylize(span.style, moved2(span.start), moved2(span.end));
   return result.finish();
 }
 var BREAKS = pattern(/[\n\t]/);
 function shows(frame2, cell3) {
-  const text7 = frame2(cell3);
-  if (text7 === cell3.glyph)
-    return text7;
-  const valid = isPrintableAscii(text7) ? text7.length === cellLen(cell3.glyph) : cellLen(text7) === cellLen(cell3.glyph) && !BREAKS.test(text7) && sanitized(text7) === text7;
+  const text8 = frame2(cell3);
+  if (text8 === cell3.glyph)
+    return text8;
+  const valid = isPrintableAscii(text8) ? text8.length === cellLen(cell3.glyph) : cellLen(text8) === cellLen(cell3.glyph) && !BREAKS.test(text8) && sanitized(text8) === text8;
   if (!valid) {
-    throw new RangeError(`a glyph effect turned ${JSON.stringify(cell3.glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text7)}: it must be ${cellLen(cell3.glyph)} cell(s) wide, with no line break or control character`);
+    throw new RangeError(`a glyph effect turned ${JSON.stringify(cell3.glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text8)}: it must be ${cellLen(cell3.glyph)} cell(s) wide, with no line break or control character`);
   }
-  return text7;
+  return text8;
 }
 var seamCounts = new WeakMemo();
 function standsApart(placed3, shown, counts) {
-  const count = (text7) => counts.get(text7, (value) => graphemes(value).length);
-  const fuse = (left, right) => count(left + right) < count(left) + count(right);
+  const count2 = (text8) => counts.get(text8, (value) => graphemes(value).length);
+  const fuse = (left, right) => count2(left + right) < count2(left) + count2(right);
   const seams = (texts, i) => {
     const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
-    const [before, text7, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
-    if (isPrintableAscii(before) && isPrintableAscii(text7) && isPrintableAscii(after))
+    const [before, text8, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
+    if (isPrintableAscii(before) && isPrintableAscii(text8) && isPrintableAscii(after))
       return [false, false];
-    return [fuse(before, text7 + after), fuse(before + text7, after)];
+    return [fuse(before, text8 + after), fuse(before + text8, after)];
   };
-  shown.forEach((text7, i) => {
+  shown.forEach((text8, i) => {
     const { glyph, cell: cell3 } = placed3[i];
-    if (cell3 === void 0 || text7 === glyph)
+    if (cell3 === void 0 || text8 === glyph)
       return;
     if (seams((j) => shown[j], i).some((fused, seam) => fused && !seams((j) => placed3[j].glyph, i)[seam])) {
-      throw new RangeError(`a glyph effect turned ${JSON.stringify(glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text7)}, which joins the cell beside it into one character`);
+      throw new RangeError(`a glyph effect turned ${JSON.stringify(glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text8)}, which joins the cell beside it into one character`);
     }
   });
 }
@@ -57473,10 +57473,10 @@ var FrameSequence = class _FrameSequence {
   constructor(frames) {
     this.stepSequence = stepSequence(frames.map((frame2) => frame2.seconds));
     const texts = frames.map((frame2) => setIntoLine(frame2.text));
-    const widths = texts.map((text7) => text7.cellLength);
+    const widths = texts.map((text8) => text8.cellLength);
     this.width = Math.max(...widths);
-    this._shown = texts.map((text7, i) => {
-      return text7.withFormat({ noWrap: true, overflow: "crop" }).padRight(this.width - widths[i]);
+    this._shown = texts.map((text8, i) => {
+      return text8.withFormat({ noWrap: true, overflow: "crop" }).padRight(this.width - widths[i]);
     });
     this._turns = Animation.paintOnly(this.stepSequence);
   }
@@ -57778,19 +57778,19 @@ function* offsets(limit) {
 }
 function closest(at, turn) {
   let best = at(turn);
-  for (const offset of offsets(180)) {
-    const sample = at(turn + offset);
+  for (const offset2 of offsets(180)) {
+    const sample = at(turn + offset2);
     if (sample.clearance >= ALERT_MARGIN) return sample;
     if (sample.clearance > best.clearance) best = sample;
   }
   return best;
 }
 var fanSamples = memoPerPalette();
-var spoke = (i, count, spread) => (i - (count - 1) / 2) * spread;
-function fitFan(p2, spread, count, depth, suffix) {
-  return fanSamples(p2, `${spread}/${count}/${depth}/${suffix}`, () => {
+var spoke = (i, count2, spread) => (i - (count2 - 1) / 2) * spread;
+function fitFan(p2, spread, count2, depth, suffix) {
+  return fanSamples(p2, `${spread}/${count2}/${depth}/${suffix}`, () => {
     const at = wheel2(p2, "primary", depth, suffix);
-    const turns2 = depth === ColorDepth.TRUECOLOR && suffix === "" ? Array.from({ length: count }, (_, i) => wrap(spoke(i, count, spread))) : fitFan(p2, spread, count, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
+    const turns2 = depth === ColorDepth.TRUECOLOR && suffix === "" ? Array.from({ length: count2 }, (_, i) => wrap(spoke(i, count2, spread))) : fitFan(p2, spread, count2, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
     const unique = [...new Set(turns2)].sort((a, b) => a - b);
     const gaps = unique.map(
       (t2, i) => wrap(unique[(i + 1) % unique.length] - t2)
@@ -57800,8 +57800,8 @@ function fitFan(p2, spread, count, depth, suffix) {
     const order3 = unique.sort((a, b) => wrap(a - cut) - wrap(b - cut));
     const origin = Oklch.fromRgba(p2.get("primary")).h;
     const position = (s) => wrap((s.hue === void 0 ? s.turn : s.hue - origin) - cut);
-    for (const offset of offsets(ALERT_MARGIN)) {
-      const samples = order3.map((t2) => at(t2 + offset));
+    for (const offset2 of offsets(ALERT_MARGIN)) {
+      const samples = order3.map((t2) => at(t2 + offset2));
       if (new Set(samples.map((s) => s.hex)).size === order3.length && samples.every(
         (s, i) => s.clearance >= ALERT_MARGIN && (i === 0 || position(s) > position(samples[i - 1]))
       )) {
@@ -57812,7 +57812,7 @@ function fitFan(p2, spread, count, depth, suffix) {
     for (const t2 of order3) {
       const nearby = Array.from(
         offsets(ALERT_MARGIN),
-        (offset) => at(t2 + offset)
+        (offset2) => at(t2 + offset2)
       );
       const safe = nearby.filter((s) => s.clearance >= ALERT_MARGIN);
       const eligible = safe.length > 0 ? safe : [closest(at, t2)];
@@ -57845,8 +57845,8 @@ function decorRole(p2, hue, depth = ColorDepth.TRUECOLOR, suffix = "") {
   return roles(p2, `${hue}|${depth}|${suffix}`, () => {
     if (hue.startsWith("fan-")) {
       if (polar(p2.get("primary")).hue === void 0) return "primary";
-      const [, spread, count, index] = hue.split("-");
-      return fitFan(p2, Number(spread), Number(count), depth, suffix)[Number(index)].role;
+      const [, spread, count2, index] = hue.split("-");
+      return fitFan(p2, Number(spread), Number(count2), depth, suffix)[Number(index)].role;
     }
     const arc = ARC[hue];
     let root = "primary";
@@ -57862,9 +57862,9 @@ function decorRole(p2, hue, depth = ColorDepth.TRUECOLOR, suffix = "") {
   });
 }
 var scheme = (hues, run2 = FAN_SETTINGS.harmonyRun.floor) => ({ hues, open: hues, run: run2, keystones: [] });
-function fanHues(spread, count) {
-  const at = (i) => `fan-${spread}-${count}-${i}`;
-  return [at(0), ...Array.from({ length: count - 1 }, (_, i) => at(i + 1))];
+function fanHues(spread, count2) {
+  const at = (i) => `fan-${spread}-${count2}-${i}`;
+  return [at(0), ...Array.from({ length: count2 - 1 }, (_, i) => at(i + 1))];
 }
 var fans = /* @__PURE__ */ new Map();
 function fanVariation({
@@ -58086,7 +58086,7 @@ var inWalkOrder = (window2) => {
   );
   return [low, above.at(-1), ...above.slice(0, -1)];
 };
-var windowSize = (count, colours) => Math.max(2, Math.min(count, colours - 1));
+var windowSize = (count2, colours) => Math.max(2, Math.min(count2, colours - 1));
 var WINDOWS = memoPerPalette();
 var drawnIn2 = (palette, hue, drawnAt) => (tone) => compositedColor(
   decorEntryColour(palette, { hue, shade: tone }, drawnAt),
@@ -58133,14 +58133,14 @@ var DISTRIBUTIONS = {
   "van-der-corput": { place: vanDerCorput, quantize: inHalves },
   "golden-angle": { place: (index) => index * PHI % 1, quantize: inBin },
   "ends-interleaved": {
-    place: (index, count) => {
-      const slot = index % 2 === 0 ? index / 2 : count - 1 - (index - 1) / 2;
-      return (slot + 0.5) / count;
+    place: (index, count2) => {
+      const slot = index % 2 === 0 ? index / 2 : count2 - 1 - (index - 1) / 2;
+      return (slot + 0.5) / count2;
     },
     quantize: inBin
   },
   monotonic: {
-    place: (index, count) => (index + 0.5) / count,
+    place: (index, count2) => (index + 0.5) / count2,
     quantize: inBin
   },
   uniform: { place: () => 0.5, quantize: inHalves }
@@ -58223,7 +58223,7 @@ var LINES = memoPerPalette();
 function stepKey({
   axis,
   index,
-  count,
+  count: count2,
   distribution,
   lineStart,
   lineEnd,
@@ -58231,7 +58231,7 @@ function stepKey({
 }, at = index) {
   const none2 = unkeyed;
   void none2;
-  return `${axis},${at},${count},${distributionName(distribution)},${lineStart},${lineEnd}`;
+  return `${axis},${at},${count2},${distributionName(distribution)},${lineStart},${lineEnd}`;
 }
 function distributionName(distribution) {
   const name = DISTRIBUTION_NAME.get(distribution);
@@ -58302,11 +58302,11 @@ function textOn2(palette, background, drawnAt) {
   });
 }
 var POLE_TEXT = memoPerPalette();
-function legibleOn(palette, text7, background, drawnAt) {
+function legibleOn(palette, text8, background, drawnAt) {
   return LEGIBLE2(
     palette,
-    `${text7.hex}|${background.hex}|${drawnAt}`,
-    () => ensureContrast(text7, background, TEXT_MIN_CONTRAST, drawnAt)
+    `${text8.hex}|${background.hex}|${drawnAt}`,
+    () => ensureContrast(text8, background, TEXT_MIN_CONTRAST, drawnAt)
   );
 }
 var LEGIBLE2 = memoPerPalette();
@@ -58897,16 +58897,16 @@ var aboutKind = (kind) => ({
   rule: "kind"
 });
 var aboutSubject = (kind, subject) => ({ kind, rule: "subject", subject });
-var aboutText = (kind, text7) => ({ kind, rule: "text", text: text7 });
+var aboutText = (kind, text8) => ({ kind, rule: "text", text: text8 });
 
 // src/config/json5-edit.ts
 init_globals();
 var import_json5 = __toESM(require_dist(), 1);
 var Json5EditError = class extends Error {
-  constructor(reason, offset) {
-    super(`${reason} (at offset ${offset})`);
+  constructor(reason, offset2) {
+    super(`${reason} (at offset ${offset2})`);
     this.reason = reason;
-    this.offset = offset;
+    this.offset = offset2;
     this.name = "Json5EditError";
   }
   reason;
@@ -58918,8 +58918,8 @@ var WORD_PART = /[A-Za-z0-9_$.+\-\p{L}\p{N}]/u;
 var WHITESPACE = /[\t\n\v\f\r \u00A0\uFEFF\u2028\u2029\p{Zs}]/u;
 var LINE_END = /\r\n|[\n\r\u2028\u2029]/g;
 var Scanner = class {
-  constructor(text7) {
-    this.text = text7;
+  constructor(text8) {
+    this.text = text8;
   }
   text;
   pos = 0;
@@ -59073,23 +59073,23 @@ var Scanner = class {
   }
 };
 var HOLDS_NO_VALUE = "the file holds no value (a config that sets nothing is {})";
-function holdsNoValue(text7) {
-  const s = new Scanner(text7);
+function holdsNoValue(text8) {
+  const s = new Scanner(text8);
   try {
     s.skipTrivia();
   } catch (e) {
     if (e instanceof Json5EditError) return false;
     throw e;
   }
-  return s.pos === text7.length;
+  return s.pos === text8.length;
 }
 var EMPTY_DOCUMENT = "{}\n";
-function parseDocument(text7) {
-  if (holdsNoValue(text7)) throw new Json5EditError(HOLDS_NO_VALUE, 0);
-  const s = new Scanner(text7);
+function parseDocument(text8) {
+  if (holdsNoValue(text8)) throw new Json5EditError(HOLDS_NO_VALUE, 0);
+  const s = new Scanner(text8);
   const root = s.value();
   s.skipTrivia();
-  if (s.pos !== text7.length) s.fail("trailing content after the document");
+  if (s.pos !== text8.length) s.fail("trailing content after the document");
   return root;
 }
 function entryOf3(node, key) {
@@ -59108,15 +59108,15 @@ function nodeAt(root, path42) {
   }
   return node;
 }
-function textOf(text7, node) {
-  return text7.slice(node.span.start, node.span.end);
+function textOf(text8, node) {
+  return text8.slice(node.span.start, node.span.end);
 }
-function movableTextOf(text7, node) {
-  const indent2 = indentOfLine(text7, node.span.start);
+function movableTextOf(text8, node) {
+  const indent2 = indentOfLine(text8, node.span.start);
   const literals = literalSpans(node);
   const inLiteral = (at) => literals.some((s) => s.start < at && at < s.end);
   let lineStart = node.span.start;
-  return textOf(text7, node).split("\n").map((line, i) => {
+  return textOf(text8, node).split("\n").map((line, i) => {
     const at = lineStart;
     lineStart += line.length + 1;
     const own2 = i > 0 && !inLiteral(at - 1) && line.startsWith(indent2);
@@ -59142,12 +59142,12 @@ function keyText(key) {
 var JSON5_DIALECT = {
   key: keyText,
   trailingComma: ",",
-  parse: (text7) => import_json5.default.parse(text7)
+  parse: (text8) => import_json5.default.parse(text8)
 };
 var JSON_DIALECT = {
   key: (key) => JSON.stringify(key),
   trailingComma: "",
-  parse: (text7) => JSON.parse(text7)
+  parse: (text8) => JSON.parse(text8)
 };
 function json5Text(value) {
   if (Array.isArray(value)) {
@@ -59171,8 +59171,8 @@ ${items2.join("\n")}
   }
   return JSON.stringify(value);
 }
-function eolOf(text7) {
-  return /\r\n|[\r\n]/.exec(text7)?.[0] ?? "\n";
+function eolOf(text8) {
+  return /\r\n|[\r\n]/.exec(text8)?.[0] ?? "\n";
 }
 function reindent(valueText, indent2, eol) {
   return valueText.split("\n").join(`${eol}${indent2}`);
@@ -59184,89 +59184,89 @@ function entryText(path42, valueText, dialect) {
 }`;
   return `${dialect.key(head2)}: ${inner}`;
 }
-function splice(text7, start, end, insert) {
-  return text7.slice(0, start) + insert + text7.slice(end);
+function splice(text8, start, end, insert) {
+  return text8.slice(0, start) + insert + text8.slice(end);
 }
-function lineStartOf(text7, offset) {
-  let start = offset;
-  while (start > 0 && !/[\r\n\u2028\u2029]/.test(text7[start - 1])) start--;
+function lineStartOf(text8, offset2) {
+  let start = offset2;
+  while (start > 0 && !/[\r\n\u2028\u2029]/.test(text8[start - 1])) start--;
   return start;
 }
 function isBlank(s) {
   return /^[ \t]*$/.test(s);
 }
-function indentOfLine(text7, offset) {
-  const ls = lineStartOf(text7, offset);
-  return /^[ \t]*/.exec(text7.slice(ls))[0];
+function indentOfLine(text8, offset2) {
+  const ls = lineStartOf(text8, offset2);
+  return /^[ \t]*/.exec(text8.slice(ls))[0];
 }
-function startsLine(text7, offset) {
-  return isBlank(text7.slice(lineStartOf(text7, offset), offset));
+function startsLine(text8, offset2) {
+  return isBlank(text8.slice(lineStartOf(text8, offset2), offset2));
 }
 var LINE_TRAILER = /(?:\/\/[^\r\n\u2028\u2029]*)?(\r\n|[\r\n\u2028\u2029]|$)/y;
-function trailerAfter(text7, end) {
+function trailerAfter(text8, end) {
   let i = end;
-  while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
-  const commaEnd = text7[i] === "," ? i + 1 : -1;
+  while (i < text8.length && (text8[i] === " " || text8[i] === "	")) i++;
+  const commaEnd = text8[i] === "," ? i + 1 : -1;
   if (commaEnd !== -1) i = commaEnd;
-  while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
+  while (i < text8.length && (text8[i] === " " || text8[i] === "	")) i++;
   LINE_TRAILER.lastIndex = i;
-  const m = LINE_TRAILER.exec(text7);
+  const m = LINE_TRAILER.exec(text8);
   if (m === null) return { commaEnd, line: null };
   const next3 = i + m[0].length;
   return { commaEnd, line: { at: next3 - m[1].length, next: next3 } };
 }
-function removeMember(text7, span) {
-  const { commaEnd, line } = trailerAfter(text7, span.end);
-  if (startsLine(text7, span.start) && line !== null) {
-    return splice(text7, lineStartOf(text7, span.start), line.next, "");
+function removeMember(text8, span) {
+  const { commaEnd, line } = trailerAfter(text8, span.end);
+  if (startsLine(text8, span.start) && line !== null) {
+    return splice(text8, lineStartOf(text8, span.start), line.next, "");
   }
   if (commaEnd !== -1) {
     let end = commaEnd;
-    while (end < text7.length && text7[end] === " ") end++;
-    return splice(text7, span.start, end, "");
+    while (end < text8.length && text8[end] === " ") end++;
+    return splice(text8, span.start, end, "");
   }
   let start = span.start;
-  while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	")) {
+  while (start > 0 && (text8[start - 1] === " " || text8[start - 1] === "	")) {
     start--;
   }
-  if (text7[start - 1] === ",") return splice(text7, start - 1, span.end, "");
-  return splice(text7, span.start, span.end, "");
+  if (text8[start - 1] === ",") return splice(text8, start - 1, span.end, "");
+  return splice(text8, span.start, span.end, "");
 }
-function insertLineAfter(text7, span, trailer, memberText, indent2) {
+function insertLineAfter(text8, span, trailer, memberText, indent2) {
   const hasComma = trailer.commaEnd !== -1;
-  const withComma = hasComma ? text7 : splice(text7, span.end, span.end, ",");
+  const withComma = hasComma ? text8 : splice(text8, span.end, span.end, ",");
   const at = trailer.line.at + (hasComma ? 0 : 1);
-  const eol = eolOf(text7);
+  const eol = eolOf(text8);
   const line = `${eol}${indent2}${reindent(memberText, indent2, eol)}${hasComma ? "," : ""}`;
   return splice(withComma, at, at, line);
 }
-function commentsEnd(text7, from) {
-  const s = new Scanner(text7);
+function commentsEnd(text8, from) {
+  const s = new Scanner(text8);
   s.pos = from;
   return s.skipTrivia();
 }
-function appendMember(text7, container, memberText, dialect) {
+function appendMember(text8, container, memberText, dialect) {
   const members = container.kind === "object" ? container.entries : container.elements;
   const last2 = members[members.length - 1];
-  const baseIndent = indentOfLine(text7, container.span.start);
+  const baseIndent = indentOfLine(text8, container.span.start);
   if (last2 === void 0) {
     const inner = baseIndent + "  ";
-    const eol = eolOf(text7);
+    const eol = eolOf(text8);
     return splice(
-      text7,
-      commentsEnd(text7, container.span.start + 1),
+      text8,
+      commentsEnd(text8, container.span.start + 1),
       container.span.end - 1,
       `${eol}${inner}${reindent(memberText, inner, eol)}${dialect.trailingComma}${eol}${baseIndent}`
     );
   }
-  const { commaEnd, line } = trailerAfter(text7, last2.span.end);
-  if (startsLine(text7, last2.span.start) && line !== null) {
-    const indent2 = text7.slice(
-      lineStartOf(text7, last2.span.start),
+  const { commaEnd, line } = trailerAfter(text8, last2.span.end);
+  if (startsLine(text8, last2.span.start) && line !== null) {
+    const indent2 = text8.slice(
+      lineStartOf(text8, last2.span.start),
       last2.span.start
     );
     return insertLineAfter(
-      text7,
+      text8,
       last2.span,
       { commaEnd, line },
       memberText,
@@ -59276,18 +59276,18 @@ function appendMember(text7, container, memberText, dialect) {
   const at = commaEnd === -1 ? last2.span.end : commaEnd;
   const sep = commaEnd === -1 ? ", " : " ";
   const tail = commaEnd === -1 ? "" : ",";
-  return splice(text7, at, at, `${sep}${memberText}${tail}`);
+  return splice(text8, at, at, `${sep}${memberText}${tail}`);
 }
-function setValue(text7, path42, valueText, dialect) {
+function setValue(text8, path42, valueText, dialect) {
   if (path42.length === 0) {
     throw new Json5EditError("setValue needs a non-empty path", 0);
   }
-  return setBelow(text7, parseDocument(text7), path42, valueText, dialect);
+  return setBelow(text8, parseDocument(text8), path42, valueText, dialect);
 }
-function insertValue(text7, path42, valueText, dialect, precedes) {
+function insertValue(text8, path42, valueText, dialect, precedes) {
   const parentPath = path42.slice(0, -1);
   const leaf2 = path42[path42.length - 1];
-  const parent = nodeAt(parseDocument(text7), parentPath);
+  const parent = nodeAt(parseDocument(text8), parentPath);
   if (leaf2 === void 0 || parent?.kind !== "object")
     throw new Json5EditError(
       `cannot insert ${path42.join(".")}: its parent is not an object`,
@@ -59300,20 +59300,20 @@ function insertValue(text7, path42, valueText, dialect, precedes) {
     );
   const member = entryText([leaf2], valueText, dialect);
   const next3 = precedes === null ? void 0 : parent.entries.find((e) => e.key === precedes);
-  if (next3 === void 0) return appendMember(text7, parent, member, dialect);
-  if (!startsLine(text7, next3.span.start))
-    return splice(text7, next3.span.start, next3.span.start, `${member}, `);
-  const indent2 = indentOfLine(text7, next3.span.start);
-  const eol = eolOf(text7);
-  const at = lineStartOf(text7, next3.span.start);
+  if (next3 === void 0) return appendMember(text8, parent, member, dialect);
+  if (!startsLine(text8, next3.span.start))
+    return splice(text8, next3.span.start, next3.span.start, `${member}, `);
+  const indent2 = indentOfLine(text8, next3.span.start);
+  const eol = eolOf(text8);
+  const at = lineStartOf(text8, next3.span.start);
   return splice(
-    text7,
+    text8,
     at,
     at,
     `${indent2}${reindent(member, indent2, eol)},${eol}`
   );
 }
-function setBelow(text7, start, path42, valueText, dialect) {
+function setBelow(text8, start, path42, valueText, dialect) {
   let node = start;
   for (let i = 0; i < path42.length; i++) {
     if (node.kind !== "object") {
@@ -59325,34 +59325,34 @@ function setBelow(text7, start, path42, valueText, dialect) {
     const entry = entryOf3(node, path42[i]);
     if (entry === void 0) {
       return appendMember(
-        text7,
+        text8,
         node,
         entryText(path42.slice(i), valueText, dialect),
         dialect
       );
     }
     if (i === path42.length - 1) {
-      const indent2 = indentOfLine(text7, entry.keySpan.start);
+      const indent2 = indentOfLine(text8, entry.keySpan.start);
       return splice(
-        text7,
+        text8,
         entry.value.span.start,
         entry.value.span.end,
-        reindent(valueText, indent2, eolOf(text7))
+        reindent(valueText, indent2, eolOf(text8))
       );
     }
     node = entry.value;
   }
   throw new Json5EditError("unreachable: path exhausted", 0);
 }
-function deleteValue(text7, path42, keep3 = 0) {
+function deleteValue(text8, path42, keep3 = 0) {
   if (path42.length === 0) {
     throw new Json5EditError("deleteValue needs a non-empty path", 0);
   }
   const parentPath = path42.slice(0, -1);
-  const parent = nodeAt(parseDocument(text7), parentPath);
+  const parent = nodeAt(parseDocument(text8), parentPath);
   const entry = parent === void 0 ? void 0 : entryOf3(parent, path42[path42.length - 1]);
-  if (entry === void 0 || parent?.kind !== "object") return text7;
-  const pruned = removeMember(text7, entry.span);
+  if (entry === void 0 || parent?.kind !== "object") return text8;
+  const pruned = removeMember(text8, entry.span);
   return parentPath.length > keep3 && parent.entries.length === 1 ? deleteValue(pruned, parentPath, keep3) : pruned;
 }
 var CHILD_KEYS = ["h", "v", "children"];
@@ -59394,8 +59394,8 @@ function* nodesIn(node, bareAt) {
     );
   }
 }
-function placementNodes(text7) {
-  const root = parseDocument(text7);
+function placementNodes(text8) {
+  const root = parseDocument(text8);
   const result = /* @__PURE__ */ new Map();
   for (const element of root.kind === "array" ? root.elements : [root]) {
     for (const { node } of nodesIn(element, null)) {
@@ -59413,28 +59413,28 @@ function hasSegmentRef(root, id2) {
   }
   return false;
 }
-function refAt(text7, rootPath, id2) {
-  const root = nodeAt(parseDocument(text7), rootPath);
+function refAt(text8, rootPath, id2) {
+  const root = nodeAt(parseDocument(text8), rootPath);
   if (root === void 0) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
     if (placementIdOf(node) !== id2) continue;
-    if (bareAt === null) return { text: text7, ref: node };
+    if (bareAt === null) return { text: text8, ref: node };
     const wrapped2 = setValue(
-      text7,
+      text8,
       bareAt,
-      `{ h: [${textOf(text7, node)}] }`,
+      `{ h: [${textOf(text8, node)}] }`,
       JSON5_DIALECT
     );
     return refAt(wrapped2, rootPath, id2);
   }
   return null;
 }
-function removeSegmentRef(text7, rootPath, target) {
-  const hit = refAt(text7, rootPath, target);
+function removeSegmentRef(text8, rootPath, target) {
+  const hit = refAt(text8, rootPath, target);
   return hit === null ? null : removeMember(hit.text, hit.ref.span);
 }
-function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
-  const hit = refAt(text7, rootPath, anchor);
+function insertSegmentRef(text8, rootPath, placement, anchor, relation) {
+  const hit = refAt(text8, rootPath, anchor);
   if (hit === null) return null;
   const { text: src, ref: ref2 } = hit;
   const newText = `{ seg: ${JSON.stringify(placement.seg)}, id: ${JSON.stringify(placement.id)} }`;
@@ -59452,8 +59452,8 @@ function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
   const pair = relation === "before" ? `${newText}, ${refText}` : `${refText}, ${newText}`;
   return splice(src, ref2.span.start, ref2.span.end, pair);
 }
-function setPlacementSetting(text7, rootPath, id2, setting, valueText) {
-  const hit = refAt(text7, rootPath, id2);
+function setPlacementSetting(text8, rootPath, id2, setting, valueText) {
+  const hit = refAt(text8, rootPath, id2);
   if (hit === null) return null;
   const { text: src, ref: ref2 } = hit;
   const settings = `{ ${keyText(setting)}: ${valueText} }`;
@@ -59575,9 +59575,9 @@ function findKeyOccurrence(source2, from, key) {
   const m = re.exec(source2);
   return m ? m.index : -1;
 }
-function lineFromOffset(source2, offset) {
+function lineFromOffset(source2, offset2) {
   let line = 1;
-  for (let i = 0; i < offset && i < source2.length; i++) {
+  for (let i = 0; i < offset2 && i < source2.length; i++) {
     if (source2.charCodeAt(i) === 10) line++;
   }
   return line;
@@ -60072,10 +60072,10 @@ var CONFIG_FLAGS = {
   "config-only": { type: "string" }
 };
 var isConfigFlag = (name) => Object.hasOwn(CONFIG_FLAGS, name);
-function requestedConfigTarget(argument, environment2, flag2 = "config") {
+function requestedConfigTarget(argument, environment2, flag3 = "config") {
   if (argument !== void 0)
     return {
-      source: flag2 === "config-only" ? "argument-only" : "argument",
+      source: flag3 === "config-only" ? "argument-only" : "argument",
       path: argument
     };
   if (environment2 !== void 0) {
@@ -60110,10 +60110,10 @@ var DISCLOSURE_GLYPH_CLOSE = "\u2715";
 var DISCLOSURE_CLOSE_ROLE = "warning";
 var DOOR_GLYPH = "\u{1F36B}";
 var DOOR_CLOSE_GLYPH = "\u2716";
-function cycleDisplayIssue(subject, count, members) {
-  if (count === 0) return `${subject} needs a display (the clickable text)`;
-  if (count !== 1 && count !== members) {
-    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count}`;
+function cycleDisplayIssue(subject, count2, members) {
+  if (count2 === 0) return `${subject} needs a display (the clickable text)`;
+  if (count2 !== 1 && count2 !== members) {
+    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count2}`;
   }
   return void 0;
 }
@@ -60146,8 +60146,8 @@ function disclosureTrigger(action2, closed2, open2) {
 function disclosureTriggerCall(action2, closed2, open2) {
   return `action "${action2}" ${closed2} ${open2}`;
 }
-function templateLiteral(text7) {
-  return `"${escapeTemplateLiteral(text7)}"`;
+function templateLiteral(text8) {
+  return `"${escapeTemplateLiteral(text8)}"`;
 }
 function disclosureStateVar(key, def) {
   return { kind: "state", key, default: def };
@@ -60290,7 +60290,7 @@ function feedsFact(feeds) {
 
 // src/config/menu-timeout.ts
 init_globals();
-var flashes = (count, seconds) => Array.from({ length: count * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
+var flashes = (count2, seconds) => Array.from({ length: count2 * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
 var CLOSING_FLASH = [
   ...flashes(3, 1),
   ...flashes(3, 0.25)
@@ -61611,14 +61611,14 @@ var PLAIN_CLICK = "left";
 function gestureName({ button, modifiers }) {
   return [...MODIFIERS.filter((m) => modifiers.has(m)), button].join("+");
 }
-function parseGesture(text7) {
-  const words3 = text7.split("+");
+function parseGesture(text8) {
+  const words3 = text8.split("+");
   const last2 = words3.pop();
   const button = BUTTONS.find((b) => b === last2);
   if (button === void 0)
     return {
       kind: "failed",
-      reason: `"${text7}" is not a gesture: it ends in a button (${BUTTONS.join(", ")}), after any of ${MODIFIERS.join(", ")} joined by +`
+      reason: `"${text8}" is not a gesture: it ends in a button (${BUTTONS.join(", ")}), after any of ${MODIFIERS.join(", ")} joined by +`
     };
   const modifiers = /* @__PURE__ */ new Set();
   for (const word of words3) {
@@ -61626,12 +61626,12 @@ function parseGesture(text7) {
     if (modifier === void 0)
       return {
         kind: "failed",
-        reason: `"${text7}" is not a gesture: "${word}" is not a modifier (${MODIFIERS.join(", ")})`
+        reason: `"${text8}" is not a gesture: "${word}" is not a modifier (${MODIFIERS.join(", ")})`
       };
     if (modifiers.has(modifier))
       return {
         kind: "failed",
-        reason: `"${text7}" is not a gesture: it names ${modifier} twice`
+        reason: `"${text8}" is not a gesture: it names ${modifier} twice`
       };
     modifiers.add(modifier);
   }
@@ -63185,9 +63185,9 @@ var SHA2_32B = class extends HashMD {
     this.G = G | 0;
     this.H = H | 0;
   }
-  process(view, offset) {
-    for (let i = 0; i < 16; i++, offset += 4)
-      SHA256_W[i] = view.getUint32(offset, false);
+  process(view, offset2) {
+    for (let i = 0; i < 16; i++, offset2 += 4)
+      SHA256_W[i] = view.getUint32(offset2, false);
     for (let i = 16; i < 64; i++) {
       const W15 = SHA256_W[i - 15];
       const W2 = SHA256_W[i - 2];
@@ -63738,10 +63738,10 @@ var Lexer = class {
   readIdentifier(start) {
     const startOffset = this.offset;
     while (isIdentPart(this.src[this.offset] ?? "")) this.advanceBy(1);
-    const text7 = this.src.slice(startOffset, this.offset);
-    const kw = KEYWORDS.get(text7);
-    if (kw) return this.makeToken(kw, text7, start);
-    return this.makeToken("Identifier", text7, start);
+    const text8 = this.src.slice(startOffset, this.offset);
+    const kw = KEYWORDS.get(text8);
+    if (kw) return this.makeToken(kw, text8, start);
+    return this.makeToken("Identifier", text8, start);
   }
   skipActionSpaces() {
     while (this.offset < this.src.length) {
@@ -64318,8 +64318,8 @@ function splitVariableIdents(value) {
   return [value.slice(0, dotIdx), ...value.slice(dotIdx + 1).split(".")];
 }
 function numberFromToken(t2) {
-  const text7 = t2.value;
-  const cleaned = text7.replace(/_/g, "");
+  const text8 = t2.value;
+  const cleaned = text8.replace(/_/g, "");
   const isComplex = cleaned.toLowerCase().endsWith("i");
   const body = isComplex ? cleaned.slice(0, -1) : cleaned;
   const isFloat = !isComplex && (body.includes(".") || !body.startsWith("0x") && !body.startsWith("0X") && /[eE]/.test(body) || (body.startsWith("0x") || body.startsWith("0X")) && /[pP]/.test(body));
@@ -64327,7 +64327,7 @@ function numberFromToken(t2) {
   const base = {
     type: "Number",
     pos: t2.pos,
-    text: text7,
+    text: text8,
     isInt,
     isUint: false,
     isFloat,
@@ -64366,9 +64366,9 @@ function runeNumberFromToken(t2, source2) {
     intValue: BigInt(inner)
   };
 }
-function parseIntegerLiteral(text7) {
+function parseIntegerLiteral(text8) {
   let sign = 1n;
-  let body = text7;
+  let body = text8;
   if (body.startsWith("+")) body = body.slice(1);
   else if (body.startsWith("-")) {
     sign = -1n;
@@ -64376,8 +64376,8 @@ function parseIntegerLiteral(text7) {
   }
   return sign * BigInt(body);
 }
-function parseFloatLiteral(text7) {
-  return Number(text7);
+function parseFloatLiteral(text8) {
+  return Number(text8);
 }
 function decodeStringLiteral(raw, pos, source2) {
   if (raw.startsWith("`") || !raw.includes("\\")) return raw.slice(1, -1);
@@ -64952,13 +64952,13 @@ function badVerb(verb, arg, toString3, isT) {
   return `%!${verb}(${goPrintfType(arg)}=${formatLeafV(arg, toString3, isT)})`;
 }
 function applyWidth(spec, body) {
-  const flag2 = spec.match(/^([+\-# 0]*)/)?.[1] ?? "";
-  const widthMatch = spec.slice(flag2.length).match(/^(\d+)/);
+  const flag3 = spec.match(/^([+\-# 0]*)/)?.[1] ?? "";
+  const widthMatch = spec.slice(flag3.length).match(/^(\d+)/);
   if (!widthMatch) return body;
   const width = Number(widthMatch[1]);
   if (body.length >= width) return body;
   const pad = " ".repeat(width - body.length);
-  return flag2.includes("-") ? body + pad : pad + body;
+  return flag3.includes("-") ? body + pad : pad + body;
 }
 function formatV(value, toString3, isT) {
   try {
@@ -65395,8 +65395,8 @@ var Engine = class {
     this.isT = isOutput;
     this.concat = config.concat ?? ((parts) => {
       if (parts.every((part) => typeof part === "string")) {
-        const text7 = parts.join("");
-        if (isOutput(text7)) return text7;
+        const text8 = parts.join("");
+        if (isOutput(text8)) return text8;
       }
       throw new Error("include with non-string output requires EngineConfig.concat");
     });
@@ -67445,8 +67445,8 @@ function sub(a, b) {
 function subf(a, ...rest3) {
   return rest3.reduce((acc, v) => acc - v, a);
 }
-function until(count) {
-  return untilStep(0, count, count < 0 ? -1 : 1);
+function until(count2) {
+  return untilStep(0, count2, count2 < 0 ? -1 : 1);
 }
 function sprigMath() {
   return {
@@ -67580,11 +67580,11 @@ function runes(s) {
 function goSplit(sep, s) {
   return sep === "" ? runes(s) : s.split(sep);
 }
-function abbreviateFull(cps, offset, maxWidth) {
+function abbreviateFull(cps, offset2, maxWidth) {
   if (cps.length === 0) return "";
   if (maxWidth < 4) throw new Error("stringutils illegal argument: Minimum abbreviation width is 4");
   if (cps.length <= maxWidth) return cps.join("");
-  const start = Math.min(offset, cps.length - (maxWidth - 3));
+  const start = Math.min(offset2, cps.length - (maxWidth - 3));
   if (start <= 4) return `${cps.slice(0, maxWidth - 3).join("")}...`;
   if (maxWidth < 7) throw new Error("stringutils illegal argument: Minimum abbreviation width with offset is 7");
   if (start + maxWidth - 3 < cps.length) return `...${abbreviateFull(cps.slice(start), 0, maxWidth - 3)}`;
@@ -68765,13 +68765,13 @@ var ColorSpecError = class extends Error {
   }
 };
 function resolveSegmentColors(active2, drawnAt, bgTemplate, fgTemplate, scope) {
-  const { palette, tint, text: text7 } = active2;
+  const { palette, tint, text: text8 } = active2;
   const bgSpec = evalToPlainText(bgTemplate, scope);
   const filled3 = bgSpec !== NO_FILL;
   const bgColor = !filled3 ? groundOf2(palette) : bgSpec !== void 0 ? resolveRef(palette, bgSpec, "bg") : tint;
   active2.bg = bgColor;
   const fgSpec = evalToPlainText(fgTemplate, scope);
-  const chosen = (ground) => ground.hex === tint.hex ? text7 : textOn2(palette, ground, drawnAt);
+  const chosen = (ground) => ground.hex === tint.hex ? text8 : textOn2(palette, ground, drawnAt);
   const fgColor = fgSpec !== void 0 ? resolveRef(palette, fgSpec, "fg") : filled3 ? chosen(bgColor) : void 0;
   return new Style({
     ...filled3 && { bgcolor: ColorSpec.fromRgba(bgColor) },
@@ -69351,7 +69351,7 @@ var menuControl = (name) => {
 var CONTROL_BY_NAME = perSetting(menuControl);
 var CONTROLS = Object.values(CONTROL_BY_NAME);
 var controlsUnder = (place) => CONTROLS.filter((c) => within(c.place, place));
-var markedDisplay = (place) => (text7) => `(print ${templateLiteral(text7)} (ternary ${templateLiteral(DRIFT_MARK)} "" ${anyResettable(
+var markedDisplay = (place) => (text8) => `(print ${templateLiteral(text8)} (ternary ${templateLiteral(DRIFT_MARK)} "" ${anyResettable(
   controlsUnder(place)
 )}))`;
 var nodesForControl = (name) => {
@@ -69382,11 +69382,11 @@ var SAVE_COUNTS = [
   "history.undo",
   "history.redo"
 ];
-var saveCountVar = (count) => `${SETTINGS_NS}${count}`;
+var saveCountVar = (count2) => `${SETTINGS_NS}${count2}`;
 var UNSAVED_VAR = saveCountVar("unsaved");
-var counted = (count, body) => ({
+var counted = (count2, body) => ({
   body,
-  shown: `(gt .${saveCountVar(count)} 0)`
+  shown: `(gt .${saveCountVar(count2)} 0)`
 });
 var SAVE_LABEL = `(printf "\u{1F4BE} save %d" .${UNSAVED_VAR})`;
 var writableLayers = (roles2) => `(or ${roles2.map((role) => `.${layerVar(role)}`).join(" ")})`;
@@ -69731,10 +69731,10 @@ function settingsArtifacts(doorGlyph) {
       default: false
     };
   }
-  for (const count of SAVE_COUNTS) {
-    artifacts.variables[saveCountVar(count)] = {
+  for (const count2 of SAVE_COUNTS) {
+    artifacts.variables[saveCountVar(count2)] = {
       kind: "input",
-      path: count,
+      path: count2,
       type: "number",
       default: 0
     };
@@ -70026,10 +70026,10 @@ function labelChrome(child, decl, ctx, configure) {
     )
   };
 }
-function labelSegment(ctx, key, child, decl, text7) {
+function labelSegment(ctx, key, child, decl, text8) {
   const name = `${LABEL_NS}${key}:${child.name}`;
   ctx.artifacts.segments[name] = {
-    template: `{{ "${escapeTemplateLiteral(text7)}" }}`,
+    template: `{{ "${escapeTemplateLiteral(text8)}" }}`,
     ...decl.palette !== void 0 && { palette: decl.palette }
   };
   return name;
@@ -70359,8 +70359,8 @@ function parseOffset(raw) {
 }
 function parseStep(raw) {
   if (raw === RANDOM) return { ok: true, step: STEP_RANDOM };
-  const offset = parseOffset(raw);
-  if (offset.ok) return { ok: true, step: stepOffset(offset.by) };
+  const offset2 = parseOffset(raw);
+  if (offset2.ok) return { ok: true, step: stepOffset(offset2.by) };
   return {
     ok: false,
     problem: `a step is a whole number of options or "${RANDOM}", got ${JSON.stringify(raw)}`
@@ -70387,16 +70387,16 @@ var availableRing = (options, unavailable2, centre) => options.filter(
 );
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
-  const count = options.length;
+  const count2 = options.length;
   const centre = centreOf(options, current);
-  return (offset) => ((centre + offset % count) % count + count) % count;
+  return (offset2) => ((centre + offset2 % count2) % count2 + count2) % count2;
 }
-function randomOther(seed, count, centre) {
+function randomOther(seed, count2, centre) {
   let h = Math.imul(seed ^ seed >>> 16, 73244475);
   h = Math.imul(h ^ h >>> 16, 73244475);
   h ^= h >>> 16;
-  if (centre < 0) return (h >>> 0) % count;
-  return (centre + 1 + (h >>> 0) % Math.max(count - 1, 1)) % count;
+  if (centre < 0) return (h >>> 0) % count2;
+  return (centre + 1 + (h >>> 0) % Math.max(count2 - 1, 1)) % count2;
 }
 function landing(options, current, step4, instant) {
   const at = ringAround(options, current);
@@ -70446,7 +70446,7 @@ function dealReel(track2, options) {
   const resolution = 2 ** (Math.floor(Math.log2(stop2)) - 52);
   const gapLimit = Math.min(1.4, 0.8 * stop2 * (1 - 1 / BRAKE));
   const finalGap = Math.floor(gapLimit / resolution) * resolution;
-  const tailSpan = (count) => finalGap * (1 - BRAKE ** -count) / (1 - 1 / BRAKE);
+  const tailSpan = (count2) => finalGap * (1 - BRAKE ** -count2) / (1 - 1 / BRAKE);
   let tail = Math.max(
     1,
     1 + Math.floor(Math.log(finalGap * CRUISE_HZ) / Math.log(BRAKE))
@@ -70746,8 +70746,8 @@ function layerForRole(chain, role) {
 function layerAtPath(chain, path42) {
   return chain.find((layer) => layer.path === path42);
 }
-function contentOfText(text7) {
-  return text7 === null ? { kind: "absent" } : { kind: "text", text: text7 };
+function contentOfText(text8) {
+  return text8 === null ? { kind: "absent" } : { kind: "text", text: text8 };
 }
 function writable(content) {
   return content.kind !== "unreadable";
@@ -70950,14 +70950,14 @@ var readOr = (read3, value, refused2) => {
     return refused2(thrown2);
   }
 };
-var jsonOf = (text7) => {
+var jsonOf = (text8) => {
   try {
-    return JSON.parse(text7);
+    return JSON.parse(text8);
   } catch {
-    return unread(`is not JSON: ${text7.slice(0, 80)}`);
+    return unread(`is not JSON: ${text8.slice(0, 80)}`);
   }
 };
-var lineOf3 = (read3) => (text7) => read3(jsonOf(text7));
+var lineOf3 = (read3) => (text8) => read3(jsonOf(text8));
 var string = (value) => typeof value === "string" ? value : unread(`expected a string, found ${found(value)}`);
 var number = (value) => typeof value === "number" && Number.isFinite(value) ? value : unread(`expected a finite number, found ${found(value)}`);
 var boolean = (value) => typeof value === "boolean" ? value : unread(`expected true or false, found ${found(value)}`);
@@ -71064,10 +71064,10 @@ var firstOf = (...members) => (value) => {
 var unreadText = (reason, where) => `could not be read: ${reason} \u2014 ${where}`;
 var readOrEmpty = (result, empty3) => result.kind === "ok" ? result.value : empty3;
 var kept = (value, dropped2 = []) => ({ kind: "ok", value: { value, dropped: dropped2 } });
-function documentOf(text7, parse3) {
+function documentOf(text8, parse3) {
   let doc;
   try {
-    doc = JSON.parse(text7);
+    doc = JSON.parse(text8);
   } catch (e) {
     return {
       kind: "failed",
@@ -71191,26 +71191,26 @@ function eventHoldAt(event, holdS, at, render4) {
 }
 var TEXT_LIMIT = 2048;
 var OMITTED = "\u2026\n";
-function heldEventText(text7) {
-  if (text7.length <= TEXT_LIMIT) return text7;
+function heldEventText(text8) {
+  if (text8.length <= TEXT_LIMIT) return text8;
   const split4 = Math.floor((TEXT_LIMIT - OMITTED.length - 1) / 2);
   const tail = TEXT_LIMIT - OMITTED.length - 1 - split4;
-  return `${text7.slice(0, split4)}
-${OMITTED}${text7.slice(-tail)}`.toWellFormed();
+  return `${text8.slice(0, split4)}
+${OMITTED}${text8.slice(-tail)}`.toWellFormed();
 }
-function appendText(previous2, text7) {
-  if (previous2 === null) return heldEventText(text7);
-  const room = TEXT_LIMIT - text7.length;
+function appendText(previous2, text8) {
+  if (previous2 === null) return heldEventText(text8);
+  const room = TEXT_LIMIT - text8.length;
   if (previous2.length + 1 <= room) return `${previous2}
-${text7}`;
-  if (room < OMITTED.length) return heldEventText(text7);
+${text8}`;
+  if (room < OMITTED.length) return heldEventText(text8);
   const tail = room - OMITTED.length - 1;
   return tail > 0 ? `${OMITTED}${previous2.slice(-tail)}
-${text7}`.toWellFormed() : `${OMITTED}${text7}`;
+${text8}`.toWellFormed() : `${OMITTED}${text8}`;
 }
-function joinedEvent(last2, text7, at) {
+function joinedEvent(last2, text8, at) {
   return {
-    text: appendText(last2 === null || last2.answered ? null : last2.text, text7),
+    text: appendText(last2 === null || last2.answered ? null : last2.text, text8),
     at,
     revision: (last2?.revision ?? 0) + 1,
     answered: false
@@ -71226,10 +71226,10 @@ function sameOccurrence(a, b) {
 // src/daemon/foundations/click-error.ts
 var KEY = CLICK_ERROR_KEY;
 var CLICK_ERROR_HOLD_S = 5;
-function holdClickError(state, sessionId2, text7, at) {
+function holdClickError(state, sessionId2, text8, at) {
   const record3 = joinedEvent(
     lastClickError(state, sessionId2),
-    text7,
+    text8,
     at
   );
   state.set(sessionId2, KEY, JSON.stringify(record3));
@@ -71259,10 +71259,10 @@ function isClickErrorRecord(raw) {
 }
 function recordOf(raw) {
   const value = JSON.parse(raw);
-  const { text: text7, at, answered, revision } = value ?? {};
-  if (typeof text7 !== "string" || typeof at !== "number" || typeof answered !== "boolean" || typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1)
+  const { text: text8, at, answered, revision } = value ?? {};
+  if (typeof text8 !== "string" || typeof at !== "number" || typeof answered !== "boolean" || typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1)
     throw new Error(`click error record ${raw} is not one this build writes`);
-  return { text: text7, at, answered, revision };
+  return { text: text8, at, answered, revision };
 }
 
 // src/renderer-interface/stored-state.ts
@@ -73096,7 +73096,7 @@ function read_readonly_currentDir_string_readonly_proj(v) {
   return {
     currentDir: field(o, "currentDir", string),
     projectDir: field(o, "projectDir", string),
-    ...optional(o, "addedDirs", read_readonly_string)
+    addedDirs: field(o, "addedDirs", read_readonly_string)
   };
 }
 function read_readonly_id_string_readonly_displayName_(v) {
@@ -77161,8 +77161,8 @@ function tmuxPaneOf(tmux2) {
   return { kind: "pane", hint: tmux2 };
 }
 var SERVER_PID_TEXT = /^[1-9]\d*$/;
-var parseServerPid = (text7) => {
-  const pid2 = SERVER_PID_TEXT.test(text7) ? Number(text7) : null;
+var parseServerPid = (text8) => {
+  const pid2 = SERVER_PID_TEXT.test(text8) ? Number(text8) : null;
   return isServerPid(pid2) ? pid2 : null;
 };
 function tmuxParts(env2) {
@@ -77587,10 +77587,10 @@ function sayWrite(key, value) {
 }
 var COPIED_LENGTH = 60;
 var ELISION = "...";
-function saidCopy(text7) {
-  const chars = [...text7];
+function saidCopy(text8) {
+  const chars = [...text8];
   const kept2 = Math.floor((COPIED_LENGTH - ELISION.length) / 2);
-  return chars.length <= COPIED_LENGTH ? text7 : `${chars.slice(0, kept2).join("")}${ELISION}${chars.slice(-kept2).join("")}`;
+  return chars.length <= COPIED_LENGTH ? text8 : `${chars.slice(0, kept2).join("")}${ELISION}${chars.slice(-kept2).join("")}`;
 }
 var said = (words3, quoted2 = "") => ({ words: words3, quoted: quoted2 });
 var SAYS = {
@@ -77612,8 +77612,8 @@ var SAYS = {
       `turn ${menuOfKey(pageKey)?.menu ?? pageKey} ${by.startsWith("-") ? "back" : "forward"} a page`
     )
   ],
-  [VERB_COPY]: ([text7]) => {
-    const copied3 = saidCopy(text7);
+  [VERB_COPY]: ([text8]) => {
+    const copied3 = saidCopy(text8);
     return [said(`copy ${copied3}`, copied3)];
   },
   [VERB_OPEN_VSCODE]: ([target]) => [said(`open ${target} in vs code`, target)],
@@ -77654,7 +77654,7 @@ var SAYS = {
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
 };
-var spell = (text7) => encodeURIComponent(text7).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
+var spell = (text8) => encodeURIComponent(text8).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
 var SESSION_WRITES = /* @__PURE__ */ new Set([
   VERB_SET_STATE,
   VERB_STEP_STATE,
@@ -77757,11 +77757,7 @@ function parseHandlerUrl(rawUrl) {
 }
 var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
   VERB_ATTACH_RENDERER,
-  VERB_SET_STATE,
-  VERB_STEP_STATE,
-  VERB_TOGGLE_MEMBER,
-  VERB_RING_STATE,
-  VERB_TURN_PAGE,
+  ...SESSION_WRITES,
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_RING_CONFIG,
@@ -77974,12 +77970,12 @@ function toolbar(o, top, width) {
   }
   return compact2.filter((c) => kept2.has(c)).reduce((row, c) => row.append(c), o.background.blankCopy().toBuilder()).finish();
 }
-function takeRow(text7, start, room, nextRoom = room) {
-  const rest3 = text7.plain.slice(start.offset);
+function takeRow(text8, start, room, nextRoom = room) {
+  const rest3 = text8.plain.slice(start.offset);
   const fitting = cellFit(rest3, asCellCol(room));
   if (fitting.length === rest3.length) {
     return {
-      end: text7.plain.length,
+      end: text8.plain.length,
       next: { line: start.line + 1, offset: 0 }
     };
   }
@@ -77990,17 +77986,17 @@ function takeRow(text7, start, room, nextRoom = room) {
     else if (nextRoom > room && cellLen(/^\S+/u.exec(rest3)?.[0] ?? "") <= nextRoom)
       return { end: start.offset, next: start };
   }
-  const offset = start.offset + end;
-  const spaces = /^\s*/u.exec(text7.plain.slice(offset))[0].length;
-  const after = offset + spaces;
+  const offset2 = start.offset + end;
+  const spaces = /^\s*/u.exec(text8.plain.slice(offset2))[0].length;
+  const after = offset2 + spaces;
   return {
-    end: offset,
-    next: after === text7.plain.length ? { line: start.line + 1, offset: 0 } : { line: start.line, offset: after }
+    end: offset2,
+    next: after === text8.plain.length ? { line: start.line + 1, offset: 0 } : { line: start.line, offset: after }
   };
 }
-function pastGrapheme(text7, from) {
-  const offset = from.offset + graphemes(text7.plain.slice(from.offset))[0].length;
-  return offset === text7.plain.length ? { line: from.line + 1, offset: 0 } : { line: from.line, offset };
+function pastGrapheme(text8, from) {
+  const offset2 = from.offset + graphemes(text8.plain.slice(from.offset))[0].length;
+  return offset2 === text8.plain.length ? { line: from.line + 1, offset: 0 } : { line: from.line, offset: offset2 };
 }
 function textPanel(content, o) {
   const width = Math.max(1, o.width);
@@ -78090,15 +78086,15 @@ function textPanel(content, o) {
     }
   }
   const anchor = clamp(o.scroll.anchor);
-  let offset = 0;
+  let offset2 = 0;
   if (anchor.offset) {
     for (const cluster of graphemes(lines2[anchor.line].plain)) {
-      if (offset + cluster.length > anchor.offset) break;
-      offset += cluster.length;
-      if (offset === anchor.offset) break;
+      if (offset2 + cluster.length > anchor.offset) break;
+      offset2 += cluster.length;
+      if (offset2 === anchor.offset) break;
     }
   }
-  let top = { line: anchor.line, offset };
+  let top = { line: anchor.line, offset: offset2 };
   const origin = top;
   const direction = Math.sign(o.scroll.pages);
   let pages = 0;
@@ -78160,9 +78156,9 @@ var NEUTRALIZED_RANGES = [
 function isControlChar(code) {
   return NEUTRALIZED_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
 }
-function sanitizeText(text7) {
+function sanitizeText(text8) {
   let sanitized2 = "";
-  for (const ch of text7) {
+  for (const ch of text8) {
     sanitized2 += isControlChar(ch.codePointAt(0) ?? 0) ? " " : ch;
   }
   return sanitized2.replace(/\s+/g, " ").trim();
@@ -78514,20 +78510,20 @@ function fromGround(effect, ground) {
 function paintedOn(effect, owners) {
   return (row) => confined(() => effect(row), ...owners)(row);
 }
-function noiseOffset(text7) {
+function noiseOffset(text8) {
   let hash2 = 2166136261;
-  for (let i = 0; i < text7.length; i++) {
-    hash2 ^= text7.charCodeAt(i);
+  for (let i = 0; i < text8.length; i++) {
+    hash2 ^= text8.charCodeAt(i);
     hash2 = Math.imul(hash2, 16777619) >>> 0;
   }
   return hash2 / 4294967296;
 }
 var NOISE_DEPTH = 4096;
-function closingFlash(fill, text7, begins) {
+function closingFlash(fill, text8, begins) {
   const lit = (look, { pair: { terminal } }) => ({
     ...look,
     bg: terminal.bg ? look.bg : fill,
-    fg: terminal.fg ? look.fg : terminal.bg ? fill : text7
+    fg: terminal.fg ? look.fg : terminal.bg ? fill : text8
   });
   const dark = (colors) => colors;
   const holds3 = CLOSING_FLASH.reduceRight(
@@ -83053,10 +83049,10 @@ function lookOf(style2, depth) {
     ...underlineColor && { underlineColor: drawnColor2(underlineColor) }
   };
 }
-function runOf2({ text: text7, style: style2 }, depth) {
+function runOf2({ text: text8, style: style2 }, depth) {
   const link = style2 === void 0 ? void 0 : linkFromStyle(style2);
   return {
-    text: text7,
+    text: text8,
     ...style2 !== void 0 && depth !== null && lookOf(style2, depth),
     ...link !== void 0 && { link }
   };
@@ -83068,7 +83064,7 @@ function runLines(segments, depth) {
   );
 }
 function segmentOf({
-  text: text7,
+  text: text8,
   fg,
   bg,
   attrs = [],
@@ -83077,7 +83073,7 @@ function segmentOf({
   link
 }) {
   return new Segment(
-    text7,
+    text8,
     new Style({
       color: fg,
       bgcolor: bg,
@@ -83309,9 +83305,9 @@ function preparePlacedStrip(items2, options) {
   let start = 0;
   for (let end = 1; end <= cells.length; end++) {
     if (end < cells.length && !items2[end].breakBefore) continue;
-    const offset = start;
+    const offset2 = start;
     const separator = {
-      join: (left, right, { index }) => joiner.join(left, right, { index: offset + index })
+      join: (left, right, { index }) => joiner.join(left, right, { index: offset2 + index })
     };
     strips.push(new FlexStrip(cells.slice(start, end), { separator }));
     start = end;
@@ -83407,13 +83403,13 @@ var HANDOFF_SEVERITY = {
   glyph: RENDERER_GLYPH
 };
 var colorsOf = (severity) => DIAGNOSTIC_LEVELS[severity.level].colors;
-function diagnosticSpan(text7, link) {
-  return { text: sanitizeText(text7), link };
+function diagnosticSpan(text8, link) {
+  return { text: sanitizeText(text8), link };
 }
 function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   const plain = /* @__PURE__ */ new Set();
-  const plainOf2 = (text7) => {
-    const made = plainMessage(text7, plainSeverity(text7.level));
+  const plainOf2 = (text8) => {
+    const made = plainMessage(text8, plainSeverity(text8.level));
     for (const m of made) plain.add(m);
     return made;
   };
@@ -83493,10 +83489,10 @@ function scrollOf(raw) {
     raw ?? ""
   );
   if (!match) return null;
-  const [, key, line, offset, pages, speed2, since] = match;
+  const [, key, line, offset2, pages, speed2, since] = match;
   if (!Number.isSafeInteger(Number(key))) return null;
   if (line === void 0) return { key, scroll: MANUAL_SCROLL };
-  const top = { line: Number(line), offset: Number(offset) };
+  const top = { line: Number(line), offset: Number(offset2) };
   if (!Number.isSafeInteger(top.line) || !Number.isSafeInteger(top.offset) || !Number.isSafeInteger(Number(pages)) || since !== "off" && !Number.isFinite(Number(since)))
     return null;
   return {
@@ -83539,7 +83535,7 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   const key = viewerKey(list4, index - 1);
   const colors = colorsOf(shown.severity);
   const style2 = new Style({ bgcolor: colors.bg, color: colors.fg });
-  const text7 = (s, link) => new RichText(s, {
+  const text8 = (s, link) => new RichText(s, {
     end: "",
     style: link ? styleWithLink(style2, link) : style2
   });
@@ -83561,21 +83557,21 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
     says
   );
   const content = shown.lines.map((line) => {
-    const row = text7("").toBuilder();
+    const row = text8("").toBuilder();
     line.forEach((span, j) => {
       if (j) row.append(" ");
-      row.append(text7(span.text, span.link));
+      row.append(text8(span.text, span.link));
     });
     return row.finish();
   });
   const panel = textPanel(content, {
-    background: text7(""),
+    background: text8(""),
     width: geometry.width,
     maxLines: geometry.rows,
     scroll,
     tick: time.tick,
-    leading: text7("").append(text7("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
-    button: (label3, to2, says) => to2 ? text7(label3, control2(to2, says)) : new RichText(label3, {
+    leading: text8("").append(text8("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
+    button: (label3, to2, says) => to2 ? text8(label3, control2(to2, says)) : new RichText(label3, {
       end: "",
       style: style2.add(new Style({ dim: true }))
     }),
@@ -83583,7 +83579,7 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
       const buttons = [];
       if (index > 1)
         buttons.push(
-          text7(
+          text8(
             "\u2039",
             viewerLink(
               sessionId2,
@@ -83592,10 +83588,10 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
             )
           )
         );
-      buttons.push(text7(`[${index}/${list4.length}]`));
+      buttons.push(text8(`[${index}/${list4.length}]`));
       if (index < list4.length)
         buttons.push(
-          text7(
+          text8(
             "\u203A",
             viewerLink(
               sessionId2,
@@ -83605,7 +83601,7 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
           )
         );
       buttons.push(
-        text7(compact2 ? "\u29C9" : "\u29C9 copy", copyLink(sessionId2, by, key, index))
+        text8(compact2 ? "\u29C9" : "\u29C9 copy", copyLink(sessionId2, by, key, index))
       );
       return buttons;
     }
@@ -84305,7 +84301,7 @@ var MENU_FUNC = "menu";
 var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key)`;
 var isDictCall = (e) => e.kind === "call" && e.name === "dict";
 var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
-var legalDisplayCount = (count) => cycleDisplayIssue("", count, 2) === void 0;
+var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
 function analyzeMenuCall(call) {
   const issue2 = (message) => ({ kind: "issue", message });
   const [applyArg, ...tail] = call.argExprs;
@@ -84567,8 +84563,8 @@ var PATH = `${IDENTIFIER_TOKEN}(?:\\.${IDENTIFIER_TOKEN})*`;
 var OPERAND_RE = new RegExp(
   `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)|]|$)`
 );
-function operandAt(text7, dot, root) {
-  const input = text7.trimStart();
+function operandAt(text8, dot, root) {
+  const input = text8.trimStart();
   const wrapped2 = /^(\(\s*)+([^() |]+)(?:\s*\))+(?=[\s)|]|$)/.exec(input);
   const path42 = wrapped2 ? wrapped2[2] : input;
   const m = OPERAND_RE.exec(path42);
@@ -84781,8 +84777,8 @@ function callGraph(template, helpers) {
 }
 var REF_RE = new RegExp(`(?<![A-Za-z0-9_)$])(\\$?)\\.(${PATH})`, "g");
 function* dotRefs({ code, dot, root }) {
-  const text7 = code.replace(STRING_LITERAL_RE, "");
-  for (const r of [...text7.matchAll(REF_RE)]) {
+  const text8 = code.replace(STRING_LITERAL_RE, "");
+  for (const r of [...text8.matchAll(REF_RE)]) {
     const base = r[1] === "$" ? root : dot;
     if (base !== null) yield `${base}${r[2]}`;
   }
@@ -84928,7 +84924,7 @@ function bindSelf(template, self2, ns, namedBody = false) {
     }
   }
   return [...edits].sort(([a], [b]) => b - a).reduce(
-    (text7, [at, edit]) => text7.slice(0, at) + edit.value + text7.slice(at + edit.length),
+    (text8, [at, edit]) => text8.slice(0, at) + edit.value + text8.slice(at + edit.length),
     template
   );
 }
@@ -86713,21 +86709,21 @@ var withoutInputFormatting = (source2, separator = "") => source2.replace(format
 function inputText(source2) {
   if (!source2.includes("\x1B") && !source2.includes("\x9D"))
     return new RichText(source2);
-  const text7 = new RichTextBuilder();
+  const text8 = new RichTextBuilder();
   const decoder = new AnsiDecoder();
   let style2;
   let start = 0;
   for (const match of source2.matchAll(formatting)) {
-    text7.append(source2.slice(start, match.index), style2);
+    text8.append(source2.slice(start, match.index), style2);
     const sample = decoder.decodeLine(match[0] + "x");
     style2 = sample.spans[0]?.style ?? sample.style;
     start = match.index + match[0].length;
   }
-  text7.append(source2.slice(start), style2);
-  const [span] = text7.spans;
-  if (text7.spans.length === 1 && span?.start === 0 && span.end === text7.plain.length)
-    return new RichText(text7.plain, { style: span.style });
-  return text7.finish();
+  text8.append(source2.slice(start), style2);
+  const [span] = text8.spans;
+  if (text8.spans.length === 1 && span?.start === 0 && span.end === text8.plain.length)
+    return new RichText(text8.plain, { style: span.style });
+  return text8.finish();
 }
 
 // src/template-engine/datetime.ts
@@ -86764,10 +86760,10 @@ var MONTHS = [
 function zoneMinutes(zone) {
   const named3 = ZONES[zone.toUpperCase()];
   if (typeof named3 === "number") return named3;
-  const offset = /^(?:GMT)?([+-])(\d{1,2})(?::?(\d{2}))?$/i.exec(zone);
-  if (!offset) return NaN;
-  const hours = Number(offset[2]), minutes = Number(offset[3] ?? 0);
-  return hours <= 23 && minutes <= 59 ? (offset[1] === "-" ? -1 : 1) * (hours * 60 + minutes) : NaN;
+  const offset2 = /^(?:GMT)?([+-])(\d{1,2})(?::?(\d{2}))?$/i.exec(zone);
+  if (!offset2) return NaN;
+  const hours = Number(offset2[2]), minutes = Number(offset2[3] ?? 0);
+  return hours <= 23 && minutes <= 59 ? (offset2[1] === "-" ? -1 : 1) * (hours * 60 + minutes) : NaN;
 }
 function calendarStamp(year, month, day, hour = 0, minute = 0, second = 0, millis = 0) {
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 24 || minute > 59 || second > 59 || hour === 24 && minute + second + millis !== 0)
@@ -86795,32 +86791,32 @@ function legacyFields(source2) {
 }
 function withoutDateComments(source2) {
   let depth = 0;
-  let text7 = "";
+  let text8 = "";
   for (const char of source2) {
     if (char === "(") {
-      if (depth === 0 && text7 && !/\s$/.test(text7) && !/(?:GMT[+-]\d{1,2}(?::?\d{2})?|\b(?:UTC|GMT|[ECMP][SD]T)|\dZ)$/i.test(
-        text7
+      if (depth === 0 && text8 && !/\s$/.test(text8) && !/(?:GMT[+-]\d{1,2}(?::?\d{2})?|\b(?:UTC|GMT|[ECMP][SD]T)|\dZ)$/i.test(
+        text8
       ))
         return void 0;
       depth++;
     } else if (depth) {
       if (char === ")") depth--;
     } else {
-      text7 += char;
+      text8 += char;
     }
   }
-  return text7.trim();
+  return text8.trim();
 }
 function legacyInstant(source2, calendar) {
   const uncommented = withoutDateComments(source2);
   if (!uncommented) return NaN;
-  let text7 = uncommented.replace(/^-000000-(?=\d{2}-\d{2}(?:\s|$))/, "");
-  const zone = (text7.includes(":") || /GMT\s*[+-]/i.test(text7) ? /(?:\s*(?:GMT\s*)?([+-]\d{1,2}(?::?\d{2})?)|\s*(UTC|GMT|UT|[ECMP][SD]T|Z))$/i : /(?:\s+(UTC|GMT|UT|[ECMP][SD]T)|(?<=\d)\s*(Z))$/i).exec(text7);
-  if (zone) text7 = text7.slice(0, zone.index).trimEnd();
+  let text8 = uncommented.replace(/^-000000-(?=\d{2}-\d{2}(?:\s|$))/, "");
+  const zone = (text8.includes(":") || /GMT\s*[+-]/i.test(text8) ? /(?:\s*(?:GMT\s*)?([+-]\d{1,2}(?::?\d{2})?)|\s*(UTC|GMT|UT|[ECMP][SD]T|Z))$/i : /(?:\s+(UTC|GMT|UT|[ECMP][SD]T)|(?<=\d)\s*(Z))$/i).exec(text8);
+  if (zone) text8 = text8.slice(0, zone.index).trimEnd();
   const clock = /[,\s]+(\d{1,2}):(\d{0,2})(?::(\d{1,2})(?:\.(\d+))?)?(?:\s*([AP]M))?$/i.exec(
-    text7
+    text8
   );
-  const fields4 = legacyFields(clock ? text7.slice(0, clock.index) : text7);
+  const fields4 = legacyFields(clock ? text8.slice(0, clock.index) : text8);
   if (!fields4) return NaN;
   let hour = Number(clock?.[1] ?? 0);
   if (clock?.[5]) {
@@ -86929,11 +86925,11 @@ function tokenUnit(token) {
   }
 }
 function nextCivil(at, fields4, unit) {
-  const offset = fields4.offsetSeconds * SECOND2;
-  const local = at + offset;
-  if (unit < MONTH2) return (Math.floor(local / unit) + 1) * unit - offset;
+  const offset2 = fields4.offsetSeconds * SECOND2;
+  const local = at + offset2;
+  if (unit < MONTH2) return (Math.floor(local / unit) + 1) * unit - offset2;
   const date = /* @__PURE__ */ new Date(0);
-  const next3 = (unit === MONTH2 ? date.setUTCFullYear(fields4.year, fields4.month, 1) : date.setUTCFullYear(fields4.year + 1, 0, 1)) - offset;
+  const next3 = (unit === MONTH2 ? date.setUTCFullYear(fields4.year, fields4.month, 1) : date.setUTCFullYear(fields4.year + 1, 0, 1)) - offset2;
   return Number.isFinite(next3) ? next3 : Infinity;
 }
 function clockText(layout, timeZone, clock) {
@@ -86953,8 +86949,8 @@ function clockText(layout, timeZone, clock) {
     zoning ||= step4 === Infinity;
     usesZoneName ||= token === "MST";
   });
-  const text7 = tokens === layout ? inputText(measured4).plain : projected(fields4);
-  const differs = (boundary) => projected(calendar.partsAt(/* @__PURE__ */ new Date(+boundary))) !== text7;
+  const text8 = tokens === layout ? inputText(measured4).plain : projected(fields4);
+  const differs = (boundary) => projected(calendar.partsAt(/* @__PURE__ */ new Date(+boundary))) !== text8;
   let until2 = Infinity;
   if (unit === Infinity) {
     if (zoning) until2 = calendar.nextTransition(at, differs);
@@ -86977,7 +86973,7 @@ function clockText(layout, timeZone, clock) {
     validFrom: frame2.time,
     validUntil: dateBoundary(until2)
   });
-  return text7;
+  return text8;
 }
 function dateFunctions(timeZone, clock) {
   const calendar = calendarIn(timeZone);
@@ -86999,7 +86995,7 @@ function dateFunctions(timeZone, clock) {
     () => clock.civilDate(),
     () => timeZone,
     (date, zone) => forZone(zone).partsAt(date),
-    (text7) => dateInput(text7, calendar),
+    (text8) => dateInput(text8, calendar),
     (from, until2) => clock.frame().onValidity?.({
       validFrom: dateBoundary(from),
       validUntil: dateBoundary(until2)
@@ -87268,7 +87264,7 @@ function valueReads({ names, helpers, actions }) {
   });
   const ofTemplate = perTemplate(
     (template) => texts(template).flatMap(
-      (text7) => [...templateReads(text7, helpers).keys()].map((path42) => ({
+      (text8) => [...templateReads(text8, helpers).keys()].map((path42) => ({
         path: path42,
         reaches: variableRead(path42, names)
       }))
@@ -87276,8 +87272,8 @@ function valueReads({ names, helpers, actions }) {
   );
   const calls = perTemplate(
     (template) => new Set(
-      texts(template).flatMap((text7) => [
-        ...templateFunctions(text7, helpers)
+      texts(template).flatMap((text8) => [
+        ...templateFunctions(text8, helpers)
       ])
     )
   );
@@ -87296,10 +87292,10 @@ function valueReads({ names, helpers, actions }) {
     calls,
     ofVariable,
     possibleCaptureReads: perTemplate(
-      (template) => texts(template).flatMap((text7) => possibleCaptureReads(text7, helpers))
+      (template) => texts(template).flatMap((text8) => possibleCaptureReads(text8, helpers))
     ),
     includesComputedName: perTemplate(
-      (template) => texts(template).some((text7) => includesComputedName(text7, helpers))
+      (template) => texts(template).some((text8) => includesComputedName(text8, helpers))
     )
   };
 }
@@ -87740,7 +87736,7 @@ function withDroppedPlacements(config, owning, inserted) {
   };
 }
 function standIn3(name, cause, placements) {
-  const text7 = `\u26A0 ${name}: ${cause.join("; ")}`;
+  const text8 = `\u26A0 ${name}: ${cause.join("; ")}`;
   const values2 = /* @__PURE__ */ new Map();
   for (const n of placements) {
     for (const [key, value] of Object.entries(n.settings ?? {})) {
@@ -87752,7 +87748,7 @@ function standIn3(name, cause, placements) {
     [...values2].map(([key, vs]) => [key, settingFor(key, vs)])
   );
   return {
-    template: `{{ ${JSON.stringify(text7)} }}`,
+    template: `{{ ${JSON.stringify(text8)} }}`,
     bg: "error",
     description: "stands in for a segment whose plugin did not load",
     settings
@@ -91632,8 +91628,8 @@ function combinedWarnings(records) {
     const earlier = new Map(seen);
     for (const warning of record3.warnings) {
       const { key } = warning;
-      const count = earlier.get(key) ?? 0;
-      if (count > 0) earlier.set(key, count - 1);
+      const count2 = earlier.get(key) ?? 0;
+      if (count2 > 0) earlier.set(key, count2 - 1);
       else {
         seen.set(key, (seen.get(key) ?? 0) + 1);
         listed.push(warning);
@@ -91941,24 +91937,24 @@ function sizeCell(cell3, width, how) {
   }
   return cell3;
 }
-function cellParts({ lead, text: text7, trail }) {
+function cellParts({ lead, text: text8, trail }) {
   return [
     ...lead === void 0 ? [] : [lead],
-    text7,
+    text8,
     ...trail === void 0 ? [] : [trail]
   ];
 }
-function heldCell({ text: text7, placement, lead, trail }) {
+function heldCell({ text: text8, placement, lead, trail }) {
   return {
-    text: unlinked(text7),
+    text: unlinked(text8),
     placement,
     ...lead !== void 0 && { lead: unlinked(lead) },
     ...trail !== void 0 && { trail: unlinked(trail) }
   };
 }
-function unlinked(text7) {
-  const copy2 = text7.blankCopy(text7.plain).withFormat({ style: resolvedStyle(text7.style).clearMetaAndLinks() }).toBuilder();
-  for (const { start, end, style: style2 } of text7.spans)
+function unlinked(text8) {
+  const copy2 = text8.blankCopy(text8.plain).withFormat({ style: resolvedStyle(text8.style).clearMetaAndLinks() }).toBuilder();
+  for (const { start, end, style: style2 } of text8.spans)
     copy2.stylize(resolvedStyle(style2).clearMetaAndLinks(), start, end);
   return copy2.finish();
 }
@@ -93320,11 +93316,11 @@ function dividedToLine(item2, before, options) {
   const available = lineWidth(options) - options.padding;
   const maxCaps = maxCapBudget(item2.placement, options);
   if (fits(item2, available - maxCaps, options)) return [item2];
-  const text7 = item2.owner.expandTabs();
-  const taken2 = text7.plain.trim() === "" ? 0 : takenOnLine(before, item2, options);
+  const text8 = item2.owner.expandTabs();
+  const taken2 = text8.plain.trim() === "" ? 0 : takenOnLine(before, item2, options);
   const fold = (line2) => {
     const indent2 = Math.min(taken2, line2);
-    const divided2 = (indent2 > 0 ? text7.padLeft(1).padLeft(indent2 - 1, "x") : text7).withFormat({ noWrap: false, overflow: "fold" });
+    const divided2 = (indent2 > 0 ? text8.padLeft(1).padLeft(indent2 - 1, "x") : text8).withFormat({ noWrap: false, overflow: "fold" });
     const pieces2 = divided2.wrap({ maxWidth: line2 });
     return pieces2.flatMap((wrapped2, i) => {
       const piece = i === 0 && indent2 > 0 ? wrapped2.slice(indent2) : wrapped2;
@@ -93347,21 +93343,21 @@ function dividedToLine(item2, before, options) {
   return pieces;
 }
 function placeholderPieces(cell3, widths) {
-  const { text: text7, placement, lead } = cell3;
+  const { text: text8, placement, lead } = cell3;
   let trail = cell3.trail?.expandTabs();
-  const tails2 = widths.map(() => text7.blankCopy());
+  const tails2 = widths.map(() => text8.blankCopy());
   for (let i = widths.length - 1; i >= 0 && trail?.plain; --i) {
     const tail = trail.truncate(widths[i], { mode: "left", marker: "" });
     tails2[i] = tail;
     trail = trail.slice(0, trail.plain.length - tail.plain.length);
   }
-  const head2 = stripItem({ text: text7, placement, lead }).expandTabs();
+  const head2 = stripItem({ text: text8, placement, lead }).expandTabs();
   let at = 0;
   const pieces = widths.map((width, i) => {
     const tail = tails2[i];
     const room = width - tail.cellLength;
     const end = at + cellFit(head2.plain.slice(at), asCellCol(room)).length;
-    let owner2 = text7.blankCopy().append(head2.slice(at, end));
+    let owner2 = text8.blankCopy().append(head2.slice(at, end));
     owner2 = owner2.padRight(room - owner2.cellLength).append(tail);
     at = end;
     return { owner: owner2, placement };
@@ -93402,9 +93398,9 @@ function filled2(row, options, sizes) {
   const sized = [...row];
   demands.forEach(({ at, how }, i) => {
     const grow = share + (i === demands.length - 1 ? remainder : 0);
-    const { text: text7 } = row[at];
+    const { text: text8 } = row[at];
     if (grow === 0) return;
-    const value = sizeCell(text7, text7.cellLength + grow, how);
+    const value = sizeCell(text8, text8.cellLength + grow, how);
     sized[at] = { ...row[at], text: value };
     sizes?.set(row[at], value);
   });
@@ -93896,8 +93892,8 @@ function markStyle(bold, link) {
   const mark3 = new Style({ bold });
   return link === void 0 ? mark3 : styleWithLink(mark3, link);
 }
-function linkFragment(text7, link, active2, base) {
-  const rt = new RichText(text7, {
+function linkFragment(text8, link, active2, base) {
+  const rt = new RichText(text8, {
     style: Style.combine([base, markStyle(active2, link)])
   });
   return rt.withFormat({ overflow: "ignore", end: "" });
@@ -94571,11 +94567,11 @@ function stateCell(palette, background, drawnAt) {
 }
 function decoratedCell({
   tint,
-  text: text7
+  text: text8
 }) {
   return new Style({
     bgcolor: ColorSpec.fromRgba(tint),
-    color: ColorSpec.fromRgba(text7)
+    color: ColorSpec.fromRgba(text8)
   });
 }
 function closeOn(palette, ground, drawnAt) {
@@ -94624,8 +94620,8 @@ function swatch(palette) {
 }
 
 // src/render/option-paint.ts
-var cell2 = (text7, style2) => {
-  const drawn = typeof text7 === "string" ? new RichText(text7, { style: style2 }) : text7;
+var cell2 = (text8, style2) => {
+  const drawn = typeof text8 === "string" ? new RichText(text8, { style: style2 }) : text8;
   return drawn.withFormat({ overflow: "ignore", end: "" });
 };
 var currentMark = (current) => new Style({ bold: current });
@@ -94639,17 +94635,17 @@ function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground)
       ])
     );
   }
-  const text7 = stateCell(active2.palette, ground, drawnAt);
+  const text8 = stateCell(active2.palette, ground, drawnAt);
   return (_position, option, label3, current) => named2(
     label3,
-    Style.combine([text7, currentMark(current)]),
+    Style.combine([text8, currentMark(current)]),
     paletteOf(option, render4)
   );
 }
-var named2 = (label3, text7, palette) => cell2(
+var named2 = (label3, text8, palette) => cell2(
   RichText.fromFragments([
-    cell2(label3, text7),
-    cell2(" ", text7),
+    cell2(label3, text8),
+    cell2(" ", text8),
     swatch(palette)
   ])
 );
@@ -94657,12 +94653,12 @@ function labelPaint(render4, paletteOf, option, label3) {
   return paletteOf === void 0 ? cell2(label3) : named2(label3, void 0, paletteOf(option, render4));
 }
 function swatchPaint(active2, render4, paletteOf, drawnAt, ground) {
-  const text7 = stateCell(active2.palette, ground, drawnAt);
+  const text8 = stateCell(active2.palette, ground, drawnAt);
   return (_position, option, _label, current) => cell2(
     RichText.fromFragments([
-      cell2(current ? "[" : " ", text7),
+      cell2(current ? "[" : " ", text8),
       swatch(paletteOf(option, render4)),
-      cell2(current ? "]" : " ", text7)
+      cell2(current ? "]" : " ", text8)
     ])
   );
 }
@@ -94699,8 +94695,8 @@ function chunk2(items2, size) {
     (_, n) => items2.slice(n * size, (n + 1) * size)
   );
 }
-function fitCells(text7, width) {
-  return new RichText(text7).truncate(width, { marker: "\u2026" }).plain;
+function fitCells(text8, width) {
+  return new RichText(text8).truncate(width, { marker: "\u2026" }).plain;
 }
 
 // src/render/active-segment.ts
@@ -94708,13 +94704,13 @@ init_globals();
 function createActiveSegmentRef(drawnAt) {
   return { current: null, drawnAt };
 }
-function openSegment(ref2, placement, palette, disclosure, tint, text7) {
+function openSegment(ref2, placement, palette, disclosure, tint, text8) {
   const active2 = {
     placement,
     palette,
     disclosure,
     tint,
-    text: text7,
+    text: text8,
     bg: void 0,
     drops: []
   };
@@ -94763,8 +94759,8 @@ function requireActiveSegment(ref2, spelling) {
 // src/render/picker.ts
 var PICKER_PREV = "\u2190";
 var PICKER_NEXT = "\u2192";
-function cellWidth2(text7) {
-  return new RichText(text7).cellLength;
+function cellWidth2(text8) {
+  return new RichText(text8).cellLength;
 }
 function rowBudget(runtime) {
   const { width, chromeCols, padding } = renderBinding(runtime, "a row fit");
@@ -95250,7 +95246,7 @@ function swatchesFuncs(runtime, activeSegment) {
         }
         const drawnAt = activeSegment.drawnAt();
         const { options } = apply5;
-        const count = options.length;
+        const count2 = options.length;
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
@@ -95293,7 +95289,7 @@ function swatchesFuncs(runtime, activeSegment) {
             active2.bg
           ),
           closeOn(active2.palette, active2.bg, drawnAt),
-          count === 0 ? [] : steps2
+          count2 === 0 ? [] : steps2
         );
         return line;
       },
@@ -95308,8 +95304,8 @@ function swatchesFuncs(runtime, activeSegment) {
 var BAR_WORDS = ["~/code", "main", "opus", "42%", "5m", "$1.20"];
 function previewRows(palette, decor, opens, drawnAt) {
   const band = bandFor(palette, opens, drawnAt);
-  const chosen = (text7, colour) => ({
-    text: text7,
+  const chosen = (text8, colour) => ({
+    text: text8,
     colour,
     ink: textOn2(palette, colour, drawnAt)
   });
@@ -95335,9 +95331,9 @@ function previewRows(palette, decor, opens, drawnAt) {
 }
 function renderRow(groups, available) {
   const cells = groups.flatMap(
-    (group, g) => group.map(({ text: text7, colour, ink }, i) => ({
+    (group, g) => group.map(({ text: text8, colour, ink }, i) => ({
       gap: g > 0 && i === 0 ? " " : "",
-      cell: new RichText(` ${text7} `, {
+      cell: new RichText(` ${text8} `, {
         style: decoratedCell({ tint: colour, text: ink })
       })
     }))
@@ -95867,10 +95863,10 @@ function placeChildren(node, at) {
   }
   const axis = AXIS_OF[node.direction];
   const distribution = placedBy(node.distribution);
-  const [places, count, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf2(laid), widthOf2(laid) - 1];
+  const [places, count2, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf2(laid), widthOf2(laid) - 1];
   return places.map((index) => ({
     index,
-    count,
+    count: count2,
     distribution,
     axis,
     lineStart: 0,
@@ -96022,7 +96018,7 @@ function drawSegment(node, ctx) {
       ...line,
       place: BODY_PLACE[opens.placement](line)
     }));
-    const leadCell = (text7, style2, padding) => applySegmentLayout(fragmentsToCells([text7], style2), {
+    const leadCell = (text8, style2, padding) => applySegmentLayout(fragmentsToCells([text8], style2), {
       ...layoutOf(style2),
       width: "auto",
       padding
@@ -99565,26 +99561,6 @@ init_globals();
 init_globals();
 var import_path_browserify12 = __toESM(require_path_browserify(), 1);
 
-// src/claude-command-line.ts
-init_globals();
-
-// src/shell-word.ts
-init_globals();
-var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
-function singleQuoted(s) {
-  return `'${s.replaceAll("'", `'\\''`)}'`;
-}
-function shellWord(s) {
-  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
-}
-
-// src/claude-command-line.ts
-function claudeCommandLine(command2) {
-  const cd = command2.dir === void 0 ? "" : `cd ${shellWord(command2.dir)} && `;
-  const env2 = command2.env.map(([name, value]) => `${name}=${shellWord(value)} `).join("");
-  return `${cd}${env2}${[command2.program, ...command2.args].map(shellWord).join(" ")}`;
-}
-
 // src/claude-input/prompt-screen.ts
 init_globals();
 var ESC = String.fromCharCode(27);
@@ -99728,10 +99704,10 @@ function antigravityTodos(args) {
   const items2 = [];
   for (const raw of steps2) {
     const { title: title2, status } = typeof raw === "object" && raw !== null ? raw : {};
-    const text7 = antigravityText(title2);
-    if (text7 === void 0) return "has an update_steps step with no title";
+    const text8 = antigravityText(title2);
+    if (text8 === void 0) return "has an update_steps step with no title";
     items2.push({
-      text: text7,
+      text: text8,
       active: status === "in_progress",
       done: status === "done" || status === "skipped"
     });
@@ -100095,17 +100071,16 @@ var ANTIGRAVITY_AGENT_DEF = {
   // Gemini and the third-party models Antigravity CLI runs have windows of
   // their own sizes, which only its hook states.
   contextWindow: null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
-  resume: (workspace, conversation, appDataDir) => claudeCommandLine({
-    dir: workspace.project_dir,
-    env: appDataDir === void 0 ? [] : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
+  // `agy --resume` finds the conversation only under the app data
+  // directory the session ran with, which the launch sets by
+  // sessionVariables.dataDir.
+  launch: {
     program: "agy",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir])
-    ]
-  })
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/claude-code.ts
@@ -100182,18 +100157,6 @@ function extractClaudeHookFacts(raw) {
     ...effortLevel !== void 0 && { effortLevel },
     ...sessionName !== void 0 && { sessionName }
   };
-}
-function claudeResumeCommand(workspace, conversation, configDir) {
-  const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-  return claudeCommandLine({
-    dir: workspace.project_dir,
-    env: configDir === void 0 ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...added
-    ]
-  });
 }
 function claudeIdentityOf(raw) {
   return ok({
@@ -100273,7 +100236,16 @@ var CLAUDE_CODE_AGENT = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 2e5,
-  resume: claudeResumeCommand
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/muse.ts
@@ -100320,7 +100292,7 @@ function externalFeederDefinition(id2, displayName = id2) {
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    resume: null
+    launch: null
   };
 }
 var MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
@@ -100362,6 +100334,107 @@ function agentOf(id2) {
 function relaunchDriverOf(id2) {
   const { actions } = agentOf(id2);
   return actions.kind === "pane" && actions.attachRelaunch ? actions.driver : null;
+}
+
+// src/agents/launch.ts
+init_globals();
+
+// src/agent-command.ts
+init_globals();
+
+// src/shell-word.ts
+init_globals();
+var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
+function singleQuoted(s) {
+  return `'${s.replaceAll("'", `'\\''`)}'`;
+}
+function shellWord(s) {
+  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
+}
+
+// src/agent-command.ts
+function shellCommandLine(command2) {
+  const set2 = command2.env.flatMap(
+    ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
+  );
+  const words3 = [...set2, ...[command2.program, ...command2.args].map(shellWord)];
+  return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
+}
+
+// src/daemon/foundations/session-env.ts
+init_globals();
+function environmentKey(env2) {
+  const entries2 = Object.entries(env2).map((pair) => ({
+    name: import_buffer.Buffer.from(pair[0]),
+    pair
+  }));
+  entries2.sort((a, b) => a.name.compare(b.name));
+  return digestOf(entries2.map(({ pair }) => pair));
+}
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
+function plainEnvironment(env2) {
+  return Object.fromEntries(
+    Object.entries(env2).flatMap(
+      ([name, value]) => value === void 0 ? [] : [[name, value]]
+    )
+  );
+}
+function variableOf(env2, name) {
+  const value = ownValue(env2, name);
+  return value === void 0 ? ABSENT : ok(value);
+}
+var NOT_HEARD = {
+  kind: "failed",
+  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
+};
+var conversationOf = (session) => session.conversation === "started" ? session.sessionId : void 0;
+function sessionEnvironment(reported2, facts, names) {
+  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
+  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
+  const rest3 = Object.fromEntries(
+    Object.entries(reported2).filter(([name]) => !owned.has(name))
+  );
+  return {
+    ...rest3,
+    ...set2(names.sessionId, conversationOf(facts)),
+    ...set2(names.projectDir, facts.projectDir),
+    ...set2(names.dataDir, facts.dataDir)
+  };
+}
+
+// src/agents/launch.ts
+var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
+function commandOf({ sessionVariables, launch }, place, dataDir, args) {
+  const variable = sessionVariables.dataDir;
+  const flag3 = launch.addDirFlag;
+  return {
+    dir: place.projectDir,
+    env: [
+      ...launch.env,
+      ...variable === null ? [] : [[variable, dataDir ?? null]]
+    ],
+    program: launch.program,
+    args: [
+      ...args,
+      ...flag3 === null ? [] : place.addedDirs.flatMap((dir) => [flag3, dir])
+    ]
+  };
+}
+var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
+function resumeCommandOf(agent, place, dataDir, conversation) {
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null ? null : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
+}
+function resumeLineOf(definition, session) {
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
+  const conversation = conversationOf(session);
+  const command2 = conversation === void 0 ? startCommandOf(agent, workspace, dataDir) : resumeCommandOf(agent, workspace, dataDir, conversation);
+  return command2 === null ? null : shellCommandLine(command2);
 }
 
 // src/segments/git.ts
@@ -100502,22 +100575,24 @@ function repoNameFromUrl(url) {
   const name = (segments[segments.length - 1] ?? "").replace(/\.git$/, "");
   return name || null;
 }
-var WEB_PAGE_OF_SCHEME = {
-  https: (port) => ({ scheme: "https", port }),
-  http: (port) => ({ scheme: "http", port }),
-  ssh: () => ({ scheme: "https", port: "" }),
-  git: () => ({ scheme: "https", port: "" })
-};
 function remoteWebUrl(raw) {
   const ref2 = parseRemoteRef(raw);
   if (!ref2) return null;
-  if (!Object.hasOwn(WEB_PAGE_OF_SCHEME, ref2.scheme) || !ref2.host) return null;
-  const web = WEB_PAGE_OF_SCHEME[ref2.scheme](ref2.port);
+  const web = WEB_PAGE_OF_SCHEME.get(ref2.scheme)?.(ref2.port);
+  if (web === void 0 || !ref2.host) return null;
   const repoPath = ref2.path.replace(/\.git$/, "");
   if (!repoPath) return null;
   const authority = web.port ? `${ref2.host}:${web.port}` : ref2.host;
   return `${web.scheme}://${authority}/${repoPath}`;
 }
+var WEB_PAGE_OF_SCHEME = new Map(
+  Object.entries({
+    https: (port) => ({ scheme: "https", port }),
+    http: (port) => ({ scheme: "http", port }),
+    ssh: () => ({ scheme: "https", port: "" }),
+    git: () => ({ scheme: "https", port: "" })
+  })
+);
 function repoWebUrl(remotes) {
   const url = repoRemoteUrl(remotes);
   return url === null ? null : remoteWebUrl(url);
@@ -100541,7 +100616,7 @@ function parseStatusV2(stdout2) {
     workingTree: { staged: 0, unstaged: 0, untracked: 0, conflicts: 0 }
   };
   for (const line of stdout2.split("\n")) {
-    const header = /^# branch\.(\S+) (.*)$/.exec(line);
+    const header = /^# branch\.(\S+) ([\s\S]*)$/.exec(line);
     if (header) BRANCH_HEADERS.get(header[1])?.(read3, header[2].trim());
     else ENTRY_KINDS.get(line.charAt(0))?.(read3.workingTree, line);
   }
@@ -100573,12 +100648,14 @@ var countChange = (tree, line) => {
   if (line[2] !== ".") tree.staged++;
   if (line[3] !== ".") tree.unstaged++;
 };
-var ENTRY_KINDS = /* @__PURE__ */ new Map([
-  ["1", countChange],
-  ["2", countChange],
-  ["u", (tree) => void tree.conflicts++],
-  ["?", (tree) => void tree.untracked++]
-]);
+var ENTRY_KINDS = new Map(
+  Object.entries({
+    "1": countChange,
+    "2": countChange,
+    u: (tree) => void tree.conflicts++,
+    "?": (tree) => void tree.untracked++
+  })
+);
 function parseForgePr({ cli, fields: fields4, states }, stdout2) {
   let json2;
   try {
@@ -100817,7 +100894,7 @@ function hookFieldsOf(sighting2) {
       ...rawWorkspace,
       current_dir: sighting2.workspace.currentDir,
       project_dir: sighting2.workspace.projectDir,
-      added_dirs: sighting2.workspace.addedDirs ?? []
+      added_dirs: sighting2.workspace.addedDirs
     }
   };
 }
@@ -100997,12 +101074,7 @@ function composePayload(facts, inputs, draw3) {
     expiresAt
   }));
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting2.workspace.currentDir,
-    project_dir: sighting2.workspace.projectDir,
-    added_dirs: sighting2.workspace.addedDirs ?? []
-  };
-  const { resume } = agentOf(sighting2.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting2.agent), sighting2);
   const payload = {
     ...hookFieldsOf(sighting2),
     ...home !== void 0 && { home },
@@ -101040,13 +101112,7 @@ function composePayload(facts, inputs, draw3) {
     term: { cols: renderWidth(hints, sighting2) },
     ...settingCounts2,
     ...configPath !== null && { configPath },
-    ...resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting2.conversation === "started" ? sighting2.sessionId : null,
-        sighting2.dataDir
-      )
-    },
+    ...resumeCommand !== null && { resumeCommand },
     ...sessionPayload !== void 0 && { session: sessionPayload },
     ...burn !== void 0 && { burn },
     ...speedPayload !== void 0 && { speed: speedPayload },
@@ -101684,7 +101750,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
-  const said3 = (kind, text7) => text7 == null ? [] : [{ about: aboutText(kind, text7), text: text7, copy: text7 }];
+  const said3 = (kind, text8) => text8 == null ? [] : [{ about: aboutText(kind, text8), text: text8, copy: text8 }];
   const { daemon: daemon2 } = document;
   const daemonEvents = daemonEventsAt(daemon2.held, at, drawing2.by);
   const threw2 = daemonEvents.filter(atLevel("error"));
@@ -101957,9 +102023,9 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     ...warnings.map(({ tag: tag2 }) => tag2)
   ].join(",") || "-";
   const faults = [
-    ...errors2.map(({ about, text: text7 }) => faultAbout("error", about, text7)),
+    ...errors2.map(({ about, text: text8 }) => faultAbout("error", about, text8)),
     ...unclassified.map(
-      ({ about, text: text7 }) => faultAbout("unclassified", about, text7)
+      ({ about, text: text8 }) => faultAbout("unclassified", about, text8)
     ),
     ...standing2.map(
       ({ about, warning }) => faultAbout("warning", about, warning.message)
@@ -102767,7 +102833,7 @@ init_globals();
 // src/config/config-changes.ts
 init_globals();
 var import_json54 = __toESM(require_dist(), 1);
-var heldAt = (at, text7) => at.length === 0 ? { kind: "file", text: text7 } : { kind: "value", text: text7 };
+var heldAt = (at, text8) => at.length === 0 ? { kind: "file", text: text8 } : { kind: "value", text: text8 };
 function invertChanges(changes) {
   return changes.toReversed().map((change) => {
     switch (change.op) {
@@ -102798,9 +102864,9 @@ function invertChanges(changes) {
   });
 }
 var undecodedTexts = (change) => change.at.length === 0 ? [] : textsOf(change).filter((t2) => !decodes(t2));
-var decodes = (text7) => {
+var decodes = (text8) => {
   try {
-    import_json54.default.parse(text7);
+    import_json54.default.parse(text8);
     return true;
   } catch {
     return false;
@@ -102817,26 +102883,26 @@ function textsOf(change) {
   }
 }
 var ABSENT3 = { kind: "absent" };
-function parse2(text7) {
-  if (text7 === null) return { kind: "none" };
+function parse2(text8) {
+  if (text8 === null) return { kind: "none" };
   try {
-    return { kind: "document", root: parseDocument(text7) };
+    return { kind: "document", root: parseDocument(text8) };
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
     return { kind: "unparsed" };
   }
 }
-function readAt(text7, parsed2, at) {
-  if (text7 === null) return ABSENT3;
-  if (at.length === 0) return { kind: "file", text: text7 };
-  return parsed2.kind === "document" ? readOf(text7, nodeAt(parsed2.root, at)) : { kind: "file", text: text7 };
+function readAt(text8, parsed2, at) {
+  if (text8 === null) return ABSENT3;
+  if (at.length === 0) return { kind: "file", text: text8 };
+  return parsed2.kind === "document" ? readOf(text8, nodeAt(parsed2.root, at)) : { kind: "file", text: text8 };
 }
-function readOf(text7, node) {
-  return node === void 0 ? ABSENT3 : heldOf(text7, node);
+function readOf(text8, node) {
+  return node === void 0 ? ABSENT3 : heldOf(text8, node);
 }
-var heldOf = (text7, node) => ({
+var heldOf = (text8, node) => ({
   kind: "value",
-  text: movableTextOf(text7, node)
+  text: movableTextOf(text8, node)
 });
 function sameRead(a, b) {
   if (a.kind === "value" && b.kind === "value")
@@ -102860,11 +102926,11 @@ function sameValue(a, b) {
 function diffChanges(before, after) {
   if (before === after) return [];
   if (before === null || after === null) {
-    const text7 = before ?? after;
-    const additions = parse2(text7).kind === "document" ? fixedLeafInsertions(EMPTY_DOCUMENT, text7, []) : void 0;
+    const text8 = before ?? after;
+    const additions = parse2(text8).kind === "document" ? fixedLeafInsertions(EMPTY_DOCUMENT, text8, []) : void 0;
     const create6 = additions ? additions.map(
       (op, i) => i === 0 && op.op === "insert" ? { ...op, enclosing: { ...op.enclosing, depth: -1 } } : op
-    ) : [{ op: "insert", at: [], text: text7, precedes: null }];
+    ) : [{ op: "insert", at: [], text: text8, precedes: null }];
     return before === null ? create6 : invertChanges(create6);
   }
   const read3 = { kind: "file", text: before };
@@ -102926,11 +102992,11 @@ function fixedLeafInsertions(before, after, at) {
   visit(branch, at);
   return fixed2 && current === after && reversibly(before, changes) === after ? changes : void 0;
 }
-function reversibly(text7, changes) {
-  const forward2 = applyChanges(text7, changes);
+function reversibly(text8, changes) {
+  const forward2 = applyChanges(text8, changes);
   if (forward2.kind !== "applied" || forward2.text === null) return null;
   const back3 = applyChanges(forward2.text, invertChanges(changes));
-  return back3.kind === "applied" && back3.text === text7 ? forward2.text : null;
+  return back3.kind === "applied" && back3.text === text8 ? forward2.text : null;
 }
 function diffNode(at, beforeText, was, afterText, will) {
   const written2 = textOf(afterText, will);
@@ -102954,8 +103020,8 @@ function diffNode(at, beforeText, was, afterText, will) {
   const members = diffMembers(at, beforeText, was, afterText, will);
   return rebuilds(beforeText, members, at, written2) ? members : whole2;
 }
-function rebuilds(text7, changes, at, written2) {
-  const result = reversibly(text7, changes);
+function rebuilds(text8, changes, at, written2) {
+  const result = reversibly(text8, changes);
   if (result === null) return false;
   const parsed2 = parse2(result);
   if (parsed2.kind !== "document") return false;
@@ -102992,15 +103058,15 @@ function diffMembers(at, beforeText, was, afterText, will) {
   });
   return [...gone, ...changed];
 }
-function layoutParts(text7) {
-  const nodes = placementNodes(text7);
+function layoutParts(text8) {
+  const nodes = placementNodes(text8);
   if (!nodes) return null;
-  let structure = text7;
+  let structure = text8;
   const placements = /* @__PURE__ */ new Map();
   for (const [id2, node] of [...nodes].sort(
     (a, b) => b[1].span.start - a[1].span.start
   )) {
-    const value = import_json54.default.parse(textOf(text7, node));
+    const value = import_json54.default.parse(textOf(text8, node));
     const { settings = {}, ...shape } = typeof value === "string" ? { seg: value } : value;
     if (settings === null || typeof settings !== "object" || Array.isArray(settings))
       return null;
@@ -103019,12 +103085,12 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
     if (sameValue(old.settings, next3.settings)) continue;
     const live = found3.placements.get(id2);
     if (!live || live.segment !== old.segment) return null;
-    let text7 = textOf(current, live.node);
-    if (next3.node.kind === "string" && text7 === textOf(before, old.node)) {
+    let text8 = textOf(current, live.node);
+    if (next3.node.kind === "string" && text8 === textOf(before, old.node)) {
       edits.push({ node: live.node, text: textOf(after, next3.node) });
       continue;
     }
-    if (live.node.kind === "string") text7 = `{ seg: ${text7} }`;
+    if (live.node.kind === "string") text8 = `{ seg: ${text8} }`;
     for (const key of /* @__PURE__ */ new Set([
       ...Object.keys(old.settings),
       ...Object.keys(next3.settings)
@@ -103042,24 +103108,24 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
         ))
           return null;
       }
-      text7 = value === void 0 ? deleteValue(text7, ["settings", key]) : setValue(
-        text7,
+      text8 = value === void 0 ? deleteValue(text8, ["settings", key]) : setValue(
+        text8,
         ["settings", key],
         import_json54.default.stringify(value),
         JSON5_DIALECT
       );
     }
-    edits.push({ node: live.node, text: text7 });
+    edits.push({ node: live.node, text: text8 });
   }
   if (!edits.length) return null;
-  for (const { node, text: text7 } of edits.sort(
+  for (const { node, text: text8 } of edits.sort(
     (a, b) => b.node.span.start - a.node.span.start
   ))
-    current = current.slice(0, node.span.start) + text7 + current.slice(node.span.end);
+    current = current.slice(0, node.span.start) + text8 + current.slice(node.span.end);
   return current;
 }
-function applyChanges(text7, changes, dialect = JSON5_DIALECT, proveRanges = false) {
-  let current = text7;
+function applyChanges(text8, changes, dialect = JSON5_DIALECT, proveRanges = false) {
+  let current = text8;
   for (const change of changes) {
     if (change.at.length === 0 && (current !== null && holdsNoValue(current) || change.op !== "remove" && holdsNoValue(change.text)))
       return { kind: "incomplete", at: [], reason: HOLDS_NO_VALUE };
@@ -103120,17 +103186,17 @@ function movedAncestor(parsed2, at, enclosing) {
   }
   return null;
 }
-function applied(text7, change, dialect) {
+function applied(text8, change, dialect) {
   if (change.at.length === 0)
     return change.op === "remove" ? null : change.text;
   switch (change.op) {
     case "replace":
-      return setValue(text7, change.at, change.text, dialect);
+      return setValue(text8, change.at, change.text, dialect);
     case "insert":
       if (change.enclosing)
-        return setValue(text7, change.at, change.text, dialect);
+        return setValue(text8, change.at, change.text, dialect);
       return insertValue(
-        text7,
+        text8,
         change.at,
         change.text,
         dialect,
@@ -103138,7 +103204,7 @@ function applied(text7, change, dialect) {
       );
     case "remove": {
       const keep3 = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
-      const removed = deleteValue(text7, change.at, keep3);
+      const removed = deleteValue(text8, change.at, keep3);
       const whitespace = change.enclosing?.whitespace;
       if (whitespace === void 0) return removed;
       const parent = nodeAt(parseDocument(removed), change.at.slice(0, keep3));
@@ -103185,11 +103251,11 @@ function decodedHistory(history) {
     for (const [i, step4] of history[list4].entries())
       for (const [j, change] of step4.entries())
         for (const [k, configChange] of configChangesOf(change).entries()) {
-          const [text7] = undecodedTexts(configChange);
-          if (text7 !== void 0)
+          const [text8] = undecodedTexts(configChange);
+          if (text8 !== void 0)
             return {
               kind: "failed",
-              reason: `${list4}[${i}][${j}].changes[${k}] holds a setting that is not JSON5: ${JSON.stringify(text7).slice(0, 80)}`
+              reason: `${list4}[${i}][${j}].changes[${k}] holds a setting that is not JSON5: ${JSON.stringify(text8).slice(0, 80)}`
             };
         }
   return { kind: "ok", value: history };
@@ -103578,38 +103644,38 @@ var NO_SESSION_CONFIG = {
   picks: NO_SETTINGS,
   problems: []
 };
-var unreadable = (text7, problem) => ({
+var unreadable = (text8, problem) => ({
   kind: "unreadable",
-  text: text7,
+  text: text8,
   problem
 });
 var picksOf = (config) => config.kind === "layer" ? config.picks : NO_SETTINGS;
 var problemsOf = (config) => config.kind === "layer" ? config.problems : [config.problem];
 var refusalOf2 = (config) => config.kind === "layer" ? null : config.problem;
-function readSessionConfig(text7) {
-  if (text7 === null) return NO_SESSION_CONFIG;
-  const syntax = parseJson5Syntax(text7);
+function readSessionConfig(text8) {
+  if (text8 === null) return NO_SESSION_CONFIG;
+  const syntax = parseJson5Syntax(text8);
   if (syntax.kind === "invalid") {
     const { message, line, col } = syntax.issue;
     return unreadable(
-      text7,
+      text8,
       line === void 0 ? message : `${message} (line ${line}, column ${col})`
     );
   }
   const doc = syntax.value;
-  if (!isPlainObject(doc)) return unreadable(text7, "is not an object");
+  if (!isPlainObject(doc)) return unreadable(text8, "is not an object");
   const globals = "globals" in doc ? doc.globals : {};
   if (!isPlainObject(globals))
-    return unreadable(text7, "`globals` is not an object");
+    return unreadable(text8, "`globals` is not an object");
   try {
-    parseDocument(text7);
+    parseDocument(text8);
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
-    return unreadable(text7, e.message);
+    return unreadable(text8, e.message);
   }
   const placements = "placements" in doc ? doc.placements : {};
   if (!isPlainObject(placements))
-    return unreadable(text7, "`placements` is not an object");
+    return unreadable(text8, "`placements` is not an object");
   const picks = /* @__PURE__ */ new Map();
   const problems = Object.keys(doc).filter(
     (key) => key !== "globals" && key !== "placements" && key !== "$schema"
@@ -103634,7 +103700,7 @@ function readSessionConfig(text7) {
         `placements.${key} must name a placement setting and hold a string pick`
       );
   }
-  return { kind: "layer", text: text7, picks: settingPicksOf(picks), problems };
+  return { kind: "layer", text: text8, picks: settingPicksOf(picks), problems };
 }
 var sameValue2 = (key, a, b) => fileValueOf(key, a) === fileValueOf(key, b);
 function sessionConfigWith(config, settings) {
@@ -103652,22 +103718,22 @@ function sessionConfigWith(config, settings) {
     }
     return json5Text(sections) + "\n";
   }
-  let text7 = config.text;
+  let text8 = config.text;
   for (const key of config.picks.keys()) {
-    if (!settings.has(key)) text7 = deleteValue(text7, pathOf(key), 1);
+    if (!settings.has(key)) text8 = deleteValue(text8, pathOf(key), 1);
   }
   for (const [key, pick2] of settings) {
     const was = config.picks.get(key);
     if (was === void 0 || !sameValue2(key, was, pick2))
-      text7 = setValue(
-        text7,
+      text8 = setValue(
+        text8,
         pathOf(key),
         json5Text(fileValueOf(key, pick2)),
         JSON5_DIALECT
       );
   }
-  if (text7 === config.text) return text7;
-  return holdsNothing2(text7) ? null : text7;
+  if (text8 === config.text) return text8;
+  return holdsNothing2(text8) ? null : text8;
 }
 function sessionConfigTaking(config, settings) {
   if (settings.length === 0) return { text: config.text };
@@ -103697,11 +103763,11 @@ function sessionConfigLanded(file, was, wrote) {
     if (before.get(key) !== pick2) settings.set(key, pick2);
   return sessionConfigWith(on2, settingPicksOf(settings));
 }
-function holdsNothing2(text7) {
-  const syntax = parseJson5Syntax(text7);
+function holdsNothing2(text8) {
+  const syntax = parseJson5Syntax(text8);
   if (syntax.kind === "invalid" || !isPlainObject(syntax.value)) return false;
   const { globals, placements, ...rest3 } = syntax.value;
-  return !/\/\/|\/\*/.test(text7) && Object.keys(rest3).length === 0 && (placements === void 0 || isPlainObject(placements) && Object.keys(placements).length === 0) && (globals === void 0 || isPlainObject(globals) && Object.keys(globals).length === 0);
+  return !/\/\/|\/\*/.test(text8) && Object.keys(rest3).length === 0 && (placements === void 0 || isPlainObject(placements) && Object.keys(placements).length === 0) && (globals === void 0 || isPlainObject(globals) && Object.keys(globals).length === 0);
 }
 
 // src/renderer/session-state.ts
@@ -103756,9 +103822,9 @@ var SessionState = class {
   // [LAW:one-source-of-truth] A session the host hands in: its picks and its
   // config layer as their files stand, which replace whatever was held of
   // it, since its files are the authority.
-  take(sessionId2, picks, text7) {
+  take(sessionId2, picks, text8) {
     const entries2 = Object.entries(picks ?? {});
-    const config = readSessionConfig(text7);
+    const config = readSessionConfig(text8);
     const values2 = /* @__PURE__ */ new Map();
     const settings = [];
     const lost = [];
@@ -103790,7 +103856,7 @@ var SessionState = class {
     const session = { values: values2, revision: 0, config, lost };
     runInAction(() => {
       if (entries2.some(([key]) => !values2.has(key))) this.moved.put(sessionId2);
-      if (text7 === null)
+      if (text8 === null)
         this.layered(
           sessionId2,
           session,
@@ -103892,12 +103958,12 @@ var SessionState = class {
   // settings are the session's, and every reader is told. False for a
   // session this renderer does not hold: the host heard the file before it
   // let go of the session, and its next hand-off reads the file again.
-  configured(sessionId2, text7) {
+  configured(sessionId2, text8) {
     const session = this.sessions.get(sessionId2);
     if (session === void 0) return false;
-    if (session.config.text === text7) return true;
+    if (session.config.text === text8) return true;
     runInAction(() => {
-      session.config = readSessionConfig(text7);
+      session.config = readSessionConfig(text8);
       this.changed(sessionId2, session);
       this.atom.reportChanged();
     });
@@ -103971,10 +104037,10 @@ var SessionState = class {
     return taken2.text;
   }
   // The session's layer is `text` from here, and the host is owed it.
-  layered(sessionId2, session, text7) {
-    if (text7 === session.config.text) return;
-    this.owed(sessionId2, session.config.text, text7);
-    session.config = readSessionConfig(text7);
+  layered(sessionId2, session, text8) {
+    if (text8 === session.config.text) return;
+    this.owed(sessionId2, session.config.text, text8);
+    session.config = readSessionConfig(text8);
   }
   // The host is owed the layer as it now is, from the text it last held.
   owed(sessionId2, was, value) {
@@ -104428,12 +104494,12 @@ var SettingsHistory = class {
       );
     }
     const files = stepped2.flatMap((s) => s.kind === "file" ? [s] : []);
-    const stepTexts = new Map(files.map(({ file, text: text7 }) => [file, text7]));
+    const stepTexts = new Map(files.map(({ file, text: text8 }) => [file, text8]));
     const read3 = (file) => {
-      const text7 = stepTexts.get(file);
-      return text7 === void 0 ? click2.files.read(file) : contentOfText(text7);
+      const text8 = stepTexts.get(file);
+      return text8 === void 0 ? click2.files.read(file) : contentOfText(text8);
     };
-    for (const { file, text: text7 } of files) click2.files.prove(file, text7, read3);
+    for (const { file, text: text8 } of files) click2.files.prove(file, text8, read3);
     for (const [i, s] of stepped2.entries()) {
       if (s.kind !== "file") continue;
       const change = step4[i];
@@ -104639,7 +104705,7 @@ var EditDraft = class {
           w.before === void 0 ? committed.get(session, w.key) : w.before
         );
     }
-    this.files = new Map(stored.files.map(({ path: path42, text: text7 }) => [path42, text7]));
+    this.files = new Map(stored.files.map(({ path: path42, text: text8 }) => [path42, text8]));
     this.history = new SettingsHistory(sessions);
     this.history.take(session, stored.history);
     this.navigation = new NavigationHistory(owed);
@@ -104674,7 +104740,7 @@ var EditDraft = class {
         value,
         ...this.original.has(key) && { before: this.original.get(key) }
       })),
-      files: [...this.files].map(([path42, text7]) => ({ path: path42, text: text7 })),
+      files: [...this.files].map(([path42, text8]) => ({ path: path42, text: text8 })),
       history: this.history.history(this.session),
       navigation: this.navigation.stored(this.session)
     };
@@ -104808,14 +104874,14 @@ var EditDraft = class {
           rewritten3.set(path42, applied3.text);
         }
         const read3 = (file) => rewritten3.has(file) ? contentOfText(rewritten3.get(file)) : destination.read(file);
-        for (const [file, text7] of rewritten3)
-          destination.prove(file, text7, read3);
-        for (const [file, text7] of rewritten3)
+        for (const [file, text8] of rewritten3)
+          destination.prove(file, text8, read3);
+        for (const [file, text8] of rewritten3)
           committedJournal.file(
             this.session,
             file,
             requireLayerText(file, destination.read(file)),
-            text7
+            text8
           );
         this.land(
           committedJournal.sessionState,
@@ -105192,9 +105258,9 @@ function persistValueText(key, raw) {
   return JSON.stringify(lifted.value);
 }
 function editedText(file, before) {
-  const text7 = before ?? EMPTY_DOCUMENT;
+  const text8 = before ?? EMPTY_DOCUMENT;
   try {
-    return { text: text7, doc: parseDocument(text7) };
+    return { text: text8, doc: parseDocument(text8) };
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
     throw new BadVerbArgs(
@@ -105336,8 +105402,8 @@ function stagedPathOf(doc, under2, preset) {
 function resetPathOf(doc, under2, target) {
   return target.scope === "preset-root" ? stagedPathOf(doc, under2, target.preset) : persistPath(target);
 }
-function ensureAuthored(text7, { unit }) {
-  return unit === null ? text7 : setValue(text7, unit.path, json5Text(unit.value), JSON5_DIALECT);
+function ensureAuthored(text8, { unit }) {
+  return unit === null ? text8 : setValue(text8, unit.path, json5Text(unit.value), JSON5_DIALECT);
 }
 function requireTarget(key) {
   const target = parsePersistTarget(key);
@@ -105368,8 +105434,8 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
 var rank = (role) => LAYER_ROLES.indexOf(role);
 function seenBy(layer, read3) {
   const held = (layers) => layers.flatMap((l) => {
-    const text7 = requireLayerText(l.path, read3(l.path));
-    return text7 === null ? [] : [heldLayer(l, text7)];
+    const text8 = requireLayerText(l.path, read3(l.path));
+    return text8 === null ? [] : [heldLayer(l, text8)];
   });
   const { chain } = layer.snapshot;
   return {
@@ -105378,13 +105444,13 @@ function seenBy(layer, read3) {
     above: held(chain.filter((l) => rank(l.role) > rank(layer.role)))
   };
 }
-function heldLayer(layer, text7) {
+function heldLayer(layer, text8) {
   return {
     role: layer.role,
     path: layer.path,
-    content: { kind: "text", text: text7 },
+    content: { kind: "text", text: text8 },
     listed: layer.listed,
-    text: text7
+    text: text8
   };
 }
 function heldSnapshot(into, layers) {
@@ -105428,9 +105494,9 @@ function hiddenBy(into, was, will) {
     writtenConfig(into, will)
   ).filter((p2) => !drawn.has(p2));
 }
-function loadedOrNull(into, text7) {
+function loadedOrNull(into, text8) {
   try {
-    return chainOver(into, text7);
+    return chainOver(into, text8);
   } catch (e) {
     if (e instanceof ConfigError) return null;
     throw e;
@@ -105450,10 +105516,10 @@ function inheritedOf(into) {
     );
   }
 }
-function chainOver(into, text7) {
+function chainOver(into, text8) {
   const layers = [
     ...into.below,
-    ...text7 !== null ? [heldLayer(into, text7)] : [],
+    ...text8 !== null ? [heldLayer(into, text8)] : [],
     ...into.above
   ];
   return loadSnapshot(
@@ -105486,12 +105552,12 @@ function changedPaths(a, b, at = "") {
 function isPlainObject4(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
-function proveLoads(layer, text7, read3) {
-  return topConfig(loadOrRefuse(seenBy(layer, read3), text7));
+function proveLoads(layer, text8, read3) {
+  return topConfig(loadOrRefuse(seenBy(layer, read3), text8));
 }
-function loadOrRefuse(into, text7) {
+function loadOrRefuse(into, text8) {
   try {
-    return chainOver(into, text7);
+    return chainOver(into, text8);
   } catch (e) {
     if (!(e instanceof ConfigError)) throw e;
     throw new BadVerbArgs(
@@ -105520,10 +105586,10 @@ function refuseNewDrops(into, was, will) {
 }
 function readDeclared(file, before, key) {
   const target = requireValueTarget(key);
-  const { text: text7, doc } = editedText(file, before);
+  const { text: text8, doc } = editedText(file, before);
   const node = nodeAt(doc, persistPath(target));
   if (node === void 0) return { kind: "none" };
-  const source2 = textOf(text7, node);
+  const source2 = textOf(text8, node);
   if (node.kind === "number" && Number.isInteger(node.value))
     return { kind: "integer", value: node.value };
   return node.kind === "string" ? { kind: "text", value: node.value, source: source2 } : { kind: "other", source: source2 };
@@ -105534,16 +105600,16 @@ function writeValues(store, into, pairs3) {
 function writeDrafts(store, layer, pairs3, placements) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text7 } = editedText(into.path, before);
+  const { text: text8 } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const valued = pairs3.reduce(
-    (text8, [key, raw]) => setValue(
-      text8,
-      valuePathOf(parseDocument(text8), under2, requireValueTarget(key)),
+    (text9, [key, raw]) => setValue(
+      text9,
+      valuePathOf(parseDocument(text9), under2, requireValueTarget(key)),
       persistValueText(key, raw),
       JSON5_DIALECT
     ),
-    text7
+    text8
   );
   return commit2(
     store,
@@ -105551,12 +105617,12 @@ function writeDrafts(store, layer, pairs3, placements) {
     before,
     writtenOnly(
       into,
-      () => withPlacements(valued, under2, into.path, placements, (text8) => text8)
+      () => withPlacements(valued, under2, into.path, placements, (text9) => text9)
     ),
     refuseHidden
   );
 }
-function withPlacements(text7, under2, file, placements, own2) {
+function withPlacements(text8, under2, file, placements, own2) {
   const landed = /* @__PURE__ */ new Map();
   return placements.reduce((prior, { preset, id: id2, setting, value }) => {
     if (isFixedPlacement(id2))
@@ -105590,46 +105656,46 @@ function withPlacements(text7, under2, file, placements, own2) {
       );
     }
     return set2;
-  }, text7);
+  }, text8);
 }
-function ownRow(text7, under2, preset, id2) {
-  const doc = parseDocument(text7);
+function ownRow(text8, under2, preset, id2) {
+  const doc = parseDocument(text8);
   const own2 = ["presets", preset, "root"];
   for (const [row, { path: path42, unit, node }] of cascadeOf(doc, under2, preset)) {
     if (!hasSegmentRef(node, id2)) continue;
-    if (own2.every((key, i) => path42[i] === key)) return text7;
-    const rowText = unit === null ? movableTextOf(text7, node) : json5Text(unit.value);
+    if (own2.every((key, i) => path42[i] === key)) return text8;
+    const rowText = unit === null ? movableTextOf(text8, node) : json5Text(unit.value);
     if (row !== TREE_BLOCK) {
-      return setValue(text7, [...own2, "rows", row], rowText, JSON5_DIALECT);
+      return setValue(text8, [...own2, "rows", row], rowText, JSON5_DIALECT);
     }
     if (presetLayer(doc, under2, preset) !== null) {
       throw new BadVerbArgs(
         `cannot give preset "${preset}" its own copy of ${path42.join(".")}: it already stages rows of its own over that tree`
       );
     }
-    return setValue(text7, own2, rowText, JSON5_DIALECT);
+    return setValue(text8, own2, rowText, JSON5_DIALECT);
   }
-  return text7;
+  return text8;
 }
-function deleteAtPath(text7, under2, path42) {
+function deleteAtPath(text8, under2, path42) {
   const ownPreset = path42[0] === "presets" && path42.length > 2 && under2.presets[path42[1]] === void 0;
-  return deleteValue(text7, path42, ownPreset ? 2 : 0);
+  return deleteValue(text8, path42, ownPreset ? 2 : 0);
 }
 function deleteValues(store, layer, keys3) {
   const into = seenBy(layer, (file) => store.read(file));
   const targets = keys3.map(requireTarget);
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text7 } = editedText(into.path, before);
+  const { text: text8 } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const after = targets.reduce(
-    (text8, target) => deleteAtPath(
-      text8,
+    (text9, target) => deleteAtPath(
+      text9,
       under2,
-      resetPathOf(parseDocument(text8), under2, target)
+      resetPathOf(parseDocument(text9), under2, target)
     ),
-    text7
+    text8
   );
-  if (after === text7) return;
+  if (after === text8) return;
   commit2(store, into, before, after, releases);
 }
 var SAVED_PRESET_PREFIX = "custom-";
@@ -105690,7 +105756,7 @@ function copiedRoot(chain, into, name) {
 function writePreset(store, layer, from, globals, picks, placements) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text7, doc } = editedText(into.path, before);
+  const { text: text8, doc } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const name = freePresetName(doc, under2, into);
   const own2 = ["presets", name];
@@ -105713,8 +105779,8 @@ function writePreset(store, layer, from, globals, picks, placements) {
     ];
   });
   const after = [...copied3, ...pinned].reduce(
-    (text8, [at, value]) => setValue(text8, at, value, JSON5_DIALECT),
-    setValue(text7, own2, "{}", JSON5_DIALECT)
+    (text9, [at, value]) => setValue(text9, at, value, JSON5_DIALECT),
+    setValue(text8, own2, "{}", JSON5_DIALECT)
   );
   const placed3 = writtenOnly(
     into,
@@ -105749,7 +105815,7 @@ function deletePreset(store, layer, name) {
   }
   const own2 = ["presets", name];
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text7, doc } = editedText(into.path, before);
+  const { text: text8, doc } = editedText(into.path, before);
   if (nodeAt(doc, own2) === void 0) {
     throw new BadVerbArgs(
       `cannot delete preset "${name}": ${into.path} declares no ${own2.join(".")} \u2014 the bar you clicked is stale; it reloads on the next render`
@@ -105764,7 +105830,7 @@ function deletePreset(store, layer, name) {
     store,
     into,
     before,
-    paths2.reduce((text8, at) => deleteAtPath(text8, under2, at), text7),
+    paths2.reduce((text9, at) => deleteAtPath(text9, under2, at), text8),
     releases
   );
 }
@@ -105775,14 +105841,14 @@ function applyLayoutOp(store, layer, key, op, suffix) {
     throw new Error(`"${key}" is not a "presets.<name>.root" target`);
   }
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text7, doc } = editedText(into.path, before);
+  const { text: text8, doc } = editedText(into.path, before);
   const subject = op.op === "remove" ? op.target : op.anchor;
   const under2 = inheritedOf(into);
   const placement = writtenOnly(
     into,
     () => layoutPlacementOf(doc, under2, target.preset, subject)
   );
-  const authored = ensureAuthored(text7, placement);
+  const authored = ensureAuthored(text8, placement);
   const { after, placed: placed3 } = spliceOp(
     authored,
     placement.path,
@@ -105803,14 +105869,14 @@ function applyLayoutOp(store, layer, key, op, suffix) {
   commit2(store, into, before, after, refuseHidden);
   return placed3;
 }
-function spliceOp(text7, path42, op, suffix, rendered) {
+function spliceOp(text8, path42, op, suffix, rendered) {
   switch (op.op) {
     case "remove":
-      return { after: removeSegmentRef(text7, path42, op.target), placed: null };
+      return { after: removeSegmentRef(text8, path42, op.target), placed: null };
     case "insert": {
       const placed3 = mintPlacement(op.segment, op.anchor, rendered(), suffix);
       return {
-        after: insertSegmentRef(text7, path42, placed3, op.anchor, op.relation),
+        after: insertSegmentRef(text8, path42, placed3, op.anchor, op.relation),
         placed: placed3
       };
     }
@@ -105891,18 +105957,18 @@ function requireDrawer(by) {
 var copyDiagnostic = (args, ctx) => {
   const [by = "", key = ""] = args;
   const sid = ctx.session;
-  const text7 = ctx.diagnosticCopy(sid, requireDrawer(by), key);
-  if (text7 === void 0)
+  const text8 = ctx.diagnosticCopy(sid, requireDrawer(by), key);
+  if (text8 === void 0)
     throw new BadVerbArgs(
       `that message is no longer listed in session ${sid}'s diagnostics \u2014 open the indicator beside the settings door again and copy from there`
     );
-  ask(ctx, { kind: "copy", session: sid, text: text7 });
+  ask(ctx, { kind: "copy", session: sid, text: text8 });
 };
 var scrollDiagnostic = (args, ctx) => {
-  const [key, line, offset, pages, speed2, auto] = args;
+  const [key, line, offset2, pages, speed2, auto] = args;
   if (args.length !== 6 || auto !== "on" && auto !== "off")
     throw new BadVerbArgs("invalid diagnostic scroll control");
-  const state = scrollOf([key, line, offset, pages, speed2, "off"].join(":"));
+  const state = scrollOf([key, line, offset2, pages, speed2, "off"].join(":"));
   if (!state) throw new BadVerbArgs("invalid diagnostic scroll position");
   const current = scrollOf(
     ctx.sessionState.get(ctx.session, DIAGNOSTICS_VIEWING)
@@ -106164,13 +106230,13 @@ function changeLanded(ctx, { session, consequence, outcome, offer }, effects) {
   ctx.log("warn", `config change: ${reason} (session=${session})`);
   holdClickError(ctx.sessionState, session, reason, ctx.now());
 }
-function proveLoadsAsLayer(ctx, origin, file, text7, read3) {
+function proveLoadsAsLayer(ctx, origin, file, text8, read3) {
   const layer = origin === null ? void 0 : layerAtPath(ctx.snapshotFor(origin).chain, file);
   if (origin === null || layer === void 0)
     throw new BadVerbArgs(
       `${file} is not a config file this session renders from \u2014 its step is not taken`
     );
-  return proveLoads(heldLayer2(ctx, origin, layer.role), text7, read3);
+  return proveLoads(heldLayer2(ctx, origin, layer.role), text8, read3);
 }
 function sessionConfig(ctx) {
   return ctx.configFor(sessionOrigin(ctx));
@@ -106449,8 +106515,8 @@ function landStateWrites(writes2, ctx) {
     ctx
   );
 }
-function declaredName(file, text7, key) {
-  const declared = readDeclared(file, text7, key);
+function declaredName(file, text8, key) {
+  const declared = readDeclared(file, text8, key);
   if (declared.kind !== "text") return void 0;
   const spell2 = actionValueSpelling("persist", key);
   return spell2 ? spell2(declared.value) : declared.value;
@@ -106877,7 +106943,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     land: (file, before2, after) => ctx.configWrites.land(file, before2, after),
     roleOf: (file) => ctx.configWrites.roleOf(file),
     pathOf: (role) => ctx.configWrites.pathOf(role),
-    prove: (file, text7, read3) => proveLoadsAsLayer(ctx, origin, file, text7, read3)
+    prove: (file, text8, read3) => proveLoadsAsLayer(ctx, origin, file, text8, read3)
   };
   const draft = origin === null || ctx.edits.revision(origin, sid) === null ? null : ctx.edits.draft(sid);
   const scoped = draft === null ? ctx : {
@@ -106886,7 +106952,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     configFor: (of) => ctx.configFor(of, sid)
   };
   const edit = draft?.begin(
-    (file, text7, read3) => proveLoadsAsLayer(scoped, origin, file, text7, read3)
+    (file, text8, read3) => proveLoadsAsLayer(scoped, origin, file, text8, read3)
   );
   const journal = edit?.journal ?? ctx.history.begin(files);
   const aside = heldAside();
@@ -107316,9 +107382,9 @@ function sightingOfHook(hook, agent, session, {
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...hook.workspace.added_dirs !== void 0 && {
-        addedDirs: hook.workspace.added_dirs
-      }
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? []
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
     // as none chosen yet, and checks both strings otherwise.
@@ -108368,8 +108434,8 @@ function build(booted, attached, settingsChanged) {
     ),
     settingsTransactions: booted.settingsTransactions,
     settingsSchema: booted.settingsSchema,
-    acceptSessionConfig: (sid, text7) => {
-      store.configured(sid, text7);
+    acceptSessionConfig: (sid, text8) => {
+      store.configured(sid, text8);
     },
     clickLanded: (sessionId2) => menuIdle.clicked(sessionId2, time.tick),
     log,
@@ -108424,7 +108490,7 @@ function build(booted, attached, settingsChanged) {
           });
           return took.length === 0 ? "nothing" : took.join(",");
         },
-        configured: (session, text7) => store.configured(session, text7),
+        configured: (session, text8) => store.configured(session, text8),
         released: (session) => {
           store.release(session);
           settingsHistory.release(session);
@@ -108588,57 +108654,7 @@ function localLink(name, build2, restore, retire) {
   };
 }
 
-// src/daemon/foundations/session-env.ts
-init_globals();
-function environmentKey(env2) {
-  const entries2 = Object.entries(env2).map((pair) => ({
-    name: import_buffer.Buffer.from(pair[0]),
-    pair
-  }));
-  entries2.sort((a, b) => a.name.compare(b.name));
-  return digestOf(entries2.map(({ pair }) => pair));
-}
-var keyedEnvironment = (env2) => ({
-  env: env2,
-  envKey: environmentKey(env2)
-});
-function plainEnvironment(env2) {
-  return Object.fromEntries(
-    Object.entries(env2).flatMap(
-      ([name, value]) => value === void 0 ? [] : [[name, value]]
-    )
-  );
-}
-function variableOf(env2, name) {
-  const value = ownValue(env2, name);
-  return value === void 0 ? ABSENT : ok(value);
-}
-var NOT_HEARD = {
-  kind: "failed",
-  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
-};
-function sessionEnvironment(reported2, facts, names) {
-  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
-  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
-  const rest3 = Object.fromEntries(
-    Object.entries(reported2).filter(([name]) => !owned.has(name))
-  );
-  return {
-    ...rest3,
-    ...set2(
-      names.sessionId,
-      facts.conversation === "started" ? facts.sessionId : void 0
-    ),
-    ...set2(names.projectDir, facts.projectDir),
-    ...set2(names.dataDir, facts.dataDir)
-  };
-}
-
 // src/host.ts
-init_globals();
-init_os();
-
-// src/proc/system-launcher.ts
 init_globals();
 
 // src/proc/launch.ts
@@ -108699,6 +108715,8 @@ var import_node_string_decoder = __toESM(require_string_decoder(), 1);
 init_globals();
 init_timers();
 var MAX_TIMER_MS = 2 ** 31 - 1;
+var cancelsNothing = () => {
+};
 function clockOver(source2, report2) {
   const settle3 = (task, settled) => void Promise.resolve(settled).catch(
     (thrown2) => report2(task, thrown2, source2.now())
@@ -108713,20 +108731,39 @@ function clockOver(source2, report2) {
     }
     settle3(task, settled);
   };
-  function arm3(task, ms, fire, options, repeat2) {
+  const finite2 = (task, ms) => {
     if (!Number.isFinite(ms))
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
-    const delay = Math.max(repeat2 ? 1 : 0, ms);
+  };
+  function once2(task, ms, fire, options) {
+    finite2(task, ms);
     const callback = run2(task, fire);
-    let deadline = source2.monotonic() + delay;
+    const deadline = source2.monotonic() + Math.max(0, ms);
+    let cancel = cancelsNothing;
+    const wait = (span) => {
+      cancel = source2.timer(Math.min(span, MAX_TIMER_MS), due, options);
+    };
+    function due() {
+      const remaining = deadline - source2.monotonic();
+      if (remaining > 0) wait(remaining);
+      else callback();
+    }
+    wait(Math.max(0, ms));
+    return () => cancel();
+  }
+  function every2(task, ms, fire, options) {
+    finite2(task, ms);
+    const period = Math.max(1, ms);
+    const callback = run2(task, fire);
+    let deadline = source2.monotonic() + period;
     let armedFor;
-    let cancel;
+    let cancel = cancelsNothing;
     function schedule(wait) {
       const span = Math.min(wait, MAX_TIMER_MS);
-      if (repeat2 && span === armedFor) return;
-      if (repeat2) cancel?.();
+      if (span === armedFor) return;
+      cancel();
       armedFor = span;
-      cancel = repeat2 ? source2.interval(span, due, options) : source2.timer(span, due, options);
+      cancel = source2.interval(span, due, options);
     }
     function due() {
       const now3 = source2.monotonic();
@@ -108735,21 +108772,19 @@ function clockOver(source2, report2) {
         schedule(remaining);
         return;
       }
-      if (repeat2) {
-        deadline = now3 + delay;
-        schedule(delay);
-      }
+      deadline = now3 + period;
+      schedule(period);
       callback();
     }
-    if (repeat2) Object.defineProperty(due, "name", { value: task });
-    schedule(delay);
-    return () => cancel?.();
+    Object.defineProperty(due, "name", { value: task });
+    schedule(period);
+    return () => cancel();
   }
   return {
     now: () => source2.now(),
     monotonic: () => source2.monotonic(),
-    after: (task, ms, fire, options) => arm3(task, ms, fire, options, false),
-    every: (task, ms, fire, options) => arm3(task, ms, fire, options, true),
+    after: once2,
+    every: every2,
     defer: (task, fire) => source2.turn(run2(task, fire)),
     detach: (task, fire) => {
       let settled;
@@ -108825,9 +108860,9 @@ var import_node_path = __toESM(require_path_browserify(), 1);
 // site/shims/crypto.ts
 init_globals();
 var import_buffer2 = __toESM(require_buffer(), 1);
-function fnv(text7) {
+function fnv(text8) {
   let h = 2166136261;
-  for (let i = 0; i < text7.length; i++) h = Math.imul(h ^ text7.charCodeAt(i), 16777619) >>> 0;
+  for (let i = 0; i < text8.length; i++) h = Math.imul(h ^ text8.charCodeAt(i), 16777619) >>> 0;
   return h.toString(16).padStart(8, "0").repeat(8);
 }
 function createHash(_alg) {
@@ -108939,10 +108974,10 @@ function noted(e, staged, removal) {
     error.message += `; the staged file ${staged} was left behind: ${removal.message}`;
   return error;
 }
-function writeAtomic(at, text7, mode) {
+function writeAtomic(at, text8, mode) {
   const file = resolvedTarget(at);
   fs_default.mkdirSync(import_node_path.default.dirname(file), { recursive: true });
-  publishByRename(file, text7, mode ?? filePermissions(file));
+  publishByRename(file, text8, mode ?? filePermissions(file));
 }
 function filePermissions(file) {
   const mode = fs_default.statSync(file, { throwIfNoEntry: false })?.mode;
@@ -109055,9 +109090,9 @@ var clipped = (line) => {
   }
   return line;
 };
-function saidBy(r, text7) {
+function saidBy(r, text8) {
   if (r.reason === "output-limit" || r.reason === "pipe-error") return "";
-  const t2 = text7.trim();
+  const t2 = text8.trim();
   const firstEnd = t2.search(/[\r\n]/);
   if (firstEnd === -1) return clipped(t2);
   const lastStart = Math.max(t2.lastIndexOf("\n"), t2.lastIndexOf("\r")) + 1;
@@ -109167,8 +109202,6 @@ function refusalOf3(state, category, signal) {
   return gate2.allowed ? null : rateLimitedResult(category, gate2.minIntervalMs, gate2.sinceLastMs);
 }
 var TIMEOUT_KILL_GRACE_MS = 250;
-var disarmed = () => {
-};
 var GROUP_END_POLL_MIN_MS = 25;
 var GROUP_END_POLL_MAX_MS = 1e3;
 var LIFELINE_PROGRAM = `$1 == "+" { live[$2] = 1; next } $1 == "-" { delete live[$2]; next } END { for (g in live) groups = groups " -" g; if (groups != "") system("kill -TERM" groups " 2>/dev/null; sleep ${TIMEOUT_KILL_GRACE_MS / 1e3}; kill -KILL" groups " 2>/dev/null") }`;
@@ -109259,19 +109292,23 @@ function endLifeline(state) {
 var MAX_CAPTURED_BYTES = 16 * 1024 * 1024;
 var OUTPUT_LIMIT_ERROR = `output exceeded ${MAX_CAPTURED_BYTES} bytes`;
 var timedOutError = (timeoutMs) => `timed out after ${timeoutMs / 1e3} s`;
+function deadlineOf(timeoutMs) {
+  if (timeoutMs === void 0) return null;
+  if (!(Number.isFinite(timeoutMs) && timeoutMs > 0))
+    throw new RangeError(
+      `launch timeout must be a positive span: ${timeoutMs}`
+    );
+  return timeoutMs;
+}
 function capture3(state, category, stream, ends) {
   const { stats } = state.scope;
   const decoder = new import_node_string_decoder.StringDecoder("utf8");
-  let text7 = "";
+  let text8 = "";
   let bytes = 0;
   let dropped2 = 0;
   let onEnd = ends;
   let end = "closed";
-  stream?.on("error", (err) => {
-    stats.onPipeError(category);
-    if (onEnd === null) pipeEvent(state, "read-error", category);
-    else onEnd.failed(err);
-  });
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk3) => {
     if (onEnd === null) {
       dropped2 += chunk3.length;
@@ -109283,7 +109320,7 @@ function capture3(state, category, stream, ends) {
       return;
     }
     const room = Math.max(0, MAX_CAPTURED_BYTES - bytes);
-    text7 += decoder.write(chunk3.subarray(0, room));
+    text8 += decoder.write(chunk3.subarray(0, room));
     bytes += chunk3.length;
     if (bytes > MAX_CAPTURED_BYTES) onEnd.full();
   });
@@ -109291,8 +109328,8 @@ function capture3(state, category, stream, ends) {
     take: () => {
       if (onEnd === null) return "";
       onEnd = null;
-      const whole2 = text7 + decoder.end();
-      text7 = "";
+      const whole2 = text8 + decoder.end();
+      text8 = "";
       return whole2;
     },
     // Whatever outlives the launch — a refused child, a descendant that left
@@ -109320,10 +109357,10 @@ function hold(state, category, pipe, end) {
   stats.onDrainOpen(category);
 }
 var inputEnd = () => "closed";
-function feed(input, text7) {
+function feed(input, text8) {
   input.on("error", () => {
   });
-  input.end(text7);
+  input.end(text8);
 }
 var captured = (stdinInput) => ({
   read: (state, category, stream, ends) => capture3(state, category, stream, ends),
@@ -109331,18 +109368,25 @@ var captured = (stdinInput) => ({
     if (input !== null) feed(input, stdinInput);
   }
 });
-function relay(state, category, stream, ends, heard) {
-  const decoder = new import_node_string_decoder.StringDecoder("utf8");
+function reportReadErrors(state, category, stream, ends) {
   stream?.on("error", (err) => {
     state.scope.stats.onPipeError(category);
-    ends.failed(err);
+    const live = ends();
+    if (live === null) pipeEvent(state, "read-error", category);
+    else live.failed(err);
   });
+}
+function relay(state, category, stream, ends, heard) {
+  const decoder = new import_node_string_decoder.StringDecoder("utf8");
+  let onEnd = ends;
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk3) => {
-    const text7 = decoder.write(chunk3);
-    if (text7 !== "") heard(text7);
+    const text8 = decoder.write(chunk3);
+    if (text8 !== "") heard(text8);
   });
   return {
     take: () => {
+      onEnd = null;
       const tail = decoder.end();
       if (tail !== "") heard(tail);
       return "";
@@ -109372,9 +109416,9 @@ function launchChannel(state, opts) {
     get pid() {
       return pid2;
     },
-    write: (text7) => {
+    write: (text8) => {
       if (input !== null && !input.writableEnded && !input.destroyed)
-        input.write(text7);
+        input.write(text8);
     },
     end: () => {
       input?.end();
@@ -109387,6 +109431,7 @@ function launchWaited(state, opts) {
 }
 async function launchPiped(state, opts, pipes) {
   const { stats, clock } = state.scope;
+  const deadline = deadlineOf(opts.timeoutMs);
   const refused2 = admit(state, opts.category, opts.signal);
   if (refused2 !== null) return refused2;
   const t0 = clock.monotonic();
@@ -109395,7 +109440,7 @@ async function launchPiped(state, opts, pipes) {
     const { spawner } = state;
     let child;
     try {
-      child = spawner.spawn(opts.bin, opts.args ?? [], {
+      child = spawner.spawn(opts.bin, opts.args, {
         cwd: childDirectory(opts.cwd),
         env: childEnv(state.scope, opts),
         stdio: ["pipe", "pipe", "pipe"],
@@ -109442,9 +109487,9 @@ async function launchPiped(state, opts, pipes) {
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
     let settled = false;
-    let timer = disarmed;
-    let killTimer = disarmed;
-    let groupEndTimer = disarmed;
+    let timer = cancelsNothing;
+    let killTimer = cancelsNothing;
+    let groupEndTimer = cancelsNothing;
     let concludeTurn = null;
     let terminated = null;
     const onAbort = () => terminate({ reason: "aborted" });
@@ -109531,15 +109576,14 @@ async function launchPiped(state, opts, pipes) {
           );
       });
     }
+    const gone = () => (child.exitCode !== null || child.signalCode !== null) && (guarded === void 0 || spawner.groupGone(guarded));
     const terminate = (cause) => {
       if (terminated !== null) return;
-      const ended = child.exitCode !== null || child.signalCode !== null;
-      if (ended && (guarded === void 0 || spawner.groupGone(guarded))) {
-        terminated = cause.reason === "timeout" ? null : cause;
+      terminated = cause;
+      if (gone()) {
         groupEnded();
         return;
       }
-      terminated = cause;
       timer();
       unlisten();
       const pid2 = child.pid;
@@ -109576,14 +109620,11 @@ async function launchPiped(state, opts, pipes) {
       settle3(childVerdict(code, signal2, output()));
     };
     child.on("close", conclude);
-    const { timeoutMs } = opts;
-    if (timeoutMs && timeoutMs > 0) {
-      timer = clock.after(
-        `${opts.category} launch timeout`,
-        timeoutMs,
-        () => terminate({ reason: "timeout", error: timedOutError(timeoutMs) })
-      );
-    }
+    if (deadline !== null)
+      timer = clock.after(`${opts.category} launch timeout`, deadline, () => {
+        if (gone()) groupEnded();
+        else terminate({ reason: "timeout", error: timedOutError(deadline) });
+      });
     opts.signal?.addEventListener("abort", onAbort, { once: true });
     state.inFlight.add(onAbort);
     pipes.opened(input, group ?? null);
@@ -109612,7 +109653,7 @@ function launchOrphan(state, opts) {
 function launchDetachedSyncInner(state, opts) {
   let child;
   try {
-    child = state.spawner.spawn(opts.bin, opts.args ?? [], {
+    child = state.spawner.spawn(opts.bin, opts.args, {
       cwd: childDirectory(opts.cwd),
       env: childEnv(state.scope, opts),
       detached: true,
@@ -109653,7 +109694,7 @@ function launchJob(state, opts, files) {
         files.stderr,
         files.status,
         opts.bin,
-        ...opts.args ?? []
+        ...opts.args
       ],
       {
         cwd: childDirectory(opts.cwd),
@@ -109780,6 +109821,14 @@ function landVerdict(status, end) {
     throw err;
   }
 }
+var warnOnStderr = (change) => {
+  if (change.kind === "job-signal-refused") {
+    process_default.emitWarning(change.error);
+    return;
+  }
+  const message = change.kind === "launch-pipes" ? change.text : change.fault === null ? null : lifelineMessage(change.fault);
+  if (message !== null) process_default.emitWarning(message);
+};
 function createLauncher(owner2, clock, spawner) {
   const launcher = {
     clock,
@@ -109808,17 +109857,11 @@ function createLauncher(owner2, clock, spawner) {
   const state = {
     spawner,
     scope: {
-      stats: UNMETERED,
+      inherited: owner2.inherited,
+      signal: owner2.signal,
+      stats: owner2.stats,
       // A launcher with nobody to tell says the warning on stderr.
-      observeWarnings: (change) => {
-        if (change.kind === "job-signal-refused") {
-          process_default.emitWarning(change.error);
-          return;
-        }
-        const message = change.kind === "launch-pipes" ? change.text : change.fault === null ? null : lifelineMessage(change.fault);
-        if (message !== null) process_default.emitWarning(message);
-      },
-      ...owner2,
+      observeWarnings: owner2.observeWarnings ?? warnOnStderr,
       clock
     },
     lastStartAt: /* @__PURE__ */ new Map(),
@@ -109842,6 +109885,12 @@ function createLauncher(owner2, clock, spawner) {
   return launcher;
 }
 
+// src/host.ts
+init_os();
+
+// src/proc/system-launcher.ts
+init_globals();
+
 // src/proc/spawner.ts
 init_globals();
 
@@ -109858,8 +109907,8 @@ var Stream = class extends import_events2.EventEmitter {
     this.encoding = encoding;
     return this;
   }
-  chunk(text7) {
-    this.emit("data", this.encoding === null ? import_buffer3.Buffer.from(text7) : text7);
+  chunk(text8) {
+    this.emit("data", this.encoding === null ? import_buffer3.Buffer.from(text8) : text8);
   }
   pipe() {
     return this;
@@ -110062,7 +110111,7 @@ var machineHost = () => ({
 });
 function worldOver(clock) {
   const launcher = systemLauncher(
-    { inherited: process_default.env, signal: AbortSignal.any([]) },
+    { stats: UNMETERED, inherited: process_default.env, signal: AbortSignal.any([]) },
     clock
   );
   return {
@@ -110117,7 +110166,7 @@ var SOURCE_VERSION = "v1";
 var LINK_KEY_ID_CHARS = 8;
 var LINK_KEY_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 var LINK_KEY_ID_DOMAIN = "cc-candybar link key id";
-var isLinkKeyId = (text7) => text7.length === LINK_KEY_ID_CHARS && [...text7].every((c) => LINK_KEY_ID_ALPHABET.includes(c));
+var isLinkKeyId = (text8) => text8.length === LINK_KEY_ID_CHARS && [...text8].every((c) => LINK_KEY_ID_ALPHABET.includes(c));
 function base64url(bytes) {
   return import_buffer.Buffer.from(bytes).toString("base64").replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
@@ -110266,14 +110315,14 @@ function linkSignerOver(key) {
 function linksOf({ rows }) {
   return rows.flatMap(({ runs }) => {
     const stretches = [];
-    for (const { link, text: text7 } of runs.filter((run2) => run2.text !== "")) {
+    for (const { link, text: text8 } of runs.filter((run2) => run2.text !== "")) {
       const url = link === void 0 ? void 0 : hrefOfDrawnLink(link);
       const last2 = stretches.at(-1);
-      if (last2 !== void 0 && last2.url === url) last2.text += text7;
-      else stretches.push({ url, text: text7 });
+      if (last2 !== void 0 && last2.url === url) last2.text += text8;
+      else stretches.push({ url, text: text8 });
     }
     return stretches.flatMap(
-      ({ url, text: text7 }) => url === void 0 ? [] : [{ url, text: text7.trim() }]
+      ({ url, text: text8 }) => url === void 0 ? [] : [{ url, text: text8.trim() }]
     );
   });
 }
@@ -110845,7 +110894,7 @@ async function attachRelaunch(task) {
     refuse3(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout\u2019s native client."
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !import_node_path6.default.isAbsolute(dir)))
     refuse3(
       "Claude reported an additional working directory that is not absolute"
@@ -111040,10 +111089,18 @@ async function attachRelaunch(task) {
         refuse3(
           "The prepared pane could not start the replacement Claude session"
         );
-      if (!(await replies.next()).done)
-        refuse3(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`
+      if (!(await replies.next()).done) {
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume = agent === null ? null : resumeCommandOf(
+          agent,
+          req.sighting.workspace,
+          req.sighting.dataDir,
+          sid
         );
+        refuse3(
+          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`
+        );
+      }
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane]
       ]);
@@ -113504,9 +113561,9 @@ init_globals();
 
 // src/utils/positive-u32.ts
 init_globals();
-function positiveU32(text7) {
-  if (text7 === void 0 || !/^\+?\d+$/.test(text7)) return void 0;
-  const n = Number(text7);
+function positiveU32(text8) {
+  if (text8 === void 0 || !/^\+?\d+$/.test(text8)) return void 0;
+  const n = Number(text8);
   return n > 0 && n <= 4294967295 ? n : void 0;
 }
 
@@ -116386,7 +116443,7 @@ function responseOf(entry) {
 }
 async function foldFile(state, entries2, prices, keep3, calendar) {
   let table;
-  let count = state.entries;
+  let count2 = state.entries;
   let cost = state.cost;
   const unpriced = new Map(state.unpriced);
   let turnOpen = state.turnOpen;
@@ -116400,7 +116457,7 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     const response = responseOf(entry);
     if (response !== void 0 && response === last2) continue;
     last2 = response;
-    count++;
+    count2++;
     const price = entry.costUSD ?? costOf(table ??= await prices(), entry.message);
     const model = entry.message.model ?? "";
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
@@ -116422,7 +116479,7 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     });
   }
   return {
-    entries: count,
+    entries: count2,
     cost,
     unpriced,
     breakdown,
@@ -116448,13 +116505,13 @@ function lossLines(prior, record3) {
   ];
 }
 function mergeFolds(files) {
-  let count = 0;
+  let count2 = 0;
   let unpriced = 0;
   let cost = 0;
   const bd = emptyBreakdown();
   const draft = new DayLedgersDraft();
   for (const { value: f } of files.values()) {
-    count += f.entries;
+    count2 += f.entries;
     for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
     bd.input += f.breakdown.input;
@@ -116464,13 +116521,13 @@ function mergeFolds(files) {
     draft.union(f.days);
   }
   const days = draft.done();
-  if (count === 0) return { usage: EMPTY_USAGE, days };
+  if (count2 === 0) return { usage: EMPTY_USAGE, days };
   const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
   return {
     usage: {
       // A session none of whose responses could be priced has no cost to
       // state, which is not a cost of nothing.
-      calculatedCost: count > unpriced ? cost : null,
+      calculatedCost: count2 > unpriced ? cost : null,
       unpriced,
       tokens,
       tokenBreakdown: bd
@@ -117119,9 +117176,9 @@ var checkoutFiles = {
   text: (file) => probe(file, () => readRegularTextSync(file))
 };
 function gitDirNamed(root, files = checkoutFiles) {
-  const text7 = files.text(import_node_path17.default.join(root, ".git"));
-  if (text7.kind !== "ok") return text7;
-  const named3 = text7.value.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
+  const text8 = files.text(import_node_path17.default.join(root, ".git"));
+  if (text8.kind !== "ok") return text8;
+  const named3 = text8.value.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
   return named3 === void 0 ? failed(`${import_node_path17.default.join(root, ".git")} names no gitdir`, "parse") : ok(import_node_path17.default.resolve(root, named3));
 }
 function sharedExcludeOf(root) {
@@ -117138,9 +117195,9 @@ function sharedExcludeOf(root) {
   return ok(import_node_path17.default.join(shared, "info", "exclude"));
 }
 function commonDirOf(gitDir, files = checkoutFiles) {
-  const text7 = files.text(import_node_path17.default.join(gitDir, "commondir"));
-  if (text7.kind !== "ok") return text7;
-  const common = text7.value.trim();
+  const text8 = files.text(import_node_path17.default.join(gitDir, "commondir"));
+  if (text8.kind !== "ok") return text8;
+  const common = text8.value.trim();
   return common === "" ? failed(`${import_node_path17.default.join(gitDir, "commondir")} is empty`, "parse") : ok(import_node_path17.default.resolve(gitDir, common));
 }
 var UNLINKED = { kind: "unlinked" };
@@ -117537,9 +117594,9 @@ var GitService = class {
       "refs",
       "stash"
     );
-    let text7;
+    let text8;
     try {
-      text7 = fs_default.readFileSync(reflog, "utf-8");
+      text8 = fs_default.readFileSync(reflog, "utf-8");
     } catch (e) {
       if (e.code === "ENOENT") return ok(0);
       return failed(
@@ -117547,7 +117604,7 @@ var GitService = class {
         "read"
       );
     }
-    const entries2 = text7.trim();
+    const entries2 = text8.trim();
     return ok(entries2 ? entries2.split("\n").length : 0);
   }
   // [LAW:one-source-of-truth] The one read of this repo's remotes per call site.
@@ -118212,28 +118269,28 @@ function readClaudeSettingsText(settingsPath) {
     throw new Error(`cannot read ${messageOf(error)}`, { cause: error });
   }
 }
-function parseClaudeSettings(settingsPath, text7) {
-  if (text7 === null) return { text: text7, edited: EMPTY_DOCUMENT, document: {} };
+function parseClaudeSettings(settingsPath, text8) {
+  if (text8 === null) return { text: text8, edited: EMPTY_DOCUMENT, document: {} };
   let parsed2;
   try {
-    parsed2 = JSON_DIALECT.parse(text7);
+    parsed2 = JSON_DIALECT.parse(text8);
   } catch (e) {
     throw cannotRead(settingsPath, e);
   }
   if (!isJsonObject(parsed2)) {
     throw new Error(`cannot read ${settingsPath}: not a JSON object`);
   }
-  return { text: text7, edited: text7, document: parsed2 };
+  return { text: text8, edited: text8, document: parsed2 };
 }
 function readClaudeSettingsOutcome(settingsPath) {
-  let text7;
+  let text8;
   try {
-    text7 = readClaudeSettingsText(settingsPath);
+    text8 = readClaudeSettingsText(settingsPath);
   } catch (e) {
     return failed(messageOf(e), "read");
   }
   try {
-    return ok(parseClaudeSettings(settingsPath, text7).document);
+    return ok(parseClaudeSettings(settingsPath, text8).document);
   } catch (e) {
     return failed(messageOf(e), "parse");
   }
@@ -118387,8 +118444,8 @@ async function findLastCacheActivityTs({ path: path42, format }, hit) {
   }
   return ABSENT;
 }
-function scanLastCacheTs(text7, fromStart, format, hit) {
-  const lines2 = text7.split("\n");
+function scanLastCacheTs(text8, fromStart, format, hit) {
+  const lines2 = text8.split("\n");
   const start = fromStart ? 0 : 1;
   for (let i = lines2.length - 1; i >= start; i--) {
     const line = lines2[i];
@@ -118429,22 +118486,22 @@ var import_node_path20 = __toESM(require_path_browserify(), 1);
 // src/var-system/parse.ts
 init_globals();
 var LINE_BREAK = /\r\n|\r|\n/g;
-var textParser = (text7) => ok(text7.replace(LINE_BREAK, " ").trim());
+var textParser = (text8) => ok(text8.replace(LINE_BREAK, " ").trim());
 function regexParser(regex) {
-  return (text7) => {
-    const m = regex.exec(text7);
+  return (text8) => {
+    const m = regex.exec(text8);
     const group = m?.[1];
     return group === void 0 ? failed("regex no-match", "parse") : ok(group.replace(LINE_BREAK, " "));
   };
 }
-var jsonParser = (text7) => {
+var jsonParser = (text8) => {
   try {
-    return ok(JSON.parse(text7));
+    return ok(JSON.parse(text8));
   } catch (e) {
     return failed(`JSON parse failed: ${e.message}`, "parse");
   }
 };
-var jsonDocumentParser = (text7) => text7.trim() === "" ? ABSENT : jsonParser(text7);
+var jsonDocumentParser = (text8) => text8.trim() === "" ? ABSENT : jsonParser(text8);
 
 // src/daemon/cache/managed-storage.ts
 var DAY_MS3 = 24 * 60 * 60 * 1e3;
@@ -119491,13 +119548,13 @@ function footprintCharge(run2) {
     };
   };
 }
-function physFootprintsOf(text7) {
+function physFootprintsOf(text8) {
   const byPid = /* @__PURE__ */ new Map();
   const unnamed = [];
   let header = null;
   let pid2 = null;
   let opened2 = false;
-  for (const line of text7.split("\n")) {
+  for (const line of text8.split("\n")) {
     if (/^=+$/.test(line)) {
       if (!opened2) [header, pid2] = [null, null];
       opened2 = !opened2;
@@ -119541,8 +119598,8 @@ function fileProbe(path42) {
     name: path42,
     read: async () => {
       try {
-        const text7 = fs_default.readFileSync(path42, "utf8");
-        return text7.trim().length > 0 ? { kind: "text", text: text7 } : { kind: "unavailable", reason: "empty file" };
+        const text8 = fs_default.readFileSync(path42, "utf8");
+        return text8.trim().length > 0 ? { kind: "text", text: text8 } : { kind: "unavailable", reason: "empty file" };
       } catch (e) {
         return { kind: "unavailable", reason: e.message };
       }
@@ -119593,7 +119650,7 @@ function makeLimits(deps) {
   let triggered = false;
   let latest = /* @__PURE__ */ new Map();
   let inFlight = null;
-  let disarmed2 = false;
+  let disarmed = false;
   let clearTimer;
   function check() {
     inFlight ??= measure3().finally(() => {
@@ -119663,7 +119720,7 @@ function makeLimits(deps) {
     );
     deps.log("info", eventLine("memory", readingFields(read3, limit)));
     for (const { process, reading } of read3) {
-      if (disarmed2) return false;
+      if (disarmed) return false;
       const { charge } = reading;
       if (charge.kind === "unread" || judgedBytes(charge) <= limit) continue;
       const ended = await breach(process, charge, reading.usage);
@@ -119685,17 +119742,17 @@ function makeLimits(deps) {
     await attempt3(deps.log, `${who} memory report`, async () => {
       const file = artifactFile(deps.snapshotDir, "memoryReport", identity3);
       const report2 = await deps.captureMemoryReport(judged.pid);
-      if (disarmed2) return;
+      if (disarmed) return;
       deps.writeMemoryReport(file, report2);
       deps.log("info", `memory report written: ${file}`);
     });
     const closedDuring = () => {
-      if (disarmed2)
+      if (disarmed)
         deps.log(
           "info",
           `daemon closed during the ${who}'s breach: no snapshot, no end`
         );
-      return disarmed2;
+      return disarmed;
     };
     if (closedDuring()) return null;
     await attempt3(
@@ -119741,7 +119798,7 @@ function makeLimits(deps) {
       try {
         breached = await check();
       } finally {
-        if (!breached && !disarmed2)
+        if (!breached && !disarmed)
           clearTimer = deps.clock.after("memory check", intervalMs, tick, {
             unref: true
           });
@@ -119750,7 +119807,7 @@ function makeLimits(deps) {
     deps.clock.detach("memory check", tick);
   }
   function disarm() {
-    disarmed2 = true;
+    disarmed = true;
     clearTimer?.();
   }
   return {
@@ -119871,7 +119928,7 @@ function realLimitsDeps(startedAtMs, shutdown, owner2, overrides = {}) {
     // identity, so it shares a permission — a post-mortem pair where one half is
     // world-readable and the other is not invites exactly the "is this
     // sensitive?" question at the worst moment to be asking it.
-    writeMemoryReport: (file, text7) => fs_default.writeFileSync(file, text7, { mode: 384 }),
+    writeMemoryReport: (file, text8) => fs_default.writeFileSync(file, text8, { mode: 384 }),
     writeHeapSnapshot: (file) => unavailable_default.writeHeapSnapshot(file),
     writeLogNow: owner2.writeLogNow,
     listArtifacts: () => breachArtifacts(dir),
@@ -120024,10 +120081,10 @@ var References = class {
   // Releases every reference and refuses new ones: the home is gone.
   close() {
     this.closed = true;
-    const count = this.references.size;
+    const count2 = this.references.size;
     for (const release3 of this.references.values()) release3();
     this.references.clear();
-    return count;
+    return count2;
   }
   get size() {
     return this.references.size;
@@ -121527,7 +121584,7 @@ init_globals();
 var CLICK_PROGRAM_TIMEOUT_MS = 5e3;
 var clickLaunchVia = (launcher) => (launch) => launcher.launch({
   ...launch,
-  args: launch.args?.slice(),
+  args: launch.args,
   timeoutMs: CLICK_PROGRAM_TIMEOUT_MS
 });
 async function clickLaunch(launch, opts, what, said3) {
@@ -121659,6 +121716,7 @@ var Acts = class {
         deps.programsFor(act.session).launch,
         {
           bin: "/usr/bin/pbcopy",
+          args: [],
           stdinInput: act.text,
           category: "click.pbcopy"
         },
@@ -122994,7 +123052,7 @@ var UndoLog = class {
 };
 
 // src/daemon/file-rewrites.ts
-var writeConfigFile = (file, text7, mode) => text7 === null ? fs_default.rmSync(resolvedTarget(file), { force: true }) : writeAtomic(file, text7, mode);
+var writeConfigFile = (file, text8, mode) => text8 === null ? fs_default.rmSync(resolvedTarget(file), { force: true }) : writeAtomic(file, text8, mode);
 function setAside(file) {
   const from = resolvedTarget(file);
   const to2 = `${from}.unread-${randomUUID()}`;
@@ -123021,9 +123079,9 @@ var RewriteRecovery = class {
   journal;
   load() {
     if (this.loaded) return;
-    const text7 = readTextIfPresent(this.journal);
-    if (text7 !== null) {
-      const records = JSON.parse(text7);
+    const text8 = readTextIfPresent(this.journal);
+    if (text8 !== null) {
+      const records = JSON.parse(text8);
       if (!Array.isArray(records))
         throw new Error(`invalid settings recovery record in ${this.journal}`);
       for (const item2 of records) {
@@ -123137,9 +123195,9 @@ var textOf2 = (value) => `${JSON.stringify(value, null, 2)}
 `;
 function stateFile(file, empty3, parse3, readText = readTextIfPresent) {
   const observe2 = () => {
-    let text7;
+    let text8;
     try {
-      text7 = readText(file);
+      text8 = readText(file);
     } catch (e) {
       const result = {
         kind: "failed",
@@ -123149,9 +123207,9 @@ function stateFile(file, empty3, parse3, readText = readTextIfPresent) {
       return { result, file, text: null };
     }
     return {
-      result: text7 === null ? ok(empty3) : documentAt(file, text7, parse3),
+      result: text8 === null ? ok(empty3) : documentAt(file, text8, parse3),
       file,
-      text: text7
+      text: text8
     };
   };
   const plan = (next3) => {
@@ -123177,8 +123235,8 @@ function stateFile(file, empty3, parse3, readText = readTextIfPresent) {
     plan
   };
 }
-function documentAt(file, text7, parse3) {
-  const parsed2 = documentOf(text7, parse3);
+function documentAt(file, text8, parse3) {
+  const parsed2 = documentOf(text8, parse3);
   return parsed2.kind === "ok" ? parsed2 : { kind: "failed", reason: `${file} ${parsed2.reason}`, file };
 }
 
@@ -123433,14 +123491,14 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
   const exclude = resolvedTarget(at.value);
   const prior = rewrites.get(entryOf4(exclude));
   const was = prior === void 0 ? readText(exclude) : prior.was;
-  const text7 = prior === void 0 ? was ?? "" : prior.will ?? "";
+  const text8 = prior === void 0 ? was ?? "" : prior.will ?? "";
   const entry = `/${import_node_path26.default.relative(root, file).split(import_node_path26.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
-  if (text7.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
-  const lead = text7 === "" || text7.endsWith("\n") ? "" : "\n";
+  if (text8.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
+  const lead = text8 === "" || text8.endsWith("\n") ? "" : "\n";
   return ok({
     file: prior?.file ?? exclude,
     was,
-    will: `${text7}${lead}${entry}
+    will: `${text8}${lead}${entry}
 `
   });
 }
@@ -123963,9 +124021,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
   };
   const notTaken = (what, failure2) => {
-    const text7 = `renderer ${name}'s ${what} could not be taken: ${failure2.detail}`;
-    log("error", text7);
-    world.unheard(text7);
+    const text8 = `renderer ${name}'s ${what} could not be taken: ${failure2.detail}`;
+    log("error", text8);
+    world.unheard(text8);
   };
   const recordTaken = (what, operation) => {
     try {
@@ -124384,8 +124442,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     },
     // Each failed `due` is its own turn's line: the run is said once, on
     // every bar.
-    said: (text7) => world.unheard(text7),
-    log: (text7) => log("info", text7)
+    said: (text8) => world.unheard(text8),
+    log: (text8) => log("info", text8)
   });
   return {
     name,
@@ -124669,16 +124727,16 @@ var DirFile = class {
       this.unread.set(session, file);
       return { value: null, dropped: [{ session, part: null, why }] };
     };
-    let text7;
+    let text8;
     try {
-      text7 = readTextIfPresent(file);
+      text8 = readTextIfPresent(file);
     } catch (e) {
       return refused2(
         `${this.kind.file} could not be read: ${asError(e).message}`
       );
     }
-    if (text7 === null) return { value: null, dropped: [] };
-    const entry = documentOf(text7, this.kind.parse);
+    if (text8 === null) return { value: null, dropped: [] };
+    const entry = documentOf(text8, this.kind.parse);
     if (entry.kind === "failed")
       return refused2(`${this.kind.file} ${entry.reason}`);
     return {
@@ -124775,19 +124833,19 @@ function ephemeralSessionConfigs() {
     fileOf: (session) => `(kept nowhere: ${session})`,
     watchOf: () => null,
     read: (session) => texts.get(session) ?? null,
-    write: (session, text7) => void (text7 === null ? texts.delete(session) : texts.set(session, text7)),
+    write: (session, text8) => void (text8 === null ? texts.delete(session) : texts.set(session, text8)),
     evicted: () => {
     }
   };
 }
 var sessionConfigFileOf = (root, session) => import_node_path28.default.join(sessionDirOf(root, session), SESSION_FILES.config);
-function putSessionConfig(file, text7) {
+function putSessionConfig(file, text8) {
   const target = resolvedTarget(file);
-  if (text7 === null) {
+  if (text8 === null) {
     fs_default.rmSync(target, { force: true });
     return;
   }
-  publishByRename(target, text7, filePermissions(target) ?? 384);
+  publishByRename(target, text8, filePermissions(target) ?? 384);
 }
 function sessionConfigFiles(dirs) {
   const fileOf2 = (session) => sessionConfigFileOf(dirs.root, session);
@@ -124795,18 +124853,18 @@ function sessionConfigFiles(dirs) {
     fileOf: fileOf2,
     watchOf: (session) => watchTargetsOf({ named: [fileOf2(session)], whole: [] }),
     read: (session) => readTextIfPresent(fileOf2(session)),
-    write: (session, text7) => {
-      if (text7 !== null) {
+    write: (session, text8) => {
+      if (text8 !== null) {
         const holding = dirs.hold([session]).get(session);
         if (holding === void 0 || !dirs.make(session, holding))
           throw new Error(`the session is past the bound on how many are kept`);
       }
-      putSessionConfig(fileOf2(session), text7);
+      putSessionConfig(fileOf2(session), text8);
     },
     evicted: (listener) => dirs.evicted(listener)
   };
 }
-var digestOf2 = (text7) => text7 === null ? null : sha256Text(text7);
+var digestOf2 = (text8) => text8 === null ? null : sha256Text(text8);
 var SessionConfigs = class {
   constructor(storage, watchers, changed, log, told) {
     this.storage = storage;
@@ -124846,38 +124904,38 @@ var SessionConfigs = class {
   // and is handed as none.
   handed(session, picks = null) {
     const disk = this.read(session);
-    const text7 = standingOf(disk) === "unreadable" ? disk.value : this.adoptHarmony(session, disk.value, picks);
-    this.held.set(session, digestOf2(text7));
+    const text8 = standingOf(disk) === "unreadable" ? disk.value : this.adoptHarmony(session, disk.value, picks);
+    this.held.set(session, digestOf2(text8));
     const spec = this.storage.watchOf(session);
     if (spec !== null && !this.watches.has(session))
       this.watches.set(
         session,
         this.hear(spec, () => this.reread(session))
       );
-    return text7;
+    return text8;
   }
   // [LAW:no-ambient-temporal-coupling] The host publishes the adopted values
   // first. The renderer removes a legacy pick only upon seeing the same value
   // in its handed config, so a failed write or restart cannot lose the source.
-  adoptHarmony(session, text7, picks) {
+  adoptHarmony(session, text8, picks) {
     const entries2 = Object.entries(picks ?? {});
     const candidates = entries2.filter(
       ([key, raw]) => isHarmonySetting(key) && GLOBAL_FIELDS[key].parse(raw) !== null
     );
-    if (!candidates.length) return text7;
-    const config = readSessionConfig(text7);
-    if (config.kind === "unreadable") return text7;
-    const document = text7 === null ? null : parseDocument(text7);
+    if (!candidates.length) return text8;
+    const config = readSessionConfig(text8);
+    if (config.kind === "unreadable") return text8;
+    const document = text8 === null ? null : parseDocument(text8);
     const missing = candidates.filter(
       ([key]) => document === null || nodeAt(document, ["globals", key]) === void 0
     );
-    if (!missing.length) return text7;
-    const prior = text7 === null ? entries2.filter(([key]) => !isHarmonySetting(key)) : config.picks;
+    if (!missing.length) return text8;
+    const prior = text8 === null ? entries2.filter(([key]) => !isHarmonySetting(key)) : config.picks;
     const next3 = sessionConfigWith(
       config,
       settingPicksOf([...prior, ...missing])
     );
-    return this.wrote(session, next3) ? next3 : text7;
+    return this.wrote(session, next3) ? next3 : text8;
   }
   // [LAW:single-enforcer] Compare just the picks the transaction read. The
   // write and its receipt include any independent edits already on disk.
@@ -124905,11 +124963,11 @@ var SessionConfigs = class {
     const proposed = project(disk);
     return () => {
       const latest = this.storage.read(session);
-      const text7 = latest === disk ? proposed : project(latest);
-      if (text7 !== latest) this.storage.write(session, text7);
-      this.held.set(session, digestOf2(text7));
+      const text8 = latest === disk ? proposed : project(latest);
+      if (text8 !== latest) this.storage.write(session, text8);
+      this.held.set(session, digestOf2(text8));
       this.reached(session);
-      return text7;
+      return text8;
     };
   }
   // The renderer let go of the session: its file is no longer heard.
@@ -124927,9 +124985,9 @@ var SessionConfigs = class {
   // wrote from: its bar then shows what the file holds and never a setting
   // no file does.
   take({ key, value, was }) {
-    const text7 = this.landed(key, was, value);
-    this.held.set(key, digestOf2(text7));
-    if (text7 !== value) this.changed(key, text7);
+    const text8 = this.landed(key, was, value);
+    this.held.set(key, digestOf2(text8));
+    if (text8 !== value) this.changed(key, text8);
   }
   // [LAW:one-type-per-behavior] The session's layer as its file stands, read
   // as every session store's is: a file that cannot be read is held as none,
@@ -124950,8 +125008,8 @@ var SessionConfigs = class {
   }
   // The session's layer written whole, as a continued session's copy is. A
   // file that refuses stands on every bar by its own name.
-  put(session, text7) {
-    this.wrote(session, text7);
+  put(session, text8) {
+    this.wrote(session, text8);
   }
   // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
   // and a session handed after it is heard by nothing. Whether a write is
@@ -124966,13 +125024,13 @@ var SessionConfigs = class {
   landed(key, was, value) {
     const disk = this.read(key);
     if (standingOf(disk) === "unreadable") return was;
-    const text7 = sessionConfigLanded(disk.value, was, value);
-    return text7 === disk.value || this.wrote(key, text7) ? text7 : was;
+    const text8 = sessionConfigLanded(disk.value, was, value);
+    return text8 === disk.value || this.wrote(key, text8) ? text8 : was;
   }
   // Whether the file took the text.
-  wrote(session, text7) {
+  wrote(session, text8) {
     try {
-      this.storage.write(session, text7);
+      this.storage.write(session, text8);
       this.reached(session);
       return true;
     } catch (e) {
@@ -125041,7 +125099,7 @@ var SessionStores = class {
     this.configs = new SessionConfigs(
       storage.config,
       hearing.watchers,
-      (session, text7) => this.holdOf(session).holder.inputs.configured(session, text7),
+      (session, text8) => this.holdOf(session).holder.inputs.configured(session, text8),
       hearing.log,
       hearing.told
     );
@@ -125246,13 +125304,13 @@ var RendererStores = class {
           this.put(write);
           return;
         }
-        const text7 = `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`;
+        const text8 = `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`;
         switch (refusal2.said) {
           case "log":
-            this.hearing.log(refusal2.level, text7);
+            this.hearing.log(refusal2.level, text8);
             return;
           case "bar":
-            this.hearing.lost(text7);
+            this.hearing.lost(text8);
             return;
         }
       })
@@ -125367,14 +125425,14 @@ function contextProblem(request2) {
   if (fields4 !== void 0 && (validateHookData(fields4, agentOf(request2.sighting.agent).hook).report.unknownTopLevelFields.length > 0 || hookCarriesEnvironment(fields4)))
     return "the client hook contains unrecognized data; record with a supported hook payload";
   const refused2 = request2.refusedHints;
-  const malformed = refused2.find((r) => r.why === "malformed-tmux");
-  if (malformed)
-    return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;
+  const malformed2 = refused2.find((r) => r.why === "malformed-tmux");
+  if (malformed2)
+    return `${malformedTmuxError(malformed2.sent)}; record from a session whose $TMUX names its server`;
   return refused2.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
 }
-function configTextProblem(text7) {
+function configTextProblem(text8) {
   try {
-    const actions = entryOf3(parseDocument(text7), "actions")?.value;
+    const actions = entryOf3(parseDocument(text8), "actions")?.value;
     if (actions?.kind !== "object") return null;
     for (const { value } of actions.entries) {
       const env2 = entryOf3(value, "env")?.value;
@@ -125387,14 +125445,14 @@ function configTextProblem(text7) {
   }
 }
 function configChangeProblem(change) {
-  for (const text7 of textsOf(change)) {
-    const problem = configTextProblem(placedAt(change.at, text7));
+  for (const text8 of textsOf(change)) {
+    const problem = configTextProblem(placedAt(change.at, text8));
     if (problem !== null) return problem;
   }
   return null;
 }
-var placedAt = (at, text7) => at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}
-}`, text7);
+var placedAt = (at, text8) => at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}
+}`, text8);
 function configProblem({ chain, plugins: plugins2 }) {
   for (const { content, listed } of chain) {
     if (content.kind === "text") {
@@ -125547,8 +125605,8 @@ function storedProblem({
       ({ key, before, value }) => (before === void 0 || known(key, before)) && known(key, value)
     ))
       return UNKNOWN_SESSION_STATE;
-    for (const { text: text7 } of open2.files) {
-      const problem = text7 === null ? null : configTextProblem(text7);
+    for (const { text: text8 } of open2.files) {
+      const problem = text8 === null ? null : configTextProblem(text8);
       if (problem !== null) return problem;
     }
     return configProblem(open2.base) ?? historyProblem(open2.history) ?? visitsProblem(open2.navigation);
@@ -126191,11 +126249,11 @@ function readShared(world, source2 = diskFiles) {
     files,
     // The same bytes can name different physical files relative to their
     // layers. Parse the reference names once and resolve them at each layer.
-    references: (text7) => {
-      const held = included.get(text7);
+    references: (text8) => {
+      const held = included.get(text8);
       if (held !== void 0) return held;
-      const names = pluginRefs(text7);
-      included.set(text7, names);
+      const names = pluginRefs(text8);
+      included.set(text8, names);
       return names;
     }
   };
@@ -126281,8 +126339,8 @@ function layerOf(role, file, content, home, batch = {
     )
   };
 }
-function pluginRefs(text7) {
-  const syntax = parseJson5Syntax(text7);
+function pluginRefs(text8) {
+  const syntax = parseJson5Syntax(text8);
   if (syntax.kind === "invalid") return [];
   const json2 = syntax.value;
   return typeof json2 === "object" && json2 !== null && "plugins" in json2 ? pluginList(json2.plugins) ?? [] : [];
@@ -126404,10 +126462,10 @@ var ConfigText = class {
         }
         this.bytes -= held.bytes;
       }
-      const text7 = opened2.text();
-      const bytes = text7.length * 2;
+      const text8 = opened2.text();
+      const bytes = text8.length * 2;
       if (bytes <= MAX_BYTES && polledEntryOf(opened2.stat()) === entry) {
-        this.held.set(key, { entry, text: text7, bytes });
+        this.held.set(key, { entry, text: text8, bytes });
         this.bytes += bytes;
         for (const [oldest, entry2] of this.held) {
           if (this.held.size <= MAX_ENTRIES4 && this.bytes <= MAX_BYTES) break;
@@ -126415,7 +126473,7 @@ var ConfigText = class {
           this.bytes -= entry2.bytes;
         }
       }
-      return { entry, text: text7 };
+      return { entry, text: text8 };
     });
   }
   clear() {
@@ -126693,9 +126751,9 @@ var ConfigDiscovery = class {
       ...this.deps.files?.(),
       stateText: (file) => {
         const target = resolvedTarget(file);
-        const text7 = readTextIfPresent(target, readText);
-        if (text7 === null) observed2.set(target, absentPolledEntry);
-        return text7;
+        const text8 = readTextIfPresent(target, readText);
+        if (text8 === null) observed2.set(target, absentPolledEntry);
+        return text8;
       }
     });
     return {
@@ -126832,12 +126890,12 @@ function checkoutObservations(files, clock) {
   const stat3 = observed(files.stat, clock);
   const lstat2 = observed(files.lstat, clock);
   const realpath2 = observed(files.realpath, clock, retainMetadata);
-  const text7 = observed(files.text, clock, retainMetadata);
+  const text8 = observed(files.text, clock, retainMetadata);
   const held = {
     stat: stat3.held,
     lstat: lstat2.held,
     realpath: realpath2.held,
-    text: text7.held
+    text: text8.held
   };
   return {
     location: (dir) => checkoutLocation(dir, held),
@@ -126848,7 +126906,7 @@ function checkoutObservations(files, clock) {
         stat: stat3.fresh(),
         lstat: lstat2.fresh(),
         realpath: realpath2.fresh(),
-        text: text7.fresh()
+        text: text8.fresh()
       };
       return {
         checkout: (dir) => checkoutOf(dir, fresh),
@@ -126897,23 +126955,23 @@ function createDaemon(inputs) {
   const launchPipes = new RecurringEvents(
     clock,
     "launch-pipes",
-    (text7) => text7,
-    (text7, more, at) => joinedEvent(null, `${text7}${recurrence(more)}`, at),
+    (text8) => text8,
+    (text8, more, at) => joinedEvent(null, `${text8}${recurrence(more)}`, at),
     restateOnceBuilt
   );
   const storeLoads = new RecurringEvents(
     clock,
     "store-load",
     ({ file }) => file,
-    ({ text: text7 }, more, at) => joinedEvent(null, `${text7}${recurrence(more)}`, at),
+    ({ text: text8 }, more, at) => joinedEvent(null, `${text8}${recurrence(more)}`, at),
     restateOnceBuilt
   );
   const unclassified = new RecurringEvents(
     clock,
     "unclassified",
     ({ about }) => about,
-    ({ text: text7 }, more, at) => environmentOutput(
-      joinedEvent(null, `${text7}${recurrence(more)}`, at),
+    ({ text: text8 }, more, at) => environmentOutput(
+      joinedEvent(null, `${text8}${recurrence(more)}`, at),
       true
     ),
     restateOnceBuilt
@@ -126923,9 +126981,9 @@ function createDaemon(inputs) {
     "saturated",
     () => "saturated",
     (reading, more, at) => {
-      const text7 = saturatedText(reading, more);
-      log("warn", text7);
-      return joinedEvent(null, text7, at);
+      const text8 = saturatedText(reading, more);
+      log("warn", text8);
+      return joinedEvent(null, text8, at);
     },
     restateOnceBuilt
   );
@@ -126934,13 +126992,13 @@ function createDaemon(inputs) {
   const storeReported = (reports) => {
     for (const report2 of reports) {
       const { file, found: found3 } = report2;
-      const text7 = reportText(report2);
-      log(text7 === null ? "info" : "warn", reportLine(report2));
-      if (text7 === null) continue;
+      const text8 = reportText(report2);
+      log(text8 === null ? "info" : "warn", reportLine(report2));
+      if (text8 === null) continue;
       if (found3.kind === "refused") {
-        unsaved.set(file, { kind: "store-unsaved", file, message: text7 });
+        unsaved.set(file, { kind: "store-unsaved", file, message: text8 });
         restateOnceBuilt();
-      } else storeLoads.occur({ file, text: text7 });
+      } else storeLoads.occur({ file, text: text8 });
     }
   };
   const storeStanding = ({
@@ -127189,10 +127247,10 @@ function createDaemon(inputs) {
       physical.set(source2, (physical.get(source2) ?? 0) + 1);
       reconcileTmux(source2.socket);
       return () => {
-        const count = physical.get(source2);
-        if (count === void 0) return;
-        if (count === 1) physical.delete(source2);
-        else physical.set(source2, count - 1);
+        const count2 = physical.get(source2);
+        if (count2 === void 0) return;
+        if (count2 === 1) physical.delete(source2);
+        else physical.set(source2, count2 - 1);
         reconcileTmux();
       };
     },
@@ -127437,9 +127495,9 @@ function createDaemon(inputs) {
       log,
       // [LAW:single-enforcer] Said on every bar as a store's dropped load is,
       // with the log line beside it.
-      lost: (text7) => {
-        log("warn", text7);
-        storeLoads.occur({ file: `renderer ${name}'s writes`, text: text7 });
+      lost: (text8) => {
+        log("warn", text8);
+        storeLoads.occur({ file: `renderer ${name}'s writes`, text: text8 });
       },
       // Called only as a session is handed, which is after the collector is
       // built: nothing is handed before a renderer serves.
@@ -127628,21 +127686,21 @@ function createDaemon(inputs) {
         closing: cancelling,
         acknowledgeDisplayed,
         reported: storeReported,
-        unheard: (text7, fromEnvironment) => {
+        unheard: (text8, fromEnvironment) => {
           const prior = actFailed.event();
           actFailed.hold(
             environmentOutput(
-              joinedEvent(prior, text7, instant()),
+              joinedEvent(prior, text8, instant()),
               fromEnvironment === true || prior !== null && !prior.answered && isEnvironmentOutput(prior)
             )
           );
           restateFaults();
         },
-        unclassified: (about, text7) => unclassified.occur({ about, text: text7 })
+        unclassified: (about, text8) => unclassified.occur({ about, text: text8 })
       }
     );
     stores.connect({
-      configured: (session, text7) => {
+      configured: (session, text8) => {
         const probe2 = bindingProbes.get(session);
         if (probe2 && nameOf4(session) === name) {
           probe2.origin = null;
@@ -127653,7 +127711,7 @@ function createDaemon(inputs) {
           () => renderer.deliver(
             () => ({
               kind: "event",
-              event: { kind: "session-config", session, text: text7 }
+              event: { kind: "session-config", session, text: text8 }
             }),
             [["why", "session-config"]]
           )
@@ -129151,8 +129209,70 @@ init_globals();
 
 // src/bar-window/layout-facts.ts
 init_globals();
-var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
-var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+var malformed = (format, word) => new Error(`tmux printed ${JSON.stringify(word)} for ${format}`);
+var text7 = (format) => ({
+  format,
+  read: (word) => word
+});
+var count = (format) => ({
+  format,
+  read: (word) => {
+    if (!/^\d+$/.test(word)) throw malformed(format, word);
+    return Number(word);
+  }
+});
+var flag2 = (format) => ({
+  format,
+  read: (word) => {
+    if (word !== "0" && word !== "1") throw malformed(format, word);
+    return word === "1";
+  }
+});
+var offset = (format) => ({
+  format,
+  read: (word) => count(format).read(word || "0")
+});
+var STATUS_ROWS = { on: 1, off: 0 };
+var PANE_FIELDS = {
+  id: text7("#{pane_id}"),
+  session: text7("#{session_id}"),
+  window: text7("#{window_id}"),
+  left: count("#{pane_left}"),
+  top: count("#{pane_top}"),
+  width: count("#{pane_width}"),
+  height: count("#{pane_height}"),
+  zoomed: flag2("#{window_zoomed_flag}"),
+  active: flag2("#{pane_active}"),
+  // A pane kept after its process exited has no pid.
+  alive: flag2("#{?pane_pid,1,0}"),
+  // How far a floating pane's border reaches past it: no cell for `none`, one
+  // for every line style; null for a tiled pane.
+  floatingBorder: {
+    format: "#{?pane_floating_flag,#{pane-border-lines},}",
+    read: (word) => word === "" ? null : word === "none" ? 0 : 1
+  }
+};
+var CLIENT_FIELDS = {
+  tty: text7("#{client_tty}"),
+  pid: count("#{client_pid}"),
+  session: text7("#{session_id}"),
+  window: text7("#{window_id}"),
+  control: flag2("#{client_control_mode}"),
+  offsetX: offset("#{window_offset_x}"),
+  offsetY: offset("#{window_offset_y}"),
+  statusTop: {
+    format: "#{status-position}",
+    read: (word) => word === "top"
+  },
+  // The rows tmux's status line takes, as its `status` option spells them.
+  statusRows: {
+    format: "#{status}",
+    read: (word) => Object.hasOwn(STATUS_ROWS, word) ? STATUS_ROWS[word] : count("#{status}").read(word)
+  }
+};
+var formatOf = (fields4) => Object.values(fields4).map((field2) => field2.format).join("|");
+var PANE_LAYOUT = formatOf(PANE_FIELDS);
+var CLIENT_LAYOUT = formatOf(CLIENT_FIELDS);
 
 // src/daemon/tmux-observer-hooks.ts
 var events = /* @__PURE__ */ new Set([
@@ -129329,7 +129449,7 @@ var ObserverServer = class {
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
-    const viewport = ["c", "C", "U", "D", "L", "R"].map((flag2) => `#{hook_flag_${flag2}}`).join("");
+    const viewport = ["c", "C", "U", "D", "L", "R"].map((flag3) => `#{hook_flag_${flag3}}`).join("");
     const moved2 = `#{||:#{!=:#{hook},after-refresh-client},${viewport}}`;
     const action2 = `if-shell -F '#{&&:${this.current},#{&&:${external},${moved2}}}' { ${changed} }`;
     await this.program([
@@ -129471,8 +129591,8 @@ var ObserverServer = class {
       this.waiting
     ])
       lines2.push(command("set-option", "-su", option));
-    for (const flag2 of ["-L", "-S", "-S", "-U"])
-      lines2.push(command("wait-for", flag2, this.prefix));
+    for (const flag3 of ["-L", "-S", "-S", "-U"])
+      lines2.push(command("wait-for", flag3, this.prefix));
     lines2.push(command("set-option", "-su", this.live));
     await this.program(lines2);
   }
@@ -129631,7 +129751,7 @@ function productionBarPaneEdge(launcher) {
   return {
     async find(source2, host) {
       const marker2 = owner(source2, host);
-      const text7 = await run2(source2, [
+      const text8 = await run2(source2, [
         [
           "list-panes",
           "-a",
@@ -129643,7 +129763,7 @@ function productionBarPaneEdge(launcher) {
       ]);
       const prefix2 = PRINTED_GATE + marker2 + " ";
       const found3 = /* @__PURE__ */ new Map();
-      const rows = text7.trimEnd();
+      const rows = text8.trimEnd();
       for (const line of rows === "" ? [] : rows.split("\n")) {
         const [drawing2, , ...rest3] = line.split(" ");
         if (!drawing2 || !PANE_ID.test(drawing2))
@@ -130408,16 +130528,16 @@ async function render3(size) {
     refused: null
   };
 }
-function copy(text7) {
+function copy(text8) {
   let writing;
   try {
-    writing = navigator.clipboard.writeText(text7);
+    writing = navigator.clipboard.writeText(text8);
   } catch (e) {
     writing = Promise.reject(e);
   }
   return writing.then(
     () => null,
-    (e) => `the browser did not copy (${e instanceof Error ? e.message : String(e)}); the text: ${text7}`
+    (e) => `the browser did not copy (${e instanceof Error ? e.message : String(e)}); the text: ${text8}`
   );
 }
 async function click(url, size) {
