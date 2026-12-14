@@ -26,6 +26,7 @@ import {
   type TranscriptWindows,
 } from "../../utils/transcript-fs";
 import type { TodayTarget, TranscriptListing } from "../../agents/types.js";
+import type { TranscriptRef } from "../../utils/transcript-types";
 
 import { SingleFlight } from "../../utils/single-flight";
 import { parseSessionId, type SessionId } from "../foundations/session-id";
@@ -612,16 +613,16 @@ export class SessionUsageStore {
   // `by` is what asked for it (src/daemon/cache/transcript-lanes.ts).
   refresh(
     sessionId: SessionId,
-    transcriptPath: string | undefined,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): SessionLanes {
     let refresh: SessionRefresh | null = null;
     const once = (): SessionRefresh => {
       if (refresh !== null) return refresh;
-      const stamp = statStamp(transcriptPath);
+      const stamp = statStamp(transcript.path);
       refresh = {
         stamp,
-        record: this.refreshed(sessionId, transcriptPath, stamp, by),
+        record: this.refreshed(sessionId, transcript, stamp, by),
       };
       return refresh;
     };
@@ -655,7 +656,7 @@ export class SessionUsageStore {
   // for the draws until the next one.
   private refreshed(
     sessionId: SessionId,
-    transcriptPath: string | undefined,
+    transcript: TranscriptRef,
     stamp: string,
     by: RefreshTrigger,
   ): Promise<Outcome<SessionRecord>> {
@@ -665,7 +666,7 @@ export class SessionUsageStore {
       // landing in the same await.
       const tally: IngestTally = { hits: 0, misses: 0 };
       const startedAt = this.clock.monotonic();
-      const record = await this.ingest(sessionId, transcriptPath, tally, stamp);
+      const record = await this.ingest(sessionId, transcript, tally, stamp);
       this.refreshTally.hits += tally.hits;
       this.refreshTally.misses += tally.misses;
       if (tally.misses > 0) {
@@ -815,7 +816,7 @@ export class SessionUsageStore {
   // cache). This is the single write-path of a slot's record.
   private async ingest(
     sessionId: SessionId,
-    transcriptPath: string | undefined,
+    transcript: TranscriptRef,
     tally: IngestTally,
     // The transcript's stamp as the caller observed it.
     stamp: string,
@@ -827,7 +828,7 @@ export class SessionUsageStore {
     }
     // No path to read fresh content — preserve the last-known record rather
     // than blank it. (The session will refresh when its transcript reappears.)
-    if (!transcriptPath) return existing ? ok(existing) : ABSENT;
+    if (transcript.path === "") return existing ? ok(existing) : ABSENT;
 
     tally.misses++;
     // [LAW:no-ambient-temporal-coupling] The flight thunk snapshots the prior
@@ -856,7 +857,7 @@ export class SessionUsageStore {
         const prior = this.sessions.get(sessionId)?.record;
         return {
           prior,
-          outcome: await this.refold(sessionId, transcriptPath, prior),
+          outcome: await this.refold(sessionId, transcript, prior),
         };
       });
     } catch (error) {
@@ -871,7 +872,7 @@ export class SessionUsageStore {
     const record: SessionRecord = {
       ...folded,
       transcriptStamp: mainStamp,
-      transcriptPath,
+      transcriptPath: transcript.path,
     };
     // Store only over the record this fold started from. A sweep of that
     // record mid-flight is a change too, so its slot is not brought back.
@@ -886,7 +887,7 @@ export class SessionUsageStore {
     // the newer fold is never the one dropped: an incremental read of what
     // lies past it, or a hit when it already covers this stamp. Each retry
     // starts from what landed, so the stored record only advances.
-    return this.ingest(sessionId, transcriptPath, tally, stamp);
+    return this.ingest(sessionId, transcript, tally, stamp);
   }
 
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
@@ -951,7 +952,7 @@ export class SessionUsageStore {
   // render retries.
   private async refold(
     sessionId: SessionId,
-    transcriptPath: string,
+    { path: transcriptPath, format }: TranscriptRef,
     prior: SessionRecord | undefined,
   ): Promise<Outcome<Refolded>> {
     // [LAW:effects-at-boundaries] A refold shares one table across its files
@@ -964,7 +965,7 @@ export class SessionUsageStore {
     const foldOf = (filePath: string) =>
       foldAppended(
         this.windows,
-        filePath,
+        { path: filePath, format },
         prior?.files.get(filePath),
         EMPTY_FILE_FOLD,
         (state, entries) =>
@@ -985,6 +986,7 @@ export class SessionUsageStore {
         this.windows,
         sessionId,
         dirname(transcriptPath),
+        format,
         prior === undefined ? undefined : new Set(prior.files.keys()),
       ),
     ]);
@@ -1079,7 +1081,12 @@ export class SessionUsageStore {
       const failures: string[] = [];
       const tally: IngestTally = { hits: 0, misses: 0 };
       await mapPool(candidates, SEED_CONCURRENCY, async (c) => {
-        const outcome = await this.ingest(c.sessionId, c.path, tally, c.stamp);
+        const outcome = await this.ingest(
+          c.sessionId,
+          { path: c.path, format: target.format },
+          tally,
+          c.stamp,
+        );
         if (outcome.kind === "failed") {
           failures.push(outcome.reason);
           this.log("warn", `usageStore scan: ${outcome.reason}`);

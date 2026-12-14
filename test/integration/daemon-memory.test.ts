@@ -46,6 +46,7 @@ import { findProjectPaths, foldAppended } from "../../src/utils/claude";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 // Synthetic transcript tree: K project dirs × J .jsonl files. Sized so one
 // render alone fans out to hundreds of concurrent fs ops (K readdirs + J stats
 // + J parses per project), and the bound child will cap that at a small
@@ -127,7 +128,7 @@ function burst(renderConcurrency: number): Promise<unknown> {
       Promise.all([
         findProjectPaths([root]),
         ...allFiles().map((f) =>
-          foldAppended(transcriptWindows(), f, undefined, 0, (n, entries) => n + entries.length),
+          foldAppended(transcriptWindows(), claudeTranscript(f), undefined, 0, (n, entries) => n + entries.length),
         ),
       ]),
     ),

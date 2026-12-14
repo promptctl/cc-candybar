@@ -159,29 +159,23 @@ the sessions of the one agent it watches, and a second connection claiming a
 live `sessionId` is refused loudly, as a second renderer `attach` under a
 live name already is.
 
-### Pluggable Agent Interface (`AgentDefinition`)
+### Agents
 
-Every coding agent that integrates directly with candybar — Claude Code, Muse,
-and Antigravity CLI — is an equal consumer of one pluggable contract, with zero
-agent-name conditionals in core daemon, renderer, prompt input, transcript, or
-installer code:
+Each coding agent the bar draws for — Claude Code, Antigravity CLI, and any
+external feeder such as Muse — is one agent definition, a value. The checkpoint
+picks the definition once per hook and the sighting carries its id; everything
+downstream reads the definition by that id rather than branching on an agent's
+name, so a new agent is a new value, not edits across the daemon.
 
-- **Shared agent definition** (`src/agents/types.ts`, registered in
-  `src/agents/registry.ts`): hook matching, schema fields, private PII fields,
-  section & fact extraction, capabilities, `statuslineReserve`, `sessionEnvVar`,
-  `resumeCommand`, `usesParentPid`, `usesClaudeProcessRecord`,
-  `supportsAttachRelaunch`, and an optional `PromptDriver` (for `actions: "pane"`
-  agents: tmux capture flags, optional stash key, prompt-state detection,
-  refusals, and pre-flight guards). Unregistered external feeders receive the
-  same safe external-feeder profile (`actions: "menu"`, `usesParentPid: false`).
-- **Transcript format plugin** (`src/utils/transcript-types.ts`, registered in
-  `src/utils/transcript-line.ts`): `TranscriptFormat` (`matches`, `parse`,
-  `cacheHitPattern`) kept dependency-minimal for the transcript parse worker.
-- **Host-side adapter** (`src/daemon/agent-host.ts`): `AgentHostAdapter`
-  (`resolveTranscriptPath`, `autoCompactSettingsPath`, `todayTarget` returning a
-  self-contained `TodayTarget` with `discover()`).
-- **Installer target** (`src/install/targets.ts`): `InstallTarget` so `install`
-  and `record-host-bundle` operate uniformly over registered CLI hosts.
+Facts about where an agent keeps its files (its data directory) are computed at
+the checkpoint from the client's hints and carried on the sighting, because the
+daemon's own environment belongs to whichever shell spawned it.
+
+A transcript is read in its agent's dialect, never sniffed line by line: the
+same path can only hold one agent's lines, and a reader that guesses per line
+lets one dialect's field names be read as another's. Only the dialect's id
+crosses to the parse worker, whose bundle holds every dialect and nothing else
+of the agents.
 
 ### Versioning
 

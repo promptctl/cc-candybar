@@ -194,7 +194,6 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
 
 export const ANTIGRAVITY_TRANSCRIPT_FORMAT: TranscriptFormat = {
   id: "antigravity",
-  matches: (parsed) => typeof parsed.step_index === "number",
   parse: parseAntigravityStep,
-  cacheHitPattern: '"cache_read_tokens"\\s*:\\s*[1-9]',
+  cacheHit: /"cache_read_tokens"\s*:\s*[1-9]/,
 };

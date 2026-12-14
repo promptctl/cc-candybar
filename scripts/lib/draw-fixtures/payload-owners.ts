@@ -11,6 +11,7 @@
 // reads it the way it reads the daemon's. `requestPayload` below declares
 // the lanes over the fakes as the collector declares a session's.
 
+import type { TranscriptRef } from "../../../src/utils/transcript-types";
 import { NO_DISPLAY_ISSUES } from "./displays";
 import { SAMPLE_CALENDAR } from "./sample-region.js";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
@@ -233,7 +234,7 @@ export function fakeUsage(
     readonly today?: (target: TodayTarget) => Outcome<DaySums>;
     readonly speed?: (
       sessionId: string,
-      transcriptPath: string | undefined,
+      transcriptPath: string,
       nowMs: number,
     ) => Loose;
   } = {},
@@ -249,12 +250,12 @@ export function fakeUsage(
   );
   return {
     // A refresh's lanes over its session, as the real store's `refresh`.
-    refresh: (sessionId: string, transcriptPath: string | undefined) => ({
+    refresh: (sessionId: string, transcript: TranscriptRef) => ({
       usage: () => usage.store(sessionId, readers.usage?.(sessionId) ?? ABSENT),
       speed: (nowMs: number) =>
         speed.store(
           sessionId,
-          readers.speed?.(sessionId, transcriptPath, nowMs) ?? ABSENT,
+          readers.speed?.(sessionId, transcript.path, nowMs) ?? ABSENT,
         ),
     }),
     usageOf: (sessionId: string): Reading<TranscriptUsage> =>
@@ -280,8 +281,8 @@ export function fakeContext(
 ) {
   const lane = refreshed<number>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     tokensOf: (sessionId: string): Reading<number> => lane.read(sessionId),
   };
 }
@@ -293,8 +294,8 @@ export function fakeMetrics(
 ) {
   const lane = refreshed<MetricsFold>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     foldOf: (sessionId: string): Reading<MetricsFold> => lane.read(sessionId),
   };
 }
@@ -304,8 +305,8 @@ export function fakeActivity(
 ) {
   const lane = refreshed<ActivityInfo>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     activityOf: (sessionId: string): Reading<ActivityInfo> =>
       lane.read(sessionId),
   };
@@ -316,8 +317,8 @@ export function fakeCacheExpiry(
 ) {
   const lane = refreshed<number>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     expiryOf: (sessionId: string): Reading<number> => lane.read(sessionId),
   };
 }

@@ -6,6 +6,7 @@
 // Every sample is checked against what the fixture holds, so a read that
 // returned early, empty or stale is a failure and not a fast sample.
 
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../../src/utils/transcript-line.js";
 import { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../lib/draw-fixtures/sample-region.js";
 import path from "node:path";
@@ -95,7 +96,13 @@ async function folded(
   transcript: string,
   turns: number,
 ): Promise<void> {
-  const usage = await store.refresh(SESSION, transcript, "change").usage();
+  const usage = await store
+    .refresh(
+      SESSION,
+      { path: transcript, format: CLAUDE_TRANSCRIPT_FORMAT },
+      "change",
+    )
+    .usage();
   if (usage.kind !== "ok") {
     throw new Error(`usage fold ended ${JSON.stringify(usage)}`);
   }

@@ -43,16 +43,20 @@ export const dropped = (reason: string): LineRead => ({
   reason,
 });
 
-// [LAW:locality-or-seam] Pluggable transcript line format. Adding a coding
-// agent with its own JSONL log shape adds one TranscriptFormat entry without
-// modifying transcript-line.ts or cache.ts.
+// [LAW:locality-or-seam] One JSONL transcript dialect: a coding agent's
+// definition names the one its transcripts are written in, so a line is read
+// in its session's dialect, never guessed from its shape.
 export interface TranscriptFormat {
+  // Names the dialect where a window crosses to the parse worker.
   readonly id: string;
-  // Matches a decoded JSON object belonging to this agent's transcript schema.
-  matches(parsed: Record<string, unknown>): boolean;
-  // Translates one matched record into the canonical ParsedEntry contract.
+  // Translates one record into the canonical ParsedEntry contract.
   parse(parsed: Record<string, unknown>): LineRead;
-  // Regex source fragment matching a positive prompt-cache read/creation field
-  // in raw JSONL lines (combined once into CACHE_HIT_RE).
-  readonly cacheHitPattern: string;
+  // Matches a raw line reporting a positive prompt-cache read or creation.
+  readonly cacheHit: RegExp;
+}
+
+// A transcript file and the dialect its lines are written in.
+export interface TranscriptRef {
+  readonly path: string;
+  readonly format: TranscriptFormat;
 }

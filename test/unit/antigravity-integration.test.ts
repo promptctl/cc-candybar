@@ -22,6 +22,7 @@ import {
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import type { RenderHookData } from "../../src/utils/claude";
 
+import { ANTIGRAVITY_TRANSCRIPT_FORMAT } from "../../src/agents/antigravity-transcript";
 const AGY = ANTIGRAVITY_AGENT_DEF;
 const validateHookData = (hook: unknown) => validate(hook, AGY.hook);
 const hookSectionsOf = (hook: unknown) => AGY.hook.parseSections(hook);
@@ -330,7 +331,7 @@ describe("Antigravity CLI transcript parsing", () => {
       created_at: "2026-12-11T10:00:00.000Z",
       content: "<USER_REQUEST>\n/goal integrate antigravity\n</USER_REQUEST>",
     });
-    const parsedUser = lineOf(userLine);
+    const parsedUser = lineOf(userLine, ANTIGRAVITY_TRANSCRIPT_FORMAT);
     expect(parsedUser).toMatchObject({
       kind: "entry",
       entry: {
@@ -346,7 +347,7 @@ describe("Antigravity CLI transcript parsing", () => {
       created_at: "2026-12-11T10:00:01.000Z",
       content: "system reminder",
     });
-    expect(lineOf(sysLine)).toMatchObject({
+    expect(lineOf(sysLine, ANTIGRAVITY_TRANSCRIPT_FORMAT)).toMatchObject({
       kind: "entry",
       entry: { kind: "claude-code" },
     });
@@ -375,7 +376,7 @@ describe("Antigravity CLI transcript parsing", () => {
         },
       ],
     });
-    const parsedPlanner = lineOf(plannerLine);
+    const parsedPlanner = lineOf(plannerLine, ANTIGRAVITY_TRANSCRIPT_FORMAT);
     expect(parsedPlanner).toMatchObject({
       kind: "entry",
       entry: {
@@ -411,7 +412,7 @@ describe("Antigravity CLI transcript parsing", () => {
       status: "RUNNING",
       created_at: "2026-12-11T10:00:06.000Z",
     });
-    expect(lineOf(backgroundedGeneric)).toMatchObject({
+    expect(lineOf(backgroundedGeneric, ANTIGRAVITY_TRANSCRIPT_FORMAT)).toMatchObject({
       kind: "entry",
       entry: {
         kind: "tool-result",
@@ -425,7 +426,7 @@ describe("Antigravity CLI transcript parsing", () => {
       status: "DONE",
       created_at: "2026-12-11T10:00:07.000Z",
     });
-    expect(lineOf(doneGeneric)).toMatchObject({
+    expect(lineOf(doneGeneric, ANTIGRAVITY_TRANSCRIPT_FORMAT)).toMatchObject({
       kind: "entry",
       entry: {
         kind: "tool-result",

@@ -6,11 +6,15 @@
 import { failed, ok, type Failed, type Ok } from "./outcome";
 import type { DaemonLogger } from "./logger";
 import { parseLines, type ParsedLines } from "./transcript-window";
+import type { TranscriptFormat } from "./transcript-types";
 
 export interface TranscriptParser {
   // The buffer is the parser's from the call on: a worker keeps it until its
   // parse is answered, so the caller hands over a buffer of its own.
-  parse(bytes: ArrayBuffer): Promise<Ok<ParsedLines> | Failed>;
+  parse(
+    bytes: ArrayBuffer,
+    format: TranscriptFormat,
+  ): Promise<Ok<ParsedLines> | Failed>;
   close(): Promise<void>;
 }
 
@@ -22,11 +26,11 @@ export type TranscriptParserPort = (own: {
 
 export function inProcessParser(): TranscriptParser {
   return {
-    parse: (bytes) => {
+    parse: (bytes, format) => {
       // [LAW:no-silent-failure] A parse that throws is the daemon's own
       // defect, failed as the fold's parse, as a worker that dies fails it.
       try {
-        return Promise.resolve(ok(parseLines(new Uint8Array(bytes))));
+        return Promise.resolve(ok(parseLines(new Uint8Array(bytes), format)));
       } catch (thrown) {
         return Promise.resolve(
           failed(

@@ -7,6 +7,7 @@
 // gates its read on its file's stamp, so a read over an unchanged transcript
 // reads nothing.
 
+import type { TranscriptRef } from "../../utils/transcript-types.js";
 import { inspect } from "node:util";
 import { ok, type Outcome } from "../../utils/outcome.js";
 import {
@@ -48,7 +49,8 @@ const MAX_UNHELD = 16;
 // such setting.
 export interface Followed {
   readonly session: SessionId;
-  readonly transcript: string;
+  // A path of "" is a session with no transcript yet.
+  readonly transcript: TranscriptRef;
   readonly settings: string | null;
 }
 
@@ -66,7 +68,7 @@ export interface LaneOwners {
 // [LAW:one-source-of-truth] An entry's identity, which its watch is keyed by
 // too: two inputs with one key are one reading and one watch.
 const keyOfFollowed = ({ session, transcript, settings }: Followed): string =>
-  [session, transcript, settings ?? ""].join("\0");
+  [session, transcript.path, settings ?? ""].join("\0");
 
 export class TranscriptLanes {
   private readonly source: KeyedSource<Followed, null>;
@@ -127,7 +129,8 @@ export class TranscriptLanes {
   // a fault here: the lane's own read of the path fails, loudly.
   private watch(followed: Followed, changed: () => void): Release {
     const { transcript, settings } = followed;
-    const named = settings === null ? [transcript] : [transcript, settings];
+    const named =
+      settings === null ? [transcript.path] : [transcript.path, settings];
     const handle = this.deps.watchers.acquire(
       `transcript-lanes:${keyOfFollowed(followed)}`,
       watchTargetsOf({ named, whole: [] }).targets,

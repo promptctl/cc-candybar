@@ -16,6 +16,7 @@
 // change together. Independence costs little more than the step: the folds
 // that read a window together share its read and parse.
 
+import type { TranscriptRef } from "../utils/transcript-types.js";
 import type { ParsedEntry } from "../utils/transcript-line";
 import type { TranscriptWindows } from "../utils/transcript-fs";
 import type { ToolCall, TodoItem } from "../utils/transcript-activity";
@@ -176,12 +177,12 @@ export class ActivityProvider {
   // happening" reaches the templates as absence either way.
   async refresh(
     sessionId: SessionId,
-    transcriptPath: string,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<Outcome<ActivityInfo>> {
     return activityFrom(
       sessionId,
-      await this.fold.read(sessionId, transcriptPath, by),
+      await this.fold.read(sessionId, transcript, by),
     );
   }
 

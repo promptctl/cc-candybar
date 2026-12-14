@@ -4,6 +4,7 @@
 // parsing is a turn no renderer round trip can take, and a restart's folds
 // would hold every bar's tick behind them.
 
+import type { TranscriptFormat } from "../utils/transcript-types.js";
 import { Worker } from "node:worker_threads";
 import { failed, ok, type Failed, type Ok } from "../utils/outcome";
 import type { DaemonLogger } from "../utils/logger";
@@ -42,6 +43,7 @@ const CLOSED_REASON = "transcript parse: the daemon has closed";
 // caller's settle.
 interface Posted {
   readonly bytes: ArrayBuffer;
+  readonly format: TranscriptFormat;
   readonly settle: (parsed: Parsed) => void;
 }
 
@@ -76,8 +78,8 @@ class WorkerParser implements TranscriptParser {
     private readonly log: DaemonLogger,
   ) {}
 
-  parse(bytes: ArrayBuffer): Promise<Parsed> {
-    return new Promise((settle) => this.post({ bytes, settle }));
+  parse(bytes: ArrayBuffer, format: TranscriptFormat): Promise<Parsed> {
+    return new Promise((settle) => this.post({ bytes, format, settle }));
   }
 
   async close(): Promise<void> {
@@ -98,9 +100,11 @@ class WorkerParser implements TranscriptParser {
       const live = (this.live ??= this.start());
       const id = this.nextId++;
       // Copied, not transferred: the window stays here until it is answered.
+      // The dialect crosses as its id; the worker holds every dialect.
       live.worker.postMessage({
         id,
         bytes: posted.bytes,
+        format: posted.format.id,
       } satisfies ParseRequest);
       // The reply comes on a later turn, so it finds its parse here.
       live.pending.set(id, posted);

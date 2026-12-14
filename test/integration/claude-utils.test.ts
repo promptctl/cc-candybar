@@ -8,6 +8,7 @@ import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
 import { mainChain, type UserRecord } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../src/utils/transcript-line";
 describe("findAgentTranscripts", () => {
   let tempDir: string;
 
@@ -27,7 +28,7 @@ describe("findAgentTranscripts", () => {
 
   // The listing, which these cases expect to succeed.
   async function listed(sessionId: string, dir: string) {
-    const found = await findAgentTranscripts(transcriptWindows(), sessionId, dir);
+    const found = await findAgentTranscripts(transcriptWindows(), sessionId, dir, CLAUDE_TRANSCRIPT_FORMAT);
     if (found.kind !== "ok") throw new Error(`listing failed: ${found.reason}`);
     return found.value;
   }
@@ -150,7 +151,7 @@ describe("findAgentTranscripts", () => {
     mkdirSync(join(tempDir, sessionId));
     writeFileSync(join(tempDir, sessionId, "subagents"), "");
 
-    const found = await findAgentTranscripts(transcriptWindows(), sessionId, tempDir);
+    const found = await findAgentTranscripts(transcriptWindows(), sessionId, tempDir, CLAUDE_TRANSCRIPT_FORMAT);
 
     expect(found).toEqual({
       kind: "failed",
@@ -164,7 +165,7 @@ describe("findAgentTranscripts", () => {
     const subagentsDir = makeSubagentsDir(sessionId);
     mkdirSync(join(subagentsDir, "agent-dir.jsonl"));
 
-    const found = await findAgentTranscripts(transcriptWindows(), sessionId, tempDir);
+    const found = await findAgentTranscripts(transcriptWindows(), sessionId, tempDir, CLAUDE_TRANSCRIPT_FORMAT);
 
     expect(found).toEqual({
       kind: "failed",
@@ -235,6 +236,6 @@ describe("what a message is", () => {
       "response",
     ],
   ])("%s", (_, line, expected) => {
-    expect(lineOf(line)).toMatchObject({ kind: "entry", entry: { kind: expected } });
+    expect(lineOf(line, CLAUDE_TRANSCRIPT_FORMAT)).toMatchObject({ kind: "entry", entry: { kind: expected } });
   });
 });

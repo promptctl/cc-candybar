@@ -59,6 +59,8 @@ import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../src/utils/transcript-line";
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
 let clock = 0;
@@ -160,7 +162,7 @@ async function activityOf(...lines: string[]) {
   const outcome = await new ActivityProvider({ windows: transcriptWindows(),
     ledger: new RefreshLedger(),
     clock: systemTimekeeper,
-  }).refresh(session, path, "change");
+  }).refresh(session, claudeTranscript(path), "change");
   if (outcome.kind !== "ok")
     throw new Error(`expected ok, got ${outcome.kind}`);
   return outcome.value;
@@ -175,7 +177,7 @@ beforeEach(() => {
 
 // The projection as the parse gives it to a fold.
 const project = (parsed: Record<string, unknown>): EntryActivity | undefined => {
-  const read = lineOf(JSON.stringify(parsed));
+  const read = lineOf(JSON.stringify(parsed), CLAUDE_TRANSCRIPT_FORMAT);
   if (read.kind !== "entry") throw new Error(`expected an entry: ${read.kind}`);
   return read.entry.activity;
 };
@@ -481,7 +483,7 @@ describe("the fold reports what is happening now", () => {
     );
     const ledger = new RefreshLedger();
     const provider = new ActivityProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper });
-    const first = await provider.refresh(session, path, "change");
+    const first = await provider.refresh(session, claudeTranscript(path), "change");
     expect(first.kind === "ok" && first.value.running).toEqual([
       { name: "Bash", count: 1 },
     ]);
@@ -494,7 +496,7 @@ describe("the fold reports what is happening now", () => {
     const future = new Date(Date.now() + 2000);
     utimesSync(path, future, future);
 
-    const second = await provider.refresh(session, path, "change");
+    const second = await provider.refresh(session, claudeTranscript(path), "change");
     expect(ledger.snapshot()).toMatchObject([
       { name: "activity", refreshes: { change: 2 } },
     ]);
@@ -506,7 +508,7 @@ describe("the fold reports what is happening now", () => {
     const whole = await new ActivityProvider({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       clock: systemTimekeeper,
-    }).refresh(session, path, "change");
+    }).refresh(session, claudeTranscript(path), "change");
     expect(whole.kind === "ok" && whole.value).toEqual(
       second.kind === "ok" && second.value,
     );
@@ -517,7 +519,7 @@ describe("the fold reports what is happening now", () => {
     const outcome = await new ActivityProvider({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       clock: systemTimekeeper,
-    }).refresh(session, join(dir, "nope.jsonl"), "change");
+    }).refresh(session, claudeTranscript(join(dir, "nope.jsonl")), "change");
     expect(outcome).toEqual({
       kind: "ok",
       value: { command: null, todos: [], running: [], done: [] },

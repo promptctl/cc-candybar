@@ -71,6 +71,7 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
+import { ANTIGRAVITY_TRANSCRIPT_FORMAT } from "../../src/agents/antigravity-transcript";
 const stubStats = () => ({ firstSightOfUnknownHookField: () => true });
 
 const roots: string[] = [];
@@ -268,7 +269,11 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
         refs,
         antigravityTodayTarget(appDataDir),
       );
-      const expiry = await cacheProvider.refresh(CONV_ID, transcript, "first");
+      const expiry = await cacheProvider.refresh(
+        CONV_ID,
+        { path: transcript, format: ANTIGRAVITY_TRANSCRIPT_FORMAT },
+        "first",
+      );
       expect(expiry.kind).toBe("ok");
       if (expiry.kind === "ok") {
         expect(expiry.value).toBeGreaterThan(Math.floor(nowMs / 1000));

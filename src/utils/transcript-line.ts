@@ -17,7 +17,6 @@ import {
   type TranscriptFormat,
   type UsageCounts,
 } from "./transcript-types";
-import { ANTIGRAVITY_TRANSCRIPT_FORMAT } from "../agents/antigravity-transcript";
 
 export type { LineRead, ParsedEntry, TranscriptFormat };
 
@@ -187,33 +186,20 @@ function parseClaudeTranscriptRecord(
 
 export const CLAUDE_TRANSCRIPT_FORMAT: TranscriptFormat = {
   id: "claude-code",
-  matches: () => true,
   parse: parseClaudeTranscriptRecord,
-  cacheHitPattern:
-    '"(?:cache_read_input_tokens|cache_creation_input_tokens)"\\s*:\\s*[1-9]',
+  cacheHit:
+    /"(?:cache_read_input_tokens|cache_creation_input_tokens)"\s*:\s*[1-9]/,
 };
 
-// [LAW:dataflow-not-control-flow][LAW:one-source-of-truth] Pluggable
-// transcript format registry. Specific formats match first; Claude Code's
-// format is the default. Cache-hit regex is derived from the same table.
-export const TRANSCRIPT_FORMATS: readonly TranscriptFormat[] = [
-  ANTIGRAVITY_TRANSCRIPT_FORMAT,
-  CLAUDE_TRANSCRIPT_FORMAT,
-];
-
-export const TRANSCRIPT_CACHE_HIT_RE = new RegExp(
-  TRANSCRIPT_FORMATS.map((format) => format.cacheHitPattern).join("|"),
-);
-
 // [LAW:parse-dont-validate] The one parse of a line's object into the entry
-// the folds read, keeping only the fields they use. Dispatched through
-// `TRANSCRIPT_FORMATS` with zero agent-name branches.
-function entryOf(parsed: Record<string, unknown>): LineRead {
+// the folds read, in the transcript's own dialect, keeping only the fields
+// they use.
+function entryOf(
+  parsed: Record<string, unknown>,
+  format: TranscriptFormat,
+): LineRead {
   if (typeof parsed.type !== "string") return dropped("names no record type");
-  for (const format of TRANSCRIPT_FORMATS) {
-    if (format.matches(parsed)) return format.parse(parsed);
-  }
-  return NO_ENTRY;
+  return format.parse(parsed);
 }
 
 // [LAW:one-source-of-truth] The one JSON reading of a transcript line: blank
@@ -247,19 +233,19 @@ export function jsonLine(line: string): JsonLine {
 // through the same two steps (src/utils/transcript-window.ts). A projection
 // that throws is a defect of the daemon's own, not of the line, so it goes
 // up as the reader's fault rather than counting as a line dropped.
-export function lineOf(line: string): LineRead {
-  return lineReadOf(jsonLine(line));
+export function lineOf(line: string, format: TranscriptFormat): LineRead {
+  return lineReadOf(jsonLine(line), format);
 }
 
 // What a line's JSON reading gives a fold, for a reader that keeps the JSON
 // reading for something else as well.
-export function lineReadOf(read: JsonLine): LineRead {
+export function lineReadOf(read: JsonLine, format: TranscriptFormat): LineRead {
   switch (read.kind) {
     case "blank":
       return NO_ENTRY;
     case "unparsed":
       return dropped(read.reason);
     case "object":
-      return entryOf(read.value);
+      return entryOf(read.value, format);
   }
 }

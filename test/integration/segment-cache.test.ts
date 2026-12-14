@@ -21,6 +21,7 @@ import { ABSENT, PENDING, ok } from "../../src/utils/outcome";
 import { mainChain } from "../helpers/transcript-records";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 const TTL_SEC = 60 * 60;
 
 let responses = 0;
@@ -74,7 +75,7 @@ describe("cacheExpiresAt", () => {
       entry({ ts: last, cacheRead: 50 }),
     ]);
     const expected = Math.floor(Date.parse(last) / 1000) + TTL_SEC;
-    expect(await cacheExpiresAt(path)).toEqual(ok(expected));
+    expect(await cacheExpiresAt(claudeTranscript(path))).toEqual(ok(expected));
   });
 
   it("ignores entries with zero cache tokens", async () => {
@@ -85,7 +86,7 @@ describe("cacheExpiresAt", () => {
       entry({ ts: "2026-05-30T12:00:00.000Z", cacheRead: 0, cacheCreation: 0 }),
     ]);
     const expected = Math.floor(Date.parse(cacheHit) / 1000) + TTL_SEC;
-    expect(await cacheExpiresAt(path)).toEqual(ok(expected));
+    expect(await cacheExpiresAt(claudeTranscript(path))).toEqual(ok(expected));
   });
 
   it("returns absent when no entry ever touched the cache", async () => {
@@ -93,11 +94,11 @@ describe("cacheExpiresAt", () => {
       entry({ ts: "2026-05-30T11:00:00.000Z" }),
       entry({ ts: "2026-05-30T12:00:00.000Z" }),
     ]);
-    expect(await cacheExpiresAt(path)).toEqual(ABSENT);
+    expect(await cacheExpiresAt(claudeTranscript(path))).toEqual(ABSENT);
   });
 
   it("returns absent for a missing transcript", async () => {
-    expect(await cacheExpiresAt("/no/such/transcript.jsonl")).toEqual(ABSENT);
+    expect(await cacheExpiresAt(claudeTranscript("/no/such/transcript.jsonl"))).toEqual(ABSENT);
   });
 
   it("returns failed for an unreadable transcript", async () => {
@@ -108,7 +109,7 @@ describe("cacheExpiresAt", () => {
     chmodSync(path, 0o000);
     // A transcript that EXISTS but can't be read is a real failure, not the
     // everyday "no transcript yet" — it must not silently hide the segment.
-    expect(await cacheExpiresAt(path)).toMatchObject({ kind: "failed" });
+    expect(await cacheExpiresAt(claudeTranscript(path))).toMatchObject({ kind: "failed" });
     chmodSync(path, 0o644);
   });
 
@@ -123,7 +124,7 @@ describe("cacheExpiresAt", () => {
       ...filler,
     ]);
     const expected = Math.floor(Date.parse(cacheHit) / 1000) + TTL_SEC;
-    expect(await cacheExpiresAt(path)).toEqual(ok(expected));
+    expect(await cacheExpiresAt(claudeTranscript(path))).toEqual(ok(expected));
   });
 
   it("ignores a cache-token string that appears in message CONTENT, not usage", async () => {
@@ -152,7 +153,7 @@ describe("cacheExpiresAt", () => {
       decoy,
     ]);
     const expected = Math.floor(Date.parse(realHit) / 1000) + TTL_SEC;
-    expect(await cacheExpiresAt(path)).toEqual(ok(expected));
+    expect(await cacheExpiresAt(claudeTranscript(path))).toEqual(ok(expected));
   });
 });
 
@@ -176,11 +177,11 @@ describe("CacheExpiryProvider", () => {
     const provider = new CacheExpiryProvider(systemTimekeeper, new RefreshLedger());
     chmodSync(path, 0o000);
     try {
-      expect((await provider.refresh("s", path, "change")).kind).toBe("failed");
+      expect((await provider.refresh("s", claudeTranscript(path), "change")).kind).toBe("failed");
     } finally {
       chmodSync(path, 0o600);
     }
-    expect(await provider.refresh("s", path, "change")).toEqual(ok(at(A)));
+    expect(await provider.refresh("s", claudeTranscript(path), "change")).toEqual(ok(at(A)));
   });
 
   // [LAW:nothing-unseen] Each read of the tail is a refresh: counted under the
@@ -191,8 +192,8 @@ describe("CacheExpiryProvider", () => {
     const path = writeTranscript([entry({ ts: A, cacheRead: 1 })]);
     const ledger = new RefreshLedger((level, msg) => lines.push(`${level} ${msg}`));
     const provider = new CacheExpiryProvider(systemTimekeeper, ledger);
-    await provider.refresh("s", path, "change");
-    await provider.refresh("s", path, "change");
+    await provider.refresh("s", claudeTranscript(path), "change");
+    await provider.refresh("s", claudeTranscript(path), "change");
     expect(ledger.snapshot()).toMatchObject([
       { name: "cache", refreshes: { change: 1 } },
     ]);
@@ -211,14 +212,14 @@ describe("CacheExpiryProvider", () => {
     const path = writeTranscript([entry({ ts: A, cacheRead: 1 })]);
     utimesSync(path, MTIME, MTIME);
     const provider = new CacheExpiryProvider(systemTimekeeper, new RefreshLedger());
-    expect(await provider.refresh("s", path, "change")).toEqual(ok(at(A)));
+    expect(await provider.refresh("s", claudeTranscript(path), "change")).toEqual(ok(at(A)));
     expect(provider.expiryOf("s")).toEqual(ok(at(A)));
 
     const replacement = join(dirname(path), "replacement.jsonl");
     writeFileSync(replacement, entry({ ts: B, cacheRead: 1 }));
     utimesSync(replacement, MTIME, MTIME);
     renameSync(replacement, path);
-    expect(await provider.refresh("s", path, "change")).toEqual(ok(at(B)));
+    expect(await provider.refresh("s", claudeTranscript(path), "change")).toEqual(ok(at(B)));
     expect(provider.expiryOf("s")).toEqual(ok(at(B)));
   });
 });

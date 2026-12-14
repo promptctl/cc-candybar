@@ -139,6 +139,7 @@ import { transcriptWindows } from "../helpers/transcript-windows";
 import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 import { nothingHeard } from "../helpers/session-environment";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 const LIVE_REQUEST: Drawing = { by: "request", client: "statusline" };
 
 let dir: string;
@@ -874,9 +875,9 @@ describe("a statusline request", () => {
         mainChain.user({ at, content: "go", origin: { kind: "task-notification" } }),
       ].join(""));
       const provider = new MetricsProvider({ windows: transcriptWindows(), ledger: t.rig.providers.ledger, clock: systemTimekeeper });
-      const fold = await provider.refresh(SESSION, transcript, "change");
+      const fold = await provider.refresh(SESSION, claudeTranscript(transcript), "change");
       t.rig.providers.metricsProvider = fakeMetrics(() => fold);
-      await t.rig.providers.metricsProvider.refresh(SESSION, transcript);
+      await t.rig.providers.metricsProvider.refresh(SESSION, claudeTranscript(transcript));
       await configure(t, context);
 
       const turn = await handIn(t.r, { kind: "request", id: REQUEST, context });

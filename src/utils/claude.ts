@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 // [LAW:single-enforcer] readdir and the forward read come from the gated
 // transcript-fs owner, not node:fs/promises — the in-flight-I/O bound lives at
 // one seam.
+import type { TranscriptFormat, TranscriptRef } from "./transcript-types";
 import {
   readdir,
   type TranscriptWindows,
@@ -186,6 +187,8 @@ export async function findAgentTranscripts(
   windows: TranscriptWindows,
   sessionId: string,
   projectPath: string,
+  // The session's dialect, which its sidechains are written in too.
+  format: TranscriptFormat,
   // [LAW:one-source-of-truth] Agent-file session identity is IMMUTABLE — a file
   // that belonged to this session never changes owner. Paths in `verified` skip
   // the first-line read, so an incremental refold (which passes its prior file
@@ -224,7 +227,11 @@ export async function findAgentTranscripts(
     // The first line only: the forward read from the file start, which the
     // sidechain's fold then folds from the same parse (a file with no
     // complete line yet is read again next time).
-    const read = await windows.read(filePath, undefined, undefined);
+    const read = await windows.read(
+      { path: filePath, format },
+      undefined,
+      undefined,
+    );
     // [LAW:no-silent-failure] A sidechain gone since the listing is one the
     // listing would not have named; one that cannot be read fails the fold.
     if (read.kind === "absent") continue;
@@ -351,7 +358,7 @@ export interface Folded<S> {
 // straight through.
 export async function foldAppended<S>(
   windows: TranscriptWindows,
-  filePath: string,
+  transcript: TranscriptRef,
   prior: Folded<S> | undefined,
   empty: S,
   step: (state: S, entries: readonly ParsedEntry[]) => S | Promise<S>,
@@ -361,7 +368,7 @@ export async function foldAppended<S>(
   let end: { size: number; stamp: string } | undefined;
   for (;;) {
     const read = await windows.read(
-      filePath,
+      transcript,
       folded === undefined
         ? undefined
         : { offset: folded.cursor.offset, ino: folded.cursor.ino },
@@ -383,7 +390,11 @@ export async function foldAppended<S>(
             value: folded.value,
             dropped: folded.dropped,
           };
-    longLines = longLinesWith(window.reset ? [] : longLines, filePath, window);
+    longLines = longLinesWith(
+      window.reset ? [] : longLines,
+      transcript.path,
+      window,
+    );
     if (end === undefined || window.reset) {
       end = { size: window.size, stamp: window.stamp };
     }

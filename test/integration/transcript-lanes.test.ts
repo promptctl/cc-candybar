@@ -13,6 +13,7 @@ import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import type { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import { heldClock } from "../helpers/held-clock";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 // [LAW:behavior-not-structure] The trigger of a session's transcript lanes,
 // through what its owners are asked and when: a session's first declaration
 // reads every lane, a write the watch hears reads them again, the backstop
@@ -22,7 +23,7 @@ import { heldClock } from "../helpers/held-clock";
 const SESSION = sessionIdOf("lanes-test");
 const FOLLOWED: Followed = {
   session: SESSION,
-  transcript: "/home/t/.claude/projects/p/lanes-test.jsonl",
+  transcript: claudeTranscript("/home/t/.claude/projects/p/lanes-test.jsonl"),
   settings: "/home/t/.claude/settings.json",
 };
 

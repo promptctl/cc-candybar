@@ -329,7 +329,11 @@ export function declareLanes(
     transcript: declare("transcript", () =>
       owners.transcriptLanes.declare(references, {
         session: facts.sighting.sessionId,
-        transcript: facts.sighting.transcript?.path ?? "",
+        // Read in the dialect of the session's agent.
+        transcript: {
+          path: facts.sighting.transcript?.path ?? "",
+          format: agentOf(facts.sighting.agent).transcripts.format,
+        },
         settings: settingsPathOf(facts.sighting, owners.home),
       }),
     ),

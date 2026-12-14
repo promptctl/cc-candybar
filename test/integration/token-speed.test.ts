@@ -49,6 +49,8 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../src/utils/transcript-line";
 const S_2 = sessionIdOf("S");
 const C_2 = sessionIdOf("C");
 const R_2 = sessionIdOf("R");
@@ -107,7 +109,7 @@ const promptLine = (): string =>
 
 describe("turnOpenAfter — an assistant message's stop", () => {
   const assistant = (stopReason: string | null): ParsedEntry => {
-    const read = lineOf(usageLine("a", 1, 1, stopReason));
+    const read = lineOf(usageLine("a", 1, 1, stopReason), CLAUDE_TRANSCRIPT_FORMAT);
     if (read.kind !== "entry") throw new Error(`expected an entry: ${read.kind}`);
     return read.entry;
   };
@@ -152,7 +154,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
       sweepIntervalMs: 0,
     });
     try {
-      const first = await store.refresh(S_2, t, "change").speed(1_000);
+      const first = await store.refresh(S_2, claudeTranscript(t), "change").speed(1_000);
       if (first.kind !== "ok") throw new Error("no observation");
       // input folds the cache lanes (here zero) onto raw input; total = in + out.
       expect(first.value.samples).toEqual([
@@ -162,7 +164,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
       // Transcript grows by one more turn; bump mtime so the store re-parses.
       writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 5, "end_turn"));
       utimesSync(t, new Date(2000), new Date(2000));
-      const second = await store.refresh(S_2, t, "change").speed(2_000);
+      const second = await store.refresh(S_2, claudeTranscript(t), "change").speed(2_000);
       if (second.kind !== "ok") throw new Error("no observation");
       expect(second.value.samples).toMatchObject([
         { input: 10, output: 5, atMs: 1_000 },
@@ -196,7 +198,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
         writeFileSync(t, writes.slice(0, i + 1).join(""));
         const ms = (i + 1) * 1000;
         utimesSync(t, new Date(ms), new Date(ms));
-        const r = await store.refresh(T_2, t, "change").speed(ms);
+        const r = await store.refresh(T_2, claudeTranscript(t), "change").speed(ms);
         if (r.kind !== "ok") throw new Error("no observation");
         open.push(r.value.samples.at(-1)!.turnOpen);
       }
@@ -222,8 +224,8 @@ describe("SessionUsageStore speed — the sample ring", () => {
       sweepIntervalMs: 0,
     });
     try {
-      const first = await store.refresh(U_2, t, "first").speed(1_000);
-      const again = await store.refresh(U_2, t, "period").speed(11_000);
+      const first = await store.refresh(U_2, claudeTranscript(t), "first").speed(1_000);
+      const again = await store.refresh(U_2, claudeTranscript(t), "period").speed(11_000);
       expect(again).toBe(first);
       if (again.kind !== "ok") throw new Error("no observation");
       expect(again.value.samples.map((s) => s.atMs)).toEqual([1_000]);
@@ -246,7 +248,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     });
     try {
       // Establish a baseline (output 5) at the first transcript state.
-      await store.refresh(C_2, t, "change").speed(1_000);
+      await store.refresh(C_2, claudeTranscript(t), "change").speed(1_000);
 
       // Output grows to 25; bump mtime to the new state.
       writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 20, "end_turn"));
@@ -257,8 +259,8 @@ describe("SessionUsageStore speed — the sample ring", () => {
       // between them would read as a flat interval. Coalesced, both share ONE
       // observation, whose ring holds the baseline (5) and the new state (25).
       const [a, b] = await Promise.all([
-        store.refresh(C_2, t, "change").speed(2_000),
-        store.refresh(C_2, t, "change").speed(2_000),
+        store.refresh(C_2, claudeTranscript(t), "change").speed(2_000),
+        store.refresh(C_2, claudeTranscript(t), "change").speed(2_000),
       ]);
       expect(b).toBe(a);
       if (a.kind !== "ok") throw new Error("no observation");
@@ -288,7 +290,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
         const ms = (i + 1) * 1000;
         writeFileSync(t, lines);
         utimesSync(t, new Date(ms), new Date(ms));
-        const r = await store.refresh(R_2, t, "change").speed(ms);
+        const r = await store.refresh(R_2, claudeTranscript(t), "change").speed(ms);
         expect(r.kind).toBe("ok");
         if (r.kind !== "ok") return;
         results.push(r.value);
@@ -321,12 +323,12 @@ describe("SessionUsageStore speed — the sample ring", () => {
     try {
       writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
       utimesSync(t, new Date(1000), new Date(1000));
-      const first = await store.refresh(O_2, t, "change").speed(3_000); // inserted first, atMs 3000
+      const first = await store.refresh(O_2, claudeTranscript(t), "change").speed(3_000); // inserted first, atMs 3000
       expect(first.kind).toBe("ok");
 
       writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 5, "end_turn"));
       utimesSync(t, new Date(2000), new Date(2000));
-      const second = await store.refresh(O_2, t, "change").speed(1_000); // inserted second, atMs 1000
+      const second = await store.refresh(O_2, claudeTranscript(t), "change").speed(1_000); // inserted second, atMs 1000
       expect(second.kind).toBe("ok");
       if (second.kind !== "ok") return;
 

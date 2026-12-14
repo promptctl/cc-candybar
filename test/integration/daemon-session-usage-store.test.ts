@@ -50,6 +50,7 @@ import { claudeTodayTarget } from "../../src/agents/claude-code";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 const SID_W = sessionIdOf("W");
 const OTHER_LATE = sessionIdOf("other-late");
 
@@ -186,7 +187,7 @@ describe("SessionUsageStore — session projection", () => {
       const hd = hook("A", t);
       await Promise.all([
         usageFold(store, SID_A, hd.transcript_path),
-        store.refresh(SID_A, t, "change").speed(Date.now()),
+        store.refresh(SID_A, claudeTranscript(t), "change").speed(Date.now()),
       ]);
       expect(usage()).toMatchObject({ refreshes: { change: 1 }, failures: 0 });
 
@@ -196,7 +197,7 @@ describe("SessionUsageStore — session projection", () => {
       const hb = hook("B", broken);
       await Promise.all([
         usageFold(store, SID_B, hb.transcript_path),
-        store.refresh(SID_B, broken, "change").speed(Date.now()),
+        store.refresh(SID_B, claudeTranscript(broken), "change").speed(Date.now()),
       ]);
       expect(usage()).toMatchObject({ refreshes: { change: 2 }, failures: 1 });
       expect(lines.filter((l) => l.startsWith("warn usage refresh"))).toEqual([
@@ -206,7 +207,7 @@ describe("SessionUsageStore — session projection", () => {
       // Both lanes of one refresh read its one ingest.
       const late = join(dir, "C.jsonl");
       mkdirSync(late);
-      const request = store.refresh(SID_C, late, "change");
+      const request = store.refresh(SID_C, claudeTranscript(late), "change");
       await Promise.all([request.usage(), request.speed(Date.now())]);
       expect(usage()).toMatchObject({ refreshes: { change: 3 }, failures: 2 });
       expect(
@@ -410,14 +411,14 @@ describe("SessionUsageStore — session projection", () => {
       logger,
     });
     try {
-      await store.refresh(SID_R, undefined, "change").speed(1_000);
+      await store.refresh(SID_R, claudeTranscript(""), "change").speed(1_000);
       expect(store.getStats()).toMatchObject({ size: 1 });
       now += 2;
       expect(store.sweepStale()).toBe(1);
       expect(store.getStats()).toMatchObject({ size: 0 });
       expect(lines).toContain("usageStore sweep dropped=1 noRecord=1 held=0");
       // The ring went with it: the next observation starts a new one.
-      const next = await store.refresh(SID_R, undefined, "change").speed(2_000);
+      const next = await store.refresh(SID_R, claudeTranscript(""), "change").speed(2_000);
       if (next.kind !== "ok") throw new Error("no observation");
       expect(next.value.samples.map((s) => s.atMs)).toEqual([2_000]);
     } finally {
@@ -450,9 +451,9 @@ describe("SessionUsageStore — session projection", () => {
       await usageFold(store, SID_A, a);
       await usageFold(store, SID_B, b);
       now += 400;
-      await usageFold(store, SID_B, undefined);
+      await usageFold(store, SID_B, "");
       expect(store.sweepStale()).toBe(1);
-      const info = await usageFold(store, SID_B, undefined);
+      const info = await usageFold(store, SID_B, "");
       expect(info.kind).toBe("ok");
       if (info.kind !== "ok") return;
       expect(info.value.calculatedCost).toBeCloseTo(0.01, 5);
@@ -475,9 +476,8 @@ describe("SessionUsageStore — session projection", () => {
       sweepIntervalMs: 0,
     });
     try {
-      const bare = { session_id: "H" } as ClaudeHookData;
       expect(store.usageOf(SID_H)).toEqual(PENDING);
-      const answered = await usageFold(store, SID_H, bare.transcript_path);
+      const answered = await usageFold(store, SID_H, "");
       expect(answered.kind).toBe("ok");
       expect(store.usageOf(SID_H)).toEqual(answered);
       expect(store.getStats()).toMatchObject({ size: 1 });
