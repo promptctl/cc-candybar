@@ -80,6 +80,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { onLanded } from "../helpers/click";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
+import { placementDraftKey } from "../../src/config/placement-identity";
 
 const ALLOWED = new Set(listResolvablePaletteNames());
 const SID = sessionIdOf("settings-ui-aok-3");
@@ -235,6 +236,7 @@ function rig(
           // The daemon derives these per render (draw-bar.ts) through the same
           // function.
           ...settingCounts(config, entry.fileHeld, sessionPick),
+          picked: sessionState.picked(SID).size,
           layers: layerFlags(["user"]),
           // What the daemon publishes from the session's settings history.
           history: {
@@ -726,6 +728,92 @@ describe("the config menu, reached from a user config whose root is one row", ()
     expect(r.logs).toContainEqual(
       expect.stringMatching(/^released: .*theme \(stale\)/),
     );
+  });
+
+  // [LAW:verifiable-goals] Revert drops every pick the session level holds,
+  // whatever put it there, writes no config file and moves no other session,
+  // as one step undo takes back.
+  const revertUrl = (): string | undefined =>
+    linksOf(r.render()).find((l) =>
+      effectsOf(l.url).some((e) => e.verb === "revert"),
+    )?.url;
+  const undoUrl = (): string =>
+    linksOf(r.render()).find((l) => l.text === "↶")!.url;
+
+  test("revert is offered while the session level holds a pick, and not otherwise", async () => {
+    expect(revertUrl()).toBeUndefined();
+    await r.click(await wrapUrl());
+    expect(textOf(r.render())).toContain("💾 save 1 ↩ revert");
+    // Wrap picked back to what the file gives: nothing to save, but the
+    // session still holds the pick, which pins wrap against the file.
+    await r.click(await wrapUrl());
+    expect(textOf(r.render())).not.toContain("💾");
+    expect([...r.sessionState.picked(SID)]).toEqual(["autoWrap"]);
+    await r.click(revertUrl()!);
+    expect([...r.sessionState.picked(SID)]).toEqual([]);
+    expect(revertUrl()).toBeUndefined();
+  });
+
+  test("revert drops every pick the session holds, a value another program wrote included, and writes no config file", async () => {
+    const before = durable.text();
+    const other = sessionIdOf("settings-levels-other");
+    r.sessionState.take(other, null, null);
+    r.sessionState.set(other, "padding", "5");
+    await r.click(await wrapUrl());
+    // Another program's write to this session's own file, beside the click's.
+    const placed = placementDraftKey(
+      { preset: "default", id: "clock", segment: "clock" },
+      "n",
+    );
+    r.sessionState.configured(
+      SID,
+      `{ globals: { autoWrap: false, padding: 4 }, placements: { ${JSON.stringify(placed)}: "7" } }`,
+    );
+    await showTab(r, "config");
+    expect(textOf(r.render())).toContain("padding 4");
+    expect(textOf(r.render())).toContain("💾 save 2");
+    r.sessionState.drainConfigs();
+
+    await r.click(revertUrl()!);
+
+    expect([...r.sessionState.picked(SID)]).toEqual([]);
+    const after = textOf(r.render());
+    expect(after).toContain("☑ wrap");
+    expect(after).toContain("padding 1");
+    expect(after).not.toContain("💾");
+    expect(after).not.toContain("↩ revert");
+    // The session's own file is emptied; no saved level's file moves, and
+    // the other session keeps what it picked.
+    expect(r.sessionState.drainConfigs()).toEqual([
+      expect.objectContaining({ store: "session-config", key: SID, value: null }),
+    ]);
+    expect(durable.text()).toBe(before);
+    expect(r.sessionState.get(other, "padding")).toBe("5");
+    expect(r.logs).toContainEqual(
+      `revert: dropped ${["autoWrap", "padding", placed].join(" ")} (session=${SID})`,
+    );
+  });
+
+  test("one undo brings every dropped setting back", async () => {
+    await r.click(await wrapUrl());
+    await r.click(await paddingUp());
+    const depth = durable.history(SID).past.length;
+    await r.click(revertUrl()!);
+    expect(durable.history(SID).past).toHaveLength(depth + 1);
+    await r.click(undoUrl());
+    expect(r.sessionState.get(SID, "autoWrap")).toBe("false");
+    expect(r.sessionState.get(SID, "padding")).toBe("2");
+    expect(textOf(r.render())).toContain("💾 save 2 ↩ revert");
+  });
+
+  test("a revert on a bar drawn before an earlier one landed drops nothing, and says so", async () => {
+    await r.click(await paddingUp());
+    const url = revertUrl()!;
+    await r.click(url);
+    const depth = durable.history(SID).past.length;
+    await r.click(url);
+    expect(durable.history(SID).past).toHaveLength(depth);
+    expect(r.logs).toContainEqual(`revert: dropped nothing (session=${SID})`);
   });
 });
 

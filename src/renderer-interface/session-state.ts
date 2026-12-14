@@ -9,6 +9,11 @@ export interface SessionStateReader {
   // of a value it did not hold, a clear of a key it did — or 0 while it holds
   // none. Two reads that return one revision read one state, whoever wrote it.
   revision(sessionId: SessionId): number;
+  // [LAW:one-source-of-truth] Every setting the session picks, as this view
+  // reads it: the picks its config layer, the session level, holds. What
+  // that file holds that is no pick (a field this build cannot read, a value
+  // of the wrong kind) is a problem the bar shows, not a pick.
+  picked(sessionId: SessionId): ReadonlySet<string>;
 }
 
 // [LAW:locality-or-seam] Renderer needs to *cache* per-session random picks

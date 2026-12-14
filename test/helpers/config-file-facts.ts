@@ -5,6 +5,7 @@ import { perSetting } from "../../src/config/setting-projections.js";
 // file, nothing a reset would change.
 export const NO_CONFIG_FILE: ConfigFileFacts = {
   unsaved: 0,
+  picked: 0,
   resettable: perSetting(() => false),
   themeDefault: { differs: false },
   configPath: null,

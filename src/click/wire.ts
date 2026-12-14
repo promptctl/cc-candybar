@@ -164,6 +164,11 @@ export const VERB_BACK = "back";
 // Saving is the settings menu's `save`; leaving edit mode releases the
 // savepoint.
 export const VERB_REWIND = "rewind";
+// [LAW:one-source-of-truth] Revert: drop every pick the session level holds,
+// as one step of its settings history.
+// Args: `[sessionId]`, like undo: which settings it drops is the session's
+// own state, never wire input.
+export const VERB_REVERT = "revert";
 
 // [LAW:effects-at-boundaries] Type a slash command into the session's Claude
 // Code prompt through its tmux pane. Args: `[sessionId, line]` — the line must
@@ -423,6 +428,7 @@ const SAYS = {
   [VERB_REDO]: () => [said("redo")],
   [VERB_BACK]: () => [said("go back")],
   [VERB_REWIND]: () => [said("cancel edits")],
+  [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
   [VERB_RUN]: ([, action]) => [said(`run ${action}`)],
   [VERB_REPO_CONFIG]: ([, dir, answer]) => [

@@ -1698,6 +1698,32 @@
           {
             "type": "object",
             "properties": {
+              "revert": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "revert"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
               "save": {
                 "enum": [
                   true

@@ -66,7 +66,7 @@ and placement IDs must also be free of colons, the separator between fields
 in a layout operation. Spaces are allowed in these values.
 
 An action declares exactly one of `set` / `persist` / `copy` / `open` /
-`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
+`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `revert` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
 declares exactly one value source:
 
 | declaration | click effect |
@@ -83,6 +83,7 @@ declares exactly one value source:
 | `{ redo: true }` | re-apply the most recently undone entry |
 | `{ back: true }` | restore the previous available menu view for this session. Closed edit transactions, removed menus, and changed settings stay as they are |
 | `{ rewind: true }` | discard the current edit draft and leave edit mode. This is edit mode's `↩ cancel` |
+| `{ revert: true }` | drop every setting this session picks, whatever put it there, so the bar draws what your config files give — see below. Writes no config file and moves no other session; one `undo` brings every dropped setting back. This is the settings menu's `↩ revert` |
 | `{ save: true, layer }` | write every setting this session renders differently from your config to the layer `layer` names, in one edit, and drop those picks from the session. `layer` defaults to `"user"`; `"ask"` has each link bind the layer as its value — see below |
 | `{ preset: "save" }` | keep the bar this session renders as a new preset `custom-N` in your config file, and switch the session to it — see below |
 | `{ preset: "delete", name: "template" }` | delete the preset the evaluated template names from your config file; refused for a bundled preset or one the file does not declare |
@@ -308,6 +309,13 @@ records that: the daemon compares the two on every render and publishes how
 many differ as the payload input `unsaved`. Pick a value and then pick your
 saved one back, and there is nothing to save; a pick the bar ignores (a preset
 or style your config no longer declares) is never a draft.
+
+The session still holds that pick, though, and it keeps the setting pinned
+against later edits to your files. The payload input `picked` counts every
+setting the session picks, drafts or not, and `{ revert: true }` drops them
+all, whatever put them there: a click, or another program writing the
+session's own file. The settings menu's `↩ revert` is exactly this, shown
+while `picked` is above zero.
 
 `{ save: true }` writes every draft to one layer as ONE edit. Each
 lands where the next reload reads it: a field the saved preset's own `globals`
@@ -875,7 +883,8 @@ a `reset` — back and forth, one click at a time, regardless of which key or
 which config declared the action that made it. Neither carries a key: there is
 nothing to name, since the history itself decides which step moves. The
 bundled settings menu carries `↶` (undo) and `↷` (redo) in its save cell,
-each shown only while it has a step to take.
+each shown only while it has a step to take, beside `↩ revert`, which is
+one step: undo brings back every setting it dropped.
 
 ```json5 check:pass
 {
@@ -1668,7 +1677,7 @@ theme and style are picked in this session and not yet saved, and the
 theme's `⚙` is open:
 
 ```
-✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↶ ⟲
+✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect   ☐ fade in/out
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
   ◀ 📺 renderer ▶ (?)
@@ -1697,7 +1706,9 @@ there is nothing to go back to), and the bar's row closes up where the door was.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and
-  the part disappears (see "Drafts and `save`" above). Beside it, `↶` and `↷`
+  the part disappears (see "Drafts and `save`" above). `↩ revert`, shown
+  while this session holds any pick at all, drops every one of them, so the
+  bar draws what your files give. Beside them, `↶` and `↷`
   undo and redo every one of those changes, saves included, and `⟲` resets
   every setting to the bundled default — a second click, `⟲ reset all?`,
   confirms. Each part shows only while it has something to do: `⟲` whenever a

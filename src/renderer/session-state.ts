@@ -84,7 +84,24 @@ export function recordingView(
       ),
     clear: (sessionId, key) =>
       recorded(sessionId, [key], () => store.clear(sessionId, key)),
+    picked: (sessionId) => store.picked(sessionId),
   };
+}
+
+// [LAW:one-source-of-truth] The settings a session picks, read through a view
+// that holds writes of its own: every setting it is laid on or has written
+// that its own read still finds. The view's `get` is the one overlay rule, so
+// what it reads and what it says is picked cannot disagree.
+export function pickedThrough(
+  under: ReadonlySet<string>,
+  written: Iterable<string>,
+  read: (key: string) => string | null,
+): ReadonlySet<string> {
+  return new Set(
+    [...under, ...written].filter(
+      (key) => isSetting(key) && read(key) !== null,
+    ),
+  );
 }
 
 // One session's state, and the store's revision when it last changed.
@@ -208,6 +225,14 @@ export class SessionState implements SessionStateReader, SessionStateRW {
   revision(sessionId: SessionId): number {
     this.atom.reportObserved();
     return this.sessions.get(sessionId)?.revision ?? 0;
+  }
+
+  // A session not handed in picks nothing, as `get` reads nothing of it.
+  picked(sessionId: SessionId): ReadonlySet<string> {
+    this.atom.reportObserved();
+    return new Set(
+      picksOf(this.sessions.get(sessionId)?.config ?? NO_SESSION_CONFIG).keys(),
+    );
   }
 
   // How many derivations are subscribed to this store right now — every

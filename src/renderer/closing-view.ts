@@ -54,5 +54,6 @@ export function closingView(
       write(sessionId, [{ key, value: nestOf(sessionId).defaultOf(key) }], () =>
         store.clear(sessionId, key),
       ),
+    picked: (sessionId) => store.picked(sessionId),
   };
 }
