@@ -22,13 +22,15 @@ import type { HistoryDepth } from "./settings-history";
 import type { CheckoutLocation } from "../utils/git-root.js";
 import {
   launcherFollows,
+  sanitizeTermExtent,
   type ClientHints,
 } from "../daemon/foundations/protocol.js";
 import {
   DEFAULT_TERMINAL_WIDTH,
   type BuildLineOptions,
 } from "../render/strip.js";
-import { applyClaudeCodeReserve } from "../utils/terminal-width.js";
+import { applyStatuslineReserve } from "../utils/terminal-width.js";
+import { agentById } from "../agents/registry.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
@@ -404,11 +406,27 @@ function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
   const rawWorkspace = isJsonRecord(fields.workspace)
     ? fields.workspace
     : undefined;
+  const rawEffort = isJsonRecord(fields.effort) ? fields.effort : undefined;
+  // [LAW:one-source-of-truth] Project normalized sighting facts (effortLevel,
+  // sessionName) onto their canonical template paths when the raw hook spelled
+  // them differently (e.g. Antigravity's `model.effort` / `conversation_title`),
+  // so bundled segments read one path for every agent.
+  const effort =
+    sighting.facts?.effortLevel !== undefined &&
+    typeof rawEffort?.level !== "string"
+      ? { ...rawEffort, level: sighting.facts.effortLevel }
+      : rawEffort;
+  const sessionName =
+    typeof fields.session_name === "string"
+      ? fields.session_name
+      : sighting.facts?.sessionName;
   const passthrough: Record<string, JsonValue> = Object.fromEntries(
     Object.entries(fields).filter(([key]) => !DAEMON_KEYS.has(key)),
   );
   return {
     ...passthrough,
+    ...(effort !== undefined && { effort }),
+    ...(sessionName !== undefined && { session_name: sessionName }),
     session_id: sighting.sessionId,
     transcript_path: sighting.transcript?.path ?? "",
     cwd:
@@ -834,11 +852,18 @@ export interface DrawInputs {
   readonly back: number;
 }
 
-// [LAW:one-source-of-truth] Usable columns from the client's measurement or
-// the default, less Claude Code's reserve. Both the canonical payload and a
-// request's presentation derive columns here.
-export function renderWidth(hints: Pick<ClientHints, "termCols">): number {
-  return applyClaudeCodeReserve(hints.termCols ?? DEFAULT_TERMINAL_WIDTH);
+// [LAW:one-source-of-truth] Usable columns from the client's measurement, the
+// hook's own live `terminal_width` (when an agent reports it, e.g. Antigravity
+// CLI), or the default, less the active agent's statusline gutter reserve.
+export function renderWidth(
+  hints: Pick<ClientHints, "termCols">,
+  sighting?: Pick<SessionSighting, "agent" | "fields">,
+): number {
+  const hookCols = sanitizeTermExtent(sighting?.fields?.terminal_width);
+  return applyStatuslineReserve(
+    hints.termCols ?? hookCols ?? DEFAULT_TERMINAL_WIDTH,
+    sighting?.agent,
+  );
 }
 
 // [LAW:dataflow-not-control-flow] A value derived from several lanes is not
@@ -957,10 +982,16 @@ export function composePayload(
       ? pendingOf(lanes.hostUser.why)
       : valueOf(lanes.hostUser);
   // The controls are capped to the model's context window, so they are not
-  // answered while the window is not.
+  // answered while the window is not — unless autoCompact itself is already
+  // definitively absent (e.g. non-Claude agents with no autocompact setting).
   const autoCompactValue =
-    firstPending(lanes.context) ??
-    projectAutoCompact(lanes.autoCompact, valueOf(lanes.context)?.maxTokens);
+    lanes.autoCompact.kind === "absent"
+      ? undefined
+      : (firstPending(lanes.context) ??
+        projectAutoCompact(
+          lanes.autoCompact,
+          valueOf(lanes.context)?.maxTokens,
+        ));
   // [LAW:dataflow-not-control-flow] block.* and weekly.* read straight from
   // the hook's rate-limit windows; what they say relative to now is the
   // draw's (BlockPayload). A window that failed is said on the bar.
@@ -1018,7 +1049,7 @@ export function composePayload(
       attached: launcherFollows(hints),
       ...(tmuxPane &&
         !launcherFollows(hints) &&
-        sighting.agent === "claude-code" &&
+        agentById(sighting.agent)?.supportsAttachRelaunch === true &&
         sighting.capabilities.actions === "pane" &&
         hints.parentPid === sighting.pid &&
         sighting.pid && { relaunchPid: sighting.pid }),
@@ -1047,10 +1078,15 @@ export function composePayload(
     navigation: { back: draw.back },
     // The live width for feeds and source keys. A waiting request can
     // project its own columns into its draw without replacing this payload.
-    term: { cols: renderWidth(hints) },
+    term: { cols: renderWidth(hints, sighting) },
     ...settingCounts,
     ...(configPath !== null && { configPath }),
-    resumeCommand: resumeCommand(workspace, sessionId, hints.claudeConfigDir),
+    resumeCommand: resumeCommand(
+      workspace,
+      sessionId,
+      hints.claudeConfigDir,
+      sighting.agent,
+    ),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),
     ...(speedPayload !== undefined && { speed: speedPayload }),

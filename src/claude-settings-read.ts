@@ -148,6 +148,38 @@ export function settingsLevel(
   };
 }
 
+// [LAW:parse-dont-validate] Antigravity CLI allows a deprecated boolean
+// `statusLine` (`true`/`false`) alongside the command object. Treat a boolean
+// as carrying no command so install can upgrade it cleanly; any other
+// non-object shape is still refused by parseStatusLine.
+export function parseAntigravityStatusLine(
+  settingsPath: string,
+  settings: JsonObject,
+): StatusLine | null {
+  if (typeof settings.statusLine === "boolean") return null;
+  return parseStatusLine(settingsPath, settings);
+}
+
+// Read Antigravity CLI's single settings file as a SessionStatusLine, or null
+// when the file is absent or sets no statusLine command object.
+export function readAntigravityStatusLine(
+  settingsPath: string,
+): SessionStatusLine | null {
+  const text = readClaudeSettingsText(settingsPath);
+  if (text === null) return null;
+  const document = parseClaudeSettings(settingsPath, text).document;
+  const statusLine = parseAntigravityStatusLine(settingsPath, document);
+  if (statusLine === null) return null;
+  return namesCommand(statusLine.command)
+    ? {
+        kind: "command",
+        command: statusLine.command,
+        from: settingsPath,
+        env: {},
+      }
+    : { kind: "no-command", from: settingsPath };
+}
+
 export function readSessionStatusLine(
   files: ClaudeSettingsFiles,
 ): SessionStatusLine {

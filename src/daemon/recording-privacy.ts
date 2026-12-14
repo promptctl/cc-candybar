@@ -33,7 +33,10 @@ import type { SessionHistory } from "../renderer-interface/history-storage.js";
 import type { StoredNavigation } from "../renderer-interface/navigation-storage.js";
 import type { StoredEdit } from "../renderer-interface/edit-storage.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
-import { validateHookData } from "../utils/schema-validator.js";
+import {
+  PRIVATE_HOOK_FIELDS,
+  validateHookData,
+} from "../utils/schema-validator.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 
 const SESSION_ENVIRONMENT =
@@ -80,15 +83,18 @@ function hookCarriesEnvironment(hook: unknown): boolean {
 function contextProblem(request: CheckedRenderRequest): string | null {
   // [LAW:no-silent-failure] Fail closed on export: inspect the raw agent
   // passthrough bag that crosses into the recording and refuse unrecognized
-  // top-level keys or nested env/environment entries rather than exporting
-  // unvetted client fields.
+  // top-level keys, PII fields (such as Antigravity's `email`), or nested
+  // env/environment entries rather than exporting unvetted or private fields.
   const fields = request.sighting.fields;
-  if (
-    fields !== undefined &&
-    (validateHookData(fields).report.unknownTopLevelFields.length > 0 ||
-      hookCarriesEnvironment(fields))
-  )
-    return "the client hook contains unrecognized data; record with a supported hook payload";
+  if (fields !== undefined) {
+    if (Object.keys(fields).some((key) => PRIVATE_HOOK_FIELDS.has(key)))
+      return "the client hook contains private account data (email); record without account fields";
+    if (
+      validateHookData(fields).report.unknownTopLevelFields.length > 0 ||
+      hookCarriesEnvironment(fields)
+    )
+      return "the client hook contains unrecognized data; record with a supported hook payload";
+  }
   // [LAW:one-source-of-truth] Only the hint checkpoint knows which values
   // were refused, and the checked request carries what it refused.
   const refused = request.refusedHints;

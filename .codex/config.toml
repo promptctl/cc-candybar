@@ -1,0 +1,2 @@
+[mcp_servers.proxyman]
+command = "/Applications/Proxyman.app/Contents/MacOS/mcp-server"

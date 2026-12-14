@@ -39,7 +39,7 @@ import type { TmuxService } from "./cache/tmux.js";
 import type { HostService } from "./cache/host-identity.js";
 import type { AutoCompactProvider } from "./cache/autocompact.js";
 import type { AutoCompactWindow } from "../segments/autocompact.js";
-import { claudeConfigDir, claudeSettingsPath } from "../claude-settings.js";
+import { hostAdapterFor, type TodayTarget } from "./agent-host.js";
 import type { GitDataProvider } from "./cache/git.js";
 import type { References } from "../utils/references.js";
 import type { RefreshFaults } from "./refresh-faults.js";
@@ -121,11 +121,26 @@ export interface PayloadInputs extends LaneKeys {
   readonly deps: RenderPayloadDeps;
 }
 
-// The settings file of THIS session's Claude Code, from the client's
-// `claudeConfigDir` hint — never the daemon's own env, which answers for
-// whichever session spawned it. [LAW:single-enforcer]
-function settingsPathOf(hints: ClientHints, home: string): string {
-  return claudeSettingsPath(claudeConfigDir(hints.claudeConfigDir, home));
+// [LAW:single-enforcer][LAW:dataflow-not-control-flow] Both auto-compact
+// settings discovery and `today` transcript tree discovery delegate through
+// `hostAdapterFor(agent)` so readings.ts stays 100% agent-blind.
+function settingsPathOf(
+  agent: string,
+  hints: ClientHints,
+  home: string,
+): string | null {
+  return hostAdapterFor(agent).autoCompactSettingsPath(hints, home);
+}
+
+function todaySourceOf(facts: Locator, home: string): TodayTarget {
+  return hostAdapterFor(facts.sighting.agent).todayTarget(
+    {
+      environment: facts.environment,
+      hints: facts.hints,
+      cwd: facts.cwd ?? facts.sighting.workspace.currentDir,
+    },
+    home,
+  );
 }
 
 // [LAW:nothing-unseen] The repository and usage caches' tallies, as a render
@@ -314,13 +329,20 @@ export function declareLanes(
       owners.hostService.declareUser(references),
     ),
     today: declare("today", () =>
-      owners.usageStore.declareToday(references, facts.hints.claudeConfigDir),
+      owners.usageStore.declareToday(
+        references,
+        todaySourceOf(facts, owners.home),
+      ),
     ),
     transcript: declare("transcript", () =>
       owners.transcriptLanes.declare(references, {
         session: facts.sighting.sessionId,
         transcript: facts.sighting.transcript?.path ?? "",
-        settings: settingsPathOf(facts.hints, owners.home),
+        settings: settingsPathOf(
+          facts.sighting.agent,
+          facts.hints,
+          owners.home,
+        ),
       }),
     ),
     // [LAW:one-source-of-truth] Each source's reference at (its storage folder,
@@ -414,9 +436,16 @@ export function readingsOf(
     hostUser: lanes.hostUser.current(),
     cache: read("cache", () => deps.cacheExpiry.expiryOf(sessionId)),
     speed: read("speed", () => deps.usageStore.speedOf(sessionId)),
-    autoCompact: read("autocompact", () =>
-      deps.autoCompact.stored(settingsPathOf(inputs.hints, deps.home)),
-    ),
+    autoCompact: (() => {
+      const settingsPath = settingsPathOf(
+        inputs.sighting.agent,
+        inputs.hints,
+        deps.home,
+      );
+      return settingsPath === null
+        ? ABSENT
+        : read("autocompact", () => deps.autoCompact.stored(settingsPath));
+    })(),
     sources: new Map(
       [...lanes.sources].map(([name, lane]) => [name, lane.current()]),
     ),

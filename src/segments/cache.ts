@@ -37,7 +37,7 @@ import type {
 import type { SourceStats } from "../utils/keyed-source.js";
 import { valueOf } from "../utils/logfmt.js";
 import { readTailText, statStamp } from "../utils/transcript-fs.js";
-import { lineOf } from "../utils/transcript-line.js";
+import { lineOf, TRANSCRIPT_CACHE_HIT_RE } from "../utils/transcript-line.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
 
 // Anthropic prompt cache TTL. A const, not a knob: it is a property of the
@@ -54,8 +54,9 @@ const TAIL_MAX = 1 * 1024 * 1024;
 // check is the parsed `message.usage` value — the regex only avoids JSON.parsing
 // every line; a match is verified before its timestamp is trusted. The `[1-9]`
 // rejects the `":0` common case so most non-cache lines never reach the parser.
-const CACHE_HIT_RE =
-  /"(?:cache_read_input_tokens|cache_creation_input_tokens)":[1-9]/;
+// [LAW:one-source-of-truth] Derived from TRANSCRIPT_FORMATS so every registered
+// transcript format's cache-token fields are recognized without editing cache.ts.
+const CACHE_HIT_RE = TRANSCRIPT_CACHE_HIT_RE;
 
 // [LAW:one-source-of-truth] A candidate line's millisecond timestamp ONLY if
 // its `message.usage` actually records positive cache activity, read through

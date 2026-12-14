@@ -94,8 +94,33 @@ test("a session with no directory under the shell's state directory exits non-ze
   }
 });
 
-test("run outside Claude Code, a renderer's name exits non-zero and says what it is for", () => {
-  const r = runAt(ENTRY, ["tmux"], { CLAUDE_CODE_SESSION_ID: undefined });
+test("run outside Claude Code or Antigravity CLI, a renderer's name exits non-zero and says what it is for", () => {
+  const r = runAt(ENTRY, ["tmux"], {
+    CLAUDE_CODE_SESSION_ID: undefined,
+    ANTIGRAVITY_CONVERSATION_ID: undefined,
+  });
   expect(r.status).toBe(1);
-  expect(r.stderr).toMatch(/sets the renderer of the Claude Code session it runs in/);
+  expect(r.stderr).toMatch(
+    /sets the renderer of the Claude Code session it runs in/,
+  );
+});
+
+test("in an Antigravity CLI session, a renderer's name reads ANTIGRAVITY_CONVERSATION_ID", () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), "cndy-renderer-agy-"));
+  try {
+    const session = "3a0378a0-5abd-4b14-aefd-1bfdd0b08cd9";
+    const sessionDir = path.join(state, "cc-candybar", "sessions", session);
+    fs.mkdirSync(sessionDir, { recursive: true });
+    const r = runAt(ENTRY, ["tmux"], {
+      XDG_STATE_HOME: state,
+      CLAUDE_CODE_SESSION_ID: undefined,
+      ANTIGRAVITY_CONVERSATION_ID: session,
+    });
+    expect(r.status).toBe(0);
+    expect(
+      fs.readFileSync(path.join(sessionDir, "config.json5"), "utf8"),
+    ).toContain('renderer: "tmux"');
+  } finally {
+    fs.rmSync(state, { recursive: true, force: true });
+  }
 });

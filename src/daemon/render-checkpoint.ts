@@ -4,6 +4,8 @@ import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
 import { claudeConfigDir } from "../claude-settings";
+import { agentForHook } from "../agents/registry.js";
+import { hostAdapterFor } from "./agent-host.js";
 import { environmentHints } from "../client-hints";
 import { paneHint } from "../tmux-hint";
 import {
@@ -14,6 +16,7 @@ import {
 } from "../config-hint";
 import {
   parseObservedHints,
+  sanitizePid,
   type ClientHints,
   ENVIRONMENT_NEEDED,
   refusedHints,
@@ -225,9 +228,22 @@ export function checkRenderRequest(
   for (const { path, expected, got } of report.typeMismatches) {
     wireProblems.push(`field '${path}' expected ${expected}, got ${got}`);
   }
-  // [LAW:single-enforcer] The session id crosses the one session-id
-  // checkpoint, as a subscribe's and a click's do.
-  const sessionId = parseSessionId(req.hookData?.session_id);
+  // [LAW:single-enforcer][LAW:dataflow-not-control-flow] Resolve the agent's
+  // pluggable definition once at this checkpoint; session id extraction,
+  // unknown-field attribution, transcript path normalization, and process
+  // record lookup all dispatch through this one adapter.
+  const rawHookObj =
+    req.hookData !== null &&
+    typeof req.hookData === "object" &&
+    !Array.isArray(req.hookData)
+      ? (req.hookData as unknown as Record<string, unknown>)
+      : {};
+  const adapter = agentForHook(rawHookObj);
+  const { rawSessionId, preConversation } = adapter.hook.sessionIdOf(
+    rawHookObj,
+    sanitizePid((req as { parentPid?: unknown }).parentPid),
+  );
+  const sessionId = parseSessionId(rawSessionId);
   if (!sessionId.ok) {
     wireProblems.push(`field 'session_id' ${sessionId.problem}`);
   }
@@ -331,18 +347,30 @@ export function checkRenderRequest(
     if (stats.firstSightOfUnknownHookField(field)) {
       log(
         "info",
-        `schema: unknown field ${JSON.stringify(field)} — Anthropic may have added it`,
+        `schema: unknown field ${JSON.stringify(field)} — ${adapter.displayName} may have added it`,
       );
     }
   }
-  // [LAW:one-source-of-truth][LAW:locality-or-seam] Translate the Claude hook
-  // once into the agent-blind sighting at the checkpoint. CheckedRenderRequest
-  // carries only the sighting; templates project raw fields from sighting.fields.
+  // [LAW:one-source-of-truth][LAW:locality-or-seam] Translate the hook once
+  // into the agent-blind sighting at the checkpoint, normalizing the
+  // transcript path through the agent's host adapter.
+  const resolvedTranscriptPath = preConversation
+    ? ""
+    : hostAdapterFor(adapter.id).resolveTranscriptPath(
+        req.hookData.transcript_path,
+        env,
+        req.cwd,
+        clientHome,
+      );
+  const hookDataForSighting =
+    resolvedTranscriptPath === req.hookData.transcript_path
+      ? req.hookData
+      : { ...req.hookData, transcript_path: resolvedTranscriptPath };
   const tmuxPane = paneHint(hints.tmux);
   const sighting = sightingOfHook(
-    req.hookData,
+    hookDataForSighting,
     sessionId.id,
-    hookSectionsOf(req.hookData),
+    hookSectionsOf(hookDataForSighting),
     tmuxPane
       ? {
           socket: tmuxPane.socket,
@@ -353,13 +381,10 @@ export function checkRenderRequest(
     req.cwd,
     hints.parentPid,
   );
-  // [LAW:parse-dont-validate][LAW:effects-at-boundaries][LAW:types-are-the-program]
-  // Resolve the Claude Code process record source once at the checkpoint from
-  // the client's parent pid and home/config hints. Only Claude Code writes
-  // startup records under claudeConfigDir; third-party feeders (e.g. muse-feed)
-  // share one feeder process across sessions and never have Claude records.
+  // [LAW:dataflow-not-control-flow] Only agents declaring
+  // `usesClaudeProcessRecord` carry startup records under `claudeConfigDir`.
   const processRecord: ProcessRecordSource =
-    sighting.agent === "claude-code" && hints.parentPid !== undefined
+    adapter.usesClaudeProcessRecord && hints.parentPid !== undefined
       ? {
           kind: "process",
           pid: hints.parentPid,

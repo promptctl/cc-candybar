@@ -602,7 +602,9 @@ export function drawRender(
   });
   const { terminal } = setup;
   const width =
-    terminal === undefined ? payload.term.cols : renderWidth(terminal);
+    terminal === undefined
+      ? payload.term.cols
+      : renderWidth(terminal, view.source.sighting());
   const rows = viewerRowCap(
     terminal === undefined ? view.source.hints().termRows : terminal.termRows,
   );

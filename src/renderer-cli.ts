@@ -30,10 +30,23 @@ import {
 import type { Host } from "./host.js";
 import { asError } from "./utils/atomic-write.js";
 import { readTextIfPresent } from "./utils/regular-text.js";
+import { CLAUDE_CODE_SESSION_ENV } from "./agents/claude-code.js";
+import { SESSION_ENV_VARS } from "./agents/registry.js";
 
-// Claude Code names the session in every shell it starts, a `!` command's
-// included.
-export const SESSION_ENV = "CLAUDE_CODE_SESSION_ID";
+// Retained for callers/tests naming Claude Code's session variable directly.
+export const SESSION_ENV = CLAUDE_CODE_SESSION_ENV;
+
+// [LAW:one-source-of-truth][LAW:dataflow-not-control-flow] Resolve the active
+// session ID from the shell's environment across all registered agent env vars.
+export function sessionIdFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+  for (const name of SESSION_ENV_VARS) {
+    const value = env[name];
+    if (value !== undefined && value !== "") return value;
+  }
+  return undefined;
+}
 
 // [LAW:locality-or-seam] A session's config layer, as this command reaches
 // it.
@@ -68,10 +81,11 @@ export function rendererPlan(
     );
   if (session === undefined)
     return failed(
-      `${name}: sets the renderer of the Claude Code session it runs in, and ${SESSION_ENV} is not set here: run it from that session, as \`! ${name}\` at its prompt\n`,
+      `${name}: sets the renderer of the Claude Code session it runs in (or another supported agent session), and none of ${SESSION_ENV_VARS.join(", ")} is set here: run it from that session, as \`! ${name}\` at its prompt\n`,
     );
   const id = parseSessionId(session);
-  if (!id.ok) return failed(`${name}: ${SESSION_ENV} ${id.problem}\n`);
+  if (!id.ok)
+    return failed(`${name}: ${SESSION_ENV_VARS.join(" / ")} ${id.problem}\n`);
   const file = files.fileOf(id.id);
   // [LAW:no-silent-failure] A layer that cannot be read or written is said
   // by its file, and the renderer is not written.

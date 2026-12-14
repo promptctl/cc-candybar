@@ -1,4 +1,5 @@
 import { runInAction } from "mobx";
+import { promptDriverFor } from "../../agents/registry.js";
 import { scrollKey, scrollOf } from "../../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
@@ -1758,6 +1759,15 @@ const slash: VerbHandler = (args, ctx) => {
     throw new BadVerbArgs(
       `${line} was not typed: ${live.sighting.agent} sessions do not take typed input through candybar (their feeder declared ${JSON.stringify(live.sighting.capabilities.actions)} actions)`,
     );
+  // [LAW:dataflow-not-control-flow] Agent-specific pre-flight guards (such as
+  // pending tool confirmations or non-INSERT Vim modes) live on the agent's
+  // PromptDriver, never as agent-name conditionals here.
+  const preflight = promptDriverFor(live.sighting.agent)?.preflightRefusal(
+    live.sighting.fields,
+    line,
+  );
+  if (preflight !== null && preflight !== undefined)
+    throw new BadVerbArgs(preflight);
   const pane = tmuxPaneOf(live.hints.tmux);
   if (pane.kind === "refused")
     throw new BadVerbArgs(`${line} was not typed: ${pane.reason}`);
