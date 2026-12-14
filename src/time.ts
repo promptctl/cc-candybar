@@ -140,9 +140,12 @@ export function clockOver(
     function schedule(wait: number) {
       const span = Math.min(wait, MAX_TIMER_MS);
       if (span === armedFor) return;
+      // Armed before the old one is cancelled: an arm that throws leaves the
+      // interval that was running, and the span it runs at.
+      const next = source.interval(span, due, options);
       cancel();
+      cancel = next;
       armedFor = span;
-      cancel = source.interval(span, due, options);
     }
     function due() {
       const now = source.monotonic();

@@ -53,6 +53,27 @@ test("a native timer delivered early waits for its monotonic deadline, then runs
   expect(clock.pending()).toBe(0);
 });
 
+test("a repeating timer whose re-arm throws keeps the interval it had, and still runs", () => {
+  let arms = 0;
+  const clock = heldClock(START, (source) => clockOver({
+    ...source,
+    interval: (ms, fire, options) => {
+      arms++;
+      if (arms === 2) throw broke;
+      return source.interval(Math.max(1, ms - 1), fire, options);
+    },
+  }, rethrowing));
+  const fire = jest.fn();
+  const stop = clock.every("probe", 5, fire);
+  // The native interval comes a millisecond early, and re-arming for the
+  // remaining millisecond throws.
+  expect(() => clock.advance(4)).toThrow(broke);
+  expect(fire).not.toHaveBeenCalled();
+  clock.advance(4);
+  expect(fire).toHaveBeenCalledTimes(1);
+  stop();
+});
+
 test("a zero delay runs once at once, and a zero period repeats each millisecond", () => {
   const { clock } = rig();
   const once = jest.fn();
