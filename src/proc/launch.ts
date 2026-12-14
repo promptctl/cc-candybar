@@ -755,7 +755,8 @@ async function launchPiped(
     child.stdin = null;
 
     const ends: CaptureEnds = {
-      full: () => terminate({ reason: "output-limit", error: OUTPUT_LIMIT_ERROR }),
+      full: () =>
+        terminate({ reason: "output-limit", error: OUTPUT_LIMIT_ERROR }),
       failed: (err) => {
         terminate({
           reason: "pipe-error",
