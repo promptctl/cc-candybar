@@ -39502,8 +39502,8 @@ var ZonedCalendar = class {
 };
 var calendars = /* @__PURE__ */ new Map();
 function calendarIn(timeZone) {
-  const known = calendars.get(timeZone);
-  if (known !== void 0) return known;
+  const known2 = calendars.get(timeZone);
+  if (known2 !== void 0) return known2;
   const calendar = new ZonedCalendar(timeZone);
   calendars.set(timeZone, calendar);
   return calendar;
@@ -40307,8 +40307,8 @@ function memberDomain(options) {
   const compound = new RegExp(
     `^(?!${repeated2})${word}(?:\\+${word})+(?![\\s\\S])`
   );
-  const known = new Set(members);
-  const isMember = (name) => known.has(name);
+  const known2 = new Set(members);
+  const isMember = (name) => known2.has(name);
   const membersOf2 = (selection2) => selection2 === empty3 ? [] : selection2.split("+");
   const parseSelection = (raw) => raw === empty3 || isMember(raw) || compound.test(raw) ? raw : null;
   const choices = `${JSON.stringify(empty3)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
@@ -43773,19 +43773,19 @@ var PALETTE_ROLES = [...BASE_KEYS, ...Object.keys(RULES)];
 var ROLE_NAMES = new Set(PALETTE_ROLES);
 function buildPalette(name, dark, given) {
   const stated = statedRoles(name, given);
-  const known = /* @__PURE__ */ new Map();
+  const known2 = /* @__PURE__ */ new Map();
   const drawn = drawnOn(name, given.background);
   for (const key of BASE_KEYS)
-    known.set(key, drawn(given[key]));
+    known2.set(key, drawn(given[key]));
   const at = (role) => {
-    const color = known.get(role) ?? drawnOnGround(role, stated.get(role), at) ?? RULES[role](at, dark);
-    known.set(role, color);
+    const color = known2.get(role) ?? drawnOnGround(role, stated.get(role), at) ?? RULES[role](at, dark);
+    known2.set(role, color);
     return color;
   };
   for (const key of ACCENT_KEYS)
-    known.set(`text-${key}`, heldAccentText(at, key));
+    known2.set(`text-${key}`, heldAccentText(at, key));
   const mutedFloor = (ground) => floorOn("foreground-muted", at("foreground"), ground);
-  known.set("foreground-muted", heldOn(at("foreground-muted"), textGrounds(at), mutedFloor, contrastFor(at("background"))));
+  known2.set("foreground-muted", heldOn(at("foreground-muted"), textGrounds(at), mutedFloor, contrastFor(at("background"))));
   return new Palette(name, dark, Object.fromEntries(PALETTE_ROLES.map((role) => [role, at(role)])));
 }
 var GROUND = {
@@ -49885,8 +49885,8 @@ function shownAt(animation3, t2, motion) {
   const drawn = reduced ? animation3.reduced() : animation3;
   return { value: drawn.at(t2), drawn, reduced };
 }
-function validityOf(shown, t2, moves) {
-  return { validFrom: shown.drawn.validFrom(t2, moves), validUntil: shown.drawn.validUntil(t2, moves) };
+function validityOf(shown, t2, moves2) {
+  return { validFrom: shown.drawn.validFrom(t2, moves2), validUntil: shown.drawn.validUntil(t2, moves2) };
 }
 function stampValidity(validity) {
   return new Style({ validity });
@@ -49909,8 +49909,8 @@ function* placed(animation3, options, draw3) {
   const onReads = (at, key, validity) => {
     const atTime = said3.get(at) ?? /* @__PURE__ */ new Map();
     said3.set(at, atTime);
-    const known = atTime.get(key);
-    atTime.set(key, known === void 0 ? validity : intersection(known, validity));
+    const known2 = atTime.get(key);
+    atTime.set(key, known2 === void 0 ? validity : intersection(known2, validity));
     options.onReads?.(at, key, validity);
   };
   const segments = [...draw3(shown.value, { ...options, onReads })];
@@ -50012,8 +50012,8 @@ var Animation = {
   map(animation3, f) {
     return Animation.of({
       at: (t2) => f(animation3.at(t2)),
-      validUntil: (t2, moves) => animation3.validUntil(t2, moves),
-      validFrom: (t2, moves) => animation3.validFrom(t2, moves),
+      validUntil: (t2, moves2) => animation3.validUntil(t2, moves2),
+      validFrom: (t2, moves2) => animation3.validFrom(t2, moves2),
       reduced: () => Animation.map(animation3.reduced(), f)
     });
   },
@@ -50032,8 +50032,8 @@ var Animation = {
   paintOnly(animation3) {
     return Animation.of({
       at: (t2) => animation3.at(t2),
-      validUntil: (t2, moves) => moves?.(t2, PAINT)?.validUntil ?? animation3.validUntil(t2, moves),
-      validFrom: (t2, moves) => moves?.(t2, PAINT)?.validFrom ?? animation3.validFrom(t2, moves),
+      validUntil: (t2, moves2) => moves2?.(t2, PAINT)?.validUntil ?? animation3.validUntil(t2, moves2),
+      validFrom: (t2, moves2) => moves2?.(t2, PAINT)?.validFrom ?? animation3.validFrom(t2, moves2),
       reduced: () => Animation.paintOnly(animation3.reduced())
     });
   },
@@ -50050,8 +50050,8 @@ var Animation = {
       at: (t2) => animations.map((animation3) => animation3.at(t2)),
       // A fold, not a spread: a stagger over a table's rows is a list as long
       // as the table, past what an engine takes as arguments.
-      validUntil: (t2, moves) => animations.reduce((soonest, animation3) => Math.min(soonest, animation3.validUntil(t2, moves)), Number.POSITIVE_INFINITY),
-      validFrom: (t2, moves) => animations.reduce((latest, animation3) => Math.max(latest, animation3.validFrom(t2, moves)), Number.NEGATIVE_INFINITY),
+      validUntil: (t2, moves2) => animations.reduce((soonest, animation3) => Math.min(soonest, animation3.validUntil(t2, moves2)), Number.POSITIVE_INFINITY),
+      validFrom: (t2, moves2) => animations.reduce((latest, animation3) => Math.max(latest, animation3.validFrom(t2, moves2)), Number.NEGATIVE_INFINITY),
       reduced: () => Animation.all(animations.map((animation3) => animation3.reduced()))
     });
   },
@@ -50070,8 +50070,8 @@ var Animation = {
   sampleAndHold(animation3, stepSequence2) {
     return Animation.of({
       at: (t2) => animation3.at(stepSequence2.validFrom(t2)),
-      validUntil(t2, moves) {
-        const moved2 = animation3.validUntil(stepSequence2.validFrom(t2), moves);
+      validUntil(t2, moves2) {
+        const moved2 = animation3.validUntil(stepSequence2.validFrom(t2), moves2);
         if (moved2 === Number.POSITIVE_INFINITY)
           return moved2;
         const end = stepSequence2.validUntil(t2);
@@ -50080,9 +50080,9 @@ var Animation = {
       // The value held now began at this step's start at the latest: an early
       // answer where the animation had not moved by it, which the contract
       // allows. One that always was never turned on any step.
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const began = stepSequence2.validFrom(t2);
-        const moved2 = animation3.validFrom(began, moves);
+        const moved2 = animation3.validFrom(began, moves2);
         return moved2 === Number.NEGATIVE_INFINITY ? moved2 : began;
       },
       // Reduced, nothing moves between steps, so there is nothing to sample on them.
@@ -50103,19 +50103,19 @@ var Animation = {
     const carried = (local) => Number.isFinite(local) ? firstReaching(local + seconds, (x) => x - seconds >= local) : local;
     return Animation.of({
       at: (t2) => t2 - seconds >= 0 ? then.at(t2 - seconds) : first2.at(t2),
-      validUntil(t2, moves) {
+      validUntil(t2, moves2) {
         const into = t2 - seconds;
         if (into < 0)
-          return Math.min(first2.validUntil(t2, moves), seconds);
-        return Math.max(t2, carried(then.validUntil(into, moves)));
+          return Math.min(first2.validUntil(t2, moves2), seconds);
+        return Math.max(t2, carried(then.validUntil(into, moves2)));
       },
       // After the switch the value became what it is at the switch or when
       // `then`'s did since, whichever is later; before it, when `first`'s did.
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const into = t2 - seconds;
         if (into < 0)
-          return first2.validFrom(t2, moves);
-        return Math.min(t2, Math.max(seconds, carried(then.validFrom(into, moves))));
+          return first2.validFrom(t2, moves2);
+        return Math.min(t2, Math.max(seconds, carried(then.validFrom(into, moves2))));
       },
       reduced: () => Animation.sequence(first2.reduced(), seconds, then.reduced())
     });
@@ -50144,14 +50144,14 @@ var Animation = {
         const { pass, into } = passAt("Animation.repeat", t2, period);
         return nth(pass).at(into);
       },
-      validUntil(t2, moves) {
+      validUntil(t2, moves2) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
-        return Math.max(t2, Math.min(turns2.validUntil(t2), carried(pass, turns2.validFrom(t2), nth(pass).validUntil(into, moves))));
+        return Math.max(t2, Math.min(turns2.validUntil(t2), carried(pass, turns2.validFrom(t2), nth(pass).validUntil(into, moves2))));
       },
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
         const began = turns2.validFrom(t2);
-        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves))));
+        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves2))));
       },
       reduced: () => Animation.repeat(period, (n) => nth(n).reduced())
     });
@@ -50323,8 +50323,8 @@ function anchored(timeline, host, time, rate) {
 function played(animation3, { origin, time, rate }) {
   const mapped = (host) => time + rate * (host - origin);
   const forward2 = rate > 0;
-  const ahead = forward2 ? (t2, moves) => animation3.validUntil(t2, moves) : (t2, moves) => animation3.validFrom(t2, moves);
-  const behind2 = forward2 ? (t2, moves) => animation3.validFrom(t2, moves) : (t2, moves) => animation3.validUntil(t2, moves);
+  const ahead = forward2 ? (t2, moves2) => animation3.validUntil(t2, moves2) : (t2, moves2) => animation3.validFrom(t2, moves2);
+  const behind2 = forward2 ? (t2, moves2) => animation3.validFrom(t2, moves2) : (t2, moves2) => animation3.validUntil(t2, moves2);
   const past = forward2 ? (t2, edge) => t2 >= edge : (t2, edge) => t2 < edge;
   const hostOf = (edge) => {
     const sum = origin + (edge - time) / rate;
@@ -50332,16 +50332,16 @@ function played(animation3, { origin, time, rate }) {
   };
   return Animation.of({
     at: (host) => animation3.at(mapped(hostTime(host))),
-    validUntil(host, moves) {
+    validUntil(host, moves2) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = ahead(t2, moves);
+      const edge = ahead(t2, moves2);
       return edge === t2 ? h : Math.max(h, hostOf(edge));
     },
-    validFrom(host, moves) {
+    validFrom(host, moves2) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = behind2(t2, moves);
+      const edge = behind2(t2, moves2);
       return edge === t2 ? h : Math.min(h, hostOf(edge));
     },
     reduced: () => played(animation3.reduced(), { playing: true, origin, time, rate })
@@ -54530,12 +54530,12 @@ var JoinedCell = class _JoinedCell {
    * while an effect moves only the lettering beside it, and its lift is not
    * walked again for a frame that cannot change it.
    */
-  rederived(moves, style2, depth) {
-    const reaches = (side) => moves[side]?.color !== void 0 && this.parts[side].has("fg") || moves[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
+  rederived(moves2, style2, depth) {
+    const reaches = (side) => moves2[side]?.color !== void 0 && this.parts[side].has("fg") || moves2[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
     if (!reaches("left") && !reaches("right"))
       return void 0;
     const moved2 = (edge, move) => move === void 0 ? edge : new Style({ color: move.color ?? edge?.color, bgcolor: move.bgcolor ?? edge?.bgcolor });
-    const edges2 = { left: moved2(this.edges.left, moves.left), right: moved2(this.edges.right, moves.right) };
+    const edges2 = { left: moved2(this.edges.left, moves2.left), right: moved2(this.edges.right, moves2.right) };
     const next3 = new _JoinedCell(this.cell, this.parts, this.neighbours, edges2, { ...this.options, colorSystem: depth });
     const restamp2 = (level) => ({ ...level, owner: level.owner === this ? next3 : level.owner, inner: level.inner && restamp2(level.inner) });
     return { colors: next3.style, style: style2.withAnchor(style2.anchor && restamp2(style2.anchor)) };
@@ -55821,11 +55821,11 @@ var Effected = class _Effected {
   at(t2) {
     return new Recolored(this.renderable, this.effect, { t: t2, key: this.key });
   }
-  validUntil(t2, moves) {
-    return moves?.(t2, this.key)?.validUntil ?? t2;
+  validUntil(t2, moves2) {
+    return moves2?.(t2, this.key)?.validUntil ?? t2;
   }
-  validFrom(t2, moves) {
-    return moves?.(t2, this.key)?.validFrom ?? t2;
+  validFrom(t2, moves2) {
+    return moves2?.(t2, this.key)?.validFrom ?? t2;
   }
   /** The element under the effect with its motion taken out. */
   reduced() {
@@ -56838,11 +56838,11 @@ function transition(seconds, effect) {
     const moving = effect(drawn);
     return Animation.of({
       at: (t2) => moving.at(t2),
-      validUntil: (t2, moves) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2, moves),
+      validUntil: (t2, moves2) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2, moves2),
       // Done, the frame settled when the transition did, a switch of the transition's own and no part's, so
       // `moves` has no part to read; until then it is the effect's. A transition whose settling is a paint
       // change says so around it (`Animation.paintOnly`, `./change.ts`).
-      validFrom: (t2, moves) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2, moves),
+      validFrom: (t2, moves2) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2, moves2),
       // A one-shot, reduced, cuts from its start to its end, whatever the effect it runs would hold as a loop.
       reduced: () => Animation.cut(moving.at(0), moving.at(seconds))
     });
@@ -57507,12 +57507,12 @@ var FrameSequence = class _FrameSequence {
     return this._shown[this._turns.at(t2)];
   }
   /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
-  validUntil(t2, moves) {
-    return this._turns.validUntil(t2, moves);
+  validUntil(t2, moves2) {
+    return this._turns.validUntil(t2, moves2);
   }
   /** When the frame in progress at `t` began: the step sequence's answer. */
-  validFrom(t2, moves) {
-    return this._turns.validFrom(t2, moves);
+  validFrom(t2, moves2) {
+    return this._turns.validFrom(t2, moves2);
   }
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced() {
@@ -58275,7 +58275,7 @@ function turnsHeld(palette, decor, dealt, drawnAt) {
     const tone = window2.find((t2) => !taken2.includes(drawnIn2(palette, hue, drawnAt)(t2))) ?? widen(palette, hue, window2, taken2, drawnAt);
     return tone === void 0 ? void 0 : { hue, shade: tone };
   };
-  const moves = (at) => [
+  const moves2 = (at) => [
     ...[[pressed], []].flatMap(
       (off) => [at, at - 1].map((place) => ({
         place,
@@ -58288,7 +58288,7 @@ function turnsHeld(palette, decor, dealt, drawnAt) {
   for (let at = 1; at < line.length; at++) {
     const held = line[at - 1].hue !== line[at].hue || line[at - 1].shade !== dealt[at - 1].shade;
     if (!held || drawn(at - 1) !== drawn(at)) continue;
-    for (const { place, beside: beside2, off } of moves(at)) {
+    for (const { place, beside: beside2, off } of moves2(at)) {
       const entry = apart(place, beside2, off);
       if (entry === void 0) continue;
       line[place] = entry;
@@ -61592,8 +61592,8 @@ function placementRows(drafts) {
 }
 var TABLES = /* @__PURE__ */ new WeakMap();
 function settingTable(config) {
-  const known = TABLES.get(config);
-  if (known !== void 0) return known;
+  const known2 = TABLES.get(config);
+  if (known2 !== void 0) return known2;
   const globals = Object.fromEntries(
     CONTROLLED_FIELDS.map((field2) => {
       const name = settingNameOf(field2);
@@ -70634,8 +70634,8 @@ var wallClock = (track2) => ({
 var clockOf = (track2) => track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
 function reelFor(config, track2) {
   const catalogue = catalogueFor(config);
-  const known = catalogue.reels.get(track2);
-  if (known !== void 0) return known;
+  const known2 = catalogue.reels.get(track2);
+  if (known2 !== void 0) return known2;
   const row = settingTable(config).rows.get(track2.key);
   const clock = clockOf(track2);
   const strip2 = row === void 0 ? null : clock.strip(row, catalogue.domains);
@@ -70854,8 +70854,8 @@ function chainAt(chain, level) {
 function cutAt(revision, level) {
   const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
   cuts.set(revision, held);
-  const known = held.get(level);
-  if (known !== void 0) return known;
+  const known2 = held.get(level);
+  if (known2 !== void 0) return known2;
   const { snapshot } = revision;
   const cut = snapshot.chain.some(
     (layer) => !draws2(level, layer.role) && layer.content.kind !== "absent"
@@ -78064,7 +78064,7 @@ function joinStateWrite(steps2, write) {
   else steps2.push({ kind: "state-writes", writes: [write] });
 }
 function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
-  const answer4 = REPO_ANSWERS.find((known) => known === value);
+  const answer4 = REPO_ANSWERS.find((known2) => known2 === value);
   if (answer4 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer4), mac)) {
     throw new BadVerbArgs(
       "the answer's signature does not match what it carries: it was not drawn by this daemon"
@@ -78779,7 +78779,7 @@ var SessionEffects = class {
     const bar = { scope: BAR_SCOPE, selection: inForce };
     const knownPlacements = kept2.placements;
     const placements = /* @__PURE__ */ new Map();
-    const known = kept2.made;
+    const known2 = kept2.made;
     const made = /* @__PURE__ */ new Map();
     const own2 = [];
     const { last: last2 } = given;
@@ -78868,7 +78868,7 @@ var SessionEffects = class {
       const key = paintKey(scope, light2);
       const current = row2.get(key);
       if (current !== void 0) return current.effect;
-      const last3 = known.get(rowKey)?.get(key);
+      const last3 = known2.get(rowKey)?.get(key);
       if (last3?.selection === selection2) {
         frame2.reused++;
         row2.set(key, last3);
@@ -78876,7 +78876,7 @@ var SessionEffects = class {
       }
       const layers = /* @__PURE__ */ new Map();
       const paint = (start) => {
-        const inherited = known.get(rowKey)?.get(paintKey(start.origin, light2));
+        const inherited = known2.get(rowKey)?.get(paintKey(start.origin, light2));
         let layer = last3?.layers.get(start) ?? inherited?.layers.get(start);
         if (layer === void 0) {
           const element = start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
@@ -83328,8 +83328,8 @@ function draw2(renderable, options) {
 var DEFAULT_TERMINAL_WIDTH = 120;
 var separatorJoiners = /* @__PURE__ */ new Map();
 function plainWith(separator) {
-  const known = separatorJoiners.get(separator);
-  if (known !== void 0) return known;
+  const known2 = separatorJoiners.get(separator);
+  if (known2 !== void 0) return known2;
   const withGlyph = (form) => {
     const seam2 = form.seam.map(
       (cell3) => "cap" in cell3 ? cell3 : { ...cell3, glyph: separator }
@@ -83406,8 +83406,8 @@ function rowJoiner(items2, options) {
 }
 var geometryMemo = /* @__PURE__ */ new WeakMap();
 function geometryOf(joiner) {
-  const known = geometryMemo.get(joiner);
-  if (known) return known;
+  const known2 = geometryMemo.get(joiner);
+  if (known2) return known2;
   const cell3 = (bgcolor) => new RichText("x", {
     end: "",
     overflow: "ignore",
@@ -84917,8 +84917,8 @@ function declaredBodies(template) {
 }
 var inheritedBodies = /* @__PURE__ */ new WeakMap();
 function bodiesOf(helpers) {
-  const known = inheritedBodies.get(helpers);
-  if (known) return known;
+  const known2 = inheritedBodies.get(helpers);
+  if (known2) return known2;
   const bodies = /* @__PURE__ */ new Map();
   for (const [name, source2] of Object.entries(helpers)) {
     const split4 = declaredBodies(source2);
@@ -89646,7 +89646,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
     beneath,
     presence2
   );
-  const judge = (cells, refused3) => {
+  const judge2 = (cells, refused3) => {
     const inserted = placeInserts(
       authoredConfig.config,
       cells,
@@ -89664,17 +89664,17 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
     );
   };
   try {
-    return judge(written2.cells, []);
+    return judge2(written2.cells, []);
   } catch (e) {
     if (!(e instanceof ConfigError) || written2.cells.length === 0) throw e;
-    const bare = judge([], []);
+    const bare = judge2([], []);
     const own2 = new Set(
       bare.dropped.flatMap((d) => d.issues.map((i) => i.message))
     );
     const { taken: taken2, refused: refused3 } = written2.cells.reduce(
       (acc, cell3) => {
         try {
-          judge([...acc.taken, cell3], []);
+          judge2([...acc.taken, cell3], []);
           return { ...acc, taken: [...acc.taken, cell3] };
         } catch (err) {
           if (!(err instanceof ConfigError)) throw err;
@@ -89692,7 +89692,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
       },
       { taken: [], refused: [] }
     );
-    return judge(taken2, refused3);
+    return judge2(taken2, refused3);
   }
 }
 function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, beneath, merged, presence2, filed, notices) {
@@ -91471,8 +91471,8 @@ function placementPickProblems(config, sessionPick, writes2) {
 }
 var orders = /* @__PURE__ */ new WeakMap();
 function orderedGroups(config) {
-  const known = orders.get(config);
-  if (known) return known;
+  const known2 = orders.get(config);
+  if (known2) return known2;
   const ranges = /* @__PURE__ */ new Map();
   for (const row of settingTable(config).placements) {
     if (!rangeOf(row.decl)) continue;
@@ -92070,8 +92070,8 @@ function compileHelpers(bodies, errorPath, inherit) {
 }
 var sharedScopes = /* @__PURE__ */ new WeakMap();
 function sharedHelpers(bodies) {
-  const known = sharedScopes.get(bodies);
-  if (known) return known;
+  const known2 = sharedScopes.get(bodies);
+  if (known2) return known2;
   const scope = compileHelpers(bodies, "helpers");
   sharedScopes.set(bodies, scope);
   return scope;
@@ -94868,12 +94868,12 @@ function libraryLayout(entries2, groups, paged) {
   })).filter((section) => section.indices.length > 0);
   const placed3 = sections.reduce((n, s) => n + s.indices.length, 0);
   if (placed3 !== entries2.length) {
-    const known = new Set(groups.map((g) => g.id));
+    const known2 = new Set(groups.map((g) => g.id));
     const stray = entries2.flatMap(
-      (entry, i) => known.has(entry.group) ? [] : [`#${i} (group "${entry.group}")`]
+      (entry, i) => known2.has(entry.group) ? [] : [`#${i} (group "${entry.group}")`]
     );
     throw new Error(
-      `library: ${stray.join(", ")} name a group the domain does not list (${[...known].join(", ")})`
+      `library: ${stray.join(", ")} name a group the domain does not list (${[...known2].join(", ")})`
     );
   }
   return paged ? sections.flatMap(
@@ -95291,12 +95291,12 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
   const {
     centre: shown,
     unavailable: unavailable3,
-    moves
+    moves: moves2
   } = ringOffer(declared, apply5, store);
   if (shown === void 0) return assemble3([]);
   const arrow2 = (glyph, by) => linkFragment(
     glyph,
-    moves ? actionTarget(
+    moves2 ? actionTarget(
       realizeRing(
         declared,
         apply5,
@@ -95443,14 +95443,14 @@ function swatchesFuncs(runtime, activeSegment) {
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
-        const { unavailable: unavailable3, moves } = ringOffer(
+        const { unavailable: unavailable3, moves: moves2 } = ringOffer(
           declared,
           apply5,
           binding.store
         );
         const ring = (glyph, step4) => ({
           glyph,
-          effects: moves ? (turn) => realizeRing(
+          effects: moves2 ? (turn) => realizeRing(
             declared,
             apply5,
             applyName,
@@ -97421,8 +97421,8 @@ function compileDslConfig({
   };
   const sharedTemplates = /* @__PURE__ */ new Map();
   const parseShared = (src) => {
-    const known = sharedTemplates.get(src);
-    if (known !== void 0) return known;
+    const known2 = sharedTemplates.get(src);
+    if (known2 !== void 0) return known2;
     const parsed2 = parse3(src);
     sharedTemplates.set(src, parsed2);
     return parsed2;
@@ -98623,8 +98623,8 @@ var LoadTable = class {
   failures = /* @__PURE__ */ new Map();
   resolve(revision) {
     const source2 = revision.load;
-    const known = this.lookup(source2);
-    if (known !== null) return known;
+    const known2 = this.lookup(source2);
+    if (known2 !== null) return known2;
     const home = this.at.locations.home;
     const fresh = resolveLoad(revision.snapshot, home, this.at.region);
     if (fresh.kind === "failed") {
@@ -98644,8 +98644,8 @@ var LoadTable = class {
   }
   // The load the text of `source` loaded to, where it loaded.
   loadAt(source2) {
-    const known = this.lookup(source2);
-    return known?.kind === "resolved" ? known.load : null;
+    const known2 = this.lookup(source2);
+    return known2?.kind === "resolved" ? known2.load : null;
   }
   get size() {
     return this.loads.size;
@@ -101686,8 +101686,8 @@ function runIn2(run2, mode) {
 var projectedRows = /* @__PURE__ */ new WeakMap();
 function rowInMode(row, mode) {
   const modes = projectedRows.get(row);
-  const known = modes?.[mode];
-  if (known) return known;
+  const known2 = modes?.[mode];
+  if (known2) return known2;
   const runs = row.runs.map((run2) => runIn2(run2, mode));
   const projected = runs.every((run2, i) => run2 === row.runs[i]) ? row : { ...row, runs };
   if (modes) modes[mode] = projected;
@@ -105419,7 +105419,7 @@ function buildDisclosureNest(config) {
   const inside = /* @__PURE__ */ new Map();
   const members = /* @__PURE__ */ new Map();
   const hung = /* @__PURE__ */ new Map();
-  const known = (d) => {
+  const known2 = (d) => {
     members.set(d.key, (members.get(d.key) ?? /* @__PURE__ */ new Set()).add(d.member));
   };
   const note = (parent, child) => {
@@ -105433,7 +105433,7 @@ function buildDisclosureNest(config) {
       return;
     }
     for (const child of triggeredBy(preset, node)) {
-      known(child);
+      known2(child);
       hung.set(idOf2(child), child);
       for (const parent of enclosing) note(parent, child);
     }
@@ -105446,7 +105446,7 @@ function buildDisclosureNest(config) {
   }
   for (const decl of Object.values(config.actions)) {
     const toggled = disclosureOfAction(decl);
-    if (toggled !== void 0) known(toggled);
+    if (toggled !== void 0) known2(toggled);
   }
   for (const [key, parents] of declaredWithin) {
     for (const member of members.get(key) ?? []) {
@@ -107086,11 +107086,11 @@ var resetConfig = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys3 } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session)).listKeys();
-  const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known.includes(k));
+  const known2 = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session)).listKeys();
+  const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known2.includes(k));
   if (unknown2.length > 0) {
     throw new BadVerbArgs(
-      `reset-config: unknown config key "${unknown2.join('", "')}" (have: ${known.join(", ")})`
+      `reset-config: unknown config key "${unknown2.join('", "')}" (have: ${known2.join(", ")})`
     );
   }
   const into = heldLayer2(ctx, origin, role);
@@ -115817,17 +115817,17 @@ var GitDataProvider = class {
       this.resolutions.set(key, existing);
       return existing.known;
     }
-    let known;
+    let known2;
     try {
-      known = this.inner.resolveEffectiveGitDir(workingDir, projectDir);
+      known2 = this.inner.resolveEffectiveGitDir(workingDir, projectDir);
     } catch (e) {
-      known = failed(`resolver threw: ${String(e)}`, "read");
+      known2 = failed(`resolver threw: ${String(e)}`, "read");
     }
-    this.resolutions.set(key, { known, computedAt: now3 });
-    if (known.kind === "failed") {
+    this.resolutions.set(key, { known: known2, computedAt: now3 });
+    if (known2.kind === "failed") {
       this.logger(
         "warn",
-        `git resolve failed (${workingDir}): ${known.reason}`
+        `git resolve failed (${workingDir}): ${known2.reason}`
       );
     }
     while (this.resolutions.size > this.maxRepos) {
@@ -115835,7 +115835,7 @@ var GitDataProvider = class {
       if (oldest === void 0) break;
       this.resolutions.delete(oldest);
     }
-    return known;
+    return known2;
   }
   // [LAW:single-enforcer] The one way into a repo: a home's declaration of
   // what its draws read. `references` takes the repo, its value and its PR — referenced
@@ -116006,11 +116006,11 @@ var GitDataProvider = class {
   // reader, and a first value and the PR's first key ride one pass (which reads
   // the remote beside the value).
   ask(root, references) {
-    const known = this.repos.get(root);
-    if (known !== void 0) this.touch(known);
-    const state = known ?? this.built(root);
+    const known2 = this.repos.get(root);
+    if (known2 !== void 0) this.touch(known2);
+    const state = known2 ?? this.built(root);
     const before = state.asked.size;
-    if (known === void 0) state.asked.add("first");
+    if (known2 === void 0) state.asked.add("first");
     references.take(referenceKey(root), () => this.reference(state));
     this.queue(state, before);
     return state;
@@ -116066,13 +116066,13 @@ var GitDataProvider = class {
     if (key === pr.key && !pr.missed) return "kept";
     pr.key = key;
     pr.remote = remote;
-    const known = pr.seen.get(key);
-    if (known !== void 0) {
+    const known2 = pr.seen.get(key);
+    if (known2 !== void 0) {
       pr.seen.delete(key);
-      pr.seen.set(key, known);
+      pr.seen.set(key, known2);
       pr.missed = false;
-      settle2(pr, known.outcome);
-      pr.period.landed(prPeriodOf(known), known.at);
+      settle2(pr, known2.outcome);
+      pr.period.landed(prPeriodOf(known2), known2.at);
       return "recalled";
     }
     if (state.references === 0) {
@@ -116278,8 +116278,8 @@ var PriceTable = class {
   // one released after the table) has no rates, never another model's: a
   // Gemini response priced at Claude's rates is a cost nobody paid.
   ratesOf(model) {
-    const known = this.resolved.get(model);
-    if (known !== void 0) return known;
+    const known2 = this.resolved.get(model);
+    if (known2 !== void 0) return known2;
     const rates = this.resolve(model);
     this.resolved.set(model, rates);
     return rates;
@@ -117204,8 +117204,8 @@ var SessionUsageStore = class {
   // A directory set's day sums, derived on first ask and kept with the store.
   daySet(target) {
     const key = target.key;
-    const known = this.daySets.get(key);
-    if (known !== void 0) return known;
+    const known2 = this.daySets.get(key);
+    if (known2 !== void 0) return known2;
     const roots = target.roots;
     const set2 = {
       roots,
@@ -118627,10 +118627,10 @@ var AutoCompactProvider = class {
   refreshes;
   window(settingsPath, by) {
     const stamp = stampAt(settingsPath);
-    const known = this.known.get(settingsPath);
-    if (known !== void 0 && known.stamp === stamp) {
+    const known2 = this.known.get(settingsPath);
+    if (known2 !== void 0 && known2.stamp === stamp) {
       this.known.touch(settingsPath);
-      return known.outcome;
+      return known2.outcome;
     }
     const startedAt = this.clock.monotonic();
     const outcome = readAutoCompactWindow(settingsPath);
@@ -120263,8 +120263,8 @@ var RenderSightings = class {
   see(sessionId2, said3, at, order3) {
     const role = roleOf(said3.client);
     const key = JSON.stringify([sessionId2, role]);
-    const known = this.seen.get(key);
-    if (known !== void 0 && known.order > order3) return;
+    const known2 = this.seen.get(key);
+    if (known2 !== void 0 && known2.order > order3) return;
     putNewest(this.seen, key, {
       sessionId: sessionId2,
       said: { ...said3, role },
@@ -123844,7 +123844,7 @@ function parseRepoConfigBook(doc) {
         reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
       };
     }
-    const answer4 = REPO_ANSWERS.find((known) => known === value);
+    const answer4 = REPO_ANSWERS.find((known2) => known2 === value);
     if (answer4 === void 0) {
       return {
         kind: "failed",
@@ -124192,10 +124192,12 @@ var RendererWake = class {
 };
 
 // src/daemon/renderer-host.ts
-var finalizationFields = (outcome) => outcome.kind === "threw" ? outcome.secondary?.map(({ stage, failure: failure2 }) => [
-  `finalize.${stage}`,
-  `${failure2.kind}: ${failure2.detail}`
-]) : void 0;
+var finalizationFields = (outcome) => (outcome.kind === "threw" ? outcome.secondary ?? [] : []).map(
+  ({ stage, failure: failure2 }) => [
+    `finalize.${stage}`,
+    `${failure2.kind}: ${failure2.detail}`
+  ]
+);
 var heardLine = (diagnostic) => {
   if (diagnostic.level === UNKNOWN_TAG)
     return {
@@ -124229,6 +124231,12 @@ var SHOWN_BY_ITS_RENDERER = {
 var deliveredOf = (turn) => ({
   kind: turn.kind === "answered" ? "answered" : turn.failure.kind === "down" ? "down" : "unanswered"
 });
+var UNFOLLOWED2 = { kind: "unfollowed" };
+var UNDECLARED = { kind: "undeclared" };
+var ORIGINS = ["configs"];
+var SELECTIONS = ["configSelections"];
+var DEMAND = ["sources", "managedFolders", "lanes"];
+var moves = (held, next3, part) => held.kind === "undeclared" || part.some((field2) => held.value[field2] !== next3[field2]);
 var CONFIG_WHY = {
   "config-subscribed": "subscribed",
   "config-landed": "config"
@@ -124243,11 +124251,20 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   let holder = null;
   let queued = 0;
   const pendingClicks = /* @__PURE__ */ new Map();
+  const pendingClick = (session) => () => {
+    const held = pendingClicks.get(session) ?? { count: 0 };
+    held.count++;
+    pendingClicks.set(session, held);
+    return () => {
+      if (--held.count === 0) pendingClicks.delete(session);
+    };
+  };
   let configs = /* @__PURE__ */ new Map();
-  let declared;
-  let origins;
+  const deliveryOf = (key) => configs.get(key) ?? UNFOLLOWED2;
   let followedOrigins = [];
-  let selected2;
+  let origins = UNDECLARED;
+  let selected2 = UNDECLARED;
+  let demand = UNDECLARED;
   let followFailure = null;
   let startFailure = null;
   const endedStart = (result) => {
@@ -124256,9 +124273,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     configs.clear();
     for (const { origin, config } of result.event.configs)
       configs.set(originKey(origin), { kind: "received", config });
-    declared = void 0;
-    origins = void 0;
-    selected2 = void 0;
+    origins = UNDECLARED;
+    selected2 = UNDECLARED;
+    demand = UNDECLARED;
     followFailure = null;
   };
   const follow = (wanted) => {
@@ -124267,7 +124284,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const prepareStart = (event, borrow) => {
     const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
-    for (const origin of origins ?? []) wanted.set(originKey(origin), origin);
+    for (const origin of origins.kind === "declared" ? origins.value.configs : [])
+      wanted.set(originKey(origin), origin);
     for (const { context } of event.sessions)
       wanted.set(originKey(context.requested), context.requested);
     if (wanted.size > followedOrigins.length || followFailure !== null)
@@ -124366,7 +124384,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     if (input.event.kind === "config" && startFailure === null) {
       const key = originKey(input.event.origin);
-      if (configs.has(key))
+      if (deliveryOf(key).kind !== "unfollowed")
         configs.set(key, { kind: "received", config: input.event.config });
     }
     const {
@@ -124383,10 +124401,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       ...answer5,
       // The renderer's own record leads: a render's line opens with its
       // session, as every reader of the log finds it.
-      record: [...answer5.record, ...finalization ?? [], ...movedFacts(input)],
+      record: [...answer5.record, ...finalization, ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
+      // [LAW:no-silent-failure] A clock that cannot be read leaves the hop
+      // untimed and the turn, which the renderer answered, goes on.
       hopMs: turnMs === null ? null : recordTaken(
         "renderer round-trip timing",
         () => elapsedMs(clock, sentAt) - turnMs
@@ -124427,6 +124447,26 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       )
     };
   };
+  const landingFor = (landed, actsOn) => {
+    const skipped = (reason) => async () => ({
+      kind: "skipped",
+      reason: `not performed: ${reason}`
+    });
+    switch (landed.kind) {
+      case "ok":
+        return {
+          files: landed.files,
+          perform: (act) => world.perform(act, actsOn)
+        };
+      case "incomplete":
+        return { files: landed.files, perform: skipped(landed.reason) };
+      case "refused":
+      case "failed":
+        return { files: [], perform: skipped(landed.reason) };
+      case "closing":
+        return { files: [], perform: async () => landed };
+    }
+  };
   const landInSlot = async (event, output, captures, receipt, actsOn, stages) => {
     const changes = output.effects.filter(
       (effect) => effect.kind === "change"
@@ -124437,16 +124477,22 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const commits = output.effects.filter((e) => e.kind === "settings-commit");
     let sessionConfig2;
     const landed = stages.time("land", () => {
-      if (commits.length === 0) return landConfig(changes, answers);
-      const [commit3] = commits;
-      if (commits.length !== 1 || !commit3 || event.kind !== "click" || event.click.session !== commit3.session)
+      const [commit3, ...others] = commits;
+      if (commit3 === void 0) return landConfig(changes, answers, () => {
+      });
+      if (others.length > 0)
+        return { kind: "refused", reason: "a turn makes one settings commit" };
+      if (event.kind !== "click")
         return {
           kind: "refused",
-          reason: "a settings commit must belong to its click"
+          reason: `a settings commit belongs to a click, not a ${event.kind} turn`
+        };
+      if (event.click.session !== commit3.session)
+        return {
+          kind: "refused",
+          reason: "a settings commit belongs to its click's session"
         };
       try {
-        if (!collector.stores.prepareSettings)
-          throw new Error("session settings storage is unavailable");
         const prepared = collector.stores.prepareSettings(
           commit3.session,
           commit3.picks
@@ -124464,20 +124510,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const requested = event.kind === "context" ? event.context.requested : null;
     const requestedKey = requested === null ? null : originKey(requested);
     const retryOrigin = event.kind === "click" && event.coldConfig !== void 0 ? event.context?.durable.origin ?? null : requested;
-    const followed = took(
-      output.subscriptions,
-      output.wake,
-      output.frames,
-      output.stored,
-      retryOrigin,
-      receipt,
-      stages
-    );
+    const followed = took(output, retryOrigin, receipt, stages);
     let configFailure = null;
     const waited = [];
     const unreceived = [];
     if (followed.kind === "failed") {
-      if (requestedKey !== null && configs.get(requestedKey)?.kind !== "received")
+      if (requestedKey !== null && deliveryOf(requestedKey).kind !== "received")
         configFailure = followed.failure;
     } else {
       for (const origin of followed.named) {
@@ -124487,13 +124525,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         waited.push(config.settled);
       }
     }
-    const moved3 = "files" in landed && landed.files.length > 0 ? stages.time(
+    const afterLanding = landingFor(landed, actsOn);
+    const moved3 = afterLanding.files.length === 0 ? [] : stages.time(
       "discovery",
       () => recordTaken(
         "landed config discovery",
-        () => world.configs.landed(landed.files)
+        () => world.configs.landed(afterLanding.files)
       )
-    ) ?? [] : [];
+    ) ?? [];
     const reloaded = [];
     for (const origin of moved3) {
       const reload = await configInSlot(origin, "config-landed", stages);
@@ -124501,63 +124540,65 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     const owed = [];
     const acts = [];
-    for (const effect of output.effects) {
-      if (effect.kind === "present") {
-        if (event.kind !== "request") {
-          const done = await settleInSlot(
-            effect,
-            {
+    const owe2 = async (effect, outcome) => void owed.push((await settleInSlot(effect, outcome, stages)).settled);
+    for (const effect of output.effects)
+      switch (effect.kind) {
+        // [LAW:single-enforcer] On a request turn the present effect is the
+        // reply, so it owes no outcome; any other turn answers no request.
+        case "present":
+          if (event.kind !== "request")
+            await owe2(effect, {
               kind: "failed",
               reason: `a ${event.kind} turn answers no request`
-            },
-            stages
-          );
-          owed.push(done.settled);
-        }
-      } else if (effect.kind === UNKNOWN_TAG) {
-        const done = await settleInSlot(
-          effect,
-          {
+            });
+          break;
+        // [LAW:no-silent-failure] Refused by name, and the turn's other
+        // effects land.
+        case UNKNOWN_TAG:
+          await owe2(effect, {
             kind: "refused",
             reason: noFormFor("daemon", "effect", effect.named)
-          },
-          stages
-        );
-        owed.push(done.settled);
-      } else if (effect.kind === "change" || effect.kind === "settings-commit" || effect.kind === "approve-repo") {
-        const done = await settleInSlot(
-          effect,
-          effect.kind === "settings-commit" && sessionConfig2 && configOutcome.kind === "ok" ? { ...configOutcome, sessionConfig: sessionConfig2 } : configOutcome,
-          stages
-        );
-        owed.push(done.settled);
-      } else if (effect.kind === "run") {
-        const checked = world.authorizeRun(effect, captures);
-        if (checked.kind === "ok") acts.push(checked.value);
-        else {
-          const done = await settleInSlot(
+          });
+          break;
+        case "change":
+        case "approve-repo":
+          await owe2(effect, configOutcome);
+          break;
+        case "settings-commit":
+          await owe2(
             effect,
-            { kind: "refused", reason: `run: ${checked.reason}` },
-            stages
+            sessionConfig2 && configOutcome.kind === "ok" ? { ...configOutcome, sessionConfig: sessionConfig2 } : configOutcome
           );
-          owed.push(done.settled);
+          break;
+        case "run": {
+          const checked = world.authorizeRun(effect, captures);
+          if (checked.kind === "ok") acts.push(checked.value);
+          else
+            await owe2(effect, {
+              kind: "refused",
+              reason: `run: ${checked.reason}`
+            });
+          break;
         }
-      } else acts.push(effect);
-    }
+        case "copy":
+        case "open":
+        case "type-slash":
+          acts.push(effect);
+          break;
+        default:
+          throw new Error(
+            `unhandled effect ${JSON.stringify(effect)}`
+          );
+      }
     let before = Promise.resolve();
     for (const act of acts) {
-      const acted = configOutcome.kind === "ok" ? before.then(() => world.perform(act, actsOn)).catch(
+      const acted = before.then(() => afterLanding.perform(act)).catch(
         (error) => ({
           kind: "failed",
           reason: failureOf(error).detail
         })
-      ) : Promise.resolve(
-        configOutcome.kind === "closing" ? configOutcome : {
-          kind: "skipped",
-          reason: `not performed: ${configOutcome.reason}`
-        }
       );
-      const settled2 = acted.then((outcome) => settle3(act, outcome));
+      const settled2 = acted.then((outcome) => settleAct(act, outcome));
       if (outlives(act)) unawaited("act", () => settled2);
       else {
         owed.push(settled2);
@@ -124576,8 +124617,6 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     try {
       if (world.closing())
         return { kind: "closing", reason: "the daemon is closing" };
-      if (changes.length + answers.length === 0 && !finish)
-        return { kind: "ok", files: [], reports: [] };
       return performChanges(
         changes,
         {
@@ -124623,7 +124662,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         world.unclassified(`${name}: ${unread3}`, `renderer ${name}: ${line}`);
     }
   };
-  const took = (subscriptions, nextWake, frames, stored, requested, receipt, stages) => {
+  const took = ({ subscriptions, wake: nextWake, frames, stored }, requested, receipt, stages) => {
     const adoptDemand = startFailure === null;
     if (adoptDemand)
       recordTaken("wake declaration", () => wake.declare(nextWake));
@@ -124649,23 +124688,23 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named3 = [];
-    const moved3 = origins !== subscriptions.configs;
+    const moved3 = moves(origins, subscriptions, ORIGINS);
     if (moved3) {
       const next3 = /* @__PURE__ */ new Map();
       for (const origin of subscriptions.configs) {
         const key = originKey(origin);
-        const before = configs.get(key);
-        if (before === void 0) {
+        const before = deliveryOf(key);
+        if (before.kind === "unfollowed") {
           named3.push(origin);
           next3.set(key, { kind: "scheduled" });
         } else next3.set(key, before);
       }
       configs = next3;
-      origins = subscriptions.configs;
+      origins = { kind: "declared", value: subscriptions };
     }
     if (requested !== null) {
       const key = originKey(requested);
-      if (configs.get(key)?.kind === "unreceived") {
+      if (deliveryOf(key).kind === "unreceived") {
         named3.push(requested);
         configs.set(key, { kind: "scheduled" });
       }
@@ -124679,18 +124718,18 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       if (followFailure !== null)
         return { kind: "failed", failure: followFailure };
       const entries2 = subscriptions.configSelections;
-      if (selected2 !== entries2) {
+      if (moves(selected2, subscriptions, SELECTIONS)) {
         world.configs.selected(entries2, (origin) => {
-          const delivered = configs.get(originKey(origin));
-          return delivered?.kind === "received" ? delivered.config : void 0;
+          const delivered = deliveryOf(originKey(origin));
+          return delivered.kind === "received" ? delivered.config : void 0;
         });
-        selected2 = entries2;
+        selected2 = { kind: "declared", value: subscriptions };
       }
-      if ((declared?.sources !== subscriptions.sources || declared?.managedFolders !== subscriptions.managedFolders || declared?.lanes !== subscriptions.lanes) && recordTaken(
+      if (moves(demand, subscriptions, DEMAND) && recordTaken(
         "subscriptions",
         () => collector.subscribed(subscriptions)
       ) !== null)
-        declared = subscriptions;
+        demand = { kind: "declared", value: subscriptions };
       return { kind: "following", named: named3 };
     } catch (thrown2) {
       for (const origin of named3) markUnreceived(origin);
@@ -124702,7 +124741,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const markUnreceived = (origin) => {
     const key = originKey(origin);
-    if (configs.get(key)?.kind === "scheduled")
+    if (deliveryOf(key).kind === "scheduled")
       configs.set(key, { kind: "unreceived" });
   };
   const configMade = (origin) => () => {
@@ -124735,22 +124774,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       slot.under(CONFIG_WHY[why])
     );
     record3(input.event, [["why", why]], turn);
-    const threw2 = turn.kind === "threw" ? [
-      {
-        kind: THREW_AS[turn.failure.kind],
-        reason: turn.failure.message
-      }
-    ] : [];
+    const failure2 = turn.kind === "threw" ? turn.failure : null;
+    const threw2 = failure2 === null ? [] : [{ kind: THREW_AS[failure2.kind], reason: failure2.message }];
     const outcomes = settled.then((outcomes2) => [...threw2, ...outcomes2]);
-    return turn.kind === "threw" && !received ? {
-      kind: "unreceived",
-      failure: turn.failure,
-      settled: outcomes
-    } : {
-      kind: "received",
-      failure: turn.kind === "threw" ? turn.failure : null,
-      settled: outcomes
-    };
+    return received ? { kind: "received", failure: failure2, settled: outcomes } : { kind: "unreceived", failure: turn.failure, settled: outcomes };
   };
   const doneOf = (effect, outcome) => ({
     kind: "event",
@@ -124784,7 +124811,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     if (isEnvironmentOutput(outcome)) world.unheard(outcome.reason, true);
     else world.unheard(outcome.reason);
   };
-  const settle3 = async (effect, ended) => {
+  const settleAct = async (effect, ended) => {
     const outcome = ended.kind === "desktop" ? { kind: "ok" } : ended;
     const delivered = await deliver2(
       () => doneOf(effect, outcome),
@@ -124807,13 +124834,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     return { settled: settled.then(() => outcome) };
   };
   const record3 = (event, about, delivered) => {
-    const session = event === null ? null : sessionOfEvent(event);
     const head2 = [
       ["renderer", name],
-      ["input", event?.kind ?? "-"],
-      ...session === null ? [] : [["sid", session]],
+      ...event === null ? [["input", "-"]] : [
+        ["input", event.kind],
+        ...factOf("sid", sessionOfEvent(event))
+      ],
       ...about,
-      ...delivered.turnMs === null ? [] : [["took", `${delivered.turnMs}ms`]]
+      ...factOf("took", tookOf(delivered.turnMs))
     ];
     switch (delivered.kind) {
       case "answered":
@@ -124839,23 +124867,22 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         new CrossedFailure(delivered.failure)
       );
   };
-  const throughSlot = (make, actsOn, at, click2 = null, stages = UNTIMED) => {
-    const held = click2 === null ? null : pendingClicks.get(click2) ?? { session: click2, count: 0 };
-    if (held !== null) {
-      held.count++;
-      pendingClicks.set(held.session, held);
-    }
+  const throughSlot = (make, { actsOn, at, pending, stages }) => {
+    const release3 = pending();
     return inMailbox(async (queuedMs, holds3) => {
-      let restore;
+      let borrowed = KEPT;
+      const borrow = (wanted) => {
+        borrowed = { kind: "borrowed", restore: followedOrigins };
+        follow(wanted);
+      };
       try {
         let made;
-        let starting = at === "first";
         try {
           const captured2 = make();
           if (captured2.kind === "event") {
             const { event } = captured2;
             if (event.kind === "click") {
-              const restored = world.recovery?.recover() ?? [];
+              const restored = world.recovery.recover();
               if (restored.length) {
                 for (const origin of world.configs.landed(restored)) {
                   const reload = await configInSlot(
@@ -124868,20 +124895,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
               }
             }
             if (event.kind === "start") {
-              starting = true;
-              const ready = prepareStart(event, (wanted) => {
-                restore = followedOrigins;
-                follow(wanted);
-              });
+              const ready = prepareStart(event, borrow);
               made = { ...captured2, event: ready };
-            } else if (event.kind === "click" && event.context !== null && configs.get(originKey(event.context.durable.origin))?.kind !== "received") {
+            } else if (event.kind === "click" && event.context !== null && deliveryOf(originKey(event.context.durable.origin)).kind !== "received") {
               const origin = event.context.durable.origin;
               if (!followedOrigins.some(
-                (held2) => originKey(held2) === originKey(origin)
-              )) {
-                restore = followedOrigins;
-                follow([...followedOrigins, origin]);
-              }
+                (held) => originKey(held) === originKey(origin)
+              ))
+                borrow([...followedOrigins, origin]);
               const config = configMade(origin)();
               if (config.kind !== "event") made = config;
               else
@@ -124895,10 +124916,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           made = failureOf(thrown2);
         }
         if (made.kind !== "event") {
-          if (starting) endedStart({ kind: "threw", failure: made });
+          if (at === "first") endedStart({ kind: "threw", failure: made });
           return { event: null, slotted: unanswered(made, queuedMs) };
         }
-        if (!starting && startFailure !== null && made.event.kind !== "effect-done")
+        if (startFailure !== null && made.event.kind !== "start" && made.event.kind !== "effect-done")
           return { event: null, slotted: unanswered(startFailure, queuedMs) };
         holds3(made.event.kind);
         const slotted2 = await inSlot(
@@ -124908,41 +124929,40 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           stages,
           made.event.kind === "click" ? made.runEvidence : void 0
         );
-        if (starting && slotted2.turn.kind === "answered") restore = void 0;
-        if (made.event.kind === "click" && restore !== void 0)
-          restore = origins ?? restore;
+        if (made.event.kind === "start" && slotted2.turn.kind === "answered")
+          borrowed = KEPT;
+        if (made.event.kind === "click" && borrowed.kind === "borrowed" && origins.kind === "declared")
+          borrowed = { kind: "borrowed", restore: origins.value.configs };
         return { event: made.event, slotted: slotted2 };
       } finally {
-        if (restore !== void 0) {
-          const previous2 = restore;
-          recordTaken("restore config demand", () => follow(previous2));
+        if (borrowed.kind === "borrowed") {
+          const { restore } = borrowed;
+          recordTaken("restore config demand", () => follow(restore));
         }
-        if (held !== null && --held.count === 0)
-          pendingClicks.delete(held.session);
+        release3();
       }
     }, at);
   };
-  const taken2 = async (make, actsOn, at = "last", click2 = null, stages = UNTIMED) => {
-    const { event, slotted: slotted2 } = await throughSlot(
-      make,
-      actsOn,
-      at,
-      click2,
-      stages
-    );
+  const taken2 = async (make, admission) => {
+    const { event, slotted: slotted2 } = await throughSlot(make, admission);
     return {
       event,
       turn: { ...slotted2.turn, settled: await slotted2.settled }
     };
   };
-  const answer4 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
+  const answer4 = async (make) => (await taken2(make, daemonInput("last"))).turn;
   const answerClick = async (session, actsOn, make) => {
     const { stager, stages } = stagerOver(clock, recordTaken);
-    const { turn } = await taken2(make, actsOn, "last", session, stager);
+    const { turn } = await taken2(make, {
+      actsOn,
+      at: "last",
+      pending: session === null ? NO_PENDING_CLICK : pendingClick(session),
+      stages: stager
+    });
     return { ...turn, stages: stages() };
   };
   const recorded3 = async (at, make, about) => {
-    const taking = await taken2(make, ACTS_ON_DAEMON, at);
+    const taking = await taken2(make, daemonInput(at));
     record3(taking.event, about, taking.turn);
     return taking;
   };
@@ -124962,13 +124982,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         message: "its asker stopped waiting",
         detail: `${commandLabel(event)} was not made: its asker stopped waiting`
       };
-    }, ACTS_ON_DAEMON);
+    }, daemonInput("last"));
     if (!made) throw until2?.reason;
     if (turn.kind === "threw") {
       const label3 = commandLabel(event);
-      const fields4 = finalizationFields(turn) ?? [];
-      if (turn.turnMs !== null) fields4.unshift(["took", `${turn.turnMs}ms`]);
-      fields4.push(["error", turn.failure.detail]);
+      const fields4 = [
+        ...factOf("took", tookOf(turn.turnMs)),
+        ...finalizationFields(turn),
+        ["error", turn.failure.detail]
+      ];
       throw new CrossedFailure({
         ...turn.failure,
         message: `${label3} threw: ${turn.failure.message}`,
@@ -125008,8 +125030,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
             pendingClicks: [...pendingClicks.keys()]
           }
         },
-        ACTS_ON_DAEMON,
-        "scheduled"
+        daemonInput("scheduled")
       );
       unawaited("due acts", () => settled);
       record3(event, [], turn);
@@ -125038,9 +125059,24 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     wrote: recordDiagnostics
   };
 }
+var factOf = (name, value) => value === null ? [] : [[name, value]];
+var tookOf = (turnMs) => turnMs === null ? null : `${turnMs}ms`;
+var listOf = (name, values2) => values2.length === 0 ? [] : [[name, values2.join(",")]];
+var NO_PENDING_CLICK = () => () => {
+};
+var daemonInput = (at) => ({
+  actsOn: ACTS_ON_DAEMON,
+  at,
+  pending: NO_PENDING_CLICK,
+  stages: UNTIMED
+});
+var KEPT = { kind: "kept" };
 var movedFacts = ({ released, handed: handed2 }) => [
-  ...released.length === 0 ? [] : [["released", released.join(",")]],
-  ...handed2.length === 0 ? [] : [["handed", handed2.map(({ session }) => session).join(",")]]
+  ...listOf("released", released),
+  ...listOf(
+    "handed",
+    handed2.map(({ session }) => session)
+  )
 ];
 var stampedOf = (clock, stores) => (made) => ({
   kind: "event",
@@ -126019,56 +126055,45 @@ function configTextProblem(text7) {
     return UNKNOWN_CONFIG;
   }
 }
-function configChangeProblem(change) {
-  for (const text7 of textsOf(change)) {
-    const problem = configTextProblem(placedAt(change.at, text7));
+function firstProblem(items2, problemOf) {
+  for (const item2 of items2) {
+    const problem = problemOf(item2);
     if (problem !== null) return problem;
   }
   return null;
 }
+var configChangeProblem = (change) => firstProblem(
+  textsOf(change),
+  (text7) => configTextProblem(placedAt(change.at, text7))
+);
 var placedAt = (at, text7) => at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}
 }`, text7);
-function configProblem({ chain, plugins: plugins2 }) {
-  for (const { content, listed } of chain) {
-    if (content.kind === "text") {
-      const problem = configTextProblem(content.text);
-      if (problem !== null) return problem;
-    }
-    for (const { definition } of Object.values(listed)) {
-      if (definition.kind !== "text") continue;
-      const problem = configTextProblem(definition.text);
-      if (problem !== null) return problem;
-    }
-  }
-  for (const { definition } of plugins2) {
-    if (definition.kind !== "text") continue;
-    const problem = configTextProblem(definition.text);
-    if (problem !== null) return problem;
-  }
-  return null;
-}
-function recordingInputProblem({
+var configProblem = ({ chain, plugins: plugins2 }) => firstProblem(
+  [
+    ...chain.flatMap(({ content, listed }) => [
+      content,
+      ...Object.values(listed).map(({ definition }) => definition)
+    ]),
+    ...plugins2.map(({ definition }) => definition)
+  ].flatMap((source2) => source2.kind === "text" ? [source2.text] : []),
+  configTextProblem
+);
+var recordingInputProblem = ({
   event,
   handed: handed2
-}) {
-  for (const { stored } of handed2) {
-    const problem = storedProblem(stored);
-    if (problem !== null) return problem;
-  }
-  return eventProblem(event);
-}
+}) => firstProblem(handed2, ({ stored }) => storedProblem(stored)) ?? eventProblem(event);
 function eventProblem(event) {
   switch (event.kind) {
     case "start":
-      for (const { context, worldState } of event.sessions) {
-        const problem = worldProblem(worldState) ?? contextProblem(context);
-        if (problem !== null) return problem;
-      }
-      for (const { config, retained } of event.configs) {
-        const problem = configProblem(config) ?? (typeof retained === "object" ? configProblem(retained) : null);
-        if (problem !== null) return problem;
-      }
-      return null;
+      return firstProblem(
+        event.sessions,
+        ({ context, worldState }) => worldProblem(worldState) ?? contextProblem(context)
+      ) ?? firstProblem(
+        event.configs.flatMap(
+          ({ config, retained }) => typeof retained === "object" ? [config, retained] : [config]
+        ),
+        configProblem
+      );
     case "context":
       return worldProblem(event.worldState) ?? contextProblem(event.context);
     case "world-state":
@@ -126108,16 +126133,14 @@ function frameHasActionEnvironment({ rows }) {
   );
 }
 function recordingOutputProblem(output) {
-  for (const write of output.stored) {
-    if (write.store !== "edit" || write.value === null) continue;
-    const problem = storedProblem({ edit: write.value });
-    if (problem !== null) return problem;
-  }
-  return output.effects.some(
+  const edits = output.stored.flatMap(
+    (write) => write.store === "edit" && write.value !== null ? [write.value] : []
+  );
+  return firstProblem(edits, editProblem) ?? (output.effects.some(
     (effect) => effect.kind === "present" && frameHasActionEnvironment(effect.frame)
   ) || output.frames.some(
     ({ frame: frame2 }) => frame2.kind === "drawn" && (frameHasActionEnvironment(frame2.bar) || frame2.handoff !== null && frameHasActionEnvironment(frame2.handoff))
-  ) ? ACTION_ENVIRONMENT : null;
+  ) ? ACTION_ENVIRONMENT : null);
 }
 function knownPick(gate2, unrestricted, key, value) {
   const keyKind = sessionKeyKind(key);
@@ -126132,64 +126155,48 @@ function knownPick(gate2, unrestricted, key, value) {
   const result = gate2.validate(key, value);
   return result.ok && result.value === value;
 }
-function storedProblem({
-  picks = null,
-  config = null,
-  history = null,
-  navigation = null,
-  edit = null
-}) {
-  let judge = null;
-  const known = (key, value) => {
-    if (judge === null) {
-      const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
-      const gate2 = makeStateKeyspace().gateFor(bundled);
-      judge = {
-        gate: gate2,
-        keys: /* @__PURE__ */ new Set([...gate2.listKeys(), HOVER_KEY]),
-        unrestricted: new Set(
-          Object.values(bundled.actions).flatMap(
-            (action2) => "set" in action2 && "int" in action2 ? [action2.set] : []
-          )
-        )
-      };
-    }
-    return value === null ? judge.keys.has(key) : knownPick(judge.gate, judge.unrestricted, key, value);
+var bundledJudge;
+var judge = () => bundledJudge ??= judgeOfBundled();
+function judgeOfBundled() {
+  const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
+  const gate2 = makeStateKeyspace().gateFor(bundled);
+  return {
+    gate: gate2,
+    keys: /* @__PURE__ */ new Set([...gate2.listKeys(), HOVER_KEY]),
+    unrestricted: new Set(
+      Object.values(bundled.actions).flatMap(
+        (action2) => "set" in action2 && "int" in action2 ? [action2.set] : []
+      )
+    )
   };
-  const visitsProblem = (held) => held !== null && !held.visits.every(
-    ({ from, to: to2 }) => [...from, ...to2].every(({ key, value }) => known(key, value))
-  ) ? UNKNOWN_SESSION_STATE : null;
-  const historyProblem = ({ past, future }) => {
-    for (const steps2 of [past, future])
-      for (const step4 of steps2)
-        for (const change of step4) {
-          if (change.kind === "session") {
-            if (!known(change.key, change.before)) return UNKNOWN_SESSION_STATE;
-            if (!known(change.key, change.after)) return UNKNOWN_SESSION_STATE;
-          } else
-            for (const configChange of change.changes) {
-              const problem = configChangeProblem(configChange);
-              if (problem !== null)
-                return `${problem} or record from a new session`;
-            }
-        }
-    return null;
-  };
-  const editProblem = (open2) => {
-    if (!open2.writes.every(
-      ({ key, before, value }) => (before === void 0 || known(key, before)) && known(key, value)
-    ))
-      return UNKNOWN_SESSION_STATE;
-    for (const { text: text7 } of open2.files) {
-      const problem = text7 === null ? null : configTextProblem(text7);
-      if (problem !== null) return problem;
-    }
-    return configProblem(open2.base) ?? historyProblem(open2.history) ?? visitsProblem(open2.navigation);
-  };
-  if (picks !== null && !Object.entries(picks).every(([key, value]) => known(key, value)))
-    return UNKNOWN_SESSION_STATE;
-  return (config === null ? null : configTextProblem(config)) ?? (history === null ? null : historyProblem(history)) ?? visitsProblem(navigation) ?? (edit === null ? null : editProblem(edit));
 }
+var known = (key, value) => value === null ? judge().keys.has(key) : knownPick(judge().gate, judge().unrestricted, key, value);
+var unknownUnless = (allKnown) => allKnown ? null : UNKNOWN_SESSION_STATE;
+var ifHeld = (part, problemOf) => part === null ? null : problemOf(part);
+var visitsProblem = ({ visits }) => unknownUnless(
+  visits.every(
+    ({ from, to: to2 }) => [...from, ...to2].every(({ key, value }) => known(key, value))
+  )
+);
+var historyProblem = ({ past, future }) => firstProblem([...past, ...future].flat(), (change) => {
+  if (change.kind === "session")
+    return unknownUnless(
+      known(change.key, change.before) && known(change.key, change.after)
+    );
+  const problem = firstProblem(change.changes, configChangeProblem);
+  return problem === null ? null : `${problem} or record from a new session`;
+});
+var editProblem = (open2) => unknownUnless(
+  open2.writes.every(
+    ({ key, before, value }) => (before === void 0 || known(key, before)) && known(key, value)
+  )
+) ?? firstProblem(open2.files, ({ text: text7 }) => ifHeld(text7, configTextProblem)) ?? configProblem(open2.base) ?? historyProblem(open2.history) ?? ifHeld(open2.navigation, visitsProblem);
+var storedProblem = (session) => ifHeld(
+  session.picks,
+  (picks) => unknownUnless(
+    Object.entries(picks).every(([key, value]) => known(key, value))
+  )
+) ?? ifHeld(session.config, configTextProblem) ?? ifHeld(session.history, historyProblem) ?? ifHeld(session.navigation, visitsProblem) ?? ifHeld(session.edit, editProblem);
 
 // src/daemon/renderer-recording.ts
 var MAX_QUEUED_BYTES = 8 * 1024 * 1024;
@@ -127127,9 +127134,9 @@ var ConfigDiscovery = class {
     if (previous2?.size === wanted.size && [...wanted].every((f) => previous2.has(f)))
       return previous2;
     const admitted = /* @__PURE__ */ new Set();
-    const take = (known) => {
+    const take = (known2) => {
       for (const folder of wanted)
-        if (known.has(folder)) {
+        if (known2.has(folder)) {
           wanted.delete(folder);
           admitted.add(folder);
         }
