@@ -4,53 +4,53 @@
     {
       "version": "pr-1106",
       "ref": "refs/pull/1106/merge",
-      "sha": "85680feb325b56d791302d90fcf2a0cc88f4ef79",
-      "timestamp": "2026-12-14T18:53:41.808Z",
+      "sha": "29e81eefb47a50f6ada2d45a85862be5c1106873",
+      "timestamp": "2026-12-14T18:56:30.386Z",
       "commits": [
         {
-          "sha": "85680feb325b56d791302d90fcf2a0cc88f4ef79",
+          "sha": "29e81eefb47a50f6ada2d45a85862be5c1106873",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T18:52:34Z",
-          "message": "Merge 6500b2732c6fd73ded7da98ef6e59e4c7309fd23 into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
+          "timestamp": "2026-12-14T18:55:16Z",
+          "message": "Merge ea64ffd73468bceebe835f8886187213f35c6cf7 into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
         },
         {
-          "sha": "6500b2732c6fd73ded7da98ef6e59e4c7309fd23",
+          "sha": "ea64ffd73468bceebe835f8886187213f35c6cf7",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:52:21-07:00",
           "message": "fix(settings): the whole bar a view names carries its own preset roots\n\nThe globals resolved over the whole bar read which preset roots the user's\nfile authors from the whole bar too, never from the level drawn, since that\npath is decided by the merged config at the top of the chain.\n"
         },
         {
-          "sha": "993384485cfb71d53d122eaf596e3c457d40fc63",
+          "sha": "692606de266e242f242c53f1bd8929df154aa217",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:45:32-07:00",
           "message": "fix(settings): a level view's bar is drawn on the lane the whole bar chooses\n\nA view changes what is drawn, never which engine draws it. The draw now\nselects its lane from the whole bar's settings, as the host's surface\ndoes, so a project file that hands the bar to a pane keeps it there while\na view at the user level is held. The statusline's handoff line says what a\nreset leaves by the whole bar too. A view's opener names the whole bar it\ndraws part of, so no level's config passes for it by default.\n"
         },
         {
-          "sha": "cfb5beb9d70641750d702a5465110bd7e785cc6d",
+          "sha": "b6ba398d163e1e18b88f2e36aee07c6c337b824a",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:32:20-07:00",
           "message": "fix(settings): a write lands where the whole bar reads it, and a level needs its group\n\nA persisted click while a level is viewed (set-config, step-config,\nring-config) now lands where the whole bar reads the file, as a save does,\nso the same click lands in one place whether or not a view is held. A\nstepper still steps from the value the clicked bar shows. The whole bar is\na type of its own, so nothing that decides where a write lands or what a\nsave compares against can be handed a level's config; that also moves the\nmenu's save count onto the whole bar.\n\nA session's level is now the level of a group the config declares on the\nlevel key, so a group renamed or removed while open asks for no view and\nthe bar draws every level as the config lands. The idle close's own term\nfor the level key is gone: the level key closes through the same roots as\nevery disclosure.\n"
         },
         {
-          "sha": "838ef6db190ca70052405a7c7cdcba02956acef8",
+          "sha": "26aa180503cf972e616bdde26570983d23b796f7",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T10:59:36-07:00",
           "message": "fix(settings): a save while a level is viewed compares against the whole bar\n\nA view changes what is drawn and nothing else. A click is still gated and\ndispatched by the bar it was drawn on, but a save, a preset save, a theme\ndefault save, an edit save and the idle close's count of an edit's work now\ncompare the picks against the whole bar, since they write files the view\nleaves out. The idle close ends menus that either bar nests, and a plain\ngroup cannot hold the level key.\n"
         },
         {
-          "sha": "6a3fc76b07acf6bf7b0181e1c1bf43c2654bc039",
+          "sha": "992026e40599a9461b1f77a7155fa12434cf51f0",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T10:40:17-07:00",
           "message": "fix(settings): judge a level view's clicks by the level it draws\n\nA click while a session views its bar at one saved level now gates, nests\nand saves against that level's config, as the bar it sees. A level a session\ncan view is \"every\" when no view is held, so a view at local is held too and\nthe menus' idle close ends it. The settle that moves views tries each move\nonce, so a load that throws is not retried at frame rate; the session's next\nrequest retries it and shows the failure. A level group in a file its own\nlevel leaves out is a load error, and a level whose own files do not load\nshows its error on the bar.\n"
         },
         {
-          "sha": "b3bcd505ec2e3af60df8e4914d05a94110d446c7",
+          "sha": "51c5a016189eca80c84b780af723adfc7d5e264e",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T10:07:49-07:00",
