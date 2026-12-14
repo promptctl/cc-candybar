@@ -120606,7 +120606,7 @@ function readServer(raw) {
       if (client[2] === "1") controlled.add(client[1]);
       continue;
     }
-    const pane = /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-) (\d+)$/u.exec(
+    const pane = /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-) (@\d+) (\d+) (\d+) (\d+) (\d+)$/u.exec(
       row
     );
     if (!pane || pane[8] !== "-" && (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
@@ -120626,7 +120626,11 @@ function readServer(raw) {
       mouse,
       pid2,
       tty,
-      rows2
+      window2,
+      left,
+      top,
+      width,
+      height
     ] = row;
     const previous2 = result.get(id2);
     const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
@@ -120638,7 +120642,13 @@ function readServer(raw) {
       shown: shown || previous2?.shown === true,
       zoomed: zoomed === "1",
       mouse: mouseEnabled,
-      rows: Number(rows2),
+      tile: {
+        window: window2,
+        left: Number(left),
+        top: Number(top),
+        width: Number(width),
+        height: Number(height)
+      },
       process: running
     });
   }
@@ -120649,16 +120659,7 @@ function readServer(raw) {
 }
 var RETRY = { okMs: 0, failedMs: 5e3 };
 var RETRY_MAX_MS = 6e4;
-function sameServerView(a, b) {
-  if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
-    return false;
-  for (const [id2, next3] of b.panes) {
-    const pane = a.panes.get(id2);
-    if (!pane || pane.shown !== next3.shown || pane.zoomed !== next3.zoomed || pane.mouse !== next3.mouse || pane.process?.pid !== next3.process?.pid || pane.process?.tty !== next3.process?.tty)
-      return false;
-  }
-  return true;
-}
+var sameServerView = (a, b) => compareStructural(a, b);
 var PaneVisibility = class {
   constructor(observer, heard, log, clock) {
     this.observer = observer;
@@ -121443,7 +121444,7 @@ var WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_R
 var RESTART = { okMs: 0, failedMs: 5e3 };
 var RESTART_MAX_MS = 6e4;
 var WindowFollowers = class {
-  constructor(launcher, host, clock, log, supported2, servers, configure) {
+  constructor(launcher, host, clock, log, supported2, servers, configure, strips) {
     this.launcher = launcher;
     this.host = host;
     this.clock = clock;
@@ -121451,6 +121452,7 @@ var WindowFollowers = class {
     this.supported = supported2;
     this.servers = servers;
     this.configure = configure;
+    this.strips = strips;
     this.stopLogging = reaction(
       () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s)])),
       (next3, prior) => {
@@ -121465,18 +121467,6 @@ var WindowFollowers = class {
       },
       { equals: compareStructural }
     );
-    this.stopLoggingSplits = reaction(
-      () => new Map(this.splitRows),
-      (next3, prior) => {
-        for (const session of /* @__PURE__ */ new Set([...prior.keys(), ...next3.keys()]))
-          if (prior.get(session) !== next3.get(session))
-            log(
-              "info",
-              `window sid=${JSON.stringify(session)} splitRows=${next3.get(session) ?? "-"}`
-            );
-      },
-      { equals: compareStructural }
-    );
   }
   launcher;
   host;
@@ -121485,6 +121475,7 @@ var WindowFollowers = class {
   supported;
   servers;
   configure;
+  strips;
   desired = observable.map(
     {},
     { deep: false }
@@ -121496,18 +121487,8 @@ var WindowFollowers = class {
   active = /* @__PURE__ */ new Map();
   height = /* @__PURE__ */ new Map();
   visible = observable.set();
-  // [LAW:one-source-of-truth] The rows each session's Claude pane and its
-  // window's strip divide between them, as its follower last read them, while
-  // the strip takes rows from the pane. The strip stands in tmux until the
-  // follower moves it or ends, so only the follower's word or its end moves
-  // this.
-  splitRows = observable.map(
-    {},
-    { deep: false }
-  );
   waiting = /* @__PURE__ */ new Map();
   stopLogging;
-  stopLoggingSplits;
   closing = false;
   // [LAW:one-source-of-truth] A session's window issue is derived from its
   // demand, the host's loss of its server and what its follower last said,
@@ -121544,10 +121525,12 @@ var WindowFollowers = class {
       );
     follower.channel.write(encodeHostCommand(event));
   }
+  // The window stops drawing the session: its follower is stopping or gone.
   hide(session) {
     runInAction(() => this.visible.delete(session));
     this.configure(session, { kind: "layout", placement: "hidden" });
     this.configure(session, { kind: "clients", clients: [] });
+    this.strips.report("window", session, null);
   }
   report(session, reason) {
     runInAction(() => this.said.set(session, reason));
@@ -121679,10 +121662,7 @@ var WindowFollowers = class {
         return;
       }
       if (status.kind === "split") {
-        const { rows } = status;
-        runInAction(
-          () => rows === null ? this.splitRows.delete(sid) : this.splitRows.set(sid, rows)
-        );
+        this.strips.report("window", sid, status.rows);
         return;
       }
       if (status.kind === "following") follower.found = true;
@@ -121738,7 +121718,6 @@ var WindowFollowers = class {
         stdout2.end();
         stderr2.end();
         if (!follower.stopping) this.hide(sid);
-        runInAction(() => this.splitRows.delete(sid));
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
@@ -121767,7 +121746,6 @@ var WindowFollowers = class {
       [...this.active.values()].map((follower) => follower.gone)
     );
     this.stopLogging();
-    this.stopLoggingSplits();
   }
 };
 
@@ -121783,6 +121761,15 @@ function deliveredWithMouse(mouse) {
 
 // src/daemon/declared-bar-panes.ts
 var paneChoice = (declared) => declared === void 0 ? "no-view" : declared.lane === "pane" ? "pane" : "other";
+function stripSplit(view, source2, drawing2) {
+  const claude = view.panes.get(source2);
+  const bar = view.panes.get(drawing2);
+  if (!claude || !bar || claude.zoomed) return null;
+  const above = claude.tile;
+  const below2 = bar.tile;
+  const strip2 = below2.window === above.window && below2.top === above.top + above.height + 1 && below2.left < above.left + above.width && above.left < below2.left + below2.width;
+  return strip2 ? splitRowsOf(above.height + below2.height) : null;
+}
 var SPLIT_RETRY_MS = 1e3;
 var DeclaredSurfaces = class {
   constructor(deps) {
@@ -121793,52 +121780,30 @@ var DeclaredSurfaces = class {
   views = /* @__PURE__ */ new Map();
   lanes = {};
   closed = false;
-  // [LAW:one-source-of-truth] The rows each session's Claude pane and the
-  // bar pane drawing it divide between them, from the host's one read of
-  // their server. The bar pane's height follows its frame and takes its rows
-  // from Claude's pane, so only their sum holds still.
-  splitRows = observable.map(
-    {},
-    { deep: false }
-  );
   // [LAW:single-enforcer] Every change to what the split is read from (a
-  // read of a server, a bar pane taking or leaving a session) measures it
-  // again here.
+  // read of a server, a bar pane taking or leaving a session) measures each
+  // session's bar pane strip again here, from the host's one read of their
+  // server. The bar pane's height follows its frame and takes its rows from
+  // Claude's pane, so only their sum holds still.
   measure() {
+    const held = this.deps.strips.reported("pane");
     const next3 = /* @__PURE__ */ new Map();
     for (const s of this.sources.values()) {
       const view = this.current(s.source);
-      const source2 = view?.panes.get(s.source.pane);
-      if (view === void 0 || source2 === void 0 || source2.zoomed) continue;
-      for (const c of s.clients) {
-        const drawing2 = view.panes.get(c.hello.drawing);
-        if (c.assignment !== null && drawing2 !== void 0)
+      for (const c of s.clients)
+        if (c.assignment !== null)
           next3.set(
             c.assignment.session,
-            splitRowsOf(source2.rows + drawing2.rows)
+            // [LAW:no-silent-failure] A server the host cannot read now
+            // leaves the strip where its last read found it: unknown, not
+            // gone.
+            view === void 0 ? held.get(c.assignment.session) ?? null : stripSplit(view, s.source.pane, c.hello.drawing)
           );
-      }
     }
     runInAction(() => {
-      for (const sid of [...this.splitRows.keys()])
-        if (!next3.has(sid)) {
-          this.splitRows.delete(sid);
-          this.logSplit(sid, void 0);
-        }
-      for (const [sid, rows] of next3)
-        if (this.splitRows.get(sid) !== rows) {
-          this.splitRows.set(sid, rows);
-          this.logSplit(sid, rows);
-        }
+      for (const sid of /* @__PURE__ */ new Set([...held.keys(), ...next3.keys()]))
+        this.deps.strips.report("pane", sid, next3.get(sid) ?? null);
     });
-  }
-  // [LAW:nothing-unseen] The strip each session's bar pane holds bounds the
-  // rows of every surface showing its bar.
-  logSplit(sid, rows) {
-    this.deps.log(
-      "info",
-      `bar pane sid=${JSON.stringify(sid)} splitRows=${rows ?? "-"}`
-    );
   }
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
@@ -122190,6 +122155,43 @@ var DeclaredSurfaces = class {
       s.busy = false;
       this.reconcile(s);
     });
+  }
+};
+
+// src/daemon/strip-splits.ts
+init_globals();
+var StripSplits = class {
+  constructor(log) {
+    this.log = log;
+  }
+  log;
+  reports = {
+    window: observable.map({}, { deep: false }),
+    pane: observable.map({}, { deep: false })
+  };
+  // What the lane's read of its strip found for the session: the rows the
+  // strip and Claude's pane divide, or null while the lane holds none there.
+  report(lane, session, rows) {
+    const held = this.reports[lane];
+    if ((held.get(session) ?? null) === rows) return;
+    runInAction(
+      () => rows === null ? held.delete(session) : held.set(session, rows)
+    );
+    this.log(
+      "info",
+      `strip lane=${lane} sid=${JSON.stringify(session)} splitRows=${rows ?? "-"}`
+    );
+  }
+  // The lane's standing reports.
+  reported(lane) {
+    return this.reports[lane];
+  }
+  // [LAW:dataflow-not-control-flow] The split that bounds the session's bar.
+  // One surface draws a session at a time, so one lane reports outside a
+  // switch. Across one, the smaller split bounds the bar, so it never shows
+  // more rows than either strip leaves room for.
+  of(session) {
+    return Object.values(this.reports).flatMap((held) => held.get(session) ?? []).sort((a, b) => a - b)[0];
   }
 };
 
@@ -126705,6 +126707,7 @@ function createDaemon(inputs) {
   let sessionsUsingTerminalPanes = /* @__PURE__ */ new Set();
   const confirmedLocations = /* @__PURE__ */ new Map();
   let interestedSources = /* @__PURE__ */ new Map();
+  const strips = new StripSplits(log);
   const declaredSurfaces = new DeclaredSurfaces({
     paneOf: (session) => {
       const latest = frameFeeds.latest(session);
@@ -126738,7 +126741,8 @@ function createDaemon(inputs) {
           );
     },
     clock,
-    log
+    log,
+    strips
   });
   const tmuxSourceEdges = inputs.tmuxSourceEdges(launcher);
   const authority = new TmuxSourceAuthority({
@@ -126807,7 +126811,8 @@ function createDaemon(inputs) {
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
-    (session, command2) => renderers.get(nameOf4(session))?.link.configure?.(session, command2)
+    (session, command2) => renderers.get(nameOf4(session))?.link.configure?.(session, command2),
+    strips
   );
   const stopObservingWindows = reaction(
     () => windowFollowers.sockets(),
@@ -126880,7 +126885,7 @@ function createDaemon(inputs) {
   const collector = new Collector({
     owners: payloadProviders,
     displays: (session) => {
-      const splitRows = windowFollowers.splitRows.get(session) ?? declaredSurfaces.splitRows.get(session);
+      const splitRows = strips.of(session);
       return {
         windowIssue: windowFollowers.issue(session),
         ...windowFollowers.visible.has(session) && { windowShown: true },
@@ -128713,7 +128718,7 @@ var hookOpening = opening(actionOf(""));
 var observerHook = (token) => opening(actionOf(token)) + '}"';
 var installing = ["set-option", "-qo"];
 var retiring = ["set-hook", "-u"];
-var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-} #{pane_height}";
+var paneFacts = "P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-} #{window_id} #{pane_left} #{pane_top} #{pane_width} #{pane_height}";
 function scopeArgs(scope) {
   switch (scope[0]) {
     case "g":

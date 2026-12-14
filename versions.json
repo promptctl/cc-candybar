@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1099",
+      "ref": "refs/pull/1099/merge",
+      "sha": "594a4752cf3c764a03ec7bf4924096b48e09ca98",
+      "timestamp": "2026-12-14T14:54:44.499Z",
+      "commits": [
+        {
+          "sha": "594a4752cf3c764a03ec7bf4924096b48e09ca98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:53:31Z",
+          "message": "Merge 4cb22656edce99bc265f3fd2b053e60c436c8da9 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "4cb22656edce99bc265f3fd2b053e60c436c8da9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:50:36-07:00",
+          "message": "fix(statusline): the host compares tmux reads with the comparer the site's build has\n\nThe project site runs the daemon's modules over a simulated Node whose util has no deep-equality member, so comparing reads with Node's broke the site's build. MobX's structural compare runs in both.\n"
+        },
+        {
+          "sha": "a296eb08ba2431f8f40820bd41978d6bd78f1f68",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:45:44-07:00",
+          "message": "fix(statusline): the tmux pane's bound follows a resize, and one record holds every strip\n\nThe host published a tmux read only when fields it listed by hand had\nmoved, and pane height was not among them. A terminal resize therefore\nnever reached the tmux pane's bound, which stayed at the old size or flipped\nbetween two heights again. The view is now compared by its whole shape.\n\nThe rows a strip and Claude's pane divide now have one owner for both the\nwindow and the tmux pane, with one log line per change. Each surface reports\nwhile it draws the session and ends its report when it stops. A server the\nhost cannot read leaves the last report in place. A bar pane counts as a\nstrip only while it tiles directly below Claude's pane, which the host's\nread can now tell from each pane's window and tile.\n\nA strip tmux will not resize is removed, and the follower's pass reports\nthat none stands instead of throwing past its report.\n"
+        },
+        {
+          "sha": "fa5756d2c845c5f0d202a9bab005f5444cf982c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:17:57-07:00",
+          "message": "fix(statusline): every surface bounds the viewer by one account, and the tmux pane holds still at it\n\nThe viewer's bound is read off Claude Code's statusline account for every\nsurface: the terminal's rows as the client measured them and, while a strip\nstands below Claude's pane, the rows the two divide. The tmux pane is such a\nstrip too, so the host's tmux read now carries each pane's height and the bar\npane surfaces derive its split; its viewer no longer flips between two\nheights. The window's strip stands no taller than the statusline beside it,\nthe follower's report is the one record of its strip, and an unreadable\nfollower line goes to the daemon log.\n"
+        },
+        {
+          "sha": "89c268068485b2a33f4d76af2c88f400a9971c90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:40:55-07:00",
+          "message": "fix(statusline): the viewer fits the rows and columns Claude Code shows, and the window's strip matches it\n\nClaude Code 2.1.332 insets its statusline by two columns on each side and\ncuts every row at `columns − 4` with \"…\". The bar reserved only the left\ntwo, so every full-width row lost its last two cells: the viewer's\nscrollbar column went first. The reserve now takes both margins.\n\nIn fullscreen Claude Code gives its footer (prompt box, statusline, hint\nline) half the terminal less one row and clips the rest from the bottom,\nmeasured at 16, 24, 31 and 40 rows. The viewer was bounded by the whole\nterminal, so its toolbar row fell off the screen. It is now bounded by the\nrows Claude Code shows of the statusline, keeping the hint line in view.\n\nThe WebKit window's strip is split off below Claude's pane, so it takes\nthe statusline's rows from that pane. A bound read off the pane alone\nchases the strip's height, and at some heights it never settles. The\nwindow follower reports the rows the pane and its strip divide between\nthem, which the strip cannot move. The statusline and the window both\nstand at the most rows the strip can take while the statusline beside it\nstill shows as many. The tmux pane's height follows its frame in the same\nway, and nothing beside it has to match it, so it keeps the terminal's\nrows as its bound.\n\nClaude Code's statusline geometry now lives in one module, which every\nsurface reads.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1098",
       "ref": "refs/pull/1098/merge",
       "sha": "da3851c53b51fe8cbf091a087d0cc20ba8503168",
@@ -112,35 +155,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T06:20:36-07:00",
           "message": "fix(render): a statusline request draws once and never waits for a newer world state\n\nA request draws once from the world state the daemon holds and answers.\nThe wait that held a request for a newer world state is deleted, with the\nworld-state sequence number, the draw's report of what it still owes, the\nwait's endings and deadline budget, and the pending reasons that only\ndecided whether to wait. Pending is one state.\n\nWorld-state delivery reads the session's document when the renderer's\nmailbox slot comes up, so an older document can no longer reach the\nrenderer after a newer one (the race behind \"world state seq N ... does\nnot follow the held seq M\").\n\nThe client still sends its deadline; the daemon reads it for lateness\ndiagnostics and to abandon a draw whose client has hung up.\n\nRefs: brandon-render-1mo2.k8q\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1099",
-      "ref": "refs/pull/1099/merge",
-      "sha": "0fee21049a10968f412386f3ebea5d2d5d6f8d61",
-      "timestamp": "2026-12-14T14:19:39.764Z",
-      "commits": [
-        {
-          "sha": "0fee21049a10968f412386f3ebea5d2d5d6f8d61",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:18:11Z",
-          "message": "Merge fa5756d2c845c5f0d202a9bab005f5444cf982c8 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
-        },
-        {
-          "sha": "fa5756d2c845c5f0d202a9bab005f5444cf982c8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T07:17:57-07:00",
-          "message": "fix(statusline): every surface bounds the viewer by one account, and the tmux pane holds still at it\n\nThe viewer's bound is read off Claude Code's statusline account for every\nsurface: the terminal's rows as the client measured them and, while a strip\nstands below Claude's pane, the rows the two divide. The tmux pane is such a\nstrip too, so the host's tmux read now carries each pane's height and the bar\npane surfaces derive its split; its viewer no longer flips between two\nheights. The window's strip stands no taller than the statusline beside it,\nthe follower's report is the one record of its strip, and an unreadable\nfollower line goes to the daemon log.\n"
-        },
-        {
-          "sha": "89c268068485b2a33f4d76af2c88f400a9971c90",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:40:55-07:00",
-          "message": "fix(statusline): the viewer fits the rows and columns Claude Code shows, and the window's strip matches it\n\nClaude Code 2.1.332 insets its statusline by two columns on each side and\ncuts every row at `columns − 4` with \"…\". The bar reserved only the left\ntwo, so every full-width row lost its last two cells: the viewer's\nscrollbar column went first. The reserve now takes both margins.\n\nIn fullscreen Claude Code gives its footer (prompt box, statusline, hint\nline) half the terminal less one row and clips the rest from the bottom,\nmeasured at 16, 24, 31 and 40 rows. The viewer was bounded by the whole\nterminal, so its toolbar row fell off the screen. It is now bounded by the\nrows Claude Code shows of the statusline, keeping the hint line in view.\n\nThe WebKit window's strip is split off below Claude's pane, so it takes\nthe statusline's rows from that pane. A bound read off the pane alone\nchases the strip's height, and at some heights it never settles. The\nwindow follower reports the rows the pane and its strip divide between\nthem, which the strip cannot move. The statusline and the window both\nstand at the most rows the strip can take while the statusline beside it\nstill shows as many. The tmux pane's height follows its frame in the same\nway, and nothing beside it has to match it, so it keeps the terminal's\nrows as its bound.\n\nClaude Code's statusline geometry now lives in one module, which every\nsurface reads.\n"
         }
       ]
     },
