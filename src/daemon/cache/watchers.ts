@@ -295,7 +295,9 @@ export class WatcherRegistry {
   }) {
     this.clock = opts.clock;
     this.watchDirectory = opts.watchDirectory;
-    // A registry nobody reads counters of counts into its own.
+    // [LAW:no-defensive-null-guards] exception: the daemon reads counters, and
+    // the many test and fixture registries read none, so a registry built
+    // without them counts into its own, resolved once here.
     this.counters = opts.counters ?? noCounters();
     this.logger = opts.logger ?? defaultLogger;
     this.nodeWalksTrees = opts.nodeWalksTrees ?? process.platform === "linux";
