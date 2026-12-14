@@ -3,22 +3,21 @@ import type { PanelPaint } from "../bar-window/page-engine.js";
 
 export type Run = PanelPaint["rows"][number]["runs"][number];
 
+// A run the wire sends with no attributes has none.
+const NO_ATTRS: readonly string[] = [];
+const attrsOf = (run: Run): readonly string[] => run.attrs ?? NO_ATTRS;
+
 // [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
-function runForeground(run: Run, reverse = run.attrs?.includes("reverse")) {
-  return reverse ? (run.bg ?? "Canvas") : (run.fg ?? "CanvasText");
-}
-
-function runBackground(run: Run, reverse = run.attrs?.includes("reverse")) {
-  return reverse ? (run.fg ?? "CanvasText") : (run.bg ?? "transparent");
-}
-
 export function runColors(run: Run) {
-  const reverse = run.attrs?.includes("reverse");
-  return {
-    color: runForeground(run, reverse),
-    backgroundColor: runBackground(run, reverse),
-  };
+  return attrsOf(run).includes("reverse")
+    ? { color: run.bg ?? "Canvas", backgroundColor: run.fg ?? "CanvasText" }
+    : {
+        color: run.fg ?? "CanvasText",
+        backgroundColor: run.bg ?? "transparent",
+      };
 }
+
+const runForeground = (run: Run): string => runColors(run).color;
 
 const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
@@ -256,27 +255,27 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
     run.underlineColor !== prior.underlineColor
   )
     return false;
-  const attrs = run.attrs,
-    priorAttrs = prior.attrs;
-  if ((attrs?.length ?? 0) !== (priorAttrs?.length ?? 0)) return false;
-  for (let i = 0; i < (attrs?.length ?? 0); i++)
-    if (attrs![i] !== priorAttrs![i]) return false;
-  return true;
+  const attrs = attrsOf(run),
+    priorAttrs = attrsOf(prior);
+  return (
+    attrs.length === priorAttrs.length &&
+    attrs.every((attr, i) => attr === priorAttrs[i])
+  );
 }
 
+// The decorations CSS draws in currentColor.
+const CURRENT_COLOR_ATTRS: ReadonlySet<string> = new Set([
+  "strike",
+  "overline",
+  "frame",
+  "encircle",
+]);
+
 function needsCurrentColor(run: Run): boolean {
-  if (run.underline && !run.underlineColor) return true;
-  const attrs = run.attrs;
-  if (!attrs) return false;
-  for (const attr of attrs)
-    if (
-      attr === "strike" ||
-      attr === "overline" ||
-      attr === "frame" ||
-      attr === "encircle"
-    )
-      return true;
-  return false;
+  return (
+    (run.underline !== undefined && !run.underlineColor) ||
+    attrsOf(run).some((attr) => CURRENT_COLOR_ATTRS.has(attr))
+  );
 }
 
 // A spinner can change text without moving a single painted boundary.
@@ -396,9 +395,7 @@ export function preparePalette(
           right = position.edges[to]!;
         while (position.runs[index] && position.runs[index]!.until <= from)
           index++;
-        const reverse = run.attrs?.includes("reverse");
-        const color = runForeground(run, reverse);
-        const backgroundColor = runBackground(run, reverse);
+        const { color, backgroundColor } = runColors(run);
         const currentColorSensitive = needsCurrentColor(run);
         if (backgroundColor !== "transparent")
           paper.fillStyle = resolve(backgroundColor);
