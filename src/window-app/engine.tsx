@@ -76,23 +76,24 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let pending = false;
       let paint = UNPAINTED;
       // [LAW:no-silent-failure] Each lasting reason the canvas cannot paint is
-      // counted and said, so a bar drawn through React for good is visible.
-      const unpainted = new Map<string, number>();
+      // warned of once, so a bar drawn through React for good is visible.
+      const warned = new Set<string>();
       function painterOf(view: PanelView): Painter {
-        const { sample } = view;
-        if (!sample) return UNPAINTED;
+        const { canvas } = view;
+        if (canvas.kind === "still") return UNPAINTED;
         const palette = preparePalette(bar, view, child.devicePixelRatio);
-        if ("unpainted" in palette) {
-          const why = palette.unpainted;
-          const times = (unpainted.get(why) ?? 0) + 1;
-          unpainted.set(why, times);
-          if (why !== "empty" && times === 1)
-            console.warn(`the window bar cannot paint on its canvas: ${why}`);
+        if (palette.kind === "passing") return UNPAINTED;
+        if (palette.kind === "lasting") {
+          if (!warned.has(palette.why))
+            console.warn(
+              `the window bar cannot paint on its canvas: ${palette.why}`,
+            );
+          warned.add(palette.why);
           return UNPAINTED;
         }
         return {
           paintNext: () => {
-            const frame = sample();
+            const frame = canvas.sample();
             return frame && palette.paint(frame) ? frame : undefined;
           },
           restore: palette.restore,
@@ -187,7 +188,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         return result.view ? (
           <FrameRows
             rows={result.view.rows}
-            paintable={Boolean(result.view.sample)}
+            paintable={result.view.canvas.kind === "sampled"}
           />
         ) : (
           <div role="alert">{result.error}</div>

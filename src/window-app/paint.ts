@@ -298,19 +298,18 @@ function samePaletteRow(
   return true;
 }
 
-// Why the canvas cannot paint a view. Only an `empty` bar is transient: the
-// rest persist until the view or the WebKit underneath it changes.
-export interface Unpainted {
-  readonly unpainted:
-    | "no-css-canvas"
-    | "empty"
-    | "unmeasured"
-    | "no-context"
-    | "refused";
-}
-const unpainted = (why: Unpainted["unpainted"]): Unpainted => ({
-  unpainted: why,
-});
+// Why the canvas cannot paint a view. A bar with no size yet is `passing`: it
+// paints once laid out. The rest are `lasting`, until the view or the WebKit
+// underneath it changes.
+export type Unpainted =
+  | { readonly kind: "passing"; readonly why: "empty" }
+  | {
+      readonly kind: "lasting";
+      readonly why: "no-css-canvas" | "unmeasured" | "no-context" | "refused";
+    };
+const lasting = (
+  why: Extract<Unpainted, { kind: "lasting" }>["why"],
+): Unpainted => ({ kind: "lasting", why });
 
 export function preparePalette(
   bar: HTMLElement,
@@ -320,10 +319,10 @@ export function preparePalette(
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
     height = bar.clientHeight;
-  if (!doc.getCSSCanvasContext) return unpainted("no-css-canvas");
-  if (!width || !height) return unpainted("empty");
+  if (!doc.getCSSCanvasContext) return lasting("no-css-canvas");
+  if (!width || !height) return { kind: "passing", why: "empty" } as const;
   const rows = measure(bar, view.rows);
-  if (!rows) return unpainted("unmeasured");
+  if (!rows) return lasting("unmeasured");
   const pixelsWide = Math.ceil(width * scale),
     pixelsHigh = Math.ceil(height * scale);
   function layer(name: string) {
@@ -346,7 +345,7 @@ export function preparePalette(
   // Build the complete palette offscreen before publishing it to those runs.
   const foreground = layer("candybar-ink"),
     background = layer("candybar-paper");
-  if (!foreground || !background) return unpainted("no-context");
+  if (!foreground || !background) return lasting("no-context");
   const ink = foreground.ink,
     paper = background.ink;
   bar.style.setProperty("--palette-size", width + "px " + height + "px");
@@ -446,9 +445,10 @@ export function preparePalette(
     published = next.rows;
     return true;
   };
-  if (!paint(view)) return unpainted("refused");
+  if (!paint(view)) return lasting("refused");
   bar.classList.add("painted");
   return {
+    kind: "painter" as const,
     paint,
     restore() {
       // React owns the semantic tree. Give it its last committed text before
