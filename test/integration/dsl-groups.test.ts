@@ -26,6 +26,11 @@ import { deriveActionValidators } from "../../src/daemon/foundations/state-valid
 import { ConfigError } from "../../src/config/dsl-loader";
 import { effectsOf, landsAt } from "../helpers/click";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  LEVEL_KEY,
+  WHOLE_BAR,
+  viewLevelOf,
+} from "../../src/config/view-level";
 
 const S1 = sessionIdOf("s1");
 
@@ -341,6 +346,93 @@ describe("2de.4 — loader proves the group invariants", () => {
     expectIssue(
       withGroups(group(`name: 'g', label: 'x', glyph: '✦'`)),
       /Unknown layout-node key "glyph"/,
+    );
+  });
+});
+
+// ─── Level groups: a view held while the group is open ───────────────────────
+
+describe("level groups", () => {
+  // Two level groups inside a menu of the author's own: the menu's body is
+  // what holds each, so closing it lets the view go.
+  const SRC = `{
+    globals: {},
+    segments: {
+      confirm: { template: 'CONFIRM-BODY', bg: 'surface', fg: 'foreground' },
+      other: { template: 'OTHER-BODY', bg: 'surface', fg: 'foreground' },
+    },
+    root: {
+      kind: 'container', direction: 'vertical', children: [
+        { kind: 'group', name: 'saveMenu', label: 'save', children: [
+          { kind: 'group', name: 'toGlobal', label: 'global', level: 'user', children: [
+            { kind: 'segment', name: 'confirm' },
+          ]},
+          { kind: 'group', name: 'toProject', label: 'project', level: 'project', children: [
+            { kind: 'segment', name: 'other' },
+          ]},
+        ]},
+      ],
+    },
+  }`;
+
+  test("a level group holds the level key, with its level and name as its member", () => {
+    const config = parseAndValidate("<test>", SRC, ALLOWED);
+    expect(config.variables["groups.toGlobal"]).toEqual({
+      kind: "state",
+      key: LEVEL_KEY,
+      default: "closed",
+    });
+    expect(
+      deriveActionValidators(config).find(({ key }) => key === LEVEL_KEY),
+    ).toEqual({
+      key: LEVEL_KEY,
+      spec: {
+        kind: "allow-list",
+        allowed: ["closed", "user.toGlobal", "project.toProject"],
+      },
+    });
+  });
+
+  test("opening a level group asks for its level; another replaces it; closing the menu lets it go", async () => {
+    const { render, clickToggle, sessionState } = groupsBar(SRC);
+    await clickToggle(render(), "groups.saveMenu", "saveMenu");
+    await clickToggle(render(), LEVEL_KEY, "user.toGlobal");
+    expect(textOf(render())).toContain("CONFIRM-BODY");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe("user");
+
+    await clickToggle(render(), LEVEL_KEY, "project.toProject");
+    const out = textOf(render());
+    expect(out).toContain("OTHER-BODY");
+    expect(out).not.toContain("CONFIRM-BODY");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe("project");
+
+    await clickToggle(render(), "groups.saveMenu", "closed");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY))).toBe(WHOLE_BAR);
+  });
+
+  const expectIssue = (src: string, re: RegExp) =>
+    expect(() => parseAndValidate("<test>", src, ALLOWED)).toThrow(re);
+  const levelGroup = (fields: string) => `{
+    globals: {},
+    segments: { body: { template: 'B', bg: 'surface', fg: 'foreground' } },
+    root: { kind: 'container', direction: 'vertical', children: [
+      { kind: 'group', name: 'g', label: 'g', level: 'user', ${fields}
+        children: [{ kind: 'segment', name: 'body' }] },
+    ] },
+  }`;
+
+  test("a level group names no key of its own", () => {
+    expectIssue(levelGroup(`key: 'mine',`), /both "level" and "key"/);
+  });
+
+  test("a level group starts closed", () => {
+    expectIssue(levelGroup(`open: true,`), /both "level" and open: true/);
+  });
+
+  test("a level that is no saved level is refused", () => {
+    expectIssue(
+      levelGroup(`level: 'session',`).replace("level: 'user', ", ""),
+      /level/,
     );
   });
 });

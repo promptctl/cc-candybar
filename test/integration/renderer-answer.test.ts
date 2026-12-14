@@ -55,6 +55,10 @@ import {
 import { FEED_PERIODS, Feeds } from "../../src/renderer/feeds";
 import { renderWidth } from "../../src/renderer/render-payload";
 import { parseFrame, textOf } from "../../src/render/frame";
+import { viewLanes } from "../../src/renderer/draw-bar";
+import { LEVEL_KEY, levelMember } from "../../src/config/view-level";
+import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
+import type { Layer } from "../../src/config/config-snapshot";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
 import {
   MOVING_FPS,
@@ -1883,6 +1887,67 @@ describe("a feed's frame", () => {
   });
 });
 
+describe("a level view", () => {
+  // [LAW:effects-at-boundaries] What a level view changes is what is drawn:
+  // the frame the feed pushes next draws the level, while the window, pane
+  // and engine the host runs stay the whole bar's.
+  test("a level held between requests reaches the next pushed frame, and the surface stays the whole bar's", async () => {
+    const t = renderer();
+    const context = checked(undefined, "level.json5");
+    fs.writeFileSync(
+      path.join(dir, "level.json5"),
+      JSON.stringify({
+        segments: { said: { template: "USER-SAYS" } },
+        root: { h: ["said"] },
+      }),
+    );
+    answered(await configure(t, context));
+    // The host found a project file over the user's: it chooses the engine,
+    // and its own words.
+    const origin = context.requested;
+    const config = t.rig.cache.snapshotFor(origin);
+    const project: Layer = {
+      role: "project",
+      path: path.join(dir, "project.json5"),
+      content: {
+        kind: "text",
+        text: JSON.stringify({
+          globals: { renderer: "juiced" },
+          segments: { said: { template: "PROJECT-SAYS" } },
+        }),
+      },
+      listed: {},
+    };
+    answered(
+      await handIn(t.r, {
+        kind: "config",
+        origin,
+        config: { ...config, chain: [...config.chain, project] },
+      }),
+    );
+    answered(await followFeed(t.r));
+    const whole = await dueFrame(t.r);
+    expect(textOf(parseFrame(whole.bar))).toContain("PROJECT-SAYS");
+    answered(await done(t.r, { session: SESSION, id: whole.receipt }, true));
+    const surface = viewLanes(t.parts, SESSION, null);
+    expect(surface).not.toBeNull();
+
+    // Held and let go with no request between: the turn that wrote the key
+    // ends by settling the view, and the next due frame draws it.
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, levelMember("user", "asker"));
+    answered(await followFeed(t.r));
+    const atUser = await dueFrame(t.r, 1);
+    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
+    expect(viewLanes(t.parts, SESSION, null)).toEqual(surface);
+    answered(await done(t.r, { session: SESSION, id: atUser.receipt }, true));
+
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, DISCLOSURE_CLOSED);
+    answered(await followFeed(t.r));
+    const again = await dueFrame(t.r, 2);
+    expect(textOf(parseFrame(again.bar))).toContain("PROJECT-SAYS");
+  });
+});
+
 describe("the world state the host hands in", () => {
   test("is what the session's view draws from, and a document equal to the held one keeps the held object", async () => {
     const t = renderer();
@@ -2817,7 +2882,7 @@ describe("a click", () => {
     const origin = context.requested;
     const config = t.rig.cache.snapshotFor(origin);
     t.parts.edits.open(SESSION, origin, config, new Map());
-    t.rig.cache.refreshEditedView(SESSION);
+    t.rig.cache.settleViews();
     // The host found the file edited, and a notice beside it. The draft pins
     // the file's text and takes the rest of what the host found.
     const NOTICE = advisory(["plugin-folder", "sibling"], "a shadowed sibling was found");

@@ -45,6 +45,8 @@ import { parseEffects, VERB_DISPATCH } from "../../src/click/wire";
 import { discoveryNow, linkClick } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { LEVEL_KEY, levelMember } from "../../src/config/view-level";
+import { handedIn } from "../helpers/stored-state";
 import { stateDir } from "../../src/daemon/paths";
 import { bareGates } from "../helpers/gates";
 import { configHost, originOf } from "../helpers/config-host";
@@ -640,6 +642,51 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   const perLoaded = (heapUsed() - beforeLoads) / N;
   expect(cache.stats).toMatchObject({ compiles: 1, loads: N + 2 });
   expect(perLoaded).toBeLessThan(ENTRY_BYTES + LOAD_BYTES);
+
+  // A level view in a directory whose project file it cuts is one more entry,
+  // drawn from the files beneath the cut. The cut file sets a setting, which
+  // no compile reads, so the view compiles alike with every other entry; and
+  // what it reads is the user's file alone, so every such view shares one
+  // load. The session keeps its one view, which moves onto the level entry.
+  const projects = Array.from({ length: N + 1 }, (_, i) => {
+    const cwd = path.join(dir, `p${i}`);
+    fs.mkdirSync(cwd);
+    const origin = originOf(cwd, cwd);
+    const found = discovery.snapshotOf(origin);
+    cache.configure(origin, {
+      ...found,
+      chain: [
+        ...found.chain,
+        {
+          role: "project",
+          path: path.join(cwd, ".cc-candybar.json5"),
+          content: { kind: "text", text: "{ globals: { padding: 2 } }" },
+          listed: {},
+        },
+      ],
+    });
+    cache.getOrCreate(origin);
+    return origin;
+  });
+  const levelled = (i: number) => {
+    const origin = projects[i]!;
+    const session = sessionIdOf(`p${i}`);
+    handedIn(sessionState, session);
+    sessionState.set(session, LEVEL_KEY, levelMember("user", "asker"));
+    {
+      using reference = cache.referenceSession(origin, viewFacts(origin.cwd, session));
+      expect(reference.entry.whole).not.toBe(reference.entry);
+      drawn(reference.view);
+    }
+    cache.retireSession(session);
+  };
+  levelled(0);
+  const { size, loads } = cache.stats;
+  const beforeLevels = heapUsed();
+  for (let i = 1; i <= N; i++) levelled(i);
+  const perLevel = (heapUsed() - beforeLevels) / N;
+  expect(cache.stats).toMatchObject({ size: size + N, compiles: 1, loads });
+  expect(perLevel).toBeLessThan(ENTRY_BYTES);
 });
 
 // A session clicks through MENU_WALK on its view, drawing after each click as

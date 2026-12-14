@@ -115,6 +115,8 @@ export function clickParts(
       prune: (keep) => {
         for (const key of delivered.keys()) if (!keep.has(key)) delivered.delete(key);
       },
+      // No session renders here, so no view has anything to follow.
+      settleViews: () => {},
     } satisfies Pick<
       MainRendererParts["renderCache"],
       | "subscriptions"
@@ -125,6 +127,7 @@ export function clickParts(
       | "configure"
       | "holdsConfig"
       | "prune"
+      | "settleViews"
     >,
     // No session renders here: no world state is held, and a session's
     // context is the one the rig's book holds.

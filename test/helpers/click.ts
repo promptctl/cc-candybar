@@ -313,7 +313,6 @@ export function testVerbContext(
     sessionState,
     history,
     edits,
-    editViewChanged: () => {},
     navigation: new NavigationHistory(new StoredMoves()),
     context: null,
     clickLanded: () => {},

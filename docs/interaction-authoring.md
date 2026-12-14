@@ -2308,7 +2308,7 @@ calm when it comes on, so a rule switching it on mid-session begins gently.
 A group collapses an arbitrary layout subtree behind a synthesized ▸/▾ toggle
 segment. Declared inline in `root`:
 
-`{ kind: "group", name, label, children, open?, direction?, key?, bg?, fg?, when?, distribution? }`
+`{ kind: "group", name, label, children, open?, direction?, key?, level?, bg?, fg?, when?, distribution? }`
 
 - `name` — an identifier (letters/digits/`_`, not starting with a digit, never
   `"closed"`); it names the synthesized `groups.*` artifacts.
@@ -2321,6 +2321,17 @@ segment. Declared inline in `root`:
   parent hides its children, and closing it returns every group and
   `{{ menu }}` inside it to how a fresh session finds them, so it reopens with
   them closed, or open for a group that declares `open: true`.
+- `level` — `"user"`, `"project"` or `"local"`. While the group is open, this
+  session's bar is drawn from the saved levels up to that one (the user's own
+  file; then the repository's file; then the local file beside it), with the
+  session's unsaved changes on top, so it shows what that level would draw
+  once they were saved there. Every level group shares one key, so opening
+  one closes any other: the bar is drawn at one level at a time. Closing the
+  group lets the view go and the bar draws every level again; so do closing
+  whatever encloses it, Back, and the menus' idle close. A view writes no file,
+  changes no other session's bar, and keeps what the session may write: every
+  level it can save to is still offered. A level group names no `key` and is
+  never `open: true` (both load errors).
 - `open: true` — initially open; at most one group per shared key.
 - `direction` — how the body container stacks (`vertical` default). Every
   row of the open body leads with a `✕` that closes the group (it writes the
@@ -2345,6 +2356,26 @@ The accordion drawer:
     { h: [
       { kind: "group", name: "details", label: "session details", key: "drawer", children: ["sessionDetails"] },
       { kind: "group", name: "links", label: "links", key: "drawer", children: ["links"] },
+    ] },
+  ] },
+}
+```
+
+Looking at the bar level by level, inside a drawer of its own, so closing the
+drawer draws every level again:
+
+```json5 check:pass
+{
+  segments: {
+    shown: { template: '🎨 {{ .theme.effective }}' },
+    note: { template: 'drawn at this level' },
+  },
+  root: { v: [
+    { h: ["directory", "shown"] },
+    { kind: "group", name: "levels", label: "look by level", children: [
+      { kind: "group", name: "asGlobal", label: "global", level: "user", children: [{ kind: "segment", name: "note", id: "noteGlobal" }] },
+      { kind: "group", name: "asProject", label: "project", level: "project", children: [{ kind: "segment", name: "note", id: "noteProject" }] },
+      { kind: "group", name: "asLocal", label: "local", level: "local", children: [{ kind: "segment", name: "note", id: "noteLocal" }] },
     ] },
   ] },
 }

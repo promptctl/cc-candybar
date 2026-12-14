@@ -79,6 +79,7 @@ import {
   type DisclosureNest,
 } from "../../config/disclosure-nest";
 import { DISCLOSURE_CLOSED } from "../../config/disclosure";
+import { LEVEL_KEY, WHOLE_BAR, viewLevelOf } from "../../config/view-level.js";
 import {
   CLICK_MODE_KEY,
   DEFAULT_CLICK_MODE,
@@ -247,7 +248,6 @@ export interface DaemonContext {
   // around each click, so a handler records by writing, never by remembering.
   readonly history: SettingsHistory;
   readonly edits: EditTransactions;
-  readonly editViewChanged: (sid: SessionId) => void;
   // [LAW:one-source-of-truth] The one back history over what a session has
   // open (src/renderer/navigation-history.ts), journaled around each click
   // beside the settings history.
@@ -2254,12 +2254,11 @@ function journaled<C extends DaemonContext>(
     } catch (e) {
       failed.push(e);
     }
-    // The one way an edit ends: its Back steps land outside it, and its view
-    // is redrawn without it.
+    // The one way an edit ends: its Back steps land outside it. Its view is
+    // redrawn without it as the turn ends (`settleViews`).
     const end = (): void => {
       ctx.navigation.landOutsideEdit(visits);
       ctx.edits.close(sid);
-      ctx.editViewChanged(sid);
     };
     try {
       if (edit === undefined) {
@@ -2277,7 +2276,6 @@ function journaled<C extends DaemonContext>(
         // mean anything in.
         if (entering) {
           ctx.edits.open(sid, origin, ctx.snapshotFor(origin), edited);
-          ctx.editViewChanged(sid);
         } else if (edited.size > 0) failed.push(staleEdit(edited.keys()));
       } else if (saved !== null) {
         saved.commit();
@@ -2288,10 +2286,7 @@ function journaled<C extends DaemonContext>(
         if (mode !== undefined && mode !== EDIT_MODE_ARRANGE) {
           edit.leave(clicked);
           end();
-        } else if (moved) {
-          ctx.edits.changed(sid);
-          ctx.editViewChanged(sid);
-        }
+        } else if (moved) ctx.edits.changed(sid);
       }
     } catch (e) {
       failed.push(e);
@@ -2429,15 +2424,26 @@ export function closeIdleMenus(
     const modeOpen = modeIsOpen(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY)),
     );
-    // [LAW:nothing-unseen] What the choice closes is what the log names.
+    // [LAW:no-ambient-temporal-coupling] A level view ends with the menus,
+    // whoever held it: a group its own level cuts away is drawn nowhere a
+    // click could close it.
+    const levelHeld =
+      viewLevelOf(c.sessionState.get(sid, LEVEL_KEY)) !== WHOLE_BAR;
+    // [LAW:nothing-unseen] What the choice closes is what the log names, once
+    // each: a level group drawn as a root is one of the roots too.
     const closed = [
-      ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
-      ...(modeOpen
-        ? [
-            { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
-            { key: HOVER_KEY, value: NO_HOVER },
-          ]
-        : []),
+      ...new Map(
+        [
+          ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
+          ...(levelHeld ? [{ key: LEVEL_KEY, value: DISCLOSURE_CLOSED }] : []),
+          ...(modeOpen
+            ? [
+                { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
+                { key: HOVER_KEY, value: NO_HOVER },
+              ]
+            : []),
+        ].map((write) => [write.key, write] as const),
+      ).values(),
     ];
     c.menu.choose(sid, closed, () => menuContext(c, sid, sessionConfig(c)));
     c.log(
