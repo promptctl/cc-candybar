@@ -173,35 +173,44 @@ const ABSENT: Read = { kind: "absent" };
 // [LAW:types-are-the-program] A missing file has no values. An existing file
 // the editor cannot parse, including one containing only comments or whitespace,
 // can only be replaced whole.
+// Each carries the text it was read from, so what is read at an address is
+// asked of one value.
 type Parsed =
   | { readonly kind: "none" }
-  | { readonly kind: "unparsed" }
-  | { readonly kind: "document"; readonly root: Node };
+  | { readonly kind: "unparsed"; readonly text: string }
+  | { readonly kind: "document"; readonly text: string; readonly root: Node };
 
 function parse(text: string | null): Parsed {
   if (text === null) return { kind: "none" };
   try {
-    return { kind: "document", root: parseDocument(text) };
+    return { kind: "document", text, root: parseDocument(text) };
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
-    return { kind: "unparsed" };
+    return { kind: "unparsed", text };
   }
 }
 
-// What is at `at` in `text`. [LAW:no-silent-failure] A setting in a file that
-// no longer parses is not there to agree with what was read, so the file's
-// bytes are what was found.
-function readAt(text: string | null, parsed: Parsed, at: Address): Read {
-  if (text === null) return ABSENT;
-  if (at.length === 0) return { kind: "file", text };
-  return parsed.kind === "document"
-    ? readOf(text, nodeAt(parsed.root, at))
-    : { kind: "file", text };
-}
+// [LAW:dataflow-not-control-flow] What is at an address, by what the file
+// is. [LAW:no-silent-failure] A setting in a file that no longer parses is not
+// there to agree with what was read, so the file's bytes are what was found;
+// the document's own address is its bytes whatever they hold.
+const READ_AT: {
+  readonly [K in Parsed["kind"]]: (
+    parsed: Extract<Parsed, { readonly kind: K }>,
+    at: Address,
+  ) => Read;
+} = {
+  none: () => ABSENT,
+  unparsed: ({ text }) => ({ kind: "file", text }),
+  document: ({ text, root }, at) => {
+    if (at.length === 0) return { kind: "file", text };
+    const node = nodeAt(root, at);
+    return node === undefined ? ABSENT : heldOf(text, node);
+  },
+};
 
-function readOf(text: string, node: Node | undefined): Read {
-  return node === undefined ? ABSENT : heldOf(text, node);
-}
+const readAt = (parsed: Parsed, at: Address): Read =>
+  (READ_AT[parsed.kind] as (p: Parsed, at: Address) => Read)(parsed, at);
 
 const heldOf = (text: string, node: Node): Held => ({
   kind: "value",
@@ -632,10 +641,10 @@ export function applyChanges(
         kind: "moved",
         at: ancestor,
         read: "object",
-        found: readAt(current, parsed, ancestor),
+        found: readAt(parsed, ancestor),
       };
     const read = change.op === "insert" ? ABSENT : change.read;
-    const found = readAt(current, parsed, change.at);
+    const found = readAt(parsed, change.at);
     if (!sameRead(found, read)) {
       if (
         change.op === "replace" &&
