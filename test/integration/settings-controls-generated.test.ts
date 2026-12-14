@@ -113,7 +113,7 @@ describe("each controlled field's control is generated from its declared domain"
   for (const [name, row] of Object.entries(SETTINGS)) {
     test(`${name}: its control's gate is the domain globals.${row.configKey} declares`, () => {
       const domain = globalsControlDomain(row.configKey);
-      if (domain === "text") throw new Error(`${name} is free text`);
+      if (domain.kind === "text") throw new Error(`${name} is free text`);
       // The control offers exactly what the loader accepts for the field.
       const schema = accepted[row.configKey]!;
       if (schema.enum !== undefined) {

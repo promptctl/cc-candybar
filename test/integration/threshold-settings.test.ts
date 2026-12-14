@@ -261,7 +261,25 @@ describe("the loader holds the file to the same order", () => {
       root: { v: [ { h: ['gauge'] } ] },
     }`;
     expect(() => load(src)).toThrow(
-      /segments\.gauge\.settings\.low: atLeast "high" must name another range setting of this segment \(its range settings: none\)/,
+      /segments\.gauge\.settings\.low: atLeast "high" must name another setting of this segment \(its range settings: none\)/,
+    );
+  });
+
+  test("atLeast naming a setting that is no range says so", () => {
+    const src = `{
+      segments: {
+        gauge: {
+          template: '{{ .settings.low }}',
+          settings: {
+            low: { label: 'low', domain: { min: 0, max: 9, atLeast: 'flag' }, default: 1 },
+            flag: { label: 'flag', domain: 'bool', default: true },
+          },
+        },
+      },
+      root: { v: [ { h: ['gauge'] } ] },
+    }`;
+    expect(() => load(src)).toThrow(
+      /segments\.gauge\.settings\.low: atLeast "flag" names a setting that is not a range \(its range settings: none\)/,
     );
   });
 

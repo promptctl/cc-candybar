@@ -72,7 +72,7 @@ import type {
   OptionLabel,
 } from "./option-domain.js";
 import { SETTINGS_NS } from "./reserved-names.js";
-import type { ControlDomain } from "./setting-control.js";
+import type { ControlDomain, FieldDomain } from "./setting-control.js";
 import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
 import { FAN_SETTINGS } from "../themes/harmony-settings.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
@@ -825,11 +825,9 @@ export function liftToFile(field: GlobalField, raw: string): FileValue {
 // The domain a control changing `field` from the bar ranges, as its row
 // declares it beside the field's spec — `text` for a field no control shape
 // fits.
-export function globalsControlDomain(
-  field: GlobalField,
-): ControlDomain | "text" {
+export function globalsControlDomain(field: GlobalField): FieldDomain {
   const row = GLOBAL_FIELDS[field];
-  return row.kind === "text" ? "text" : rangedDomain(row);
+  return row.kind === "text" ? { kind: "text" } : rangedDomain(row);
 }
 
 // The domain of a setting the bar controls. Every controlled row declares

@@ -13,7 +13,6 @@ import {
 } from "../../src/config/dsl-loader";
 import { rootNode, rootOf } from "../../src/config/root";
 import type {
-  BaseDslConfig,
   ContainerNode,
   DslConfig,
   LayoutNode,
@@ -34,11 +33,22 @@ const vert = (...rows: string[][]): LayoutNode => ({
   children: rows.map((segments) => hrow(...segments)),
 });
 
+// What a merge makes of a segment that sets nothing but its template.
+const mergedSegment = (template: string): SegmentDecl => ({
+  template,
+  width: "auto",
+  justify: "left",
+  truncate: "right",
+  vars: {},
+  partials: {},
+});
+const MERGED_SEGMENTS = { a: mergedSegment(" A "), b: mergedSegment(" B ") };
+
 // Self-contained default for these tests. Avoids coupling to
 // DEFAULT_DSL_CONFIG's evolving content — merge semantics are the subject,
 // not the bundled default's specific shape. Two named rows, so a replaced
 // row's POSITION is observable.
-const DFLT: BaseDslConfig = {
+const DFLT: DslConfig = {
   globals: {
     default_separator: " ",
     default_empty_value: "-",
@@ -49,10 +59,7 @@ const DFLT: BaseDslConfig = {
     foo: { kind: "literal", value: "default-foo" },
     bar: { kind: "literal", value: "default-bar" },
   },
-  segments: {
-    a: { template: " A " },
-    b: { template: " B " },
-  },
+  segments: MERGED_SEGMENTS,
   root: { rows: { main: hrow("a"), status: hrow("b") } },
   actions: {},
   styles: {
@@ -66,23 +73,9 @@ const DFLT: BaseDslConfig = {
   themeDefaults: {},
 };
 
-// What a merge makes of a segment that sets nothing but its template.
-const mergedSegment = (template: string): SegmentDecl => ({
-  template,
-  width: "auto",
-  justify: "left",
-  truncate: "right",
-  vars: {},
-  partials: {},
-});
-const MERGED_SEGMENTS = { a: mergedSegment(" A "), b: mergedSegment(" B ") };
-
 describe("mergeWithDefault", () => {
   test("empty raw equals the default", () => {
-    expect(mergeWithDefault({}, DFLT)).toEqual({
-      ...DFLT,
-      segments: MERGED_SEGMENTS,
-    });
+    expect(mergeWithDefault({}, DFLT)).toEqual(DFLT);
   });
 
   test("globals: shallow merge — user wins per field, others retained", () => {
@@ -243,7 +236,7 @@ describe("mergeWithDefault", () => {
   });
 
   test("rows: a fragment without `when` keeps the base's `when`", () => {
-    const gated: BaseDslConfig = {
+    const gated: DslConfig = {
       ...DFLT,
       root: { ...DFLT.root, when: "{{ .gate }}" },
     };

@@ -511,44 +511,33 @@ interface LineEnd {
   readonly next: number;
 }
 
-// [LAW:dataflow-not-control-flow] A member's own comma is the style a
-// sibling added after it mirrors — the comma it adds, and an inline sibling's
-// separator and tail — and the separator its removal takes: its own comma, or
-// else the one before it.
+// A member's own comma is the style a sibling added after it mirrors: a
+// member without one is given one before the sibling, and the sibling ends
+// as the member did.
 type Comma = "," | "";
-interface CommaStyle {
-  readonly added: string;
-  readonly sep: string;
-  readonly tail: string;
-  // Where the member's separator ends: past its comma, or the member's end.
-  readonly afterComma: (end: number, pastComma: number) => number;
-  readonly remove: (text: string, span: Span, afterComma: number) => string;
-}
-const COMMA_STYLE: Readonly<Record<Comma, CommaStyle>> = {
-  ",": {
-    added: "",
-    sep: " ",
-    tail: ",",
-    afterComma: (_end, pastComma) => pastComma,
-    remove: (text, span, afterComma) => {
-      let end = afterComma;
-      while (end < text.length && text[end] === " ") end++;
-      return splice(text, span.start, end, "");
-    },
+const ADDED: Readonly<Record<Comma, Comma>> = { ",": "", "": "," };
+
+// [LAW:dataflow-not-control-flow] The separator a removed member takes: its
+// own comma, or else the one before it. `afterComma` is where the member's
+// own separator ends.
+const REMOVE: Readonly<
+  Record<Comma, (text: string, span: Span, afterComma: number) => string>
+> = {
+  ",": (text, span, afterComma) => {
+    let end = afterComma;
+    while (end < text.length && text[end] === " ") end++;
+    return splice(text, span.start, end, "");
   },
-  "": {
-    added: ",",
-    sep: ", ",
-    tail: "",
-    afterComma: (end) => end,
-    remove: (text, span) => {
-      let start = span.start;
-      while (start > 0 && (text[start - 1] === " " || text[start - 1] === "\t"))
-        start--;
-      return text[start - 1] === ","
-        ? splice(text, start - 1, span.end, "")
-        : splice(text, span.start, span.end, "");
-    },
+  "": (text, span, afterComma) => {
+    let start = span.start;
+    while (start > 0 && (text[start - 1] === " " || text[start - 1] === "\t"))
+      start--;
+    return splice(
+      text,
+      text[start - 1] === "," ? start - 1 : span.start,
+      afterComma,
+      "",
+    );
   },
 };
 
@@ -569,7 +558,7 @@ function trailerAfter(text: string, end: number): Trailer {
   while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
   const comma: Comma = text[i] === "," ? "," : "";
   i += comma.length;
-  const afterComma = COMMA_STYLE[comma].afterComma(end, i);
+  const afterComma = comma === "" ? end : i;
   while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
   LINE_TRAILER.lastIndex = i;
   const m = LINE_TRAILER.exec(text);
@@ -590,7 +579,7 @@ function removeMember(text: string, span: Span): string {
   if (startsLine(text, span.start) && line !== null) {
     return splice(text, lineStartOf(text, span.start), line.next, "");
   }
-  return COMMA_STYLE[comma].remove(text, span, afterComma);
+  return REMOVE[comma](text, span, afterComma);
 }
 
 /**
@@ -606,7 +595,7 @@ function insertLineAfter(
   memberText: string,
   indent: string,
 ): string {
-  const { added } = COMMA_STYLE[trailer.comma];
+  const added = ADDED[trailer.comma];
   const withComma = splice(text, span.end, span.end, added);
   const at = trailer.line.at + added.length;
   const eol = eolOf(text);
@@ -661,8 +650,12 @@ function appendMember(
       indent,
     );
   }
-  const { sep, tail } = COMMA_STYLE[comma];
-  return splice(text, afterComma, afterComma, `${sep}${memberText}${tail}`);
+  return splice(
+    text,
+    afterComma,
+    afterComma,
+    `${ADDED[comma]} ${memberText}${comma}`,
+  );
 }
 
 /**
@@ -782,8 +775,7 @@ function setBelow(
 export function deleteValue(text: string, path: Path, keep = 0): string {
   const { parentPath, leaf } = splitLeaf(path);
   const parent = objectAt(parseDocument(text), parentPath);
-  // [LAW:dataflow-not-control-flow] Resetting a value that was never set
-  // leaves the file as it is: a reset is idempotent.
+  // A reset is idempotent: a value that was never set leaves the file as is.
   const entry = parent && entryOf(parent, leaf);
   if (parent === undefined || entry === undefined) return text;
   const pruned = removeMember(text, entry.span);

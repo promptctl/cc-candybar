@@ -50,7 +50,7 @@ import { CONFIG_ONLY_KEYS } from "../setting-projections.js";
 import {
   describeControlDomain,
   stepDeltaIssue,
-  type ControlDomain,
+  type FieldDomain,
 } from "../setting-control.js";
 import {
   memberDomainOf,
@@ -655,40 +655,54 @@ function defaultsOf(
 function floorProblems(
   settings: Readonly<Record<string, SettingDecl>>,
 ): readonly SettingOrderProblem[] {
-  const floorOf = (name: string): string | undefined =>
-    rangeOf(ownValue(settings, name))?.atLeast;
-  return Object.keys(settings).flatMap((name): SettingOrderProblem[] => {
-    const floor = floorOf(name);
-    if (floor === undefined) return [];
-    if (floor === name || rangeOf(ownValue(settings, floor)) === undefined) {
-      return [
-        {
-          setting: name,
-          message: `atLeast "${floor}" must name another range setting of this segment (its range settings: ${rangeSettingNames(settings, name).join(", ") || "none"})`,
-        },
-      ];
-    }
-    const chain = [name];
-    for (
-      let next: string | undefined = floor;
-      next !== undefined;
-      next = floorOf(next)
-    ) {
-      if (next === name) {
-        return chain.every((member) => name <= member)
-          ? [
-              {
-                setting: name,
-                message: `atLeast closes a cycle (${[...chain, name].join(" ≥ ")}) — every setting on it could only ever equal the rest`,
-              },
-            ]
-          : [];
+  // Every name the walk below reaches is a declared range setting: the first
+  // check settles that before the walk starts.
+  const floorOf = (name: string): string | undefined => {
+    const decl = ownValue(settings, name);
+    return decl && rangeOf(decl)?.atLeast;
+  };
+  return Object.entries(settings).flatMap(
+    ([name, decl]): SettingOrderProblem[] => {
+      const floor = rangeOf(decl)?.atLeast;
+      if (floor === undefined) return [];
+      const floorDecl = ownValue(settings, floor);
+      const ranges = rangeSettingNames(settings, name).join(", ") || "none";
+      const refused =
+        floor === name || floorDecl === undefined
+          ? `atLeast "${floor}" must name another setting of this segment`
+          : rangeOf(floorDecl) === undefined
+            ? `atLeast "${floor}" names a setting that is not a range`
+            : null;
+      if (refused !== null) {
+        return [
+          {
+            setting: name,
+            message: `${refused} (its range settings: ${ranges})`,
+          },
+        ];
       }
-      if (chain.includes(next)) return [];
-      chain.push(next);
-    }
-    return [];
-  });
+      const chain = [name];
+      for (
+        let next: string | undefined = floor;
+        next !== undefined;
+        next = floorOf(next)
+      ) {
+        if (next === name) {
+          return chain.every((member) => name <= member)
+            ? [
+                {
+                  setting: name,
+                  message: `atLeast closes a cycle (${[...chain, name].join(" ≥ ")}) — every setting on it could only ever equal the rest`,
+                },
+              ]
+            : [];
+        }
+        if (chain.includes(next)) return [];
+        chain.push(next);
+      }
+      return [];
+    },
+  );
 }
 
 function rangeSettingNames(
@@ -1093,7 +1107,7 @@ type PersistAction = Extract<ActionDecl, { readonly persist: string }>;
 function checkStepDelta(
   ctx: ValidateCtx,
   name: string,
-  domain: ControlDomain | "text",
+  domain: FieldDomain,
   by: number,
 ): void {
   const issue = stepDeltaIssue(domain, by);

@@ -29,10 +29,10 @@
 // the same effective shape every user config resolves to.
 
 import type {
-  AuthoredSegmentDecl,
-  BaseDslConfig,
+  UnresolvedSegmentDecl,
+  AuthoredDslConfig,
   DslConfig,
-  SettingDecl,
+  AuthoredSettingDecl,
 } from "./dsl-types.js";
 import type { ActionDecl } from "./action.js";
 import { confirmStep } from "./confirm-step.js";
@@ -147,7 +147,7 @@ export const EFFORT_BUBBLE_CONTRAST = 1.08;
 // refused where it is written, and a file that does fails to load.
 const PERCENT = { min: 0, max: 100, step: 5 } as const;
 
-const QUOTA_SETTINGS: Readonly<Record<string, SettingDecl>> = {
+const QUOTA_SETTINGS: Readonly<Record<string, AuthoredSettingDecl>> = {
   warnAt: { label: "warning at %", domain: PERCENT, default: 50 },
   errorAt: {
     label: "error at %",
@@ -156,7 +156,9 @@ const QUOTA_SETTINGS: Readonly<Record<string, SettingDecl>> = {
   },
 };
 
-function budgetSettings(budget: number): Readonly<Record<string, SettingDecl>> {
+function budgetSettings(
+  budget: number,
+): Readonly<Record<string, AuthoredSettingDecl>> {
   return {
     budget: {
       label: "budget $",
@@ -1701,7 +1703,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     formatResetCountdown:
       '{{ template "formatLongTimeRemaining" (add 1 (minutesUntilReset .)) }}',
   },
-} satisfies BaseDslConfig;
+} satisfies AuthoredDslConfig;
 
 // [LAW:locality-or-seam] The palette names this module-level parse is allowed
 // to accept — DERIVED from RAW_DEFAULT_DSL_CONFIG itself (globals.palette +
@@ -1720,7 +1722,7 @@ const AUTHORED_PALETTE_NAMES = new Set(
     RAW_DEFAULT_DSL_CONFIG.globals.palette,
     ...Object.keys(RAW_DEFAULT_DSL_CONFIG.themeDefaults),
     ...(
-      Object.values(RAW_DEFAULT_DSL_CONFIG.segments) as AuthoredSegmentDecl[]
+      Object.values(RAW_DEFAULT_DSL_CONFIG.segments) as UnresolvedSegmentDecl[]
     ).map((s) => s.palette),
   ].filter((name): name is string => name !== undefined),
 );
@@ -1741,5 +1743,16 @@ export const DEFAULT_DSL_CONFIG: DslConfig = mergeWithDefault(
     JSON.stringify(RAW_DEFAULT_DSL_CONFIG),
     AUTHORED_PALETTE_NAMES,
   ),
-  RAW_DEFAULT_DSL_CONFIG,
+  // The parse holds the whole default, so it merges over nothing.
+  {
+    globals: {},
+    variables: {},
+    segments: {},
+    root: { rows: {} },
+    actions: {},
+    styles: RAW_DEFAULT_DSL_CONFIG.styles,
+    presets: {},
+    helpers: {},
+    themeDefaults: {},
+  },
 );

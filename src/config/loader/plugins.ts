@@ -26,7 +26,7 @@ import {
   type RawDslConfig,
   type RawSegmentDecl,
   resolveSegments,
-  type AuthoredSegmentDecl,
+  type UnresolvedSegmentDecl,
   type SourcePath,
   type SourceVarDecl,
   type VariableDecl,
@@ -613,7 +613,7 @@ function standIn(
   name: string,
   cause: readonly string[],
   placements: readonly SegmentNode[],
-): AuthoredSegmentDecl {
+): UnresolvedSegmentDecl {
   const text = `⚠ ${name}: ${cause.join("; ")}`;
   const values = new Map<string, NonEmpty<SettingValue>>();
   for (const n of placements) {
@@ -644,11 +644,12 @@ function settingFor(
   const [first] = values;
   const numbers = values.filter((v) => typeof v === "number");
   return typeof first === "boolean"
-    ? { label, domain: "bool", default: first }
+    ? { label, domain: { kind: "bool" }, default: first }
     : typeof first === "number"
       ? {
           label,
           domain: {
+            kind: "range",
             min: Math.min(...numbers),
             max: Math.max(...numbers),
             step: 1,
@@ -657,7 +658,7 @@ function settingFor(
         }
       : {
           label,
-          domain: [...new Set(values.map(String))],
+          domain: { kind: "words", words: [...new Set(values.map(String))] },
           default: first,
         };
 }

@@ -37,7 +37,7 @@ import {
   type InsertedBy,
   type LayoutNode,
   type PresetDecl,
-  type AuthoredSegmentDecl,
+  type UnresolvedSegmentDecl,
   type SegmentNode,
   type DraftSlot,
   type PlacementSlot,
@@ -201,7 +201,7 @@ const isChromeExempt = isReservedName;
 interface ChromeArtifacts {
   readonly variables: Record<string, VariableDecl>;
   readonly actions: Record<string, ActionDeclType>;
-  readonly segments: Record<string, AuthoredSegmentDecl>;
+  readonly segments: Record<string, UnresolvedSegmentDecl>;
 }
 
 // [LAW:one-source-of-truth] The domain name every `+` picker ranges, consumed
@@ -470,7 +470,7 @@ export function arrangedSegment(name: string): string | undefined {
 // ones.
 function labelChrome(
   child: SegmentNode,
-  decl: AuthoredSegmentDecl,
+  decl: UnresolvedSegmentDecl,
   ctx: SpliceCtx,
   configure: ConfigureParts,
 ): SegmentNode {
@@ -512,7 +512,7 @@ function labelSegment(
   ctx: SpliceCtx,
   key: string,
   child: SegmentNode,
-  decl: AuthoredSegmentDecl,
+  decl: UnresolvedSegmentDecl,
   text: string,
 ): string {
   const name = `${LABEL_NS}${key}:${child.name}`;

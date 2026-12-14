@@ -17,7 +17,6 @@ import {
   DESCRIBE_BOOL,
   describeRange,
   IMPLIED_MEMBER_DOMAINS,
-  settingDomainArm,
 } from "./dsl-types.js";
 import type { MemberDomain } from "./member-domain.js";
 import type { ActionDecl } from "./action.js";
@@ -68,17 +67,16 @@ interface ControlArms {
   readonly multiple: { readonly multiple: MemberDomain };
 }
 export type ControlDomain = Tagged<"kind", ControlArms>;
+// The domain of a field: a control's, or free text no control shape fits.
+export type FieldDomain = ControlDomain | { readonly kind: "text" };
 
 // [LAW:single-enforcer] A step is a displacement on the setting's grid.
 // The loader and signed click handler check the displacement before clamping.
 export function stepDeltaIssue(
-  domain: ControlDomain | "text" | undefined,
+  domain: FieldDomain | undefined,
   by: number,
 ): string | null {
-  const step =
-    typeof domain === "object" && domain.kind === "range"
-      ? domain.multipleOf
-      : undefined;
+  const step = domain?.kind === "range" ? domain.multipleOf : undefined;
   return step !== undefined && by % step !== 0
     ? `step delta must be a multiple of ${step}, got ${by}`
     : null;
@@ -168,18 +166,19 @@ export function controlDeclOf(decl: SettingDecl): ControlDecl {
 // narrowing alone, so a new arm is a compile error here, not a stepper minted
 // over an undefined range.
 function controlDomainOf(domain: SettingDecl["domain"]): ControlDomain {
-  const arm = settingDomainArm(domain);
-  switch (arm.kind) {
+  switch (domain.kind) {
     case "bool":
-      return arm;
+    case "range":
+      return domain;
     case "theme":
       return { kind: "themes", themes: PLACEMENT_THEMES };
     case "implied":
-      return { kind: "multiple", multiple: IMPLIED_MEMBER_DOMAINS[arm.name] };
-    case "range":
-      return { ...arm.range, kind: "range" };
+      return {
+        kind: "multiple",
+        multiple: IMPLIED_MEMBER_DOMAINS[domain.name],
+      };
     case "words":
-      return { kind: "from", from: arm.words };
+      return { kind: "from", from: domain.words };
   }
 }
 

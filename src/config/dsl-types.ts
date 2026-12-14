@@ -1011,44 +1011,44 @@ export function settingsOf(
     ...seg.settings,
     [THEME_SETTING]: {
       label: THEME_SETTING,
-      domain: "theme",
+      domain: { kind: "theme" },
       default: seg.palette ?? FOLLOW_BAR,
     },
     // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
     // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
-      domain: "effects",
+      domain: { kind: "implied", name: "effects" },
       default: FOLLOW_BAR,
     },
     [VARIATION_SETTING]: {
       label: VARIATION_SETTING,
-      domain: PLACEMENT_VARIATIONS,
+      domain: { kind: "words", words: PLACEMENT_VARIATIONS },
       default: FOLLOW_BAR,
     },
     [SHADE_SETTING]: {
       label: SHADE_SETTING,
-      domain: PLACEMENT_SHADES,
+      domain: { kind: "words", words: PLACEMENT_SHADES },
       default: FOLLOW_BAR,
     },
     [impliedSettingAddress(seg, PALETTE_STYLE_SETTING)]: {
       label: "palette style",
-      domain: placementStyleNames(styles),
+      domain: { kind: "words", words: placementStyleNames(styles) },
       default: FOLLOW_BAR,
     },
     leftEndcap: {
       label: "left endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR,
     },
     rightEndcap: {
       label: "right endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR,
     },
     [impliedSettingAddress(seg, "seam")]: {
       label: "outgoing seam",
-      domain: PLACEMENT_SEAMS,
+      domain: { kind: "words", words: PLACEMENT_SEAMS },
       default: FACING_ENDS,
     },
   };
@@ -1061,31 +1061,45 @@ export type SettingValue = boolean | string | number;
 // [LAW:types-are-the-program] One setting's declaration, discriminated by its
 // DOMAIN — a flag, a closed list of words, or a bounded integer — and each arm
 // carries a default of that arm's own type, so a default outside its kind is
-// unrepresentable. The authored JSON is this shape verbatim: `domain` is
-// `"bool"`, an array of words, or `{ min, max }`.
+// unrepresentable. A file spells the domain by its shape (`"bool"`, a list of
+// words, `{ min, max }`); the loader stamps that arm as `kind`, as it stamps
+// a cache policy's.
+type SettingDomainOf<K extends SettingDomain["kind"]> = Extract<
+  SettingDomain,
+  { readonly kind: K }
+>;
 export type SettingDecl =
   | {
       readonly label: string;
-      readonly domain: "bool";
+      readonly domain: SettingDomainOf<"bool">;
       readonly default: boolean;
     }
   | {
       readonly label: string;
-      readonly domain: readonly string[];
+      readonly domain: SettingDomainOf<"words">;
       readonly default: string;
     }
   | {
       readonly label: string;
-      readonly domain: SettingRange;
+      readonly domain: SettingDomainOf<"range">;
       readonly default: number;
     }
   | {
       // The theme and effect settings every placement inherits from the bar.
       // Their domains are implied by settingsOf, never declared by a segment.
       readonly label: string;
-      readonly domain: "theme" | keyof typeof IMPLIED_MEMBER_DOMAINS;
+      readonly domain: SettingDomainOf<"theme" | "implied">;
       readonly default: string;
     };
+
+interface SettingDomainArms {
+  readonly bool: Readonly<Record<never, never>>;
+  readonly theme: Readonly<Record<never, never>>;
+  readonly implied: { readonly name: keyof typeof IMPLIED_MEMBER_DOMAINS };
+  readonly range: SettingRange;
+  readonly words: { readonly words: readonly string[] };
+}
+export type SettingDomain = Tagged<"kind", SettingDomainArms>;
 
 export interface SettingRange {
   readonly min: number;
@@ -1112,37 +1126,9 @@ export interface SettingOrderProblem {
   readonly message: string;
 }
 
-// A setting's range domain, or undefined for every other arm — the one
-// spelling of "is this setting a number between bounds".
-export function rangeOf(
-  decl: SettingDecl | undefined,
-): SettingRange | undefined {
-  if (decl === undefined) return undefined;
-  const arm = settingDomainArm(decl.domain);
-  return arm.kind === "range" ? arm.range : undefined;
-}
-
-// Each arm of a setting's domain by name. The authored JSON spells the arm
-// by its value's shape, so it is named here once.
-export interface SettingDomainArms {
-  readonly bool: Readonly<Record<never, never>>;
-  readonly theme: Readonly<Record<never, never>>;
-  readonly implied: { readonly name: keyof typeof IMPLIED_MEMBER_DOMAINS };
-  readonly range: { readonly range: SettingRange };
-  readonly words: { readonly words: readonly string[] };
-}
-export type SettingDomainArm = Tagged<"kind", SettingDomainArms>;
-
-// [LAW:single-enforcer] The one place a setting domain's arm is asked.
-export function settingDomainArm(
-  domain: SettingDecl["domain"],
-): SettingDomainArm {
-  if (domain === "bool" || domain === "theme") return { kind: domain };
-  if (typeof domain === "string") return { kind: "implied", name: domain };
-  return "min" in domain
-    ? { kind: "range", range: domain }
-    : { kind: "words", words: domain };
-}
+// A setting's range domain, or undefined for every other arm.
+export const rangeOf = ({ domain }: SettingDecl): SettingRange | undefined =>
+  domain.kind === "range" ? domain : undefined;
 
 // How a flag and a range read in a message, wherever a domain is described.
 export const DESCRIBE_BOOL = BOOLEAN_MEMBERS.join(" or ");
@@ -1179,7 +1165,7 @@ export function inSettingDomain(
   decl: SettingDecl,
   value: SettingValue,
 ): boolean {
-  const arm = settingDomainArm(decl.domain);
+  const arm = decl.domain;
   switch (arm.kind) {
     case "bool":
       return typeof value === "boolean";
@@ -1194,8 +1180,8 @@ export function inSettingDomain(
       return (
         typeof value === "number" &&
         Number.isInteger(value) &&
-        value >= arm.range.min &&
-        value <= arm.range.max
+        value >= arm.min &&
+        value <= arm.max
       );
     case "words":
       return typeof value === "string" && arm.words.includes(value);
@@ -1216,10 +1202,10 @@ export function parseSettingSpelling(
   decl: SettingDecl,
   raw: string,
 ): SettingValue | undefined {
-  const arm = settingDomainArm(decl.domain);
+  const arm = decl.domain;
   switch (arm.kind) {
     case "range":
-      return parseSessionInt(raw, arm.range) ?? undefined;
+      return parseSessionInt(raw, arm) ?? undefined;
     // [LAW:one-source-of-truth] A boolean is spelled in the session store as
     // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
     case "bool":
@@ -1235,7 +1221,7 @@ export function parseSettingSpelling(
 // How a domain reads in a message: `true or false`, `one of "a", "b"`, or
 // `an integer from 0 to 9`.
 export function describeSettingDomain(decl: SettingDecl): string {
-  const arm = settingDomainArm(decl.domain);
+  const arm = decl.domain;
   switch (arm.kind) {
     case "bool":
       return DESCRIBE_BOOL;
@@ -1244,7 +1230,7 @@ export function describeSettingDomain(decl: SettingDecl): string {
     case "implied":
       return IMPLIED_MEMBER_DOMAINS[arm.name].description;
     case "range":
-      return describeRange(arm.range);
+      return describeRange(arm);
     case "words":
       return oneOf(arm.words);
   }
@@ -1258,7 +1244,7 @@ export function describeSettingDomain(decl: SettingDecl): string {
 // its `inheritedSegments` set (loader/segments.ts), and mergeWithDefault lays
 // the delta over that base field by field (loader/merge.ts), so a file that
 // pins one `palette` never restates — or shadows — the bundled template.
-export type RawSegmentDecl = Omit<AuthoredSegmentDecl, "template"> & {
+export type RawSegmentDecl = Omit<UnresolvedSegmentDecl, "template"> & {
   readonly template?: string;
 };
 
@@ -1269,7 +1255,7 @@ type SegmentResolved = Pick<
 >;
 
 // A segment as a file writes it.
-export type AuthoredSegmentDecl = Omit<SegmentDecl, keyof SegmentResolved> &
+export type UnresolvedSegmentDecl = Omit<SegmentDecl, keyof SegmentResolved> &
   Partial<SegmentResolved>;
 
 export type JustifyMode = "left" | "center" | "right";
@@ -1288,7 +1274,7 @@ export const TRUNCATE_MODES: readonly TruncateMode[] = [
 
 // [LAW:single-enforcer] The one place a merged segment asks whether its
 // author set a field, so nothing that reads one asks again.
-export const resolveSegment = (seg: AuthoredSegmentDecl): SegmentDecl => ({
+export const resolveSegment = (seg: UnresolvedSegmentDecl): SegmentDecl => ({
   ...seg,
   width: seg.width ?? "auto",
   justify: seg.justify ?? "left",
@@ -1298,14 +1284,96 @@ export const resolveSegment = (seg: AuthoredSegmentDecl): SegmentDecl => ({
 });
 
 export const resolveSegments = (
-  segments: Readonly<Record<string, AuthoredSegmentDecl>>,
+  segments: Readonly<Record<string, UnresolvedSegmentDecl>>,
 ): Record<string, SegmentDecl> =>
   Object.fromEntries(
     Object.entries(segments).map(([name, seg]) => [name, resolveSegment(seg)]),
   );
 
-// A config whose segments may leave layout fields unset: the base a file
-// merges over, before the merge resolves them.
-export type BaseDslConfig = Omit<DslConfig, "segments"> & {
+// [LAW:one-source-of-truth] The config as a file writes it, derived from the
+// loaded config so a field cannot drift between the two: each stamped arm in
+// the spelling the loader stamps it from, each field the merge resolves
+// optional.
+type AuthoredSettingDomain<D> = D extends { kind: "bool" | "theme" }
+  ? D["kind"]
+  : D extends { kind: "implied"; name: infer N }
+    ? N
+    : D extends { kind: "range" }
+      ? SettingRange
+      : readonly string[];
+type Authored<T> = T extends { readonly cache: CacheDecl }
+  ? Omit<T, "cache"> & { readonly cache: AuthoredCacheDecl }
+  : T extends SettingDecl
+    ? Omit<T, "domain"> & {
+        readonly domain: AuthoredSettingDomain<T["domain"]>;
+      }
+    : T;
+type AuthoredRecord<T> = Readonly<Record<string, Authored<T>>>;
+export type AuthoredSettingDecl = Authored<SettingDecl>;
+export type AuthoredSegmentDecl = Omit<
+  SegmentDecl,
+  keyof SegmentResolved | "settings"
+> &
+  Partial<Omit<SegmentResolved, "vars">> & {
+    readonly vars?: AuthoredRecord<VariableDecl>;
+    readonly settings?: AuthoredRecord<SettingDecl>;
+  };
+export type AuthoredDslConfig = Omit<DslConfig, "variables" | "segments"> & {
+  readonly variables: AuthoredRecord<VariableDecl>;
   readonly segments: Readonly<Record<string, AuthoredSegmentDecl>>;
 };
+
+const authoredVars = (
+  vars: Readonly<Record<string, VariableDecl>>,
+): AuthoredRecord<VariableDecl> =>
+  Object.fromEntries(
+    Object.entries(vars).map(([name, v]) => [
+      name,
+      hasCacheField(v) ? { ...v, cache: authoredCache(v.cache) } : v,
+    ]),
+  );
+
+const hasArm =
+  <K extends SettingDomain["kind"]>(kind: K) =>
+  (
+    decl: SettingDecl,
+  ): decl is Extract<SettingDecl, { readonly domain: { readonly kind: K } }> =>
+    decl.domain.kind === kind;
+
+function authoredSetting(decl: SettingDecl): AuthoredSettingDecl {
+  if (hasArm("bool")(decl)) return { ...decl, domain: "bool" };
+  if (hasArm("words")(decl)) return { ...decl, domain: decl.domain.words };
+  if (hasArm("range")(decl)) {
+    const { kind: _kind, ...range } = decl.domain;
+    return { ...decl, domain: range };
+  }
+  const { domain } = decl;
+  return { ...decl, domain: domain.kind === "theme" ? "theme" : domain.name };
+}
+
+// The loaded config in the spelling a file writes it.
+export function authoredConfig(config: DslConfig): AuthoredDslConfig {
+  return {
+    ...config,
+    variables: authoredVars(config.variables),
+    segments: Object.fromEntries(
+      Object.entries(config.segments).map(
+        ([name, { vars, settings, ...seg }]) => [
+          name,
+          {
+            ...seg,
+            vars: authoredVars(vars),
+            ...(settings && {
+              settings: Object.fromEntries(
+                Object.entries(settings).map(([n, d]) => [
+                  n,
+                  authoredSetting(d),
+                ]),
+              ),
+            }),
+          },
+        ],
+      ),
+    ),
+  };
+}

@@ -14,12 +14,11 @@
 // DEFAULT_DSL_CONFIG from default-dsl-config.ts and pass it explicitly.
 
 import {
-  type BaseDslConfig,
   type DslConfig,
   resolveSegments,
   type PresetDecl,
   type RawDslConfig,
-  type AuthoredSegmentDecl,
+  type UnresolvedSegmentDecl,
 } from "../dsl-types.js";
 import { EMPTY_ROWS, mergeRoot } from "../root.js";
 import { PAYLOAD_INPUTS } from "../payload-inputs.js";
@@ -44,7 +43,7 @@ import { PAYLOAD_INPUTS } from "../payload-inputs.js";
  */
 export function mergeWithDefault(
   raw: RawDslConfig,
-  dflt: BaseDslConfig,
+  dflt: DslConfig,
 ): DslConfig {
   return {
     globals: { ...dflt.globals, ...(raw.globals ?? {}) },
@@ -103,14 +102,14 @@ export function mergeWithDefault(
 // them by name, and a whole-field replace would blank that dispatch with no
 // diagnostic (candybar-templates-zh8b.53s).
 function segmentDeltas(
-  base: Readonly<Record<string, AuthoredSegmentDecl>>,
-  over: Readonly<Record<string, Partial<AuthoredSegmentDecl>>>,
-): Readonly<Record<string, Partial<AuthoredSegmentDecl>>> {
+  base: Readonly<Record<string, UnresolvedSegmentDecl>>,
+  over: Readonly<Record<string, Partial<UnresolvedSegmentDecl>>>,
+): Readonly<Record<string, Partial<UnresolvedSegmentDecl>>> {
   const byName = (
     name: string,
     field: "settings" | "partials",
-    delta: Partial<AuthoredSegmentDecl>,
-  ): Partial<AuthoredSegmentDecl> =>
+    delta: Partial<UnresolvedSegmentDecl>,
+  ): Partial<UnresolvedSegmentDecl> =>
     delta[field] === undefined
       ? delta
       : { ...delta, [field]: { ...base[name]?.[field], ...delta[field] } };

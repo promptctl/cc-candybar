@@ -29,8 +29,7 @@ import {
   type DslConfig,
   type Globals,
   type VariableDecl,
-  authoredCache,
-  hasCacheField,
+  authoredConfig,
   placementId,
   walkNodes,
 } from "../config/dsl-types";
@@ -44,7 +43,6 @@ import type {
   DebugSnapshot,
   DebugWhat,
   SegmentSnapshot,
-  SnapshotVariableDecl,
   VarSnapshot,
 } from "../daemon/foundations/debug-types";
 import {
@@ -356,36 +354,13 @@ function legacyGlobals(globals: Globals): Globals {
   );
 }
 
-const snapshotVariables = (
-  vars: Readonly<Record<string, VariableDecl>>,
-): Record<string, SnapshotVariableDecl> =>
-  Object.fromEntries(
-    Object.entries(vars).map(([name, v]) => [
-      name,
-      hasCacheField(v) ? { ...v, cache: authoredCache(v.cache) } : v,
-    ]),
-  );
-
-function debugConfig(config: DslConfig): DebugConfig {
-  return {
-    ...config,
-    variables: snapshotVariables(config.variables),
-    segments: Object.fromEntries(
-      Object.entries(config.segments).map(([name, seg]) => [
-        name,
-        { ...seg, vars: snapshotVariables(seg.vars) },
-      ]),
-    ),
-  };
-}
-
 export function introspectConfig(
   state: DaemonDslState | null,
   settingsAnimation = true,
   settingsSchema?: number,
 ): DebugConfig | null {
   if (!state) return null;
-  const config = debugConfig(state.config);
+  const config = authoredConfig(state.config);
   const projected = supportsHarmonySettings(settingsSchema)
     ? config
     : {

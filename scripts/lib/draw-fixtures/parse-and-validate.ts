@@ -16,7 +16,6 @@ import {
   type Renderable,
 } from "../../../src/config/dsl-loader";
 import type {
-  BaseDslConfig,
   DslConfig,
   ValidatedConfig,
 } from "../../../src/config/dsl-types";
@@ -60,7 +59,7 @@ function authoredOf(
   filePath: string,
   source: string,
   allowedPalettes: ReadonlySet<string> | undefined,
-  dflt: BaseDslConfig,
+  dflt: DslConfig,
 ): AuthoredConfig {
   const raw = parseDslConfig(
     filePath,
@@ -77,7 +76,7 @@ export function parseAndPlace(
   filePath: string,
   source: string,
   allowedPalettes?: ReadonlySet<string>,
-  dflt: BaseDslConfig = EMPTY_DEFAULT,
+  dflt: DslConfig = EMPTY_DEFAULT,
 ): Renderable {
   return validateRenderable(
     authoredOf(filePath, source, allowedPalettes, dflt),
@@ -91,7 +90,7 @@ export function parseAndValidate(
   filePath: string,
   source: string,
   allowedPalettes?: ReadonlySet<string>,
-  dflt: BaseDslConfig = EMPTY_DEFAULT,
+  dflt: DslConfig = EMPTY_DEFAULT,
 ): ValidatedConfig {
   return validateConfig(
     authoredOf(filePath, source, allowedPalettes, dflt),

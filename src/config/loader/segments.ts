@@ -16,9 +16,9 @@ import { layoutComponent } from "../../click/wire-value.js";
 import {
   JUSTIFY_MODES,
   TRUNCATE_MODES,
-  type BaseDslConfig,
+  type DslConfig,
   type RawSegmentDecl,
-  type AuthoredSegmentDecl,
+  type UnresolvedSegmentDecl,
   type VariableDecl,
 } from "../dsl-types.js";
 import { findKeyLine } from "./diagnostics.js";
@@ -51,7 +51,7 @@ import { settingsDeclSpec } from "./settings.js";
 // loadConfig, so the loader's acceptance and the published schema's cannot
 // name different sets.
 export function inheritableSegmentNames(
-  base: Pick<BaseDslConfig, "segments">,
+  base: Pick<DslConfig, "segments">,
 ): ReadonlySet<string> {
   return new Set(
     Object.keys(base.segments).filter((name) => !isReservedName(name)),
@@ -265,7 +265,7 @@ function varsSpec(): FieldSpec<Readonly<Record<string, VariableDecl>>> {
 // declaration order. The engine runs every spec, rejects unknown keys, and fails
 // the segment when `template` is absent or invalid — the isPlainObject guard,
 // unknown-key loop, result-threading, and optional-omission the old body hand-rolled.
-const SEGMENT_FIELDS: FieldSpecMap<AuthoredSegmentDecl> = {
+const SEGMENT_FIELDS: FieldSpecMap<UnresolvedSegmentDecl> = {
   template: ownTemplateSpec(),
   // [LAW:one-source-of-truth] One row is the whole change: this table is what
   // the validator interprets AND what `segmentDefinitions()` emits into the
@@ -286,7 +286,7 @@ const SEGMENT_FIELDS: FieldSpecMap<AuthoredSegmentDecl> = {
   partials: partialsSpec(),
 };
 
-const SEGMENT_SCHEMA: RecordSchema<AuthoredSegmentDecl> = {
+const SEGMENT_SCHEMA: RecordSchema<UnresolvedSegmentDecl> = {
   noun: "segment key",
   fields: SEGMENT_FIELDS,
 };

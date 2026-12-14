@@ -27,7 +27,7 @@ import type { ActionDecl } from "./action.js";
 import type {
   DisclosureRef,
   LayoutNode,
-  AuthoredSegmentDecl,
+  UnresolvedSegmentDecl,
   SegmentNode,
   VariableDecl,
 } from "./dsl-types.js";
@@ -64,7 +64,7 @@ export const HELP_GLYPH_CLOSED = "(?)";
 export interface HelpArtifacts {
   readonly variables: Record<string, VariableDecl>;
   readonly actions: Record<string, ActionDecl>;
-  readonly segments: Record<string, AuthoredSegmentDecl>;
+  readonly segments: Record<string, UnresolvedSegmentDecl>;
 }
 
 // Mint one `(?)` with its body hung on it: ONE node the caller places as a

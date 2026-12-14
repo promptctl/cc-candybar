@@ -14,13 +14,7 @@
 // pull each other in.
 
 import type { VarType, VarValue } from "../../var-system/types";
-import type {
-  AuthoredCacheDecl,
-  AuthoredSegmentDecl,
-  CacheDecl,
-  DslConfig,
-  VariableDecl,
-} from "../../config/dsl-types";
+import type { AuthoredDslConfig, VariableDecl } from "../../config/dsl-types";
 
 // [LAW:one-source-of-truth] DEBUG_WHATS is the canonical list; DebugWhat is
 // *derived* from it via indexed access on the `as const` tuple type. Adding
@@ -120,18 +114,4 @@ export type DebugSnapshot =
 // [LAW:types-are-the-program] The config as a file writes it: a renderer of
 // one build answers a host of another, so the snapshot carries the shape
 // every build reads, never what a loader resolves.
-type WithAuthoredCache<V> = V extends { readonly cache: CacheDecl }
-  ? Omit<V, "cache"> & { readonly cache: AuthoredCacheDecl }
-  : V;
-export type SnapshotVariableDecl = WithAuthoredCache<VariableDecl>;
-export type DebugConfig = Omit<DslConfig, "variables" | "segments"> & {
-  readonly variables: Readonly<Record<string, SnapshotVariableDecl>>;
-  readonly segments: Readonly<
-    Record<
-      string,
-      Omit<AuthoredSegmentDecl, "vars"> & {
-        readonly vars?: Readonly<Record<string, SnapshotVariableDecl>>;
-      }
-    >
-  >;
-};
+export type DebugConfig = AuthoredDslConfig;
