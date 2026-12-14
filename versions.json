@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1117",
+      "ref": "refs/pull/1117/merge",
+      "sha": "a0f9d7d58cd9c4f5b57159e5169457adb639bb26",
+      "timestamp": "2026-12-14T19:27:39.062Z",
+      "commits": [
+        {
+          "sha": "a0f9d7d58cd9c4f5b57159e5169457adb639bb26",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:25:31-07:00",
+          "message": "Merge 54cd97aa77f4b3156815751401db8d6fb67f3119 into 88547fe4c40d6a5840fd8c158a4d52e3c38b449f\n"
+        },
+        {
+          "sha": "54cd97aa77f4b3156815751401db8d6fb67f3119",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:24:35-07:00",
+          "message": "feat(settings): save to the level the bar shows, and confirm without the bar moving\n\nIn a session that can write more than the user's own file, `💾 save N`\nopens a save menu: one choice per level the session can write. Choosing a\nlevel draws the bar at that level with the unsaved changes on top and\nwrites nothing; `✓ save to <level>` beneath it writes every unsaved change\nto that level's file alone. The bar does not change at the confirm, and\nnothing is left unsaved. Closing the menu draws every level again, so a\nproject that sets its own value takes the bar back as the person's own\nact. A session that can write only the user's file keeps the one-click\nsave, since the bar at that level is the whole bar.\n\nA save now compares the picks against the bar at the level it writes,\nloaded by the save from the files up to that level, and validates them\nwith that bar's gate. It is never refused because a more specific level\nsets the same setting. A persisted click still is, since it promises the\nbar changes.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "b7218a04aebcc5949d1d987143c8ed216d003bf0",
