@@ -68,8 +68,13 @@ const placeOf = ({ id, session, window, left, top, width, height }: Pane) => [
 // tmux's layout leaves give the allocated tile, including a modal scrollbar.
 // A 3.8 session reports a versioned JSON tree. Older servers and legacy
 // control clients use the checksummed compact geometry.
-type Box = Record<"left" | "top" | "width" | "height", number>;
-type Tile = Box & { pane: string };
+interface Tile {
+  pane: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
 function integer(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
@@ -140,14 +145,6 @@ const CLIENT_ROW = {
   ...CLIENT_FIELDS,
   activity: count("#{client_activity}"),
 };
-
-// What a client's terminal has said of it: an availability it reported, or
-// nothing yet. A client that has not reported is waited on as one locating.
-type Heard = Availability | { readonly state: "unheard" };
-const heardOf = (
-  observations: ReadonlyMap<string, Availability>,
-  key: string,
-): Heard => observations.get(key) ?? { state: "unheard" };
 
 export class WindowLayout {
   private readonly predicate: string;
@@ -298,25 +295,29 @@ export class WindowLayout {
     ]);
     // Both reads are on the target's server, so a replacement between them
     // fails the later one and the two never describe different servers.
-    const source = panes.filter((pane) => pane.id === this.target.pane);
+    // A window linked into several sessions lists its panes once in each,
+    // with one window id.
+    const original = panes.find((pane) => pane.id === this.target.pane);
     const owned = panes.filter((pane) => pane.mine);
     const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
-    const original = source[0];
     if (original === undefined || !original.alive) return closed;
     const attached = clientRows
       .filter(
         (row) =>
           !row.control &&
           row.tty.startsWith("/dev/") &&
-          source.some(
-            (pane) =>
-              pane.session === row.session && pane.window === row.window,
-          ),
+          row.window === original.window,
       )
       .map((row) => {
         const client = { tty: row.tty, pid: row.pid };
         const key = clientKey(client);
-        return { row, client, key, observation: heardOf(observations, key) };
+        // A client whose terminal has not reported yet is still locating it.
+        const observation: Availability = observations.get(key) ?? {
+          ...client,
+          kind: "availability",
+          state: "locating",
+        };
+        return { row, client, key, observation };
       });
     const preferredKey = preferred && clientKey(preferred);
     attached.sort(
@@ -331,7 +332,7 @@ export class WindowLayout {
     // Zoom temporarily hides the real tiled geometry until the pane unzooms.
     // A split of a floating pane makes another independently positioned
     // floating pane. It cannot reserve rows in the terminal's tiled layout.
-    if (original.floatingBorder !== null) {
+    if (original.floating) {
       await this.remove(owned);
       return {
         clients,
@@ -340,9 +341,9 @@ export class WindowLayout {
       };
     }
     const floating = new Map(
-      panes.flatMap(({ id, window, floatingBorder }) =>
-        window === original.window && floatingBorder !== null
-          ? [[id, floatingBorder] as const]
+      panes.flatMap(({ id, window, floating, borderLines }) =>
+        window === original.window && floating
+          ? [[id, borderLines === "none" ? 0 : 1] as const]
           : [],
       ),
     );
@@ -363,11 +364,7 @@ export class WindowLayout {
     // supplies its pan offsets and status rows. Neither is portable to peers.
     let issue: string | undefined;
     for (const { row, client, observation } of attached) {
-      if (
-        observation.state === "unheard" ||
-        observation.state === "locating" ||
-        observation.state === "hidden"
-      )
+      if (observation.state === "locating" || observation.state === "hidden")
         continue;
       if (observation.state === "unavailable") {
         issue ??= observation.reason;
@@ -381,12 +378,14 @@ export class WindowLayout {
       }
       if (zoomed) continue;
       const xOffset = row.offsetX;
-      const yOffset = row.offsetY - (row.statusTop ? row.statusRows : 0);
-      const bounds = (pane: Pane, top: number, rows: number) => ({
-        column: pane.left - xOffset,
+      const yOffset =
+        row.offsetY - (row.statusPosition === "top" ? row.statusRows : 0);
+      // Where a pane's rows fall in the client's terminal.
+      const bounds = ({ left, top, width, height }: Omit<Tile, "pane">) => ({
+        column: left - xOffset,
         row: top - yOffset,
-        width: pane.width,
-        height: rows,
+        width,
+        height,
       });
       const fits = (box: ReturnType<typeof bounds>) =>
         box.column >= 0 &&
@@ -404,7 +403,11 @@ export class WindowLayout {
           issue ??= "Claude's tmux pane is too small for the inset reservation";
         continue;
       }
-      const prospective = bounds(anchor, bottom - reserved, reserved);
+      const prospective = bounds({
+        ...anchor,
+        top: bottom - reserved,
+        height: reserved,
+      });
       if (!fits(prospective)) {
         issue ??= "Reserved pane is outside the terminal viewport";
         continue;
@@ -434,7 +437,7 @@ export class WindowLayout {
         continue;
       }
       keep = actual;
-      const box = bounds(actual, actual.top, actual.height);
+      const box = bounds(actual);
       if (fits(box))
         return {
           clients,
@@ -447,8 +450,7 @@ export class WindowLayout {
       const pending = attached.some(
         (a) =>
           a.key === preferredKey &&
-          (a.observation.state === "unheard" ||
-            a.observation.state === "locating" ||
+          (a.observation.state === "locating" ||
             a.observation.state === "remeasuring"),
       );
       const zoom =

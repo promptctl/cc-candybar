@@ -36,12 +36,18 @@ export const flag = (format: string): Field<boolean> => ({
     return word === "1";
   },
 });
-// A pan offset tmux leaves empty for a client that has not panned.
-const offset = (format: string): Field<number> => ({
+// A fact tmux prints as one of a known set of words.
+const oneOf = <W extends string>(
+  format: string,
+  words: readonly W[],
+): Field<W> => ({
   format,
-  read: (word) => count(format).read(word || "0"),
+  read: (word) => {
+    const known = words.find((w) => w === word);
+    if (known === undefined) throw malformed(format, word);
+    return known;
+  },
 });
-const STATUS_ROWS: Readonly<Record<string, number>> = { on: 1, off: 0 };
 
 const PANE_FIELDS = {
   id: text("#{pane_id}"),
@@ -55,13 +61,18 @@ const PANE_FIELDS = {
   active: flag("#{pane_active}"),
   // A pane kept after its process exited has no pid.
   alive: flag("#{?pane_pid,1,0}"),
-  // How far a floating pane's border reaches past it: no cell for `none`, one
-  // for every line style; null for a tiled pane.
-  floatingBorder: {
-    format: "#{?pane_floating_flag,#{pane-border-lines},}",
-    read: (word: string): 0 | 1 | null =>
-      word === "" ? null : word === "none" ? 0 : 1,
-  },
+  // A tmux without floating panes has no flag, and every pane is tiled.
+  floating: flag("#{?pane_floating_flag,1,0}"),
+  // A floating pane's border reaches one cell past it, unless it has none.
+  borderLines: oneOf("#{pane-border-lines}", [
+    "single",
+    "double",
+    "heavy",
+    "simple",
+    "number",
+    "spaces",
+    "none",
+  ]),
 } as const;
 
 const CLIENT_FIELDS = {
@@ -70,19 +81,15 @@ const CLIENT_FIELDS = {
   session: text("#{session_id}"),
   window: text("#{window_id}"),
   control: flag("#{client_control_mode}"),
-  offsetX: offset("#{window_offset_x}"),
-  offsetY: offset("#{window_offset_y}"),
-  statusTop: {
-    format: "#{status-position}",
-    read: (word: string): boolean => word === "top",
-  },
+  // A client that has not panned has no offset, so it is panned by none.
+  offsetX: count("#{?window_offset_x,#{window_offset_x},0}"),
+  offsetY: count("#{?window_offset_y,#{window_offset_y},0}"),
+  statusPosition: oneOf("#{status-position}", ["top", "bottom"]),
   // The rows tmux's status line takes, as its `status` option spells them.
   statusRows: {
     format: "#{status}",
     read: (word: string): number =>
-      Object.hasOwn(STATUS_ROWS, word)
-        ? STATUS_ROWS[word]!
-        : count("#{status}").read(word),
+      word === "on" ? 1 : word === "off" ? 0 : count("#{status}").read(word),
   },
 } as const;
 
