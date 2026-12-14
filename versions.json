@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1114",
+      "ref": "refs/pull/1114/merge",
+      "sha": "e48f8b5a22d399e37eab0584e07ce8e280e9c04d",
+      "timestamp": "2026-12-14T18:20:21.785Z",
+      "commits": [
+        {
+          "sha": "e48f8b5a22d399e37eab0584e07ce8e280e9c04d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:18:09-07:00",
+          "message": "Merge 44a4f6d613274e35267a642e3f7a08740ebdfd7f into a7f0514ae3ccc7eb141f97517275db991e1eb338\n"
+        },
+        {
+          "sha": "44a4f6d613274e35267a642e3f7a08740ebdfd7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:17:51-07:00",
+          "message": "fix(test): launch Chrome once under its own budget before the window replays\n\nEach replay is its own headless Chrome process. The first one on a runner also paid the machine's cold start inside its 30 s test budget, and on a loaded CI runner (run 49351148401) it timed out as a replay failure while the six later replays passed at ~6.5 s each. A beforeAll now launches Chrome once with a 90 s budget and fails loudly naming the launch and its elapsed time.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1112",
       "ref": "refs/pull/1112/merge",
       "sha": "645a2c2b7d7d903618a7746593ea0ad00f4870f2",
