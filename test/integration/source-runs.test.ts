@@ -26,6 +26,7 @@ import { runOf, type SourceIdentity } from "../../src/facts/source-identity";
 import { shellEnvOf } from "../../src/config/shell-env";
 import type { Environment } from "../../src/daemon/foundations/session-env";
 import { ok } from "../../src/utils/outcome";
+import { SessionState } from "../../src/renderer/session-state";
 
 const TEXT: SourceParse = { kind: "text", default: undefined };
 // The variables a shell source here runs in: the base set a declaration
@@ -57,7 +58,7 @@ function rig(inherited: NodeJS.ProcessEnv = {}) {
   // A session's registry, its programs run in `environment`.
   const registry = (environment: Environment = {}): Held => {
     const store = new VariableStore(clock);
-    const r = new SourceRegistry(store, SAMPLE_REGION, "");
+    const r = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const reference = collectedRuns({ sourceRuns: runs, ledger }, r, ok(environment));
     r.bindInputs({
       session: () => {

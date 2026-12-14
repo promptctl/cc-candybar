@@ -16,6 +16,7 @@ import {
   runInAction as mobxRunInAction,
   type IObservableValue,
   type IComputedValue,
+  type ObservableMap,
 } from "mobx";
 import {
   PendingValueError,
@@ -147,7 +148,7 @@ interface KeepAliveComputed<T> extends IComputedValue<T> {
 }
 
 // [LAW:one-type-per-behavior] A value the store derives, whatever it is a
-// value of: a variable (ComputedNode, ProjectionNode), or a template a draw
+// value of: a variable (DerivedNode), or a template a draw
 // evaluates (a placement's parts, src/dsl/parts.ts). Read is the whole of it.
 export interface Derived<T> {
   read(): T;
@@ -227,63 +228,22 @@ class Projected<T> implements Derived<T> {
   }
 }
 
-class ComputedNode implements VarNode {
-  readonly kind = "computed" as const;
-  private readonly cell: Kept<VarValue>;
-
+// A variable the store derives: kept until what it read changes (computed),
+// or derived at every read (projection). Its freshness is what it read, so it
+// has no age.
+class DerivedNode implements VarNode {
   constructor(
     readonly name: string,
     readonly type: VarType,
-    deriver: () => VarValue,
-  ) {
-    this.cell = new Kept(`Variable "${name}"`, () => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "computed result");
-      return v;
-    });
-  }
-
-  read(): VarValue {
-    return this.cell.read();
-  }
-
-  release(): void {
-    this.cell.release();
-  }
-
-  lastUpdatedMs(): null {
-    // [LAW:no-defensive-null-guards] Computed nodes have no single
-    // "updated" moment — the cache is valid until a tracked dep changes.
-    // Returning null is structurally distinct from "updated at 0," so a
-    // consumer can render "—" for computed and a real age for boxes.
-    return null;
-  }
-}
-
-// A projection holds no value: each read runs its deriver, at the draw in
-// progress. Nothing cached reads one, so it has no subscriptions to release.
-class ProjectionNode implements VarNode {
-  readonly kind = "projection" as const;
-  private readonly cell: Projected<VarValue>;
-
-  constructor(
-    readonly name: string,
-    readonly type: VarType,
-    deriver: () => VarValue,
-  ) {
-    this.cell = new Projected(() => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "projection result");
-      return v;
-    });
-  }
+    readonly kind: Derivation,
+    private readonly cell: Derived<VarValue>,
+  ) {}
 
   read(): VarValue {
     return this.cell.read();
   }
 
   lastUpdatedMs(): null {
-    // Derived on every read: it has no age.
     return null;
   }
 }
@@ -351,32 +311,20 @@ class DocumentCell implements DocumentNode {
 // a plugin source's reading, as its view's payload carries it — rather than
 // written by a scan. Kept until what it read changes, and compared by content
 // exactly as a written document is, so a payload recomputed with the same
-// reading wakes nobody.
+// reading wakes nobody. Derived: its freshness is what it read.
 class DerivedDocument implements DocumentNode {
   readonly kind = "document" as const;
-  private readonly cell: Kept<DocumentReading>;
 
   constructor(
     readonly name: string,
-    deriver: () => DocumentReading,
-  ) {
-    this.cell = new Kept(
-      `Variable "${name}"`,
-      () => shaped(deriver()),
-      sameDocument,
-    );
-  }
+    private readonly cell: Derived<DocumentReading>,
+  ) {}
 
   read(): DocumentReading {
     return this.cell.read();
   }
 
-  release(): void {
-    this.cell.release();
-  }
-
   lastUpdatedMs(): null {
-    // Derived: its freshness is what it read, as a computed's is.
     return null;
   }
 }
@@ -437,27 +385,40 @@ function assertType(
 // its own nodes, so no session's write lands in another session's values, and
 // a directory value is one node however many sessions read it.
 
-// What a store reads through to: a view's directory store. A directory reads
-// through to this, which holds nothing.
-interface Beneath {
-  has(name: string): boolean;
-  names(): string[];
-  find(name: string): StoreNode | undefined;
+type Layer = ObservableMap<string, StoreNode>;
+
+// A store's flat names, and every interior prefix they nest under ("git" for
+// "git.branch").
+export interface ScopeShape {
+  readonly names: ReadonlySet<string>;
+  readonly namespaces: ReadonlySet<string>;
 }
 
-const NOTHING_BENEATH: Beneath = {
-  has: () => false,
-  names: () => [],
-  find: () => undefined,
-};
+function shapeOf(names: readonly string[]): ScopeShape {
+  return {
+    names: new Set(names),
+    namespaces: new Set(
+      names.flatMap((name) =>
+        name
+          .split(".")
+          .slice(0, -1)
+          .map((_, i, parts) => parts.slice(0, i + 1).join(".")),
+      ),
+    ),
+  };
+}
 
-export class VariableStore implements Beneath {
+export class VariableStore {
   // [LAW:one-source-of-truth] `clock` stamps when each box and document last
-  // changed; a child store reads the same one as its parent.
+  // changed; a view reads the same one as its directory. `beneath` is the
+  // node layers a view reads through to, nearest first; a directory has none.
   constructor(
     readonly clock: Pick<Timekeeper, "now" | "after">,
-    private readonly parent: Beneath = NOTHING_BENEATH,
-  ) {}
+    private readonly beneath: readonly Layer[] = [],
+  ) {
+    this.layers = [this.nodes, ...beneath];
+    this.shape = new Kept("Scope shape", () => shapeOf(this.names()));
+  }
 
   // [LAW:no-ambient-temporal-coupling] Which names are declared is itself
   // observable: a reaction that read a name before its declaration (a cache
@@ -467,18 +428,37 @@ export class VariableStore implements Beneath {
   private readonly nodes = observable.map<string, StoreNode>(undefined, {
     deep: false,
   });
+  // Every layer a read searches: this store's own nodes, then beneath.
+  private readonly layers: readonly Layer[];
+
+  // A session's view over this store: its own nodes, reading through to these.
+  view(): VariableStore {
+    return new VariableStore(this.clock, this.layers);
+  }
 
   defineBox(name: string, type: VarType, initial: VarValue | Pending): void {
-    this.declare(name, new BoxNode(name, type, initial, this.clock));
+    this.declare(name, () => new BoxNode(name, type, initial, this.clock));
   }
 
   defineDocument(name: string, initial: DocumentReading): void {
-    this.declare(name, new DocumentCell(name, initial, this.clock));
+    this.declare(name, () => new DocumentCell(name, initial, this.clock));
   }
 
   // A document whose reading the deriver computes from what it reads.
   defineDerivedDocument(name: string, deriver: () => DocumentReading): void {
-    this.declare(name, new DerivedDocument(name, deriver));
+    this.declare(
+      name,
+      () =>
+        new DerivedDocument(
+          name,
+          this.hold(
+            `Variable "${name}"`,
+            "computed",
+            () => shaped(deriver()),
+            sameDocument,
+          ),
+        ),
+    );
   }
 
   // Computed deriver receives a `read` function that returns the value
@@ -500,8 +480,21 @@ export class VariableStore implements Beneath {
     deriver: (read: (other: string) => VarValue) => VarValue,
   ): void {
     const reader = (other: string): VarValue => this.read(other);
-    const Node = derivation === "computed" ? ComputedNode : ProjectionNode;
-    this.declare(name, new Node(name, type, () => deriver(reader)));
+    const checked = (): VarValue => {
+      const v = deriver(reader);
+      assertType(name, type, v, `${derivation} result`);
+      return v;
+    };
+    this.declare(
+      name,
+      () =>
+        new DerivedNode(
+          name,
+          type,
+          derivation,
+          this.hold(`Variable "${name}"`, derivation, checked),
+        ),
+    );
   }
 
   // A derived value of this store that is no variable — a template a draw
@@ -512,14 +505,25 @@ export class VariableStore implements Beneath {
     derivation: Derivation,
     deriver: () => T,
   ): Derived<T> {
-    this.refuseDisposed(`Derived value "${name}"`);
+    return this.hold(`Derived value "${name}"`, derivation, deriver);
+  }
+
+  // Every derived value the store holds: a kept one is released with it; a
+  // projection holds nothing to release.
+  private hold<T>(
+    what: string,
+    derivation: Derivation,
+    deriver: () => T,
+    equals?: (a: T, b: T) => boolean,
+  ): Derived<T> {
+    this.refuseDisposed(what);
     if (derivation === "projection") return new Projected(deriver);
-    const kept = new Kept(`Derived value "${name}"`, deriver);
+    const kept = new Kept(what, deriver, equals);
     this.kept.push(kept);
     return kept;
   }
 
-  private readonly kept: Array<Kept<unknown>> = [];
+  private readonly kept: Array<Pick<Kept<unknown>, "release">> = [];
 
   read(name: string): VarValue {
     return this.requireVar(name).read();
@@ -585,7 +589,7 @@ export class VariableStore implements Beneath {
   }
 
   has(name: string): boolean {
-    return this.nodes.has(name) || this.parent.has(name);
+    return this.layers.some((layer) => layer.has(name));
   }
 
   getType(name: string): VarType {
@@ -658,8 +662,16 @@ export class VariableStore implements Beneath {
   }
 
   names(): string[] {
-    return [...this.parent.names(), ...this.nodes.keys()];
+    return this.layers.toReversed().flatMap((layer) => [...layer.keys()]);
   }
+
+  // The names a template scope navigates, recomputed only when a declaration
+  // moves them rather than at every scope a render builds.
+  scopeShape(): ScopeShape {
+    return this.shape.read();
+  }
+
+  private readonly shape: Kept<ScopeShape>;
 
   // Release every computed's subscriptions, so nothing outliving this store
   // (the daemon-wide SessionState atom) keeps it reachable. The store's own
@@ -679,30 +691,22 @@ export class VariableStore implements Beneath {
     // reporting the same computeds twice.
     if (this.disposed) return 0;
     this.disposed = true;
-    let released = 0;
     mobxRunInAction(() => {
-      for (const node of this.nodes.values()) {
-        if (node instanceof ComputedNode || node instanceof DerivedDocument) {
-          node.release();
-          released++;
-        }
-      }
       for (const kept of this.kept) kept.release();
+      this.shape.release();
     });
-    return released + this.kept.length;
+    return this.kept.length;
   }
 
   private disposed = false;
 
-  // The node `name` names here or beneath, or none.
-  find(name: string): StoreNode | undefined {
-    return this.nodes.get(name) ?? this.parent.find(name);
-  }
-
+  // The nearest layer's node for `name`.
   private requireNode(name: string): StoreNode {
-    const node = this.find(name);
-    if (!node) throw new ReferenceError(`Unknown variable "${name}"`);
-    return node;
+    for (const layer of this.layers) {
+      const node = layer.get(name);
+      if (node !== undefined) return node;
+    }
+    throw new ReferenceError(`Unknown variable "${name}"`);
   }
 
   // [LAW:single-enforcer] The one door a write takes: a node of this store.
@@ -710,7 +714,7 @@ export class VariableStore implements Beneath {
   private requireOwn(name: string): StoreNode {
     const node = this.nodes.get(name);
     if (node !== undefined) return node;
-    if (this.parent.has(name)) {
+    if (this.beneath.some((layer) => layer.has(name))) {
       throw new Error(
         `Variable "${name}" lives in the directory's store; a session's view cannot write it`,
       );
@@ -740,11 +744,11 @@ export class VariableStore implements Beneath {
     }
   }
 
-  private declare(name: string, node: StoreNode): void {
+  private declare(name: string, node: () => StoreNode): void {
     this.refuseDisposed(`Variable "${name}"`);
     if (this.has(name)) {
       throw new Error(`Variable "${name}" is already declared`);
     }
-    mobxRunInAction(() => this.nodes.set(name, node));
+    mobxRunInAction(() => this.nodes.set(name, node()));
   }
 }

@@ -8,7 +8,7 @@
 // The engine's getField() uses `name in obj` before `obj[name]`, so the
 // proxy must define a `has` trap as well as `get`.
 
-import type { VariableStore } from "../var-system/store.js";
+import type { ScopeShape, VariableStore } from "../var-system/store.js";
 import { PendingValueError, type JsonValue } from "../var-system/types.js";
 import type { Present } from "../utils/outcome.js";
 
@@ -16,26 +16,7 @@ import type { Present } from "../utils/outcome.js";
 // Call once per render; the returned object is a read-only view of the store
 // at evaluation time — do not cache across renders.
 export function buildScope(store: VariableStore): object {
-  const names = new Set(store.names());
-  return makeProxy(store, { names, namespaces: namespacesOf(names) }, "");
-}
-
-// The store's flat names, and every interior prefix they nest under ("git"
-// for "git.branch"), each known once per scope rather than searched per read.
-interface Shape {
-  readonly names: ReadonlySet<string>;
-  readonly namespaces: ReadonlySet<string>;
-}
-
-function namespacesOf(names: ReadonlySet<string>): ReadonlySet<string> {
-  return new Set(
-    [...names].flatMap((name) =>
-      name
-        .split(".")
-        .slice(0, -1)
-        .map((_, i, parts) => parts.slice(0, i + 1).join(".")),
-    ),
-  );
+  return makeProxy(store, store.scopeShape(), "");
 }
 
 // [LAW:types-are-the-program] Only the bar's root carries this identity.
@@ -56,7 +37,11 @@ export function pluginContext(data: unknown, namespace: string): unknown {
 
 // `path` is the dotted prefix a key joins onto: "" at the root, "git." under
 // the git namespace.
-function makeProxy(store: VariableStore, shape: Shape, path: string): object {
+function makeProxy(
+  store: VariableStore,
+  shape: ScopeShape,
+  path: string,
+): object {
   return new Proxy(Object.create(null) as object, {
     has(_, key: string | symbol): boolean {
       if (key === BAR_ROOT) return path === "";

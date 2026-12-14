@@ -316,8 +316,7 @@ type CacheArm = CacheDecl extends infer D
 
 // [LAW:dataflow-not-control-flow] One row per CacheDecl arm, keyed by the one
 // property that spells it; the mapped type makes the compiler demand a row for
-// every arm. [LAW:parse-dont-validate] The loader admits exactly one arm key,
-// so the key a declaration carries is its discriminator.
+// every arm.
 const CACHE_POLICY: {
   readonly [K in CacheArm]: (
     cache: Extract<CacheDecl, Record<K, unknown>>,
@@ -386,15 +385,13 @@ interface Declaring {
 }
 
 type DeclKind = ResolvedVariableDecl["kind"];
+type DeclOf = { [K in DeclKind]: Extract<ResolvedVariableDecl, { kind: K }> };
 
 // [LAW:single-enforcer] One table dispatches every VariableDecl kind to its
 // SourceRegistry method; the mapped type makes the compiler demand a row per
 // kind. No other code path declares variables.
 const DECLARE: {
-  readonly [K in DeclKind]: (
-    decl: Extract<ResolvedVariableDecl, { kind: K }>,
-    d: Declaring,
-  ) => void;
+  readonly [K in DeclKind]: (decl: DeclOf[K], d: Declaring) => void;
 } = {
   literal: (decl, d) =>
     d.registry.declareLiteral(d.name, decl.value as string | number | boolean),
@@ -454,11 +451,13 @@ const DECLARE: {
   },
 };
 
-function declareOne(decl: ResolvedVariableDecl, d: Declaring): void {
-  (DECLARE[decl.kind] as (decl: ResolvedVariableDecl, d: Declaring) => void)(
-    decl,
-    d,
-  );
+// `kind` correlates the declaration with its row.
+function declareOne<K extends DeclKind>(
+  kind: K,
+  decl: DeclOf[K],
+  d: Declaring,
+): void {
+  DECLARE[kind](decl, d);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -700,7 +699,7 @@ export function declareDslVariables(
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf.get(name)!)) continue;
     try {
-      declareOne(decl, {
+      declareOne(decl.kind, decl, {
         registry,
         name,
         at,

@@ -172,7 +172,7 @@ class ProbeStore extends VariableStore {}
 // of the compile after the registry is disposed.
 const drawAlone = (config: ValidatedConfig, compiled: CompiledConfig): ProbeStore => {
   const store = new ProbeStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   declareDslVariables(config, registry, withoutCheckout(dir), EVERY_SCOPE);
   drawPayload(
     config,

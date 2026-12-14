@@ -109,19 +109,20 @@ const forever = (): ClockReads => ({
   validFrom: -Infinity,
   validUntil: Infinity,
 });
-let drawing: Drawing | null = null;
-
-// Where clock reads land: the innermost timed answer, else the draw. Outside
-// both they land in a sink nobody reads. `derivation` is the MobX derivation
-// allowed to read the clock into it; a draw's and the idle sink's is no
-// derivation at all.
-interface Sink {
+// Where a draw's clock reads land: the draw's own reads, or the innermost
+// timed answer's within it. `derivation` is the MobX derivation allowed to
+// read the clock into them; the draw's own is none.
+interface Collector {
   readonly reads: ClockReads;
   readonly derivation: unknown;
 }
-const NO_DERIVATION = Symbol("no derivation");
-const IDLE: Sink = { reads: forever(), derivation: NO_DERIVATION };
-let sink: Sink = IDLE;
+
+// The draw in progress and its innermost collector, or none between draws.
+interface ClockContext {
+  readonly drawing: Drawing;
+  readonly collector: Collector;
+}
+let context: ClockContext | null = null;
 
 // A projected variable executes inside its caller's derivation. An
 // intervening ordinary computed has its own identity and may never read the
@@ -132,13 +133,13 @@ export function timedAnswer<T>(evaluate: () => T): {
   value: T;
   reads: ClockReads;
 } {
-  const previous = sink;
+  const outer = drawInProgress("timed answer");
   const reads = forever();
-  sink = { reads, derivation: tracking() };
+  context = { ...outer, collector: { reads, derivation: tracking() } };
   try {
     return { value: evaluate(), reads };
   } finally {
-    sink = previous;
+    context = outer;
   }
 }
 
@@ -147,9 +148,10 @@ function hear(into: ClockReads, mark: ValidityInterval): void {
   into.validUntil = Math.min(into.validUntil, mark.validUntil);
 }
 
-// Replay a cached child's observations into the parent that actually read it.
+// Replay a cached child's observations into the parent that actually read it,
+// within the draw that reads it.
 export function hearClockReads(reads: ClockReads): void {
-  const into = sink.reads;
+  const into = drawInProgress("cached clock reads").collector.reads;
   hear(into, reads);
   if (reads.instant !== undefined) into.instant = reads.instant;
   if (reads.requiresDate) into.requiresDate = true;
@@ -190,7 +192,7 @@ export interface BoundClock extends Disposable {
 // cells. A template decision can affect output without emitting a fragment,
 // so the draw also collects the validity intervals reported by those decisions.
 export function bindClock(at: Instant, timeline: Timeline): BoundClock {
-  if (drawing !== null) {
+  if (context !== null) {
     throw new Error("a draw is already in progress: draws do not nest");
   }
   const bound: Drawing = {
@@ -199,20 +201,25 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     frame: {
       time: at,
       onValidity: (interval) => {
-        hear(sink.reads, interval);
+        hear(drawInProgress("validity").collector.reads, interval);
       },
     },
     reads: forever(),
   };
-  drawing = bound;
-  const outer = sink;
-  sink = { reads: bound.reads, derivation: NO_DERIVATION };
+  const own: ClockContext = {
+    drawing: bound,
+    collector: { reads: bound.reads, derivation: null },
+  };
+  context = own;
   return {
     heard: () => bound.reads.instant ?? bound.reads.validUntil,
     validAt: (next) => validClockReads(bound.reads, next, timeline),
+    // [LAW:no-silent-failure] A draw ends only from its own scope, with no
+    // timed answer open inside it.
     [disposeSymbol]: () => {
-      drawing = null;
-      sink = outer;
+      if (context !== own)
+        throw new Error("a draw ended inside a timed answer or another draw");
+      context = null;
     },
   };
 }
@@ -237,7 +244,7 @@ export function requireDrawInput(path: string): void {
   const derivation = tracking();
   if (
     derivation &&
-    derivation !== sink.derivation &&
+    derivation !== context?.collector.derivation &&
     derivation !== drawInputReader
   )
     throw new Error(
@@ -245,17 +252,22 @@ export function requireDrawInput(path: string): void {
     );
 }
 
-function drawInProgress(read: string): Drawing {
+function drawInProgress(read: string): ClockContext {
+  if (context === null) {
+    throw new Error(`the clock was read outside a draw (${read})`);
+  }
+  return context;
+}
+
+// A read of the clock itself: only the derivation collecting it may make one.
+function clockRead(read: string): ClockContext {
   const derivation = tracking();
-  if (derivation && derivation !== sink.derivation) {
+  if (derivation && derivation !== context?.collector.derivation) {
     throw new Error(
       `the clock was read by a value that keeps its answer (${read}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant — name it: {{ .clock }}`,
     );
   }
-  if (drawing === null) {
-    throw new Error(`the clock was read outside a draw (${read})`);
-  }
-  return drawing;
+  return drawInProgress(read);
 }
 
 // [LAW:types-are-the-program] The one Clock. No module exports it: a function
@@ -263,22 +275,22 @@ function drawInProgress(read: string): Drawing {
 // function passed in `extraFuncs` cannot capture a clock — none is in reach.
 const CLOCK: Clock = {
   civilDate: () => {
-    const bound = drawInProgress("civil date");
-    const reads = sink.reads;
+    const { drawing: bound, collector } = clockRead("civil date");
+    const { reads } = collector;
     const date = dateOf(bound.at);
     if (Number.isNaN(date.getTime())) reads.instant = bound.at;
     else reads.requiresDate = true;
     return date;
   },
   now: () => {
-    const bound = drawInProgress("now");
-    sink.reads.instant = bound.at;
+    const { drawing: bound, collector } = clockRead("now");
+    collector.reads.instant = bound.at;
     return dateOf(bound.at);
   },
-  frame: () => drawInProgress("frame").frame,
+  frame: () => clockRead("frame").drawing.frame,
   timeline: () => {
-    const bound = drawInProgress("timeline");
-    sink.reads.timeline = bound.timeline;
+    const { drawing: bound, collector } = clockRead("timeline");
+    collector.reads.timeline = bound.timeline;
     return bound.timeline;
   },
 };

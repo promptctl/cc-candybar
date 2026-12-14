@@ -80,32 +80,16 @@ import type { Fact } from "../facts/fact.js";
 // A `state` variable reads one key, so the registry takes the keyed reads.
 type StateKeyReader = Pick<SessionStateReader, "get" | "revision">;
 
-// [LAW:no-silent-failure] A registry built without session state (a test that
-// exercises no state variable) holds this one: its revision never moves, and
-// a read of a key throws rather than reading as empty.
-const NO_SESSION_STATE: StateKeyReader = {
-  get: (_session, key) => {
-    throw new Error(
-      `state key "${key}": SourceRegistry was constructed without a SessionState — ` +
-        `state-kind variables require a SessionState (the daemon provides one; tests must supply one)`,
-    );
-  },
-  revision: () => 0,
-};
-
-// What a session's view reads through to: its directory home, whose values
-// and records are its own. A directory reads through to nothing.
-interface Home {
-  getLastError(name: string): LastError | undefined;
-  cachePolicyFaults(): ReadonlyMap<string, LastError>;
-  holds(name: string): boolean;
+// What a registry is built from. [LAW:locality-or-seam] `sessionState` is
+// injected, so tests substitute a fake and the daemon shares its singleton
+// (one MobX atom, one disk-persistence layer with the click verbs).
+// `defaultEmptyValue` is the config's cosmetic `default_empty_value`.
+export interface RegistryOptions {
+  readonly store: VariableStore;
+  readonly region: RegionalSettings;
+  readonly defaultEmptyValue: string;
+  readonly sessionState: StateKeyReader;
 }
-
-const NO_HOME: Home = {
-  getLastError: () => undefined,
-  cachePolicyFaults: () => new Map(),
-  holds: () => false,
-};
 
 export type { ReadMode } from "../facts/source-identity.js";
 
@@ -135,20 +119,24 @@ export type CachePolicy =
   | { readonly kind: "depends_on"; readonly varNames: readonly string[] }
   | { readonly kind: "never" };
 
-// Milliseconds per accepted duration unit.
-const DURATION_UNIT_MS: Readonly<Record<string, number>> = {
-  ms: 1,
-  s: 1_000,
-  m: 60_000,
-  h: 3_600_000,
-};
+// Milliseconds per accepted duration unit; the pattern is built from it.
+const DURATION_UNIT_MS = new Map([
+  ["ms", 1],
+  ["s", 1_000],
+  ["m", 60_000],
+  ["h", 3_600_000],
+]);
+const DURATION = new RegExp(
+  `^(\\d+(?:\\.\\d+)?)(${[...DURATION_UNIT_MS.keys()].join("|")})$`,
+);
 
-// Parse a duration string to milliseconds. The pattern admits only the
-// table's units, so the unit it captures has a row.
+// Parse a duration string to milliseconds.
 export function parseDuration(s: string): number {
-  const m = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(s);
-  if (!m) throw new RangeError(`Invalid duration: "${s}"`);
-  return parseFloat(m[1]!) * DURATION_UNIT_MS[m[2]!]!;
+  const [, amount, unit] = DURATION.exec(s) ?? [];
+  const ms = DURATION_UNIT_MS.get(unit ?? "");
+  if (amount === undefined || ms === undefined)
+    throw new RangeError(`Invalid duration: "${s}"`);
+  return parseFloat(amount) * ms;
 }
 
 // ─── Source-kind option bags ──────────────────────────────────────────────────
@@ -506,21 +494,19 @@ export class SourceRegistry {
     return this.publishedNow.get();
   }
 
-  // defaultEmptyValue is the config's cosmetic `default_empty_value`.
-  //
-  // sessionState lets the daemon inject its singleton so state-kind variables
-  // share one MobX atom and one disk-persistence layer with the click verbs.
-  // Omitted in tests that don't exercise state vars.
-  constructor(
-    private readonly store: VariableStore,
-    readonly region: RegionalSettings,
-    private readonly defaultEmptyValue: string = EMPTY_INPUT.string,
-    // [LAW:locality-or-seam] Injected, so tests can substitute a fake and
-    // the daemon shares its singleton.
-    private readonly sessionState: StateKeyReader = NO_SESSION_STATE,
-    // The directory home a session's view reads through to (`view()`).
-    private readonly home: Home = NO_HOME,
-  ) {
+  private readonly store: VariableStore;
+  readonly region: RegionalSettings;
+  private readonly defaultEmptyValue: string;
+  private readonly sessionState: StateKeyReader;
+
+  constructor(private readonly options: RegistryOptions) {
+    ({
+      store: this.store,
+      region: this.region,
+      defaultEmptyValue: this.defaultEmptyValue,
+      sessionState: this.sessionState,
+    } = options);
+    const { region } = options;
     this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
     this.cleanups.push(observe(this.subscriptionsNow, () => {}));
@@ -536,12 +522,10 @@ export class SourceRegistry {
   // shares the daemon's session state, and is disposed on its
   // own: a session leaving the directory disposes nothing of it.
   view(): SourceRegistry {
-    return new SourceRegistry(
-      new VariableStore(this.store.clock, this.store),
-      this.region,
-      this.defaultEmptyValue,
-      this.sessionState,
+    return new ViewRegistry(
+      { ...this.options, store: this.store.view() },
       this,
+      this.store,
     );
   }
 
@@ -1027,9 +1011,6 @@ export class SourceRegistry {
   // Returns the recorded error for a variable, or undefined if the last
   // resolution succeeded (or the variable has never been resolved).
   getLastError(name: string): LastError | undefined {
-    // A variable's record is its home's: a view asks its directory for a
-    // directory value's.
-    if (!this.declaredHere(name)) return this.home.getLastError(name);
     const read = this.lastErrors.get(name);
     const fault = this.standingFault(name);
     if (fault === undefined) return read;
@@ -1052,7 +1033,6 @@ export class SourceRegistry {
       ...this.runFaults.keys(),
     ]);
     return new Map([
-      ...this.home.cachePolicyFaults(),
       ...[...names].map((name) => [name, this.standingFault(name)!] as const),
     ]);
   }
@@ -1068,16 +1048,6 @@ export class SourceRegistry {
           timestamp: policy.timestamp,
           message: `${policy.message}; ${run.message}`,
         };
-  }
-
-  // Whether `name` lives in this registry's own store, not its directory's.
-  private declaredHere(name: string): boolean {
-    return this.store.has(name) && !this.home.holds(name);
-  }
-
-  // Whether `name` lives in this registry's store.
-  holds(name: string): boolean {
-    return this.store.has(name);
   }
 
   // ─── Lifecycle ────────────────────────────────────────────────────────────
@@ -1278,5 +1248,32 @@ export class SourceRegistry {
         name,
         outcome.kind === "failed" ? outcome.reason : absentReason,
       );
+  }
+}
+
+// A session's view of a directory home (`SourceRegistry.view`): its own
+// records, beside the directory's, whose values and records stay the
+// directory's.
+class ViewRegistry extends SourceRegistry {
+  constructor(
+    options: RegistryOptions,
+    private readonly directory: SourceRegistry,
+    private readonly directoryStore: VariableStore,
+  ) {
+    super(options);
+  }
+
+  // A directory value's record is the directory's.
+  override getLastError(name: string): LastError | undefined {
+    return this.directoryStore.has(name)
+      ? this.directory.getLastError(name)
+      : super.getLastError(name);
+  }
+
+  override cachePolicyFaults(): ReadonlyMap<string, LastError> {
+    return new Map([
+      ...this.directory.cachePolicyFaults(),
+      ...super.cachePolicyFaults(),
+    ]);
   }
 }
