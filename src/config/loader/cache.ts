@@ -5,7 +5,6 @@
 // the cache vocabulary changes — add an arm to CACHE_SCHEMA and CacheDecl.
 
 import {
-  CACHE_KEYS,
   type AuthoredCacheDecl,
   type CacheDecl,
   type VariableDeclWithCache,
@@ -37,7 +36,7 @@ export function requireCache(
   if (raw.cache === undefined) {
     ctx.issues.push({
       path: `${path}.cache`,
-      message: `${kind} variables must declare a cache policy (one of: ${CACHE_KEYS.join(", ")})`,
+      message: `${kind} variables must declare a cache policy (one of: ${Object.keys(CACHE_SCHEMA.arms).join(", ")})`,
       line: findKeyLine(ctx.source, path.split(".")),
     });
     return null;
@@ -60,7 +59,7 @@ export function requireCacheSpec(kind: PolicySourceKind): FieldSpec<CacheDecl> {
 }
 
 // [LAW:types-are-the-program] The cache schema declared as DATA: arm keys in
-// CACHE_KEYS order (the structural messages join them), each arm carrying its
+// the order the structural messages join them, each arm carrying its
 // value-validation predicate and bespoke message. The literal "cache.<key>"
 // prefix is the contract text, independent of the runtime path used for line.
 // [LAW:one-source-of-truth] Each arm's `json` is the schema for the VALUE at its

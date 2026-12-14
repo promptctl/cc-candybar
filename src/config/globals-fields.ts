@@ -723,10 +723,6 @@ const ROWS = Object.entries(GLOBAL_FIELDS) as ReadonlyArray<
   [GlobalField, FieldRow]
 >;
 
-export function globalFieldRow(field: GlobalField): FieldRow {
-  return GLOBAL_FIELDS[field];
-}
-
 export const VALUED_FIELDS = ROWS.filter(
   ([, row]) => row.kind === "session" || row.kind === "config",
 ).map(([field]) => field) as readonly ValuedField[];
