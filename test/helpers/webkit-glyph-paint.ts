@@ -98,6 +98,16 @@ export async function verifyGlyphPaint(
         text: string;
       };
       expect(result).toMatchObject({ painted: true, added: 0, retained: true });
+      // The mount itself refused anything but a painter.
+      expect(
+        await probe(
+          marker,
+          `return window.glyphScene.outcomes(${JSON.stringify(next)})`,
+        ),
+      ).toEqual([
+        { kind: "passing", why: "empty" },
+        { kind: "lasting", why: "unmeasured" },
+      ]);
       expect(result.after).toEqual(result.before);
       expect(result.text).toBe(
         next.rows.flatMap((row) => row.runs.map((run) => run.text)).join(""),

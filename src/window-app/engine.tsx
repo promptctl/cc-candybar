@@ -24,11 +24,13 @@ const UNPAINTED = {
 type Painter = typeof UNPAINTED;
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
+  // The page's one warning path, the engine's port and the painter's alike.
+  const warn = (reason: string): void => console.warn(reason);
   const views = new Map<string, Set<() => void>>();
   const engine = window.CandybarRenderer.windowEngineOf({
     send: (line) => send(line),
     monotonic: () => window.performance.now(),
-    warn: (reason) => console.warn(reason),
+    warn,
     ended: (reason) => {
       throw new Error(reason);
     },
@@ -83,9 +85,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (palette.kind === "passing") return UNPAINTED;
         if (palette.kind === "lasting") {
           if (!warned.has(palette.why))
-            console.warn(
-              `the window bar cannot paint on its canvas: ${palette.why}`,
-            );
+            warn(`the window bar cannot paint on its canvas: ${palette.why}`);
           warned.add(palette.why);
           return UNPAINTED;
         }
