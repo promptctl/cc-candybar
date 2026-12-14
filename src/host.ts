@@ -47,8 +47,7 @@ export function processWorld(): World {
 // shows on every bar.
 export const daemonClock = (): ReportingClock => reportingClock(systemTimers);
 
-// A detached daemon's stderr goes nowhere, so its launch warnings go where
-// the daemon says.
+// A detached daemon's stderr goes nowhere: it says where its warnings go.
 export function daemonWorld(
   observeWarnings: (change: WarningChange) => void,
 ): World<ReportingClock> {

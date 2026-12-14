@@ -120,12 +120,6 @@ const whenClosed = (stream: Readable | Writable, then: () => void): void =>
 
 const CHUNK = 64 * 1024;
 
-const NO_PROCESS: Group = {
-  refuses: false,
-  ended: () => true,
-  deliver: () => {},
-};
-
 export function fakeSpawner(clock: Timekeeper): FakeSpawner {
   const registered: Array<{ match: Match; behaviour: Behaviour }> = [];
   const spawned: Spawn[] = [];
@@ -134,10 +128,6 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
 
   const behaviourOf = (bin: string, args: readonly string[]) =>
     [...registered].reverse().find((r) => r.match(bin, args))?.behaviour;
-
-  // A pid no group was started for names no process, as the OS answers a
-  // signal to one with ESRCH: the Spawner contract holds the fake to that.
-  const groupOf = (pid: number): Group => groups.get(pid) ?? NO_PROCESS;
 
   const stdioPiped = (options: SpawnOptions, index: number): boolean => {
     const { stdio } = options;
@@ -152,9 +142,8 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
   ): SpawnedChild {
     const behaviour = behaviourOf(bin, args);
     const events = new EventEmitter();
-    // Every stream exists inside the fake, and a program writes to its own
-    // whether or not the launch piped it: only a piped one reaches the child,
-    // and what no one reads is read and dropped, as a closed descriptor would.
+    // A program writes to its streams whether or not they were piped: only a
+    // piped one reaches the child, and the rest are dropped as written.
     const output = (index: number) => {
       const stream = pipe();
       if (stdioPiped(options, index)) return { stream, child: stream };
@@ -300,15 +289,15 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
     },
     spawn: start,
     signalGroup: (pid, sig) => {
-      const group = groupOf(pid);
-      if (group.ended()) return;
+      const group = groups.get(pid);
+      if (group === undefined || group.ended()) return;
       if (group.refuses) throw errno("EPERM", "kill", String(-pid));
       group.deliver(sig);
     },
-    groupGone: (pid) => groupOf(pid).ended(),
+    groupGone: (pid) => groups.get(pid)?.ended() ?? true,
     signalJob: (pid, sig) => {
-      const group = groupOf(pid);
-      if (group.ended() || group.refuses) return false;
+      const group = groups.get(pid);
+      if (group === undefined || group.ended() || group.refuses) return false;
       if (sig !== 0) group.deliver(sig);
       return true;
     },

@@ -20,9 +20,8 @@ export interface PanelPaint {
   readonly rows: PanelFrame["rows"];
   readonly nextChangeMs: number;
 }
-// [LAW:types-are-the-program] Whether a view's frames can be painted on the
-// canvas, decided where the view is drawn: a sampled view gives each next
-// frame, and a still one is drawn through React alone.
+// [LAW:types-are-the-program] Whether a view paints on the canvas, decided
+// where it is drawn: a still one is drawn through React alone.
 export type PanelCanvas =
   | { readonly kind: "sampled"; sample(): PanelPaint | undefined }
   | { readonly kind: "still" };

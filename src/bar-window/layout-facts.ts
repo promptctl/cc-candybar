@@ -2,11 +2,8 @@
 // The follower reads them, and the host's observer of the server reads the
 // same formats on each event, waking followers only when what they show
 // differs. A field a follower lays out from that is missing here would move
-// without waking it. Each fact is one field: the format tmux prints it by and
-// the one reading of what it prints, so the two cannot drift.
-
-// One fact as tmux prints it, and the reading of the word it prints.
-export interface Field<T> {
+// without waking it. Each fact is one field, its format beside its reading.
+interface Field<T> {
   readonly format: string;
   readonly read: (word: string) => T;
 }
@@ -36,7 +33,6 @@ export const flag = (format: string): Field<boolean> => ({
     return word === "1";
   },
 });
-// A fact tmux prints as one of a known set of words.
 const oneOf = <W extends string>(
   format: string,
   words: readonly W[],
@@ -49,7 +45,7 @@ const oneOf = <W extends string>(
   },
 });
 
-const PANE_FIELDS = {
+export const PANE_FIELDS = {
   id: text("#{pane_id}"),
   session: text("#{session_id}"),
   window: text("#{window_id}"),
@@ -75,7 +71,7 @@ const PANE_FIELDS = {
   ]),
 } as const;
 
-const CLIENT_FIELDS = {
+export const CLIENT_FIELDS = {
   tty: text("#{client_tty}"),
   pid: count("#{client_pid}"),
   session: text("#{session_id}"),
@@ -98,8 +94,7 @@ export const formatOf = (fields: Fields): string =>
     .map((field) => field.format)
     .join("|");
 
-// [LAW:parse-dont-validate] Every row tmux printed for `fields`, each read
-// whole: a row with another number of fields than were asked is refused.
+// [LAW:parse-dont-validate] Each row read whole, or refused if not as wide.
 export function readRows<F extends Fields>(
   fields: F,
   output: string,
@@ -114,15 +109,13 @@ export function readRows<F extends Fields>(
         throw new Error(
           `tmux printed ${words.length} fields where ${entries.length} were asked: ${line}`,
         );
-      // [LAW:types-are-the-program] exception: TypeScript cannot carry a
-      // mapped record through Object.fromEntries; each value is its field's
-      // own reading.
+      // [LAW:types-are-the-program] exception: Object.fromEntries cannot carry
+      // the mapped record; each value is its own field's reading.
       return Object.fromEntries(
         entries.map(([name, field], i) => [name, field.read(words[i]!)]),
       ) as RowOf<F>;
     });
 }
 
-export { PANE_FIELDS, CLIENT_FIELDS };
 export const PANE_LAYOUT = formatOf(PANE_FIELDS);
 export const CLIENT_LAYOUT = formatOf(CLIENT_FIELDS);

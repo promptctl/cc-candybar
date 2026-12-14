@@ -54,16 +54,6 @@ const paneFields = (mine: string, source: string) => ({
   layout: text(`#{?#{==:#{pane_id},${source}},#{window_layout},}`),
 });
 type Pane = RowOf<ReturnType<typeof paneFields>>;
-// What identifies where a pane sits, so a refused split is known again by it.
-const placeOf = ({ id, session, window, left, top, width, height }: Pane) => [
-  id,
-  session,
-  window,
-  left,
-  top,
-  width,
-  height,
-];
 
 // tmux's layout leaves give the allocated tile, including a modal scrollbar.
 // A 3.8 session reports a versioned JSON tree. Older servers and legacy
@@ -215,11 +205,11 @@ export class WindowLayout {
     source: Pane,
   ): Promise<Pane> {
     if (existing && existing.height === height) return existing;
-    const shape = JSON.stringify([
-      placeOf(source),
-      existing && placeOf(existing),
-      height,
-    ]);
+    // Where each pane sits, so a refused split is known again by it.
+    const shape = JSON.stringify(
+      [source, existing, height],
+      ["id", "session", "window", "left", "top", "width", "height"],
+    );
     const refusal = "tmux could not reserve the requested inset height";
     // A clamped split can itself emit layout events. Only retry it after
     // its inputs change, even if closing it restores the old source bounds.
@@ -380,7 +370,6 @@ export class WindowLayout {
       const xOffset = row.offsetX;
       const yOffset =
         row.offsetY - (row.statusPosition === "top" ? row.statusRows : 0);
-      // Where a pane's rows fall in the client's terminal.
       const bounds = ({ left, top, width, height }: Omit<Tile, "pane">) => ({
         column: left - xOffset,
         row: top - yOffset,

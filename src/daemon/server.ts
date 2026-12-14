@@ -96,8 +96,7 @@ function serverLog(level: LogLevel, msg: string): void {
   daemonProcess().log.log(level, msg);
 }
 
-// The daemon world's launch warnings, said in daemon.log. Its launches start
-// only once `runDaemon` has opened the log.
+// The daemon world's launch warnings, said in daemon.log, open before any.
 export const intoDaemonLog = (change: WarningChange): void => {
   const message = warningText(change);
   if (message !== null) serverLog("warn", message);

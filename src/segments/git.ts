@@ -548,21 +548,15 @@ export function remoteWebUrl(raw: string): string | null {
   return `${web.scheme}://${authority}/${repoPath}`;
 }
 
-type WebScheme = "https" | "http" | "ssh" | "git";
-const WEB_PAGE_OF_SCHEME: ReadonlyMap<
+const WEB_PAGE_OF_SCHEME = new Map<
   string,
   (port: string) => { scheme: string; port: string }
-> = new Map(
-  Object.entries({
-    https: (port) => ({ scheme: "https", port }),
-    http: (port) => ({ scheme: "http", port }),
-    ssh: () => ({ scheme: "https", port: "" }),
-    git: () => ({ scheme: "https", port: "" }),
-  } satisfies Record<
-    WebScheme,
-    (port: string) => { scheme: string; port: string }
-  >),
-);
+>([
+  ["https", (port) => ({ scheme: "https", port })],
+  ["http", (port) => ({ scheme: "http", port })],
+  ["ssh", () => ({ scheme: "https", port: "" })],
+  ["git", () => ({ scheme: "https", port: "" })],
+]);
 
 // The repo's browsable page: one projection of `repoRemoteUrl`, so it names the
 // same repository `repoName` does. A repo whose identifying remote is a bare
@@ -675,12 +669,8 @@ export function parseStatusV2(stdout: string): CoreStatus {
 type StatusRead = Omit<CoreStatus, "status">;
 
 // [LAW:dataflow-not-control-flow] What each porcelain v2 header sets.
-type BranchHeader = "oid" | "head" | "upstream" | "ab";
-const BRANCH_HEADERS: ReadonlyMap<
-  string,
-  (read: StatusRead, value: string) => void
-> = new Map(
-  Object.entries({
+const BRANCH_HEADERS = new Map(
+  Object.entries<(read: StatusRead, value: string) => void>({
     oid: (read, v) => {
       read.oid = v === "(initial)" ? ABSENT : ok(v);
     },
@@ -697,7 +687,7 @@ const BRANCH_HEADERS: ReadonlyMap<
       if (m)
         read.aheadBehind = ok({ ahead: Number(m[1]), behind: Number(m[2]) });
     },
-  } satisfies Record<BranchHeader, (read: StatusRead, value: string) => void>),
+  }),
 );
 
 // What each entry line counts. `!` (ignored) is never requested, and an empty
@@ -706,24 +696,15 @@ const countChange = (tree: WorkingTree, line: string): void => {
   if (line[2] !== ".") tree.staged++;
   if (line[3] !== ".") tree.unstaged++;
 };
-const ENTRY_KINDS: ReadonlyMap<
-  string,
-  (tree: WorkingTree, line: string) => void
-> = new Map(
-  Object.entries({
-    "1": countChange,
-    "2": countChange,
-    u: (tree) => void tree.conflicts++,
-    "?": (tree) => void tree.untracked++,
-  } satisfies Record<
-    "1" | "2" | "u" | "?",
-    (tree: WorkingTree, line: string) => void
-  >),
-);
+const ENTRY_KINDS = new Map<string, (tree: WorkingTree, line: string) => void>([
+  ["1", countChange],
+  ["2", countChange],
+  ["u", (tree) => void tree.conflicts++],
+  ["?", (tree) => void tree.untracked++],
+]);
 
-// [LAW:one-type-per-behavior] Each forge CLI answers one JSON object naming
-// the PR's number, state, page and head commit in its own words: its shape is
-// data, and one parser reads every shape.
+// [LAW:one-type-per-behavior] Each forge CLI names the PR's number, state, page
+// and head commit in its own words: its shape is data, read by one parser.
 interface ForgePrShape {
   readonly cli: string;
   readonly fields: Readonly<Record<keyof PullRequest, string>>;

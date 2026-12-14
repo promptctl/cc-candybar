@@ -188,8 +188,7 @@ export interface LaunchScope {
   // The owner's own environment, live: the one its root reads its own facts
   // from, and what its children start from.
   readonly inherited: NodeJS.ProcessEnv;
-  // Meters every launch into the owner's stats. An owner that keeps none is
-  // handed one that counts nothing.
+  // Meters every launch into the owner's stats.
   readonly stats: LaunchStatsHandle;
   // Hears each change in the launcher's warnings: why the lifeline is down
   // (`fault`, below), each pipe event, and a refused job termination. The daemon logs it
@@ -459,10 +458,8 @@ function endLifeline(state: LaunchState): void {
 }
 
 // A termination the launcher itself initiated — carried as data because the
-// OS reports only the signal, never why it was sent. Each names its bound as
-// its error when it happens; an abort says nothing, since whoever aborted said
-// why. [LAW:one-source-of-truth] The launcher enforced the bound, so it names
-// it; callers never spell it from a constant of their own.
+// OS reports only the signal, never why it was sent. [LAW:one-source-of-truth]
+// A bound names itself as it ends the launch; whoever aborted said why.
 type Terminated =
   | { readonly reason: "aborted" }
   | {
@@ -478,12 +475,6 @@ export const MAX_CAPTURED_BYTES = 16 * 1024 * 1024;
 const OUTPUT_LIMIT_ERROR = `output exceeded ${MAX_CAPTURED_BYTES} bytes`;
 export const timedOutError = (timeoutMs: number): string =>
   `timed out after ${timeoutMs / 1000} s`;
-
-// [LAW:no-silent-failure] A launch with no bound runs until it ends. A stated
-// bound that is no positive span is refused as the launch's result, never read
-// as "no bound".
-const unbounded = (timeoutMs: number): boolean =>
-  !(Number.isFinite(timeoutMs) && timeoutMs > 0);
 
 // [LAW:single-enforcer] One reader per stream for the stream's whole life, and
 // one count of its bytes against MAX_CAPTURED_BYTES. While the launch runs it
@@ -623,8 +614,7 @@ const captured = (stdinInput: string | Buffer | undefined): Pipes => ({
 
 // [LAW:no-silent-failure] A pipe's read error, before settle or after, is
 // counted where it happens, never thrown into the launcher's loop. Before
-// settle it ends the launch, so its truncated output is never an `ok` one;
-// after, it is a pipe event the bar shows. Captured and relayed streams alike.
+// settle it ends the launch; after, it is a pipe event the bar shows.
 function reportReadErrors(
   state: LaunchState,
   category: LaunchCategory,
@@ -717,8 +707,10 @@ async function launchPiped(
   pipes: Pipes,
 ): Promise<LaunchResult> {
   const { stats, clock } = state.scope;
+  // [LAW:no-silent-failure] A launch with no bound runs until it ends; a
+  // stated bound that is no positive span is refused, never read as none.
   const deadline = opts.timeoutMs;
-  if (deadline !== undefined && unbounded(deadline))
+  if (deadline !== undefined && !(deadline > 0 && deadline < Infinity))
     return unstarted(
       "spawn-error",
       `launch timeout must be a positive span: ${deadline}`,
@@ -788,8 +780,7 @@ async function launchPiped(
     );
     const output = () => ({ stdout: stdout.take(), stderr: stderr.take() });
     let settled = false;
-    // What clears each timer the launch has armed; one not armed clears
-    // nothing.
+    // What clears each timer the launch has armed.
     let timer = nothing;
     let killTimer = nothing;
     let groupEndTimer = nothing;
@@ -1319,8 +1310,7 @@ export const warningText = (change: WarningChange): string | null =>
         ? null
         : lifelineMessage(change.fault);
 
-// The sink of a process main, whose stderr is its own terminal's.
-// A refused signal is warned as its error, cause and all.
+// A process main's sink. A refused signal is warned as its error, with cause.
 export const warnOnStderr = (change: WarningChange): void => {
   const message =
     change.kind === "job-signal-refused" ? change.error : warningText(change);

@@ -31,10 +31,8 @@ export async function reportPointer(
     fail(`pointer report failed: ${describeFailure(sent)}`);
 }
 
-// [LAW:types-are-the-program] What the pane follows. Before the host's first
-// placement it follows nothing. Placed, the host holds its stream until the
-// stream fails; a pane whose stream failed still shows, and says why, but
-// sends the host nothing until the next placement holds the stream again.
+// [LAW:types-are-the-program] What the pane follows. A pane whose stream failed
+// still shows, and says why, but sends the host nothing until it is placed again.
 export type Follow =
   | { readonly kind: "unplaced" }
   | {
@@ -43,8 +41,7 @@ export type Follow =
       readonly stream: "held" | "failed";
     };
 
-// The pane shows a bar only while placed and shown. Read only as a guard:
-// false says nothing of whether the pane is placed.
+// The pane shows a bar only while placed and shown.
 export const shown = (
   follow: Follow,
 ): follow is Extract<Follow, { kind: "placed" }> =>
@@ -55,7 +52,6 @@ export const heard = (follow: Follow): Followed =>
   shown(follow) && follow.stream === "held"
     ? { attached: true, placement: follow.placement }
     : { attached: false };
-// Whether two moments belong to one placement's owner.
 export const sameOwner = (a: Follow, b: Follow): boolean =>
   a.kind === "placed" &&
   b.kind === "placed" &&

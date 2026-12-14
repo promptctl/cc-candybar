@@ -15,15 +15,13 @@ import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
 import type { RendererBridge } from "./renderer-bridge.js";
 
-// What paints the displayed view's next frame on the canvas: the frame it
-// painted, or undefined when the canvas could not, and React draws it.
-interface Painter {
-  paintNext(): PanelPaint | undefined;
-  restore(): void;
-}
-// [LAW:no-defensive-null-guards] A bar the canvas cannot paint samples no
-// frame and has nothing to put back: every frame is drawn through React.
-const UNPAINTED: Painter = { paintNext: () => undefined, restore: () => {} };
+// [LAW:no-defensive-null-guards] What paints the displayed view's next frame
+// on the canvas. A bar the canvas cannot paint paints none: React draws it.
+const UNPAINTED = {
+  paintNext: (): PanelPaint | undefined => undefined,
+  restore: nothing,
+};
+type Painter = typeof UNPAINTED;
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
   const views = new Map<string, Set<() => void>>();
