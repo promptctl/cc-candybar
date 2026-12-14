@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../../src/proc/launch";
 import { privatePty } from "../../helpers/private-pty";
 import { randomUUID } from "node:crypto";
 import net from "node:net";
@@ -123,7 +124,9 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       ...tmuxEnvOf({ ...source, pane: drawing }),
       PATH: peer.path,
     };
-    const edge = productionBarPaneEdge(fixtureLauncher({ inherited: env }));
+    const edge = productionBarPaneEdge(
+      fixtureLauncher({ stats: UNMETERED, inherited: env }),
+    );
     const opened = await edge.open(
       source,
       {
@@ -234,7 +237,10 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         error: "setting disabled",
       }),
     );
-    const [status] = await testAnswer(ended, "the packaged pane to exit after SWITCHED_OFF");
+    const [status] = await testAnswer(
+      ended,
+      "the packaged pane to exit after SWITCHED_OFF",
+    );
     expect(status).toBe(0);
     expect(enrollments).toBe(1);
   } finally {

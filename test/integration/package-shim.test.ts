@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../src/proc/launch";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -17,8 +18,14 @@ test.each(["npm package", "staged support directory"])(
       if (layout === "npm package")
         writeFileSync(join(install, "package.json"), '{"type":"module"}');
       copyFileSync(join(REPO, "bin", "cc-candybar"), entry);
-      writeFileSync(join(install, "dist", "index.mjs"), 'console.log("bundle loaded")');
-      const result = await fixtureLauncher({ inherited: {} }).launch({
+      writeFileSync(
+        join(install, "dist", "index.mjs"),
+        'console.log("bundle loaded")',
+      );
+      const result = await fixtureLauncher({
+        stats: UNMETERED,
+        inherited: {},
+      }).launch({
         bin: process.execPath,
         args: [entry],
         cwd: root,

@@ -1,3 +1,4 @@
+import { UNMETERED } from "./proc/launch";
 import os from "node:os";
 import type { Launcher } from "./proc/launcher.js";
 import { systemLauncher } from "./proc/system-launcher.js";
@@ -65,7 +66,7 @@ export const machineHost = (): Host => ({
 // process exits. The live environment is resolved separately at each spawn.
 function worldOver<C extends Timekeeper>(clock: C): World<C> {
   const launcher = systemLauncher(
-    { inherited: process.env, signal: AbortSignal.any([]) },
+    { stats: UNMETERED, inherited: process.env, signal: AbortSignal.any([]) },
     clock,
   );
   return {

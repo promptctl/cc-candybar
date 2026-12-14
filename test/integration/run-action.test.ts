@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../src/proc/launch";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -836,7 +837,10 @@ describe("a click on a run link", () => {
   });
 
   test("the program runs in its declaring file's directory and sees the session, never the daemon", async () => {
-    const r = rig(fixtureLauncher({ inherited: daemonSessionEnv() }).launch);
+    const r = rig(
+      fixtureLauncher({ stats: UNMETERED, inherited: daemonSessionEnv() })
+        .launch,
+    );
     const { view, link } = await drawnLink(r);
 
     await clickActing(
@@ -1075,7 +1079,7 @@ describe("the session's process environment", () => {
       TMUX_PANE: "%5",
     };
     // What a child gets, asked of a real one: `env` prints it.
-    const launcher = fixtureLauncher({ inherited: daemon });
+    const launcher = fixtureLauncher({ stats: UNMETERED, inherited: daemon });
     const childSees = async (
       facts: SessionFacts,
       agent: AgentDefinition = CLAUDE_CODE_AGENT,

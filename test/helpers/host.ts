@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../src/proc/launch";
 import { locations } from "../../src/daemon/paths";
 import type { Host, World } from "../../src/host";
 import { HOST } from "../../scripts/lib/host";
@@ -48,7 +49,10 @@ export function worldOf(
   host: Host,
   clock: Timekeeper = systemTimekeeper,
 ): World {
-  const launcher = fixtureLauncher({ inherited: host.env }, clock);
+  const launcher = fixtureLauncher(
+    { stats: UNMETERED, inherited: host.env },
+    clock,
+  );
   return { host, launcher, probe: systemProbe(launcher), clock };
 }
 

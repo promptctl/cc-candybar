@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../../src/proc/launch";
 import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.js";
 import { relocateRenderer } from "../../helpers/packaged-runtime";
 // [LAW:verifiable-goals] On a REAL daemon: the renderer runs in a process of
@@ -173,7 +174,14 @@ test("a built renderer answers command and draw events on the same numbered stre
   const lines: HostLine[] = events.map((event, index) => ({
     kind: "input",
     n: index + 1,
-    input: { kind: "event", released: [], handed: [], at: 0 as Instant, tick: 0 as Tick, event },
+    input: {
+      kind: "event",
+      released: [],
+      handed: [],
+      at: 0 as Instant,
+      tick: 0 as Tick,
+      event,
+    },
   }));
   const child = bootChild(BOOT_LINE, ...lines);
   expect(child.status).toBe(0);
@@ -282,7 +290,7 @@ test("the same failed turn returns identical data from different worker paths", 
 test("the supervisor names the unanswered input when its built worker is killed", async () => {
   const cancel = new AbortController();
   const launcher = systemLauncher(
-    { inherited: process.env, signal: cancel.signal },
+    { stats: UNMETERED, inherited: process.env, signal: cancel.signal },
     systemTimekeeper,
   );
   const ready = Promise.withResolvers<void>();

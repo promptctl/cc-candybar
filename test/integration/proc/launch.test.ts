@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../../src/proc/launch";
 import { getEventListeners } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -96,7 +97,12 @@ const scoped = (
   owner = ending,
 ): void => {
   launcher = systemLauncher(
-    { inherited: process.env, signal: owner.signal, ...scope },
+    {
+      stats: UNMETERED,
+      inherited: process.env,
+      signal: owner.signal,
+      ...scope,
+    },
     systemTimekeeper,
   );
   scopes.push({ owner, launcher });

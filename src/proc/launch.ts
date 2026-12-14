@@ -182,9 +182,9 @@ const rateLimitedResult = (
     `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`,
   );
 
-// [LAW:no-defensive-null-guards] An owner that keeps no stats meters into one
-// that counts nothing, so every launch meters the same way.
-const UNMETERED: LaunchStatsHandle = {
+// [LAW:no-defensive-null-guards] An owner that keeps no stats hands its
+// launcher this, which counts nothing, so every launch meters the same way.
+export const UNMETERED: LaunchStatsHandle = {
   onStart: () => {},
   onEnd: () => {},
   onRefused: () => {},
@@ -1291,8 +1291,22 @@ export interface TestableLauncher extends Launcher {
 // any of the rest of its scope. Nothing here is read from the process, so a
 // launcher a process main builds (bar-pane, the CLI, the daemon's shell before it
 // has a daemon) and the daemon's own differ only in what they are given.
-export type LaunchOwner = Pick<LaunchScope, "inherited" | "signal"> &
-  Partial<Pick<LaunchScope, "stats" | "observeWarnings">>;
+export type LaunchOwner = Pick<LaunchScope, "inherited" | "signal" | "stats"> &
+  Partial<Pick<LaunchScope, "observeWarnings">>;
+
+const warnOnStderr = (change: WarningChange): void => {
+  if (change.kind === "job-signal-refused") {
+    process.emitWarning(change.error);
+    return;
+  }
+  const message =
+    change.kind === "launch-pipes"
+      ? change.text
+      : change.fault === null
+        ? null
+        : lifelineMessage(change.fault);
+  if (message !== null) process.emitWarning(message);
+};
 
 // [LAW:no-ambient-temporal-coupling] An aborted scope ends what is in flight
 // and refuses what comes after, for good, whichever other launchers run.
@@ -1328,24 +1342,14 @@ export function createLauncher(
   const state: LaunchState = {
     spawner,
     scope: {
-      stats: UNMETERED,
+      inherited: owner.inherited,
+      signal: owner.signal,
+      stats: owner.stats,
       // A launcher with nobody to tell says the warning on stderr.
-      observeWarnings: (change) => {
-        if (change.kind === "job-signal-refused") {
-          process.emitWarning(change.error);
-          return;
-        }
-        const message =
-          change.kind === "launch-pipes"
-            ? change.text
-            : change.fault === null
-              ? null
-              : lifelineMessage(change.fault);
-        if (message !== null) process.emitWarning(message);
-      },
-      ...owner,
+      observeWarnings: owner.observeWarnings ?? warnOnStderr,
       clock,
     },
+
     lastStartAt: new Map(),
     inFlight: new Set(),
     liveGroups: new Set(),

@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../src/proc/launch";
 // Classification contract for GitService against real git: a non-zero exit
 // that is the domain answering "there is none" (no upstream, no remote) is
 // `absent`; a real value — including 0 stashes — is `ok`; only a
@@ -175,6 +176,7 @@ describe("GitService outcome classification", () => {
     // The git the service launches inherits a global config of its own.
     const shadowed = new GitService(
       fixtureLauncher({
+        stats: UNMETERED,
         inherited: { ...process.env, GIT_CONFIG_GLOBAL: fakeGlobal },
       }),
     );

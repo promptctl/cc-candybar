@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../../src/proc/launch";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +10,15 @@ import {
   MAX_CAPTURED_BYTES,
   type TestableLauncher,
 } from "../../../src/proc/launch";
-import { OWNER_CONTEXT, type LaunchCategory, type WarningChange } from "../../../src/proc/launcher.js";
-import type { DrainEnd, LaunchStatsHandle } from "../../../src/proc/stats-handle";
+import {
+  OWNER_CONTEXT,
+  type LaunchCategory,
+  type WarningChange,
+} from "../../../src/proc/launcher.js";
+import type {
+  DrainEnd,
+  LaunchStatsHandle,
+} from "../../../src/proc/stats-handle";
 import { eventually, testChanges } from "../../helpers/test-end";
 import { heldGrandchild } from "../../helpers/held-grandchild";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
@@ -145,7 +153,7 @@ describe("a launch whose child ends with a descendant outside its group", () => 
     const abort = new AbortController();
     const shell = "/bin/sh";
     launcher = createLauncher(
-      { inherited: process.env, signal: ending.signal },
+      { stats: UNMETERED, inherited: process.env, signal: ending.signal },
       systemTimekeeper,
       {
         ...systemSpawner,

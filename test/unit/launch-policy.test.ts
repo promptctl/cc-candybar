@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../src/proc/launch";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { createLauncher, MAX_CAPTURED_BYTES } from "../../src/proc/launch";
 import { EventEmitter } from "node:events";
@@ -238,7 +239,7 @@ describe("an owner's launcher over a scripted OS", () => {
       },
     };
     const launcher = createLauncher(
-      { inherited: {}, signal: r.ownerSignal },
+      { stats: UNMETERED, inherited: {}, signal: r.ownerSignal },
       r.clock,
       spawner,
     );
@@ -256,6 +257,7 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1000));
     const owner = new AbortController();
     const { spawner } = fakeLauncher(clock, {
+      stats: UNMETERED,
       inherited: {},
       signal: owner.signal,
     });
@@ -271,7 +273,7 @@ describe("an owner's launcher over a scripted OS", () => {
       .mockImplementation(() => {});
     try {
       const launcher = createLauncher(
-        { inherited: {}, signal: owner.signal },
+        { stats: UNMETERED, inherited: {}, signal: owner.signal },
         clock,
         { ...spawner, signalGroup },
       );
@@ -340,7 +342,7 @@ describe("an owner's launcher over a scripted OS", () => {
         },
       };
       const launcher = createLauncher(
-        { inherited: {}, signal: r.ownerSignal },
+        { stats: UNMETERED, inherited: {}, signal: r.ownerSignal },
         r.clock,
         spawner,
       );
@@ -369,6 +371,7 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1_000_000));
     const closing = new AbortController();
     const { launcher, spawner, started } = fakeLauncher(clock, {
+      stats: UNMETERED,
       inherited: {},
       signal: closing.signal,
     });

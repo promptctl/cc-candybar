@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../src/proc/launch";
 import { withoutCheckout } from "../helpers/working-directory";
 import { watchClock } from "../helpers/watch-clock";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -49,9 +50,7 @@ import {
 import { MIN_SHELL_TTL_MS } from "../../src/daemon/foundations/judge-run";
 import { PendingValueError } from "../../src/var-system/types";
 import { timeoutSignal } from "../../src/time";
-import {
-  turns,
-} from "../../scripts/lib/draw-fixtures/fake-launcher";
+import { turns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
 import {
   type Behaviour,
@@ -146,10 +145,7 @@ function reference(
   references.set(registry, { reference, runs });
   registry.bindInputs({
     session: () => {
-      throw new PendingValueError(
-        "session_id",
-        "no view source is bound",
-      );
+      throw new PendingValueError("session_id", "no view source is bound");
     },
     read: () => PENDING,
     ...reference.readings,
@@ -214,7 +210,8 @@ function registryOver(
   runs = runsOver(),
 ): SourceRegistry {
   const registry = new SourceRegistry(
-    store, SAMPLE_REGION,
+    store,
+    SAMPLE_REGION,
     defaultEmptyValue,
     sessionState,
     parent,
@@ -359,7 +356,11 @@ describe("SourceRegistry — env", () => {
       root: "sample",
     }`,
       );
-      const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
+      const compiled = registerDslConfig(
+        config,
+        registry,
+        withoutCheckout("/tmp"),
+      );
       const at = instantOf(new Date(0));
       const draw = (observation: Reading<string>) =>
         drawPayload(
@@ -698,7 +699,12 @@ function makePolled() {
   const store = new VariableStore(systemTimekeeper);
   const runs = runsOver({ watchers: manualWatcherRegistry(clock) });
   const registry = registryOver(
-    store, undefined, undefined, undefined, undefined, runs,
+    store,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    runs,
   );
   return { store, registry, sweep: clock.sweep };
 }
@@ -814,7 +820,7 @@ describe("SourceRegistry — shell: basic", () => {
       undefined,
       runsOver({
         launcher: systemLauncher(
-          { inherited: process.env, signal: closing.signal },
+          { stats: UNMETERED, inherited: process.env, signal: closing.signal },
           systemTimekeeper,
         ),
       }),
@@ -1189,13 +1195,21 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
     const { launcher, spawner, started } = fixtureFakeLauncher(clock, {});
     const store = new VariableStore(clock);
     const registry = registryOver(
-      store, "", undefined, undefined, undefined, runsOver({ clock, launcher }),
+      store,
+      "",
+      undefined,
+      undefined,
+      undefined,
+      runsOver({ clock, launcher }),
     );
     const command = "read-long-cache";
     const durationMs = parseDuration("600h");
     spawner.program(shell(command), exits(0, "first"));
     registry.declareShell("val", command, {
-      cwd: "/work", env: SHELL_ENV, parse: TEXT, cache: { kind: "ttl", durationMs },
+      cwd: "/work",
+      env: SHELL_ENV,
+      parse: TEXT,
+      cache: { kind: "ttl", durationMs },
     });
     await clock.settle(0);
     await ran(registry);
@@ -1277,7 +1291,9 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
 
       // One record per read kind, each refresh naming its digest (spec
       // section 21): the file record exists at zero, as distinct from none.
-      expect(ledger.snapshot().filter((row) => row.name.startsWith("source."))).toEqual([
+      expect(
+        ledger.snapshot().filter((row) => row.name.startsWith("source.")),
+      ).toEqual([
         {
           name: "source.file",
           scope: "daemon",
@@ -2107,7 +2123,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       // a run nobody holds is dropped, its watch with it.
       referenceOf(view).reference.close();
       referenceOf(registry).reference.close();
-      expect(runs.sourceRuns.stats().file).toMatchObject({ entries: 0, referenced: 0 });
+      expect(runs.sourceRuns.stats().file).toMatchObject({
+        entries: 0,
+        referenced: 0,
+      });
       expect(events.listening()).toBe(1);
       runs.sourceRuns.close();
       expect(events.listening()).toBe(0);
@@ -2216,7 +2235,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         events.set(delivering, { kind: "caught-up", since: STALLED_AT });
 
         expect(registry.cachePolicyFaults().size).toBe(0);
-        await whenObserved(() => store.read("val") === "edited", "the edit landing");
+        await whenObserved(
+          () => store.read("val") === "edited",
+          "the edit landing",
+        );
       } finally {
         cleanup();
       }
@@ -2245,7 +2267,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         );
 
         expect(registry.cachePolicyFaults().size).toBe(0);
-        await whenObserved(() => store.read("val") === "edited", "the edit landing");
+        await whenObserved(
+          () => store.read("val") === "edited",
+          "the edit landing",
+        );
       } finally {
         cleanup();
       }
@@ -2518,7 +2543,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
           "error",
           new Error("EMFILE: too many open files"),
         );
-        await whenObserved(() => store.read("val") === "v2", "the store reading v2");
+        await whenObserved(
+          () => store.read("val") === "v2",
+          "the store reading v2",
+        );
         expect(registry.cachePolicyFaults().get("val")?.message).toMatch(
           /watching .*one failed — EMFILE/,
         );
@@ -2576,7 +2604,10 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
 
         fs.writeFileSync(state, "v2");
         opensOf(one)[1]!.changed("state");
-        await whenObserved(() => store.read("val") === "v2", "the store reading v2");
+        await whenObserved(
+          () => store.read("val") === "v2",
+          "the store reading v2",
+        );
         expect(store.read("val")).toBe("v2");
       } finally {
         cleanup();
@@ -3043,7 +3074,10 @@ describe("SourceRegistry — depends_on cache policy", () => {
         },
       );
 
-      await eventually(() => fs.existsSync(readMark), "the pass reading the file");
+      await eventually(
+        () => fs.existsSync(readMark),
+        "the pass reading the file",
+      );
       // Change both the dependency and the data: this is the collision, not a
       // sequence.
       fs.writeFileSync(dataFile, "v2");
@@ -3369,7 +3403,8 @@ describe("SourceRegistry — parse seam", () => {
       fs.writeFileSync(f, `{ "state": "two" }`);
       sweep();
       await whenObserved(
-        () => store.readDocument("doc").kind === "ok" &&
+        () =>
+          store.readDocument("doc").kind === "ok" &&
           doc(store, "doc").state === "two",
         "the document reading state two",
       );
@@ -3502,7 +3537,10 @@ describe("SourceRegistry — parse seam", () => {
         parse: TEXT,
         cache: { kind: "never" },
       });
-      await whenObserved(() => store.stored("fast") === "y", "fast's run publishing");
+      await whenObserved(
+        () => store.stored("fast") === "y",
+        "fast's run publishing",
+      );
       expect(await settledOf(registry, 0)).toEqual(["slow"]);
       gate.open();
       expect(await settledOf(registry, 3000)).toEqual([]);

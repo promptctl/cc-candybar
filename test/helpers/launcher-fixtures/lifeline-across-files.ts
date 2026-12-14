@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../../src/proc/launch";
 // What each launcher fixture file runs, through jest.launcher-fixtures.config.js
 // (run only by test/integration/fixture-launchers.test.ts). Every file checks
 // that no lifeline an earlier file recorded still runs, then holds one of its
@@ -26,7 +27,10 @@ export function lifelineAcrossFiles(file: string): void {
   });
 
   test("this file's launcher holds a lifeline", async () => {
-    const launcher = fixtureLauncher({ inherited: process.env });
+    const launcher = fixtureLauncher({
+      stats: UNMETERED,
+      inherited: process.env,
+    });
     expect(
       await launcher.launch({
         ...OWNER_CONTEXT,

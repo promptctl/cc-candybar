@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../src/proc/launch";
 // A click's launch of a program (src/renderer/verbs/index.ts): one that fails
 // says what the launch itself said of why, so the click's reply and its event
 // carry the cause, not only the class of failure.
@@ -19,7 +20,7 @@ describe("clickLaunch", () => {
       clickLaunch(
         clickLaunchVia(
           launcherIn(
-            fixtureLauncher({ inherited: process.env }),
+            fixtureLauncher({ stats: UNMETERED, inherited: process.env }),
             OWNER_CONTEXT,
           ),
         ),
@@ -72,6 +73,7 @@ describe("clickLaunch", () => {
     const clock = heldClock(new Date(0));
     const closing = new AbortController();
     const { launcher, spawner } = fakeLauncher(clock, {
+      stats: UNMETERED,
       inherited: {},
       signal: closing.signal,
     });
