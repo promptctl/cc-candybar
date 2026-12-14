@@ -30,6 +30,7 @@ import {
   turnRunning,
 } from "../claude-input/prompt-screen.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
+import { resumeLineOf } from "../agents/launch.js";
 import { slashLine } from "../claude-input/slash-line.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
 import { executableOn, regularFileWith } from "../path-search.js";
@@ -217,7 +218,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     refuse(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout’s native client.",
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !path.isAbsolute(dir)))
     refuse(
       "Claude reported an additional working directory that is not absolute",
@@ -431,10 +432,16 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           "The prepared pane could not start the replacement Claude session",
         );
       // The socket is close-on-exec. A failed exec reports a final line.
-      if (!(await replies.next()).done)
+      // [LAW:one-source-of-truth] The line the bar's `⎘ resume` copies, so
+      // it carries the session's directory, data directory and added ones.
+      if (!(await replies.next()).done) {
+        const resume = resumeLineOf(agentOf(req.sighting.agent), req.sighting);
         refuse(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`,
+          resume === null
+            ? "Claude could not start."
+            : `Claude could not start. Resume the saved session with ${resume}.`,
         );
+      }
       // A direct-exec source may have closed its window as it exited.
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane],

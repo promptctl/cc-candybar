@@ -10,7 +10,6 @@ import {
 } from "../claude-settings.js";
 import { ok } from "../utils/outcome.js";
 import { CLAUDE_TRANSCRIPT_FORMAT } from "../utils/transcript-line.js";
-import type { AgentCommand } from "../agent-command.js";
 import { CLAUDE_PROMPT_DRIVER } from "../claude-input/prompt-screen.js";
 import {
   readContextWindow,
@@ -25,7 +24,6 @@ import type {
   AgentDefinition,
   AgentLaunch,
   AgentScalarFacts,
-  AgentWorkspace,
   DiscoveredTranscript,
   ParsedHook,
   SessionIdentity,
@@ -102,34 +100,14 @@ function extractClaudeHookFacts(
   };
 }
 
-// [LAW:one-source-of-truth] The command that starts Claude Code, built from the
-// facts its `--resume` depends on: it looks the session up among the
-// transcripts of the directory it was launched in (the hook's project_dir)
-// under the configuration directory it runs with — so a session started under
-// CLAUDE_CONFIG_DIR is found only under the same one — and it does not restore
-// the session's `--add-dir` directories, so each one the hook reports in
-// added_dirs is passed again. `configDir` absent means the
-// default directory, and the command sets nothing.
-function claudeCommand(
-  workspace: AgentWorkspace,
-  configDir: string | undefined,
-  resume: readonly string[],
-): AgentCommand {
-  return {
-    dir: workspace.project_dir,
-    env: configDir === undefined ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...resume,
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]),
-    ],
-  };
-}
-
-const CLAUDE_LAUNCH: AgentLaunch = {
-  start: (workspace, configDir) => claudeCommand(workspace, configDir, []),
-  resume: (workspace, conversation, configDir) =>
-    claudeCommand(workspace, configDir, ["--resume", conversation]),
+// Claude Code's `--resume` looks the session up among the transcripts of the
+// directory it was launched in, under the configuration directory it runs
+// with, and does not restore the session's `--add-dir` directories.
+export const CLAUDE_LAUNCH: AgentLaunch = {
+  program: "claude",
+  startArgs: [],
+  resumeArgs: ["--resume"],
+  addDirFlag: "--add-dir",
 };
 
 // Claude Code's session id is the hook's own; it has no pre-conversation tick.

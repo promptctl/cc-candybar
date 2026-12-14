@@ -96,46 +96,48 @@ names itself in its payload's `feeder` has no definition there, so it cannot
 be launched until it has one.
 
 The definition's `displayName` is the name a person picks it by. Its `launch`
-says how to start it, as data rather than a shell line:
+states how to start it, as values:
 
-- `start(workspace, dataDir)` returns the command that starts the agent
-  afresh: the directory it starts in (the workspace's `project_dir`), the
-  variables set for it alone, the program and its arguments.
-- `resume(workspace, conversation, dataDir)` returns the command that
-  continues one of its conversations. It is `null` when the agent cannot
-  continue one.
+- `program`: its name on PATH, or a path.
+- `startArgs`: the arguments that start it afresh.
+- `resumeArgs`: the arguments that come before a conversation's id to
+  continue that conversation, or `null` when the agent cannot continue one.
+- `addDirFlag`: the flag that passes it one added directory.
 
-`dataDir` is the data directory the session named (Claude Code's
-`CLAUDE_CONFIG_DIR`), or undefined for the agent's default. A command that
-needs it sets the agent's variable, and one that doesn't sets nothing.
 `launch` is `null` for an agent candybar cannot start.
+
+candybar applies the rest the same way for every agent. The command runs in
+the session's project directory, and passes each added directory again with
+`addDirFlag`. When the session runs under a data directory other than the
+agent's default, the command also sets the variable the definition's
+`sessionVariables.dataDir` names. You state that variable once, and the
+launch and the session's environment both read it.
 
 The capability rule holds here too: state what the agent has, and nothing
 else. There are no flags to set. An agent that cannot resume says
-`resume: null`, and the bar's `⎘ resume` then offers nothing for a
-conversation it started, instead of a fresh start that claims to be a resume.
+`resumeArgs: null`. The bar's `⎘ resume` then offers nothing for a
+conversation it started, rather than a fresh start that claims to be a resume.
 A launched agent reports to the bar exactly as one started by hand does,
 through its statusline hook or its feeder, into the same sighting. Launching
 adds no reporting path.
 
-Here is the launch for `tern`, an imaginary agent that keeps its data under
-`TERN_HOME` and cannot resume:
+Here is the `launch` for `tern`, an imaginary agent that starts with
+`tern chat`, keeps its data under the directory `TERN_HOME` names
+(`sessionVariables.dataDir: "TERN_HOME"`), and cannot resume:
 
-```ts
-launch: {
-  start: (workspace, dataDir) => ({
-    dir: workspace.project_dir,
-    env: dataDir === undefined ? [] : [["TERN_HOME", dataDir]],
-    program: "tern",
-    args: ["chat"],
-  }),
-  resume: null,
-},
+```json5 launch
+{ program: "tern", startArgs: ["chat"], resumeArgs: null, addDirFlag: "--include" }
+```
+
+A tern session in `/p`, with the added directory `/lib`, under the data
+directory `/h`, resumes before its first conversation as:
+
+```sh launch:start
+cd /p && TERN_HOME=/h tern chat --include /lib
 ```
 
 Claude Code's definition (`src/agents/claude-code.ts`) is the real one to
-read. It starts `claude`, continues a conversation with `--resume <id>`, and
-passes each added directory again as `--add-dir`.
+read.
 
 ## The pane, end to end
 

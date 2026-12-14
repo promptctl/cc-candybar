@@ -29,6 +29,7 @@ import {
   antigravitySettingsPath,
   detectAntigravityAppDataDir,
 } from "./agents/antigravity";
+import { CLAUDE_LAUNCH } from "./agents/claude-code";
 import { runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
@@ -110,7 +111,7 @@ function showHelpText(host: Host): void {
     ? ""
     : "  (nothing is there yet: run `cc-candybar install` first — in a checkout, `pnpm build`)\n";
   console.log(
-    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: "claude", args: [] })}\n${missing}  To use standalone Bun for the launcher, set ${ATTACH_BUN} to its absolute path (${MIN_ATTACH_BUN_VERSION} or newer).\n`,
+    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: CLAUDE_LAUNCH.program, args: CLAUDE_LAUNCH.startArgs })}\n${missing}  To use standalone Bun for the launcher, set ${ATTACH_BUN} to its absolute path (${MIN_ATTACH_BUN_VERSION} or newer).\n`,
   );
 }
 

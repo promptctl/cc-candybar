@@ -3,7 +3,6 @@
 // the agent once and read its facts here; none branches on an agent's name
 // or keeps a per-agent table of its own.
 
-import type { AgentCommand } from "../agent-command.js";
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
 import type {
   Environment,
@@ -127,11 +126,6 @@ export type ClientRelation =
   | { readonly kind: "child" }
   | { readonly kind: "feeder" };
 
-export interface AgentWorkspace {
-  readonly project_dir: string;
-  readonly added_dirs: readonly string[];
-}
-
 // One transcript the today scan found.
 export interface DiscoveredTranscript {
   readonly rawSessionId: string;
@@ -162,21 +156,18 @@ export interface TodayTarget {
   transcripts(fs: TranscriptListing): Promise<readonly DiscoveredTranscript[]>;
 }
 
-// [LAW:types-are-the-program] What starts an agent: afresh in a workspace, or
-// continuing one of its conversations there, each under the data directory
-// the session named (undefined: the agent's default). A started agent reaches
-// the bar as any session of it does, through its hook; launching adds no
-// other path. `resume` is null for an agent that cannot continue a
-// conversation, so an agent that can be resumed can always be started.
+// [LAW:types-are-the-program] The facts that start an agent, as values: its
+// program (a name on PATH, or a path), the arguments that start it afresh,
+// the arguments that come before a conversation's id to continue that
+// conversation (null for an agent that cannot continue one), and the flag
+// that passes each added directory. Its directory, its data directory's
+// variable (sessionVariables.dataDir) and the order of the arguments are the
+// core's to apply, once, for every agent (src/agents/launch.ts).
 export interface AgentLaunch {
-  start(workspace: AgentWorkspace, dataDir: string | undefined): AgentCommand;
-  readonly resume:
-    | ((
-        workspace: AgentWorkspace,
-        conversation: string,
-        dataDir: string | undefined,
-      ) => AgentCommand)
-    | null;
+  readonly program: string;
+  readonly startArgs: readonly string[];
+  readonly resumeArgs: readonly string[] | null;
+  readonly addDirFlag: string;
 }
 
 export interface AgentDefinition<Id extends string = string> {

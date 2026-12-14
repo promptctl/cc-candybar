@@ -6,7 +6,6 @@
 import { sanitizeTermExtent } from "../daemon/foundations/protocol.js";
 import path from "path-browserify";
 import { resolveFrom } from "../utils/user-path.js";
-import type { AgentCommand } from "../agent-command.js";
 import {
   inputBoxWith,
   type PromptDriver,
@@ -33,7 +32,6 @@ import {
 import type {
   AgentDefinition,
   AgentScalarFacts,
-  AgentWorkspace,
   SessionIdentity,
   TodayTarget,
   TranscriptListing,
@@ -378,27 +376,6 @@ export function antigravityTodayTarget(appDataDir: string): TodayTarget {
   };
 }
 
-// `agy --resume` finds the conversation only under the app data directory the
-// session ran with, so a session that named one starts with it.
-function agyCommand(
-  workspace: AgentWorkspace,
-  appDataDir: string | undefined,
-  resume: readonly string[],
-): AgentCommand {
-  return {
-    dir: workspace.project_dir,
-    env:
-      appDataDir === undefined
-        ? []
-        : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
-    program: "agy",
-    args: [
-      ...resume,
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]),
-    ],
-  };
-}
-
 export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
   {
     id: ANTIGRAVITY_AGENT,
@@ -444,9 +421,13 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
     // Gemini and the third-party models Antigravity CLI runs have windows of
     // their own sizes, which only its hook states.
     contextWindow: null,
+    // `agy --resume` finds the conversation only under the app data
+    // directory the session ran with, which the launch sets by
+    // sessionVariables.dataDir.
     launch: {
-      start: (workspace, appDataDir) => agyCommand(workspace, appDataDir, []),
-      resume: (workspace, conversation, appDataDir) =>
-        agyCommand(workspace, appDataDir, ["--resume", conversation]),
+      program: "agy",
+      startArgs: [],
+      resumeArgs: ["--resume"],
+      addDirFlag: "--add-dir",
     },
   };

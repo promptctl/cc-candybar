@@ -11,8 +11,8 @@ export interface AgentCommand {
 }
 
 // [LAW:one-source-of-truth] The one spelling of an agent command as a shell
-// line — the resume command the bar copies, the line `--help` prints for lane
-// B, and the line lane B's restart types (src/daemon/lane-setup.ts):
+// line — the resume command the bar copies and the attach launcher line
+// `--help` prints:
 // `cd <dir> && NAME=value … <program> <args>`. Each variable is set on the
 // command, never exported, so the shell keeps none of them for the next line.
 export function shellCommandLine(command: AgentCommand): string {
