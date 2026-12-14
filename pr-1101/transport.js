@@ -100353,17 +100353,10 @@ function shellWord(s) {
 
 // src/agent-command.ts
 function shellCommandLine(command2) {
-  const unset2 = command2.env.flatMap(
-    ([name, value]) => value === null ? ["-u", name] : []
-  );
   const set2 = command2.env.flatMap(
     ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
   );
-  const words3 = [
-    ...unset2.length === 0 ? [] : ["env", ...unset2],
-    ...set2,
-    ...[command2.program, ...command2.args].map(shellWord)
-  ];
+  const words3 = [...set2, ...[command2.program, ...command2.args].map(shellWord)];
   return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
 }
 
@@ -107399,7 +107392,7 @@ function sightingOfHook(hook, agent, session, {
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      // [LAW:one-source-of-truth] A hook that names no added directory has
+      // [LAW:parse-dont-validate] A hook that names no added directory has
       // none: absence becomes the empty list once, here.
       addedDirs: hook.workspace.added_dirs ?? []
     },
