@@ -819,8 +819,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      // A confirmed successor in the same physical pane owns both the
-      // reservation and the attached view. Its predecessor can still answer.
+      // A confirmed successor in the same physical pane owns the attached
+      // view. Its predecessor can still answer.
       for (const [name, runtime] of renderers)
         if (runtime.engine === "webkit")
           runtime.link.panels?.(

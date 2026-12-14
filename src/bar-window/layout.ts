@@ -3,9 +3,11 @@ import {
   CLIENT_LAYOUT,
   PANE_LAYOUT,
   PANE_LAYOUT_FIELDS,
+  count,
   readPaneLayout,
   type PaneLayout,
-} from "./layout-facts.js";
+} from "../tmux-layout.js";
+import { PANE_ID } from "../daemon/pane-subscription.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { PanelLayout } from "./panel-protocol.js";
@@ -25,7 +27,8 @@ interface LayoutResult {
 }
 
 // One row of the follower's pane read: the pane and, on Claude's pane alone,
-// its window's layout.
+// the layout its window shows, which while zoomed holds the zoomed pane and
+// the floating panes kept above it.
 interface PaneRow {
   readonly layout: PaneLayout;
   readonly windowLayout: string;
@@ -42,7 +45,7 @@ const closed: LayoutResult = {
 };
 
 const panesFormat = (source: string) =>
-  `${PANE_LAYOUT}|#{?#{==:#{pane_id},${source}},#{window_layout},}`;
+  `${PANE_LAYOUT}|#{?#{==:#{pane_id},${source}},#{window_visible_layout},}`;
 
 // tmux's layout leaves give the allocated tile, including a modal scrollbar.
 // A 3.8 session reports a versioned JSON tree. Older servers and legacy
@@ -65,7 +68,7 @@ function jsonTiles(node: unknown): Tile[] {
     if (
       node.t === "p" &&
       typeof node.I === "string" &&
-      /^%\d+$/.test(node.I) &&
+      PANE_ID.test(node.I) &&
       integer(node.x) &&
       integer(node.y) &&
       integer(node.w) &&
@@ -107,11 +110,6 @@ function layoutTiles(layout: string): Tile[] {
 // tmux reports no event for, so nothing wakes a follower when it alone moves.
 const CLIENTS = `${CLIENT_LAYOUT}|#{client_activity}`;
 
-function count(word: string | undefined): number {
-  if (word === undefined || !/^\d+$/.test(word))
-    throw new Error("tmux returned an invalid grid dimension");
-  return Number(word);
-}
 function fields(output: string): string[][] {
   return output
     .split("\n")
@@ -218,28 +216,29 @@ export class WindowLayout {
     const clients = attached.map((a) => a.client);
     const original = source[0];
     const claude = original.layout;
-    const zoomed = claude.zoomed;
-    // Zoom hides every pane but the zoomed one until the window unzooms.
+    // Zoom hides every pane but the zoomed one, and the floating panes kept
+    // above it, until the window unzooms.
     const floating = new Map(
-      panes
-        .filter(
-          ({ layout }) =>
-            layout.window === claude.window &&
-            layout.floating !== null &&
-            layout.pane !== claude.pane,
-        )
-        .map(
-          ({ layout }) =>
-            [layout.pane, layout.floating === "none" ? 0 : 1] as const,
-        ),
+      panes.flatMap(({ layout }) =>
+        layout.window === claude.window &&
+        layout.floating !== null &&
+        layout.pane !== claude.pane
+          ? [[layout.pane, layout.floating] as const]
+          : [],
+      ),
     );
-    const tiles =
-      !zoomed && floating.size ? layoutTiles(original.windowLayout) : [];
-    const sourceVisible = !zoomed || claude.active;
+    const tiles = floating.size ? layoutTiles(original.windowLayout) : [];
+    const sourceVisible = !claude.zoomed || claude.active;
     // [LAW:one-source-of-truth] The panel lies over the rows Claude Code
     // draws its statusline in, which Claude's pane alone decides, so the
     // window reserves no rows of its own.
+    // [LAW:escape-local-minima] exception: those are the rows Claude Code's
+    // fullscreen footer draws it in, which a classic session's footer reaches
+    // only once its transcript fills the pane. The escape finds the
+    // statusline's rows on the pane's screen.
     const statusline = statuslinePlace(claude.height, height);
+    const left = claude.left,
+      top = claude.top + statusline.top;
     // [LAW:single-enforcer] The same client that supplies the viewport
     // supplies its pan offsets and status rows. Neither is portable to peers.
     let issue: string | undefined;
@@ -260,14 +259,16 @@ export class WindowLayout {
         issue ??= observation.reason;
         continue;
       }
-      // Until the page reports its content's rows there is nothing to lay.
+      // Until the page reports its content's rows, and while Claude's pane is
+      // too short for Claude Code to show a statusline, there is nothing to
+      // lay.
       if (statusline.rows < 1) continue;
       const status = row[8] === "on" ? 1 : row[8] === "off" ? 0 : count(row[8]);
       const xOffset = count(row[5] || "0");
       const yOffset = count(row[6] || "0") - (row[7] === "top" ? status : 0);
       const box = {
-        column: claude.left - xOffset,
-        row: claude.top + statusline.top - yOffset,
+        column: left - xOffset,
+        row: top - yOffset,
         width: claude.width,
         height: statusline.rows,
       };
@@ -282,8 +283,6 @@ export class WindowLayout {
       }
       // A native panel floats above the entire terminal window. It must yield
       // even when only the border of a floating tmux pane covers the rows.
-      const left = box.column + xOffset,
-        top = box.row + yOffset;
       const covered = tiles.some((tile) => {
         const border = floating.get(tile.pane);
         if (border === undefined) return false;

@@ -5,14 +5,14 @@
 // which takes the rows of a pane tiled below it, fails here.
 
 import { resizeBarPane } from "../../src/bar-pane/resize";
-import { PANE_LAYOUT } from "../../src/bar-window/layout-facts";
+import { PANE_LAYOUT, tiledBelow } from "../../src/tmux-layout";
 import { TmuxColumn } from "../helpers/tmux-column";
 import { tmuxCall } from "../helpers/tmux-guard";
 
 const own = { socket: "/fixture/tmux", server: 9, pane: "%4", truecolor: null };
 const claude = "%1";
 
-function fakeTmux(column: TmuxColumn, zoomed = false) {
+function fakeTmux(column: TmuxColumn) {
   return {
     launch: async (spec: { args?: readonly string[] }) => {
       const { commands } = tmuxCall(spec.args ?? []);
@@ -33,7 +33,8 @@ function fakeTmux(column: TmuxColumn, zoomed = false) {
         const [, target, rows] = /^resize-pane -t (%\d+) -y (\d+)$/.exec(
           words[4]!,
         )!;
-        if (!zoomed) column.resize(target!, Number(rows));
+        // The condition asserted above, against the window's zoom.
+        if (!column.zoomed) column.resize(target!, Number(rows));
         return "";
       });
       return {
@@ -77,9 +78,12 @@ test("a bar pane that is not right below Claude's pane holds no strip and resize
   expect([column.height(claude), column.height(own.pane)]).toEqual([20, 5]);
 });
 
-test("a zoomed window keeps its panes as they are", async () => {
+test("a zoomed window holds no strip and keeps its panes as they are", async () => {
   const column = new TmuxColumn([[claude, 30]]);
   column.split(claude, own.pane, 2);
-  await resizeBarPane(fakeTmux(column, true), own, claude, 6);
+  column.zoomed = true;
+  const panes = column.geometry();
+  expect(tiledBelow(panes.get(claude)!, panes.get(own.pane)!)).toBe(false);
+  await resizeBarPane(fakeTmux(column), own, claude, 6);
   expect(column.height(own.pane)).toBe(2);
 });

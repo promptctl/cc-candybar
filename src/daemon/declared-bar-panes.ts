@@ -303,16 +303,20 @@ export class DeclaredSurfaces {
     };
   }
 
-  // The strip a client's drawing pane stands in, split off its source.
-  private strip(s: Physical, c: Client): Strip {
-    return { source: s.source, pane: c.hello.drawing };
+  // [LAW:single-enforcer] The one writer of a client's assignment, and with
+  // it of the strip its drawing pane stands in for the session it shows.
+  private assign(s: Physical, c: Client, p: PanePlacement | null): void {
+    const previous = c.assignment?.session;
+    c.assignment = p;
+    if (previous === p?.session) return;
+    const strip: Strip = { source: s.source, pane: c.hello.drawing };
+    if (previous) this.deps.strips.fall(previous, strip);
+    if (p) this.deps.strips.stand(p.session, strip);
   }
 
   private remove(s: Physical, c: Client): void {
     s.clients.delete(c);
-    if (c.assignment)
-      this.deps.strips.fall(c.assignment.session, this.strip(s, c));
-    c.assignment = null;
+    this.assign(s, c, null);
     c.leave?.();
     c.leave = null;
     c.release();
@@ -362,14 +366,8 @@ export class DeclaredSurfaces {
       owner: samePointer ? previous.owner : randomUUID(),
     };
     s.failure = null;
-    c.assignment = p;
-    // [LAW:one-source-of-truth] The drawing pane is the session's strip while
-    // it is assigned the session, whatever it shows.
-    if (previous?.session !== sid) {
-      if (previous) this.deps.strips.fall(previous.session, this.strip(s, c));
-      this.deps.strips.stand(sid, this.strip(s, c));
-      c.frame = null;
-    }
+    this.assign(s, c, p);
+    if (previous?.session !== sid) c.frame = null;
     c.stream.update(p, c.frame);
     if (samePointer) {
       this.deps.announce();

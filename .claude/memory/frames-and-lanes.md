@@ -48,7 +48,7 @@ While a lane draws the bar, the lane is where it moves, so Claude Code's statusl
 
 ## Strips
 
-The tmux bar pane is split right below Claude's pane, and changes height only by a resize of Claude's pane, never of itself. tmux gives a resized pane's rows to or from the next pane in its column, so a strip that resized itself would take rows from whatever the person tiled below it, and the rows it divides with Claude's pane, which bound the bar on every surface, would move with it. Removing a strip gives its rows to the pane below when there is one, so the rows are read from tmux after every change, never carried from before one. A bar pane anywhere else holds no strip and resizes itself. The window holds no strip: it reserves no rows, so Claude's pane, and with it the rows Claude Code gives its statusline, never move for it.
+The tmux bar pane is split right below Claude's pane, and changes height only by a resize of Claude's pane, never of itself. tmux gives a resized pane's rows to or from the next pane in its column, so a strip that resized itself would take rows from whatever the person tiled below it, and the rows it divides with Claude's pane, which bound the bar on every surface, would move with it. Removing a strip gives its rows to the pane below when there is one, so the rows are read from tmux after every change, never carried from before one.
 
 ## A follower's pointer
 

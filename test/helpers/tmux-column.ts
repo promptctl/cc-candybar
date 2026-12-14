@@ -1,4 +1,4 @@
-import type { PaneGeometry } from "../../src/bar-window/layout-facts";
+import type { PaneGeometry } from "../../src/tmux-layout";
 
 // One window's column of tiled panes, top to bottom, one border row between
 // each two, as tmux 3.8 moves rows (probed on a private server): a resized
@@ -9,6 +9,8 @@ import type { PaneGeometry } from "../../src/bar-window/layout-facts";
 // with the strip.
 export class TmuxColumn {
   private readonly panes: Array<{ pane: string; height: number }>;
+  // Whether the window is zoomed, which every pane's row reports.
+  zoomed = false;
 
   constructor(
     panes: ReadonlyArray<readonly [string, number]>,
@@ -68,7 +70,7 @@ export class TmuxColumn {
           top,
           width: this.width,
           height,
-          zoomed: false,
+          zoomed: this.zoomed,
           active: top === 0,
           running: true,
           floating: null,
@@ -109,7 +111,7 @@ export class TmuxColumn {
       p.top,
       p.width,
       p.height,
-      0,
+      Number(p.zoomed),
       Number(p.active),
       1,
       "",

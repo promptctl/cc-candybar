@@ -16,10 +16,10 @@ const PROMPT_BOX_ROWS = 3;
 const HINT_ROWS = 1;
 const footerRows = (termRows: number): number => Math.floor(termRows / 2) - 1;
 
-// The rows Claude Code shows of a statusline in a terminal `termRows` tall;
-// never under one.
+// The rows Claude Code shows of a statusline in a terminal `termRows` tall,
+// none in a terminal too short to hold it beside the prompt box.
 export function statuslineRows(termRows: number): number {
-  return Math.max(1, footerRows(termRows) - PROMPT_BOX_ROWS - HINT_ROWS);
+  return Math.max(0, footerRows(termRows) - PROMPT_BOX_ROWS - HINT_ROWS);
 }
 
 // Where Claude Code draws a statusline `rows` tall in a terminal `termRows`
@@ -51,8 +51,10 @@ export function paneSplitOf(rows: number): PaneSplit {
 }
 
 // The tallest strip a split leaves room for: one no taller than the
-// statusline Claude Code shows in the rows the strip leaves Claude's pane.
-// A strip of one row always fits, since a statusline shows a row at least.
+// statusline Claude Code would show in the rows the strip leaves Claude's
+// pane. So the bar stands at one height on every surface, and the strip
+// leaves Claude's pane its prompt box and hint line beside a footer of its
+// own height. A strip is a pane, so it stands a row at least.
 export function splitStatuslineRows(split: PaneSplit): number {
   let strip = 1;
   while (strip + 1 < split && strip + 1 <= statuslineRows(split - strip - 1))
@@ -63,9 +65,8 @@ export function splitStatuslineRows(split: PaneSplit): number {
 // The rows every surface showing the bar may fill. While a strip stands right
 // below Claude's pane, the client's terminal is Claude's pane, whose rows move
 // with the strip's, so the bound is read off the split alone: the tallest
-// strip it leaves room for, which the statusline beside that strip shows
-// whole. Otherwise it is what Claude Code shows of a statusline in the
-// client's terminal. Neither known bounds nothing.
+// strip it leaves room for. Otherwise it is what Claude Code shows of a
+// statusline in the client's terminal. Neither known bounds nothing.
 export function statuslineBound(
   termRows: number | undefined,
   split: PaneSplit | undefined,

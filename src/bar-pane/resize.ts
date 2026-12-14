@@ -3,7 +3,7 @@ import {
   readPaneLayout,
   splitBetween,
   tiledBelow,
-} from "../bar-window/layout-facts.js";
+} from "../tmux-layout.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type TmuxRun } from "../proc/tmux.js";
 import type { TmuxHint } from "../tmux-hint.js";

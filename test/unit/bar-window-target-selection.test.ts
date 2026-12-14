@@ -55,7 +55,7 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment over Clau
               "list-panes",
               "-a",
               "-F",
-              paneColumns + "|#{?#{==:#{pane_id},%0},#{window_layout},}",
+              paneColumns + "|#{?#{==:#{pane_id},%0},#{window_visible_layout},}",
             ]);
             const tile = (I: string, i: number, y: number, h: number) => ({
               t: "p", I, i, x: 0, y, w: 80, h,

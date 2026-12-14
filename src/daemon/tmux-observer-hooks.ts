@@ -3,7 +3,7 @@ import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import { runTmuxAtSocket, serverObserverHookPrefix } from "../proc/tmux.js";
 import { singleQuoted } from "../shell-word.js";
 import { parseServerPid } from "../tmux-hint.js";
-import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
+import { CLIENT_LAYOUT, PANE_LAYOUT } from "../tmux-layout.js";
 
 // [LAW:dataflow-not-control-flow] Every observed server hears one event set.
 // Visibility needs its topology; a window follower's layout also moves with

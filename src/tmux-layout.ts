@@ -1,10 +1,11 @@
-import { paneSplitOf, type PaneSplit } from "../render/statusline-geometry.js";
+import { PANE_ID } from "./daemon/pane-subscription.js";
+import { paneSplitOf, type PaneSplit } from "./render/statusline-geometry.js";
 
-// [LAW:one-source-of-truth] The tmux facts a window follower lays out from.
-// The follower reads them, and the host's observer of the server reads the
-// same formats on each event, waking followers only when what they show
-// differs. A field a follower lays out from that is missing here would move
-// without waking it.
+// [LAW:one-source-of-truth] The tmux facts a pane's place is read from. A
+// window follower and the bar pane read them, and the host's observer of the
+// server reads the same formats on each event, waking followers only when
+// what they show differs. A field a follower lays out from that is missing
+// here would move without waking it.
 // A pane runs a process as the host's observer reads it: one kept after its
 // process exited has no pid.
 export const PANE_LAYOUT =
@@ -27,9 +28,9 @@ export interface PaneLayout {
   readonly active: boolean;
   // A pane kept after its process exited runs nothing.
   readonly running: boolean;
-  // [LAW:types-are-the-program] The border a floating pane draws ("none" for
-  // none); null for a pane tiled in its window's layout.
-  readonly floating: string | null;
+  // [LAW:types-are-the-program] The cells of border a floating pane draws
+  // around itself; null for a pane tiled in its window's layout.
+  readonly floating: 0 | 1 | null;
 }
 
 // Where a pane is tiled, which is the same in every session its window is
@@ -40,10 +41,11 @@ export type PaneGeometry = Omit<PaneLayout, "session">;
 // for more holds them after these.
 export const PANE_LAYOUT_FIELDS = PANE_LAYOUT.split("|").length;
 
-const ID = { pane: /^%\d+$/, session: /^\$\d+$/, window: /^@\d+$/ };
-const count = (word: string): number => {
-  if (!/^\d+$/.test(word))
-    throw new Error("tmux returned an invalid pane dimension");
+const ID = { pane: PANE_ID, session: /^\$\d+$/, window: /^@\d+$/ };
+// [LAW:parse-dont-validate] The one reader of a count tmux prints.
+export const count = (word: string | undefined): number => {
+  if (word === undefined || !/^\d+$/.test(word))
+    throw new Error("tmux returned an invalid count");
   return Number(word);
 };
 const flag = (word: string): boolean => {
@@ -76,7 +78,7 @@ export function readPaneLayout(fields: readonly string[]): PaneLayout {
     zoomed: flag(zoomed!),
     active: flag(active!),
     running: flag(running!),
-    floating: floating === "" ? null : floating!,
+    floating: floating === "" ? null : floating === "none" ? 0 : 1,
   };
 }
 

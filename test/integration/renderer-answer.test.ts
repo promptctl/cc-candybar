@@ -2630,14 +2630,8 @@ test("overlapping requests each draw at their own client's width, then a feed an
 describe("the diagnostics viewer stands whole in what Claude Code shows of a statusline", () => {
   // Flags enough that their one message needs more rows than any bound.
   const flags = Array.from({ length: 100 }, (_, i) => `--unknown-${i}`);
-  test.each([
-    ["in the client's terminal", 24, undefined, 7],
-    ["at the viewer's own ceiling", 80, undefined, MAX_VIEWER_ROWS],
-    // Claude's pane and a strip divide 39 rows: the strip stands at most 9
-    // rows, and the bound holds whatever height it stands at now.
-    ["beside a strip below Claude's pane", 34, 39, 9],
-    ["beside a strip taller than its statusline", 20, 39, 9],
-  ])("%s", async (_, termRows, split, rows) => {
+  // The open viewer as the statusline draws it and as a feed's frame does.
+  async function viewers(termRows: number, split: number | undefined) {
     const terminal = { termCols: 60, termRows };
     const t = renderer(undefined, undefined, undefined, () => ({
       ...NO_DISPLAY_ISSUES,
@@ -2660,7 +2654,17 @@ describe("the diagnostics viewer stands whole in what Claude Code shows of a sta
     t.parts.sessionState.set(SESSION, DIAGNOSTICS_VIEWING, opens!.args[2]!);
     answered(await followFeed(t.r));
     const feed = parseFrame((await dueFrame(t.r)).bar);
-    for (const viewer of [await statusline(), feed]) {
+    return [await statusline(), feed];
+  }
+  test.each([
+    ["in the client's terminal", 24, undefined, 7],
+    ["at the viewer's own ceiling", 80, undefined, MAX_VIEWER_ROWS],
+    // Claude's pane and a strip divide 39 rows: the strip stands at most 9
+    // rows, and the bound holds whatever height it stands at now.
+    ["beside a strip below Claude's pane", 34, 39, 9],
+    ["beside a strip taller than its statusline", 20, 39, 9],
+  ])("%s", async (_, termRows, split, rows) => {
+    for (const viewer of await viewers(termRows, split)) {
       expect(viewer.rows).toHaveLength(rows);
       expect(plainOf(viewer.rows.at(-1)!.runs)).toContain("[1/1]");
       // 60 columns less Claude Code's two margins on each side.
@@ -2669,6 +2673,14 @@ describe("the diagnostics viewer stands whole in what Claude Code shows of a sta
       // The scrollbar's column, last in every row, from ▲ to ▼.
       const scrollbar = viewer.rows.map((row) => plainOf(row.runs).at(-1));
       expect([scrollbar[0], scrollbar.at(-1)]).toEqual(["▲", "▼"]);
+    }
+  });
+  // Claude Code shows no statusline in a terminal 10 rows tall, so the
+  // viewer takes the one row any bar takes: its toolbar.
+  test("in a terminal too short for a statusline", async () => {
+    for (const viewer of await viewers(10, undefined)) {
+      expect(viewer.rows).toHaveLength(1);
+      expect(plainOf(viewer.rows[0]!.runs)).toContain("[1/1]");
     }
   });
 });

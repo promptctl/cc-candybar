@@ -624,7 +624,9 @@ export function drawRender(
       document.displays.split,
     ),
   );
-  noteFacts(facts, { width: String(width) });
+  // [LAW:nothing-unseen] The rows the viewer may draw beside its width, so a
+  // viewer cut short reads off its draw.
+  noteFacts(facts, { width: String(width), rows: String(rows) });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every
   // render inside its hold, and past it by a request until an answer has

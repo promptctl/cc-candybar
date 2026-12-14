@@ -4,10 +4,7 @@ import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import {
-  readPaneLayout,
-  type PaneGeometry,
-} from "../bar-window/layout-facts.js";
+import { readPaneLayout, type PaneGeometry } from "../tmux-layout.js";
 
 // The process a pane runs, as tmux reports it.
 export interface PaneProcess {
@@ -153,6 +150,23 @@ interface Observation {
   close: (() => void) | null;
   // The next observation of a server this one lost.
   retry: { readonly due: number; readonly cancel: () => void } | null;
+}
+
+// [LAW:one-source-of-truth] Two reads of a server agree when each pane is
+// the same, whole, matched by id: tmux lists panes in index order, which a
+// swap reorders without moving anything either read publishes. No earlier
+// read agrees with none.
+interface PanesRead<P> {
+  readonly serverPid: number;
+  readonly panes: ReadonlyMap<string, P>;
+}
+function samePanes<P>(a: PanesRead<P> | null | undefined, b: PanesRead<P>) {
+  return (
+    !!a &&
+    a.serverPid === b.serverPid &&
+    a.panes.size === b.panes.size &&
+    [...b.panes].every(([id, pane]) => compareStructural(a.panes.get(id), pane))
+  );
 }
 
 // [LAW:no-ambient-temporal-coupling] An entry represents one observer
@@ -317,11 +331,11 @@ export class PaneVisibility {
           held.lostInRow = 0;
           const { view, geometry } = read;
           // [LAW:one-source-of-truth] The view and the geometry are each
-          // published when anything in them moved, compared whole, so no
-          // field either gains can move unpublished.
-          if (!compareStructural(this.geometries.get(socket), geometry))
+          // published when anything in them moved, each pane compared whole,
+          // so no field either gains can move unpublished.
+          if (!samePanes(this.geometries.get(socket), geometry))
             runInAction(() => this.geometries.set(socket, geometry));
-          if (!compareStructural(held.view, view)) {
+          if (!samePanes(held.view, view)) {
             held.view = view;
             this.log(
               "info",
