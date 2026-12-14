@@ -161,7 +161,11 @@ import {
   stepDeltaIssue,
   type ControlDomain,
 } from "../../config/setting-control.js";
-import { memberDomainOf, settingTable } from "../../config/setting-table";
+import {
+  dealOptions,
+  memberDomainOf,
+  settingTable,
+} from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
 import {
   VERB_APPLY_LAYOUT_OP,
@@ -275,7 +279,7 @@ export interface DaemonContext {
         change: SettingsPresentation,
         visible: ReadonlyMap<string, string | null>,
         reselected: readonly string[],
-        dealt: ReadonlyMap<string, readonly string[] | undefined>,
+        dealt: ReadonlyMap<string, readonly string[]>,
       ) => void)
     | undefined;
   readonly settingsChanged?: (
@@ -1932,6 +1936,23 @@ const slash: VerbHandler = (args, ctx) => {
   });
 };
 
+// [LAW:no-silent-failure] The strip of a change a deal implied, from its
+// setting's options. It can land on a legal custom value: that extra member
+// rides on the recorded strip so a new config cannot reorder a spin.
+function impliedStrip(
+  config: DslConfig,
+  key: string,
+  after: string,
+): readonly string[] {
+  const row = settingTable(config).rows.get(key);
+  if (row === undefined)
+    throw new Error(`deal: no setting "${key}" for an implied change to spin`);
+  const options = dealOptions(row, configOptionDomains(config));
+  return options.length === 0 || options.includes(after)
+    ? options
+    : [after, ...options];
+}
+
 // ─── Run (a `run` action) ───────────────────────────────────────────────────
 
 // [LAW:effects-at-boundaries] Supply the session's current declaration and
@@ -2289,7 +2310,9 @@ function journaled<C extends DaemonContext>(
       : null;
   const dealPicks = new Map(
     [...chosen].flatMap(([key, choice]) =>
-      choice.options ? [[key, choice] as const] : [],
+      choice.options
+        ? [[key, { value: choice.value, options: choice.options }] as const]
+        : [],
     ),
   );
   // [LAW:one-source-of-truth] Resolve the deal's picks through the same fold
@@ -2369,12 +2392,17 @@ function journaled<C extends DaemonContext>(
       try {
         const change = { received, changes };
         if (observe) {
-          const dealt = new Map<string, readonly string[] | undefined>(
+          const dealt = new Map<string, readonly string[]>(
             [...dealPicks].map(([key, choice]) => [key, choice.options]),
           );
+          const config = ctx.configFor(origin, sid);
           for (const { key, after } of changes)
-            if (!chosen.has(key) && dealValues?.get(key) === after)
-              dealt.set(key, undefined);
+            if (
+              after !== null &&
+              !chosen.has(key) &&
+              dealValues?.get(key) === after
+            )
+              dealt.set(key, impliedStrip(config, key, after));
           observe(change, current, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);

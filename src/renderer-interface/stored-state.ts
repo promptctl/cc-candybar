@@ -104,9 +104,9 @@ function retiredBecause(key: string, value: string): string | undefined {
     return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === undefined)
     return "no menu is keyed that way in this build";
-  if (key === SETTINGS_TRANSITION_KEY && !readTransition(value))
+  if (key === SETTINGS_TRANSITION_KEY && readTransition(value).kind !== "read")
     return "unreadable settings transition";
-  if (key === DEAL_TRANSITION_KEY && !readDealTransition(value))
+  if (key === DEAL_TRANSITION_KEY && readDealTransition(value).kind !== "read")
     return "unreadable deal transition";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
     return "not a record of a failed click this build reads";

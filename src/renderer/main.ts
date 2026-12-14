@@ -842,6 +842,7 @@ function build(
         sessionState: edits.view,
         worldStates,
         home: booted.locations.home,
+        log,
         history: (sessionId) => edits.depth(sessionId, settingsHistory),
         // Measured against the gate of the config the view draws with.
         navigation: (sessionId, config) =>
@@ -955,6 +956,7 @@ function build(
         { at: time.at, tick: time.tick },
         booted.hostClock,
         animate,
+        log,
         ruleSeeds,
       ),
     settingsTransactions: booted.settingsTransactions,

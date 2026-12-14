@@ -873,9 +873,29 @@ export function renderWidth(
 function firstPending(
   ...lanes: ReadonlyArray<Reading<unknown>>
 ): Pending | undefined {
-  const lane = lanes.find((l) => l.kind === "pending");
-  return lane?.kind === "pending" ? PENDING : undefined;
+  return lanes.some((l) => l.kind === "pending") ? PENDING : undefined;
 }
+
+// `over` is the total fold of one lane's reading into its payload field:
+// ok → its projection, absent or failed → undefined, pending → the payload's
+// pending spelling. [LAW:no-silent-failure] A failed lane was logged by the
+// refresh that failed, its owner's (src/utils/refresh-ledger.ts), so a
+// payload derived from it logs nothing again.
+function over<T, U>(
+  reading: Reading<T>,
+  project: (value: T) => U | undefined,
+): U | Pending | undefined {
+  switch (reading.kind) {
+    case "pending":
+      return PENDING;
+    case "failed":
+    case "absent":
+      return undefined;
+    case "ok":
+      return project(reading.value);
+  }
+}
+const identity = <T>(value: T): T => value;
 
 // What a payload is composed from besides the document: the hook's
 // instantaneous fields and the sections parsed from it, the client's hints
@@ -939,25 +959,6 @@ export function composePayload(
     hostName: unstamped(built.hostName),
     hostUser: unstamped(built.hostUser),
   };
-  // `over` is the total fold of one lane's reading into its payload field:
-  // ok → its projection, absent or failed → undefined, pending → the payload's
-  // pending spelling. [LAW:no-silent-failure] A failed lane was logged by the
-  // refresh that failed, its owner's (src/utils/refresh-ledger.ts), so a
-  // payload derived from it logs nothing again.
-  const over = <T, U>(
-    reading: Reading<T>,
-    project: (value: T) => U | undefined,
-  ): U | Pending | undefined => {
-    switch (reading.kind) {
-      case "pending":
-        return PENDING;
-      case "failed":
-      case "absent":
-        return undefined;
-      case "ok":
-        return project(reading.value);
-    }
-  };
   const valueOf = <T>(reading: Reading<T>): T | undefined =>
     reading.kind === "ok" ? reading.value : undefined;
 
@@ -967,18 +968,10 @@ export function composePayload(
   // src/daemon/cache/autocompact.ts): their values are stored, so
   // logging one here would repeat a failure on every render. Their failures
   // reach the payload as values.
-  const git =
-    lanes.git.kind === "pending"
-      ? PENDING
-      : lanes.git.kind === "ok"
-        ? projectGitInfo(lanes.git.value, lanes.pr)
-        : undefined;
-  const tmuxValue =
-    lanes.tmux.kind === "pending" ? PENDING : valueOf(lanes.tmux)?.session;
-  const hostName =
-    lanes.hostName.kind === "pending" ? PENDING : valueOf(lanes.hostName);
-  const hostUser =
-    lanes.hostUser.kind === "pending" ? PENDING : valueOf(lanes.hostUser);
+  const git = over(lanes.git, (info) => projectGitInfo(info, lanes.pr));
+  const tmuxValue = over(lanes.tmux, (tmux) => tmux.session);
+  const hostName = over(lanes.hostName, identity);
+  const hostUser = over(lanes.hostUser, identity);
   // The controls are capped to the model's context window, so they are not
   // answered while the window is not — unless the agent has no auto-compact
   // setting, when there is nothing to cap.
@@ -1254,16 +1247,16 @@ export function todayOf(
   at: Instant,
   calendar: ZonedCalendar,
 ): TodayPayload | Pending | undefined {
-  if (fact.kind === "pending") return PENDING;
-  if (fact.kind !== "ok") return undefined;
-  const today = projectToday(fact.value, at, calendar);
-  return today.kind === "ok"
-    ? {
-        cost: today.value.cost,
-        unpriced: today.value.unpriced,
-        tokens: today.value.tokens,
-      }
-    : undefined;
+  return over(fact, (facts) => {
+    const today = projectToday(facts, at, calendar);
+    return today.kind === "ok"
+      ? {
+          cost: today.value.cost,
+          unpriced: today.value.unpriced,
+          tokens: today.value.tokens,
+        }
+      : undefined;
+  });
 }
 
 // [LAW:effects-at-boundaries] Pure: the settings read and the model's context
@@ -1360,19 +1353,6 @@ function projectGitInfo(
   info: GitRead,
   pullRequest: Reading<PullRequest>,
 ): GitPayloadOf<Pending> {
-  const field = <T>(oc: Outcome<T>): T | undefined =>
-    oc.kind === "ok" ? oc.value : undefined;
-
-  const aheadBehind = field(info.aheadBehind);
-  const sha = field(info.sha);
-  const operation = field(info.operation);
-  const committedAt = field(info.committedAt);
-  const stash = field(info.stashCount);
-  const upstream = field(info.upstream);
-  const tracking = field(trackingOf(info.upstream, info.aheadBehind));
-  const repoName = field(info.repoName);
-  const repoUrl = field(info.repoUrl);
-
   // [LAW:no-silent-failure] The PR deliberately breaks the `field` pattern: a
   // `failed` lookup is NOT dropped to a missing key (which the template can't
   // tell apart from "no PR"). It is surfaced as `prError` so the segment
@@ -1385,55 +1365,60 @@ function projectGitInfo(
     pullRequest.kind === "pending"
       ? pullRequest
       : prOfHead(pullRequest, info.head);
-  let prFields: PrPayload | PrPendingOf<Pending> = {};
-  switch (pr.kind) {
-    case "pending": {
-      const p = PENDING;
-      prFields = {
-        prNumber: p,
-        prState: p,
-        prUrl: p,
-        prError: p,
-        prEarlier: p,
-      };
-      break;
-    }
-    case "ok":
-      prFields = {
-        prNumber: pr.value.number,
-        prState: pr.value.state,
-        prUrl: pr.value.url,
-      };
-      break;
-    case "failed":
-      prFields = { prError: pr.reason };
-      break;
-    case "earlier":
-      prFields = { prEarlier: pr.value.state };
-      break;
-    case "absent":
-      break;
-  }
-
   return {
     branch: info.branch,
     status: info.status,
-    ...(aheadBehind !== undefined && {
-      ahead: aheadBehind.ahead,
-      behind: aheadBehind.behind,
-    }),
+    ...okFields(info.aheadBehind, ({ ahead, behind }) => ({ ahead, behind })),
     staged: info.workingTree.staged,
     unstaged: info.workingTree.unstaged,
     untracked: info.workingTree.untracked,
     conflicts: info.workingTree.conflicts,
-    ...(sha !== undefined && { sha }),
-    ...(operation !== undefined && { operation }),
-    ...(committedAt !== undefined && { committedAt }),
-    ...(stash !== undefined && { stash }),
-    ...(upstream !== undefined && { upstream }),
-    ...(tracking !== undefined && { tracking }),
-    ...(repoName !== undefined && { repoName }),
-    ...(repoUrl !== undefined && { repoUrl }),
-    ...prFields,
+    ...okFields(info.sha, (sha) => ({ sha })),
+    ...okFields(info.operation, (operation) => ({ operation })),
+    ...okFields(info.committedAt, (committedAt) => ({ committedAt })),
+    ...okFields(info.stashCount, (stash) => ({ stash })),
+    ...okFields(info.upstream, (upstream) => ({ upstream })),
+    ...okFields(trackingOf(info.upstream, info.aheadBehind), (tracking) => ({
+      tracking,
+    })),
+    ...okFields(info.repoName, (repoName) => ({ repoName })),
+    ...okFields(info.repoUrl, (repoUrl) => ({ repoUrl })),
+    ...prFieldsOf(pr),
   };
+}
+
+// [LAW:dataflow-not-control-flow] The one fold of an outcome into payload
+// fields: ok becomes its fields, absent and failed become missing keys.
+function okFields<T, F extends object>(
+  outcome: Outcome<T>,
+  fields: (value: T) => F,
+): F | Record<never, never> {
+  return outcome.kind === "ok" ? fields(outcome.value) : {};
+}
+
+function prFieldsOf(
+  pr: Pending | ReturnType<typeof prOfHead>,
+): PrPayload | PrPendingOf<Pending> {
+  switch (pr.kind) {
+    case "pending":
+      return {
+        prNumber: PENDING,
+        prState: PENDING,
+        prUrl: PENDING,
+        prError: PENDING,
+        prEarlier: PENDING,
+      };
+    case "ok":
+      return {
+        prNumber: pr.value.number,
+        prState: pr.value.state,
+        prUrl: pr.value.url,
+      };
+    case "failed":
+      return { prError: pr.reason };
+    case "earlier":
+      return { prEarlier: pr.value.state };
+    case "absent":
+      return {};
+  }
 }
