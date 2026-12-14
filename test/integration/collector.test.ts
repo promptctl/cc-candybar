@@ -389,6 +389,41 @@ describe("an owner landing", () => {
     });
   });
 
+  test("a route change ends the held delivery's cover: the next landing queues one more, for the renderer the session now has", () => {
+    const { owners, land } = handLanded();
+    const held: HandedIn[] = [];
+    const { collector } = collectorOver(owners, { held });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    land("host.name", ok("box"));
+    expect(held).toHaveLength(1);
+    collector.rerouted(SID);
+    land("host.user", ok("alice"));
+    expect(held).toHaveLength(2);
+    expect(landedOf(held[1]!)).toEqual({
+      kind: "world-state",
+      worldState: expect.objectContaining({
+        builtins: expect.objectContaining({
+          hostName: expect.objectContaining({ value: "box" }),
+          hostUser: expect.objectContaining({ value: "alice" }),
+        }),
+      }),
+    });
+  });
+
+  test("a route change's stale delivery, read late, does not clear the mark of the fresh one, so a landing still queues none", () => {
+    const { owners, land } = handLanded();
+    const held: HandedIn[] = [];
+    const { collector } = collectorOver(owners, { held });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    land("host.name", ok("box"));
+    collector.rerouted(SID);
+    land("host.user", ok("alice"));
+    expect(held).toHaveLength(2);
+    landedOf(held[0]!);
+    land("host.user", ok("bob"));
+    expect(held).toHaveLength(2);
+  });
+
   test("after a request moved the keys, is read at the new keys only", () => {
     const { owners, land } = handLanded();
     const { collector, handedIn } = collectorOver(owners);

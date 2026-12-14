@@ -1429,6 +1429,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const former = routes.get(session);
     routes.set(session, next);
     if (!former || former.name === next.name) return;
+    // [LAW:single-enforcer] The waiting world-state delivery covers the renderer
+    // it was routed to; the route changed, so the next stamp must queue a fresh one.
+    collector.rerouted(session);
     aggregate();
     const previous = renderers.get(former.name);
     if (previous) retireUnlessRouted(previous, session);

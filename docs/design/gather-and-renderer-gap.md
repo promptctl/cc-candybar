@@ -86,7 +86,7 @@ The gap is listed per proposal section: what the code does today, what the backl
 
 ## §9 Observability
 
-**Code today.** One logfmt line per request (`requestEvent`, `src/daemon/foundations/request-event.ts`): the render arm carries `queued`, `waited`, `drew`, `lanes`, `refreshed` and more; the click arm carries `via`, `verb`, `gather`, `turnWait`, `took` and `outcome`, but not the effects that ran, what they wrote, or the resulting revision. Nothing correlates a request with the facts it waited on or the frame it produced. There is no idle shutdown of the daemon (`MenuIdle` closes menus), which matters because Proposal 1 gives Gather an idle grace.
+**Code today.** One logfmt line per request (`requestEvent`, `src/daemon/foundations/request-event.ts`): the render arm carries `queued`, `drew`, `lanes`, `refreshed` and more; the click arm carries `via`, `verb`, `gather`, `turnWait`, `took` and `outcome`, but not the effects that ran, what they wrote, or the resulting revision. Nothing correlates a request with the facts it drew or the frame it produced. There is no idle shutdown of the daemon (`MenuIdle` closes menus), which matters because Proposal 1 gives Gather an idle grace.
 
 **Backlog today.** `.cd0` moves `RuntimeStats` into Requests and has "each lower piece take only the counters it writes". `candybar-daemon-health-ajx0.djg` and `.r2i` make a dead or starved daemon visible on the bar.
 
