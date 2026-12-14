@@ -51,7 +51,6 @@ import {
 import { HARMONY_SCHEMES } from "../themes/harmony.js";
 import {
   supportsHarmonySettings,
-  expectsEditGlobals,
   isHarmonySetting,
 } from "../renderer-interface/settings-schema.js";
 import { floorOf } from "../config/globals-fields.js";
@@ -353,15 +352,6 @@ function legacyGlobals(globals: Globals): Globals {
   );
 }
 
-// The shape an older host decodes: its config type requires the fragment the
-// retired edit-mode rung read, which is empty now that nothing ranks above a
-// session's pick.
-function withEditGlobals(
-  config: DslConfig,
-): DslConfig & { readonly editGlobals: Partial<Globals> } {
-  return { ...config, editGlobals: {} };
-}
-
 export function introspectConfig(
   state: DaemonDslState | null,
   settingsAnimation = true,
@@ -369,7 +359,7 @@ export function introspectConfig(
 ): DslConfig | null {
   if (!state) return null;
   const config = state.config;
-  const harmonyShaped = supportsHarmonySettings(settingsSchema)
+  const projected = supportsHarmonySettings(settingsSchema)
     ? config
     : {
         ...config,
@@ -390,9 +380,6 @@ export function introspectConfig(
           ]),
         ),
       };
-  const projected = expectsEditGlobals(settingsSchema)
-    ? withEditGlobals(harmonyShaped)
-    : harmonyShaped;
   if (settingsAnimation) return projected;
   // The legacy debug decoder has a closed action union. Hosts predating
   // deal and hosts supporting deal alone advertised the same boot fields.
