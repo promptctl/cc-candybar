@@ -4,22 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "176ddf73fc76a64eb9d36073b780a14ae48c4fee",
-      "timestamp": "2026-12-14T11:05:35.340Z",
+      "sha": "543e73c77a517163b424d542a11455632d6f7bda",
+      "timestamp": "2026-12-14T11:34:49.536Z",
       "commits": [
         {
-          "sha": "176ddf73fc76a64eb9d36073b780a14ae48c4fee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T04:04:19-07:00",
-          "message": "fix(settings): no mode ranks above the user's own click (#1094)\n\n* fix(settings): no mode ranks above the user's own click\n\nEdit mode put a config fragment, `editGlobals`, on a rung above the\nsession pick, so a click made inside edit mode on a field that fragment\nset changed nothing the bar drew. The session pick now tops every\nsetting's stack: bundled default < config file < active preset <\nsession pick. A click inside an open edit is a pick the edit holds, so\ncancel drops it and save writes it.\n\nThe rung leaves the fold, the resolution, the lane hand-off and the\nconfig language. A config that still sets `editGlobals` is refused as\nan unknown key. The settings schema moves to 3, and a renderer answering\nan older host's debug request still carries the empty fragment that\nhost's decoder requires. The session's value and the value a placement\ninherits are one function again, since the filter that told them apart\nonly hid edit mode's fragment.\n\n* fix(settings): ignore editGlobals where it still arrives\n\nA config that still sets `editGlobals` loads and nothing reads the\nfragment, and a debug reply from a renderer of an older build that still\ncarries it is read. Neither is refused: files in use carry the key because\nthe bundled default did, and a refusal stops a whole bar, or ends a\nrenderer, over a field that asks for nothing.\n\nRetirement is data at both boundaries. The loader and the published schema\nread one list of retired top-level keys, and the schema marks each\ndeprecated. A wire record names the fields it has retired with `Retires`,\nwhich the generated parse takes and drops; the record declares no such\nfield, so no code of this build sends or reads one.\n\nThe settings schema stays at 2, and the shim that re-added an empty\n`editGlobals` for hosts below 3 is gone. A host already shipped requires\nthe field in a debug config, so `debug config` against one fails, naming\nthe field, until that host upgrades.\n\n* Revert \"fix(settings): ignore editGlobals where it still arrives\"\n\nThis reverts commit ba3110aff82d0cb8b6b0128f0574e330e9f80e53.\n\n* fix(settings): drop the editGlobals debug shim and schema bump\n\n* chore(settings): drop edit mode from the precedence words, restore the separator's law marker\n\n* test(webkit): classify a palette reinstall in the all-loops paint check"
-        },
-        {
-          "sha": "d0f599d9d0f4e98e937940100d7e2f25e489cb22",
-          "author_name": "GitHub Action",
-          "author_email": "action@github.com",
-          "timestamp": "2026-12-13T15:36:45Z",
-          "message": "chore: update pricing data 2026-12-13 [skip ci]\n"
+          "sha": "543e73c77a517163b424d542a11455632d6f7bda",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-14T11:33:32Z",
+          "message": "chore(release): set `package.json` to 1.280.1\n\n## [1.280.1](https://github.com/promptctl/cc-candybar/compare/v1.280.0...v1.280.1) (2026-12-14)\n\n### Bug Fixes\n\n* **settings:** no mode ranks above the user's own click ([#1094](https://github.com/promptctl/cc-candybar/issues/1094)) ([176ddf7](https://github.com/promptctl/cc-candybar/commit/176ddf73fc76a64eb9d36073b780a14ae48c4fee))\n"
         }
       ]
     }
