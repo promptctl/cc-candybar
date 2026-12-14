@@ -36,36 +36,82 @@ const USER_REQUEST_TAG = /^\s*<USER_REQUEST>\s*/;
 const LEADING_SLASH_COMMAND = /^(\/[^\s<]+)/;
 
 function antigravitySlashCommand(content: unknown): string | undefined {
-  if (typeof content !== "string") return undefined;
-  const body = content.replace(USER_REQUEST_TAG, "").trimStart();
+  const body = (antigravityText(content) ?? "")
+    .replace(USER_REQUEST_TAG, "")
+    .trimStart();
   return LEADING_SLASH_COMMAND.exec(body)?.[1];
 }
 
-function antigravityTodos(args: unknown): readonly TodoItem[] | undefined {
+// What a text field Antigravity CLI writes holds: it spells no value as an
+// empty string as readily as by leaving the field out, so either is none.
+export function antigravityText(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+// [LAW:types-are-the-program] A step's tool calls as the reader read them, or
+// why they could not be read.
+type Calls =
+  | {
+      readonly kind: "read";
+      readonly started: readonly ToolCall[];
+      readonly todos: readonly TodoItem[] | undefined;
+    }
+  | { readonly kind: "malformed"; readonly reason: string };
+
+// The plan an `update_steps` call states, or why it cannot be read.
+function antigravityTodos(args: unknown): readonly TodoItem[] | string {
   if (typeof args !== "object" || args === null || Array.isArray(args))
-    return undefined;
+    return "has an update_steps call with no arguments";
   const rawSteps = (args as { steps?: unknown }).steps;
-  let parsed: unknown = rawSteps;
+  let steps: unknown = rawSteps;
   if (typeof rawSteps === "string") {
     try {
-      parsed = JSON.parse(rawSteps);
+      steps = JSON.parse(rawSteps);
     } catch {
-      return undefined;
+      return "has update_steps steps that are not JSON";
     }
   }
-  if (!Array.isArray(parsed)) return undefined;
+  if (!Array.isArray(steps)) return "has update_steps steps that are no list";
   const items: TodoItem[] = [];
-  for (const raw of parsed) {
-    if (typeof raw !== "object" || raw === null) continue;
-    const { title, status } = raw as Record<string, unknown>;
-    if (typeof title !== "string") continue;
+  for (const raw of steps) {
+    const { title, status } = (
+      typeof raw === "object" && raw !== null ? raw : {}
+    ) as Record<string, unknown>;
+    const text = antigravityText(title);
+    if (text === undefined) return "has an update_steps step with no title";
     items.push({
-      text: title,
+      text,
       active: status === "in_progress",
       done: status === "done" || status === "skipped",
     });
   }
   return items;
+}
+
+// [LAW:no-silent-failure] A tool call or plan the reader cannot read drops
+// the whole step, as usage that is not numbers does, so the fold reports it
+// rather than drawing the step's activity with a call missing.
+function antigravityCallsOf(toolCalls: unknown, stepIndex: number): Calls {
+  if (toolCalls === undefined || toolCalls === null)
+    return { kind: "read", started: [], todos: undefined };
+  if (!Array.isArray(toolCalls))
+    return { kind: "malformed", reason: "has tool_calls that are no list" };
+  const started: ToolCall[] = [];
+  let todos: readonly TodoItem[] | undefined;
+  for (const [i, raw] of toolCalls.entries()) {
+    const { name, args } = (
+      typeof raw === "object" && raw !== null ? raw : {}
+    ) as Record<string, unknown>;
+    const called = antigravityText(name);
+    if (called === undefined)
+      return { kind: "malformed", reason: "has a tool call with no name" };
+    started.push({ id: `agy-step-${stepIndex + 1 + i}`, name: called });
+    if (called !== "update_steps") continue;
+    const plan = antigravityTodos(args);
+    if (typeof plan === "string") return { kind: "malformed", reason: plan };
+    todos = plan;
+  }
+  return { kind: "read", started, todos };
 }
 
 function antigravityUsageOf(parsed: Record<string, unknown>): Usage {
@@ -126,7 +172,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
         kind: "entry",
         entry: {
           timestampMs,
-          kind: "claude-code",
+          kind: "harness",
           message: {},
         },
       };
@@ -152,19 +198,9 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
       if (read.kind === "malformed")
         return dropped("has usage whose counts are not numbers");
       const usage = read.kind === "counts" ? read.counts : undefined;
-      const model = typeof parsed.model === "string" ? parsed.model : undefined;
-      const started: ToolCall[] = [];
-      let todos: readonly TodoItem[] | undefined;
-      if (Array.isArray(parsed.tool_calls)) {
-        for (let i = 0; i < parsed.tool_calls.length; i++) {
-          const rawCall = parsed.tool_calls[i];
-          if (typeof rawCall !== "object" || rawCall === null) continue;
-          const { name, args } = rawCall as Record<string, unknown>;
-          if (typeof name !== "string") continue;
-          started.push({ id: `agy-step-${stepIndex + 1 + i}`, name });
-          if (name === "update_steps") todos = antigravityTodos(args) ?? todos;
-        }
-      }
+      const calls = antigravityCallsOf(parsed.tool_calls, stepIndex);
+      if (calls.kind === "malformed") return dropped(calls.reason);
+      const { started, todos } = calls;
       const activity: EntryActivity | undefined =
         started.length > 0 || todos !== undefined
           ? {
@@ -179,7 +215,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
           kind: "response",
           message: {
             id: `agy-step-${stepIndex}`,
-            model,
+            model: antigravityText(parsed.model),
             usage,
             stopReason: started.length > 0 ? "tool_use" : "end_turn",
           },

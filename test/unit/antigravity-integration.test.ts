@@ -298,6 +298,17 @@ describe("Antigravity CLI session sighting & privacy", () => {
     expect(sighting.fields?.email).toBeUndefined();
   });
 
+  test("an empty session name or effort is none, so the next spelling of it is read", () => {
+    const blank = {
+      ...ACTIVE_AGY_HOOK,
+      session_name: "",
+      effort: { level: "" },
+    } as unknown as RenderHookData;
+    const sighting = agySighting(blank, CONV_ID, "started", 7777);
+    expect(sighting.facts?.sessionName).toBe("Integrate Antigravity CLI");
+    expect(sighting.facts?.effortLevel).toBe("high");
+  });
+
   test("a tick before any conversation is its process's session, with no model", () => {
     const startup = STARTUP_AGY_HOOK as unknown as RenderHookData;
     expect(AGY.hook.identityOf(STARTUP_AGY_HOOK, 8888)).toEqual(
@@ -349,7 +360,7 @@ describe("Antigravity CLI transcript parsing", () => {
     });
     expect(lineOf(sysLine, ANTIGRAVITY_TRANSCRIPT_FORMAT)).toMatchObject({
       kind: "entry",
-      entry: { kind: "claude-code" },
+      entry: { kind: "harness" },
     });
 
     const plannerLine = JSON.stringify({
@@ -433,6 +444,42 @@ describe("Antigravity CLI transcript parsing", () => {
         activity: { finished: ["agy-step-4"] },
       },
     });
+  });
+});
+
+describe("Antigravity CLI transcript steps it cannot read", () => {
+  const planner = (fields: Record<string, unknown>) =>
+    lineOf(
+      JSON.stringify({
+        step_index: 7,
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-11T10:00:05.000Z",
+        input_tokens: 10,
+        ...fields,
+      }),
+      ANTIGRAVITY_TRANSCRIPT_FORMAT,
+    );
+
+  // A dropped step is reported by the fold that meets it; a step read with a
+  // call or a plan quietly missing would draw activity that never happened.
+  test.each([
+    ["tool_calls that are no list", { tool_calls: { name: "read_file" } }, "has tool_calls that are no list"],
+    ["a tool call that is not an object", { tool_calls: ["read_file"] }, "has a tool call with no name"],
+    ["a tool call named by an empty string", { tool_calls: [{ name: "" }] }, "has a tool call with no name"],
+    ["update_steps with no arguments", { tool_calls: [{ name: "update_steps" }] }, "has an update_steps call with no arguments"],
+    ["update_steps steps that are not JSON", { tool_calls: [{ name: "update_steps", args: { steps: "[{" } }] }, "has update_steps steps that are not JSON"],
+    ["update_steps steps that are no list", { tool_calls: [{ name: "update_steps", args: { steps: { title: "x" } } }] }, "has update_steps steps that are no list"],
+    ["a step whose title is empty", { tool_calls: [{ name: "update_steps", args: { steps: [{ title: "", status: "done" }] } }] }, "has an update_steps step with no title"],
+  ])("%s drops the step with its reason", (_name, fields, reason) => {
+    expect(planner(fields)).toEqual({ kind: "dropped", reason });
+  });
+
+  test("an empty model is no model, and a step with no tool calls ends its turn", () => {
+    const read = planner({ model: "" });
+    if (read.kind !== "entry") throw new Error(`step not read: ${JSON.stringify(read)}`);
+    expect(read.entry.message.model).toBeUndefined();
+    expect(read.entry.message.stopReason).toBe("end_turn");
+    expect(read.entry.activity).toBeUndefined();
   });
 });
 

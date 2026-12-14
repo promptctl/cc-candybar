@@ -47,7 +47,7 @@ function messageKindOf(
   return parsed.isMeta === true ||
     parsed.isCompactSummary === true ||
     CLAUDE_CODE_TEXT.test(text)
-    ? "claude-code"
+    ? "harness"
     : "prompt";
 }
 
@@ -74,7 +74,7 @@ export function turnOpenAfter(open: boolean, entry: ParsedEntry): boolean {
     case "interrupt":
       return false;
     case "tool-result":
-    case "claude-code":
+    case "harness":
       return open;
     case "response":
       return TURN_GOES_ON.has(entry.message.stopReason);

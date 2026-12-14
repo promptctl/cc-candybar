@@ -44,7 +44,7 @@ const EMPTY: MetricsState = {
 const NON_PROMPTS: ReadonlySet<MessageKind> = new Set<MessageKind>([
   "turn",
   "interrupt",
-  "claude-code",
+  "harness",
 ]);
 
 function step(state: MetricsState, entry: ParsedEntry): MetricsState {

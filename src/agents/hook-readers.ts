@@ -72,15 +72,10 @@ const readUsage: Read<HookUsage> = (value) => {
   };
 };
 
-export const readContextWindow: Read<HookContextWindow | null> = (value) => {
+export const readContextWindow: Read<HookContextWindow> = (value) => {
   const window = openFields(value);
-  const size = field(window, "context_window_size", number);
-  // A non-positive context window size means the window size is unknown (e.g.
-  // before a model/conversation is active). Treat as absent so downstream
-  // ratio math never divides by zero or invents a fake percentage.
-  if (size <= 0) return null;
   return {
-    context_window_size: size,
+    context_window_size: field(window, "context_window_size", number),
     ...optional(window, "used_percentage", orNull(number)),
     ...optional(window, "remaining_percentage", orNull(number)),
     ...optional(window, "current_usage", orNull(readUsage)),

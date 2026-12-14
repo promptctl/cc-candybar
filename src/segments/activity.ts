@@ -94,7 +94,7 @@ function atBoundary(state: ActivityState, entry: ParsedEntry): ActivityState {
       return { ...state, pending: [] };
     case "turn":
     case "tool-result":
-    case "claude-code":
+    case "harness":
     case "response":
       return state;
   }

@@ -24,10 +24,13 @@ import {
 } from "../renderer-interface/wire-read.js";
 import { rfc3339Ms } from "../utils/rfc3339.js";
 import { ABSENT, failed, ok, type Outcome } from "../utils/outcome.js";
-import type { HookRateWindow } from "../utils/claude.js";
+import type { HookContextWindow, HookRateWindow } from "../utils/claude.js";
 import { KNOWN_CLAUDE_TOP_LEVEL } from "./claude-code.js";
 import { readContextWindow, readingOf, within } from "./hook-readers.js";
-import { ANTIGRAVITY_TRANSCRIPT_FORMAT } from "./antigravity-transcript.js";
+import {
+  ANTIGRAVITY_TRANSCRIPT_FORMAT,
+  antigravityText,
+} from "./antigravity-transcript.js";
 import type {
   AgentDefinition,
   AgentScalarFacts,
@@ -182,6 +185,14 @@ function readAntigravityQuotaWindow(
   };
 }
 
+// Antigravity CLI states a context window of size 0 before its first
+// conversation, when no model has a window yet: that tick has no window, and
+// a ratio over it would divide by zero.
+const readAntigravityContextWindow: Read<HookContextWindow | null> = (value) =>
+  field(openFields(value), "context_window_size", number) === 0
+    ? null
+    : readContextWindow(value);
+
 function parseAntigravitySections(hook: unknown) {
   const label = "Antigravity CLI's hook data";
   const family = antigravityQuotaFamily(hook);
@@ -196,7 +207,7 @@ function parseAntigravitySections(hook: unknown) {
     costMetrics: ABSENT,
     contextWindow: readingOf(
       hook,
-      within("context_window", readContextWindow),
+      within("context_window", readAntigravityContextWindow),
       label,
     ),
     fiveHour: readingOf(
@@ -218,18 +229,10 @@ function extractAntigravityFacts(
   const rawModel = raw.model as { effort?: unknown } | null | undefined;
   const rawEffort = raw.effort as { level?: unknown } | undefined;
   const effortLevel =
-    typeof rawEffort?.level === "string"
-      ? rawEffort.level
-      : typeof rawModel?.effort === "string" && rawModel.effort !== ""
-        ? rawModel.effort
-        : undefined;
+    antigravityText(rawEffort?.level) ?? antigravityText(rawModel?.effort);
   const sessionName =
-    typeof raw.session_name === "string"
-      ? raw.session_name
-      : typeof raw.conversation_title === "string" &&
-          raw.conversation_title !== ""
-        ? raw.conversation_title
-        : undefined;
+    antigravityText(raw.session_name) ??
+    antigravityText(raw.conversation_title);
   const agentState = raw.agent_state;
   const activity =
     agentState === "working" ||

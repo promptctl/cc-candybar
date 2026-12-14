@@ -22,18 +22,19 @@
 //   other than human: a task notification, an auto-continuation).
 // - `interrupt`: the marker Claude Code leaves when a person stops a turn.
 // - `tool-result`: a tool's answer echoed back.
-// - `claude-code`: what passes between the person and Claude Code without
-//   reaching Claude as input — what Claude Code writes on its own (`isMeta`: a
-//   skill's expanded body, a command caveat; a compaction summary; a command's
-//   output) and what a person addresses to Claude Code itself (a built-in
-//   command such as `/clear` or `/model`, a `!` shell command).
+// - `harness`: what passes between the person and the coding agent's harness
+//   without reaching the model as input — what the harness writes on its own
+//   (Claude Code's `isMeta`: a skill's expanded body, a command caveat; a
+//   compaction summary; a command's output; an Antigravity system message) and
+//   what a person addresses to the harness itself (a built-in command such as
+//   `/clear` or `/model`, a `!` shell command).
 export type MessageKind =
   | "response"
   | "prompt"
   | "turn"
   | "interrupt"
   | "tool-result"
-  | "claude-code";
+  | "harness";
 
 // One tool call, as the transcript names it. The id is retained for exactly one
 // reason: it is the only thing that pairs a `tool_result` back to the call it
