@@ -1,3 +1,9 @@
+## [1.280.2](https://github.com/promptctl/cc-candybar/compare/v1.280.1...v1.280.2) (2026-12-14)
+
+### Bug Fixes
+
+* **url-handler:** a click goes down a forward only when the forward takes the connection ([#1095](https://github.com/promptctl/cc-candybar/issues/1095)) ([b247707](https://github.com/promptctl/cc-candybar/commit/b247707e171b836b1e685ea6c019bfc20a616f5c))
+
 ## [1.280.1](https://github.com/promptctl/cc-candybar/compare/v1.280.0...v1.280.1) (2026-12-14)
 
 ### Bug Fixes
