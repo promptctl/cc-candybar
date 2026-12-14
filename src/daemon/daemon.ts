@@ -1001,23 +1001,25 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ...(windowFollowers.visible.has(session) && { windowShown: true }),
     }),
     daemon: () => daemonFaults.get(),
+    destination: nameOf,
     clock,
     watched: (sessionId) =>
       windowFollowers.visible.has(sessionId) || frameFeeds.isWatched(sessionId),
     deliver: (event) => {
       const { session } = event;
-      const route = routes.get(session);
-      const runtime = renderers.get(nameOf(session)) ?? primary;
-      // The renderer's slot reads the document through the collector's reader;
-      // a throw there is the turn's failure, as any maker's is.
+      // [LAW:single-enforcer] A world state goes to the renderer the collector
+      // stamped on it. The renderer's slot reads the document through the
+      // collector's reader; a throw there is the turn's failure, as any maker's is.
       if (event.kind === "world-state")
-        return runtime.renderer.deliver(
+        return (renderers.get(event.to) ?? primary).renderer.deliver(
           () => ({
             kind: "event",
             event: { kind: "world-state", worldState: event.document() },
           }),
           [],
         );
+      const route = routes.get(session);
+      const runtime = renderers.get(nameOf(session)) ?? primary;
       // [LAW:single-enforcer] A retire reaches every renderer that holds the
       // session: a click goes to the renderer that drew its link, which need
       // not be the one its requests go to.
@@ -1429,9 +1431,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const former = routes.get(session);
     routes.set(session, next);
     if (!former || former.name === next.name) return;
-    // [LAW:single-enforcer] The waiting world-state delivery covers the renderer
-    // it was routed to; the route changed, so the next stamp must queue a fresh one.
-    collector.rerouted(session);
     aggregate();
     const previous = renderers.get(former.name);
     if (previous) retireUnlessRouted(previous, session);

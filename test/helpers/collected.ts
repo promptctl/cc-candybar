@@ -9,6 +9,7 @@ import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { Collector, type CollectorDeps } from "../../src/daemon/collector";
 import type { WorldState } from "../../src/facts/world-state";
 import type { SessionEnvironment } from "../../src/daemon/foundations/session-env";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import type { RendererHost } from "../../src/daemon/renderer-host";
 import { instantAt } from "../../src/utils/instant";
 import { retireSession } from "../../src/renderer/draw-bar";
@@ -57,7 +58,7 @@ export interface Collected {
 
 export function collected(
   deps: Pick<CollectorDeps, "owners" | "log"> &
-    Partial<Pick<CollectorDeps, "clock" | "watched" | "daemon">>,
+    Partial<Pick<CollectorDeps, "clock" | "watched" | "daemon" | "destination">>,
   cleanups: Array<() => void>,
 ): Collected {
   const worldStates = new WorldStates();
@@ -72,6 +73,7 @@ export function collected(
     clock: systemTimekeeper,
     watched: () => false,
     daemon: () => daemonFactsOf(),
+    destination: () => DEFAULT_RENDERER_NAME,
     displays: () => NO_DISPLAY_ISSUES,
     ...deps,
     // The host hands an output's subscriptions back once the renderer's

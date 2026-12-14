@@ -8,11 +8,11 @@
 //
 // [LAW:single-enforcer] One reader of every session's document, `documentOf`,
 // called at the instant the renderer's mailbox slot comes up, never when the
-// stamp lands. A session has at most one world-state delivery waiting for the
-// renderer it was routed to: a stamp that lands while one waits queues nothing,
-// because the waiting delivery reads the newest document at its slot. A route
-// change ends that cover (`rerouted`), so the next stamp queues a fresh one for
-// the new renderer.
+// stamp lands. At most one world-state delivery waits per session for the
+// renderer it is routed to. A stamp whose destination matches the waiting
+// delivery's queues nothing, because that delivery reads the newest document at
+// its slot. A stamp whose destination differs queues a fresh delivery, and the
+// reader clears only its own mark.
 //
 // [LAW:no-ambient-temporal-coupling] The collector owns the session's
 // lifetime: a session idle across a whole sweep, with no open feed and no
@@ -57,6 +57,7 @@ import {
 } from "./readings.js";
 import { type Subscribed } from "../renderer-interface/request-context.js";
 import type { SessionId } from "./foundations/session-id.js";
+import type { RendererName } from "./foundations/renderer-name.js";
 import { judgeRun } from "./foundations/judge-run.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import { valueOf } from "../utils/logfmt.js";
@@ -77,6 +78,9 @@ export type HandedIn =
   | {
       readonly kind: "world-state";
       readonly session: SessionId;
+      // [LAW:single-enforcer] The renderer this delivery is for, decided once by
+      // `destination` when the stamp lands.
+      readonly to: RendererName;
       readonly document: () => WorldState;
     }
   | { readonly kind: "retire"; readonly session: SessionId };
@@ -91,6 +95,10 @@ export interface CollectorDeps {
   // The daemon diagnostics every session's document carries. An observable
   // change restamps every session.
   readonly daemon: () => DaemonFacts;
+  // [LAW:single-enforcer] The one decision of which renderer a session's world
+  // state goes to. The host's routing answers it; the collector stamps it on each
+  // delivery it queues.
+  readonly destination: (session: SessionId) => RendererName;
   readonly clock: Pick<Timekeeper, "now" | "every" | "detach">;
   // [LAW:one-source-of-truth] Whether an open feed draws the session: the
   // frame feeds are the one record of who is watching.
@@ -122,18 +130,20 @@ interface DeclaredFor<Context extends LaneKeys> {
 }
 
 // The session's latest document, the read it was stamped from, and the mark of
-// the world-state delivery waiting for the renderer the session is routed to, if
-// one waits. The mark is the delivery's own ticket, so a delivery that reads late
-// clears only its own mark. The mark lives with the record's stamps, so a record
-// that is deleted or re-opened starts clean.
+// the world-state delivery waiting for its renderer, if one waits. The mark is
+// the delivery's own ticket, so a delivery that reads late clears only its own
+// mark. The mark lives with the record's stamps, so a record that is deleted or
+// re-opened starts clean.
 interface Stamped {
   document: WorldState;
   from: StampInputs;
   owed: DeliveryTicket | undefined;
 }
 
-// Identifies one queued world-state delivery; compared by identity.
-type DeliveryTicket = object;
+// One queued world-state delivery, compared by identity, and the renderer it is for.
+interface DeliveryTicket {
+  readonly to: RendererName;
+}
 
 // What a session reads: the references its declaration took, and what the owners
 // hold at them.
@@ -317,20 +327,6 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   clicked(session: SessionId): void {
     const lifetime = this.lifetimes.get(session);
     if (lifetime !== undefined) lifetime.active = true;
-  }
-
-  // [LAW:single-enforcer] A waiting delivery covers only the renderer it was
-  // routed to, so a route change ends what it covers. The mark clears, and the
-  // next stamp queues a fresh delivery, which the daemon routes to the session's
-  // new renderer. A delivery still waiting for the former renderer runs
-  // harmlessly: it reads the newest document for a renderer that is retiring
-  // the session.
-  rerouted(session: SessionId): void {
-    const record = this.records.get(session);
-    if (record === undefined) return;
-    runInAction(() => {
-      record.stamped.owed = undefined;
-    });
   }
 
   // A session handed to a renderer, whatever handed it: it lives until a
@@ -561,23 +557,25 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
           // The read a request's stamp already took.
           if (moved === stamped.from) return;
           const changed = this.stamp({ session, stamped }, moved);
-          // [LAW:single-enforcer] At most one world-state delivery waits per
-          // session for its routed renderer, and that is enough: the delivery
-          // reads the document at its slot, so every stamp that lands before the
-          // read is in what it hands in. A stamp that lands while one waits
-          // queues nothing more.
-          if (!changed || stamped.owed !== undefined) return;
-          const ticket: DeliveryTicket = {};
+          if (!changed) return;
+          // [LAW:single-enforcer] The destination is decided once, here, and the
+          // delivery carries it. A waiting delivery for the same renderer reads the
+          // document at its slot, so it covers this stamp; one waiting for another
+          // renderer does not, so a fresh one queues beside it.
+          const to = this.deps.destination(session);
+          if (stamped.owed?.to === to) return;
+          const ticket: DeliveryTicket = { to };
           stamped.owed = ticket;
           // [LAW:no-ambient-temporal-coupling] The mark clears inside the read,
           // before the document is taken: a stamp that lands after the read
           // finds no delivery owed and queues a fresh one, so none is lost.
-          // Only this delivery's own mark clears: after a route change a stale
-          // delivery may read late while a fresh one waits.
+          // Only this delivery's own mark clears: a stale delivery for another
+          // renderer may read late while a fresh one waits.
           this.deps.clock.detach(`world state delivery ${session}`, () =>
             this.deps.deliver({
               kind: "world-state",
               session,
+              to,
               document: () => {
                 if (stamped.owed === ticket) stamped.owed = undefined;
                 return this.documentOf(session);

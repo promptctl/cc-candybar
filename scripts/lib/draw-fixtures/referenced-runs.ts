@@ -15,6 +15,7 @@ import {
 
 import { observable, reaction, runInAction, when } from "mobx";
 import { Collector } from "../../../src/daemon/collector";
+import { DEFAULT_RENDERER_NAME } from "../../../src/daemon/foundations/renderer-name";
 import {
   registrySubscriptions,
   SOURCES_NOTHING,
@@ -73,6 +74,7 @@ export function collectedRuns(
   const collector = new Collector({
     owners,
     daemon: () => daemonFactsOf(),
+    destination: () => DEFAULT_RENDERER_NAME,
     displays: () => NO_DISPLAY_ISSUES,
     clock: systemTimekeeper,
     watched: () => false,

@@ -28,6 +28,10 @@ import {
   type HandedIn,
 } from "../../src/daemon/collector";
 import { judgeRun, type Judged } from "../../src/daemon/foundations/judge-run";
+import {
+  rendererNameOf,
+  type RendererName,
+} from "../../src/daemon/foundations/renderer-name";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import {
   sessionIdOf,
@@ -135,6 +139,9 @@ function landedOf(event: HandedIn): Landed {
 // records each hand-in and answers it at once. `watched` is which sessions an
 // open feed draws; `retired` is when each retire settles. `held`, when given,
 // takes each world-state hand-in unmade, for the case to make when it says.
+const MAIN = rendererNameOf("main");
+const OTHER = rendererNameOf("other");
+
 function collectorOver(
   owners: FixtureOwners,
   {
@@ -142,11 +149,13 @@ function collectorOver(
     watched = new Set<SessionId>(),
     retired = async () => ANSWERED,
     held,
+    destination = () => MAIN,
   }: {
     readonly fileEvents?: () => DaemonFacts["fileEvents"];
     readonly watched?: ReadonlySet<SessionId>;
     readonly retired?: () => Promise<unknown>;
     readonly held?: HandedIn[];
+    readonly destination?: (session: SessionId) => RendererName;
   } = {},
 ) {
   const clock: HeldClock = heldClock(new Date(1_700_000_000_000));
@@ -156,6 +165,7 @@ function collectorOver(
   const collector = new Collector({
     owners: laned,
     daemon: () => daemonFactsOf(fileEvents()),
+    destination,
     displays: () => NO_DISPLAY_ISSUES,
     clock,
     watched: (session) => watched.has(session),
@@ -389,16 +399,19 @@ describe("an owner landing", () => {
     });
   });
 
-  test("a route change ends the held delivery's cover: the next landing queues one more, for the renderer the session now has", () => {
+  test("a destination change ends the held delivery's cover: the next landing queues one more, for the new destination", () => {
     const { owners, land } = handLanded();
     const held: HandedIn[] = [];
-    const { collector } = collectorOver(owners, { held });
+    let to = MAIN;
+    const { collector } = collectorOver(owners, { held, destination: () => to });
     collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     land("host.name", ok("box"));
     expect(held).toHaveLength(1);
-    collector.rerouted(SID);
+    expect(held[0]).toMatchObject({ kind: "world-state", to: MAIN });
+    to = OTHER;
     land("host.user", ok("alice"));
     expect(held).toHaveLength(2);
+    expect(held[1]).toMatchObject({ kind: "world-state", to: OTHER });
     expect(landedOf(held[1]!)).toEqual({
       kind: "world-state",
       worldState: expect.objectContaining({
@@ -410,13 +423,14 @@ describe("an owner landing", () => {
     });
   });
 
-  test("a route change's stale delivery, read late, does not clear the mark of the fresh one, so a landing still queues none", () => {
+  test("a stale delivery for the former destination, read late, does not clear the mark of the fresh one, so a landing still queues none", () => {
     const { owners, land } = handLanded();
     const held: HandedIn[] = [];
-    const { collector } = collectorOver(owners, { held });
+    let to = MAIN;
+    const { collector } = collectorOver(owners, { held, destination: () => to });
     collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     land("host.name", ok("box"));
-    collector.rerouted(SID);
+    to = OTHER;
     land("host.user", ok("alice"));
     expect(held).toHaveLength(2);
     landedOf(held[0]!);
