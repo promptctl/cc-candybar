@@ -50,9 +50,9 @@ const sameFacts = <T extends object>(now: T, held: T): boolean => {
 };
 
 // The facts a stamp restamps against.
-type Held = {
+type Held = Pick<WorldState, "sources" | "runs" | "env"> & {
   readonly builtins: Partial<BuiltinFacts>;
-} & Pick<WorldState, "sources" | "runs" | "env">;
+};
 const NOTHING_HELD: Held = { builtins: {}, sources: {}, runs: {}, env: {} };
 
 function gitFactsOf({ pullRequest: _pullRequest, ...git }: GitInfo): GitRead {
@@ -77,10 +77,8 @@ export function assembleFacts(
   const { lanes } = readings;
   const stamp = <T>(held: Fact<T> | undefined, reading: Reading<T>): Fact<T> =>
     restamp(held, reading, at);
-  // [LAW:dataflow-not-control-flow] The first document restamps against a
-  // document that holds no fact, so every key below is read one way.
-  const was: Held = prior ?? NOTHING_HELD;
-  const held = was.builtins;
+  // [LAW:dataflow-not-control-flow] The first document restamps against none.
+  const { builtins: held, ...was }: Held = prior ?? NOTHING_HELD;
 
   const builtins: BuiltinFacts = {
     session: stamp(held.session, lanes.usage),
@@ -137,16 +135,6 @@ export function assembleFacts(
   );
 
   const unknownReads = readings.unknown;
-  const parts = {
-    builtins,
-    sources,
-    runs,
-    env,
-    daemon,
-    displays,
-    stampFailure: null,
-    unknownReads,
-  };
   // [LAW:single-enforcer] `restamp` is the one judge of whether a fact moved,
   // and it returns the prior fact itself when not, so the document is
   // unmoved when every fact is the prior's own. The builtins, sources and runs are
@@ -166,12 +154,19 @@ export function assembleFacts(
       { daemon, unknownReads },
       { daemon: prior.daemon, unknownReads: prior.unknownReads },
     )
-  ) {
+  )
     return prior;
-  }
+  const stampFailure = null;
   return {
     session,
-    ...parts,
+    builtins,
+    sources,
+    runs,
+    env,
+    daemon,
+    displays,
+    stampFailure,
+    unknownReads,
   };
 }
 
