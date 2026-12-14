@@ -1,3 +1,15 @@
+## [1.283.0](https://github.com/promptctl/cc-candybar/compare/v1.282.0...v1.283.0) (2026-12-14)
+
+### Features
+
+* **settings:** draw a session's bar at one saved level ([#1106](https://github.com/promptctl/cc-candybar/issues/1106)) ([bc40fb9](https://github.com/promptctl/cc-candybar/commit/bc40fb9db51eff0481d4baa772e5f7d36a72ae9d))
+
+## [1.282.0](https://github.com/promptctl/cc-candybar/compare/v1.281.0...v1.282.0) (2026-12-14)
+
+### Features
+
+* **agents:** every agent definition says how to start the agent ([#1101](https://github.com/promptctl/cc-candybar/issues/1101)) ([0ed7db7](https://github.com/promptctl/cc-candybar/commit/0ed7db73943aa4444ff974ed6ef1c36db491d976))
+
 ## [1.281.0](https://github.com/promptctl/cc-candybar/compare/v1.280.3...v1.281.0) (2026-12-14)
 
 ### Features

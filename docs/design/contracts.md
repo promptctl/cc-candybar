@@ -54,7 +54,7 @@ interface SessionSighting {
   workspace: {
     currentDir: string;              // where the agent works
     projectDir: string;              // where its project settings live
-    addedDirs?: string[];            // further roots the session reads
+    addedDirs: string[];             // further roots the session reads, [] for none
   };
   model?: { id: string; displayName: string };  // absent before one is chosen
   conversation: "started" | "pending";  // pending: the agent's process, awaiting one

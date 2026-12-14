@@ -1,4 +1,9 @@
-import { reportsAttachedClaude } from "../../src/daemon/attach-relaunch";
+import {
+  attachRelaunch,
+  reportsAttachedClaude,
+} from "../../src/daemon/attach-relaunch";
+import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
+import { heldClock } from "../helpers/held-clock";
 import { contextOf } from "../helpers/main-renderer";
 import {
   attachRendererFields,
@@ -119,4 +124,41 @@ test("a replacement is confirmed by the new attached process in this pane and co
       pane,
     ),
   ).toBe(false);
+});
+
+test("a live session whose agent has no relaunch driver is refused for that reason", async () => {
+  const req = contextOf(session);
+  const hint = {
+    socket: "/tmp/test-socket",
+    pane: "%2",
+    server: 10,
+    truecolor: null,
+  };
+  const live = {
+    ...req,
+    sighting: {
+      ...req.sighting,
+      sessionId: session,
+      agent: ANTIGRAVITY_AGENT_DEF.id,
+      pid: 12,
+    },
+    hints: { ...req.hints, tmux: hint, parentPid: 12, attachPid: undefined },
+  };
+  const unreached = () => Promise.reject(new Error("unreached"));
+  await expect(
+    attachRelaunch({
+      sid: session,
+      pid: 12,
+      hint,
+      latest: () => live,
+      active: () => true,
+      bundle: "/nowhere/bundle.js",
+      home: "/nowhere/home",
+      environment: {},
+      launcher: { launch: unreached },
+      input: { read: unreached, type: unreached },
+      sources: { inspect: unreached },
+      clock: heldClock(new Date(0)),
+    }),
+  ).rejects.toThrow("This session's agent cannot be relaunched");
 });
