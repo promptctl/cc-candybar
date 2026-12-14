@@ -4,15 +4,22 @@
     {
       "version": "pr-1094",
       "ref": "refs/pull/1094/merge",
-      "sha": "66c0a3c560008759ed934549bacc8ebf5bd4b693",
-      "timestamp": "2026-12-14T10:41:42.396Z",
+      "sha": "5e1e662899a67c4ea3503d3a177b00b28254d983",
+      "timestamp": "2026-12-14T11:01:34.553Z",
       "commits": [
         {
-          "sha": "66c0a3c560008759ed934549bacc8ebf5bd4b693",
+          "sha": "5e1e662899a67c4ea3503d3a177b00b28254d983",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T03:40:20-07:00",
-          "message": "Merge aa07b98b1687a9416639ee8986c7bd8ea98716e8 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+          "timestamp": "2026-12-14T04:00:12-07:00",
+          "message": "Merge 0b528d44b3fe40ca3b7a89f3aed8545da163863c into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+        },
+        {
+          "sha": "0b528d44b3fe40ca3b7a89f3aed8545da163863c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T03:59:58-07:00",
+          "message": "test(webkit): classify a palette reinstall in the all-loops paint check\n"
         },
         {
           "sha": "aa07b98b1687a9416639ee8986c7bd8ea98716e8",
