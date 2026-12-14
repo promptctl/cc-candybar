@@ -13,7 +13,7 @@ import type { PanePlacement } from "../daemon/pane-subscription";
 // The pane's hold on the session it follows: whether the host holds its stream.
 export type Followed =
   | { readonly attached: false }
-  | { readonly attached: true; readonly sessionId: string };
+  | { readonly attached: true; readonly placement: PanePlacement };
 
 export async function reportPointer(
   followed: Followed,
@@ -21,11 +21,12 @@ export async function reportPointer(
     sessionId: string,
     facts: OwnerFacts,
   ) => ReturnType<typeof tryPointerViaDaemon>,
-  facts: () => OwnerFacts,
+  facts: (placement: PanePlacement) => OwnerFacts,
   fail: (message: string) => void,
 ): Promise<void> {
   if (!followed.attached) return;
-  const sent = await send(followed.sessionId, facts());
+  const { placement } = followed;
+  const sent = await send(placement.session, facts(placement));
   if (sent.kind !== "ok")
     fail(`pointer report failed: ${describeFailure(sent)}`);
 }
@@ -42,14 +43,17 @@ export type Follow =
       readonly stream: "held" | "failed";
     };
 
-// The pane shows a bar only while placed and shown.
-export const shown = (follow: Follow): boolean =>
+// The pane shows a bar only while placed and shown. Read only as a guard:
+// false says nothing of whether the pane is placed.
+export const shown = (
+  follow: Follow,
+): follow is Extract<Follow, { kind: "placed" }> =>
   follow.kind === "placed" && follow.placement.shown;
 
 // The host hears the pane only while it holds the stream of a shown pane.
 export const heard = (follow: Follow): Followed =>
-  shown(follow) && follow.kind === "placed" && follow.stream === "held"
-    ? { attached: true, sessionId: follow.placement.session }
+  shown(follow) && follow.stream === "held"
+    ? { attached: true, placement: follow.placement }
     : { attached: false };
 // Whether two moments belong to one placement's owner.
 export const sameOwner = (a: Follow, b: Follow): boolean =>

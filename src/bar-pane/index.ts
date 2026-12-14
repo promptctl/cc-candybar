@@ -138,7 +138,7 @@ async function drawBarPane(
   let frame: string | null = null;
   let hits: HitMap = [];
   let hover: string | null = null;
-  const facts = (placement: PanePlacement) => (): OwnerFacts => ({
+  const facts = (placement: PanePlacement): OwnerFacts => ({
     id: placement.owner,
     gestures: [...deliveredWithMouse(placement.mouse)],
     hover,
@@ -149,11 +149,10 @@ async function drawBarPane(
   // one and a burst is not a queue of identical requests.
   const report = singleFlight(async () => {
     const sent = follow;
-    if (sent.kind === "unplaced") return;
     await reportPointer(
       heard(sent),
       (sessionId, owned) => tryPointerViaDaemon(world, sessionId, owned),
-      facts(sent.placement),
+      facts,
       (message) => {
         // A failure says nothing once another owner holds the pane.
         if (sameOwner(sent, follow) && heard(follow).attached) fail(message);
@@ -178,7 +177,7 @@ async function drawBarPane(
   // pane's own, so an unzoom or a hand resize is put right too.
   const drawOnce = async (): Promise<void> => {
     const drawing = follow;
-    if (drawing.kind === "unplaced" || !drawing.placement.shown) return;
+    if (!shown(drawing)) return;
     const desiredRows = paintedLines(text()).length;
     if (desiredRows !== process.stdout.rows && !drawing.placement.zoomed)
       // Missed: the pane keeps its height, and the next draw asks again.

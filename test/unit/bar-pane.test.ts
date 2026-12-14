@@ -6,6 +6,7 @@ import { tmuxPatience } from "../../src/bar-pane";
 import { parseBarPaneArgv as parseArgs } from "../../src/bar-pane/args";
 import { paint, paintChanges } from "../../src/bar-pane/paint";
 import { heard, reportPointer } from "../../src/bar-pane/report";
+import { parseSessionId } from "../../src/daemon/foundations/session-id";
 import { singleFlight } from "../../src/bar-pane/single-flight";
 import type { ClientOutcome } from "../../src/daemon/client";
 import type { TmuxRun } from "../../src/proc/tmux";
@@ -223,9 +224,16 @@ describe("bar-pane pointer report", () => {
     expect(sent).toEqual([]);
   });
 
+  const parsed = parseSessionId("s");
+  if (!parsed.ok) throw new Error(parsed.problem);
+  const sessionS = parsed.id;
+
   it("sends the facts as they stand while the stream is held, and says a failure it meets", async () => {
     const { sent, send } = sends();
-    const followed = { attached: true, sessionId: "s" } as const;
+    const followed = {
+      attached: true,
+      placement: { session: sessionS, owner: "o", shown: true, zoomed: false, mouse: true },
+    } as const;
     await reportPointer(
       followed,
       send,
