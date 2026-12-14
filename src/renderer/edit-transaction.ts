@@ -523,15 +523,11 @@ export class EditTransactions {
       : null;
   }
 
-  configured(origin: RenderOrigin, snapshot: ConfigSnapshot): SessionId[] {
+  configured(origin: RenderOrigin, snapshot: ConfigSnapshot): void {
     const key = originKey(origin);
-    const refreshed: SessionId[] = [];
-    for (const [sid, { draft }] of this.entries) {
-      if (draft === null || originKey(draft.origin) !== key) continue;
-      draft.updated(snapshot);
-      refreshed.push(sid);
-    }
-    return refreshed;
+    for (const { draft } of this.entries.values())
+      if (draft !== null && originKey(draft.origin) === key)
+        draft.updated(snapshot);
   }
 
   depth(sid: SessionId, committed: SettingsHistory): HistoryDepth {

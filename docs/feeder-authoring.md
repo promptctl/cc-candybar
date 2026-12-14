@@ -87,6 +87,73 @@ read it hide or degrade. Two rules follow:
   bar**, never silently dropped. Give it the highest level you have actually
   watched work, not the one you hope for.
 
+## Make the agent launchable
+
+candybar can start an agent, not only watch one. What starts it is part of
+the agent's one definition in `src/agents/`, beside its hook profile, its
+transcripts and its actions, never a table of its own. An agent that only
+names itself in its payload's `feeder` has no definition there, so it cannot
+be launched until it has one.
+
+The definition's `displayName` is the name a person picks it by. Its `launch`
+states how to start it, as values:
+
+- `program`: its name on PATH, or a path.
+- `env`: the variables it always starts with, as `[name, value]` pairs.
+- `startArgs`: the arguments that start it afresh.
+- `resumeArgs`: the arguments that come before a conversation's id to
+  continue that conversation, or `null` when the agent cannot continue one.
+- `addDirFlag`: the flag that passes it one added directory, or `null` when
+  it takes none. Such an agent then starts without its added directories.
+
+`launch` is `null` for an agent candybar cannot start.
+
+candybar applies the rest the same way for every agent. The command runs in
+the session's project directory, and passes each added directory again with
+`addDirFlag`. It also sets the variable the definition's
+`sessionVariables.dataDir` names to the session's data directory. For the
+agent's default it unsets the variable when candybar starts the agent
+itself, so the agent never inherits another directory from the daemon. The
+shell line the bar copies leaves it to the person's shell instead, because
+an unset that every shell reads would skip their `claude` alias or
+function. You state that variable once, and the launch
+and the session's environment both read it.
+
+The capability rule holds here too: state what the agent has, and nothing
+else. There are no flags to set. An agent that cannot resume says
+`resumeArgs: null`. The bar's `⎘ resume` then offers nothing for a
+conversation it started, rather than a fresh start that claims to be a resume.
+A launched agent reports to the bar exactly as one started by hand does,
+through its statusline hook or its feeder, into the same sighting. Launching
+adds no reporting path.
+
+Here are the launch facts of `tern`, an imaginary agent that starts with
+`tern chat`, keeps its data under the directory `TERN_HOME` names, and cannot
+resume:
+
+```json5 launch
+{
+  sessionVariables: { sessionId: null, projectDir: null, dataDir: "TERN_HOME" },
+  launch: {
+    program: "tern",
+    env: [],
+    startArgs: ["chat"],
+    resumeArgs: null,
+    addDirFlag: "--include",
+  },
+}
+```
+
+A tern session in `/p`, with the added directory `/lib`, under the data
+directory `/h`, resumes before its first conversation as:
+
+```sh launch:start
+cd /p && TERN_HOME=/h tern chat --include /lib
+```
+
+Claude Code's definition (`src/agents/claude-code.ts`) is the real one to
+read.
+
 ## The pane, end to end
 
 For the bar to appear over the agent's pane, four facts must line up, and

@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { attachCommandLine } from "../../src/attach-launcher";
+import { shellCommandLine } from "../../src/agent-command";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { TmuxHint } from "../../src/tmux-hint";
 import type { ClaudeInputEdge } from "../../src/claude-input/typing";
@@ -63,6 +64,33 @@ describe("the manual attached statusline command", () => {
       ]);
     },
   );
+});
+
+describe("an agent command under the agent's default data directory", () => {
+  // A person's `claude` is often a shell function or alias, never on PATH:
+  // the copied line must reach it, so it leaves the unset to their shell.
+  const FUNCTION_IN: Record<string, string> = {
+    fish: `function claude; printf '%s\\n' "fn $argv" > $RECORD; end`,
+  };
+  const SH_FUNCTION = `claude() { printf '%s\\n' "fn $*" > "$RECORD"; }`;
+  test.each(SHELLS)("runs under %s through the shell's own claude", (shell) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "default dir "));
+    const record = path.join(dir, "ran");
+    const line = shellCommandLine({
+      dir,
+      env: [["CLAUDE_CONFIG_DIR", null]],
+      program: "claude",
+      args: ["--resume", SID],
+    });
+    const define = FUNCTION_IN[path.basename(shell)] ?? SH_FUNCTION;
+    const { status, stderr } = spawnSync(shell, ["-c", `${define}; ${line}`], {
+      env: { PATH: "/usr/bin:/bin", RECORD: record, HOME: dir },
+      encoding: "utf8",
+    });
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(fs.readFileSync(record, "utf8")).toBe(`fn --resume ${SID}\n`);
+  });
 });
 
 const READY_SCREEN = ["─".repeat(30), "❯ ", "─".repeat(30)];
