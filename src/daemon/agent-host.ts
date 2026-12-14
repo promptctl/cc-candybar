@@ -70,11 +70,9 @@ export interface AgentHostAdapter {
   ): TodayTarget;
 }
 
-export function claudeTodayTarget(
-  configDir: string | undefined,
-  home: string,
-): TodayTarget {
-  const paths = getClaudePaths(configDir, home);
+// The `today` scan over Claude Code directories already resolved (the
+// client's config directory, or the defaults under the account home).
+export function claudeTodayTarget(paths: readonly string[]): TodayTarget {
   return {
     key: `claude\0${paths.join("\0")}`,
     label: paths.join(","),
@@ -149,7 +147,7 @@ const CLAUDE_CODE_HOST_ADAPTER: AgentHostAdapter = {
   autoCompactSettingsPath: (hints, home) =>
     claudeSettingsPath(claudeConfigDir(hints.claudeConfigDir, home)),
   todayTarget: (facts, home) =>
-    claudeTodayTarget(facts.hints.claudeConfigDir, home),
+    claudeTodayTarget(getClaudePaths(facts.hints.claudeConfigDir, home)),
 };
 
 const ANTIGRAVITY_HOST_ADAPTER: AgentHostAdapter = {

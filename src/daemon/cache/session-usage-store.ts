@@ -18,7 +18,7 @@ import { turnOpenAfter, type ParsedEntry } from "../../utils/transcript-line";
 // [LAW:single-enforcer] The once-per-day seed's directory walk shares the same
 // in-flight-I/O budget (gn4.2) as every other transcript scan.
 import { statStamp, type TranscriptWindows } from "../../utils/transcript-fs";
-import { claudeTodayTarget, type TodayTarget } from "../agent-host.js";
+import type { TodayTarget } from "../agent-host.js";
 import { SingleFlight } from "../../utils/single-flight";
 import { parseSessionId, type SessionId } from "../foundations/session-id";
 import {
@@ -689,17 +689,10 @@ export class SessionUsageStore {
   // no scan has answered starts its first one now — before the request or the
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
-  declareToday(
-    references: References,
-    source: string | undefined | TodayTarget,
-  ): Lane<DaySums> {
+  declareToday(references: References, target: TodayTarget): Lane<DaySums> {
     // [LAW:single-enforcer] A closed store builds no day set: a set built
     // after close is one close never releases.
     if (this.closed) return settledLane(failed("usage store closed", "read"));
-    const target: TodayTarget =
-      typeof source === "object" && source !== null
-        ? source
-        : claudeTodayTarget(source, this.host.home);
     const scans = this.scans.declare(references, target);
     const set = this.daySet(target);
     return {

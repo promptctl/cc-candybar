@@ -46,6 +46,7 @@ import { todayInfo, todayNow } from "../helpers/today";
 import { usageFold } from "../helpers/usage-fold";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { claudeTodayTarget } from "../../src/daemon/agent-host";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
@@ -932,7 +933,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       // The lane answers the sums, so what tracks it (a view's one reaction)
       // moves when the rescan's records land.
       let moved = 0;
-      const lane = store.declareToday(references, tree);
+      const lane = store.declareToday(references, claudeTodayTarget([tree]));
       const stop = reaction(
         () => lane.current(),
         () => moved++,
@@ -1302,7 +1303,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       sweepIntervalMs: 0,
     });
     store.close();
-    expect(store.declareToday(new References(), undefined).current()).toEqual(
+    expect(store.declareToday(new References(), claudeTodayTarget([])).current()).toEqual(
       failed("usage store closed", "read"),
     );
   });

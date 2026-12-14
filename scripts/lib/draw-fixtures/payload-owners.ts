@@ -19,6 +19,7 @@ import { observable, runInAction, when } from "mobx";
 import { References } from "../../../src/utils/references";
 import type { SessionUsageStore } from "../../../src/daemon/cache/session-usage-store";
 import { HOST } from "../host";
+import type { TodayTarget } from "../../../src/daemon/agent-host";
 import type { ManagedStorage } from "../../../src/daemon/cache/managed-storage";
 
 // [LAW:no-silent-failure] The storage owner of a rig whose configs declare no
@@ -227,9 +228,9 @@ export function fakeTmux(
 export function fakeUsage(
   readers: {
     readonly usage?: (sessionId: string) => Loose;
-    // The day sums of the directory set declared at `claudeConfigDir`, as its
-    // scan answered them.
-    readonly today?: (claudeConfigDir: string | undefined) => Outcome<DaySums>;
+    // The day sums of the transcript tree `target` scans, as its scan
+    // answered them.
+    readonly today?: (target: TodayTarget) => Outcome<DaySums>;
     readonly speed?: (
       sessionId: string,
       transcriptPath: string | undefined,
@@ -243,9 +244,8 @@ export function fakeUsage(
   const usage = refreshed<TranscriptUsage>();
   const speed = refreshed<SpeedObservation>();
   // A directory set's scans: not answered until the first lands.
-  const scans = keyed<[string | undefined], DaySums>(
-    (_references, claudeConfigDir) =>
-      readers.today?.(claudeConfigDir) ?? ABSENT,
+  const scans = keyed<[TodayTarget], DaySums>(
+    (_references, target) => readers.today?.(target) ?? ABSENT,
   );
   return {
     // A refresh's lanes over its session, as the real store's `refresh`.
@@ -262,10 +262,10 @@ export function fakeUsage(
     // What the reader gave for the set, once its first scan lands.
     declareToday: (
       references: References,
-      claudeConfigDir: string | undefined,
+      target: TodayTarget,
     ): Lane<DaySums> => {
-      scans(references, claudeConfigDir);
-      return { current: () => scans(references, claudeConfigDir) };
+      scans(references, target);
+      return { current: () => scans(references, target) };
     },
     daysOutside: (): Outcome<never> => ABSENT,
     speedOf: (sessionId: string): Reading<SpeedObservation> =>

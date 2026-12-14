@@ -45,6 +45,8 @@ import {
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { mainChain } from "../helpers/transcript-records";
+import type { TodayTarget } from "../../src/daemon/agent-host";
+import { HOST } from "../../scripts/lib/host";
 
 type LogEntry = { level: string; msg: string };
 
@@ -761,12 +763,12 @@ describe("payloadOf — autocompact lane", () => {
 // render's client runs under — its config directory — never the daemon's env.
 describe("payloadOf — the lanes that read a session's Claude Code", () => {
   const run = async (hints: ClientHints) => {
-    const seeded: unknown[] = [];
+    const seeded: TodayTarget[] = [];
     const deps = depsWith(ABSENT, [], {
       usageStore: fakeUsage({
         usage: async () => ABSENT,
-        today: (claudeConfigDir: unknown) => {
-          seeded.push(claudeConfigDir);
+        today: (target: TodayTarget) => {
+          seeded.push(target);
           return ABSENT;
         },
       }),
@@ -788,8 +790,16 @@ describe("payloadOf — the lanes that read a session's Claude Code", () => {
       ...NO_HINTS,
       claudeConfigDir: "/home/u/.claude.zai",
     });
-    expect(zai.seeded).toEqual(["/home/u/.claude.zai"]);
-    expect((await run(NO_HINTS)).seeded).toEqual([undefined]);
+    expect(zai.seeded.map((target) => target.roots)).toEqual([
+      ["/home/u/.claude.zai/projects/"],
+    ]);
+    // No client directory: the defaults under the account home the daemon
+    // was given, never a directory from the daemon's own environment.
+    const defaults = (await run(NO_HINTS)).seeded;
+    expect(defaults).toHaveLength(1);
+    for (const root of defaults[0]!.roots) {
+      expect(root.startsWith(HOST.home)).toBe(true);
+    }
   });
 });
 

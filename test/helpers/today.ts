@@ -11,6 +11,7 @@ import type { Instant } from "../../src/utils/instant";
 import { PENDING } from "../../src/utils/outcome";
 import { laneOutcome } from "./answered";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { claudeTodayTarget } from "../../src/daemon/agent-host";
 
 // `today` once its set's first scan has landed: the set declared, the
 // session's own refresh and the scan awaited here, then the day of the fact
@@ -19,10 +20,13 @@ export async function todayInfo(
   store: SessionUsageStore,
   references: References,
   hookData: ClaudeHookData,
-  claudeConfigDir: string | undefined,
+  claudeConfigDir: string,
   at: Instant,
 ) {
-  const lane = store.declareToday(references, claudeConfigDir);
+  const lane = store.declareToday(
+    references,
+    claudeTodayTarget([claudeConfigDir]),
+  );
   await store
     .refresh(sessionIdOf(hookData.session_id), hookData.transcript_path, "change")
     .usage();
@@ -36,10 +40,13 @@ export function todayNow(
   store: SessionUsageStore,
   references: References,
   hookData: ClaudeHookData,
-  claudeConfigDir: string | undefined,
+  claudeConfigDir: string,
   at: Instant,
 ) {
-  const lane = store.declareToday(references, claudeConfigDir);
+  const lane = store.declareToday(
+    references,
+    claudeTodayTarget([claudeConfigDir]),
+  );
   if (lane.current().kind === "pending") return PENDING;
   return projected(store, lane, hookData, at);
 }
