@@ -4,7 +4,12 @@ import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import { readPaneLayout, type PaneGeometry } from "../tmux-layout.js";
+import {
+  readPaneLayout,
+  readWindowLayout,
+  type LayoutCell,
+  type PaneGeometry,
+} from "../tmux-layout.js";
 
 // The process a pane runs, as tmux reports it.
 export interface PaneProcess {
@@ -34,8 +39,8 @@ export function runsProcess(
 export interface ServerRead {
   readonly view: TmuxServerView;
   readonly geometry: ServerGeometry;
-  // What the window followers on this server lay out from, kept whole: the
-  // host compares it between reads to wake them.
+  // The rows the geometry and the window followers on this server lay out
+  // from, kept whole: the host compares them between reads to wake them.
   readonly layout: string;
 }
 
@@ -50,8 +55,11 @@ export interface TmuxServerView {
 export interface ServerGeometry {
   readonly serverPid: number;
   // One place per pane, however many sessions its window is linked into.
-  readonly panes: ReadonlyMap<string, PaneGeometry>;
+  readonly panes: ReadonlyMap<string, TiledPane>;
 }
+
+// A pane's place, with the tiled layout of the window it stands in.
+export type TiledPane = PaneGeometry & { readonly windowLayout: LayoutCell };
 
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
 // removal. Only a complete read from one incarnation can establish absence.
@@ -64,15 +72,20 @@ export function readServer(raw: string): ServerRead {
   const controlled = new Set<string>();
   const panes: RegExpExecArray[] = [];
   const layout: string[] = [];
-  const geometry = new Map<string, PaneGeometry>();
+  const places = new Map<string, PaneGeometry>();
+  const windows = new Map<string, LayoutCell>();
   for (const row of rows) {
-    if (/^[LK] /.test(row)) {
+    if (/^[LKW] /.test(row)) {
       layout.push(row);
       // A row per session the pane's window is linked into, each placing the
-      // pane alike.
+      // pane alike; and so for a window's layout.
       if (row.startsWith("L ")) {
         const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
-        geometry.set(place.pane, place);
+        places.set(place.pane, place);
+      }
+      if (row.startsWith("W ")) {
+        const { window, root } = readWindowLayout(row.slice(2).split("|"));
+        windows.set(window, root);
       }
       continue;
     }
@@ -127,6 +140,13 @@ export function readServer(raw: string): ServerRead {
       mouse: mouseEnabled,
       process: running,
     });
+  }
+  const geometry = new Map<string, TiledPane>();
+  for (const [pane, place] of places) {
+    const windowLayout = windows.get(place.window);
+    if (!windowLayout)
+      throw new Error("tmux listed a pane in a window it gave no layout for");
+    geometry.set(pane, { ...place, windowLayout });
   }
   return {
     view: { serverPid, panes: result },

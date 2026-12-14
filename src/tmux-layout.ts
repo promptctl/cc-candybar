@@ -97,29 +97,161 @@ export function readPaneLayout(fields: readonly string[]): PaneLayout {
   };
 }
 
-// The rows a pane and a strip split off it hold together, the border between
-// them aside, while the strip stands tiled in the pane's window. A strip that
-// changes height by moving rows to or from the pane, wherever the two meet,
-// leaves the split where it was; one that takes rows from a third pane moves
-// it with its own height, and the bound read off it settles in a few resizes.
-export const splitBetween = (
-  pane: PaneGeometry,
-  strip: PaneGeometry,
-): PaneSplit | undefined =>
-  pane.window === strip.window &&
-  !pane.zoomed &&
-  pane.floating === null &&
-  strip.floating === null
-    ? paneSplitOf(pane.height + strip.height)
-    : undefined;
+// A window and its tiled layout, as a `WINDOW_LAYOUT` row says.
+export const WINDOW_LAYOUT = "#{window_id}|#{window_layout}";
 
-// [LAW:single-enforcer] Whether a strip stands right below a pane in its
-// column, its top edge the pane's whole bottom border: tiled in the same
-// window, at the pane's column and as wide. tmux gives a resized pane's rows
-// to or from the next cell in its column, so only such a strip takes the rows
-// a resize of the pane moves.
-export const tiledBelow = (pane: PaneGeometry, strip: PaneGeometry): boolean =>
-  splitBetween(pane, strip) !== undefined &&
-  strip.left === pane.left &&
-  strip.width === pane.width &&
-  strip.top === pane.top + pane.height + 1;
+// [LAW:types-are-the-program] A cell of a window's tiled layout, as tmux keeps
+// it: a pane, or cells standing side by side (left-right) or stacked
+// (top-bottom). A floating pane stands over the tiles and is no cell of them.
+export type LayoutCell =
+  | { readonly kind: "pane"; readonly pane: string }
+  | {
+      readonly kind: "left-right" | "top-bottom";
+      readonly cells: readonly LayoutCell[];
+    };
+
+const invalidLayout = () => new Error("tmux returned an invalid window layout");
+
+// tmux 3.8 prints a versioned JSON tree to all but a control client: `t` is
+// `p` for a pane, `h` for left-right and `v` for top-bottom, and a floating
+// pane is listed among a cell's children with its stacking order `z`.
+function jsonCell(node: unknown): LayoutCell {
+  if (typeof node !== "object" || node === null) throw invalidLayout();
+  const { t, I, c } = node as Record<string, unknown>;
+  if (t === "p" && typeof I === "string" && PANE_ID.test(I))
+    return { kind: "pane", pane: I };
+  if ((t === "h" || t === "v") && Array.isArray(c))
+    return {
+      kind: t === "h" ? "left-right" : "top-bottom",
+      cells: c
+        .filter(
+          (child) =>
+            !(typeof child === "object" && child !== null && "z" in child),
+        )
+        .map(jsonCell),
+    };
+  throw invalidLayout();
+}
+
+function jsonLayout(text: string): LayoutCell {
+  const tree = JSON.parse(text) as { V?: unknown; L?: unknown };
+  if (tree.V !== 2)
+    throw new Error("tmux returned an unknown window layout version");
+  return jsonCell(tree.L);
+}
+
+// Older servers, and 3.8 to a control client, print a checksum and then the
+// compact form, which lists tiles alone: `WxH,X,Y` and a pane's `,id`, or its
+// cells in `{…}` (left-right) or `[…]` (top-bottom).
+const COMPACT_CELL = /\d+x\d+,\d+,\d+(?:,(\d+))?/y;
+function compactCell(text: string, at: { index: number }): LayoutCell {
+  COMPACT_CELL.lastIndex = at.index;
+  const head = COMPACT_CELL.exec(text);
+  if (!head) throw invalidLayout();
+  at.index = COMPACT_CELL.lastIndex;
+  if (head[1] !== undefined) return { kind: "pane", pane: "%" + head[1] };
+  const open = text[at.index];
+  if (open !== "{" && open !== "[") throw invalidLayout();
+  const cells: LayoutCell[] = [];
+  do {
+    at.index += 1;
+    cells.push(compactCell(text, at));
+  } while (text[at.index] === ",");
+  if (text[at.index] !== (open === "{" ? "}" : "]")) throw invalidLayout();
+  at.index += 1;
+  return { kind: open === "{" ? "left-right" : "top-bottom", cells };
+}
+
+function compactLayout(text: string): LayoutCell {
+  if (!/^[0-9a-f]{4},/.test(text)) throw invalidLayout();
+  const at = { index: 5 };
+  const root = compactCell(text, at);
+  if (at.index !== text.length) throw invalidLayout();
+  return root;
+}
+
+// [LAW:parse-dont-validate] The one reader of a window's layout, in either
+// form tmux prints it.
+export function readWindowLayout(fields: readonly string[]): {
+  readonly window: string;
+  readonly root: LayoutCell;
+} {
+  const [window = "", layout = ""] = fields;
+  if (fields.length !== 2 || !/^@\d+$/.test(window))
+    throw new Error("tmux returned an incomplete window layout row");
+  return {
+    window,
+    root: layout.startsWith("{") ? jsonLayout(layout) : compactLayout(layout),
+  };
+}
+
+// [LAW:types-are-the-program] How a strip's height meets Claude's pane. tmux
+// changes a pane's height at the border below the row it stands in (above it
+// when that row is last), a row being a cell of the pane's nearest top-bottom
+// cell, whose panes all stand the row's height.
+export type StripSizing =
+  // Claude's pane and the strip stand in neighbouring rows of one top-bottom
+  // cell, so a resize of the upper row moves rows across the border between
+  // them alone: what the two hold together holds still.
+  | {
+      readonly kind: "trades";
+      readonly split: PaneSplit;
+      readonly strip: "above" | "below";
+    }
+  // Claude's pane stands outside the top-bottom cell the strip changes height
+  // in: a resize of the strip never reaches it.
+  | { readonly kind: "apart" }
+  // Anywhere else a resize of the strip moves Claude's pane with it, or a
+  // share of the change, or takes the rows of a pane between them, or, in no
+  // top-bottom cell, moves nothing; and while the window is zoomed it would
+  // unzoom it. The strip keeps the rows the person gives it.
+  | { readonly kind: "held" };
+
+// One step down a layout toward a pane: a cell, and which of its cells holds
+// the pane.
+interface Step {
+  readonly cell: Exclude<LayoutCell, { kind: "pane" }>;
+  readonly index: number;
+}
+
+function pathTo(cell: LayoutCell, pane: string): readonly Step[] | null {
+  if (cell.kind === "pane") return cell.pane === pane ? [] : null;
+  for (const [index, child] of cell.cells.entries()) {
+    const below = pathTo(child, pane);
+    if (below) return [{ cell, index }, ...below];
+  }
+  return null;
+}
+
+// The row a pane stands in, as a step from its nearest top-bottom cell.
+const rowOf = (path: readonly Step[]): Step | undefined =>
+  path.findLast((step) => step.cell.kind === "top-bottom");
+
+// [LAW:single-enforcer] The one account of how a strip changes height beside
+// Claude's pane, read off `root`, the layout of Claude's window. The bar
+// pane's resize and the bound on every surface both read it.
+export function stripSizing(
+  claude: PaneGeometry,
+  strip: PaneGeometry,
+  root: LayoutCell,
+): StripSizing {
+  const toClaude = pathTo(root, claude.pane);
+  const toStrip = pathTo(root, strip.pane);
+  // A strip in another window, or either one floating, never meets the tiles
+  // the other stands in.
+  if (!toClaude || !toStrip) return { kind: "apart" };
+  if (claude.zoomed) return { kind: "held" };
+  const stripRow = rowOf(toStrip);
+  if (!stripRow) return { kind: "held" };
+  const claudeRow = rowOf(toClaude);
+  if (!claudeRow || !toClaude.some((step) => step.cell === stripRow.cell))
+    return { kind: "apart" };
+  return claudeRow.cell === stripRow.cell &&
+    Math.abs(claudeRow.index - stripRow.index) === 1
+    ? {
+        kind: "trades",
+        split: paneSplitOf(claude.height + strip.height),
+        strip: stripRow.index > claudeRow.index ? "below" : "above",
+      }
+    : { kind: "held" };
+}

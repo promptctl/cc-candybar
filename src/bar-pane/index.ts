@@ -173,17 +173,33 @@ async function drawBarPane(
   // draw paint the frame whole.
   let painted: { text: string; rows: number; columns: number } | null = null;
   const resizeAnswered = tmuxPatience(world.clock);
+  // The height last asked of a layout that holds the pane's height, and the
+  // pane's own height then: it is asked again only once the frame or the
+  // pane changes height, not on every draw.
+  let held: { readonly rows: number; readonly height: number } | null = null;
   // The pane's height follows the frame's, except while the bar pane is the
   // zoomed pane, which a resize would unzoom. The height compared is the
   // pane's own, so an unzoom or a hand resize is put right too.
   const drawOnce = async (): Promise<void> => {
     if (!placement?.shown) return;
     const desiredRows = paintedLines(text()).length;
-    if (desiredRows !== process.stdout.rows && !placement.zoomed)
-      // Missed: the pane keeps its height, and the next draw asks again.
-      resizeAnswered(
-        await resizeBarPane(world.launcher, tmux, pane, desiredRows),
+    const height = process.stdout.rows;
+    if (
+      desiredRows !== height &&
+      !placement.zoomed &&
+      (held?.rows !== desiredRows || held.height !== height)
+    ) {
+      const asked = await resizeBarPane(
+        world.launcher,
+        tmux,
+        pane,
+        desiredRows,
       );
+      // Missed or refused: the pane keeps its height, and the next draw asks
+      // again.
+      held = asked.held ? { rows: desiredRows, height } : null;
+      resizeAnswered(asked.run);
+    }
     if (!placement?.shown) return;
     const current = text();
     const { rows, columns } = process.stdout;

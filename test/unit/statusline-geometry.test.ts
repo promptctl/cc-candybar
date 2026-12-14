@@ -9,6 +9,7 @@ import {
   statuslineBound,
   statuslinePlace,
   statuslineRows,
+  stripRowsOf,
 } from "../../src/render/statusline-geometry";
 
 describe("statuslineRows", () => {
@@ -80,19 +81,23 @@ describe("splitStatuslineRows", () => {
 });
 
 describe("statuslineBound", () => {
-  it("is the statusline's rows in the client's terminal while no strip stands", () => {
+  it("is the statusline's rows in the client's terminal while no strip bounds the bar", () => {
     expect(statuslineBound(40, undefined)).toBe(15);
   });
 
-  it("is the tallest strip a split leaves room for, whatever height the strip stands at", () => {
-    // A strip taller than that (a tall bar in the tmux bar pane) shortens
-    // Claude's pane, and the bound still holds still.
-    const split = paneSplitOf(39);
-    for (let strip = 1; strip < 39; strip++)
-      expect(statuslineBound(39 - strip, split)).toBe(9);
+  it("is the rows the strips leave the bar, whatever the client's terminal measures", () => {
+    // A strip trading rows with Claude's pane shortens the client's terminal
+    // as it grows, and the bound still holds still.
+    for (let termRows = 1; termRows < 39; termRows++)
+      expect(statuslineBound(termRows, stripRowsOf(9))).toBe(9);
   });
 
   it("bounds nothing while neither is known", () => {
     expect(statuslineBound(undefined, undefined)).toBe(Infinity);
+  });
+
+  it("refuses strips' rows that are not a whole number", () => {
+    for (const rows of [-1, 2.5, NaN, Infinity])
+      expect(() => stripRowsOf(rows)).toThrow(RangeError);
   });
 });

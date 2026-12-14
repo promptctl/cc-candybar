@@ -1,18 +1,25 @@
-// [LAW:behavior-not-structure] The bar pane takes its frame's height. While
-// it is the pane right below Claude's in its column, the rows the two divide
-// hold still whatever is tiled below, so the bound they set holds still too.
-// The fake tmux moves rows as tmux does, so a resize of the bar pane itself,
-// which takes the rows of a pane tiled below it, fails here.
+// [LAW:behavior-not-structure] The bar pane takes its frame's height only
+// where that moves no rows but its own and Claude's pane's, so the bound the
+// host reads off tmux holds still while it grows and shrinks. The fake tmux
+// moves rows as tmux's layout cells do, so a resize that reaches a third pane
+// or drags Claude's pane along fails here.
 
 import { resizeBarPane } from "../../src/bar-pane/resize";
-import { PANE_LAYOUT, tiledBelow } from "../../src/tmux-layout";
-import { TmuxColumn } from "../helpers/tmux-column";
+import { stripBound } from "../../src/daemon/strips";
+import {
+  TmuxWindow,
+  columns,
+  pane,
+  rows,
+  serverOf,
+  type Cell,
+} from "../helpers/tmux-window";
 import { tmuxCall } from "../helpers/tmux-guard";
 
 const own = { socket: "/fixture/tmux", server: 9, pane: "%4", truecolor: null };
 const claude = "%1";
 
-function fakeTmux(column: TmuxColumn) {
+function fakeTmux(window: TmuxWindow) {
   return {
     launch: async (spec: { args?: readonly string[] }) => {
       const { commands } = tmuxCall(spec.args ?? []);
@@ -20,8 +27,7 @@ function fakeTmux(column: TmuxColumn) {
         const [name, ...words] = command;
         if (name === "display-message") {
           expect(words.slice(0, 2)).toEqual(["-p", "-t"]);
-          expect(words[3]).toBe(PANE_LAYOUT);
-          return column.layoutRow(words[2]!);
+          return window.display(words[2]!, words[3]!);
         }
         expect([name, ...words.slice(0, 4)]).toEqual([
           "if-shell",
@@ -30,11 +36,11 @@ function fakeTmux(column: TmuxColumn) {
           own.pane,
           "#{==:#{window_zoomed_flag},0}",
         ]);
-        const [, target, rows] = /^resize-pane -t (%\d+) -y (\d+)$/.exec(
+        const [, target, height] = /^resize-pane -t (%\d+) -y (\d+)$/.exec(
           words[4]!,
         )!;
         // The condition asserted above, against the window's zoom.
-        if (!column.zoomed) column.resize(target!, Number(rows));
+        if (!window.zoomed) window.resize(target!, Number(height));
         return "";
       });
       return {
@@ -47,43 +53,134 @@ function fakeTmux(column: TmuxColumn) {
   };
 }
 
-test.each([
-  ["with a pane tiled below it", [[claude, 30], ["%7", 10]] as const],
-  ["last in its column", [[claude, 30]] as const],
-])("the bar pane right below Claude's pane %s grows and shrinks across their border alone", async (_, panes) => {
-  const column = new TmuxColumn(panes);
-  column.split(claude, own.pane, 1);
-  const below = () =>
-    panes.length > 1 ? column.height("%7") : "none below";
-  const before = below();
-  for (const rows of [9, 3, 14, 1]) {
-    expect(
-      await resizeBarPane(fakeTmux(column), own, claude, rows),
-    ).toMatchObject({ kind: "ok" });
-    expect([column.height(own.pane), column.height(claude) + rows]).toEqual([
-      rows,
-      29,
-    ]);
-    expect(below()).toBe(before);
+// Resizes the bar pane to each height in turn, and reads after each whether
+// the layout holds its height, the bound the host would read, and every
+// pane's height.
+async function resizes(layout: Cell, heights: readonly number[]) {
+  const window = new TmuxWindow(layout);
+  const panes = () =>
+    Object.fromEntries(
+      [...window.panes().values()].map((p) => [p.pane, p.height]),
+    );
+  const bound = () =>
+    stripBound(
+      [
+        {
+          source: { socket: own.socket, server: 9, pane: claude },
+          pane: own.pane,
+        },
+      ],
+      () => serverOf(window),
+    );
+  const before = { panes: panes(), bound: bound() };
+  const after = [];
+  for (const height of heights) {
+    const { run, held } = await resizeBarPane(
+      fakeTmux(window),
+      own,
+      claude,
+      height,
+    );
+    expect(run).toMatchObject({ kind: "ok" });
+    after.push({ held, panes: panes(), bound: bound() });
   }
+  return { before, after };
+}
+
+const HEIGHTS = [9, 3, 14, 1];
+
+test.each([
+  [
+    "below Claude's pane, last in its column",
+    rows(pane(claude, 30), pane(own.pane, 1)),
+    null,
+  ],
+  [
+    "below Claude's pane, above a pane tiled below it",
+    rows(pane(claude, 30), pane(own.pane, 1), pane("%7", 10)),
+    null,
+  ],
+  ["above Claude's pane", rows(pane(own.pane, 1), pane(claude, 30)), null],
+  [
+    "below the row Claude's pane shares with another",
+    rows(columns(pane(claude, 30), pane("%7", 30)), pane(own.pane, 1)),
+    "%7",
+  ],
+])(
+  "a bar pane %s takes each height from Claude's pane alone, and its bound holds still",
+  async (_, layout, sharing) => {
+    const { before, after } = await resizes(layout, HEIGHTS);
+    expect(before.bound).toBe(7);
+    HEIGHTS.forEach((height, at) => {
+      const { held, panes, bound } = after[at]!;
+      expect([held, panes[own.pane], panes[claude]! + height, bound]).toEqual([
+        false,
+        height,
+        31,
+        7,
+      ]);
+      // A pane sharing Claude's row stands its height, and every other pane
+      // keeps its rows.
+      for (const [id, rows] of Object.entries(before.panes))
+        if (id === sharing) expect(panes[id]).toBe(panes[claude]);
+        else if (id !== own.pane && id !== claude) expect(panes[id]).toBe(rows);
+    });
+  },
+);
+
+test.each([
+  [
+    "below a pane between it and Claude's",
+    rows(pane(claude, 30), pane("%7", 5), pane(own.pane, 3)),
+    3,
+  ],
+  [
+    "in Claude's row",
+    rows(columns(pane(claude, 30), pane(own.pane, 30)), pane("%7", 10)),
+    10,
+  ],
+  [
+    "below a top-bottom cell around Claude's",
+    rows(rows(pane("%7", 15), pane(claude, 14)), pane(own.pane, 10)),
+    2,
+  ],
+  ["beside Claude's pane", columns(pane(claude, 40), pane(own.pane, 40)), 15],
+])(
+  "a bar pane %s keeps the rows it stands, as does every pane",
+  async (_, layout, bound) => {
+    const { before, after } = await resizes(layout, HEIGHTS);
+    expect(before.bound).toBe(bound);
+    for (const read of after) expect(read).toEqual({ held: true, ...before });
+  },
+);
+
+test("a bar pane in a column apart from Claude's resizes itself, and Claude's pane keeps its rows", async () => {
+  const { before, after } = await resizes(
+    columns(
+      rows(pane(claude, 20), pane("%7", 10)),
+      rows(pane(own.pane, 3), pane("%8", 27)),
+    ),
+    HEIGHTS,
+  );
+  expect(before.bound).toBeUndefined();
+  HEIGHTS.forEach((height, at) => {
+    const { held, panes, bound } = after[at]!;
+    expect([held, panes[own.pane], panes[claude], bound]).toEqual([
+      false,
+      height,
+      20,
+      undefined,
+    ]);
+  });
 });
 
-test("a bar pane that is not right below Claude's pane resizes itself", async () => {
-  const column = new TmuxColumn([
-    [claude, 20],
-    ["%7", 10],
+test("a zoomed window keeps its panes as they are, and is asked again", async () => {
+  const window = new TmuxWindow(rows(pane(claude, 30), pane(own.pane, 2)));
+  window.zoomed = true;
+  const { held } = await resizeBarPane(fakeTmux(window), own, claude, 6);
+  expect([held, window.height(claude), window.height(own.pane)]).toEqual([
+    false,
+    30,
+    2,
   ]);
-  column.split("%7", own.pane, 2);
-  await resizeBarPane(fakeTmux(column), own, claude, 5);
-  expect([column.height(claude), column.height(own.pane)]).toEqual([20, 5]);
-});
-
-test("a zoomed window holds no strip and keeps its panes as they are", async () => {
-  const column = new TmuxColumn([[claude, 30]]);
-  column.split(claude, own.pane, 2);
-  column.zoomed = true;
-  const panes = column.geometry();
-  expect(tiledBelow(panes.get(claude)!, panes.get(own.pane)!)).toBe(false);
-  await resizeBarPane(fakeTmux(column), own, claude, 6);
-  expect(column.height(own.pane)).toBe(2);
 });

@@ -2,7 +2,7 @@ import { autorun } from "mobx";
 import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
-import { TmuxColumn } from "../helpers/tmux-column";
+import { TmuxWindow, pane } from "../helpers/tmux-window";
 
 // The pid each socket's snapshot below names.
 const SERVER: Readonly<Record<string, number>> = { "/a": 7, "/b": 8 };
@@ -72,11 +72,16 @@ test.each([
 // A `PANE_LAYOUT` row: pane %1 of window @1, `rows` tall.
 const placed = (pane: string, top: number, rows: number, session = "$1") =>
   `L ${pane}|${session}|@1|0|${top}|80|${rows}|0|1|1|`;
+// A `WINDOW_LAYOUT` row: window @1 holding pane %1 alone, as it is listed for
+// each session it is linked into.
+const WINDOW = "W @1|b25d,80x23,0,0,1";
 
 test("the layout rows are kept whole, and place each pane once however many sessions link its window", () => {
   const layout = [
     placed("%1", 0, 23),
     placed("%1", 0, 23, "$2"),
+    WINDOW,
+    WINDOW,
     "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
   ];
   const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
@@ -97,6 +102,7 @@ test("the layout rows are kept whole, and place each pane once however many sess
           active: true,
           running: true,
           floating: null,
+          windowLayout: { kind: "pane", pane: "%1" },
         },
       ],
     ]),
@@ -104,18 +110,26 @@ test("the layout rows are kept whole, and place each pane once however many sess
   expect(() => readServer(snapshot(7, row, "L %1|$1|@1|0|0|80|23|0|1"))).toThrow(
     "tmux returned an incomplete pane layout row",
   );
+  expect(() => readServer(snapshot(7, row, placed("%1", 0, 23)))).toThrow(
+    "tmux listed a pane in a window it gave no layout for",
+  );
 });
 
 test("a pane that only moves is published to what reads its place and to nothing that reads visibility, and a loss leaves its place standing", () => {
   const { visibility, registrations, changed, log } = harness();
   visibility.reconcile(new Set(["/a"]));
-  const column = new TmuxColumn([["%1", 30]]);
-  column.split("%1", "%2", 2);
+  const window = new TmuxWindow(pane("%1", 30));
+  window.split("%1", "%2", 2);
   const read = () =>
     registrations
       .at(-1)!
       .events.snapshot(
-        snapshot(7, row, ...["%1", "%2"].map((p) => "L " + column.layoutRow(p))),
+        snapshot(
+          7,
+          row,
+          ...["%1", "%2"].map((p) => "L " + window.layoutRow(p)),
+          "W " + window.windowRow(),
+        ),
       );
   const heights: number[][] = [];
   const stop = autorun(() =>
@@ -127,7 +141,7 @@ test("a pane that only moves is published to what reads its place and to nothing
   );
   read();
   read();
-  column.resize("%1", 24);
+  window.resize("%1", 24);
   read();
   expect(heights).toEqual([[], [27, 2], [24, 5]]);
   expect(changed).toHaveBeenCalledTimes(1);
@@ -211,15 +225,15 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
   const [a] = registrations;
   const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
   // The first read of an observation is news: nothing was read before it.
-  a!.events.snapshot(snapshot(7, row, pane(80)));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
   expect(moved.mock.calls).toEqual([["/a"]]);
   // An option set or a title change wakes a read and moves nothing laid out.
-  a!.events.snapshot(snapshot(7, row, pane(80)));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
   expect(moved).toHaveBeenCalledTimes(1);
-  a!.events.snapshot(snapshot(7, row, pane(90)));
+  a!.events.snapshot(snapshot(7, row, pane(90), WINDOW));
   expect(moved).toHaveBeenCalledTimes(2);
   a!.events.snapshot(
-    snapshot(7, row, pane(90), "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
+    snapshot(7, row, pane(90), WINDOW, "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
   );
   expect(moved).toHaveBeenCalledTimes(3);
 });
@@ -310,8 +324,8 @@ test("a lost server is observed again on its own, later each time it stays lost,
 test("a loss wakes the followers once as it begins, a failed restart wakes none, and the first read after it wakes them once more", () => {
   const { visibility, registrations, moved, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
-  const layout = placed("%1", 0, 23);
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  const layout = [placed("%1", 0, 23), WINDOW];
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   moved.mockClear();
   registrations.at(-1)!.events.lost("guardian died");
   expect(moved).toHaveBeenCalledTimes(1);
@@ -321,10 +335,10 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   expect(moved).toHaveBeenCalledTimes(1);
   // The layout matches the host's last read, but the followers read the
   // server at the loss's wake, which may have moved since, so it wakes them.
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   expect(moved).toHaveBeenCalledTimes(2);
   expect(visibility.loss("/a")).toBeUndefined();
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   expect(moved).toHaveBeenCalledTimes(2);
   registrations.at(-1)!.events.lost("guardian died");
   expect(moved).toHaveBeenCalledTimes(3);

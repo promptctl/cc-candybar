@@ -3,8 +3,8 @@ import type {
   ServerGeometry,
 } from "../../src/daemon/pane-visibility";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
-import { splitOf } from "../../src/daemon/strips";
-import { TmuxColumn } from "../helpers/tmux-column";
+import { stripBound } from "../../src/daemon/strips";
+import { TmuxWindow, pane } from "../helpers/tmux-window";
 import type { BarPaneEdge, ManagedPane } from "../../src/daemon/lane-setup";
 import type { PaneHello, PaneStream } from "../../src/daemon/pane-subscription";
 import { FrameFeeds } from "../../src/daemon/frame-feed";
@@ -97,12 +97,12 @@ function rig(
     };
     const panes = new Map([[source.pane, fact]]);
     // Claude's pane, and the drawing pane split off it: 20 and 3 rows.
-    const column = new TmuxColumn([[source.pane, 24]]);
+    const window = new TmuxWindow(pane(source.pane, 24));
     if (withDrawing) {
       panes.set("%2", fact);
-      column.split(source.pane, "%2", 3);
+      window.split(source.pane, "%2", 3);
     }
-    placed = { serverPid: 10, panes: column.geometry() };
+    placed = { serverPid: 10, panes: window.panes() };
     surfaces.observed(source.socket, { serverPid: 10, panes });
   };
   const hello = (): PaneHello => {
@@ -130,7 +130,7 @@ function rig(
     edge,
     feeds,
     surfaces,
-    split: (sid: SessionId) => splitOf(surfaces.strips(sid), () => placed),
+    bound: (sid: SessionId) => stripBound(surfaces.strips(sid), () => placed),
     observe,
     hello,
     stream,
@@ -203,13 +203,14 @@ test("the drawing pane is its session's strip while assigned the session, and bo
   r.demand();
   await turn();
   r.observe();
-  expect(r.split(a)).toBeUndefined();
+  expect(r.bound(a)).toBeUndefined();
   r.surfaces.enroll(r.hello(), r.stream);
-  expect([r.split(a), r.split(b)]).toEqual([23, undefined]);
+  // Claude's pane and the strip trade 23 rows, which leave a 4-row strip.
+  expect([r.bound(a), r.bound(b)]).toEqual([4, undefined]);
   r.surfaces.confirmed(source, b);
-  expect([r.split(a), r.split(b)]).toEqual([undefined, 23]);
+  expect([r.bound(a), r.bound(b)]).toEqual([undefined, 4]);
   r.surfaces.declare({ [a]: enabled, [b]: off });
-  expect(r.split(b)).toBeUndefined();
+  expect(r.bound(b)).toBeUndefined();
 });
 
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {

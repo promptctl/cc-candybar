@@ -57,7 +57,7 @@ import { renderWidth } from "../../src/renderer/render-payload";
 import { parseFrame, plainOf, textOf } from "../../src/render/frame";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
 import { cellWidth } from "../../src/render/picker";
-import { paneSplitOf } from "../../src/render/statusline-geometry";
+import { stripRowsOf } from "../../src/render/statusline-geometry";
 import { DIAGNOSTICS_VIEWING } from "../../src/config/door";
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { viewerLink } from "../helpers/diagnostics-viewer";
@@ -2631,11 +2631,11 @@ describe("the diagnostics viewer stands whole in what Claude Code shows of a sta
   // Flags enough that their one message needs more rows than any bound.
   const flags = Array.from({ length: 100 }, (_, i) => `--unknown-${i}`);
   // The open viewer as the statusline draws it and as a feed's frame does.
-  async function viewers(termRows: number, split: number | undefined) {
+  async function viewers(termRows: number, strips: number | undefined) {
     const terminal = { termCols: 60, termRows };
     const t = renderer(undefined, undefined, undefined, () => ({
       ...NO_DISPLAY_ISSUES,
-      ...(split !== undefined && { split: paneSplitOf(split) }),
+      ...(strips !== undefined && { stripRows: stripRowsOf(strips) }),
     }));
     const current = checked(
       undefined,
@@ -2659,12 +2659,13 @@ describe("the diagnostics viewer stands whole in what Claude Code shows of a sta
   test.each([
     ["in the client's terminal", 24, undefined, 7],
     ["at the viewer's own ceiling", 80, undefined, MAX_VIEWER_ROWS],
-    // Claude's pane and a strip divide 39 rows: the strip stands at most 9
-    // rows, and the bound holds whatever height it stands at now.
-    ["beside a strip below Claude's pane", 34, 39, 9],
-    ["beside a strip taller than its statusline", 20, 39, 9],
-  ])("%s", async (_, termRows, split, rows) => {
-    for (const viewer of await viewers(termRows, split)) {
+    // The strips' rows bound the bar whatever the client's terminal measures,
+    // which shrinks as a strip trading rows with it grows.
+    ["in the rows the session's strips leave it", 34, 9, 9],
+    ["in strips taller than the client's statusline", 20, 9, 9],
+    ["in a held strip shorter than the client's statusline", 40, 3, 3],
+  ])("%s", async (_, termRows, strips, rows) => {
+    for (const viewer of await viewers(termRows, strips)) {
       expect(viewer.rows).toHaveLength(rows);
       expect(plainOf(viewer.rows.at(-1)!.runs)).toContain("[1/1]");
       // 60 columns less Claude Code's two margins on each side.

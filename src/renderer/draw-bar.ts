@@ -615,22 +615,22 @@ export function drawRender(
       ? payload.term.cols
       : renderWidth(terminal, view.source.sighting());
   // [LAW:one-source-of-truth] One bound for every surface: the rows Claude
-  // Code shows of a statusline in the client's terminal, and, while a strip
-  // stands below Claude's pane, beside the tallest strip its split leaves
-  // room for, which holds still as the strip grows and shrinks.
+  // Code shows of a statusline in the client's terminal, or, while the
+  // session's strips bound the bar, the rows they leave it, which hold still
+  // as a strip grows and shrinks.
   const rows = viewerRowCap(
     statuslineBound(
       terminal === undefined ? view.source.hints().termRows : terminal.termRows,
-      document.displays.split,
+      document.displays.stripRows,
     ),
   );
   // [LAW:nothing-unseen] The rows the viewer may draw beside its width, and
-  // the split that set them while a strip stands, so a viewer cut short reads
-  // off its draw.
+  // the strips' rows that set them while strips bound the bar, so a viewer
+  // cut short reads off its draw.
   noteFacts(facts, {
     width: String(width),
     rows: String(rows),
-    split: String(document.displays.split ?? "-"),
+    strips: String(document.displays.stripRows ?? "-"),
   });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every

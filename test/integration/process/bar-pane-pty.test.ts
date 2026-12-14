@@ -11,7 +11,7 @@ import { productionBarPaneEdge } from "../../../src/daemon/lane-edge";
 import { tmuxEnvOf } from "../../../src/tmux-hint";
 import { ObservedChanges } from "../../../scripts/lib/observed-changes";
 import { tmuxCall } from "../../helpers/tmux-guard";
-import { TmuxColumn } from "../../helpers/tmux-column";
+import { TmuxWindow, pane } from "../../helpers/tmux-window";
 import { tmuxCommandPeer } from "../../helpers/tmux-command-peer";
 import { testAnswer, testDir, untilTestEnds } from "../../helpers/test-end";
 test("the live follower handles resize, zoom, mouse and refusal on one addressed stream", async () => {
@@ -62,7 +62,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       truecolor: null,
     };
     const drawing = "%1";
-    const column = new TmuxColumn([[source.pane, 30]]);
+    const window = new TmuxWindow(pane(source.pane, 30));
     const rowCounts: number[] = [];
     let zoomed = false;
     const effects: string[] = [];
@@ -87,14 +87,14 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       ]);
       const [cmd] = call.commands;
       if (cmd![0] === "split-window") {
-        column.split(source.pane, drawing, Number(cmd![cmd!.indexOf("-l") + 1]));
+        window.split(source.pane, drawing, Number(cmd![cmd!.indexOf("-l") + 1]));
         split.resolve(cmd!);
         return { stdout: drawing + "\n" };
       }
       if (cmd![0] === "display-message")
         return {
           stdout: call.commands
-            .map(([, , , pane]) => column.layoutRow(pane!) + "\n")
+            .map(([, , , target, format]) => window.display(target!, format!) + "\n")
             .join(""),
         };
       if (cmd![4] === "#{==:#{window_zoomed_flag},0}") {
@@ -110,8 +110,8 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         const match = /^resize-pane -t %0 -y (\d+)$/.exec(cmd![5]!);
         if (!match) throw Error("unexpected resize: " + cmd);
         if (!zoomed) {
-          column.resize(source.pane, Number(match[1]));
-          const rows = column.height(drawing);
+          window.resize(source.pane, Number(match[1]));
+          const rows = window.height(drawing);
           rowCounts.push(rows);
           resize(rows);
         } else effects.push("guarded");

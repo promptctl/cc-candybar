@@ -1,5 +1,9 @@
 import { testChanges } from "./test-end";
-import { paneColumns, clientColumns } from "./tmux-layout-formats";
+import {
+  paneColumns,
+  clientColumns,
+  windowColumns,
+} from "./tmux-layout-formats";
 import type { TmuxRequest, TmuxReply } from "./tmux-command-peer";
 
 // Replies at the tmux command boundary. The test supplies the membership,
@@ -14,7 +18,7 @@ export class ObserverCommands {
   tables =
     "S g\npane-exited\nafter-set-hook\nafter-refresh-client\nS gw\nS $0\nafter-set-hook[7] user\nS @0\nS %0\npane-exited[18] user\n";
   rows =
-    "B 71\nP %0 $0 1 1 0 1 1 200 /dev/pts/0\nC $0 0\nL %0|$0|@0|0|0|80|24|0|1|1|\nK /dev/pts/0|200|$0|@0|0|0|0|bottom|off\nE 71\n";
+    "B 71\nP %0 $0 1 1 0 1 1 200 /dev/pts/0\nC $0 0\nL %0|$0|@0|0|0|80|24|0|1|1|\nW @0|b25d,80x24,0,0,0\nK /dev/pts/0|200|$0|@0|0|0|0|bottom|off\nE 71\n";
   dirty = true;
   renew = false;
   live = false;
@@ -101,6 +105,7 @@ export class ObserverCommands {
         "'list-panes' '-a' '-F' 'P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}'",
         "'list-clients' '-F' 'C #{session_id} #{client_control_mode}'",
         `'list-panes' '-a' '-F' 'L ${paneColumns}'`,
+        `'list-windows' '-a' '-F' 'W ${windowColumns}'`,
         `'list-clients' '-F' 'K ${clientColumns}'`,
         "'display-message' '-p' 'E #{pid}'",
       ]);

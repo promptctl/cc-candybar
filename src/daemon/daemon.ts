@@ -81,7 +81,7 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
-import { splitOf } from "./strips.js";
+import { stripBound } from "./strips.js";
 import { linkSignerOver } from "../click/link-signer.js";
 import { authorizeRun } from "./foundations/run-authorization.js";
 import { tryClickViaDaemon } from "./client.js";
@@ -1000,13 +1000,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     displays: (session) => {
       // [LAW:one-source-of-truth] The strips the session's bar panes stand
       // in, read against the host's one observer of each tmux server.
-      const split = splitOf(declaredSurfaces.strips(session), (socket) =>
+      const stripRows = stripBound(declaredSurfaces.strips(session), (socket) =>
         paneVisibility.geometry(socket),
       );
       return {
         windowIssue: windowFollowers.issue(session),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
-        ...(split !== undefined && { split }),
+        ...(stripRows !== undefined && { stripRows }),
       };
     },
     daemon: () => daemonFaults.get(),

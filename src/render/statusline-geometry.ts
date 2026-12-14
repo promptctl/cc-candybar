@@ -37,9 +37,9 @@ export function statuslinePlace(
 }
 
 // [LAW:types-are-the-program] The rows Claude's pane and its strip hold
-// together, the border between them aside. While the strip moves rows to and
-// from Claude's pane, the split holds still as the strip grows and shrinks.
-// Each holds a row at least, so a split is two rows at least.
+// together, the border between them aside, while the two trade rows across
+// that border alone (`stripSizing`): the split holds still as the strip grows
+// and shrinks. Each holds a row at least, so a split is two rows at least.
 declare const PANE_SPLIT: unique symbol;
 export type PaneSplit = number & { readonly [PANE_SPLIT]: true };
 
@@ -62,15 +62,30 @@ export function splitStatuslineRows(split: PaneSplit): number {
   return Math.max(1, Math.floor((split - 2 * UNSHOWN_ROWS) / 3));
 }
 
-// The rows every surface showing the bar may fill. While a strip stands in
-// Claude's window, the client's terminal is Claude's pane, whose rows move
-// with the strip's, so the bound is read off the split alone: the tallest
-// strip it leaves room for. Otherwise it is what Claude Code shows of a
-// statusline in the client's terminal. Neither known bounds nothing.
+// [LAW:types-are-the-program] The most rows a session's bar may stand in the
+// strips it is drawn in, a whole number. The host reads it off its one
+// observer of tmux, which sees how each strip changes height.
+declare const STRIP_ROWS: unique symbol;
+export type StripRows = number & { readonly [STRIP_ROWS]: true };
+
+export function stripRowsOf(rows: number): StripRows {
+  if (!Number.isSafeInteger(rows) || rows < 0)
+    throw new RangeError(
+      `a strip's rows are a whole number, zero or more, not ${rows}`,
+    );
+  return rows as StripRows;
+}
+
+// The rows every surface showing the bar may fill. While a strip bounds the
+// bar, the client's terminal may be Claude's pane trading rows with that
+// strip, so the bound is the strips' alone. Otherwise it is what Claude Code
+// shows of a statusline in the client's terminal. Neither known bounds
+// nothing.
 export function statuslineBound(
   termRows: number | undefined,
-  split: PaneSplit | undefined,
+  strips: StripRows | undefined,
 ): number {
-  if (split !== undefined) return splitStatuslineRows(split);
-  return termRows === undefined ? Infinity : statuslineRows(termRows);
+  return (
+    strips ?? (termRows === undefined ? Infinity : statuslineRows(termRows))
+  );
 }
