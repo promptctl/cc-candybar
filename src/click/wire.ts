@@ -451,9 +451,7 @@ const spell = (text: string): string =>
     .replaceAll("%2F", "/")
     .replaceAll("%3A", ":");
 
-// What a click's effects say, face first. Session writes are the bar's own
-// housekeeping, so whatever else the click does is its face: a confirm disarms
-// first, but what it does is what it fires.
+// [LAW:one-source-of-truth] The verbs that write the session's own state.
 const SESSION_WRITES: ReadonlySet<EffectVerb> = new Set([
   VERB_SET_STATE,
   VERB_STEP_STATE,
@@ -462,6 +460,9 @@ const SESSION_WRITES: ReadonlySet<EffectVerb> = new Set([
   VERB_TURN_PAGE,
 ]);
 
+// What a click's effects say, face first. Session writes are the bar's own
+// housekeeping, so whatever else the click does is its face: a confirm disarms
+// first, but what it does is what it fires.
 export function saysOf(effects: readonly Effect[]): Said[] {
   const writesSession = (e: Effect): boolean => SESSION_WRITES.has(e.verb);
   return [
@@ -656,11 +657,7 @@ export function parseHandlerUrl(rawUrl: string): HandlerUrl {
 // as the handler will read them; a handler that changes codec changes its row.
 export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
   VERB_ATTACH_RENDERER,
-  VERB_SET_STATE,
-  VERB_STEP_STATE,
-  VERB_TOGGLE_MEMBER,
-  VERB_RING_STATE,
-  VERB_TURN_PAGE,
+  ...SESSION_WRITES,
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_RING_CONFIG,

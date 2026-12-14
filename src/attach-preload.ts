@@ -32,7 +32,10 @@ import {
   MIN_ATTACH_BUN_VERSION,
   SUPERVISOR_BUN_FLAGS,
   type BunChildStartup,
+  bunWords,
 } from "./attach-launcher.js";
+
+export { bunWords, type BunWord } from "./attach-launcher.js";
 import { executableOn } from "./path-search.js";
 
 export type ExecPlan =
@@ -44,24 +47,6 @@ export type ExecPlan =
       readonly env: readonly string[];
     }
   | { readonly kind: "refused"; readonly why: string };
-
-// One word of BUN_OPTIONS as Bun reads it (`text`: words split on unescaped
-// whitespace, a backslash taking the next character as it is — measured:
-// `--preload /a\ b/x.js` loads `/a b/x.js`; quotes are not read) beside the
-// bytes it was read from (`raw`: `--preload=` keeps the backslash, measured,
-// so that form's value is its raw bytes).
-export interface BunWord {
-  readonly text: string;
-  readonly raw: string;
-}
-
-// A word is a run of anything but whitespace, where a backslash takes the
-// character after it, whitespace included, as itself.
-export const bunWords = (options: string): BunWord[] =>
-  Array.from(options.matchAll(/(?:\\[\s\S]|\S)+/g), ([raw]) => ({
-    text: raw.replace(/\\([\s\S])/g, "$1"),
-    raw,
-  }));
 
 // BUN_OPTIONS with this preload taken out, or null when nothing else is
 // left. Taken out before anything starts: every Bun process the session

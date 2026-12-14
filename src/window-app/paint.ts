@@ -5,7 +5,9 @@ export type Run = PanelPaint["rows"][number]["runs"][number];
 
 // A run the wire sends with no attributes has none.
 const NO_ATTRS: readonly string[] = [];
-const attrsOf = (run: Run): readonly string[] => run.attrs ?? NO_ATTRS;
+export const attrsOf = (run: Run): readonly string[] => run.attrs ?? NO_ATTRS;
+// [LAW:one-source-of-truth] A run is underlined when the wire names a style.
+export const isUnderlined = (run: Run): boolean => run.underline !== undefined;
 
 // [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
 export function runColors(run: Run) {
@@ -16,8 +18,6 @@ export function runColors(run: Run) {
         backgroundColor: run.bg ?? "transparent",
       };
 }
-
-const runForeground = (run: Run): string => runColors(run).color;
 
 const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
@@ -217,7 +217,7 @@ function measure(
       runs.push({
         until: column,
         run,
-        foreground: runForeground(run),
+        foreground: runColors(run).color,
         top: box.top - base.top,
         bottom: box.bottom - base.top,
       });
@@ -273,7 +273,7 @@ const CURRENT_COLOR_ATTRS: ReadonlySet<string> = new Set([
 
 function needsCurrentColor(run: Run): boolean {
   return (
-    (run.underline !== undefined && !run.underlineColor) ||
+    (isUnderlined(run) && !run.underlineColor) ||
     attrsOf(run).some((attr) => CURRENT_COLOR_ATTRS.has(attr))
   );
 }

@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import { runColors, glyphs, type Run } from "./paint.js";
+import { attrsOf, glyphs, isUnderlined, runColors, type Run } from "./paint.js";
 import type { PanelFrame } from "../bar-window/panel-protocol.js";
 
 function styleOf(run: Run): CSSProperties {
-  const attrs = run.attrs ?? [];
-
+  const attrs = attrsOf(run);
+  const underlined = isUnderlined(run);
   const lines = [
-    run.underline && "underline",
+    underlined && "underline",
     attrs.includes("strike") && "line-through",
     attrs.includes("overline") && "overline",
   ].filter(Boolean);
@@ -19,7 +19,7 @@ function styleOf(run: Run): CSSProperties {
         : run.underline === "curly"
           ? "wavy"
           : run.underline,
-    textDecorationColor: run.underline ? run.underlineColor : undefined,
+    textDecorationColor: underlined ? run.underlineColor : undefined,
   };
 }
 
