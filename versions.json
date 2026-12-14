@@ -4,15 +4,29 @@
     {
       "version": "pr-1094",
       "ref": "refs/pull/1094/merge",
-      "sha": "71d01aca17381bb7c1dd7b885d08ba6d3ecfe545",
-      "timestamp": "2026-12-14T09:55:59.716Z",
+      "sha": "71715122ce4e2acdb38e4a121e93a8247b403211",
+      "timestamp": "2026-12-14T10:38:00.691Z",
       "commits": [
         {
-          "sha": "71d01aca17381bb7c1dd7b885d08ba6d3ecfe545",
+          "sha": "71715122ce4e2acdb38e4a121e93a8247b403211",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:54:43Z",
-          "message": "Merge ba3110aff82d0cb8b6b0128f0574e330e9f80e53 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+          "timestamp": "2026-12-14T10:36:39Z",
+          "message": "Merge 7c887c5ef549e0d74fade90bb34883d2fa16d1c6 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+        },
+        {
+          "sha": "7c887c5ef549e0d74fade90bb34883d2fa16d1c6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T03:36:25-07:00",
+          "message": "fix(settings): drop the editGlobals debug shim and schema bump\n"
+        },
+        {
+          "sha": "591a4413203a167288c893601874aeea3320b92c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T03:35:37-07:00",
+          "message": "Revert \"fix(settings): ignore editGlobals where it still arrives\"\n\nThis reverts commit ba3110aff82d0cb8b6b0128f0574e330e9f80e53.\n"
         },
         {
           "sha": "ba3110aff82d0cb8b6b0128f0574e330e9f80e53",

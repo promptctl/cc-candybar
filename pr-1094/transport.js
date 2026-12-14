@@ -72404,8 +72404,7 @@ var C299 = /* @__PURE__ */ new Set([
   "styles",
   "presets",
   "themeDefaults",
-  "helpers",
-  "editGlobals"
+  "helpers"
 ]);
 var C300 = /* @__PURE__ */ new Set([
   "nativeEngine",
@@ -76505,7 +76504,7 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
     )
   };
 }
-function read_DebugConfig(v) {
+function read_DslConfig(v) {
   const o = closedFields(v, C299);
   return {
     globals: field(
@@ -76531,15 +76530,15 @@ function read_DebugConfig(v) {
     helpers: field(o, "helpers", read_Readonly_Record_string_string)
   };
 }
-function read_DebugConfig_null(v) {
+function read_DslConfig_null(v) {
   if (v === null) return null;
-  return read_DebugConfig(v);
+  return read_DslConfig(v);
 }
-function read_readonly_what_config_readonly_config_Deb(v) {
+function read_readonly_what_config_readonly_config_Dsl(v) {
   const o = closedFields(v, C298);
   return {
     what: field(o, "what", C165),
-    config: field(o, "config", read_DebugConfig_null)
+    config: field(o, "config", read_DslConfig_null)
   };
 }
 function read_DebugSnapshot(v) {
@@ -76549,7 +76548,7 @@ function read_DebugSnapshot(v) {
     case "segments":
       return read_readonly_what_segments_readonly_segments(v);
     case "config":
-      return read_readonly_what_config_readonly_config_Deb(v);
+      return read_readonly_what_config_readonly_config_Dsl(v);
     default:
       return unknownTag(v, "what");
   }
@@ -85145,12 +85144,6 @@ function refuseMintedKeys(ctx, out, accordions) {
   }
 }
 
-// src/config/loader/retired-keys.ts
-init_globals();
-var RETIRED_TOP_LEVEL_KEYS = /* @__PURE__ */ new Set([
-  "editGlobals"
-]);
-
 // src/config/loader/actions.ts
 init_globals();
 var import_path_browserify7 = __toESM(require_path_browserify(), 1);
@@ -89829,7 +89822,7 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
 var NO_INHERITED_SEGMENTS = /* @__PURE__ */ new Set();
 function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
   for (const key of Object.keys(raw)) {
-    if (!TOP_LEVEL_KEYS.has(key) && !RETIRED_TOP_LEVEL_KEYS.has(key)) {
+    if (!TOP_LEVEL_KEYS.has(key)) {
       ctx.issues.push({
         path: key,
         message: `Unknown top-level key "${key}". Expected one of: ${[...TOP_LEVEL_KEYS].join(", ")}`,
