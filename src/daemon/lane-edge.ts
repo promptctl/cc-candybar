@@ -1,5 +1,6 @@
 import { barPaneArgv } from "../bar-pane/args.js";
-import { INSTANCE, PANE_ID } from "./pane-subscription.js";
+import { INSTANCE } from "./pane-subscription.js";
+import { PANE_ID } from "../tmux-hint.js";
 import { runTmuxAsync, tmuxExecutable, type Commands } from "../proc/tmux.js";
 import type { Launcher } from "../proc/launcher.js";
 import { shellWord } from "../shell-word.js";

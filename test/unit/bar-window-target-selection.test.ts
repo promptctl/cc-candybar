@@ -4,22 +4,16 @@ import { paneColumns, clientColumns } from "../helpers/tmux-layout-formats";
 import { tmuxCall } from "../helpers/tmux-guard";
 
 const target = { socket: "/fixture/server", server: 71, pane: "%0" };
-const reservation = {
-  title: "cc-candybar-window-test",
-  holder: "/fixture/holder",
-};
 
-test.each(["compact", "JSON"])("one panel follows a visible attachment and retires only its unusable reservation using %s layouts", async (format) => {
+// The follower only reads tmux: its fake answers the two reads and fails any
+// other command.
+test.each(["compact", "JSON"])("one panel follows a visible attachment over Claude's statusline using %s layouts", async (format) => {
   let floatingSource = false;
   let floatBorder = "";
   const a = { tty: "/dev/ttys001", pid: 1001 },
     b = { tty: "/dev/ttys002", pid: 1002 };
   const observations = new Map<string, Availability>();
   let attached = [a, b];
-  // Every tmux command the layout runs but its two reads changes the server.
-  let writes = 0;
-  let reservedRows = 0;
-  let clamp = false;
   let textColumns = 80;
   let source: "live" | "dead" | "gone" = "live";
   const layout = new WindowLayout(
@@ -61,62 +55,30 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
               "list-panes",
               "-a",
               "-F",
-              paneColumns + "|#{m:/bin/sh -c * " + reservation.title + " *,#{pane_start_command}}|#{?#{==:#{pane_id},%0},#{window_layout},}",
+              paneColumns + "|#{?#{==:#{pane_id},%0},#{window_visible_layout},}",
             ]);
-            const height = reservedRows ? 23 - reservedRows : 24;
-            const compact = reservedRows
-              ? `80x24,0,0[80x${height},0,0,0,80x${reservedRows},0,${height + 1},2]`
-              : "80x24,0,0,0";
             const tile = (I: string, i: number, y: number, h: number) => ({
               t: "p", I, i, x: 0, y, w: 80, h,
             });
-            const original = tile("%0", 1, 0, height);
-            const layout = format === "compact" ? "1234," + compact : JSON.stringify({
-              V: 2, L: reservedRows ? {t: "v", c: [original, tile("%2", 0, height + 1, reservedRows), ...(floatBorder ? [{...tile("%3", 3, height - 1, 2), w: 8, z: 0}] : [])]} : original,
-            });
-            const rows = ["%8|$1|@1|0|0|80|24|0|1|1||0"];
+            const float = { ...tile("%3", 3, 19, 2), w: 8, z: 0 };
+            const layout =
+              format === "compact"
+                ? "1234,80x24,0,0,0"
+                : JSON.stringify({
+                    V: 2,
+                    L: floatBorder
+                      ? { t: "v", c: [tile("%0", 1, 0, 24), float] }
+                      : tile("%0", 1, 0, 24),
+                  });
+            const rows = ["%8|$1|@1|0|0|80|24|0|1|1||"];
             if (source !== "gone")
               rows.push(
-                `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|${floatingSource ? "single" : ""}|0|${layout}`,
+                `%0|$0|@0|0|0|${textColumns}|24|0|1|${Number(source === "live")}|${floatingSource ? "single" : ""}|${layout}`,
               );
-            if (reservedRows)
-              rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1||1`);
-            if (floatBorder) rows.push(`%3|$0|@0|0|${height - 1}|8|2|0|1|1|${floatBorder}|0|`);
+            if (floatBorder) rows.push(`%3|$0|@0|0|19|8|2|0|1|1|${floatBorder}|`);
             stdout = rows.join("\n");
             break;
           }
-          case "split-window":
-            expect(cmd!.slice(0, 10)).toEqual([
-              "split-window",
-              "-d",
-              "-v",
-              "-l",
-              expect.stringMatching(/^(2|11)$/),
-              "-t",
-              "%0",
-              "-P",
-              "-F",
-              "#{pane_id}",
-            ]);
-            reservedRows = Number(cmd![4]);
-            stdout = "%2\n";
-            writes++;
-            break;
-          case "if-shell":
-            expect(cmd!.slice(0, 5)).toEqual([
-              "if-shell",
-              "-F",
-              "-t",
-              "%2",
-              `#{m:/bin/sh -c * ${reservation.title} *,#{pane_start_command}}`,
-            ]);
-            if (cmd![5] === "kill-pane -t %2") reservedRows = 0;
-            else {
-              expect(cmd![5]).toBe("resize-pane -y 11 -t %2");
-              reservedRows = clamp ? 10 : 11;
-            }
-            writes++;
-            break;
           default:
             throw Error("unexpected window command: " + cmd!.join(" "));
         }
@@ -124,8 +86,6 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
       },
     },
     target,
-    reservation,
-    "/fixture/tmux",
   );
   const visible = (client: typeof a) =>
     observations.set(clientKey(client), {
@@ -155,44 +115,41 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
   expect(neither.clients).toHaveLength(2);
   visible(a);
   expect((await locate(b)).selected).toEqual(a);
+  // Claude's 24 rows end in the hint line, and the two statusline rows stand
+  // right above it.
   expect((await locate()).layout).toMatchObject({
     placement: "inset",
     pid: a.pid,
+    column: 0,
+    row: 21,
     width: 80,
     height: 2,
   });
-  expect(reservedRows).toBe(2);
   if (format === "JSON") {
-    const beforeCover = writes;
+    // A floating pane over the statusline rows, even by its border alone,
+    // hides the panel; one that only abuts them does not.
     floatBorder = "single";
     expect((await locate()).layout.placement).toBe("hidden");
-    expect(writes).toBe(beforeCover);
     floatBorder = "none";
     expect((await locate()).layout.placement).toBe("inset");
-    expect(writes).toBe(beforeCover);
     floatBorder = "";
+    // Claude's own pane floating carries its statusline with it.
     floatingSource = true;
-    expect((await locate()).issue).toMatch(/tiled tmux pane/);
-    expect(reservedRows).toBe(0);
+    expect((await locate()).layout).toMatchObject({ placement: "inset", row: 21 });
     floatingSource = false;
-    expect((await locate()).layout.placement).toBe("inset");
   }
-  // The counter sees the split that reserved those rows.
-  expect(writes).toBeGreaterThan(0);
   observations.set(clientKey(a), {
     kind: "availability",
     ...a,
     state: "locating",
   });
   expect((await locate()).layout.placement).toBe("hidden");
-  expect(reservedRows).toBe(2);
   observations.set(clientKey(a), {
     kind: "availability",
     ...a,
     state: "remeasuring",
   });
   expect((await locate()).layout.placement).toBe("hidden");
-  expect(reservedRows).toBe(2);
   observations.set(clientKey(a), {
     kind: "availability",
     ...a,
@@ -200,19 +157,22 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
     reason: "No measured grid",
   });
   expect((await locate()).issue).toBe("No measured grid");
-  expect(reservedRows).toBe(0);
   visible(b);
   expect((await locate()).selected).toEqual(b);
-  expect(reservedRows).toBe(2);
   attached = [];
   expect((await locate(b)).selected).toBeUndefined();
-  expect(reservedRows).toBe(0);
   attached = [b];
-  expect((await locate(b, 50)).layout).toMatchObject({placement:"inset", height:11});
-  const before = writes;
-  textColumns = 79; // A modal scrollbar occupies a text column inside the same tile.
-  expect((await locate(b, 50)).layout.height).toBe(11);
-  expect(writes).toBe(before);
+  // Content taller than the statusline Claude Code shows in 24 rows is cut
+  // to the seven it shows.
+  expect((await locate(b, 50)).layout).toMatchObject({
+    placement: "inset",
+    row: 16,
+    height: 7,
+  });
+  // A modal scrollbar occupies a text column inside the same tile, and the
+  // statusline is drawn in the text columns.
+  textColumns = 79;
+  expect((await locate(b, 50)).layout).toMatchObject({ width: 79, height: 7 });
   textColumns = 80;
   observations.set(clientKey(b), {
     kind: "availability",
@@ -221,17 +181,12 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
     columns: 79,
     rows: 24,
   });
-  expect((await locate(b, 50)).layout.placement).toBe("hidden");
-  hidden(b);
-  expect((await locate(b, 50)).layout.placement).toBe("hidden");
+  const outside = await locate(b, 50);
+  expect(outside.layout.placement).toBe("hidden");
+  expect(outside.issue).toMatch(/outside the terminal viewport/);
   visible(b);
-  expect(reservedRows).toBe(0);
-  expect((await locate(b)).selected).toEqual(b);
-  // With 24 source rows, the divider and Claude each need one row.
-  // A resize clamped by the server releases its old reservation.
-  clamp = true;
-  expect((await locate(b, 23)).issue).toMatch(/could not reserve/);
-  expect(reservedRows).toBe(0);
+  // Until the page reports its content's rows there is nothing to lay.
+  expect((await locate(b, 0)).layout.placement).toBe("hidden");
   expect((await locate(b)).selected).toEqual(b);
   source = "dead";
   expect((await locate(b)).closed).toBe(true);
@@ -252,8 +207,6 @@ test("closing the last source retires the follower when the tmux server exits", 
       }),
     },
     target,
-    reservation,
-    "/fixture/tmux",
   );
   expect(await layout.locate(2, undefined, new Map())).toEqual({
     clients: [],

@@ -282,7 +282,7 @@ export interface RenderPayloadOf<P>
   // agent cannot continue.
   readonly resumeCommand?: string;
   // The width the bar is drawn to (`renderWidth`): the client's measure less
-  // Claude Code's reserve.
+  // the agent's statusline reserve.
   readonly term: { readonly cols: number };
 
   // Usage-family. Each provider returns null when it has no data (no

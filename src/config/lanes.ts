@@ -33,8 +33,8 @@ export const LANES = {
     encoding: "hit-mapped",
     called: "the pane",
   },
-  // The window occupies reserved tmux rows. Claude Code keeps its own
-  // interactive statusline in the source pane.
+  // The window lies over the interactive statusline Claude Code keeps
+  // drawing in the source pane.
   window: {
     handsOff: false,
     encoding: "frame",
@@ -114,7 +114,7 @@ export const RENDERERS = {
     lane: "window",
     label: "WebKit window",
     about:
-      "animates the bar in reserved rows below this session and follows its terminal window",
+      "animates the bar over this session's statusline and follows its terminal window",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
