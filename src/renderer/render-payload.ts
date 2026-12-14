@@ -30,6 +30,7 @@ import {
 } from "../render/strip.js";
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
+import { resumeLineOf } from "../agents/launch.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
@@ -274,9 +275,11 @@ export interface RenderPayloadOf<P>
   // Per role, whether this session's chain can write that layer, so the
   // save cell offers exactly the layers a click there would write.
   readonly layers: Readonly<Record<LayerRole, boolean>>;
-  // The shell command that resumes this session (AgentDefinition.resume) —
-  // what the menu's `⎘ resume` copies; absent for an agent cc-candybar
-  // cannot start.
+  // The shell command that resumes this session (resumeLineOf,
+  // src/agents/launch.ts) — what the menu's `⎘ resume` copies: its
+  // conversation continued, or its agent started afresh before it has one.
+  // Absent for an agent cc-candybar cannot start, and for a conversation its
+  // agent cannot continue.
   readonly resumeCommand?: string;
   // The width the bar is drawn to (`renderWidth`): the client's measure less
   // Claude Code's reserve.
@@ -431,7 +434,7 @@ function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
       ...rawWorkspace,
       current_dir: sighting.workspace.currentDir,
       project_dir: sighting.workspace.projectDir,
-      added_dirs: sighting.workspace.addedDirs ?? [],
+      added_dirs: sighting.workspace.addedDirs,
     },
   };
 }
@@ -1035,12 +1038,7 @@ export function composePayload(
 
   // The supported hosts report POSIX paths. A backslash in one is data.
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting.workspace.currentDir,
-    project_dir: sighting.workspace.projectDir,
-    added_dirs: sighting.workspace.addedDirs ?? [],
-  };
-  const { resume } = agentOf(sighting.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting.agent), sighting);
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1083,13 +1081,7 @@ export function composePayload(
     term: { cols: renderWidth(hints, sighting) },
     ...settingCounts,
     ...(configPath !== null && { configPath }),
-    ...(resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting.conversation === "started" ? sighting.sessionId : null,
-        sighting.dataDir,
-      ),
-    }),
+    ...(resumeCommand !== null && { resumeCommand }),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),
     ...(speedPayload !== undefined && { speed: speedPayload }),

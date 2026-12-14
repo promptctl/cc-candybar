@@ -56,4 +56,4 @@ A Bun-compiled Claude Code honours BUN_OPTIONS. It doesn't honour BUN_INSPECT_PR
 
 ## The resume command
 
-`--resume` finds no conversation for a session that has no transcript yet, so such a session needs `--session-id` instead. The copied resume command always passes `--resume`, and nothing chooses `--session-id` for that case.
+`--resume` finds no conversation for a session that has no transcript yet, so such a session needs `--session-id` instead. The copied resume command chooses between starting and resuming by whether the agent has started a conversation, and Claude Code's identity counts every session as started, so its copied command passes `--resume` even before the first transcript.

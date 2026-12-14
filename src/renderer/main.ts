@@ -70,6 +70,7 @@ import {
   configLoadedLine,
   RenderCache,
   renderCacheBudget,
+  wholeBarOf,
 } from "./render-cache.js";
 import {
   buildDebugSnapshot,
@@ -201,16 +202,11 @@ export function mainRenderer(
   // [LAW:single-enforcer] Where a config the host offers lands: in the
   // render cache, and in every open edit of its origin, which previews over
   // the latest offer whether the edit opened in this renderer or was handed
-  // to it.
+  // to it. The views drawing either follow as the turn ends (`settleViews`).
   const configured = (origin: RenderOrigin, config: ConfigSnapshot): void =>
     runEach([
       () => parts.renderCache.configure(origin, config),
-      () =>
-        runEach(
-          parts.edits
-            .configured(origin, config)
-            .map((sid) => () => parts.renderCache.refreshEditedView(sid)),
-        ),
+      () => parts.edits.configured(origin, config),
     ]);
 
   // [LAW:single-enforcer] A turn's effects go to the sink its input holds,
@@ -479,6 +475,9 @@ export function mainRenderer(
         runEach([
           () => time.runDue(),
           () => closeIdleMenus(parts, effects, busy),
+          // A close can let a level view go: the frames drawn next draw the
+          // entry the session is drawn from now.
+          () => parts.renderCache.settleViews(),
           () =>
             feeds.drawDue({ at: time.at, tick: time.tick }, frames, prepare),
         ]);
@@ -583,6 +582,9 @@ export function mainRenderer(
   let pruneOwed = false;
   const declare = (configOffered: boolean): void => {
     pruneOwed ||= configOffered;
+    // [LAW:single-enforcer] The views follow what this turn moved before the
+    // declaration names them, so it names the entries they draw now.
+    parts.renderCache.settleViews();
     let next = declaration.read();
     if (next !== observed && next.unprepared.length > 0) {
       // [LAW:effects-at-boundaries] An edit can outlive eviction of its
@@ -966,15 +968,18 @@ function build(
     now,
     history: settingsHistory,
     edits,
-    editViewChanged: (sid) => renderCache.refreshEditedView(sid),
     navigation: navigationHistory,
     // The config of the entry the session's renders draw from, brought up to
     // what was offered to it (`getOrCreate`), so a save compares against the
     // config the bar draws next, never one a newer offer replaced.
     configFor: (origin, sid) =>
       renderCache.getOrCreate(origin, sid).state.config,
+    // The whole bar that entry is a level of, or the entry itself.
+    wholeConfigFor: (origin, sid) =>
+      wholeBarOf(renderCache.getOrCreate(origin, sid)),
     // The storage folders of the same entry `configFor` reads the config of.
-    sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
+    sourcesFor: (origin, sid) =>
+      renderCache.getOrCreate(origin, sid).state.sources,
     diagnosticCopy: (sessionId, by, key) =>
       renderCache.drawnCopy(sessionId, by, key),
   };

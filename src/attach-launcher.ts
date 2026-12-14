@@ -3,10 +3,7 @@
 // paths to locate the staged files.
 
 import path from "node:path";
-import {
-  claudeCommandLine,
-  type ClaudeCommand,
-} from "./claude-command-line.js";
+import { shellCommandLine, type AgentCommand } from "./agent-command.js";
 
 export const ATTACH_DIR = "cc-extra";
 export const ATTACH_BUN = "CC_CANDYBAR_BUN";
@@ -88,9 +85,9 @@ export function preloadOption(preload: string): string {
 
 export function attachCommandLine(
   preload: string,
-  command: ClaudeCommand,
+  command: AgentCommand,
 ): string {
-  return claudeCommandLine({
+  return shellCommandLine({
     ...command,
     env: [...command.env, [PRELOAD_VARIABLE, preloadOption(preload)]],
   });

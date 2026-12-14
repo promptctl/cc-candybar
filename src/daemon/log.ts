@@ -156,14 +156,14 @@ export class DaemonLog {
   private waitingBytes = 0;
   private dropped = 0;
   private droppedBytes = 0;
-  // Every time the log broke off since it began, never reset: a line it was
-  // handed reached no file (dropped while too much waited, or refused by the
-  // disk), or it opened a file again (rotated, or replaced at its path).
-  // After a break, the current file may omit a line the render record
-  // counts as written.
+  // Every time a line the log was handed reached no file (dropped while too
+  // much waited, or refused by the disk), never reset.
   private broke = 0;
-  // Whether the log has opened a file yet.
-  private everOpened = false;
+  // Every file the log opened. It opens a file again only once the one it
+  // held was rotated, replaced at its path or refused a write, so every open
+  // after the first is a break. Identity would miss a file removed and made
+  // again: closed, its inode is free for the next file.
+  private opens = 0;
   private onItsWay: Batch | null = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -220,8 +220,9 @@ export class DaemonLog {
   };
 
   // How many times the log has broken off since it began: what a record of
-  // what the log said is forgotten by.
-  readonly breaks = (): number => this.broke;
+  // what the log said is forgotten by. After a break, the current file may
+  // omit a line the render record counts as written.
+  readonly breaks = (): number => this.broke + Math.max(0, this.opens - 1);
 
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).
@@ -293,12 +294,7 @@ export class DaemonLog {
         err === null ? resolve(stats) : reject(err),
       ),
     );
-    // [LAW:single-enforcer] The log opens a file again only once the one it
-    // held was rotated, replaced at its path or refused a write, so every
-    // open after the first is a break. Identity would miss a file removed
-    // and made again: closed, its inode is free for the next file.
-    if (this.everOpened) this.broke++;
-    this.everOpened = true;
+    this.opens++;
     this.sink = { path: this.filePath, fd, id: idOf(opened) };
     return { held: this.sink, size: opened.size };
   }
