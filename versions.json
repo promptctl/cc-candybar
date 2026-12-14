@@ -4,15 +4,22 @@
     {
       "version": "pr-1097",
       "ref": "refs/pull/1097/merge",
-      "sha": "afee3611e7c38f5876af7bb1633298d09da416c6",
-      "timestamp": "2026-12-14T14:33:23.702Z",
+      "sha": "8ddf72c418560a4434f8a1b135d7dbef54e10fb9",
+      "timestamp": "2026-12-14T14:36:22.587Z",
       "commits": [
         {
-          "sha": "afee3611e7c38f5876af7bb1633298d09da416c6",
+          "sha": "8ddf72c418560a4434f8a1b135d7dbef54e10fb9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:32:12Z",
-          "message": "Merge 2959bfdc90c3ce4a06058b2f65692db34205610a into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+          "timestamp": "2026-12-14T14:34:46Z",
+          "message": "Merge 768dd5ae1290d9c10b9c315ff9cb5d0d09ac81cc into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "768dd5ae1290d9c10b9c315ff9cb5d0d09ac81cc",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:34:33-07:00",
+          "message": "test(window): re-record the replayed window session from a live capture\n\nThe replay fixture is the WebKit workflow's own capture of this branch\n(the visible WebKit service job on 9fa2d5a22), in place of the earlier\nrecording with its seq and pending reasons stripped by hand. The replay\nnow proves documents a live run produced.\n"
         },
         {
           "sha": "2959bfdc90c3ce4a06058b2f65692db34205610a",
