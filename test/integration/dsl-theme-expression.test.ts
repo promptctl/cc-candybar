@@ -4,7 +4,7 @@ import type { Frame } from "../../src/render/frame";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 // [LAW:verifiable-goals] brandon-themes-dzl done-gates: (1) `globals.palette`
 // accepts a TEMPLATE, evaluated per render, so the bar's theme can follow data;
-// (2) precedence comes out IDENTICAL to the style's — staged over session over the
+// (2) precedence comes out IDENTICAL to the style's — session over the
 // expression — and an explicit session pick of the FLOOR name still holds; (3)
 // drawDsl is the one producer of `theme.effective`, so a label cannot disagree
 // with the palette the bar wears; (4) an expression result naming no installed
@@ -46,10 +46,6 @@ import {
   themeSlotDomain,
 } from "../../src/themes";
 import { resolvedStyle } from "../../src/render/rich-theme.js";
-import {
-  EDIT_MODE_ARRANGE,
-  EDIT_MODE_KEY,
-} from "../../src/config/loader/edit-mode";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import { instantOf } from "../../src/utils/instant";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -192,25 +188,6 @@ describe("globals.palette as an expression — a theme chosen by data", () => {
     } finally {
       dispose();
     }
-  });
-
-  test("a staged (edit-mode) palette outranks the expression too", () => {
-    // Edit mode draws each placement as its label (`edit.label:<id>:<segment>`),
-    // so the staged render is compared with an edit-mode render of the theme.
-    const arrangedBg = (source: string): string => {
-      const { render, sessionState, dispose } = themeBar(source);
-      try {
-        sessionState.set(SID, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-        return render(90).bg("edit.label:plain:plain");
-      } finally {
-        dispose();
-      }
-    };
-    const staged = arrangedBg(
-      src(RULE, "editGlobals: { palette: 'tokyo-night' },"),
-    );
-    expect(staged).toBe(arrangedBg(src("tokyo-night")));
-    expect(staged).not.toBe(arrangedBg(src(RULE)));
   });
 
   test("the rule composes with a style: the style transposes the rule's own base, once", () => {
@@ -417,7 +394,7 @@ describe("globals.palette as an expression — loader", () => {
 
 describe("resolveSelection over the theme slot", () => {
   test("a plain name decides, carrying both the name and the palette it denotes", () => {
-    expect(resolveSelection(undefined, null, "nord", themeSlotDomain()).value).toEqual({
+    expect(resolveSelection(null, "nord", themeSlotDomain()).value).toEqual({
       kind: "decided",
       name: "nord",
       value: getThemePalette("nord"),
@@ -425,7 +402,7 @@ describe("resolveSelection over the theme slot", () => {
   });
 
   test("a session pick naming no installed theme falls through to the config rung", () => {
-    expect(resolveSelection(undefined, "dark", "nord", themeSlotDomain()).value).toEqual({
+    expect(resolveSelection("dark", "nord", themeSlotDomain()).value).toEqual({
       kind: "decided",
       name: "nord",
       value: getThemePalette("nord"),
@@ -433,17 +410,13 @@ describe("resolveSelection over the theme slot", () => {
   });
 
   test("an expression is undecided only when no higher rung decided", () => {
-    expect(resolveSelection(undefined, null, RULE, themeSlotDomain()).value).toEqual({
+    expect(resolveSelection(null, RULE, themeSlotDomain()).value).toEqual({
       kind: "expression",
       source: RULE,
     });
-    expect(resolveSelection(undefined, "nord", RULE, themeSlotDomain()).value).toMatchObject({
+    expect(resolveSelection("nord", RULE, themeSlotDomain()).value).toMatchObject({
       kind: "decided",
       name: "nord",
-    });
-    expect(resolveSelection("dracula", null, RULE, themeSlotDomain()).value).toMatchObject({
-      kind: "decided",
-      name: "dracula",
     });
   });
 
@@ -453,17 +426,17 @@ describe("resolveSelection over the theme slot", () => {
     // through like every other field's — and the rung it falls to is the
     // expression, which is still the CONFIG's rung and must not be skipped.
     expect(
-      resolveSelection(undefined, "no-such-theme", RULE, themeSlotDomain()).value,
+      resolveSelection("no-such-theme", RULE, themeSlotDomain()).value,
     ).toEqual({
       kind: "expression",
       source: RULE,
     });
     expect(
-      resolveSelection(undefined, "no-such-theme", "nord", themeSlotDomain()).value,
+      resolveSelection("no-such-theme", "nord", themeSlotDomain()).value,
     ).toMatchObject({ kind: "decided", name: "nord" });
     // Nothing left below: the floor.
     expect(
-      resolveSelection(undefined, "no-such-theme", undefined, themeSlotDomain()).value,
+      resolveSelection("no-such-theme", undefined, themeSlotDomain()).value,
     ).toMatchObject({ kind: "decided", name: THEME_FLOOR });
   });
 });
@@ -654,34 +627,11 @@ describe("a rule inside a preset's globals", () => {
     });
   });
 
-  test("a style NAME in a preset's globals or in editGlobals must be a declared style", () => {
+  test("a style NAME in a preset's globals must be a declared style", () => {
     expect(() =>
       parseAndValidate("<look-preset>", presetSrc(RULE, "vivd"), ALLOWED),
     ).toThrow(
       /presets\.ruled\.globals\.style "vivd" does not match any declared style/,
     );
-    const staged = `{
-      editGlobals: { style: 'dimm' },
-      segments: { plain: { template: 'x' } },
-      root: { v: ['plain'] },
-    }`;
-    expect(() => parseAndValidate("<look-staged>", staged, ALLOWED)).toThrow(
-      /editGlobals\.style "dimm" does not match any declared style/,
-    );
-  });
-
-  test("editGlobals refuses a rule — the staged rung decides by name only", () => {
-    const staged = `{
-      editGlobals: { palette: '${RULE}' },
-      segments: { plain: { template: 'x' } },
-      root: { v: ['plain'] },
-    }`;
-    expect(() =>
-      parseAndValidate("<theme-expr-staged>", staged, ALLOWED),
-    ).toThrow(/editGlobals\.palette: a rule is not allowed here/);
-    const stagedStyle = staged.replace("palette:", "style:");
-    expect(() =>
-      parseAndValidate("<theme-expr-staged>", stagedStyle, ALLOWED),
-    ).toThrow(/editGlobals\.style: a rule is not allowed here/);
   });
 });

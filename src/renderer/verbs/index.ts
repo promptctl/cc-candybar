@@ -142,7 +142,6 @@ import {
   settingDrafts,
   unsavedCount,
   themeDefaultSave,
-  visibleSettingValue,
   visibleSettings,
 } from "../setting-drafts";
 import {
@@ -690,7 +689,7 @@ const toggleMember: VerbHandler = (args, ctx) => {
   const inherited = domain.inherit;
   const current =
     (inherited && shown === inherited.value
-      ? stateKeyShown(config, pick, inherited.key, visibleSettingValue)
+      ? stateKeyShown(config, pick, inherited.key)
       : shown) ?? ruleSeed;
   // [LAW:parse-dont-validate] The click's raw values are proved here, once;
   // the toggle itself takes only a selection and a member.

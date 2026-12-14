@@ -235,10 +235,12 @@ const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
     "retired display and update settings",
     `{
       globals: { updateNotice: false, experimentalBand: true, renderer: "tmux", animationSpeed: "5x", tmuxSpeed: "10x" },
-      editGlobals: { updateNotice: true, experimentalBand: false },
       presets: { old: { globals: { updateNotice: false, renderer: "claude", experimentalTmuxStatus: true } } },
     }`,
   ],
+  // No mode ranks a layer above the session's pick, so edit mode's fragment
+  // is no key of the config.
+  ["edit mode's globals fragment", `{ editGlobals: {} }`],
   // brandon-config-349: removed globals keys — closed out by the schema's
   // `additionalProperties: false` (never listed, so never completed), refused by
   // the loader with its pointer, wherever globals are authored.
@@ -250,7 +252,6 @@ const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
           `removed presets.p.globals.${key}`,
           `{ presets: { p: { globals: { ${key}: 'x' } } } }`,
         ],
-        [`removed editGlobals.${key}`, `{ editGlobals: { ${key}: 'x' } }`],
       ] as const,
   ),
   // A node must carry its mandatory fields — the loader reports a missing

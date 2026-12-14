@@ -426,19 +426,23 @@ describe("configure mode: one placement's settings at a time", () => {
   });
 
   test.each([
-    ["a global rule", `globals: { effect: '{{ "wheel+shimmer" }}' }`],
+    ["a global rule", `globals: { effect: '{{ "wheel+shimmer" }}' }`, {}],
     [
-      "an arrange-mode selection",
-      `globals: { effect: 'pulse' }, editGlobals: { effect: 'wheel+shimmer' }`,
+      "a session pick",
+      `globals: { effect: 'pulse' }`,
+      { effect: "wheel+shimmer" },
     ],
     [
-      "an arrange-mode selection over a rule",
-      `globals: { effect: '{{ "pulse" }}' }, editGlobals: { effect: 'wheel+shimmer' }`,
+      "a session pick over a rule",
+      `globals: { effect: '{{ "pulse" }}' }`,
+      { effect: "wheel+shimmer" },
     ],
-  ])("the first local toggle keeps the visible parent loops from %s", async (_label, globals) => {
+  ])("the first local toggle keeps the visible parent loops from %s", async (_label, globals, picks: Readonly<Record<string, string>>) => {
     const source = SRC.replace("globals: {}", globals);
     durable.write(source);
     const rt = configureBar(source);
+    for (const [key, value] of Object.entries(picks))
+      rt.ctx.sessionState.set(SID, key, value);
     await rt.enter();
     rt.ctx.sessionState.set(SID, EDIT_CONFIGURE_KEY, memberOf("vcs"));
     await rt.click(linksOf(rt.render()).find((item) => item.text === "effect")!.url);

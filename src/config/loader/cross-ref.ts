@@ -205,14 +205,13 @@ export function validateCrossReferences(
   // cannot be wider or narrower than what the render will actually evaluate.
   //
   // [LAW:one-type-per-behavior] Every globals fragment a name can come from is
-  // checked the same way — the config's own, each preset's, editGlobals, and
-  // each theme's default — because each is a rung the resolution reads, and a
+  // checked the same way — the config's own, each preset's, and each theme's
+  // default — because each is a rung the resolution reads, and a
   // name no rung can decide falls through to the next in silence
   // (brandon-themes-owl).
   const memberDomains = perConfigDomainsFor(cfg);
   const fragments: ReadonlyArray<readonly [readonly string[], object]> = [
     [["globals"], cfg.globals],
-    [["editGlobals"], cfg.editGlobals],
     ...Object.entries(cfg.presets).map(
       ([name, preset]) =>
         [["presets", name, "globals"], preset.globals ?? {}] as const,

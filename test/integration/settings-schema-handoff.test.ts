@@ -23,7 +23,6 @@ import {
 
 const source = JSON.stringify({
   globals: { harmonyCount: 3, variation: "fan" },
-  editGlobals: { harmonySpread: 45, variation: "harmony-square" },
   themeDefaults: { nord: { shade: "muted", variation: "harmony-split" } },
   presets: {
     concert: {
@@ -107,10 +106,6 @@ test.each([false, true])(
     const config = reply.snapshot.config;
     expect(config.globals.harmonyCount).toBe(current ? 3 : undefined);
     expect(config.globals.variation).toBe(current ? "fan" : undefined);
-    expect(config.editGlobals.harmonySpread).toBe(current ? 45 : undefined);
-    expect(config.editGlobals.variation).toBe(
-      current ? "harmony-square" : undefined,
-    );
     expect(config.presets.concert?.fixedPlacements).toEqual(
       current ? { "candybar.menu": { shade: "muted" } } : undefined,
     );

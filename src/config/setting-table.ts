@@ -142,13 +142,13 @@ export function placementRow(
 }
 
 // [LAW:one-type-per-behavior] A placement setting's fold: the precedence
-// every setting folds through, with no staged rung and the placement's own
-// value beneath the pick.
+// every setting folds through, with the placement's own value beneath the
+// pick.
 export function placementFold(
   row: PlacementRow,
   raw: string | null,
 ): Folded<SettingValue> {
-  return foldSetting(undefined, heldBy(raw, row.parse), row.beneath);
+  return foldSetting(heldBy(raw, row.parse), row.beneath);
 }
 
 // [LAW:one-source-of-truth] A label can bind its ordinary look name to a

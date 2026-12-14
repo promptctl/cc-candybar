@@ -360,7 +360,6 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "durable",
   "durationMs",
   "edit",
-  "editGlobals",
   "effect",
   "effectCache",
   "effects",
@@ -1310,7 +1309,6 @@ const C299 = new Set([
   "styles",
   "presets",
   "themeDefaults",
-  "editGlobals",
   "helpers",
 ]);
 const C300 = new Set([
@@ -5438,38 +5436,6 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
     ),
   };
 }
-function read_Partial_GlobalsOf_readonly_nativeEngine_(v: unknown) {
-  const o = w.closedFields(v, C300);
-  return {
-    ...w.optional(o, "nativeEngine", C301),
-    ...w.optional(o, "juicedEngine", C301),
-    ...w.optional(o, "tmuxEngine", C301),
-    ...w.optional(o, "webEngine", C302),
-    ...w.optional(o, "colorCompatibility", C243),
-    ...w.optional(o, "default_empty_value", w.string),
-    ...w.optional(o, "default_separator", w.string),
-    ...w.optional(o, "menuGlyph", w.string),
-    ...w.optional(o, "nativeSpeed", C303),
-    ...w.optional(o, "tmuxSpeed", C303),
-    ...w.optional(o, "juicedSpeed", C303),
-    ...w.optional(o, "webSpeed", C303),
-    ...w.optional(o, "palette", w.string),
-    ...w.optional(o, "preset", w.string),
-    ...w.optional(o, "style", w.string),
-    ...w.optional(o, "endcaps", C304),
-    ...w.optional(o, "effect", w.string),
-    ...w.optional(o, "variation", C305),
-    ...w.optional(o, "harmonySpread", w.number),
-    ...w.optional(o, "harmonyCount", w.number),
-    ...w.optional(o, "harmonyRun", w.number),
-    ...w.optional(o, "shade", C306),
-    ...w.optional(o, "transitions", w.boolean),
-    ...w.optional(o, "autoWrap", w.boolean),
-    ...w.optional(o, "padding", w.number),
-    ...w.optional(o, "menuTimeout", w.number),
-    ...w.optional(o, "renderer", C307),
-  };
-}
 function read_DslConfig(v: unknown): DslConfig {
   const o = w.closedFields(v, C299);
   return {
@@ -5492,11 +5458,6 @@ function read_DslConfig(v: unknown): DslConfig {
       o,
       "themeDefaults",
       read_Readonly_Record_string_Partial_Pick_Glob,
-    ),
-    editGlobals: w.field(
-      o,
-      "editGlobals",
-      read_Partial_GlobalsOf_readonly_nativeEngine_,
     ),
     helpers: w.field(o, "helpers", read_Readonly_Record_string_string),
   };

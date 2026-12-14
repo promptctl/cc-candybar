@@ -202,7 +202,7 @@ changes what EVERY session sees, from the next reload on — it writes the value
 into your config file itself, in place. Exactly one value span changes; every
 other byte of the file (comments, blank lines, key order, quote style, trailing
 commas) is preserved. There is no second durable store: the precedence chain is
-bundled default < config file < active preset < session pick < edit mode, so a
+bundled default < config file < active preset < session pick, so a
 session's own `set` pick still wins over the file's default for that one
 session. (For shade, variation and style, the active theme's own default,
 `themeDefaults`, sits just under the config file's value: see "A theme's own
@@ -272,12 +272,6 @@ session can pick; anything else in it is listed on that session's bar and
 decides nothing. Remove the file and the session draws your config again. A
 session started by `/clear` begins with a copy of the settings the session
 before it had.
-
-The same rule puts `edit mode` last: entering edit mode is decided later than
-any pick, so its `editGlobals` fragment (see "Edit mode's own display settings" below)
-outranks even a session pick — and only while the mode is on. Nothing is saved
-when it turns on or restored when it turns off; the pick underneath was never
-overwritten, only out-ranked.
 
 Reach for `persist` when the picked value should become the new normal, not
 a one-off for this conversation — a theme you want every future session to
@@ -527,8 +521,8 @@ top-level `themeDefaults:` block gives each theme its own: keyed by theme
 name, each entry names any of `shade`, `variation` and `style`. The entry for
 the theme the bar wears fills in what nothing above it says. Above it are your
 config's own `globals` (and the active preset's), so a theme's default never
-overrides a value you set yourself. Above those are the session's pick and edit
-mode, as for every setting. Under it are the floors: `middle`, `accent`,
+overrides a value you set yourself. Above those is the session's pick, as for
+every setting. Under it are the floors: `middle`, `accent`,
 `none`. Your file's entries merge over the bundled ones by theme name, then
 field by field.
 
@@ -1471,24 +1465,6 @@ predicates pass; it never changes what code runs. Padding and
 endcaps apply to chrome exactly as they apply to any segment you'd write
 by hand.
 
-### Edit mode's own display settings: `editGlobals`
-
-Arrange inherits the active end caps and separator, so both the names view and Live View show the joins the user selected. An author can explicitly override display fields just while arranging. For example:
-
-```json5 check:pass
-{ editGlobals: { endcaps: 'plain', default_separator: ' :: ' } }
-```
-
-Two things it is not. It is **not** a preset: it carries no `root`, because
-the layout half of edit mode is the `+`/`-` splice above. And it may not
-select one — `editGlobals: { preset: 'compact' }` is a load error, for the
-same reason a preset's own globals may not name a preset: which preset is
-active keeps exactly one authority.
-
-Leaving edit mode needs no undo. The fragment is applied at resolution time
-while the mode is on; it is never written to session state or the config
-file, so whatever governed before governs again the moment you toggle off.
-
 **Clicks land in the SAME `presets.<name>.root` tree** `removeSegment`/
 `insertSegmentFrom` already write to — the preset's `root` in your config
 file — so `undo`/`redo` (above) cover an edit-mode click for free, and a
@@ -2144,10 +2120,9 @@ Four things to know about that slot:
 - **A plain name still works.** The expression form is recognised by shape — a
   `{{` in the value — and a style name can never contain braces, so there is
   nothing to declare and nothing to switch on.
-- **A session pick still wins.** Clicking a style, or staging one in edit mode,
-  outranks the expression; the expression is the *default*, one rung down. That
-  includes picking `none` explicitly — a pick is a decision, so a hot bar does
-  not override it.
+- **A session pick still wins.** Clicking a style outranks the expression;
+  the expression is the *default*, one rung down. That includes picking `none`
+  explicitly — a pick is a decision, so a hot bar does not override it.
 - **A result naming no declared style becomes `none`**, exactly as a stale
   session pick does. A typo makes the bar plain, never broken.
 - **A template that fails when it runs also wears `none`, and says so** — a
@@ -2231,7 +2206,7 @@ temperature — which checkout you are in, which cluster you are pointed at:
 ```
 
 Everything the `style` slot promises holds here — a plain name still works, a
-session pick or an edit-mode staging outranks the expression, a malformed
+session pick outranks the expression, a malformed
 template is a load error against `globals.palette` rather than a per-repaint
 throw, and a template that fails when it runs wears the default theme under a
 reason above the bar. `.theme.effective` reads the selected theme, including a
@@ -2239,9 +2214,7 @@ name chosen by the expression. A `🎨 {{ .theme.shown }}` label follows the
 palette drawn in each frame of a theme reel.
 
 Both rules may also live in a preset's own `globals` (`presets.<name>.globals.palette`),
-where they are the default while that preset is active. `editGlobals` takes
-names only: edit mode's staging outranks every rule, so a rule there is a load
-error.
+where they are the default while that preset is active.
 
 One thing differs, and it is worth knowing before you write the expression. A
 style naming nothing goes quietly to `none`, because a bar wearing no style is a
@@ -2895,20 +2868,19 @@ key cannot hold two open names:
 group "inner" shares key "drawer" with its ancestor group "outer" — a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.
 ```
 
-### An `editGlobals` fragment selecting a preset
+### A preset's globals selecting a preset
 
-Which preset is active has exactly one authority. A globals fragment naming
-one — a preset's own `globals`, or edit mode's `editGlobals` — would be a
-second:
+Which preset is active has exactly one authority. A preset's own `globals`
+naming one would be a second:
 
 ```json5 check:fail
 {
-  editGlobals: { preset: "compact" },
+  presets: { roomy: { globals: { preset: "compact" } } },
 }
 ```
 
 ```error
-the editGlobals fragment cannot select a preset
+a preset cannot select a preset
 ```
 
 ### A `persist`/`reset` naming an undeclared segment

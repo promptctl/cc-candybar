@@ -16,9 +16,9 @@
 // - `text`: free text no control shape fits, read by its consumer from the
 //   config alone;
 // - `config`: a value the config file alone sets (no session pick), resolved
-//   staged › config › floor and published as `<field>.effective`;
-// - `session`: a setting the bar controls, resolved staged › session pick ›
-//   config › floor through the one generic fold;
+//   config › floor and published as `<field>.effective`;
+// - `session`: a setting the bar controls, resolved session pick › config ›
+//   floor through the one generic fold;
 // - `selection`: a setting whose domain is per-config or whose config rung may
 //   hold a rule (theme, style, effect, preset) — each has a fold of its own in
 //   resolveEffectiveGlobals, and this row carries the rest of what it is.

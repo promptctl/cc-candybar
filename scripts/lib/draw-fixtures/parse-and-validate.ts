@@ -29,7 +29,6 @@ export const EMPTY_DEFAULT: DslConfig = {
   styles: { [STYLE_FLOOR]: IDENTITY },
   presets: {},
   helpers: {},
-  editGlobals: {},
   themeDefaults: {},
 };
 

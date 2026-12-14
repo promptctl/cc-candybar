@@ -4,7 +4,7 @@
 // its own `themeDefaults.<theme>` entry, and it is ONE rung, read here:
 //
 //   floor  <  THEME DEFAULT  <  config globals (the active preset's over the
-//   file's)  <  session pick  <  edit mode
+//   file's)  <  session pick
 //
 // Below the config's globals on purpose: a theme's default fills only what
 // the user's file leaves unsaid, so it can never override a choice the user

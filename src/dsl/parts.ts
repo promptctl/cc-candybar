@@ -317,8 +317,8 @@ export class ViewParts {
     this.scope = buildScope(store);
     // [LAW:one-source-of-truth] The depth the view draws at: kept over its
     // payload's `colorCompatibility.effective`, so a part measuring a floor
-    // moves when the setting does — edit mode's staged depth included — and
-    // never when a source is rebound with the same one.
+    // moves when the setting does, and never when a source is rebound with
+    // the same one.
     this.depth = store.derive("drawn depth", "computed", () => {
       const said = this.inputAt(COLOR_PATH);
       return said.kind === "found" &&

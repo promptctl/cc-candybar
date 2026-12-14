@@ -467,9 +467,6 @@ export interface RawDslConfig {
   // bundled one of the same name — laid over it field by field, like a
   // segment's (loader/merge.ts).
   readonly presets?: Readonly<Record<string, PresetDecl>>;
-  // The display globals edit mode stages while it is on — see DslConfig's own
-  // `editGlobals` for the shape, the merge, and where it sits in the chain.
-  readonly editGlobals?: Partial<Globals>;
   // Named theme-adaptation bundles ("styles"): each is a full ColorAdjustment (the
   // loader normalizes absent axes to identity at parse). Applied ON TOP of the
   // active theme at render — a transform composing with every theme, selected
@@ -530,26 +527,6 @@ export interface DslConfig {
   // presets overlay. Read only through `themeDefaultsOf`
   // (src/config/theme-defaults.ts), which is where the rung sits in the chain.
   readonly themeDefaults: Readonly<Record<string, ThemeDefault>>;
-  // [LAW:one-source-of-truth] The display globals edit mode stages while it is
-  // on — the `globals` half of the fragment whose `root` half edit chrome
-  // already stages (src/config/edit-chrome.ts). Merges FIELD BY FIELD with the
-  // bundled default's (like `globals` itself and `root`'s rows), so a
-  // user can override a single field while the others follow the active bar.
-  //
-  // [LAW:types-are-the-program] `Partial<Globals>`, deliberately NOT
-  // `PresetDecl`: edit mode only stages display globals here. Taking the
-  // whole preset to use one of its fields would make "an edit
-  // fragment that restages the layout" representable — a second authority over
-  // a tree edit-chrome already owns. The loader additionally rejects `preset`
-  // inside it, for the same reason a preset may not select a preset.
-  //
-  // Its rung in the precedence chain is the RIGHTMOST one (see
-  // src/config/presets.ts): it outranks even a session pick, because entering
-  // edit mode is decided later than picking endcaps. Nothing writes it back to
-  // SessionState or the config file, which is why leaving edit mode
-  // restores the previous style with no save/restore path
-  // [LAW:dataflow-not-control-flow].
-  readonly editGlobals: Partial<Globals>;
   // [LAW:single-enforcer] The effective helper set: a name → template-body map
   // compiled to one shared define set at registerDslConfig. Empty when no config
   // declares helpers — an absent `helpers` key merges to `{}` (same cascade as

@@ -443,8 +443,7 @@ export class SourceRegistry {
   // — the one depth every contrast floor reads, in this registry's variable
   // templates and in the render engine alike. Derived from the view's own
   // settings, so a template variable whose `readableOn` read it recomputes in
-  // the turn the setting moves (edit mode staging a depth included), never at
-  // a draw.
+  // the turn the setting moves, never at a draw.
   private readonly inputs = observable.box<InputSource>(UNBOUND, {
     deep: false,
   });

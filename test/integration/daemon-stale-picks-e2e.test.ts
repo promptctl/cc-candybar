@@ -9,7 +9,6 @@
 // - A step or pick moves from what the bar shows.
 // - After save, save-preset or save-theme-default the bar keeps what was
 //   saved when the domain returns; with no save, the pick comes back.
-// - A staged value above a stale pick warns of nothing.
 //
 // A placement's pick is an open edit's own and never reaches the session
 // file, so a stale one cannot be seeded here; test/integration/configure-mode.test.ts
@@ -20,7 +19,6 @@ import JSON5 from "json5";
 import os from "node:os";
 import path from "node:path";
 
-import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { textOf, type Frame } from "../../src/render/frame";
 import { click, linkTo, render } from "../helpers/daemon-e2e";
 import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
@@ -42,7 +40,6 @@ jest.setTimeout(90_000);
 // back.
 const configWith = (vapor: boolean) => ({
   globals: { padding: 1 },
-  editGlobals: { endcaps: "plain" },
   styles: vapor ? { vapor: { hueShift: 90 } } : {},
   presets: { roomy: { globals: { padding: 3 } } },
   actions: {
@@ -116,13 +113,6 @@ async function messagesOf(rig: Rig, sid: string): Promise<string[]> {
 const staleAbout = (messages: readonly string[], setting: string) =>
   messages.filter((m) => m.startsWith(`⚠ Setting ${setting} holds`));
 
-// Into edit mode, through the settings door.
-async function arrange(rig: Rig, sid: string): Promise<void> {
-  const draw = () => render(rig.daemon, sid, rig.project);
-  await click(rig.daemon, linkTo(await draw(), DOOR_GLYPH));
-  await click(rig.daemon, linkTo(await draw(), "✎ arrange"));
-}
-
 // Lay `vapor` back into the user's file, whatever the saves wrote there.
 function declareVapor(userFile: string): void {
   const file = JSON5.parse(fs.readFileSync(userFile, "utf8")) as {
@@ -139,7 +129,6 @@ function declareVapor(userFile: string): void {
 
 const ALL = "stale-all";
 const RETIRED = "stale-retired";
-const STAGED = "stale-staged";
 
 describe("a pick its setting cannot hold", () => {
   test("draws what lies beneath it, under one ⚠ per pick that decided, and every reader agrees", async () => {
@@ -154,7 +143,6 @@ describe("a pick its setting cannot hold", () => {
           padding: "99",
         },
         [RETIRED]: { theme: "dark" },
-        [STAGED]: { endcaps: "bogus" },
       },
       async (rig) => {
         const bar = await settled(rig, ALL);
@@ -201,13 +189,6 @@ describe("a pick its setting cannot hold", () => {
         const [retired] = staleAbout(await messagesOf(rig, RETIRED), "theme");
         expect(retired).toContain('holds "dark"');
         expect(retired).toContain("It can hold");
-
-        // Edit mode stages endcaps over the session's pick: it decided
-        // nothing, so it warns of nothing.
-        await arrange(rig, STAGED);
-        expect(staleAbout(await messagesOf(rig, STAGED), "endcaps")).toEqual(
-          [],
-        );
 
         // A step moves from what the bar shows: padding 1 → 2.
         await click(rig.daemon, linkTo(await settled(rig, ALL), "[pad+]"));

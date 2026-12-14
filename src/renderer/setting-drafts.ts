@@ -100,25 +100,14 @@ const SETTING_ROWS = Object.entries(SETTINGS) as ReadonlyArray<
   [keyof typeof SETTINGS, SettingProjection]
 >;
 
-// Only the settings' own keys: edit mode's staged globals are chrome, never
-// something a save writes.
-const SETTING_KEYS: ReadonlySet<string> = new Set(
-  SETTING_PROJECTIONS.map((p) => p.sessionKey),
-);
-
 const NOT_CUSTOMIZED = (): boolean => false;
 
-// The bar the session renders: its own picks over the config, and nothing
-// else it holds — edit mode's staged globals are chrome.
+// The bar the session renders: its own picks over the config.
 function sessionGlobals(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): EffectiveGlobals {
-  return resolveEffectiveGlobals(
-    config,
-    (key) => (SETTING_KEYS.has(key) ? sessionPick(key) : null),
-    NOT_CUSTOMIZED,
-  );
+  return resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
 }
 
 // [LAW:one-source-of-truth] The settings other settings resolve THROUGH, in
@@ -185,9 +174,9 @@ function differing(
 // setting to, in its SessionState spelling — the layer a step click writes, so
 // the value it steps from while the session holds no pick. It is the same
 // resolution a draft is measured against: under a preset that pins the field
-// it is the preset's value, never top-level globals the preset shadows. Edit
-// mode's staged fragment is chrome over that layer, not part of it. A
-// config-only field no session picks resolves through the layers alone.
+// it is the preset's value, never top-level globals the preset shadows. A
+// placement inherits this same value. A config-only field no session picks
+// resolves through the layers alone.
 export function sessionSettingValue(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
@@ -196,24 +185,13 @@ export function sessionSettingValue(
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 
-// A placement inherits the global value on screen, including arrange mode's
-// preview. A rule still needs its value from the frame that drew the link.
-export function visibleSettingValue(
-  config: DslConfig,
-  sessionPick: (key: string) => string | null,
-  name: SettingName | ConfigOnlyField,
-): string | null {
-  const visible = resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
-  return spelled(visible, name);
-}
-
 // One linear snapshot of the visible bar for a presentation consumer.
 export function visibleSettings(
   config: DslConfig,
   pick: (key: string) => string | null,
 ) {
   const { blocked } = placementOrder(config, pick);
-  const globals = resolveEffectiveGlobals(config, pick, NOT_CUSTOMIZED);
+  const globals = sessionGlobals(config, pick);
   const values = new Map<string, string | null>();
   for (const [name, row] of SETTING_ROWS)
     values.set(row.sessionKey, spelled(globals, name));
@@ -508,8 +486,7 @@ function themeOwnLook(config: DslConfig, theme: string): EffectiveGlobals {
 // `theme` and `differs` (the control names the theme a click would write, and
 // shows exactly while a save would change something) and the verb writes
 // `look`, both over the same session and config, so the control and its click
-// cannot describe different looks. Edit mode's staged globals are chrome and
-// never part of the look saved.
+// cannot describe different looks.
 //
 // The look is what the theme's rung can show: a field the config's globals
 // declare — the file's own, or the active preset's — outranks the rung

@@ -35,7 +35,7 @@ export interface ConfigProjection {
   // The globals field a durable `persist` writes.
   readonly configKey: GlobalField;
   // The input variable holding the value the bar is rendering with, whichever
-  // rung (staged, session, config, floor) produced it.
+  // rung (session, config, floor) produced it.
   readonly effectiveVar: string;
 }
 
@@ -117,8 +117,8 @@ export const EXPRESSION_SLOT_OF_KEY: ReadonlyMap<string, ExpressionSlot> =
   );
 
 // [LAW:one-source-of-truth] The current value of a setting is the one the bar
-// is rendering with — whichever rung (staged, session, config, floor) produced
-// it — so a `persist` and a `set` on a key in SETTING_PROJECTIONS both read
+// is rendering with — whichever rung (session, config, floor) produced it —
+// so a `persist` and a `set` on a key in SETTING_PROJECTIONS both read
 // back through its `.effective` projection. The settings menu mints its
 // controls from the same table, so every one of them has a row here. A
 // `persist` on a field with no row reads back through a var named after the

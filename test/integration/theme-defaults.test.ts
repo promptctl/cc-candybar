@@ -7,7 +7,7 @@
 //      naming its path;
 //   2. a file's entry merges over the bundled one by theme name, then field;
 //   3. the rung sits between the floor and the config's globals:
-//      floor < theme default < globals < session pick < staged;
+//      floor < theme default < globals < session pick;
 //   4. the rung reaches the PIXELS: a cell's background moves when only the
 //      theme's default moves, through the daemon's projection and through a
 //      compile-only render alike;
@@ -25,7 +25,6 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { mergeWithDefault } from "../../src/config/dsl-loader";
 import type { DslConfig, ValidatedConfig } from "../../src/config/dsl-types";
-import { EDIT_MODE_ARRANGE, EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
 import {
   parsePersistTarget,
   persistPath,
@@ -178,7 +177,7 @@ describe("the theme-default rung", () => {
     ];
   };
 
-  test("floor < theme default < globals < session pick < staged", () => {
+  test("floor < theme default < globals < session pick", () => {
     const floor = load(`{ globals: { palette: 'nord' } }`);
     expect(look(floor)).toEqual(["middle", "accent", "none"]);
 
@@ -201,16 +200,6 @@ describe("the theme-default rung", () => {
       "duo",
       "dim",
     ]);
-
-    // Edit mode's staged fragment wins over everything.
-    const staged = load(`{
-      globals: { palette: 'nord', shade: 'brighter' },
-      editGlobals: { shade: 'muted' },
-      themeDefaults: { nord: { shade: 'deepest', variation: 'duo', style: 'muted' } },
-    }`);
-    expect(
-      look(staged, { shade: "brightest", [EDIT_MODE_KEY]: EDIT_MODE_ARRANGE }),
-    ).toEqual(["muted", "duo", "muted"]);
   });
 
   test("the entry read is the ACTIVE theme's: a theme pick changes the look", () => {

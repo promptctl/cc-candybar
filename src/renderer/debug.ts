@@ -364,7 +364,6 @@ export function introspectConfig(
     : {
         ...config,
         globals: legacyGlobals(config.globals),
-        editGlobals: legacyGlobals(config.editGlobals),
         presets: Object.fromEntries(
           Object.entries(config.presets).map(([name, { root, globals }]) => [
             name,

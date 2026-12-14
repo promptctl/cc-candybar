@@ -101,24 +101,16 @@ describe("a pick read through its setting's parse", () => {
 });
 
 describe("the fold", () => {
-  test("a staged value outranks a pick, stale or held", () => {
-    expect(foldSetting(7, { kind: "stale", raw: "x" }, 1)).toEqual({
-      value: 7,
-      decidedBy: { kind: "staged" },
-    });
-    expect(foldSetting(7, { kind: "held", value: 4 }, 1).value).toBe(7);
-  });
-
   test("a held pick decides; a stale one yields what lies beneath it and says so", () => {
-    expect(foldSetting(undefined, { kind: "held", value: 4 }, 1)).toEqual({
+    expect(foldSetting({ kind: "held", value: 4 }, 1)).toEqual({
       value: 4,
       decidedBy: { kind: "picked" },
     });
-    expect(foldSetting(undefined, { kind: "stale", raw: "x" }, 1)).toEqual({
+    expect(foldSetting({ kind: "stale", raw: "x" }, 1)).toEqual({
       value: 1,
       decidedBy: { kind: "stale", raw: "x" },
     });
-    expect(foldSetting(undefined, { kind: "unset" }, 1)).toEqual({
+    expect(foldSetting({ kind: "unset" }, 1)).toEqual({
       value: 1,
       decidedBy: { kind: "beneath" },
     });

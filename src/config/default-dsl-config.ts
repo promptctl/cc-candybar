@@ -1457,9 +1457,6 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     },
   },
 
-  // Arrange inherits the selected bar style unless the author supplies an override.
-  editGlobals: {},
-
   // [LAW:single-enforcer] / [LAW:one-source-of-truth] Display-formatting policy
   // for the cost/token/budget family lives here as named template helpers, each
   // DEFINED ONCE and called from every segment via `{{ template "name" .arg }}`

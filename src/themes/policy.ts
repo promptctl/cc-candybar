@@ -85,12 +85,10 @@ export const THEME_FLOOR = "textual-dark";
 // session keeps it, so it comes back when its domain does — until the user
 // picks again, or saves, which releases every pick that is no draft.
 //
-// [LAW:one-source-of-truth] `staged` is the RIGHTMOST rung of the precedence
-// chain documented in src/config/presets.ts — a fragment some transient MODE of
-// the bar puts on top while it is on (today: edit mode's `editGlobals`). It
-// outranks even the session pick because it is decided LATER: a user picks a
-// style, then afterwards enters edit mode. A pick it outranks decided nothing,
-// stale or not, which is why the answer names the rung that decided.
+// [LAW:one-source-of-truth] The session pick is the top of the precedence
+// chain documented in src/config/presets.ts: it is the latest decision, and no
+// mode ranks a layer above it. A click inside an open edit is a session pick
+// too, which the edit holds until save or cancel.
 export type Held<T> =
   | { readonly kind: "unset" }
   | { readonly kind: "held"; readonly value: T }
@@ -109,10 +107,9 @@ export function heldBy<T>(
 }
 
 // [LAW:types-are-the-program] The rung that decided a setting's value: the
-// staged fragment, the session's pick, a pick its domain does not hold (the
-// value is then the rung beneath's), or the rung beneath.
+// session's pick, a pick its domain does not hold (the value is then the rung
+// beneath's), or the rung beneath.
 export type DecidedBy =
-  | { readonly kind: "staged" }
   | { readonly kind: "picked" }
   | { readonly kind: "stale"; readonly raw: string }
   | { readonly kind: "beneath" };
@@ -125,17 +122,10 @@ export interface Folded<T> {
 }
 
 // [LAW:one-type-per-behavior] THE precedence every setting folds through, a
-// globals field and a placement's setting alike: the staged fragment over the
-// session's pick over what lies beneath them (the config default over the
-// floor, or the placement's saved value).
-export function foldSetting<T>(
-  staged: T | null | undefined,
-  held: Held<T>,
-  beneath: T,
-): Folded<T> {
-  if (staged !== null && staged !== undefined) {
-    return { value: staged, decidedBy: { kind: "staged" } };
-  }
+// globals field and a placement's setting alike: the session's pick over what
+// lies beneath it (the config default over the floor, or the placement's saved
+// value).
+export function foldSetting<T>(held: Held<T>, beneath: T): Folded<T> {
   switch (held.kind) {
     case "held":
       return { value: held.value, decidedBy: { kind: "picked" } };
@@ -149,17 +139,12 @@ export function foldSetting<T>(
 // The fold for a field whose rungs hold one type: beneath the pick lies the
 // config default, then the floor.
 export function effectiveGlobal<T>(
-  staged: T | null | undefined,
   sessionPick: string | null,
   configDefault: T | null | undefined,
   floor: T,
   parseSession: (raw: string) => T | null,
 ): Folded<T> {
-  return foldSetting(
-    staged,
-    heldBy(sessionPick, parseSession),
-    configDefault ?? floor,
-  );
+  return foldSetting(heldBy(sessionPick, parseSession), configDefault ?? floor);
 }
 
 // [LAW:one-source-of-truth] The set of names that resolve to a concrete Palette
@@ -216,19 +201,13 @@ export function isPlacementThemeName(name: string): boolean {
 //
 // The floor's membership is a load-time guarantee, not a runtime hope: the
 // bundled stdlib ships it and merge-by-name cannot remove it.
-//
-// The staged rung runs through the SAME membership parse the other two do: a
-// fragment naming a member the config does not declare collapses one rung
-// onward rather than throwing.
 export function effectiveMemberName(
-  stagedName: string | undefined,
   sessionPick: string | null,
   configDefault: string | undefined,
   floor: string,
   member: (raw: string) => string | null,
 ): Folded<string> {
   return effectiveGlobal(
-    stagedName === undefined ? null : member(stagedName),
     sessionPick,
     member(configDefault ?? floor),
     floor,
@@ -241,8 +220,8 @@ export function effectiveMemberName(
 // [LAW:types-are-the-program] What a render was told about one globals field
 // whose author may write either a name or a template, and the whole of it
 // (brandon-looks-pe6 for `style`, brandon-themes-dzl for `palette`). Either the
-// fold FINISHED before the render — a session pick, a staged fragment, or a
-// plain NAME in that slot — and carries both the name a label displays and the
+// fold FINISHED before the render — a session pick, or a plain NAME in that
+// slot — and carries both the name a label displays and the
 // VALUE that name denotes, or it did not, and carries the expression the render
 // evaluates to finish it.
 //
@@ -296,8 +275,8 @@ export function isExpression(
 }
 
 // [LAW:one-type-per-behavior] THE fold for a name-or-rule field: the same rungs
-// `effectiveMemberName` folds for every per-config domain — staged over session
-// over config default over the floor — lifted into the `Selection` domain so
+// `effectiveMemberName` folds for every per-config domain — session over
+// config default over the floor — lifted into the `Selection` domain so
 // that ONE rung may hold an expression instead of a name. The rungs' order and
 // their membership parse are unchanged; the only new thing is what that one rung
 // is allowed to hold, which is why this is not a second resolver beside the old
@@ -306,7 +285,6 @@ export function isExpression(
 // The per-field variability is the field's domain: its floor and the parse of
 // a name from ANY rung into that field's value.
 export function resolveSelection<T>(
-  stagedName: string | undefined,
   sessionPick: string | null,
   globalsValue: string | undefined,
   { floor, named }: SlotDomain<T>,
@@ -318,13 +296,7 @@ export function resolveSelection<T>(
   const configRung: Selection<T> | null = isExpression(globalsValue)
     ? { kind: "expression", source: globalsValue }
     : named(globalsValue ?? floor.name);
-  return effectiveGlobal<Selection<T>>(
-    stagedName === undefined ? null : named(stagedName),
-    sessionPick,
-    configRung,
-    floor,
-    named,
-  );
+  return effectiveGlobal<Selection<T>>(sessionPick, configRung, floor, named);
 }
 
 // [LAW:one-type-per-behavior] A rule slot's domain, as data: the parse of a
