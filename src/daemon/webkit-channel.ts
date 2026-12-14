@@ -40,13 +40,8 @@ interface LaunchPeer {
   signal: AbortSignal;
   heard: ChannelOpts["heard"];
   observed(message: string): void;
-  panel?: PanelPorts;
+  panel: PanelPorts;
 }
-const NO_PANEL: PanelPorts = {
-  reset: () => {},
-  geometry: () => {},
-  input: () => {},
-};
 const failure = (error: unknown): LaunchResult => ({
   ok: false,
   reason: "spawn-error",
@@ -60,8 +55,7 @@ const failure = (error: unknown): LaunchResult => ({
 // [LAW:effects-at-boundaries] Stdio is the native control channel. The
 // supervisor sees the same ordered renderer byte stream it sees for Node.
 export function webkitChannel(options: LaunchPeer): WindowChannel {
-  // A peer drawn with no panel ports tells its panels' moves to nobody.
-  const panel = options.panel ?? NO_PANEL;
+  const { panel } = options;
   const generation = randomUUID();
   const terminate = new AbortController();
   let resolve!: (result: LaunchResult) => void;
