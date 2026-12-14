@@ -1349,7 +1349,7 @@ var require_buffer = __commonJS({
     Buffer5.prototype.includes = function includes3(val, byteOffset, encoding) {
       return this.indexOf(val, byteOffset, encoding) !== -1;
     };
-    Buffer5.prototype.indexOf = function indexOf3(val, byteOffset, encoding) {
+    Buffer5.prototype.indexOf = function indexOf4(val, byteOffset, encoding) {
       return bidirectionalIndexOf(this, val, byteOffset, encoding, true);
     };
     Buffer5.prototype.lastIndexOf = function lastIndexOf(val, byteOffset, encoding) {
@@ -1896,8 +1896,8 @@ var require_buffer = __commonJS({
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) {
-        const limit = Math.pow(2, 8 * byteLength2 - 1);
-        checkInt(this, value, offset, byteLength2, limit - 1, -limit);
+        const limit2 = Math.pow(2, 8 * byteLength2 - 1);
+        checkInt(this, value, offset, byteLength2, limit2 - 1, -limit2);
       }
       let i = 0;
       let mul2 = 1;
@@ -1915,8 +1915,8 @@ var require_buffer = __commonJS({
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) {
-        const limit = Math.pow(2, 8 * byteLength2 - 1);
-        checkInt(this, value, offset, byteLength2, limit - 1, -limit);
+        const limit2 = Math.pow(2, 8 * byteLength2 - 1);
+        checkInt(this, value, offset, byteLength2, limit2 - 1, -limit2);
       }
       let i = byteLength2 - 1;
       let mul2 = 1;
@@ -2356,8 +2356,8 @@ var init_timers = __esm({
       clearInterval: page.clearInterval.bind(globalThis)
     };
     Timeout = class {
-      constructor(id2, restart) {
-        this.id = id2;
+      constructor(id3, restart) {
+        this.id = id3;
         this.restart = restart;
       }
       id;
@@ -2521,10 +2521,10 @@ var require_dist = __commonJS({
       var _has = function(it, key2) {
         return hasOwnProperty2.call(it, key2);
       };
-      var id2 = 0;
+      var id3 = 0;
       var px = Math.random();
       var _uid = function(key2) {
-        return "Symbol(".concat(key2 === void 0 ? "" : key2, ")_", (++id2 + px).toString(36));
+        return "Symbol(".concat(key2 === void 0 ? "" : key2, ")_", (++id3 + px).toString(36));
       };
       var _library = false;
       var _shared = createCommonjsModule(function(module2) {
@@ -3376,8 +3376,8 @@ var require_dist = __commonJS({
       }
       function unicodeEscape() {
         var buffer2 = "";
-        var count = 4;
-        while (count-- > 0) {
+        var count2 = 4;
+        while (count2-- > 0) {
           var c2 = peek();
           if (!util.isHexDigit(c2)) {
             throw invalidChar(read3());
@@ -4638,13 +4638,13 @@ var require_JsHistogram = __commonJS({
         this.updateMinAndMax(value);
         this.incrementTotalCount();
       }
-      handleRecordException(count, value) {
+      handleRecordException(count2, value) {
         if (!this.autoResize) {
           throw new Error("Value " + value + " is outside of histogram covered range");
         }
         this.resize(value);
         var countsIndex = this.countsArrayIndex(value);
-        this.addToCountAtIndex(countsIndex, count);
+        this.addToCountAtIndex(countsIndex, count2);
         this.highestTrackableValue = this.highestEquivalentValue(this.valueFromIndex(this.countsArrayLength - 1));
       }
       countsArrayIndex(value) {
@@ -4864,15 +4864,15 @@ var require_JsHistogram = __commonJS({
           this.recordSingleValue(missingValue);
         }
       }
-      recordCountAtValue(count, value) {
+      recordCountAtValue(count2, value) {
         const countsIndex = this.countsArrayIndex(value);
         if (countsIndex >= this.countsArrayLength) {
-          this.handleRecordException(count, value);
+          this.handleRecordException(count2, value);
         } else {
-          this.addToCountAtIndex(countsIndex, count);
+          this.addToCountAtIndex(countsIndex, count2);
         }
         this.updateMinAndMax(value);
-        this.addToTotalCount(count);
+        this.addToTotalCount(count2);
       }
       /**
        * Record a value in the histogram (adding to the value's current count)
@@ -4881,8 +4881,8 @@ var require_JsHistogram = __commonJS({
        * @param count The number of occurrences of this value to record
        * @throws ArrayIndexOutOfBoundsException (may throw) if value is exceeds highestTrackableValue
        */
-      recordValueWithCount(value, count) {
-        this.recordCountAtValue(count, value);
+      recordValueWithCount(value, count2) {
+        this.recordCountAtValue(count2, value);
       }
       /**
        * Record a value in the histogram.
@@ -4908,13 +4908,13 @@ var require_JsHistogram = __commonJS({
       recordValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples) {
         this.recordSingleValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples);
       }
-      recordValueWithCountAndExpectedInterval(value, count, expectedIntervalBetweenValueSamples) {
-        this.recordCountAtValue(count, value);
+      recordValueWithCountAndExpectedInterval(value, count2, expectedIntervalBetweenValueSamples) {
+        this.recordCountAtValue(count2, value);
         if (expectedIntervalBetweenValueSamples <= 0) {
           return;
         }
         for (let missingValue = value - expectedIntervalBetweenValueSamples; missingValue >= expectedIntervalBetweenValueSamples; missingValue -= expectedIntervalBetweenValueSamples) {
-          this.recordCountAtValue(count, missingValue);
+          this.recordCountAtValue(count2, missingValue);
         }
       }
       /**
@@ -6410,7 +6410,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count = 0;
+      var count2 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6421,21 +6421,21 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count < max_count && curlen === nextlen) {
+        if (++count2 < max_count && curlen === nextlen) {
           continue;
-        } else if (count < min_count) {
-          s.bl_tree[curlen * 2] += count;
+        } else if (count2 < min_count) {
+          s.bl_tree[curlen * 2] += count2;
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             s.bl_tree[curlen * 2]++;
           }
           s.bl_tree[REP_3_6 * 2]++;
-        } else if (count <= 10) {
+        } else if (count2 <= 10) {
           s.bl_tree[REPZ_3_10 * 2]++;
         } else {
           s.bl_tree[REPZ_11_138 * 2]++;
         }
-        count = 0;
+        count2 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -6454,7 +6454,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count = 0;
+      var count2 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6464,27 +6464,27 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count < max_count && curlen === nextlen) {
+        if (++count2 < max_count && curlen === nextlen) {
           continue;
-        } else if (count < min_count) {
+        } else if (count2 < min_count) {
           do {
             send_code(s, curlen, s.bl_tree);
-          } while (--count !== 0);
+          } while (--count2 !== 0);
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             send_code(s, curlen, s.bl_tree);
-            count--;
+            count2--;
           }
           send_code(s, REP_3_6, s.bl_tree);
-          send_bits(s, count - 3, 2);
-        } else if (count <= 10) {
+          send_bits(s, count2 - 3, 2);
+        } else if (count2 <= 10) {
           send_code(s, REPZ_3_10, s.bl_tree);
-          send_bits(s, count - 3, 3);
+          send_bits(s, count2 - 3, 3);
         } else {
           send_code(s, REPZ_11_138, s.bl_tree);
-          send_bits(s, count - 11, 7);
+          send_bits(s, count2 - 11, 7);
         }
-        count = 0;
+        count2 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -6822,7 +6822,7 @@ var require_deflate = __commonJS({
       var len2;
       var best_len = s.prev_length;
       var nice_match = s.nice_match;
-      var limit = s.strstart > s.w_size - MIN_LOOKAHEAD ? s.strstart - (s.w_size - MIN_LOOKAHEAD) : 0;
+      var limit2 = s.strstart > s.w_size - MIN_LOOKAHEAD ? s.strstart - (s.w_size - MIN_LOOKAHEAD) : 0;
       var _win = s.window;
       var wmask = s.w_mask;
       var prev = s.prev;
@@ -6855,7 +6855,7 @@ var require_deflate = __commonJS({
           scan_end1 = _win[scan + best_len - 1];
           scan_end = _win[scan + best_len];
         }
-      } while ((cur_match = prev[cur_match & wmask]) > limit && --chain_length !== 0);
+      } while ((cur_match = prev[cur_match & wmask]) > limit2 && --chain_length !== 0);
       if (best_len <= s.lookahead) {
         return best_len;
       }
@@ -8475,20 +8475,20 @@ var require_inftrees = __commonJS({
       var base = null;
       var base_index = 0;
       var end;
-      var count = new utils.Buf16(MAXBITS + 1);
+      var count2 = new utils.Buf16(MAXBITS + 1);
       var offs = new utils.Buf16(MAXBITS + 1);
       var extra = null;
       var extra_index = 0;
       var here_bits, here_op, here_val;
       for (len2 = 0; len2 <= MAXBITS; len2++) {
-        count[len2] = 0;
+        count2[len2] = 0;
       }
       for (sym = 0; sym < codes; sym++) {
-        count[lens[lens_index + sym]]++;
+        count2[lens[lens_index + sym]]++;
       }
       root = bits;
       for (max2 = MAXBITS; max2 >= 1; max2--) {
-        if (count[max2] !== 0) {
+        if (count2[max2] !== 0) {
           break;
         }
       }
@@ -8502,7 +8502,7 @@ var require_inftrees = __commonJS({
         return 0;
       }
       for (min2 = 1; min2 < max2; min2++) {
-        if (count[min2] !== 0) {
+        if (count2[min2] !== 0) {
           break;
         }
       }
@@ -8512,7 +8512,7 @@ var require_inftrees = __commonJS({
       left = 1;
       for (len2 = 1; len2 <= MAXBITS; len2++) {
         left <<= 1;
-        left -= count[len2];
+        left -= count2[len2];
         if (left < 0) {
           return -1;
         }
@@ -8522,7 +8522,7 @@ var require_inftrees = __commonJS({
       }
       offs[1] = 0;
       for (len2 = 1; len2 < MAXBITS; len2++) {
-        offs[len2 + 1] = offs[len2] + count[len2];
+        offs[len2 + 1] = offs[len2] + count2[len2];
       }
       for (sym = 0; sym < codes; sym++) {
         if (lens[lens_index + sym] !== 0) {
@@ -8585,7 +8585,7 @@ var require_inftrees = __commonJS({
           huff = 0;
         }
         sym++;
-        if (--count[len2] === 0) {
+        if (--count2[len2] === 0) {
           if (len2 === max2) {
             break;
           }
@@ -8599,7 +8599,7 @@ var require_inftrees = __commonJS({
           curr = len2 - drop2;
           left = 1 << curr;
           while (curr + drop2 < max2) {
-            left -= count[curr + drop2];
+            left -= count2[curr + drop2];
             if (left <= 0) {
               break;
             }
@@ -10344,12 +10344,12 @@ var require_JsHistogram_encoding = __commonJS({
       const countsLimit = self2.countsArrayIndex(self2.maxValue) + 1;
       let srcIndex = 0;
       while (srcIndex < countsLimit) {
-        const count = self2.getCountAtIndex(srcIndex++);
-        if (count < 0) {
-          throw new Error("Cannot encode histogram containing negative counts (" + count + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
+        const count2 = self2.getCountAtIndex(srcIndex++);
+        if (count2 < 0) {
+          throw new Error("Cannot encode histogram containing negative counts (" + count2 + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
         }
         let zerosCount = 0;
-        if (count == 0) {
+        if (count2 == 0) {
           zerosCount = 1;
           while (srcIndex < countsLimit && self2.getCountAtIndex(srcIndex) == 0) {
             zerosCount++;
@@ -10359,7 +10359,7 @@ var require_JsHistogram_encoding = __commonJS({
         if (zerosCount > 1) {
           ZigZagEncoding_1.default.encode(buffer, -zerosCount);
         } else {
-          ZigZagEncoding_1.default.encode(buffer, count);
+          ZigZagEncoding_1.default.encode(buffer, count2);
         }
       }
     }
@@ -10388,12 +10388,12 @@ var require_JsHistogram_encoding = __commonJS({
       const endPosition = sourceBuffer.position + lengthInBytes;
       while (sourceBuffer.position < endPosition) {
         let zerosCount = 0;
-        let count = ZigZagEncoding_1.default.decode(sourceBuffer);
-        if (count < 0) {
-          zerosCount = -count;
+        let count2 = ZigZagEncoding_1.default.decode(sourceBuffer);
+        if (count2 < 0) {
+          zerosCount = -count2;
           dstIndex += zerosCount;
         } else {
-          self2.setCountAtIndex(dstIndex++, count);
+          self2.setCountAtIndex(dstIndex++, count2);
         }
       }
       return dstIndex;
@@ -12814,7 +12814,7 @@ var require_argErrors = __commonJS({
       return error;
     };
     exports.withNativeCode = withNativeCode;
-    var kindOf2 = (name) => name.indexOf(".") === -1 ? "argument" : "property";
+    var kindOf3 = (name) => name.indexOf(".") === -1 ? "argument" : "property";
     var describeType3 = (value) => {
       if (value === null)
         return "null";
@@ -12857,7 +12857,7 @@ var require_argErrors = __commonJS({
       return describeType3(value);
     };
     var invalidArgType = (name, expected, actual, native2) => {
-      const head2 = name.endsWith(" argument") ? "The " + name + " " : 'The "' + name + '" ' + kindOf2(name) + " ";
+      const head2 = name.endsWith(" argument") ? "The " + name + " " : 'The "' + name + '" ' + kindOf3(name) + " ";
       const received = native2 ? describeNativeType(actual) : describeType3(actual);
       const error = new TypeError(head2 + "must be " + expected + ". Received " + received);
       return native2 ? (0, exports.withNativeCode)(error, "ERR_INVALID_ARG_TYPE") : (0, exports.withCode)(error, "ERR_INVALID_ARG_TYPE");
@@ -12867,7 +12867,7 @@ var require_argErrors = __commonJS({
       let inspected = (0, inspect_1.inspect)(value);
       if (inspected.length > 128)
         inspected = inspected.slice(0, 128) + "...";
-      return (0, exports.withCode)(new TypeError("The " + kindOf2(name) + " '" + name + "' " + reason + ". Received " + inspected), "ERR_INVALID_ARG_VALUE");
+      return (0, exports.withCode)(new TypeError("The " + kindOf3(name) + " '" + name + "' " + reason + ". Received " + inspected), "ERR_INVALID_ARG_VALUE");
     };
     exports.invalidArgValue = invalidArgValue;
     var outOfRange = (name, range, value, native2) => {
@@ -14574,13 +14574,13 @@ var require_Superblock = __commonJS({
             throw (0, errors_1.createError)("ENOENT", "open", filename);
           return file.fd;
         };
-        this.writeFile = (id2, buf, flagsNum, modeNum) => {
-          const isUserFd = typeof id2 === "number";
+        this.writeFile = (id3, buf, flagsNum, modeNum) => {
+          const isUserFd = typeof id3 === "number";
           let fd;
           if (isUserFd)
-            fd = id2;
+            fd = id3;
           else
-            fd = this.open((0, util_1.pathToFilename)(id2), flagsNum, modeNum);
+            fd = this.open((0, util_1.pathToFilename)(id3), flagsNum, modeNum);
           let offset = 0;
           let length = buf.length;
           try {
@@ -17090,8 +17090,8 @@ var require_errors3 = __commonJS({
           received = addNumericalSeparator(String(input));
         } else if (typeof input === "bigint") {
           received = String(input);
-          const limit = BigInt(2) ** BigInt(32);
-          if (input > limit || input < -limit) {
+          const limit2 = BigInt(2) ** BigInt(32);
+          if (input > limit2 || input < -limit2) {
             received = addNumericalSeparator(received);
           }
           received += "n";
@@ -20235,17 +20235,17 @@ var require_writable = __commonJS({
         }
       }
     }
-    function afterWriteTick({ stream, state, count, cb }) {
+    function afterWriteTick({ stream, state, count: count2, cb }) {
       state.afterWriteTickInfo = null;
-      return afterWrite(stream, state, count, cb);
+      return afterWrite(stream, state, count2, cb);
     }
-    function afterWrite(stream, state, count, cb) {
+    function afterWrite(stream, state, count2, cb) {
       const needDrain = !state.ending && !stream.destroyed && state.length === 0 && state.needDrain;
       if (needDrain) {
         state.needDrain = false;
         stream.emit("drain");
       }
-      while (count-- > 0) {
+      while (count2-- > 0) {
         state.pendingcb--;
         cb();
       }
@@ -23350,8 +23350,8 @@ var require_FsPromises = __commonJS({
         this.truncate = (0, util_1.promisify)(this.fs, "truncate");
         this.unlink = (0, util_1.promisify)(this.fs, "unlink");
         this.utimes = (0, util_1.promisify)(this.fs, "utimes");
-        this.readFile = (id2, options) => {
-          return (0, util_1.promisify)(this.fs, "readFile")(id2 instanceof this.FileHandle ? id2.fd : id2, options);
+        this.readFile = (id3, options) => {
+          return (0, util_1.promisify)(this.fs, "readFile")(id3 instanceof this.FileHandle ? id3.fd : id3, options);
         };
         this.appendFile = (path42, data, options) => {
           return (0, util_1.promisify)(this.fs, "appendFile")(path42 instanceof this.FileHandle ? path42.fd : path42, data, options);
@@ -23359,9 +23359,9 @@ var require_FsPromises = __commonJS({
         this.open = (path42, flags = "r", mode) => {
           return (0, util_1.promisify)(this.fs, "open", (fd) => new this.FileHandle(this.fs, fd))(path42, flags, mode);
         };
-        this.writeFile = (id2, data, options) => {
+        this.writeFile = (id3, data, options) => {
           const dataPromise = (0, util_1.isReadableStream)(data) ? (0, util_1.streamToBuffer)(data) : Promise.resolve(data);
-          return dataPromise.then((data2) => (0, util_1.promisify)(this.fs, "writeFile")(id2 instanceof this.FileHandle ? id2.fd : id2, data2, options));
+          return dataPromise.then((data2) => (0, util_1.promisify)(this.fs, "writeFile")(id3 instanceof this.FileHandle ? id3.fd : id3, data2, options));
         };
         this.watch = (filename, options) => {
           const watchOptions = typeof options === "string" ? { encoding: options } : options || {};
@@ -27292,15 +27292,15 @@ var require_volume = __commonJS({
             throw (0, util_2.createError)("EINVAL", "read");
           return this._core.readv(fd, buffers, seek);
         };
-        this._readfile = (id2, flagsNum, encoding) => {
+        this._readfile = (id3, flagsNum, encoding) => {
           let result;
-          const isUserFd = typeof id2 === "number";
-          const userOwnsFd = isUserFd && (0, fs_core_1.isFd)(id2);
+          const isUserFd = typeof id3 === "number";
+          const userOwnsFd = isUserFd && (0, fs_core_1.isFd)(id3);
           let fd;
           if (userOwnsFd)
-            fd = id2;
+            fd = id3;
           else
-            fd = this.openSync(id2, flagsNum);
+            fd = this.openSync(id3, flagsNum);
           try {
             const file = this._core.getFileByFdOrThrow(fd, "fstat");
             if (file.node.isDirectory())
@@ -27321,10 +27321,10 @@ var require_volume = __commonJS({
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           return this._readfile(file, flagsNum, opts.encoding);
         };
-        this.readFile = (id2, a, b) => {
+        this.readFile = (id3, a, b) => {
           const [opts, callback] = (0, options_1.optsAndCbGenerator)(options_1.getReadFileOptions)(a, b);
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
-          this.wrapAsync(this._readfile, [id2, flagsNum, opts.encoding], callback);
+          this.wrapAsync(this._readfile, [id3, flagsNum, opts.encoding], callback);
         };
         this.writeSync = (fd, a, b, c, d) => {
           const [, buf, offset, length, position] = (0, util_2.getWriteSyncArgs)(fd, a, b, c, d);
@@ -27362,14 +27362,14 @@ var require_volume = __commonJS({
           (0, fs_core_1.validateFd)(fd);
           return this.writevBase(fd, buffers, seek);
         };
-        this.writeFileSync = (id2, data, options) => {
+        this.writeFileSync = (id3, data, options) => {
           const opts = (0, options_1.getWriteFileOptions)(options);
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           const modeNum = (0, util_2.modeToNumber)(opts.mode);
           const buf = (0, fs_core_1.dataToBuffer)(data, opts.encoding);
-          this._core.writeFile(id2, buf, flagsNum, modeNum);
+          this._core.writeFile(id3, buf, flagsNum, modeNum);
         };
-        this.writeFile = (id2, data, a, b) => {
+        this.writeFile = (id3, data, a, b) => {
           let options = a;
           let callback = b;
           if (typeof a === "function")
@@ -27379,7 +27379,7 @@ var require_volume = __commonJS({
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           const modeNum = (0, util_2.modeToNumber)(opts.mode);
           const buf = (0, fs_core_1.dataToBuffer)(data, opts.encoding);
-          this.wrapAsync(this._core.writeFile, [id2, buf, flagsNum, modeNum], cb);
+          this.wrapAsync(this._core.writeFile, [id3, buf, flagsNum, modeNum], cb);
         };
         this.copyFileSync = (src, dest, flags) => {
           const srcFilename = (0, util_2.pathToFilename)(src);
@@ -27496,17 +27496,17 @@ var require_volume = __commonJS({
           const filename = (0, util_2.pathToFilename)(path42);
           this.wrapAsync(this._access, [filename, mode], callback);
         };
-        this.appendFileSync = (id2, data, options) => {
+        this.appendFileSync = (id3, data, options) => {
           const opts = (0, options_1.getAppendFileOpts)(options);
-          if (!opts.flag || (0, fs_core_1.isFd)(id2))
+          if (!opts.flag || (0, fs_core_1.isFd)(id3))
             opts.flag = "a";
-          this.writeFileSync(id2, data, opts);
+          this.writeFileSync(id3, data, opts);
         };
-        this.appendFile = (id2, data, a, b) => {
+        this.appendFile = (id3, data, a, b) => {
           const [opts, callback] = (0, options_1.getAppendFileOptsAndCb)(a, b);
-          if (!opts.flag || (0, fs_core_1.isFd)(id2))
+          if (!opts.flag || (0, fs_core_1.isFd)(id3))
             opts.flag = "a";
-          this.writeFile(id2, data, opts, callback);
+          this.writeFile(id3, data, opts, callback);
         };
         this._readdir = (filename, options) => {
           const steps2 = (0, fs_core_1.filenameToSteps)(filename);
@@ -27616,17 +27616,17 @@ var require_volume = __commonJS({
             this.closeSync(fd);
           }
         };
-        this.truncateSync = (id2, len2) => {
-          if ((0, fs_core_1.isFd)(id2))
-            return this.ftruncateSync(id2, len2);
-          this._truncate(id2, len2);
+        this.truncateSync = (id3, len2) => {
+          if ((0, fs_core_1.isFd)(id3))
+            return this.ftruncateSync(id3, len2);
+          this._truncate(id3, len2);
         };
-        this.truncate = (id2, a, b) => {
+        this.truncate = (id3, a, b) => {
           const len2 = typeof a === "number" ? a : 0;
           const callback = (0, util_2.validateCallback)(typeof a === "number" ? b : a);
-          if ((0, fs_core_1.isFd)(id2))
-            return this.ftruncate(id2, len2, callback);
-          this.wrapAsync(this._truncate, [id2, len2], callback);
+          if ((0, fs_core_1.isFd)(id3))
+            return this.ftruncate(id3, len2, callback);
+          this.wrapAsync(this._truncate, [id3, len2], callback);
         };
         this._futimes = (fd, atime, mtime) => {
           this._core.futimes(fd, atime, mtime);
@@ -33097,7 +33097,7 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style2, { nf, nf2 
 }
 function lastTwoCodePoints(value) {
   let start = value.length;
-  for (let count = 0; count < 2 && start > 0; count++) {
+  for (let count2 = 0; count2 < 2 && start > 0; count2++) {
     start--;
     if (value[start] >= "\uDC00" && value[start] <= "\uDFFF" && start > 0 && value[start - 1] >= "\uD800" && value[start - 1] <= "\uDBFF") start--;
   }
@@ -34029,8 +34029,8 @@ function BasicFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray$1(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
+  const count2 = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     const fields4 = getDateTimePatternFields(format);
     if (hour12 !== void 0 && fields4.hour !== void 0 && fields4.hour12 === true !== hour12) continue;
@@ -34140,8 +34140,8 @@ function BestFitFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
+  const count2 = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     if (hour12 !== void 0) {
       const fields4 = getDateTimePatternFields(format);
@@ -35605,9 +35605,9 @@ DateTimeFormat.__addCalendarLocaleData = function(...data) {
 function addFixedTimeZones(zones) {
   for (let hour = -12; hour <= 14; hour++) {
     if (hour === 0) continue;
-    const id2 = hour < 0 ? `Etc/GMT+${-hour}` : `Etc/GMT-${hour}`;
+    const id3 = hour < 0 ? `Etc/GMT+${-hour}` : `Etc/GMT-${hour}`;
     const abbreviation = hour < 0 ? `GMT${hour}` : `GMT+${hour}`;
-    if (!HasOwnProperty(zones, id2)) setDataProperty2(zones, id2, [[
+    if (!HasOwnProperty(zones, id3)) setDataProperty2(zones, id3, [[
       -Infinity,
       abbreviation,
       hour * 3600,
@@ -39511,21 +39511,20 @@ function calendarIn(timeZone) {
 
 // src/utils/describe-value.ts
 init_globals();
-function errorText(error, key, fallback) {
+function errorText(error, key) {
   for (let source2 = error; source2; source2 = Object.getPrototypeOf(source2)) {
     const descriptor = Object.getOwnPropertyDescriptor(source2, key);
     if (!descriptor) continue;
-    if (typeof DOMException !== "undefined" && source2 === DOMException.prototype && descriptor.get)
-      return descriptor.get.call(error);
-    return typeof descriptor.value === "string" ? descriptor.value : fallback;
+    const text7 = source2 === DOMException.prototype && descriptor.get !== void 0 ? descriptor.get.call(error) : descriptor.value;
+    return typeof text7 === "string" ? text7 : void 0;
   }
-  return fallback;
+  return void 0;
 }
 function isReportedError(value) {
-  return value instanceof Error || typeof DOMException !== "undefined" && value instanceof DOMException;
+  return value instanceof DOMException || typeof value === "object" && value !== null && !(Symbol.toStringTag in value) && Object.prototype.toString.call(value) === "[object Error]";
 }
 function errorMessage(error) {
-  return errorText(error, "message", "");
+  return errorText(error, "message") ?? "";
 }
 var UNINSPECTABLE = "[Uninspectable value]";
 function diagnosticMessage(value) {
@@ -39535,120 +39534,133 @@ function diagnosticMessage(value) {
     return UNINSPECTABLE;
   }
 }
-function describeValue(value, crossed) {
+var [MAX_TEXT, MAX_DEPTH, MAX_ITEMS] = [4096, 10, 100];
+var ERROR_HEADER_KEYS = /* @__PURE__ */ new Set(["name", "message", "stack", "cause"]);
+var REGEXP_FLAGS = "hasIndices global ignoreCase multiline dotAll unicode unicodeSets sticky";
+var limit = (text7) => text7.length > MAX_TEXT ? text7.slice(0, MAX_TEXT) + "\u2026" : text7;
+var indexOf3 = (key, length) => {
+  const index = typeof key === "string" && /^(0|[1-9]\d*)$/.test(key) ? Number(key) : -1;
+  return index < length ? index : -1;
+};
+var ARRAY = { open: "[", close: "]" };
+var OBJECT = { open: "{", close: "}" };
+var kindOf = (item2) => item2 === null ? "null" : typeof item2;
+function describeValue(value, crossed = () => void 0) {
   const path42 = /* @__PURE__ */ new Set();
-  let remaining = 100;
-  const limit = (text7) => text7.length > 4096 ? text7.slice(0, 4096) + "\u2026" : text7;
-  function describe3(item2) {
-    if (--remaining < 0 || path42.size >= 10) return "\u2026";
+  let remaining = MAX_ITEMS;
+  const kinds = {
+    string: (item2) => "'" + JSON.stringify(limit(String(item2))).slice(1, -1).replace(/'/g, "\\'") + "'",
+    bigint: (item2) => String(item2) + "n",
+    function: () => "[Function]",
+    number: String,
+    boolean: String,
+    symbol: String,
+    undefined: String,
+    null: String,
+    // `Object` hands an object back as itself, typed as one.
+    object: (item2) => objectText(Object(item2))
+  };
+  function objectText(object3) {
+    if (path42.has(object3)) return "[Circular]";
+    path42.add(object3);
     try {
-      if (typeof item2 === "string")
-        return "'" + JSON.stringify(limit(item2)).slice(1, -1).replace(/'/g, "\\'") + "'";
-      if (typeof item2 === "bigint") return item2.toString() + "n";
-      if (typeof item2 === "function") return "[Function]";
-      if (item2 === null || typeof item2 !== "object") return String(item2);
-      if (path42.has(item2)) return "[Circular]";
-      path42.add(item2);
-      try {
-        return limit(objectDetail(item2));
-      } finally {
-        path42.delete(item2);
-      }
+      return limit(objectDetail(object3));
+    } finally {
+      path42.delete(object3);
+    }
+  }
+  function describe2(item2) {
+    if (--remaining < 0 || path42.size >= MAX_DEPTH) return "\u2026";
+    try {
+      return kinds[kindOf(item2)](item2);
     } catch {
       return UNINSPECTABLE;
     }
   }
-  const descriptorText = (field2) => "value" in field2 ? describe3(field2.value) : "[Accessor]";
-  function objectDetail(item2) {
-    if (isReportedError(item2)) {
-      const original = crossed?.(item2);
-      if (original !== void 0) return original;
-      const lines2 = [
-        [errorText(item2, "name", "Error"), errorMessage(item2)].filter(Boolean).join(": ")
-      ];
-      const cause = Object.getOwnPropertyDescriptor(item2, "cause");
-      if (cause) lines2.push("cause: " + descriptorText(cause));
-      const errors2 = item2 instanceof AggregateError ? Object.getOwnPropertyDescriptor(item2, "errors")?.value : void 0;
-      if (Array.isArray(errors2)) {
-        for (let i = 0; i < errors2.length && remaining > 0; i++) {
-          remaining--;
-          const field2 = Object.getOwnPropertyDescriptor(errors2, i);
-          if (field2) lines2.push(`errors[${i}]: ${descriptorText(field2)}`);
-        }
-      }
-      for (const key of Object.keys(item2)) {
-        if (remaining <= 0) break;
-        if (["name", "message", "stack", "cause"].includes(key) || key === "errors" && item2 instanceof AggregateError)
-          continue;
-        remaining--;
-        lines2.push(
-          key + ": " + descriptorText(Object.getOwnPropertyDescriptor(item2, key))
-        );
-      }
-      if (remaining <= 0) lines2.push("\u2026");
-      return lines2.join("\n");
+  const descriptorText = (field2) => "value" in field2 ? describe2(field2.value) : "[Accessor]";
+  function take(items2, text7) {
+    const lines2 = [];
+    for (const item2 of items2) {
+      if (remaining-- <= 0) return { lines: [...lines2, "\u2026"], cut: true };
+      lines2.push(text7(item2));
     }
-    if (item2 instanceof Date)
-      return Number.isNaN(Date.prototype.getTime.call(item2)) ? "Invalid Date" : Date.prototype.toISOString.call(item2);
-    if (item2 instanceof RegExp) {
-      const read3 = (key) => Object.getOwnPropertyDescriptor(RegExp.prototype, key)?.get?.call(item2);
-      const flags = [
-        ["hasIndices", "d"],
-        ["global", "g"],
-        ["ignoreCase", "i"],
-        ["multiline", "m"],
-        ["dotAll", "s"],
-        ["unicode", "u"],
-        ["unicodeSets", "v"],
-        ["sticky", "y"]
-      ];
-      return "/" + read3("source") + "/" + flags.filter(([key]) => read3(key)).map(([, flag2]) => flag2).join("");
+    return { lines: lines2, cut: false };
+  }
+  function* ownFields(owner2, keys3) {
+    for (const key of keys3) {
+      const field2 = Object.getOwnPropertyDescriptor(owner2, key);
+      if (field2 !== void 0) yield { key, field: field2 };
     }
-    const fields4 = [];
-    if (item2 instanceof Map || item2 instanceof Set) {
-      const map = item2 instanceof Map;
-      if (map) {
-        for (const [key, value2] of Map.prototype.entries.call(item2)) {
-          if (remaining <= 0) {
-            fields4.push("\u2026");
-            break;
-          }
-          fields4.push(describe3(key) + " => " + describe3(value2));
-        }
-      } else {
-        for (const entry of Set.prototype.values.call(item2)) {
-          if (remaining <= 0) {
-            fields4.push("\u2026");
-            break;
-          }
-          fields4.push(describe3(entry));
-        }
-      }
-      return (map ? "Map" : "Set") + " { " + fields4.join(", ") + " }";
+  }
+  function errorDetail(item2) {
+    const original = crossed(item2);
+    if (original !== void 0) return original;
+    const header = [errorText(item2, "name") ?? "Error", errorMessage(item2)].filter(Boolean).join(": ");
+    const cause = Object.getOwnPropertyDescriptor(item2, "cause");
+    const errors2 = Object.getOwnPropertyDescriptor(
+      item2,
+      "errors"
+    )?.value;
+    const listed = Array.isArray(errors2) ? errors2 : [];
+    function* fields4() {
+      const slots = Reflect.ownKeys(listed).filter(
+        (key) => indexOf3(key, listed.length) >= 0
+      );
+      for (const { key, field: field2 } of ownFields(listed, slots))
+        yield { key: `errors[${String(key)}]`, field: field2 };
+      yield* ownFields(
+        item2,
+        Object.keys(item2).filter((key) => !ERROR_HEADER_KEYS.has(key))
+      );
     }
-    const array = Array.isArray(item2);
+    const { lines: lines2 } = take(
+      fields4(),
+      ({ key, field: field2 }) => `${String(key)}: ${descriptorText(field2)}`
+    );
+    const causeLines = cause ? ["cause: " + descriptorText(cause)] : [];
+    return [header, ...causeLines, ...lines2].join("\n");
+  }
+  function regexpDetail(item2) {
+    const read3 = (key) => Reflect.get(RegExp.prototype, key, item2);
+    const getters = REGEXP_FLAGS.split(" ");
+    const flags = [..."dgimsuvy"].filter((_, i) => read3(getters[i] ?? "")).join("");
+    return "/" + String(read3("source")) + "/" + flags;
+  }
+  function fieldsDetail(item2) {
+    const [shape, length] = Array.isArray(item2) ? [ARRAY, item2.length] : [OBJECT, 0];
     let next3 = 0;
     const holes = (end) => {
-      if (end > next3) fields4.push(`<${end - next3} empty>`);
+      const skipped = end - next3;
+      next3 = end + 1;
+      return skipped > 0 ? [`<${skipped} empty>`] : [];
     };
-    for (const key of Reflect.ownKeys(item2)) {
-      if (remaining-- <= 0) {
-        fields4.push("\u2026");
-        break;
-      }
-      const field2 = Object.getOwnPropertyDescriptor(item2, key);
-      if (!field2?.enumerable) continue;
-      if (array && typeof key === "string" && String(Number(key)) === key && Number.isInteger(Number(key)) && Number(key) >= 0 && Number(key) < item2.length) {
-        holes(Number(key));
-        next3 = Number(key) + 1;
-        fields4.push(descriptorText(field2));
-      } else fields4.push(String(key) + ": " + descriptorText(field2));
+    function* fields4() {
+      for (const entry of ownFields(item2, Reflect.ownKeys(item2)))
+        if (entry.field.enumerable) yield entry;
     }
-    if (array && remaining > 0) holes(item2.length);
-    if (!fields4.length) return array ? "[]" : "{}";
-    return (array ? "[ " : "{ ") + fields4.join(", ") + (array ? " ]" : " }");
+    const { lines: lines2, cut } = take(fields4(), fieldText);
+    const parts = cut ? lines2 : [...lines2, ...holes(length)];
+    function fieldText({
+      key,
+      field: field2
+    }) {
+      const index = indexOf3(key, length);
+      return index >= 0 ? [...holes(index), descriptorText(field2)].join(", ") : String(key) + ": " + descriptorText(field2);
+    }
+    return parts.length === 0 ? shape.open + shape.close : `${shape.open} ${parts.join(", ")} ${shape.close}`;
   }
-  return describe3(value);
+  function objectDetail(item2) {
+    if (isReportedError(item2)) return errorDetail(item2);
+    if (item2 instanceof Date)
+      return Number.isNaN(Date.prototype.getTime.call(item2)) ? "Invalid Date" : Date.prototype.toISOString.call(item2);
+    if (item2 instanceof RegExp) return regexpDetail(item2);
+    if (item2 instanceof Map)
+      return `Map { ${take(Map.prototype.entries.call(item2), ([key, entry]) => describe2(key) + " => " + describe2(entry)).lines.join(", ")} }`;
+    if (item2 instanceof Set)
+      return `Set { ${take(Set.prototype.values.call(item2), describe2).lines.join(", ")} }`;
+    return fieldsDetail(item2);
+  }
+  return describe2(value);
 }
 
 // src/utils/integer-presentation.ts
@@ -39752,10 +39764,12 @@ init_globals();
 // src/utils/rfc3339.ts
 init_globals();
 var RFC3339 = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))$/;
-var isLeap = (year) => year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
-function daysIn(year, month) {
-  return month === 2 ? isLeap(year) ? 29 : 28 : [4, 6, 9, 11].includes(month) ? 30 : 31;
+function utcDay(year, monthIndex, day) {
+  const date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  return date;
 }
+var daysIn = (year, month) => utcDay(year, month, 0).getUTCDate();
 function rfc3339Ms(text7) {
   const m = RFC3339.exec(text7);
   if (m === null) return null;
@@ -39766,23 +39780,26 @@ function rfc3339Ms(text7) {
     return null;
   const fraction = Math.floor(Number(`0.${m[7] ?? "0"}`) * 1e3);
   const offsetMs = (m[9] === "-" ? -1 : 1) * (offsetHours * 60 + offsetMinutes) * 6e4;
-  return Date.UTC(year, month - 1, day, hour, minute, second, fraction) - offsetMs;
+  const date = utcDay(year, month - 1, day);
+  return date.setUTCHours(hour, minute, second, fraction) - offsetMs;
 }
 
 // src/utils/transcript-activity.ts
 init_globals();
 var COMMAND_NAME = /<command-name>\s*([^<\s][^<]*?)\s*<\/command-name>/;
-function slashCommand(text7) {
-  if (typeof text7 !== "string") return void 0;
-  return COMMAND_NAME.exec(text7)?.[1];
+function fieldOf(value, key) {
+  return typeof value === "object" && value !== null ? value[key] : void 0;
 }
 function todoItems(input) {
-  const todos2 = input?.todos;
+  const todos2 = fieldOf(input, "todos");
   if (!Array.isArray(todos2)) return void 0;
   const items2 = [];
   for (const raw of todos2) {
-    if (typeof raw !== "object" || raw === null) continue;
-    const { content, activeForm, status } = raw;
+    const [content, activeForm, status] = [
+      fieldOf(raw, "content"),
+      fieldOf(raw, "activeForm"),
+      fieldOf(raw, "status")
+    ];
     const active2 = status === "in_progress";
     const text7 = active2 && typeof activeForm === "string" ? activeForm : content;
     if (typeof text7 !== "string") continue;
@@ -39792,53 +39809,71 @@ function todoItems(input) {
 }
 function turnText(content) {
   if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  const block = content.find(
-    (b) => typeof b === "object" && b !== null && b.type === "text" && typeof b.text === "string"
-  );
-  return block?.text ?? "";
+  for (const block of Array.isArray(content) ? content : []) {
+    const text7 = fieldOf(block, "text");
+    if (fieldOf(block, "type") === "text" && typeof text7 === "string")
+      return text7;
+  }
+  return "";
 }
 function entryActivity(msg, kind) {
   const content = msg.content;
   const started2 = [];
   const finished = [];
   let todos2;
-  if (Array.isArray(content)) {
-    for (const block of content) {
-      if (typeof block !== "object" || block === null) continue;
-      const b = block;
-      switch (b.type) {
-        case "tool_use": {
-          const { id: id2, name } = b;
-          if (typeof id2 !== "string" || typeof name !== "string") break;
-          started2.push({ id: id2, name });
-          if (name === "TodoWrite") todos2 = todoItems(b.input) ?? todos2;
-          break;
-        }
-        case "tool_result": {
-          const id2 = b.tool_use_id;
-          if (typeof id2 === "string") finished.push(id2);
-          break;
-        }
-        default:
-          break;
-      }
+  for (const block of Array.isArray(content) ? content : []) {
+    const [type3, id3, name] = [
+      fieldOf(block, "type"),
+      fieldOf(block, "id"),
+      fieldOf(block, "name")
+    ];
+    if (type3 === "tool_use" && typeof id3 === "string" && typeof name === "string") {
+      started2.push({ id: id3, name });
+      if (name === "TodoWrite")
+        todos2 = todoItems(fieldOf(block, "input")) ?? todos2;
     }
+    const answers = fieldOf(block, "tool_use_id");
+    if (type3 === "tool_result" && typeof answers === "string")
+      finished.push(answers);
   }
-  const command2 = kind === "prompt" ? slashCommand(turnText(content)) : void 0;
-  if (started2.length === 0 && finished.length === 0 && todos2 === void 0 && command2 === void 0) {
-    return void 0;
-  }
-  return {
+  const command2 = kind === "prompt" ? COMMAND_NAME.exec(turnText(content))?.[1] : void 0;
+  const said3 = started2.length + finished.length > 0 || todos2 !== void 0 || command2 !== void 0;
+  return said3 ? {
     ...started2.length > 0 && { started: started2 },
     ...finished.length > 0 && { finished },
     ...todos2 !== void 0 && { todos: todos2 },
     ...command2 !== void 0 && { command: command2 }
-  };
+  } : void 0;
 }
 
 // src/utils/transcript-types.ts
 init_globals();
+var MALFORMED_USAGE = /* @__PURE__ */ Symbol("malformed usage");
+var USAGE_KEYS = [
+  "input_tokens",
+  "output_tokens",
+  "cache_creation_input_tokens",
+  "cache_read_input_tokens"
+];
+function tokenCountsOf(count2) {
+  const counts = { ...NO_TOKENS };
+  let written2 = false;
+  for (const key of USAGE_KEYS) {
+    const value = count2(key);
+    if (value === void 0 || value === null) continue;
+    if (typeof value !== "number" || !Number.isFinite(value))
+      return MALFORMED_USAGE;
+    counts[key] = value;
+    written2 = true;
+  }
+  return written2 ? counts : void 0;
+}
+var NO_TOKENS = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_creation_input_tokens: 0,
+  cache_read_input_tokens: 0
+};
 var NO_ENTRY = { kind: "none" };
 var dropped = (reason) => ({
   kind: "dropped",
@@ -39849,7 +39884,7 @@ var dropped = (reason) => ({
 function messageKindOf(type3, parsed2, msg) {
   if (type3 === "assistant") return "response";
   if (firstBlockType(msg) === "tool_result") return "tool-result";
-  const origin = typeof parsed2.origin === "object" && parsed2.origin !== null ? parsed2.origin.kind : void 0;
+  const origin = fieldOf(parsed2.origin, "kind");
   if (origin !== void 0 && origin !== "human") return "turn";
   const text7 = turnText(msg.content).trimStart();
   if (text7.startsWith("[Request interrupted by user")) return "interrupt";
@@ -39876,31 +39911,16 @@ function turnOpenAfter(open2, entry) {
   }
 }
 var CLAUDE_CODE_TEXT = /^<(?:command-name|local-command-std(?:out|err)|bash-(?:input|stdout|stderr))>/;
-function firstBlockType(msg) {
-  const content = msg.content;
-  return Array.isArray(content) && typeof content[0] === "object" && content[0] ? content[0].type : void 0;
+function textOf(value) {
+  return typeof value === "string" ? value : void 0;
 }
-var USAGE_COUNTS = [
-  "input_tokens",
-  "output_tokens",
-  "cache_creation_input_tokens",
-  "cache_read_input_tokens"
-];
-var NO_USAGE = { kind: "none" };
+function firstBlockType(msg) {
+  return fieldOf(fieldOf(msg.content, "0"), "type");
+}
 function usageOf(usage) {
-  if (usage === void 0 || usage === null) return NO_USAGE;
-  if (typeof usage !== "object" || Array.isArray(usage))
-    return { kind: "malformed" };
-  const given = usage;
-  const counts = {};
-  for (const key of USAGE_COUNTS) {
-    const count = given[key];
-    if (count === void 0 || count === null) continue;
-    if (typeof count !== "number" || !Number.isFinite(count))
-      return { kind: "malformed" };
-    counts[key] = count;
-  }
-  return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "counts", counts };
+  if (usage === void 0 || usage === null) return void 0;
+  if (typeof usage !== "object" || Array.isArray(usage)) return MALFORMED_USAGE;
+  return tokenCountsOf((key) => fieldOf(usage, key));
 }
 function parseClaudeTranscriptRecord(parsed2) {
   const type3 = parsed2.type;
@@ -39909,33 +39929,30 @@ function parseClaudeTranscriptRecord(parsed2) {
   if (typeof message !== "object" || message === null || Array.isArray(message))
     return dropped("has no message");
   const msg = message;
-  const read3 = usageOf(msg.usage);
-  if (read3.kind === "malformed")
+  const usage = usageOf(msg.usage);
+  if (usage === MALFORMED_USAGE)
     return dropped("has usage whose counts are not numbers");
-  const usage = read3.kind === "counts" ? read3.counts : void 0;
   if (parsed2.timestamp === void 0 || parsed2.timestamp === null)
     return dropped("is a message with no timestamp");
   const timestampMs = typeof parsed2.timestamp === "string" ? rfc3339Ms(parsed2.timestamp) : null;
   if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type3, parsed2, msg);
-  const id2 = typeof msg.id === "string" ? msg.id : void 0;
-  const model = typeof msg.model === "string" ? msg.model : void 0;
   return {
     kind: "entry",
     entry: {
       timestampMs,
       kind,
       message: {
-        id: id2,
-        model,
+        id: textOf(msg.id),
+        model: textOf(msg.model),
         usage,
-        stopReason: typeof msg.stop_reason === "string" ? msg.stop_reason : void 0
+        stopReason: textOf(msg.stop_reason)
       },
       costUSD: typeof parsed2.costUSD === "number" ? parsed2.costUSD : void 0,
       isSidechain: parsed2.isSidechain === true,
       activity: entryActivity(msg, kind),
-      requestId: typeof parsed2.requestId === "string" ? parsed2.requestId : void 0
+      requestId: textOf(parsed2.requestId)
     }
   };
 }
@@ -39961,7 +39978,7 @@ function jsonLine(line) {
   } catch (parseError) {
     return {
       kind: "unparsed",
-      reason: `is not JSON (${parseError instanceof Error ? parseError.message : String(parseError)})`
+      reason: `is not JSON (${diagnosticMessage(parseError)})`
     };
   }
 }
@@ -40213,14 +40230,14 @@ var QUALIFIED_LOOK = {
 function qualifiedLook(name) {
   return Object.hasOwn(QUALIFIED_LOOK, name) ? QUALIFIED_LOOK[name] : void 0;
 }
-function placementKeyScope(identity3) {
-  return `p${escapedIdent(identity3.preset)}.d${escapedIdent(identity3.id)}.s${escapedIdent(identity3.segment)}`;
+function placementKeyScope(identity4) {
+  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
 }
 function placementOfKeyScope(scope) {
-  const [preset, id2, segment, ...more] = scope.split(".");
-  if (preset === void 0 || id2 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id2.startsWith("d") || !segment.startsWith("s"))
+  const [preset, id3, segment, ...more] = scope.split(".");
+  if (preset === void 0 || id3 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id3.startsWith("d") || !segment.startsWith("s"))
     return void 0;
-  const parts = [preset, id2, segment].map(
+  const parts = [preset, id3, segment].map(
     (part) => unescapedIdent(part.slice(1))
   );
   return parts.includes(void 0) ? void 0 : {
@@ -41498,8 +41515,8 @@ function replaceZeroWidth(text7, replacement) {
       gone.add(at2);
   };
   for (const match of text7.matchAll(new RegExp(`(${SUBDIVISION_FLAG})|${WITHHELD.source}`, "gu"))) {
-    const [found3, flag2] = match;
-    if (flag2 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text7, match.index))
+    const [found3, flag3] = match;
+    if (flag3 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text7, match.index))
       continue;
     gone.add(match.index);
     takeJoiners(match.index - 1);
@@ -43402,13 +43419,13 @@ function isTextIntent(name) {
   return Object.hasOwn(INTENTS, name);
 }
 var TEXT_INTENTS = Object.keys(INTENTS);
-var HELD_UNDER = TEXT_INTENTS.reduce((map, over2) => {
-  const held = INTENTS[over2].heldPast;
+var HELD_UNDER = TEXT_INTENTS.reduce((map, over3) => {
+  const held = INTENTS[over3].heldPast;
   if (held === void 0)
     return map;
   if (map.has(held))
-    throw new Error(`text-on: ${held} is held past by both ${map.get(held)} and ${over2}; writeText holds it under one`);
-  return new Map([...map, [held, over2]]);
+    throw new Error(`text-on: ${held} is held past by both ${map.get(held)} and ${over3}; writeText holds it under one`);
+  return new Map([...map, [held, over3]]);
 }, /* @__PURE__ */ new Map());
 function textTint(palette, intent, ground) {
   return INTENTS[intent].on(palette, ground.compositeOver(palette.get("background"))).miss().tint;
@@ -43462,27 +43479,27 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
   };
   const under2 = heldUnder(text7);
   if (under2 !== void 0 && fit !== asIs) {
-    const over3 = writeText(palette, under2, ground, { fit, drawnAt });
+    const over4 = writeText(palette, under2, ground, { fit, drawnAt });
     const dims = drawnAt.depth !== ColorDepth.WINDOWS;
     const shows2 = (written2) => {
       const ink = written2.color.getTruecolor(terminal, true);
       return written2.dim && dims ? dimShown(ink, groundShown) : ink;
     };
-    const above = contrastRatio(shows2(over3), groundShown) - HELD_PAST_MARGIN;
+    const above = contrastRatio(shows2(over4), groundShown) - HELD_PAST_MARGIN;
     const options = (dims ? [false, true] : [false]).flatMap((dim) => visible.map(([spec]) => dim ? { color: spec, bgcolor: groundSpec, dim } : { color: spec, bgcolor: groundSpec })).map((written2) => [written2, shows2(written2)]).filter(([, shown]) => shown.hex !== groundShown.hex);
     const chosen2 = nearestOf(options.filter((o) => contrast(o) <= above), stated(text7)) ?? options.filter((o) => contrast(o) < above + HELD_PAST_MARGIN).reduce((a, b) => a === void 0 || contrast(b) > contrast(a) ? b : a, void 0);
-    return chosen2 === void 0 ? over3 : chosen2[0];
+    return chosen2 === void 0 ? over4 : chosen2[0];
   }
   const body = recedesFrom(text7);
   if (body === void 0)
     return { color: drawn(text7)[0], bgcolor: groundSpec };
-  const over2 = drawn(body);
-  const receding = table.filter((s) => s[1].hex !== groundShown.hex && s[1].hex !== over2[1].hex && contrast(s) < contrast(over2));
+  const over3 = drawn(body);
+  const receding = table.filter((s) => s[1].hex !== groundShown.hex && s[1].hex !== over3[1].hex && contrast(s) < contrast(over3));
   const sixteen = drawnAt.depth === ColorDepth.STANDARD || drawnAt.depth === ColorDepth.WINDOWS;
   const statedText = stated(text7);
   const candidate = (sixteen ? receding.find(([spec]) => spec.number === terminal.mutedSlot) : void 0) ?? nearestOf(receding, statedText);
   const chosen = candidate === void 0 ? void 0 : write(text7, statedText, receding, candidate);
-  return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
+  return chosen === void 0 ? { color: over3[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
@@ -43531,13 +43548,13 @@ function familyRule(hue, role) {
   const rules = FAMILIES[hue];
   return Object.hasOwn(rules, role) ? rules[role] : void 0;
 }
-var turnOf = ({ spread, count, n }) => 180 + (n - 1 - (count - 1) / 2) * (spread / Math.max(count - 1, 1));
+var turnOf = ({ spread, count: count2, n }) => 180 + (n - 1 - (count2 - 1) / 2) * (spread / Math.max(count2 - 1, 1));
 var FAN_SHAPE = "a fan is fan-<spread>-<count>-<n>";
 var FAN_RULES = [
   [(fan) => [fan.spread, fan.count, fan.n].every(Number.isSafeInteger), `${FAN_SHAPE}, three integers no larger than ${Number.MAX_SAFE_INTEGER}`],
-  [({ count, n }) => n >= 1 && n <= count, `${FAN_SHAPE} and n runs from 1 to count`],
+  [({ count: count2, n }) => n >= 1 && n <= count2, `${FAN_SHAPE} and n runs from 1 to count`],
   [({ spread }) => spread <= 360, `${FAN_SHAPE} and spread is at most 360`],
-  [({ spread, count }) => count === 1 || spread > 0 && spread < 360, `a fan of more than one hue spreads over more than 0\xB0 and less than 360\xB0, so no two of its hues meet`]
+  [({ spread, count: count2 }) => count2 === 1 || spread > 0 && spread < 360, `a fan of more than one hue spreads over more than 0\xB0 and less than 360\xB0, so no two of its hues meet`]
 ];
 var PLAIN_INT = pattern(/^(0|[1-9]\d*)$/);
 function fanOf(word) {
@@ -48712,14 +48729,14 @@ var Style = class _Style {
 };
 var NULL_STYLE = new Style();
 var STYLE_NAME_RE = pattern(/^[a-z][a-z0-9._-]*$/);
-function layerStyle(base, over2) {
+function layerStyle(base, over3) {
   if (base instanceof Style)
-    return base.add(over2);
+    return base.add(over3);
   if (base === "")
-    return over2;
+    return over3;
   if (typeof base === "string")
-    return { under: base, over: over2 };
-  return { under: base.under, over: base.over.add(over2) };
+    return { under: base, over: over3 };
+  return { under: base.under, over: base.over.add(over3) };
 }
 var Theme = class {
   styles;
@@ -52278,7 +52295,7 @@ var PRESENTATION_FORMS = [
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/bidi.js
 var REMOVED = -1;
-var MAX_DEPTH = 125;
+var MAX_DEPTH2 = 125;
 var MAX_OPEN_BRACKETS = 63;
 function inRanges(ranges, codePoint) {
   let low = 0;
@@ -52368,7 +52385,7 @@ function openersAlong(text7) {
     }
     for (; read3 < offset; read3 += 1)
       advance(open2, text7[read3]);
-    return open2.stack.slice(0, MAX_DEPTH).join("");
+    return open2.stack.slice(0, MAX_DEPTH2).join("");
   };
 }
 function closersOf(openers) {
@@ -52439,7 +52456,7 @@ function resolveExplicit(types2, paragraphLevel2, pdiOf, initiatorOf) {
       case "LRO": {
         levels[index] = top().level;
         const level = type3 === "RLE" || type3 === "RLO" ? nextOdd(top().level) : nextEven(top().level);
-        if (level <= MAX_DEPTH && overflowIsolates === 0 && overflowEmbeddings === 0) {
+        if (level <= MAX_DEPTH2 && overflowIsolates === 0 && overflowEmbeddings === 0) {
           const override = type3 === "RLO" ? "R" : type3 === "LRO" ? "L" : void 0;
           stack.push({ level, override, isolate: false });
         } else if (overflowIsolates === 0) {
@@ -52454,7 +52471,7 @@ function resolveExplicit(types2, paragraphLevel2, pdiOf, initiatorOf) {
         const pdi = pdiOf.get(index) ?? types2.length;
         const rtl = type3 === "RLI" || type3 === "FSI" && firstStrongLevel(types2, pdiOf, index + 1, pdi) === 1;
         const level = rtl ? nextOdd(top().level) : nextEven(top().level);
-        if (level <= MAX_DEPTH && overflowIsolates === 0 && overflowEmbeddings === 0) {
+        if (level <= MAX_DEPTH2 && overflowIsolates === 0 && overflowEmbeddings === 0) {
           validIsolates += 1;
           stack.push({ level, override: void 0, isolate: true });
         } else {
@@ -53231,8 +53248,8 @@ var Span = class _Span {
       return this;
     return new _Span(this.start, Math.min(this.end, offset), this.style);
   }
-  extend(count) {
-    return new _Span(this.start, this.end + count, this.style);
+  extend(count2) {
+    return new _Span(this.start, this.end + count2, this.style);
   }
 };
 var LEVEL_OF = { ltr: 0, rtl: 1 };
@@ -53452,7 +53469,7 @@ var TextContent = class {
   }
   _highlightRegex(pattern2, style2) {
     const text7 = this._text.get();
-    let count = 0;
+    let count2 = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
     const re = new RegExp(pattern2.source, flags);
     let match;
@@ -53473,17 +53490,17 @@ var TextContent = class {
             }
           }
         }
-        count++;
+        count2++;
         continue;
       }
       this._addSpan(match.index, match.index + match[0].length, style2 ?? "");
-      count++;
+      count2++;
     }
-    return count;
+    return count2;
   }
   _highlightWords(words3, style2, options) {
     const caseSensitive = options?.caseSensitive !== false;
-    let count = 0;
+    let count2 = 0;
     for (const word of words3) {
       if (word.length === 0)
         continue;
@@ -53493,10 +53510,10 @@ var TextContent = class {
       let match;
       while ((match = re.exec(this._text.get())) !== null) {
         this._addSpan(match.index, match.index + match[0].length, style2);
-        count++;
+        count2++;
       }
     }
-    return count;
+    return count2;
   }
   // --- Copy Operations ---
   /** A new owner of these spans. The spans themselves are immutable. */
@@ -53552,8 +53569,8 @@ var TextContent = class {
     }
     return this;
   }
-  _pad(count, char) {
-    const padding = sanitized(char ?? " ").repeat(count);
+  _pad(count2, char) {
+    const padding = sanitized(char ?? " ").repeat(count2);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._replaceText(padding + this._text.get() + padding);
     return this;
@@ -53569,14 +53586,14 @@ var TextContent = class {
     this._replaceText(expanded.text);
     return this;
   }
-  _padLeft(count, char) {
-    const padding = sanitized(char ?? " ").repeat(count);
+  _padLeft(count2, char) {
+    const padding = sanitized(char ?? " ").repeat(count2);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._replaceText(padding + this._text.get());
     return this;
   }
-  _padRight(count, char) {
-    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count));
+  _padRight(count2, char) {
+    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count2));
     return this;
   }
   _setLength(length) {
@@ -53587,10 +53604,10 @@ var TextContent = class {
     }
     return this;
   }
-  _extendStyle(count) {
+  _extendStyle(count2) {
     const oldLen = this._text.get().length;
-    this._replaceText(this._text.get() + " ".repeat(count));
-    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count) : s));
+    this._replaceText(this._text.get() + " ".repeat(count2));
+    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count2) : s));
     return this;
   }
   // --- Truncation ---
@@ -53912,29 +53929,29 @@ var RichText = class _RichText extends TextContent {
   rstrip() {
     return this.copy()._rstrip();
   }
-  pad(count, char) {
-    return this.copy()._pad(count, char);
+  pad(count2, char) {
+    return this.copy()._pad(count2, char);
   }
   expandTabs() {
     if (!this.plain.includes("	"))
       return this;
     return this.copy()._expandTabs();
   }
-  padLeft(count, char) {
-    if (count === 0)
+  padLeft(count2, char) {
+    if (count2 === 0)
       return this;
-    return this.copy()._padLeft(count, char);
+    return this.copy()._padLeft(count2, char);
   }
-  padRight(count, char) {
-    if (count === 0)
+  padRight(count2, char) {
+    if (count2 === 0)
       return this;
-    return this.copy()._padRight(count, char);
+    return this.copy()._padRight(count2, char);
   }
   setLength(length) {
     return this.copy()._setLength(length);
   }
-  extendStyle(count) {
-    return this.copy()._extendStyle(count);
+  extendStyle(count2) {
+    return this.copy()._extendStyle(count2);
   }
   truncate(width, options) {
     if (this.cellLength <= width)
@@ -54921,9 +54938,9 @@ var CSI_FIELDS = pattern(new RegExp(`^(?<params>${String.raw`[\x30-\x3f]`}*)(?<i
 var ESC_LINE_BREAKS = new Set(CONTROL_CODES.filter((row) => row.disposition === "line-break").flatMap((row) => Array.from({ length: row.last - row.first + 1 }, (_, at) => row.first + at).filter(isC1)).map((code) => String.fromCharCode(code - 64)));
 var TAB_STOP = 8;
 var tabStop = (index) => index * TAB_STOP + 1;
-var back = (column, count) => column - count;
-var forward = (column, count) => column + count;
-var to = (_column, count) => count;
+var back = (column, count2) => column - count2;
+var forward = (column, count2) => column + count2;
+var to = (_column, count2) => count2;
 var MOTIONS = {
   D: back,
   j: back,
@@ -54931,10 +54948,10 @@ var MOTIONS = {
   a: forward,
   G: to,
   "`": to,
-  I: (column, count) => tabStop(Math.floor((column - 1) / TAB_STOP) + count),
-  Z: (column, count) => tabStop(Math.ceil((column - 1) / TAB_STOP) - count)
+  I: (column, count2) => tabStop(Math.floor((column - 1) / TAB_STOP) + count2),
+  Z: (column, count2) => tabStop(Math.ceil((column - 1) / TAB_STOP) - count2)
 };
-var moved = (column, motion, count, margin) => Math.min(Math.max(margin, column), Math.max(1, MOTIONS[motion](column, count)));
+var moved = (column, motion, count2, margin) => Math.min(Math.max(margin, column), Math.max(1, MOTIONS[motion](column, count2)));
 var EDITS = { X: eraseCells, P: deleteCells, "@": insertCells };
 var REPEAT_FINAL = "b";
 var repeatable = (cluster) => cluster !== "	" && !/\p{Cc}/u.test(cluster) && cellLen(cluster) > 0;
@@ -54973,14 +54990,14 @@ function csiToken({ escape, params, intermediates, final }) {
     return SGR_PARAMS.test(params) ? { kind: "sgr", params } : undrawn;
   if (final === "K")
     return ERASE_PARAMS.test(params) ? { kind: "erase", mode: params || "0" } : undrawn;
-  const count = countOf(params);
-  if (count === void 0)
+  const count2 = countOf(params);
+  if (count2 === void 0)
     return undrawn;
   if (Object.hasOwn(MOTIONS, final))
-    return { kind: "move", motion: final, count };
+    return { kind: "move", motion: final, count: count2 };
   if (Object.hasOwn(EDITS, final))
-    return { kind: "edit", edit: final, count };
-  return final === REPEAT_FINAL ? { kind: "repeat", count, escape } : undrawn;
+    return { kind: "edit", edit: final, count: count2 };
+  return final === REPEAT_FINAL ? { kind: "repeat", count: count2, escape } : undrawn;
 }
 var GROUND3 = { kind: "ground" };
 var sequenceAt = (start, lexeme, introducer, csi) => ({ kind: "sequence", start, lexeme, introducer, csi, collected: "" });
@@ -55001,9 +55018,9 @@ function completed(introducer, csi, collected, final) {
   if (fields4 === void 0)
     return { kind: "undrawn", escape };
   const { params = "", intermediates = "" } = fields4;
-  const count = final === "E" && intermediates === "" ? countOf(params) : void 0;
-  if (count !== void 0)
-    return { kind: "break", end: escape, relocates: count > 1 };
+  const count2 = final === "E" && intermediates === "" ? countOf(params) : void 0;
+  if (count2 !== void 0)
+    return { kind: "break", end: escape, relocates: count2 > 1 };
   return { kind: "csi", escape, params, intermediates, final };
 }
 function lex(bytes) {
@@ -55306,25 +55323,25 @@ function erase(cells, column, mode) {
   if (mode !== "1")
     cells.length = Math.min(column, cells.length);
 }
-function eraseCells(cells, column, count) {
+function eraseCells(cells, column, count2) {
   splitWide(cells, column);
-  splitWide(cells, column + count);
-  if (column + count >= cells.length)
+  splitWide(cells, column + count2);
+  if (column + count2 >= cells.length)
     cells.length = Math.min(column, cells.length);
   else
-    cells.fill(BLANK, column, column + count);
+    cells.fill(BLANK, column, column + count2);
 }
-function deleteCells(cells, column, count) {
+function deleteCells(cells, column, count2) {
   splitWide(cells, column);
-  splitWide(cells, column + count);
-  cells.splice(column, count);
+  splitWide(cells, column + count2);
+  cells.splice(column, count2);
 }
-function insertCells(cells, column, count, margin) {
+function insertCells(cells, column, count2, margin) {
   if (column >= cells.length)
     return;
   const end = Math.max(margin + 1, cells.length);
   splitWide(cells, column);
-  cells.splice(column, 0, ...Array.from({ length: Math.min(count, end - column) }, () => BLANK));
+  cells.splice(column, 0, ...Array.from({ length: Math.min(count2, end - column) }, () => BLANK));
   splitWide(cells, end);
   cells.length = Math.min(cells.length, end);
 }
@@ -56678,10 +56695,10 @@ function sparkle(curve, glow, z) {
     const REACH = 0.7 * PER + HOP + GLIDE + 1.5 + HALO;
     const REACH_ROWS = 0.6 + HALO / 2;
     const firefly = (i, k, t2, left, top) => {
-      const id2 = i * 4.9 + k * 31.7 + 0.3 + z;
+      const id3 = i * 4.9 + k * 31.7 + 0.3 + z;
       const u = t2 + hash(i + k * 1013, 0.7 + z) * TURN;
       const n = Math.floor(u / TURN);
-      const draw3 = draws(n, id2);
+      const draw3 = draws(n, id3);
       if (draw3(0) < 0.15)
         return void 0;
       const strength = 0.5 + 0.5 * draw3(1);
@@ -56692,8 +56709,8 @@ function sparkle(curve, glow, z) {
         return void 0;
       const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
       return {
-        x: left + home * PER + HOP * (2 * draw3(3) - 1) + GLIDE * strength * (2 * draw3(4) - 1) * glide(s / strength) + 1.5 * noise(id2, 0.1, t2 * 0.035),
-        y: top + k * ROWS2 + 0.6 * noise(id2, 2.2, t2 * 0.035),
+        x: left + home * PER + HOP * (2 * draw3(3) - 1) + GLIDE * strength * (2 * draw3(4) - 1) * glide(s / strength) + 1.5 * noise(id3, 0.1, t2 * 0.035),
+        y: top + k * ROWS2 + 0.6 * noise(id3, 2.2, t2 * 0.035),
         glow: glow2
       };
     };
@@ -57131,10 +57148,10 @@ function layered(...effects) {
       return color;
     };
     const floored = (pair, moved2) => {
-      const limit = limitsOf(pair);
-      const ground = landing2(Effected.shows(pair, moved2, depth, terminal).bg, pair.bg, limit.ground);
+      const limit2 = limitsOf(pair);
+      const ground = landing2(Effected.shows(pair, moved2, depth, terminal).bg, pair.bg, limit2.ground);
       const { fg } = Effected.shows(pair, { fg: moved2.fg, bg: ground }, depth, terminal);
-      const floor3 = limit.floor;
+      const floor3 = limit2.floor;
       if (contrastRatio(fg, ground) >= floor3)
         return { fg, bg: ground };
       const gap = Math.log(floor3);
@@ -57246,8 +57263,8 @@ function shows(frame2, cell3) {
 }
 var seamCounts = new WeakMemo();
 function standsApart(placed3, shown, counts) {
-  const count = (text7) => counts.get(text7, (value) => graphemes(value).length);
-  const fuse = (left, right) => count(left + right) < count(left) + count(right);
+  const count2 = (text7) => counts.get(text7, (value) => graphemes(value).length);
+  const fuse = (left, right) => count2(left + right) < count2(left) + count2(right);
   const seams = (texts, i) => {
     const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
     const [before, text7, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
@@ -57769,9 +57786,9 @@ function wheel2(p2, root, depth, suffix) {
     };
   });
 }
-function* offsets(limit) {
+function* offsets(limit2) {
   yield 0;
-  for (let half = 1; half <= limit * 2; half++) {
+  for (let half = 1; half <= limit2 * 2; half++) {
     yield half / 2;
     if (half !== 360) yield -half / 2;
   }
@@ -57786,11 +57803,11 @@ function closest(at, turn) {
   return best;
 }
 var fanSamples = memoPerPalette();
-var spoke = (i, count, spread) => (i - (count - 1) / 2) * spread;
-function fitFan(p2, spread, count, depth, suffix) {
-  return fanSamples(p2, `${spread}/${count}/${depth}/${suffix}`, () => {
+var spoke = (i, count2, spread) => (i - (count2 - 1) / 2) * spread;
+function fitFan(p2, spread, count2, depth, suffix) {
+  return fanSamples(p2, `${spread}/${count2}/${depth}/${suffix}`, () => {
     const at = wheel2(p2, "primary", depth, suffix);
-    const turns2 = depth === ColorDepth.TRUECOLOR && suffix === "" ? Array.from({ length: count }, (_, i) => wrap(spoke(i, count, spread))) : fitFan(p2, spread, count, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
+    const turns2 = depth === ColorDepth.TRUECOLOR && suffix === "" ? Array.from({ length: count2 }, (_, i) => wrap(spoke(i, count2, spread))) : fitFan(p2, spread, count2, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
     const unique = [...new Set(turns2)].sort((a, b) => a - b);
     const gaps = unique.map(
       (t2, i) => wrap(unique[(i + 1) % unique.length] - t2)
@@ -57845,8 +57862,8 @@ function decorRole(p2, hue, depth = ColorDepth.TRUECOLOR, suffix = "") {
   return roles(p2, `${hue}|${depth}|${suffix}`, () => {
     if (hue.startsWith("fan-")) {
       if (polar(p2.get("primary")).hue === void 0) return "primary";
-      const [, spread, count, index] = hue.split("-");
-      return fitFan(p2, Number(spread), Number(count), depth, suffix)[Number(index)].role;
+      const [, spread, count2, index] = hue.split("-");
+      return fitFan(p2, Number(spread), Number(count2), depth, suffix)[Number(index)].role;
     }
     const arc = ARC[hue];
     let root = "primary";
@@ -57862,9 +57879,9 @@ function decorRole(p2, hue, depth = ColorDepth.TRUECOLOR, suffix = "") {
   });
 }
 var scheme = (hues, run2 = FAN_SETTINGS.harmonyRun.floor) => ({ hues, open: hues, run: run2, keystones: [] });
-function fanHues(spread, count) {
-  const at = (i) => `fan-${spread}-${count}-${i}`;
-  return [at(0), ...Array.from({ length: count - 1 }, (_, i) => at(i + 1))];
+function fanHues(spread, count2) {
+  const at = (i) => `fan-${spread}-${count2}-${i}`;
+  return [at(0), ...Array.from({ length: count2 - 1 }, (_, i) => at(i + 1))];
 }
 var fans = /* @__PURE__ */ new Map();
 function fanVariation({
@@ -58086,7 +58103,7 @@ var inWalkOrder = (window2) => {
   );
   return [low, above.at(-1), ...above.slice(0, -1)];
 };
-var windowSize = (count, colours) => Math.max(2, Math.min(count, colours - 1));
+var windowSize = (count2, colours) => Math.max(2, Math.min(count2, colours - 1));
 var WINDOWS = memoPerPalette();
 var drawnIn2 = (palette, hue, drawnAt) => (tone) => compositedColor(
   decorEntryColour(palette, { hue, shade: tone }, drawnAt),
@@ -58133,14 +58150,14 @@ var DISTRIBUTIONS = {
   "van-der-corput": { place: vanDerCorput, quantize: inHalves },
   "golden-angle": { place: (index) => index * PHI % 1, quantize: inBin },
   "ends-interleaved": {
-    place: (index, count) => {
-      const slot = index % 2 === 0 ? index / 2 : count - 1 - (index - 1) / 2;
-      return (slot + 0.5) / count;
+    place: (index, count2) => {
+      const slot = index % 2 === 0 ? index / 2 : count2 - 1 - (index - 1) / 2;
+      return (slot + 0.5) / count2;
     },
     quantize: inBin
   },
   monotonic: {
-    place: (index, count) => (index + 0.5) / count,
+    place: (index, count2) => (index + 0.5) / count2,
     quantize: inBin
   },
   uniform: { place: () => 0.5, quantize: inHalves }
@@ -58223,7 +58240,7 @@ var LINES = memoPerPalette();
 function stepKey({
   axis,
   index,
-  count,
+  count: count2,
   distribution,
   lineStart,
   lineEnd,
@@ -58231,7 +58248,7 @@ function stepKey({
 }, at = index) {
   const none2 = unkeyed;
   void none2;
-  return `${axis},${at},${count},${distributionName(distribution)},${lineStart},${lineEnd}`;
+  return `${axis},${at},${count2},${distributionName(distribution)},${lineStart},${lineEnd}`;
 }
 function distributionName(distribution) {
   const name = DISTRIBUTION_NAME.get(distribution);
@@ -59108,7 +59125,7 @@ function nodeAt(root, path42) {
   }
   return node;
 }
-function textOf(text7, node) {
+function textOf2(text7, node) {
   return text7.slice(node.span.start, node.span.end);
 }
 function movableTextOf(text7, node) {
@@ -59116,7 +59133,7 @@ function movableTextOf(text7, node) {
   const literals = literalSpans(node);
   const inLiteral = (at) => literals.some((s) => s.start < at && at < s.end);
   let lineStart = node.span.start;
-  return textOf(text7, node).split("\n").map((line, i) => {
+  return textOf2(text7, node).split("\n").map((line, i) => {
     const at = lineStart;
     lineStart += line.length + 1;
     const own2 = i > 0 && !inLiteral(at - 1) && line.startsWith(indent2);
@@ -59364,8 +59381,8 @@ function placementIdOf(node) {
   const name = entryOf3(node, "name")?.value;
   const segName = seg2?.kind === "string" ? seg2.value : kind?.kind === "string" && kind.value === "segment" && name?.kind === "string" ? name.value : void 0;
   if (segName === void 0) return void 0;
-  const id2 = entryOf3(node, "id")?.value;
-  return id2?.kind === "string" ? id2.value : segName;
+  const id3 = entryOf3(node, "id")?.value;
+  return id3?.kind === "string" ? id3.value : segName;
 }
 function childArraysOf(node) {
   if (node.kind !== "object") return [];
@@ -59399,33 +59416,33 @@ function placementNodes(text7) {
   const result = /* @__PURE__ */ new Map();
   for (const element of root.kind === "array" ? root.elements : [root]) {
     for (const { node } of nodesIn(element, null)) {
-      const id2 = placementIdOf(node);
-      if (id2 === void 0) continue;
-      if (result.has(id2)) return null;
-      result.set(id2, node);
+      const id3 = placementIdOf(node);
+      if (id3 === void 0) continue;
+      if (result.has(id3)) return null;
+      result.set(id3, node);
     }
   }
   return result;
 }
-function hasSegmentRef(root, id2) {
+function hasSegmentRef(root, id3) {
   for (const { node } of nodesIn(root, null)) {
-    if (placementIdOf(node) === id2) return true;
+    if (placementIdOf(node) === id3) return true;
   }
   return false;
 }
-function refAt(text7, rootPath, id2) {
+function refAt(text7, rootPath, id3) {
   const root = nodeAt(parseDocument(text7), rootPath);
   if (root === void 0) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
-    if (placementIdOf(node) !== id2) continue;
+    if (placementIdOf(node) !== id3) continue;
     if (bareAt === null) return { text: text7, ref: node };
     const wrapped2 = setValue(
       text7,
       bareAt,
-      `{ h: [${textOf(text7, node)}] }`,
+      `{ h: [${textOf2(text7, node)}] }`,
       JSON5_DIALECT
     );
-    return refAt(wrapped2, rootPath, id2);
+    return refAt(wrapped2, rootPath, id3);
   }
   return null;
 }
@@ -59448,12 +59465,12 @@ function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
       `${newText},${eolOf(src)}${indent2}`
     );
   }
-  const refText = textOf(src, ref2);
+  const refText = textOf2(src, ref2);
   const pair = relation === "before" ? `${newText}, ${refText}` : `${refText}, ${newText}`;
   return splice(src, ref2.span.start, ref2.span.end, pair);
 }
-function setPlacementSetting(text7, rootPath, id2, setting, valueText) {
-  const hit = refAt(text7, rootPath, id2);
+function setPlacementSetting(text7, rootPath, id3, setting, valueText) {
+  const hit = refAt(text7, rootPath, id3);
   if (hit === null) return null;
   const { text: src, ref: ref2 } = hit;
   const settings = `{ ${keyText(setting)}: ${valueText} }`;
@@ -60013,7 +60030,9 @@ function isTrack(track2) {
   return isChoices(track2) && "from" in track2 && typeof track2.from === "string" && track2.from !== track2.to && (!("clock" in track2) || track2.clock === "session") && "minHold" in track2 && finite(track2.minHold) && track2.minHold > 0 && Number.isFinite(2 * track2.minHold);
 }
 function isDealTrack(track2) {
-  return isChoices(track2) && "clock" in track2 && track2.clock === "wall" && (!("from" in track2) || typeof track2.from === "string") && (!("options" in track2) || Array.isArray(track2.options) && track2.options.every((option) => typeof option === "string") && track2.options.includes(track2.to) && new Set(track2.options).size === track2.options.length);
+  return isChoices(track2) && "clock" in track2 && track2.clock === "wall" && (!("from" in track2) || typeof track2.from === "string") && // [LAW:parse-dont-validate] A deal without its strip cannot spin, so a
+  // record that carries one is no deal this build reads.
+  "options" in track2 && Array.isArray(track2.options) && track2.options.every((option) => typeof option === "string") && track2.options.includes(track2.to) && new Set(track2.options).size === track2.options.length;
 }
 function hasTracks(record3, isTrack2) {
   return isPlainObject(record3) && typeof record3.origin === "string" && Array.isArray(record3.tracks) && record3.tracks.length > 0 && record3.tracks.every(isTrack2) && new Set(record3.tracks.map((t2) => t2.key)).size === record3.tracks.length;
@@ -60023,20 +60042,33 @@ function isTransition(record3) {
   const { clock } = record3;
   return isPlainObject(clock) && clock.playing === true && finite(clock.origin) && finite(clock.time) && finite(clock.rate) && clock.rate > 0;
 }
-function readRecord(raw, accepts2) {
-  if (raw === null) return null;
+function readRecord(raw, accepts2, what) {
+  if (raw === null) return { kind: "none" };
+  let parsed2;
   try {
-    const parsed2 = JSON.parse(raw);
-    return accepts2(parsed2) ? parsed2 : null;
-  } catch {
-    return null;
+    parsed2 = JSON.parse(raw);
+  } catch (e) {
+    return { kind: "unreadable", reason: `${what} is not JSON: ${String(e)}` };
   }
+  return accepts2(parsed2) ? { kind: "read", record: parsed2 } : { kind: "unreadable", reason: `${what} is no record this build reads` };
 }
-var readTransition = (raw) => readRecord(raw, isTransition);
+var readTransition = (raw) => readRecord(raw, isTransition, "the settings transition");
 var readDealTransition = (raw) => readRecord(
   raw,
-  (value) => hasTracks(value, isDealTrack)
+  (value) => hasTracks(value, isDealTrack),
+  "the deal transition"
 );
+function heldRecord(read3, log) {
+  switch (read3.kind) {
+    case "none":
+      return null;
+    case "read":
+      return read3.record;
+    case "unreadable":
+      log("warn", read3.reason);
+      return null;
+  }
+}
 var dealOrigin = (origin, hostClock) => hostClock === void 0 ? null : JSON.stringify([hostClock, origin]);
 
 // src/config-hint.ts
@@ -60072,10 +60104,10 @@ var CONFIG_FLAGS = {
   "config-only": { type: "string" }
 };
 var isConfigFlag = (name) => Object.hasOwn(CONFIG_FLAGS, name);
-function requestedConfigTarget(argument, environment2, flag2 = "config") {
+function requestedConfigTarget(argument, environment2, flag3 = "config") {
   if (argument !== void 0)
     return {
-      source: flag2 === "config-only" ? "argument-only" : "argument",
+      source: flag3 === "config-only" ? "argument-only" : "argument",
       path: argument
     };
   if (environment2 !== void 0) {
@@ -60110,10 +60142,10 @@ var DISCLOSURE_GLYPH_CLOSE = "\u2715";
 var DISCLOSURE_CLOSE_ROLE = "warning";
 var DOOR_GLYPH = "\u{1F36B}";
 var DOOR_CLOSE_GLYPH = "\u2716";
-function cycleDisplayIssue(subject, count, members) {
-  if (count === 0) return `${subject} needs a display (the clickable text)`;
-  if (count !== 1 && count !== members) {
-    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count}`;
+function cycleDisplayIssue(subject, count2, members) {
+  if (count2 === 0) return `${subject} needs a display (the clickable text)`;
+  if (count2 !== 1 && count2 !== members) {
+    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count2}`;
   }
   return void 0;
 }
@@ -60199,8 +60231,8 @@ var LANES = {
     encoding: "hit-mapped",
     called: "the pane"
   },
-  // The window occupies reserved tmux rows. Claude Code keeps its own
-  // interactive statusline in the source pane.
+  // The window lies over the interactive statusline Claude Code keeps
+  // drawing in the source pane.
   window: {
     handsOff: false,
     encoding: "frame",
@@ -60242,7 +60274,7 @@ var RENDERERS = {
   web: {
     lane: "window",
     label: "WebKit window",
-    about: "animates the bar in reserved rows below this session and follows its terminal window",
+    about: "animates the bar over this session's statusline and follows its terminal window",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
@@ -60290,7 +60322,7 @@ function feedsFact(feeds) {
 
 // src/config/menu-timeout.ts
 init_globals();
-var flashes = (count, seconds) => Array.from({ length: count * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
+var flashes = (count2, seconds) => Array.from({ length: count2 * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
 var CLOSING_FLASH = [
   ...flashes(3, 1),
   ...flashes(3, 0.25)
@@ -60839,7 +60871,7 @@ function mergeRoot(fragment, base) {
 function insertCells2(root, cells) {
   return cells.reduce(
     (acc, cell3) => {
-      const id2 = cell3.id ?? cell3.seg;
+      const id3 = cell3.id ?? cell3.seg;
       const placed3 = [...walkNodes(rootNode(acc.root))].flatMap(
         (node2) => node2.kind === "segment" ? [node2] : []
       );
@@ -60847,7 +60879,7 @@ function insertCells2(root, cells) {
         (node2) => node2.name === cell3.seg && (cell3.id === void 0 || placementId(node2) === cell3.id)
       ))
         return acc;
-      const held = placed3.find((node2) => placementId(node2) === id2);
+      const held = placed3.find((node2) => placementId(node2) === id3);
       if (held !== void 0)
         return refuse(acc, cell3, { kind: "id-held", held: held.name });
       const node = {
@@ -61008,11 +61040,11 @@ function placeInserts(config, cells, authored) {
 }
 function insertNotice(cell3, misses) {
   const place = `${cell3.relation} "${cell3.anchor}"`;
-  const id2 = cell3.id ?? cell3.seg;
+  const id3 = cell3.id ?? cell3.seg;
   const wordsOf = (cause) => {
     switch (cause.kind) {
       case "id-held":
-        return `as "${id2}", but placement "${id2}" is already segment "${cause.held}" \u2014 give the cell its own id`;
+        return `as "${id3}", but placement "${id3}" is already segment "${cause.held}" \u2014 give the cell its own id`;
       case "no-anchor":
         return `${place}, but there is no placement "${cell3.anchor}"`;
       case "refused":
@@ -61370,10 +61402,10 @@ function stepDeltaIssue(domain2, by) {
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function controlOptions(domain2, perConfigDomains) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain2) return void 0;
+  if ("multiple" in domain2) return [];
   if ("min" in domain2) {
     const { min: min2, max: max2, multipleOf } = domain2;
-    if (multipleOf === void 0) return void 0;
+    if (multipleOf === void 0) return [];
     return Array.from(
       { length: (max2 - min2) / multipleOf + 1 },
       (_, i) => String(min2 + i * multipleOf)
@@ -61516,7 +61548,7 @@ function dealOptions(row, domains) {
   const options = controlOptions(row.domain, domains);
   if (row.look === void 0) return options;
   const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
-  return options?.filter((name) => name !== inherit);
+  return options.filter((name) => name !== inherit);
 }
 function memberDomainOf(row) {
   const domain2 = row?.domain;
@@ -61696,7 +61728,7 @@ var FIXED_PLACEMENTS = [
   FPS_SEG,
   CLICK_MODE_KEY
 ];
-var isFixedPlacement = (id2) => FIXED_PLACEMENTS.some((name) => name === id2);
+var isFixedPlacement = (id3) => FIXED_PLACEMENTS.some((name) => name === id3);
 var SETTINGS_OPEN = DISCLOSURE_OPEN;
 var SETTINGS_REF = {
   variable: SETTINGS_ANCHOR,
@@ -64525,9 +64557,9 @@ function getField(value, name) {
 }
 function walkFieldChain(value, idents) {
   let cur = value;
-  for (const id2 of idents) {
+  for (const id3 of idents) {
     if (cur === MISSING) return MISSING;
-    cur = getField(cur, id2);
+    cur = getField(cur, id3);
   }
   return cur;
 }
@@ -64952,13 +64984,13 @@ function badVerb(verb, arg, toString3, isT) {
   return `%!${verb}(${goPrintfType(arg)}=${formatLeafV(arg, toString3, isT)})`;
 }
 function applyWidth(spec, body) {
-  const flag2 = spec.match(/^([+\-# 0]*)/)?.[1] ?? "";
-  const widthMatch = spec.slice(flag2.length).match(/^(\d+)/);
+  const flag3 = spec.match(/^([+\-# 0]*)/)?.[1] ?? "";
+  const widthMatch = spec.slice(flag3.length).match(/^(\d+)/);
   if (!widthMatch) return body;
   const width = Number(widthMatch[1]);
   if (body.length >= width) return body;
   const pad = " ".repeat(width - body.length);
-  return flag2.includes("-") ? body + pad : pad + body;
+  return flag3.includes("-") ? body + pad : pad + body;
 }
 function formatV(value, toString3, isT) {
   try {
@@ -67445,8 +67477,8 @@ function sub(a, b) {
 function subf(a, ...rest3) {
   return rest3.reduce((acc, v) => acc - v, a);
 }
-function until(count) {
-  return untilStep(0, count, count < 0 ? -1 : 1);
+function until(count2) {
+  return untilStep(0, count2, count2 < 0 ? -1 : 1);
 }
 function sprigMath() {
   return {
@@ -69012,6 +69044,29 @@ var QUIET_PCT = 60;
 var QUIET_MIN_CONTRAST = 3;
 var QUIET_TEXT = `readableOn (mix (color "foreground") (bgOf) ${QUIET_PCT}) (bgOf) ${QUIET_MIN_CONTRAST}`;
 
+// src/config/view-level.ts
+init_globals();
+var LEVEL_KEY = `${SETTINGS_NS}level`;
+var VIEW_LEVELS = [...LAYER_ROLES, "every"];
+function draws2(level, role) {
+  return VIEW_LEVELS.indexOf(role) <= VIEW_LEVELS.indexOf(level);
+}
+function viewHeld(level) {
+  return level !== "every";
+}
+function levelMember(level, asker) {
+  return `${level}.${asker}`;
+}
+function viewLevelOf(held, config) {
+  const level = layerRoleOf(held?.split(".")[0]);
+  const declared = level !== null && Object.values(config.actions).some((action2) => {
+    const asks = disclosureOfAction(action2);
+    return asks?.key === LEVEL_KEY && asks.member === held;
+  });
+  return declared ? level : "every";
+}
+var wholeBar = (config) => config;
+
 // src/config/quick-actions.ts
 init_globals();
 var QUICK_ACTIONS = {
@@ -69383,11 +69438,11 @@ var SAVE_COUNTS = [
   "history.undo",
   "history.redo"
 ];
-var saveCountVar = (count) => `${SETTINGS_NS}${count}`;
+var saveCountVar = (count2) => `${SETTINGS_NS}${count2}`;
 var UNSAVED_VAR = saveCountVar("unsaved");
-var counted = (count, body) => ({
+var counted = (count2, body) => ({
   body,
-  shown: `(gt .${saveCountVar(count)} 0)`
+  shown: `(gt .${saveCountVar(count2)} 0)`
 });
 var SAVE_LABEL = `(printf "\u{1F4BE} save %d" .${UNSAVED_VAR})`;
 var writableLayers = (roles2) => `(or ${roles2.map((role) => `.${layerVar(role)}`).join(" ")})`;
@@ -69395,10 +69450,39 @@ var HAS_WRITABLE_LAYER = writableLayers(LAYER_ROLES);
 var HAS_OTHER_LAYER = writableLayers(
   LAYER_ROLES.filter((role) => role !== DEFAULT_WRITE_LAYER)
 );
-var SAVE_TARGETS = LAYER_ROLES.map(
-  (role) => `{{ if .${layerVar(role)} }} {{ action "${SAVE_SEG}" "${role}" "${role}" }}{{ end }}`
-).join("");
-var SAVE_BODY = `{{ if ${HAS_OTHER_LAYER} }}{{ ${SAVE_LABEL} }}:${SAVE_TARGETS}{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
+var SAVE_MENU_KEY = `${SETTINGS_NS}saveMenu`;
+var SAVE_MENU_TOGGLE = `${SAVE_MENU_KEY}.toggle`;
+var SAVE_MENU_REF = {
+  variable: SAVE_MENU_KEY,
+  key: SAVE_MENU_KEY,
+  member: DISCLOSURE_OPEN
+};
+var saveLevelSeg = (role) => `${SAVE_SEG}.at.${role}`;
+var saveLevelToggle = (role) => `${saveLevelSeg(role)}.toggle`;
+var saveConfirmSeg = (role) => `${saveLevelSeg(role)}.confirm`;
+var saveLevelRef = (role) => ({
+  variable: LEVEL_KEY,
+  key: LEVEL_KEY,
+  member: levelMember(role, SAVE_SEG)
+});
+var SAVE_MENU_BODY = {
+  kind: "container",
+  direction: "horizontal",
+  children: LAYER_ROLES.map(
+    (role) => disclosureNode(
+      saveLevelSeg(role),
+      saveLevelRef(role),
+      {
+        kind: "container",
+        direction: "horizontal",
+        children: [seg(saveConfirmSeg(role))]
+      },
+      "drop",
+      `{{ .${layerVar(role)} }}`
+    )
+  )
+};
+var SAVE_BODY = `{{ if ${HAS_OTHER_LAYER} }}{{ ${disclosureTriggerCall(SAVE_MENU_TOGGLE, SAVE_LABEL, `(print "${DISCLOSURE_GLYPH_OPEN} " ${SAVE_LABEL})`)} }}{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
 var HISTORY_PARTS = [
   counted("history.undo", `{{ action "${UNDO_ACTION}" "\u21B6" }}`),
   counted("history.redo", `{{ action "${REDO_ACTION}" "\u21B7" }}`)
@@ -69407,9 +69491,12 @@ var ARRANGE_BACK_SEG = `${EDIT_NS}back`;
 var ARRANGE_ISSUES_SEG = `${EDIT_NS}issues`;
 var HISTORY_SEG = `${EDIT_NS}history`;
 var SAVE_PARTS = [
+  // The save menu's trigger stays while the menu is open, so a level whose
+  // bar already holds the picks, or a confirm that leaves nothing unsaved,
+  // leaves the menu's toggle in place.
   {
     body: SAVE_BODY,
-    shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`
+    shown: `(and ${HAS_WRITABLE_LAYER} (or (gt .${UNSAVED_VAR} 0) ${disclosureTerm(SAVE_MENU_REF)}))`
   },
   // Revert writes no layer, so it is offered whatever the chain can write.
   counted("picked", `{{ action "${REVERT_ACTION}" "\u21A9 revert" }}`),
@@ -69581,7 +69668,7 @@ function doorBody() {
         )
       ),
       seg(EDIT_SEG),
-      seg(SAVE_SEG)
+      disclosureNode(SAVE_SEG, SAVE_MENU_REF, SAVE_MENU_BODY, "drop")
     ]
   };
 }
@@ -69732,10 +69819,10 @@ function settingsArtifacts(doorGlyph) {
       default: false
     };
   }
-  for (const count of SAVE_COUNTS) {
-    artifacts.variables[saveCountVar(count)] = {
+  for (const count2 of SAVE_COUNTS) {
+    artifacts.variables[saveCountVar(count2)] = {
       kind: "input",
-      path: count,
+      path: count2,
       type: "number",
       default: 0
     };
@@ -69757,6 +69844,36 @@ function settingsArtifacts(doorGlyph) {
         display(label3),
         display(`${DISCLOSURE_GLYPH_OPEN} ${label3}`)
       )} }}`
+    };
+  }
+  artifacts.variables[SAVE_MENU_KEY] = disclosureStateVar(
+    SAVE_MENU_KEY,
+    DISCLOSURE_CLOSED
+  );
+  artifacts.actions[SAVE_MENU_TOGGLE] = disclosureCycleAction(
+    SAVE_MENU_KEY,
+    DISCLOSURE_OPEN
+  );
+  artifacts.variables[LEVEL_KEY] = disclosureStateVar(
+    LEVEL_KEY,
+    DISCLOSURE_CLOSED
+  );
+  for (const role of LAYER_ROLES) {
+    artifacts.actions[saveLevelToggle(role)] = disclosureCycleAction(
+      LEVEL_KEY,
+      saveLevelRef(role).member
+    );
+    artifacts.segments[saveLevelSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: disclosureTrigger(
+        saveLevelToggle(role),
+        role,
+        `${DISCLOSURE_GLYPH_OPEN} ${role}`
+      )
+    };
+    artifacts.segments[saveConfirmSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: `{{ action "${SAVE_SEG}" "\u2713 save to ${role}" "${role}" }}`
     };
   }
   Object.assign(artifacts.variables, COMMANDS2.variables, RESET_ALL.variables);
@@ -69878,9 +69995,9 @@ function addableSegmentDomains(config) {
       {
         members: Object.keys(config.segments).filter((n) => !isChromeExempt(n)),
         library: {
-          groups: LIBRARY_GROUPS.map((id2) => ({
-            id: id2,
-            label: GROUP_LABELS[id2]
+          groups: LIBRARY_GROUPS.map((id3) => ({
+            id: id3,
+            label: GROUP_LABELS[id3]
           })),
           entry: (option) => {
             const decl = config.segments[option];
@@ -69900,11 +70017,11 @@ function chromeCell(name, template, artifacts) {
   artifacts.segments[name] = { template, when: EDIT_MODE_GATE, bg: NO_FILL };
   return { kind: "segment", name };
 }
-function removeTerm(ctx, id2) {
-  const actionName = `${EDIT_NS}${ctx.presetIdent}.remove.${escapedIdent(id2)}`;
+function removeTerm(ctx, id3) {
+  const actionName = `${EDIT_NS}${ctx.presetIdent}.remove.${escapedIdent(id3)}`;
   ctx.artifacts.actions[actionName] = {
     persist: ctx.rootKey,
-    removeSegment: id2
+    removeSegment: id3
   };
   const remove = `readableOn (color "error") (bgOf) ${TEXT_MIN_CONTRAST}`;
   return `{{ fg (${remove}) (action "${actionName}" "${REMOVE_GLYPH}") }}`;
@@ -69926,11 +70043,11 @@ function configureRefsIn(nodes) {
   );
 }
 function configureParts(ctx, node, decls) {
-  const id2 = placementId(node);
-  const identity3 = placementIdentityOf(ctx.preset, node);
-  const placement = escapedIdent(id2);
+  const id3 = placementId(node);
+  const identity4 = placementIdentityOf(ctx.preset, node);
+  const placement = escapedIdent(id3);
   const prefix2 = `${EDIT_NS}${ctx.presetIdent}`;
-  const member = configureMember(identity3);
+  const member = configureMember(identity4);
   ctx.configured.push(member);
   const enter = `${prefix2}.configure.${placement}`;
   const listKey = sharedMenuStateKey(enter);
@@ -69945,11 +70062,11 @@ function configureParts(ctx, node, decls) {
   };
   const drafts = {};
   const controls = Object.entries(decls).map(([name, decl]) => {
-    const key = placementDraftKey(identity3, name);
+    const key = placementDraftKey(identity4, name);
     const variable = key;
     const slot = {
       preset: ctx.preset,
-      id: id2,
+      id: id3,
       setting: name,
       decl,
       key,
@@ -70002,8 +70119,8 @@ function arrangedSegment(name) {
   return name.startsWith(EDIT_NS) ? void 0 : name;
 }
 function labelChrome(child, decl, ctx, configure) {
-  const id2 = placementId(child);
-  const name = labelSegment(ctx, id2, child, decl, id2);
+  const id3 = placementId(child);
+  const name = labelSegment(ctx, id3, child, decl, id3);
   const settings = Object.fromEntries(
     IMPLIED_SETTINGS.flatMap((setting) => {
       const value = child.settings?.[impliedSettingAddress(decl, setting)];
@@ -70036,7 +70153,7 @@ function labelSegment(ctx, key, child, decl, text7) {
   return name;
 }
 function editableUnit(child, spliced2, first2, ctx) {
-  const id2 = placementId(child);
+  const id3 = placementId(child);
   const decl = ctx.segments[child.name];
   const configure = configureParts(ctx, child, settingsOf(decl, ctx.styles));
   const trail = inArrangeMode(configure.term);
@@ -70047,9 +70164,9 @@ function editableUnit(child, spliced2, first2, ctx) {
       { ...spliced2, drafts: configure.drafts }
     ];
   }
-  const leading = first2 ? [insertTerm(ctx, id2, "before")] : [];
-  const trailing = insertTerm(ctx, id2, "after");
-  const lead = inArrangeMode(removeTerm(ctx, id2));
+  const leading = first2 ? [insertTerm(ctx, id3, "before")] : [];
+  const trailing = insertTerm(ctx, id3, "after");
+  const lead = inArrangeMode(removeTerm(ctx, id3));
   return [
     ...leading.map(
       (lead2) => chromeCell(lead2.host, lead2.template, ctx.artifacts)
@@ -70072,7 +70189,7 @@ function fileLabel(file) {
 }
 function insertedUnit(child, insertedBy, spliced2, ctx) {
   const decl = ctx.segments[child.name];
-  const id2 = placementId(child);
+  const id3 = placementId(child);
   const label3 = {
     kind: "segment",
     // Keyed by the preset too: another preset may hold the same id as an
@@ -70080,10 +70197,10 @@ function insertedUnit(child, insertedBy, spliced2, ctx) {
     // `/`, so the two names never meet.
     name: labelSegment(
       ctx,
-      `${id2}/${ctx.presetIdent}`,
+      `${id3}/${ctx.presetIdent}`,
       child,
       decl,
-      `${id2} \xB7 ${fileLabel(insertedBy.file)} ${insertedBy.entry}`
+      `${id3} \xB7 ${fileLabel(insertedBy.file)} ${insertedBy.entry}`
     ),
     when: `{{ ${namesView(ctx.presetIdent)} }}`
   };
@@ -70110,7 +70227,7 @@ function insertTerm(ctx, anchor, relation) {
   };
   const member = menuMember(applyName);
   const pageKey = menuPageKey(stateKey);
-  const identity3 = menuActionName(stateKey, member);
+  const identity4 = menuActionName(stateKey, member);
   artifacts.variables[stateKey] = {
     ...disclosureStateVar(stateKey, DISCLOSURE_CLOSED),
     within: [EDIT_MODE_REF]
@@ -70120,7 +70237,7 @@ function insertTerm(ctx, anchor, relation) {
     key: pageKey,
     default: FIRST_PAGE
   };
-  artifacts.actions[identity3] = disclosureCycleAction(stateKey, member);
+  artifacts.actions[identity4] = disclosureCycleAction(stateKey, member);
   artifacts.actions[pageKey] = { set: pageKey, int: true };
   const open2 = disclosureTerm({ variable: stateKey, key: stateKey, member });
   const add3 = `readableOn (color "success") (bgOf) ${TEXT_MIN_CONTRAST}`;
@@ -70388,16 +70505,16 @@ var availableRing = (options, unavailable3, centre) => options.filter(
 );
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
-  const count = options.length;
+  const count2 = options.length;
   const centre = centreOf(options, current);
-  return (offset) => ((centre + offset % count) % count + count) % count;
+  return (offset) => ((centre + offset % count2) % count2 + count2) % count2;
 }
-function randomOther(seed, count, centre) {
+function randomOther(seed, count2, centre) {
   let h = Math.imul(seed ^ seed >>> 16, 73244475);
   h = Math.imul(h ^ h >>> 16, 73244475);
   h ^= h >>> 16;
-  if (centre < 0) return (h >>> 0) % count;
-  return (centre + 1 + (h >>> 0) % Math.max(count - 1, 1)) % count;
+  if (centre < 0) return (h >>> 0) % count2;
+  return (centre + 1 + (h >>> 0) % Math.max(count2 - 1, 1)) % count2;
 }
 function landing(options, current, step4, instant) {
   const at = ringAround(options, current);
@@ -70447,7 +70564,7 @@ function dealReel(track2, options) {
   const resolution = 2 ** (Math.floor(Math.log2(stop2)) - 52);
   const gapLimit = Math.min(1.4, 0.8 * stop2 * (1 - 1 / BRAKE));
   const finalGap = Math.floor(gapLimit / resolution) * resolution;
-  const tailSpan = (count) => finalGap * (1 - BRAKE ** -count) / (1 - 1 / BRAKE);
+  const tailSpan = (count2) => finalGap * (1 - BRAKE ** -count2) / (1 - 1 / BRAKE);
   let tail = Math.max(
     1,
     1 + Math.floor(Math.log(finalGap * CRUISE_HZ) / Math.log(BRAKE))
@@ -70496,22 +70613,39 @@ function catalogueFor(config) {
   }
   return catalogue;
 }
+var parses = (row, value) => row.parse(value) !== null;
+var sessionClock = (track2) => ({
+  seconds: () => reelSeconds(track2),
+  start: track2.start,
+  strip: (row, domains) => {
+    const options = controlOptions(row.domain, domains);
+    return options.length && parses(row, track2.to) ? settingReel(track2, options) : null;
+  },
+  place: (reel, session) => Timeline.run(session, reel),
+  now: (at) => at
+});
+var wallClock = (track2) => ({
+  seconds: () => dealReelSeconds(track2),
+  start: track2.received,
+  strip: (row) => [track2.to, ...track2.options].every((v) => parses(row, v)) ? dealReel(track2, track2.options) : null,
+  place: (reel) => reel,
+  now: (_at, tick) => tick
+});
+var clockOf = (track2) => track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
 function reelFor(config, track2) {
   const catalogue = catalogueFor(config);
   const known = catalogue.reels.get(track2);
   if (known !== void 0) return known;
   const row = settingTable(config).rows.get(track2.key);
-  const options = track2.clock === "wall" ? track2.options : row && controlOptions(row.domain, catalogue.domains);
-  const strip2 = row && options?.length && row.parse(track2.to) !== null && (track2.clock !== "wall" || options.every((option) => row.parse(option) !== null)) ? track2.clock === "wall" ? dealReel(track2, options) : settingReel(track2, options) : null;
-  const reel = strip2 && Timeline.run(Timeline.play(startOf(track2)), strip2);
+  const clock = clockOf(track2);
+  const strip2 = row === void 0 ? null : clock.strip(row, catalogue.domains);
+  const reel = strip2 && Timeline.run(Timeline.play(clock.start), strip2);
   catalogue.reels.set(track2, reel);
   return reel;
 }
-var secondsOf = (track2) => track2.clock === "wall" ? dealReelSeconds(track2) : reelSeconds(track2);
-var startOf = (track2) => track2.clock === "wall" ? track2.received : track2.start;
 function reelAt(config, track2, session) {
   const reel = reelFor(config, track2);
-  return reel && track2.clock !== "wall" ? Timeline.run(session, reel) : reel;
+  return reel && clockOf(track2).place(reel, session);
 }
 var recordEnds = /* @__PURE__ */ new WeakMap();
 function stillSpinning(record3, time) {
@@ -70519,8 +70653,8 @@ function stillSpinning(record3, time) {
   if (!end) {
     end = { at: -Infinity, roundedDown: false };
     for (const track2 of record3.tracks) {
-      const duration2 = secondsOf(track2);
-      const start = startOf(track2);
+      const { seconds, start } = clockOf(track2);
+      const duration2 = seconds();
       const at = start + duration2;
       const roundedDown = at - start < duration2;
       if (at > end.at || at === end.at && roundedDown)
@@ -70547,63 +70681,45 @@ function shownGlobals(settled, shown, resolve2) {
 }
 function settingsFrame(config, records, clock, { at, tick }, values2) {
   const { session, deal } = records;
-  const active2 = [
-    ...session && stillSpinning(session, Timeline.at(clock, at)) ? [session] : [],
-    ...deal && stillSpinning(deal, tick) ? [deal] : []
-  ];
-  if (!active2.length) return null;
+  const spinning = (record3, now3) => record3 !== null && stillSpinning(record3, now3) ? record3.tracks : [];
+  const sessionTracks = spinning(session, Timeline.at(clock, at));
+  const dealTracks = spinning(deal, tick);
+  if (!sessionTracks.length && !dealTracks.length) return null;
   const visible = values2();
-  const shown = /* @__PURE__ */ new Map();
-  let usesSessionClock = false;
-  let validUntil = Infinity;
-  let nextDealTick = Infinity;
-  let nextDeal;
-  for (const record3 of active2)
-    for (const track2 of record3.tracks) {
-      if (visible.get(track2.key) !== track2.to) continue;
-      const reel = reelAt(config, track2, clock);
-      if (!reel) continue;
-      const now3 = track2.clock === "wall" ? tick : at;
-      const next3 = reel.validUntil(now3);
-      if (!Number.isFinite(next3)) continue;
-      shown.set(track2.key, reel.at(now3));
-      if (track2.clock !== "wall") {
-        usesSessionClock = true;
-        validUntil = Math.min(validUntil, next3);
-      } else if (next3 < nextDealTick) {
-        nextDealTick = next3;
-        nextDeal = reel;
-      }
-    }
-  if (nextDeal) {
-    const tickClock = {
-      playing: true,
-      origin: at,
-      time: tick,
-      rate: 1
-    };
-    validUntil = Math.min(
-      validUntil,
-      Timeline.run(tickClock, nextDeal).validUntil(at)
-    );
-  }
+  const tickClock = { playing: true, origin: at, time: tick, rate: 1 };
+  const sample = (tracks, now3) => tracks.flatMap((track2) => {
+    const reel = visible.get(track2.key) === track2.to && reelAt(config, track2, clock);
+    const next3 = reel ? reel.validUntil(now3) : Infinity;
+    return reel && Number.isFinite(next3) ? [{ key: track2.key, value: reel.at(now3), next: next3, reel }] : [];
+  });
+  const sessions = sample(sessionTracks, at);
+  const deals = sample(dealTracks, tick);
+  const shown = new Map([...sessions, ...deals].map((s) => [s.key, s.value]));
+  const earliest = deals.reduce(
+    (best, d) => best !== null && best.next <= d.next ? best : d,
+    null
+  );
+  const validUntil = Math.min(
+    ...sessions.map((s) => s.next),
+    earliest ? Timeline.run(tickClock, earliest.reel).validUntil(at) : Infinity
+  );
   return shown.size ? {
     shown,
-    usesSessionClock,
-    usesDealClock: !!nextDeal,
+    usesSessionClock: sessions.length > 0,
+    usesDealClock: deals.length > 0,
     validFrom: at,
     validUntil
   } : null;
 }
-function observeTransition(store, frames, session, origin, configFor, received, readings, hostClock, animate, ruleSeeds) {
+function observeTransition(store, frames, session, origin, configFor, received, readings, hostClock, animate, log, ruleSeeds) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
   if (!animate && raw === null && rawDeal === null) return void 0;
-  const id2 = originKey(origin);
-  const scope = dealOrigin(id2, hostClock);
-  const oldDeal = readDealTransition(rawDeal);
-  const prior = readTransition(raw);
-  const previous2 = prior?.origin === id2 ? prior : null;
+  const id3 = originKey(origin);
+  const scope = dealOrigin(id3, hostClock);
+  const oldDeal = heldRecord(readDealTransition(rawDeal), log);
+  const prior = heldRecord(readTransition(raw), log);
+  const previous2 = prior?.origin === id3 ? prior : null;
   const wall = readings.at - (readings.tick - received);
   const held = frames.effects(session, previous2?.clock);
   const clock = held.timelineAtReceipt(wall, () => {
@@ -70618,15 +70734,15 @@ function observeTransition(store, frames, session, origin, configFor, received, 
   const alive = [
     ...previous2?.tracks ?? [],
     ...oldDeal?.origin === scope ? oldDeal.tracks : []
-  ].filter(
-    (track2) => (track2.clock === "wall" ? received : start) - startOf(track2) < secondsOf(track2)
-  );
+  ].filter((track2) => {
+    const own2 = clockOf(track2);
+    return own2.now(start, received) - own2.start < own2.seconds();
+  });
   const config = configFor();
   const sessionHold = clock.playing ? clock.rate / frames.drawingFps(session) : 0;
   return (change, values2, reselected, dealt) => {
-    const tracks = new Map(alive.map((track2) => [track2.key, track2]));
     const transitions = values2.get("transitions") === "true";
-    if (!transitions) tracks.clear();
+    const tracks = new Map(transitions ? alive.map((t2) => [t2.key, t2]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
       const value = values2.get(key) ?? null;
@@ -70637,18 +70753,15 @@ function observeTransition(store, frames, session, origin, configFor, received, 
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
-      const reel = outgoing && outgoing.to === before && reelAt(config, outgoing, clock);
-      const from = (reel ? reel.at(outgoing?.clock === "wall" ? received : wall) : before) ?? ruleSeeds?.get(key);
+      const spun = outgoing?.to === before ? reelAt(config, outgoing, clock)?.at(
+        clockOf(outgoing).now(wall, received)
+      ) : void 0;
+      const from = spun ?? before ?? ruleSeeds?.get(key);
       const endpoints = { key, to: after, received };
       let track2;
-      if (dealt.has(key)) {
-        if (scope === null) continue;
-        const signed = dealt.get(key);
-        if (signed && !signed.includes(after)) continue;
-        const row = settingTable(config).rows.get(key);
-        const offered = signed ?? (row && dealOptions(row, catalogueFor(config).domains));
-        if (!offered?.length) continue;
-        const options = offered.includes(after) ? offered : [after, ...offered];
+      const options = dealt.get(key);
+      if (options !== void 0) {
+        if (scope === null || !options.includes(after)) continue;
         track2 = { ...endpoints, from, clock: "wall", start: wall, options };
       } else {
         if (from === void 0 || from === after || !clock.playing) continue;
@@ -70668,7 +70781,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     keep3(
       SETTINGS_TRANSITION_KEY,
       raw,
-      sessions.length && clock.playing ? { origin: id2, clock, tracks: sessions } : null
+      sessions.length && clock.playing ? { origin: id3, clock, tracks: sessions } : null
     );
     keep3(
       DEAL_TRANSITION_KEY,
@@ -70680,29 +70793,6 @@ function observeTransition(store, frames, session, origin, configFor, received, 
 
 // src/config/config-snapshot.ts
 init_globals();
-
-// src/config/view-level.ts
-init_globals();
-var LEVEL_KEY = `${SETTINGS_NS}level`;
-var VIEW_LEVELS = [...LAYER_ROLES, "every"];
-function draws2(level, role) {
-  return VIEW_LEVELS.indexOf(role) <= VIEW_LEVELS.indexOf(level);
-}
-function viewHeld(level) {
-  return level !== "every";
-}
-function levelMember(level, group) {
-  return `${level}.${group}`;
-}
-function viewLevelOf(held, config) {
-  const level = layerRoleOf(held?.split(".")[0]);
-  const declared = level !== null && Object.values(config.actions).some((action2) => {
-    const asks = disclosureOfAction(action2);
-    return asks?.key === LEVEL_KEY && asks.member === held;
-  });
-  return declared ? level : "every";
-}
-var wholeBar = (config) => config;
 
 // src/utils/plain.ts
 init_globals();
@@ -70756,21 +70846,20 @@ function revisionOf(snapshot) {
   };
 }
 var cuts = /* @__PURE__ */ new WeakMap();
+function chainAt(chain, level) {
+  return chain.map(
+    (layer) => draws2(level, layer.role) ? layer : { ...layer, content: { kind: "absent" }, listed: {} }
+  );
+}
 function cutAt(revision, level) {
   const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
   cuts.set(revision, held);
   const known = held.get(level);
   if (known !== void 0) return known;
   const { snapshot } = revision;
-  const left = (layer) => !draws2(level, layer.role);
   const cut = snapshot.chain.some(
-    (layer) => left(layer) && layer.content.kind !== "absent"
-  ) ? revisionOf({
-    ...snapshot,
-    chain: snapshot.chain.map(
-      (layer) => left(layer) ? { ...layer, content: { kind: "absent" }, listed: {} } : layer
-    )
-  }) : null;
+    (layer) => !draws2(level, layer.role) && layer.content.kind !== "absent"
+  ) ? revisionOf({ ...snapshot, chain: chainAt(snapshot.chain, level) }) : null;
   held.set(level, cut);
   return cut;
 }
@@ -70852,7 +70941,7 @@ function laterIdentity(a, b) {
   return a > b;
 }
 var NEAR_LIMIT = 0.75;
-var nearAtOf = (limit) => limit * NEAR_LIMIT;
+var nearAtOf = (limit2) => limit2 * NEAR_LIMIT;
 function chargeWords(charge) {
   switch (charge.kind) {
     case "charged":
@@ -70863,8 +70952,8 @@ function chargeWords(charge) {
       return `unread (${charge.unread})`;
   }
 }
-function breachWords(charge, limit) {
-  return `passed its memory limit: ${chargeWords(charge)} > limit ${mb(limit)} MB`;
+function breachWords(charge, limit2) {
+  return `passed its memory limit: ${chargeWords(charge)} > limit ${mb(limit2)} MB`;
 }
 function usageWords(usage) {
   return usage.kind === "read" ? `rss ${mb(usage.sizes.rss)} MB, v8 heap ${mb(usage.sizes.heapTotal)} MB` : `no sizes: ${usage.why}`;
@@ -70886,6 +70975,35 @@ var BREACH_ARTIFACTS = {
 };
 function judgedBytes(charge) {
   return charge.kind === "charged" ? charge.bytes : charge.rss - charge.gap;
+}
+
+// src/render/statusline-geometry.ts
+init_globals();
+var PROMPT_BOX_ROWS = 3;
+var HINT_ROWS = 1;
+var UNSHOWN_ROWS = 1 + PROMPT_BOX_ROWS + HINT_ROWS;
+function statuslineRows(termRows) {
+  return Math.max(0, Math.floor(termRows / 2) - UNSHOWN_ROWS);
+}
+function paneSplitOf(rows) {
+  if (!Number.isSafeInteger(rows) || rows < 2)
+    throw new RangeError(
+      `a pane split is a whole number of rows, two at least, not ${rows}`
+    );
+  return rows;
+}
+function splitStatuslineRows(split4) {
+  return Math.max(1, Math.floor((split4 - 2 * UNSHOWN_ROWS) / 3));
+}
+function stripRowsOf(rows) {
+  if (!Number.isSafeInteger(rows) || rows < 0)
+    throw new RangeError(
+      `a strip's rows are a whole number, zero or more, not ${rows}`
+    );
+  return rows;
+}
+function statuslineBound(termRows, strips) {
+  return strips ?? (termRows === void 0 ? Infinity : statuslineRows(termRows));
 }
 
 // src/config/layout-ops.ts
@@ -70925,8 +71043,8 @@ function mintPlacement(segment, anchor, trees, suffix) {
 var MINT_TRIES = 16;
 function mintPlacementId(segment, taken2, suffix) {
   for (let tries = 0; tries < MINT_TRIES; tries++) {
-    const id2 = `${segment}-${suffix()}`;
-    if (!taken2.has(id2)) return id2;
+    const id3 = `${segment}-${suffix()}`;
+    if (!taken2.has(id3)) return id3;
   }
   throw new Error(
     `no free id for a placement of "${segment}" after ${MINT_TRIES} suffixes`
@@ -70935,7 +71053,7 @@ function mintPlacementId(segment, taken2, suffix) {
 
 // src/facts/source-identity.ts
 init_globals();
-var runOf = (identity3) => ({ digest: digestOf(identity3), identity: identity3 });
+var runOf = (identity4) => ({ digest: digestOf(identity4), identity: identity4 });
 function keyHashOf(value) {
   return sha256Text(value);
 }
@@ -71337,9 +71455,9 @@ function retiredBecause(key, value) {
     return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === void 0)
     return "no menu is keyed that way in this build";
-  if (key === SETTINGS_TRANSITION_KEY && !readTransition(value))
+  if (key === SETTINGS_TRANSITION_KEY && readTransition(value).kind !== "read")
     return "unreadable settings transition";
-  if (key === DEAL_TRANSITION_KEY && !readDealTransition(value))
+  if (key === DEAL_TRANSITION_KEY && readDealTransition(value).kind !== "read")
     return "unreadable deal transition";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
     return "not a record of a failed click this build reads";
@@ -71396,6 +71514,7 @@ var BRANDS = {
   },
   RegionalSettings: (value) => minted(value, regionOf),
   ByteCount: (value) => minted(number(value), byteCountOf),
+  StripRows: (value) => minted(number(value), stripRowsOf),
   PlacementSeed: (value) => minted(string(value), placementSeedOf),
   CheckoutPath: (value) => checkoutPathOf(string(value)) ?? unread(`a checkout path ${JSON.stringify(value)} ${CHECKOUT_PATH_RULE}`),
   SessionPicks: (value) => {
@@ -71816,6 +71935,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "store",
   "stored",
   "strays",
+  "stripRows",
   "style",
   "styles",
   "subject",
@@ -72183,7 +72303,7 @@ var C123 = literal("task-threw");
 var C124 = literal("store-load");
 var C125 = literal("unclassified");
 var C126 = literal("saturated");
-var C127 = /* @__PURE__ */ new Set(["windowIssue", "windowShown"]);
+var C127 = /* @__PURE__ */ new Set(["windowIssue", "windowShown", "stripRows"]);
 var C128 = /* @__PURE__ */ new Set(["origin", "config", "retained"]);
 var C129 = /* @__PURE__ */ new Set(["projectDir", "cwd", "target"]);
 var C130 = literal("unknown");
@@ -74183,11 +74303,15 @@ function read_DaemonFacts(v) {
     held: field(o, "held", read_readonly_DaemonEvent)
   };
 }
+function read_StripRows(v) {
+  return BRANDS.StripRows(v);
+}
 function read_DisplayFacts(v) {
   const o = closedFields(v, C127);
   return {
     windowIssue: field(o, "windowIssue", string),
-    ...optional(o, "windowShown", boolean)
+    ...optional(o, "windowShown", boolean),
+    ...optional(o, "stripRows", read_StripRows)
   };
 }
 function read_WorldState(v) {
@@ -77184,6 +77308,7 @@ var paneKey = ({
   pane
 }) => JSON.stringify([socket, server, pane]);
 var isServerPid = (pid2) => Number.isSafeInteger(pid2) && pid2 > 0;
+var PANE_ID = /^%[0-9]+$/;
 var SERVER_REPLACED = "tmux server was replaced";
 var sighting = (view, { server }) => !view ? { kind: "unobserved" } : view.serverPid === server ? { kind: "current", view } : { kind: "replaced" };
 var paneIn = (view, hint) => {
@@ -77991,7 +78116,7 @@ function toolbar(o, top, width) {
         "change auto-scroll speed"
       )
     );
-    controls.push(...o.extraControls?.(compact3) ?? []);
+    controls.push(...o.extraControls(compact3));
     return controls;
   }
   const full = make(false).reduce(
@@ -78048,12 +78173,11 @@ function textPanel(content, o) {
   const inner = width - inset - gutterWidth;
   const lines2 = content.flatMap((line) => line.copy().expandTabs().split("\n"));
   if (!lines2.length) lines2.push(o.background.blankCopy());
-  const prefix2 = o.leading?.copy().truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
-  const leadWidth = prefix2?.cellLength ?? 0;
+  const prefix2 = o.leading.copy().truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
   const toolAt = (top2) => {
     const rest3 = lines2[top2.line]?.plain.slice(top2.offset) ?? "";
     const glyphWidth = rest3 && !cellFit(rest3, asCellCol(1)).length ? 2 : 1;
-    const reserve = height === 1 ? leadWidth + glyphWidth : height === 2 && inner - leadWidth < 2 ? Math.min(inner, 2) : 0;
+    const reserve = height === 1 ? prefix2.cellLength + glyphWidth : height === 2 && inner - prefix2.cellLength < 2 ? Math.min(inner, 2) : 0;
     return toolbar(o, top2, Math.max(0, inner - reserve));
   };
   const firstTools = toolAt(TEXT_START);
@@ -78063,13 +78187,13 @@ function textPanel(content, o) {
     let nextLine = start;
     for (let i = 0; i < height; ++i) {
       const from = next3;
-      const lead = i === 0 ? leadWidth : 0;
+      const lead = i === 0 ? prefix2.cellLength : 0;
       const line = lines2[from.line];
       const footerRoom = inner - lead - footer.cellLength;
       const rest3 = line?.plain.slice(from.offset) ?? "";
       const last2 = i + 1 === height || !line || from.line + 1 === lines2.length && footerRoom >= 0 && cellFit(rest3, asCellCol(footerRoom)).length === rest3.length;
       const room = last2 ? Math.max(0, footerRoom) : inner - lead;
-      const nextRoom = last2 && ordered2(from, start) > 0 ? inner - leadWidth : i === 0 && height > 2 ? inner : room;
+      const nextRoom = last2 && ordered2(from, start) > 0 ? inner - prefix2.cellLength : i === 0 && height > 2 ? inner : room;
       const read3 = line && takeRow(line, from, room, nextRoom);
       if (read3) next3 = read3.next;
       const clipped2 = !!line && room === 1 && (inner === 1 || height === 1) && ordered2(from, next3) === 0;
@@ -78077,7 +78201,7 @@ function textPanel(content, o) {
       if (ordered2(nextLine, start) === 0) nextLine = next3;
       if (paint) {
         let row = o.background.blankCopy(" ".repeat(inset));
-        if (i === 0 && prefix2) row = row.append(prefix2);
+        if (i === 0) row = row.append(prefix2);
         if (clipped2) row = row.append("\u2026");
         else if (read3) row = row.append(line.slice(from.offset, read3.end));
         row = row.padRight(Math.max(0, inset + lead + room - row.cellLength));
@@ -78107,7 +78231,7 @@ function textPanel(content, o) {
     line: p2.line,
     offset: Math.min(p2.offset, lines2[p2.line].plain.length)
   };
-  const rowOf3 = (pos) => {
+  const rowOf4 = (pos) => {
     let low = 0, high = starts.length;
     while (low + 1 < high) {
       const mid = Math.floor((low + high) / 2);
@@ -78119,7 +78243,7 @@ function textPanel(content, o) {
   const { since, speed: speed2 } = o.scroll;
   const elapsed = since === null ? 0 : Math.max(0, o.tick - since);
   function backFrom(pos) {
-    let back4 = starts[Math.max(0, rowOf3(pos) - height)];
+    let back4 = starts[Math.max(0, rowOf4(pos) - height)];
     for (; ; ) {
       const prior = measure3(back4);
       if (ordered2(prior.next, pos) >= 0 || ordered2(prior.nextLine, back4) <= 0 || ordered2(prior.nextLine, pos) >= 0)
@@ -78175,7 +78299,7 @@ function textPanel(content, o) {
       else {
         const track2 = rows.length - 2;
         const fraction = track2 === 1 ? 0.5 : (i - 1) / (track2 - 1);
-        const to2 = fraction === 1 ? end : starts[Math.round(fraction * rowOf3(end))];
+        const to2 = fraction === 1 ? end : starts[Math.round(fraction * rowOf4(end))];
         rows[i] = row.append(gutter("\u2502", atTop(end) ? null : atText(to2)));
       }
     });
@@ -78661,11 +78785,11 @@ var SessionEffects = class {
     const { last: last2 } = given;
     const inFlight = last2?.passages ?? null;
     const basis = !given.transitions ? "off" : inFlight !== null && last2 !== null ? "compared" : "fresh";
-    const before = basis === "compared" ? (id2) => {
-      const record3 = last2.placements.get(id2);
+    const before = basis === "compared" ? (id3) => {
+      const record3 = last2.placements.get(id3);
       return record3?.kind === "drew" ? {
         drawing: record3.drawing,
-        passage: inFlight.get(id2) ?? null
+        passage: inFlight.get(id3) ?? null
       } : void 0;
     } : null;
     const reachedIds = /* @__PURE__ */ new Set();
@@ -78683,9 +78807,9 @@ var SessionEffects = class {
       fades: fading,
       leaves: leaving
     };
-    const begin = (transition2, id2, { ground }) => {
+    const begin = (transition2, id3, { ground }) => {
       const begun = EFFECT_CATALOGUE.transitions[transition2]({
-        z: noiseOffset(`${this.key}@${id2}`) * NOISE_DEPTH
+        z: noiseOffset(`${this.key}@${id3}`) * NOISE_DEPTH
       });
       return {
         name: transition2,
@@ -78694,31 +78818,31 @@ var SessionEffects = class {
         effect: fromGround(begun.effect, ground)
       };
     };
-    const over2 = ({ since, done }) => done(at - since);
-    const shown = (id2, drawing2, last3) => ({
+    const over3 = ({ since, done }) => done(at - since);
+    const shown = (id3, drawing2, last3) => ({
       drawing: drawing2,
-      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id2, drawing2) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
+      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id3, drawing2) : last3.passage !== null && !over3(last3.passage) ? last3.passage : null
     });
-    const gone = (id2, last3) => {
+    const gone = (id3, last3) => {
       if (last3 === void 0 || last3.drawing.opened || last3.drawing.own.length === 0)
         return void 0;
       if (last3.passage?.name === "dissolve")
-        return over2(last3.passage) ? void 0 : last3;
+        return over3(last3.passage) ? void 0 : last3;
       const held = { ...last3.drawing, own: last3.drawing.own.map(given.hold) };
-      return { drawing: held, passage: begin("dissolve", id2, held) };
+      return { drawing: held, passage: begin("dissolve", id3, held) };
     };
-    const reached = (id2, lines2) => {
-      if (reachedIds.has(id2))
-        throw new Error(`placement "${id2}" was reached twice in one frame`);
-      reachedIds.add(id2);
-      const last3 = before?.(id2);
-      const { drawing: drawing2, deeper } = given.returned(id2, lines2);
-      const now3 = drawing2 === null ? gone(id2, last3) : shown(id2, drawing2, last3);
+    const reached = (id3, lines2) => {
+      if (reachedIds.has(id3))
+        throw new Error(`placement "${id3}" was reached twice in one frame`);
+      reachedIds.add(id3);
+      const last3 = before?.(id3);
+      const { drawing: drawing2, deeper } = given.returned(id3, lines2);
+      const now3 = drawing2 === null ? gone(id3, last3) : shown(id3, drawing2, last3);
       if (now3 === void 0) return lines2;
       if (now3.passage !== null) {
-        passages.set(id2, now3.passage);
+        passages.set(id3, now3.passage);
         (now3.passage.name === "fade" ? fading : leaving).push({
-          placement: id2,
+          placement: id3,
           t: at - now3.passage.since
         });
       }
@@ -78797,8 +78921,8 @@ var SessionEffects = class {
         if (mine === void 0) byPlacement.set(placement.id, [owner2]);
         else mine.push(owner2);
       }
-      return [...byPlacement].flatMap(([id2, owners]) => {
-        const passage = passages.get(id2) ?? null;
+      return [...byPlacement].flatMap(([id3, owners]) => {
+        const passage = passages.get(id3) ?? null;
         return passage === null ? [] : [
           {
             timeline: onSession(at - passage.since),
@@ -81561,7 +81685,7 @@ var ObservableArrayAdministration = class {
       spyReportEnd();
     }
   }
-  notifyArraySplice_(index, added, removed) {
+  notifyArraySplice_(index, added, removed2) {
     const notifySpy = __MOBX_DEV__ && !this.owned_ && isSpyEnabled();
     const notify2 = hasListeners(this);
     const change = notify2 || notifySpy ? {
@@ -81570,9 +81694,9 @@ var ObservableArrayAdministration = class {
       debugObjectName: this.atom_.name_,
       type: SPLICE,
       index,
-      removed,
+      removed: removed2,
       added,
-      removedCount: removed.length,
+      removedCount: removed2.length,
       addedCount: added.length
     } : null;
     if (__MOBX_DEV__ && notifySpy) {
@@ -83461,10 +83585,10 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   const seen = /* @__PURE__ */ new Map();
   const minted2 = list4.map(
     (message, i) => {
-      const id2 = identityOf(message);
-      const occurrence = seen.get(id2) ?? 0;
-      seen.set(id2, occurrence + 1);
-      const stop2 = id2 * OCCURRENCES + Math.min(occurrence, OCCURRENCES - 1);
+      const id3 = identityOf(message);
+      const occurrence = seen.get(id3) ?? 0;
+      seen.set(id3, occurrence + 1);
+      const stop2 = id3 * OCCURRENCES + Math.min(occurrence, OCCURRENCES - 1);
       if (!plain.has(message)) return { ...message, stop: stop2 };
       return {
         ...message,
@@ -83568,8 +83692,8 @@ function viewedIndex(raw, list4) {
   return index < 0 ? null : { index: index + 1, scroll: state.scroll };
 }
 var MAX_VIEWER_ROWS = 20;
-function viewerRowCap(termRows) {
-  return Math.min(MAX_VIEWER_ROWS, termRows ?? MAX_VIEWER_ROWS);
+function viewerRowCap(bound) {
+  return Math.min(MAX_VIEWER_ROWS, bound);
 }
 function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   const { index, scroll } = at;
@@ -83789,18 +83913,18 @@ function mergeWithDefault(raw, dflt) {
     helpers: { ...dflt.helpers, ...raw.helpers ?? {} }
   };
 }
-function segmentDeltas(base, over2) {
+function segmentDeltas(base, over3) {
   const byName = (name, field2, delta) => delta[field2] === void 0 ? delta : { ...delta, [field2]: { ...base[name]?.[field2], ...delta[field2] } };
   return Object.fromEntries(
-    Object.entries(over2).map(([name, delta]) => [
+    Object.entries(over3).map(([name, delta]) => [
       name,
       byName(name, "partials", byName(name, "settings", delta))
     ])
   );
 }
-function presetDeltas(base, over2) {
+function presetDeltas(base, over3) {
   return Object.fromEntries(
-    Object.entries(over2).map(([name, delta]) => [
+    Object.entries(over3).map(([name, delta]) => [
       name,
       {
         ...delta,
@@ -83817,11 +83941,11 @@ function presetDeltas(base, over2) {
     ])
   );
 }
-function overlayByName(base, over2) {
+function overlayByName(base, over3) {
   return {
     ...base,
     ...Object.fromEntries(
-      Object.entries(over2).map(([name, delta]) => [
+      Object.entries(over3).map(([name, delta]) => [
         name,
         { ...base[name], ...delta }
       ])
@@ -84376,7 +84500,7 @@ var MENU_FUNC = "menu";
 var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key)`;
 var isDictCall = (e) => e.kind === "call" && e.name === "dict";
 var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
-var legalDisplayCount = (count) => cycleDisplayIssue("", count, 2) === void 0;
+var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
 function analyzeMenuCall(call) {
   const issue2 = (message) => ({ kind: "issue", message });
   const [applyArg, ...tail] = call.argExprs;
@@ -84561,18 +84685,18 @@ function synthesizePlacementMenus(config, issues) {
         const member = menuMember(apply5);
         const stateKey = menuStateKey(placement, apply5, options.key);
         const pageKey = menuPageKey(stateKey);
-        const identity3 = menuActionName(stateKey, member);
+        const identity4 = menuActionName(stateKey, member);
         const claimant = `${node.name}\0${index}`;
-        const prior = claimed.get(identity3);
+        const prior = claimed.get(identity4);
         if (prior !== void 0 && prior !== claimant) {
           issue2(
             node.name,
-            `two {{ menu }} disclosures resolve to the same identity ("${identity3}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
+            `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
           );
           continue;
         }
-        claimed.set(identity3, claimant);
-        actions[identity3] = disclosureCycleAction(stateKey, member);
+        claimed.set(identity4, claimant);
+        actions[identity4] = disclosureCycleAction(stateKey, member);
         variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
         variables[pageKey] = {
           kind: "state",
@@ -85712,7 +85836,7 @@ var presetGlobalsSpec = {
 var fixedSchema = {
   noun: "fixed placement",
   fields: Object.fromEntries(
-    FIXED_PLACEMENTS.map((id2) => [id2, fixedPlacementSettingsSpec()])
+    FIXED_PLACEMENTS.map((id3) => [id3, fixedPlacementSettingsSpec()])
   )
 };
 var PRESET_SCHEMA = {
@@ -85802,8 +85926,8 @@ function reportable(presence2) {
 }
 function absentPlacement(config, cells, presence2) {
   const placed3 = /* @__PURE__ */ new Map();
-  const add3 = (id2, at) => {
-    placed3.set(id2, [...placed3.get(id2) ?? [], at]);
+  const add3 = (id3, at) => {
+    placed3.set(id3, [...placed3.get(id3) ?? [], at]);
   };
   const trees = (f) => isRowsFragment(f) ? Object.values(f.rows) : [f];
   const fragments = [
@@ -85821,20 +85945,20 @@ function absentPlacement(config, cells, presence2) {
   const standsOnAbsent = (at) => presence2(at.seg).kind === "absent" || at.anchor !== void 0 && absent2.has(at.anchor);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [id2, at] of placed3)
-      if (!absent2.has(id2) && at.every(standsOnAbsent)) {
-        absent2.add(id2);
+    for (const [id3, at] of placed3)
+      if (!absent2.has(id3) && at.every(standsOnAbsent)) {
+        absent2.add(id3);
         grew = true;
       }
   }
-  return (id2) => absent2.has(id2);
+  return (id3) => absent2.has(id3);
 }
 function withoutUnplaced(config) {
-  let removed = 0;
+  let removed2 = 0;
   const declared = presenceOf(config.segments, /* @__PURE__ */ new Map());
   const placed3 = (name) => {
     const keep3 = declared(name).kind === "declared";
-    if (!keep3) removed += 1;
+    if (!keep3) removed2 += 1;
     return keep3;
   };
   const container = (node) => ({
@@ -85858,7 +85982,7 @@ function withoutUnplaced(config) {
       Object.entries(config.presets).map(([name, p2]) => [name, preset(p2)])
     )
   };
-  return removed === 0 ? config : result;
+  return removed2 === 0 ? config : result;
 }
 var EMPTY_ROW = {
   kind: "container",
@@ -86357,52 +86481,36 @@ var readingsAt = (clock) => ({ at: instantAt(clock), tick: tickAt(clock) });
 init_globals();
 var CLAUDE_MODEL_PATTERN = /^(?:(?:global|apac|au|eu|us|us-east-\d|us-west-\d|eu-west-\d|eu-central-\d)\.)?(?:anthropic\.|azure_ai\/|bedrock\/|vertex_ai\/)?claude-(?:(?<family>opus|sonnet|haiku)-(?<newMajor>\d+)(?:-(?<newMinor>\d))?|(?<oldMajor>\d+)(?:-(?<oldMinor>\d))?-(?<oldFamily>opus|sonnet|haiku))(?:[-@]\d{8})?(?:-v\d+:\d+)?(?:-latest)?$/i;
 var FRIENDLY_MODEL_PATTERN = /^(?<family>opus|sonnet|haiku)\s+(?<major>\d+)(?:\.(?<minor>\d))?$/i;
+function versionOf(family, major, minor) {
+  return family === void 0 || major === void 0 ? void 0 : { family, major, minor };
+}
+function idVersion(name) {
+  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups ?? {};
+  return versionOf(g.family, g.newMajor, g.newMinor) ?? versionOf(g.oldFamily, g.oldMajor, g.oldMinor);
+}
+function friendlyVersion(name) {
+  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups ?? {};
+  return versionOf(g.family, g.major, g.minor);
+}
+var versionText = ({ major, minor }) => [major, minor].filter((part) => part !== void 0).join(".");
 function formatModelName(rawName) {
   if (!rawName) {
     return "Claude";
   }
   const stripped = rawName.trim().replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*\[[^\]]*\]\s*$/, "").trim();
-  const match = stripped.match(CLAUDE_MODEL_PATTERN);
-  if (match?.groups) {
-    const { family, newMajor, newMinor, oldMajor, oldMinor, oldFamily } = match.groups;
-    const modelFamily = family || oldFamily;
-    const major = newMajor || oldMajor;
-    const minor = newMinor || oldMinor;
-    if (modelFamily && major) {
-      const capitalizedFamily = modelFamily.charAt(0).toUpperCase() + modelFamily.slice(1).toLowerCase();
-      const version = minor ? `${major}.${minor}` : major;
-      return `${capitalizedFamily} ${version}`;
-    }
-  }
-  const friendly = stripped.match(FRIENDLY_MODEL_PATTERN);
-  if (friendly?.groups) {
-    const family = friendly.groups.family;
-    const major = friendly.groups.major;
-    const minor = friendly.groups.minor;
-    const capitalizedFamily = family.charAt(0).toUpperCase() + family.slice(1).toLowerCase();
-    const version = minor ? `${major}.${minor}` : major;
-    return `${capitalizedFamily} ${version}`;
-  }
-  return stripped || rawName;
+  const version = idVersion(stripped) ?? friendlyVersion(stripped);
+  if (version === void 0) return stripped || rawName;
+  const { family } = version;
+  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${versionText(version)}`;
 }
 function shortenModelName(formatted) {
-  const match = formatted.match(FRIENDLY_MODEL_PATTERN);
-  if (!match?.groups) return formatted;
-  const family = match.groups.family;
-  const major = match.groups.major;
-  const minor = match.groups.minor;
-  const initial2 = family.charAt(0).toUpperCase();
-  const version = minor ? `${major}.${minor}` : major;
-  return `${initial2}${version}`;
+  const version = friendlyVersion(formatted);
+  return version === void 0 ? formatted : `${version.family.charAt(0).toUpperCase()}${versionText(version)}`;
 }
 function abbreviatePath(path42) {
   const segments = path42.split("/");
-  const lastIndex = segments.length - 1;
-  return segments.map((seg2, i) => {
-    if (i === lastIndex) return seg2;
-    const abbreviated = seg2.match(/^\.*./);
-    return abbreviated ? abbreviated[0] : seg2;
-  }).join("/");
+  const abbreviated = segments.slice(0, -1).map((seg2) => seg2.replace(/^(\.*.)[^]*$/, "$1"));
+  return [...abbreviated, segments.at(-1)].join("/");
 }
 
 // src/template-engine/cascade.ts
@@ -86937,9 +87045,9 @@ function dateInput(value, calendar) {
 }
 var DisplayDate = class extends Date {
   #describe;
-  constructor(instant, describe3) {
+  constructor(instant, describe2) {
     super(instant);
-    this.#describe = describe3;
+    this.#describe = describe2;
   }
   toString() {
     return Number.isNaN(this.getTime()) ? "Invalid Date" : this.#describe(this);
@@ -87076,7 +87184,7 @@ function dateFunctions(timeZone, clock) {
       validUntil: dateBoundary(until2)
     })
   );
-  const describe3 = (date) => {
+  const describe2 = (date) => {
     const zone = calendar.nameAt(date, "long");
     const local = apply4(
       sprig,
@@ -87090,7 +87198,7 @@ function dateFunctions(timeZone, clock) {
   const display = (value) => {
     if (!(value instanceof Date))
       throw new Error("Sprig date function did not return a Date");
-    return new DisplayDate(value.getTime(), describe3);
+    return new DisplayDate(value.getTime(), describe2);
   };
   const bind3 = (name, fn) => {
     const spec = sprig[name];
@@ -87846,8 +87954,8 @@ function settingFor(label3, values2) {
     default: first2
   };
 }
-function fragmentOf(file, { dir, storage }, id2, { source: source2, json: json2 }, { home }) {
-  const ns = pluginNs(id2);
+function fragmentOf(file, { dir, storage }, id3, { source: source2, json: json2 }, { home }) {
+  const ns = pluginNs(id3);
   const issues = [];
   const fail2 = () => {
     throw new ConfigError(file, issues);
@@ -87933,7 +88041,7 @@ function fragmentOf(file, { dir, storage }, id2, { source: source2, json: json2 
       setKeysUnder(ns, validateActions(ctx, json2.actions, { dir }))
     )
   };
-  issues.push(...wrongScopeRefs(authored, id2));
+  issues.push(...wrongScopeRefs(authored, id3));
   const fragment = boundToSelf(ns, authored);
   refuseMintedKeys(ctx, fragment, checkMenuDecls(ctx, fragment));
   for (const [where, template] of fragmentTemplates(fragment)) {
@@ -88024,10 +88132,10 @@ var SEGMENT_TEMPLATE_FIELDS = [
   "fg",
   "when"
 ];
-function wrongScopeRefs(fragment, id2) {
+function wrongScopeRefs(fragment, id3) {
   const helpers = fragment.helpers ?? {};
-  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id2.scope).map(
-    (scope) => ({ scope, ns: pluginNs({ scope, name: id2.name }) })
+  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id3.scope).map(
+    (scope) => ({ scope, ns: pluginNs({ scope, name: id3.name }) })
   );
   const issues = /* @__PURE__ */ new Map();
   const check = (where, ref2, read3) => {
@@ -88036,7 +88144,7 @@ function wrongScopeRefs(fragment, id2) {
     const dot = read3 ? "." : "";
     issues.set(`${where}\0${ref2}`, {
       path: where,
-      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id2)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
+      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id3)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
     });
   };
   const templates = [
@@ -88336,14 +88444,14 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
     for (const node of walkNodes(tree)) {
       if (node.kind !== "segment" || presence2(node.name).kind !== "declared")
         continue;
-      const id2 = placementId(node);
-      byId.set(id2, [...byId.get(id2) ?? [], node]);
+      const id3 = placementId(node);
+      byId.set(id3, [...byId.get(id3) ?? [], node]);
     }
-    for (const [id2, nodes] of byId) {
+    for (const [id3, nodes] of byId) {
       if (nodes.length < 2) continue;
       ctx.issues.push({
         path: layoutKey,
-        message: `${layoutKey} has ${nodes.length} placements with the id "${id2}" \u2014 an id names one placement (its settings, its menus' open state, and edit mode all address it), so give each placement a distinct id. A placement without an "id" takes its segment's name.`,
+        message: `${layoutKey} has ${nodes.length} placements with the id "${id3}" \u2014 an id names one placement (its settings, its menus' open state, and edit mode all address it), so give each placement a distinct id. A placement without an "id" takes its segment's name.`,
         line: layoutLine
       });
     }
@@ -88424,12 +88532,12 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
       checkLayoutTree(preset.root, `presets.${name}.root`);
   }
   for (const [name, preset] of Object.entries(cfg.presets)) {
-    for (const [id2, settings] of Object.entries(preset.fixedPlacements ?? {})) {
-      const path42 = ["presets", name, "fixedPlacements", id2];
+    for (const [id3, settings] of Object.entries(preset.fixedPlacements ?? {})) {
+      const path42 = ["presets", name, "fixedPlacements", id3];
       checkPlacementSettings(
         ctx,
         settingsOf({}, cfg.styles),
-        { kind: "segment", name: id2, settings },
+        { kind: "segment", name: id3, settings },
         path42.join("."),
         findKeyLine(ctx.source, path42)
       );
@@ -91299,10 +91407,10 @@ function baseOf(config, sessionPick) {
     return bases[depth === -1 ? SELECTORS.length : depth];
   };
 }
-function differing(rows, session, baseOf2, targetOf) {
+function differing(rows, session, baseOf2, targetOf2) {
   return rows.flatMap(([name, row]) => {
     const value = spelled(session, name);
-    return value === null || value === spelled(baseOf2(name), name) ? [] : [{ ...row, value, target: targetOf(row) }];
+    return value === null || value === spelled(baseOf2(name), name) ? [] : [{ ...row, value, target: targetOf2(row) }];
   });
 }
 function sessionSettingValue(config, sessionPick, name) {
@@ -91368,10 +91476,10 @@ function orderedGroups(config) {
   const ranges = /* @__PURE__ */ new Map();
   for (const row of settingTable(config).placements) {
     if (!rangeOf(row.decl)) continue;
-    const id2 = row.key.slice(0, row.key.lastIndexOf("."));
-    const group = ranges.get(id2) ?? [];
+    const id3 = row.key.slice(0, row.key.lastIndexOf("."));
+    const group = ranges.get(id3) ?? [];
     group.push(row);
-    ranges.set(id2, group);
+    ranges.set(id3, group);
   }
   const groups = [...ranges.values()].filter(
     (group) => group.some((r) => rangeOf(r.decl)?.atLeast)
@@ -91490,10 +91598,13 @@ function fileHeldSettings(raw) {
     )
   );
 }
-function unsavedCount(config, sessionPick) {
-  return settingDrafts(config, sessionPick).length + placementDrafts(config, sessionPick).length;
+function draftKeys(config, sessionPick) {
+  return [
+    ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
+    ...placementDrafts(config, sessionPick).map((p2) => p2.key)
+  ];
 }
-function settingCounts(config, fileHeld, sessionPick) {
+function settingCounts(config, drawn, fileHeld, sessionPick) {
   const drafts = settingDrafts(config, sessionPick);
   const drafted = new Set(drafts.map((d) => d.configKey));
   const resettable = perSetting(
@@ -91501,7 +91612,7 @@ function settingCounts(config, fileHeld, sessionPick) {
   );
   const themeDefault = themeDefaultSave(config, sessionPick);
   return {
-    unsaved: unsavedCount(config, sessionPick),
+    unsaved: draftKeys(drawn, sessionPick).length,
     resettable,
     themeDefault: themeDefault.kind === "look" && themeDefault.differs ? { differs: true, theme: themeDefault.theme } : { differs: false }
   };
@@ -91710,8 +91821,8 @@ function combinedWarnings(records) {
     const earlier = new Map(seen);
     for (const warning of record3.warnings) {
       const { key } = warning;
-      const count = earlier.get(key) ?? 0;
-      if (count > 0) earlier.set(key, count - 1);
+      const count2 = earlier.get(key) ?? 0;
+      if (count2 > 0) earlier.set(key, count2 - 1);
       else {
         seen.set(key, (seen.get(key) ?? 0) + 1);
         listed.push(warning);
@@ -91794,28 +91905,28 @@ var PresentedFrames = class {
     this.configs.set(config, token);
     return token;
   }
-  accept(id2, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
+  accept(id3, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
     const prior = this.sessions.get(session) ?? { surfaces: {} };
     const previous2 = prior.surfaces[by];
-    if (previous2 !== void 0 && id2 <= previous2.id) return null;
+    if (previous2 !== void 0 && id3 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion: left, menu, ...surface } = frame2;
     const handed2 = handedMotion(left);
     const held = prior.motion;
     let motion = held;
-    if (handed2 && (held === void 0 || id2 > held.id)) {
+    if (handed2 && (held === void 0 || id3 > held.id)) {
       let anchor = handed2.anchor;
       if (checkpoint && transition2 && anchor.playing && (!sameClock(transition2.clock, anchor) || !sameClock(held?.motion.anchor, anchor))) {
         anchor = checkpoint(transition2, anchor);
       }
       motion = {
-        id: id2,
+        id: id3,
         drawing: drawing2,
         motion: anchor === handed2.anchor ? handed2 : { ...handed2, anchor }
       };
     }
-    const next3 = { ...surface, id: id2, target };
-    const newer = latest === void 0 || id2 > latest.id;
+    const next3 = { ...surface, id: id3, target };
+    const newer = latest === void 0 || id3 > latest.id;
     const faults = faultsNote(
       surface.diagnostics.faults,
       previous2?.diagnostics.faults
@@ -93551,10 +93662,10 @@ function recordFrom(last2, source2) {
 function beginRecord(source2, returned2) {
   const placements = /* @__PURE__ */ new Map();
   return {
-    placed: (id2, lines2) => {
-      const { drawing: drawing2 } = returned2(id2, lines2);
+    placed: (id3, lines2) => {
+      const { drawing: drawing2 } = returned2(id3, lines2);
       placements.set(
-        id2,
+        id3,
         drawing2 === null ? HIDDEN_RECORD : { kind: "drew", drawing: drawing2 }
       );
       return lines2;
@@ -95328,7 +95439,7 @@ function swatchesFuncs(runtime, activeSegment) {
         }
         const drawnAt = activeSegment.drawnAt();
         const { options } = apply5;
-        const count = options.length;
+        const count2 = options.length;
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
@@ -95371,7 +95482,7 @@ function swatchesFuncs(runtime, activeSegment) {
             active2.bg
           ),
           closeOn(active2.palette, active2.bg, drawnAt),
-          count === 0 ? [] : steps2
+          count2 === 0 ? [] : steps2
         );
         return line;
       },
@@ -95827,9 +95938,9 @@ function splitCellsIntoLines(cells) {
 }
 
 // src/dsl/node-registry.ts
-var segmentRow = (id2, nth) => JSON.stringify(["seg", id2, nth]);
-var dropRow = (id2, key, nth) => JSON.stringify(["drop", id2, key, nth]);
-var composedRow = (id2) => JSON.stringify(["row", id2]);
+var segmentRow = (id3, nth) => JSON.stringify(["seg", id3, nth]);
+var dropRow = (id3, key, nth) => JSON.stringify(["drop", id3, key, nth]);
+var composedRow = (id3) => JSON.stringify(["row", id3]);
 function composedRowOf(container) {
   const placed3 = [...walkNodes(container)].filter(
     (node) => node.kind === "segment"
@@ -95841,13 +95952,13 @@ var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
 function within3(parent, own2) {
   return own2.kind === "shown" || own2.kind === "failed" && parent.kind === "pending" ? parent : own2;
 }
-function returnedBy(id2, lines2) {
+function returnedBy(id3, lines2) {
   const own2 = [];
   const deeper = [];
   let ground;
   for (const line of lines2) {
     (line.band === "own" ? own2 : deeper).push(line);
-    ground ??= line.cells.find((cell3) => cell3.placement.id === id2)?.placement.ground;
+    ground ??= line.cells.find((cell3) => cell3.placement.id === id3)?.placement.ground;
   }
   return {
     drawing: ground === void 0 ? null : { own: own2, opened: deeper.length > 0, ground },
@@ -95945,10 +96056,10 @@ function placeChildren(node, at) {
   }
   const axis = AXIS_OF[node.direction];
   const distribution = placedBy(node.distribution);
-  const [places, count, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf2(laid), widthOf2(laid) - 1];
+  const [places, count2, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf2(laid), widthOf2(laid) - 1];
   return places.map((index) => ({
     index,
-    count,
+    count: count2,
     distribution,
     axis,
     lineStart: 0,
@@ -96152,7 +96263,7 @@ function ownAnswer(evaluate) {
     return waitingOn(pending);
   }
 }
-function drawnRows2(segment, layoutOf, id2) {
+function drawnRows2(segment, layoutOf, id3) {
   const { styles, fragments, lead, trail, drops, open: open2 } = segment;
   const baseStyle = open2 ? styles.trigger : styles.closed;
   const layout = layoutOf(baseStyle);
@@ -96166,7 +96277,7 @@ function drawnRows2(segment, layoutOf, id2) {
     }),
     band: "own",
     place: "flow",
-    row: segmentRow(id2, i)
+    row: segmentRow(id3, i)
   }));
   return {
     styles,
@@ -96179,7 +96290,7 @@ function drawnRows2(segment, layoutOf, id2) {
       band: "deeper",
       place: "flow",
       row: dropRow(
-        id2,
+        id3,
         drop2.key,
         drops.slice(0, i).filter((each) => each.key === drop2.key).length
       )
@@ -97171,10 +97282,10 @@ function compileIdentityOf(config, region) {
   const input = compileInputOf(config, region);
   return { config, key: compileKey(input), input };
 }
-function registerCompiled(identity3, registry2, at, compile, scopes = EVERY_SCOPE) {
+function registerCompiled(identity4, registry2, at, compile, scopes = EVERY_SCOPE) {
   return {
-    compiled: compile(identity3.key, identity3.input),
-    loadWarnings: declareDslVariables(identity3.config, registry2, at, scopes)
+    compiled: compile(identity4.key, identity4.input),
+    loadWarnings: declareDslVariables(identity4.config, registry2, at, scopes)
   };
 }
 function compileInputOf(config, region) {
@@ -97685,13 +97796,13 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
         closeDisclosure: (key) => disclosureCloseFragment(registry2.session(), key),
         placed: (node2, lines3) => {
           if (lines3.length > 0) drawnSlots.push(...node2.slots);
-          const { id: id2 } = node2.placement;
-          return record3.placed(id2, motion.placed(id2, lines3));
+          const { id: id3 } = node2.placement;
+          return record3.placed(id3, motion.placed(id3, lines3));
         },
-        lastDrawn: (id2) => {
-          if (last2) return last2.placements.get(id2);
+        lastDrawn: (id3) => {
+          if (last2) return last2.placements.get(id3);
           if (!priorLayout) return void 0;
-          const prior = priorLayout.placements.get(id2);
+          const prior = priorLayout.placements.get(id3);
           return prior?.kind === "drew" && prior.drawing.own.some(
             (line) => line.cells.some((cell3) => priorLayout.wrapped.has(cell3))
           ) ? prior : void 0;
@@ -97855,8 +97966,8 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       memory,
       warnings,
       segments: new Map(
-        Array.from(segmentCells, ([id2, cells]) => [
-          id2,
+        Array.from(segmentCells, ([id3, cells]) => [
+          id3,
           cells.flatMap(
             (cell3) => cellParts({ ...cell3, text: sizes.get(cell3) ?? cell3.text })
           )
@@ -98865,7 +98976,7 @@ var RenderCache = class {
     this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
-    this.observers = opts.observers ?? {};
+    this.observers = opts.observers;
   }
   // A `config` turn: what discovery found at `origin` now. The offer is
   // recorded before its entry, when it has one, reconciles with it, so a load
@@ -99053,7 +99164,7 @@ var RenderCache = class {
         `render-cache entry projectDir=${projectDir} cwd=${cwd2} load=${entry.state.load.key.slice(0, 12)} compile=${entry.state.load.compile.key.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`
       ),
       // An entry just created was drawn by no session.
-      () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind)
+      () => this.observers.onReload(entry, [], { kind: "open" }, loaded.kind)
     ]);
     return entry;
   }
@@ -99150,7 +99261,7 @@ var RenderCache = class {
       );
     }
     this.dropOwned(sessionId2, /* @__PURE__ */ new Set([entry, entry.whole]));
-    this.observers.onViewChanged?.(sessionId2);
+    this.observers.onViewChanged(sessionId2);
   }
   // Whether `drawn` is a current load of what `session` is drawn from now,
   // read without touching an entry.
@@ -99276,7 +99387,7 @@ var RenderCache = class {
         facts,
         {
           source: this.deps.source,
-          changed: (sid) => this.observers.onViewChanged?.(sid),
+          changed: (sid) => this.observers.onViewChanged(sid),
           log: this.log,
           configAccess: () => this.accessTo(entry),
           whole: () => ({
@@ -99690,7 +99801,7 @@ var RenderCache = class {
       // and charges the views it reopened, once their predecessors are
       // retired.
       () => this.fit(entry),
-      () => this.observers.onReload?.(entry, sessions, cause, loaded.kind)
+      () => this.observers.onReload(entry, sessions, cause, loaded.kind)
     ]);
   }
   get size() {
@@ -99709,16 +99820,17 @@ var RenderCache = class {
   }
   // [LAW:single-enforcer] Receipt targets live as long as their view and
   // surface do. The owner accepts only an observation from the current one.
-  acceptFrame(id2, candidate) {
+  acceptFrame(id3, candidate) {
     const { session, by, target } = candidate;
     if (this.views.get(session)?.presentationTargets[by] !== target)
       return null;
-    if (!candidate.transition) return this.presentations.accept(id2, candidate);
+    if (!candidate.transition) return this.presentations.accept(id3, candidate);
     return runInAction(
-      () => this.presentations.accept(id2, candidate, (drawn, clock) => {
+      () => this.presentations.accept(id3, candidate, (drawn, clock) => {
         const store = this.deps.sessionState;
-        const current = readTransition(
-          store.get(session, SETTINGS_TRANSITION_KEY)
+        const current = heldRecord(
+          readTransition(store.get(session, SETTINGS_TRANSITION_KEY)),
+          this.log
         );
         if (!current || sameClock(current.clock, clock)) return clock;
         if (!sameTracks(current, drawn)) return current.clock;
@@ -99873,7 +99985,6 @@ function readingOf(hook, read3, sourceLabel) {
 
 // src/agents/antigravity-transcript.ts
 init_globals();
-var NO_USAGE2 = { kind: "none" };
 var ANTIGRAVITY_STEP_TYPES = /* @__PURE__ */ new Set([
   "USER_INPUT",
   "SYSTEM_MESSAGE",
@@ -99935,22 +100046,12 @@ function antigravityCallsOf(toolCalls, stepIndex) {
   }
   return { kind: "read", started: started2, todos: todos2 };
 }
-function antigravityUsageOf(parsed2) {
-  const fields4 = [
-    ["input_tokens", "input_tokens"],
-    ["output_tokens", "output_tokens"],
-    ["cache_read_tokens", "cache_read_input_tokens"]
-  ];
-  const counts = {};
-  for (const [source2, target] of fields4) {
-    const value = parsed2[source2];
-    if (value === void 0 || value === null) continue;
-    if (typeof value !== "number" || !Number.isFinite(value))
-      return { kind: "malformed" };
-    counts[target] = value;
-  }
-  return Object.keys(counts).length === 0 ? NO_USAGE2 : { kind: "counts", counts };
-}
+var ANTIGRAVITY_COUNTS = {
+  input_tokens: "input_tokens",
+  output_tokens: "output_tokens",
+  cache_creation_input_tokens: void 0,
+  cache_read_input_tokens: "cache_read_tokens"
+};
 function parseAntigravityStep(parsed2) {
   const type3 = parsed2.type;
   if (typeof type3 !== "string" || !ANTIGRAVITY_STEP_TYPES.has(type3))
@@ -99997,10 +100098,12 @@ function parseAntigravityStep(parsed2) {
       };
     }
     case "PLANNER_RESPONSE": {
-      const read3 = antigravityUsageOf(parsed2);
-      if (read3.kind === "malformed")
+      const usage = tokenCountsOf((key) => {
+        const source2 = ANTIGRAVITY_COUNTS[key];
+        return source2 === void 0 ? void 0 : parsed2[source2];
+      });
+      if (usage === MALFORMED_USAGE)
         return dropped("has usage whose counts are not numbers");
-      const usage = read3.kind === "counts" ? read3.counts : void 0;
       const made = parsed2.status === "CANCELED" ? void 0 : parsed2.tool_calls;
       const calls = antigravityCallsOf(made, stepIndex);
       if (calls.kind === "malformed") return dropped(calls.reason);
@@ -100094,8 +100197,8 @@ function antigravityQuotaFamily(hook) {
   const { model } = hook;
   if (typeof model !== "object" || model === null || Array.isArray(model))
     return null;
-  const { id: id2, display_name } = model;
-  const label3 = `${typeof id2 === "string" ? id2 : ""} ${typeof display_name === "string" ? display_name : ""}`;
+  const { id: id3, display_name } = model;
+  const label3 = `${typeof id3 === "string" ? id3 : ""} ${typeof display_name === "string" ? display_name : ""}`;
   return THIRD_PARTY_MODEL_RE.test(label3) ? "3p" : "gemini";
 }
 function readAntigravityQuotaWindow(family, windowSuffix) {
@@ -100402,7 +100505,7 @@ function claudeTodayTarget(dirs) {
     }
   };
 }
-var CLAUDE_STATUSLINE_RESERVE = 2;
+var CLAUDE_STATUSLINE_RESERVE = 4;
 var CLAUDE_CODE_AGENT = {
   id: CLAUDE_CODE_AGENT_ID,
   displayName: "Claude Code",
@@ -100462,16 +100565,16 @@ function feederOf(raw) {
   const marker2 = raw[FEEDER_MARKER];
   return { name: marker2?.name, pid: marker2?.pid };
 }
-function externalFeederDefinition(id2, displayName = id2) {
+function externalFeederDefinition(id3, displayName = id3) {
   return {
-    id: id2,
+    id: id3,
     displayName,
     // A feeder's own shells carry no variable of cc-candybar's choosing.
     sessionVariables: { sessionId: null, projectDir: null, dataDir: null },
     statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
     client: { kind: "feeder" },
     hook: {
-      match: (raw) => feederOf(raw).name === id2,
+      match: (raw) => feederOf(raw).name === id3,
       knownTopLevelFields: KNOWN_FEEDER_TOP_LEVEL,
       privateFields: NO_PRIVATE_FIELDS2,
       parse: (raw) => ({
@@ -100529,11 +100632,11 @@ function agentForHook(raw) {
     reason: `field 'feeder.name' names ${registered3.displayName}, whose own payload this is not`
   };
 }
-function agentOf(id2) {
-  return BY_ID.get(id2) ?? externalFeederDefinition(id2);
+function agentOf(id3) {
+  return BY_ID.get(id3) ?? externalFeederDefinition(id3);
 }
-function relaunchDriverOf(id2) {
-  const { actions } = agentOf(id2);
+function relaunchDriverOf(id3) {
+  const { actions } = agentOf(id3);
   return actions.kind === "pane" && actions.attachRelaunch ? actions.driver : null;
 }
 
@@ -100610,7 +100713,7 @@ function sessionEnvironment(reported2, facts, names) {
 var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
 function commandOf({ sessionVariables, launch }, place, dataDir, args) {
   const variable = sessionVariables.dataDir;
-  const flag2 = launch.addDirFlag;
+  const flag3 = launch.addDirFlag;
   return {
     dir: place.projectDir,
     env: [
@@ -100620,7 +100723,7 @@ function commandOf({ sessionVariables, launch }, place, dataDir, args) {
     program: launch.program,
     args: [
       ...args,
-      ...flag2 === null ? [] : place.addedDirs.flatMap((dir) => [flag2, dir])
+      ...flag3 === null ? [] : place.addedDirs.flatMap((dir) => [flag3, dir])
     ]
   };
 }
@@ -101191,9 +101294,20 @@ function renderWidth(hints, sighting2) {
   );
 }
 function firstPending(...lanes) {
-  const lane = lanes.find((l) => l.kind === "pending");
-  return lane?.kind === "pending" ? PENDING : void 0;
+  return lanes.some((l) => l.kind === "pending") ? PENDING : void 0;
 }
+function over(reading, project) {
+  switch (reading.kind) {
+    case "pending":
+      return PENDING;
+    case "failed":
+    case "absent":
+      return void 0;
+    case "ok":
+      return project(reading.value);
+  }
+}
+var identity2 = (value) => value;
 var unstamped = (fact) => {
   switch (fact.kind) {
     case "pending":
@@ -101229,23 +101343,12 @@ function composePayload(facts, inputs, draw3) {
     hostName: unstamped(built.hostName),
     hostUser: unstamped(built.hostUser)
   };
-  const over2 = (reading, project) => {
-    switch (reading.kind) {
-      case "pending":
-        return PENDING;
-      case "failed":
-      case "absent":
-        return void 0;
-      case "ok":
-        return project(reading.value);
-    }
-  };
   const valueOf3 = (reading) => reading.kind === "ok" ? reading.value : void 0;
   const tmuxPane = paneHint(hints.tmux);
-  const git = lanes.git.kind === "pending" ? PENDING : lanes.git.kind === "ok" ? projectGitInfo(lanes.git.value, lanes.pr) : void 0;
-  const tmuxValue = lanes.tmux.kind === "pending" ? PENDING : valueOf3(lanes.tmux)?.session;
-  const hostName = lanes.hostName.kind === "pending" ? PENDING : valueOf3(lanes.hostName);
-  const hostUser = lanes.hostUser.kind === "pending" ? PENDING : valueOf3(lanes.hostUser);
+  const git = over(lanes.git, (info) => projectGitInfo(info, lanes.pr));
+  const tmuxValue = over(lanes.tmux, (tmux2) => tmux2.session);
+  const hostName = over(lanes.hostName, identity2);
+  const hostUser = over(lanes.hostUser, identity2);
   const autoCompactValue = lanes.autoCompact.kind === "absent" ? void 0 : firstPending(lanes.context) ?? projectAutoCompact(
     lanes.autoCompact,
     valueOf3(lanes.context)?.window?.maxTokens
@@ -101253,8 +101356,8 @@ function composePayload(facts, inputs, draw3) {
   const fiveHour = valueOf3(sections.fiveHour);
   const sevenDay = valueOf3(sections.sevenDay);
   const burn = firstPending(lanes.usage, lanes.metrics) ?? burnOf(valueOf3(lanes.usage)?.cost, valueOf3(lanes.metrics)?.sessionDuration);
-  const speedPayload = over2(lanes.speed, speedPayloadOf);
-  const sessionPayload = over2(
+  const speedPayload = over(lanes.speed, speedPayloadOf);
+  const sessionPayload = over(
     lanes.usage,
     (usage) => pickNonNull({
       cost: usage.cost,
@@ -101262,7 +101365,7 @@ function composePayload(facts, inputs, draw3) {
       tokens: usage.tokens
     })
   );
-  const metricsPayload = over2(
+  const metricsPayload = over(
     lanes.metrics,
     (metrics) => pickNonNull({
       lastResponseTime: metrics.lastResponseTime,
@@ -101274,15 +101377,15 @@ function composePayload(facts, inputs, draw3) {
       linesRemoved: metrics.linesRemoved
     })
   );
-  const activityPayload = over2(lanes.activity, projectActivity);
-  const contextPayload = over2(lanes.context, (context) => ({
+  const activityPayload = over(lanes.activity, projectActivity);
+  const contextPayload = over(lanes.context, (context) => ({
     totalTokens: context.totalTokens,
     ...context.window !== null && {
       contextLeft: context.window.contextLeftPercentage,
       maxTokens: context.window.maxTokens
     }
   }));
-  const cachePayload = over2(lanes.cache, (expiresAt) => ({
+  const cachePayload = over(lanes.cache, (expiresAt) => ({
     expiresAt
   }));
   const { home, location } = inputs;
@@ -101414,14 +101517,14 @@ function instantFacts(builtins, at, calendar) {
   return { today: todayOf(builtins.today, at, calendar) };
 }
 function todayOf(fact, at, calendar) {
-  if (fact.kind === "pending") return PENDING;
-  if (fact.kind !== "ok") return void 0;
-  const today = projectToday(fact.value, at, calendar);
-  return today.kind === "ok" ? {
-    cost: today.value.cost,
-    unpriced: today.value.unpriced,
-    tokens: today.value.tokens
-  } : void 0;
+  return over(fact, (facts) => {
+    const today = projectToday(facts, at, calendar);
+    return today.kind === "ok" ? {
+      cost: today.value.cost,
+      unpriced: today.value.unpriced,
+      tokens: today.value.tokens
+    } : void 0;
+  });
 }
 function projectAutoCompact(outcome, contextWindow) {
   switch (outcome.kind) {
@@ -101476,67 +101579,54 @@ function pickNonNull(src) {
   return any2 ? out : void 0;
 }
 function projectGitInfo(info, pullRequest) {
-  const field2 = (oc) => oc.kind === "ok" ? oc.value : void 0;
-  const aheadBehind = field2(info.aheadBehind);
-  const sha = field2(info.sha);
-  const operation = field2(info.operation);
-  const committedAt = field2(info.committedAt);
-  const stash = field2(info.stashCount);
-  const upstream = field2(info.upstream);
-  const tracking2 = field2(trackingOf(info.upstream, info.aheadBehind));
-  const repoName = field2(info.repoName);
-  const repoUrl = field2(info.repoUrl);
   const pr = pullRequest.kind === "pending" ? pullRequest : prOfHead(pullRequest, info.head);
-  let prFields = {};
-  switch (pr.kind) {
-    case "pending": {
-      const p2 = PENDING;
-      prFields = {
-        prNumber: p2,
-        prState: p2,
-        prUrl: p2,
-        prError: p2,
-        prEarlier: p2
-      };
-      break;
-    }
-    case "ok":
-      prFields = {
-        prNumber: pr.value.number,
-        prState: pr.value.state,
-        prUrl: pr.value.url
-      };
-      break;
-    case "failed":
-      prFields = { prError: pr.reason };
-      break;
-    case "earlier":
-      prFields = { prEarlier: pr.value.state };
-      break;
-    case "absent":
-      break;
-  }
   return {
     branch: info.branch,
     status: info.status,
-    ...aheadBehind !== void 0 && {
-      ahead: aheadBehind.ahead,
-      behind: aheadBehind.behind
-    },
+    ...okFields(info.aheadBehind, ({ ahead, behind: behind2 }) => ({ ahead, behind: behind2 })),
     staged: info.workingTree.staged,
     unstaged: info.workingTree.unstaged,
     untracked: info.workingTree.untracked,
     conflicts: info.workingTree.conflicts,
-    ...sha !== void 0 && { sha },
-    ...operation !== void 0 && { operation },
-    ...committedAt !== void 0 && { committedAt },
-    ...stash !== void 0 && { stash },
-    ...upstream !== void 0 && { upstream },
-    ...tracking2 !== void 0 && { tracking: tracking2 },
-    ...repoName !== void 0 && { repoName },
-    ...repoUrl !== void 0 && { repoUrl },
-    ...prFields
+    ...okFields(info.sha, (sha) => ({ sha })),
+    ...okFields(info.operation, (operation) => ({ operation })),
+    ...okFields(info.committedAt, (committedAt) => ({ committedAt })),
+    ...okFields(info.stashCount, (stash) => ({ stash })),
+    ...okFields(info.upstream, (upstream) => ({ upstream })),
+    ...okFields(trackingOf(info.upstream, info.aheadBehind), (tracking2) => ({
+      tracking: tracking2
+    })),
+    ...okFields(info.repoName, (repoName) => ({ repoName })),
+    ...okFields(info.repoUrl, (repoUrl) => ({ repoUrl })),
+    ...prFieldsOf(pr)
   };
+}
+function okFields(outcome, fields4) {
+  return outcome.kind === "ok" ? fields4(outcome.value) : {};
+}
+function prFieldsOf(pr) {
+  switch (pr.kind) {
+    case "pending":
+      return {
+        prNumber: PENDING,
+        prState: PENDING,
+        prUrl: PENDING,
+        prError: PENDING,
+        prEarlier: PENDING
+      };
+    case "ok":
+      return {
+        prNumber: pr.value.number,
+        prState: pr.value.state,
+        prUrl: pr.value.url
+      };
+    case "failed":
+      return { prError: pr.reason };
+    case "earlier":
+      return { prEarlier: pr.value.state };
+    case "absent":
+      return {};
+  }
 }
 
 // src/daemon/foundations/session-files.ts
@@ -101956,9 +102046,16 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const { terminal } = setup;
   const width = terminal === void 0 ? payload.term.cols : renderWidth(terminal, view.source.sighting());
   const rows = viewerRowCap(
-    terminal === void 0 ? view.source.hints().termRows : terminal.termRows
+    statuslineBound(
+      terminal === void 0 ? view.source.hints().termRows : terminal.termRows,
+      document.displays.stripRows
+    )
   );
-  noteFacts(facts, { width: String(width) });
+  noteFacts(facts, {
+    width: String(width),
+    rows: String(rows),
+    strips: String(document.displays.stripRows ?? "-")
+  });
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
@@ -103191,7 +103288,7 @@ function fixedLeafInsertions(before, after, at) {
     while (depth && nodeAt(doc, path42.slice(0, depth)) === void 0) depth--;
     const parent = nodeAt(doc, path42.slice(0, depth));
     if (parent.kind !== "object") return;
-    const inside = parent.entries.length === 0 ? textOf(current, parent).slice(1, -1) : void 0;
+    const inside = parent.entries.length === 0 ? textOf2(current, parent).slice(1, -1) : void 0;
     const enclosing = {
       depth,
       ...inside?.trim() === "" && { whitespace: inside }
@@ -103217,8 +103314,8 @@ function reversibly(text7, changes) {
   return back3.kind === "applied" && back3.text === text7 ? forward2.text : null;
 }
 function diffNode(at, beforeText, was, afterText, will) {
-  const written2 = textOf(afterText, will);
-  if (textOf(beforeText, was) === written2) return [];
+  const written2 = textOf2(afterText, will);
+  if (textOf2(beforeText, was) === written2) return [];
   const whole2 = at.length === 0 ? [
     {
       op: "replace",
@@ -103244,7 +103341,7 @@ function rebuilds(text7, changes, at, written2) {
   const parsed2 = parse2(result);
   if (parsed2.kind !== "document") return false;
   const node = nodeAt(parsed2.root, at);
-  return node !== void 0 && textOf(result, node) === written2;
+  return node !== void 0 && textOf2(result, node) === written2;
 }
 function diffMembers(at, beforeText, was, afterText, will) {
   const prior = new Map(was.entries.map((e) => [e.key, e.value]));
@@ -103281,14 +103378,14 @@ function layoutParts(text7) {
   if (!nodes) return null;
   let structure = text7;
   const placements = /* @__PURE__ */ new Map();
-  for (const [id2, node] of [...nodes].sort(
+  for (const [id3, node] of [...nodes].sort(
     (a, b) => b[1].span.start - a[1].span.start
   )) {
-    const value = import_json54.default.parse(textOf(text7, node));
+    const value = import_json54.default.parse(textOf2(text7, node));
     const { settings = {}, ...shape } = typeof value === "string" ? { seg: value } : value;
     if (settings === null || typeof settings !== "object" || Array.isArray(settings))
       return null;
-    placements.set(id2, { segment: shape.seg ?? shape.name, settings, node });
+    placements.set(id3, { segment: shape.seg ?? shape.name, settings, node });
     structure = structure.slice(0, node.span.start) + JSON.stringify(shape) + structure.slice(node.span.end);
   }
   return { structure: import_json54.default.parse(structure), placements };
@@ -103298,14 +103395,14 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
   if (!was || !will || !found3 || !sameValue(was.structure, will.structure))
     return null;
   const edits = [];
-  for (const [id2, old] of was.placements) {
-    const next3 = will.placements.get(id2);
+  for (const [id3, old] of was.placements) {
+    const next3 = will.placements.get(id3);
     if (sameValue(old.settings, next3.settings)) continue;
-    const live = found3.placements.get(id2);
+    const live = found3.placements.get(id3);
     if (!live || live.segment !== old.segment) return null;
-    let text7 = textOf(current, live.node);
-    if (next3.node.kind === "string" && text7 === textOf(before, old.node)) {
-      edits.push({ node: live.node, text: textOf(after, next3.node) });
+    let text7 = textOf2(current, live.node);
+    if (next3.node.kind === "string" && text7 === textOf2(before, old.node)) {
+      edits.push({ node: live.node, text: textOf2(after, next3.node) });
       continue;
     }
     if (live.node.kind === "string") text7 = `{ seg: ${text7} }`;
@@ -103422,13 +103519,13 @@ function applied(text7, change, dialect) {
       );
     case "remove": {
       const keep3 = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
-      const removed = deleteValue(text7, change.at, keep3);
+      const removed2 = deleteValue(text7, change.at, keep3);
       const whitespace = change.enclosing?.whitespace;
-      if (whitespace === void 0) return removed;
-      const parent = nodeAt(parseDocument(removed), change.at.slice(0, keep3));
-      if (parent?.kind !== "object" || parent.entries.length || textOf(removed, parent).slice(1, -1).trim() !== "")
-        return removed;
-      const restored = removed.slice(0, parent.span.start) + "{" + whitespace + "}" + removed.slice(parent.span.end);
+      if (whitespace === void 0) return removed2;
+      const parent = nodeAt(parseDocument(removed2), change.at.slice(0, keep3));
+      if (parent?.kind !== "object" || parent.entries.length || textOf2(removed2, parent).slice(1, -1).trim() !== "")
+        return removed2;
+      const restored = removed2.slice(0, parent.span.start) + "{" + whitespace + "}" + removed2.slice(parent.span.end);
       return change.enclosing?.depth === -1 && restored === EMPTY_DOCUMENT ? null : restored;
     }
   }
@@ -103761,9 +103858,9 @@ var ConfigWrites = class {
   // A change's `effect-done`: the landing once its last change is settled,
   // `owed` while others are still on their way, or undefined for an id no
   // change of this renderer's holds.
-  settled(id2, outcome) {
+  settled(id3, outcome) {
     const landing2 = this.inFlight;
-    if (landing2 === null || !landing2.owed.delete(id2)) return void 0;
+    if (landing2 === null || !landing2.owed.delete(id3)) return void 0;
     if (outcome.kind === "ok")
       for (const { digest: digest2, changes } of outcome.rebased ?? [])
         landing2.prepared.get(digest2)?.landed(changes);
@@ -104504,7 +104601,8 @@ var NavigationHistory = class {
 init_globals();
 var MAX_STEPS = 50;
 var EMPTY2 = { past: [], future: [] };
-var identity2 = (c) => c.kind === "session" ? `session:${c.key}` : `layer:${c.role}:${c.digest}`;
+var targetOf = (c) => c.kind === "session" ? { identity: `session:${c.key}`, what: `session setting "${c.key}"` } : { identity: `layer:${c.role}:${c.digest}`, what: `the ${c.role} layer` };
+var identity3 = (c) => targetOf(c).identity;
 var recorded = (noted2) => {
   if (noted2.kind === "session") return noted2;
   const { prepared, ...target } = noted2;
@@ -104585,9 +104683,9 @@ var SettingsHistory = class {
     const pending = /* @__PURE__ */ new Map();
     const note = (sessionId2, change) => {
       const changes = pending.get(sessionId2) ?? /* @__PURE__ */ new Map();
-      const earlier = changes.get(identity2(change));
+      const earlier = changes.get(identity3(change));
       changes.set(
-        identity2(change),
+        identity3(change),
         change.kind === "session" && earlier?.kind === "session" ? { ...change, before: earlier.before } : change
       );
       pending.set(sessionId2, changes);
@@ -104625,7 +104723,7 @@ var SettingsHistory = class {
           digest: digestOf(file)
         };
         const all2 = click2.files.land(file, before, after);
-        const earlier = pending.get(sessionId2)?.get(identity2({ ...target, prepared: all2 }));
+        const earlier = pending.get(sessionId2)?.get(identity3({ ...target, prepared: all2 }));
         const start = earlier?.kind === "layer" ? earlier.prepared.before : before;
         note(sessionId2, {
           ...target,
@@ -104646,7 +104744,7 @@ var SettingsHistory = class {
         working.clear();
         const landed = held.flush();
         for (const [sessionId2, history] of moved2) {
-          const materialize = (step5) => step5.map(current);
+          const materialize = (step5) => step5.map((c) => c.kind === "layer" ? current(c) : c);
           this.put(
             sessionId2,
             revised.size ? {
@@ -104698,9 +104796,7 @@ var SettingsHistory = class {
   // by anyone, so it passes the gate every click's write passes before it
   // lands.
   apply(click2, sessionId2, step4, to2, verb, then) {
-    const stepped2 = step4.map(
-      (c) => stepOf2(click2, sessionId2, click2.current(c), to2)
-    );
+    const stepped2 = step4.map((c) => stepOf2(click2, sessionId2, c, to2));
     const stale = stepped2.flatMap((s) => s.kind === "moved" ? [s] : []);
     if (stale.length > 0) {
       this.put(
@@ -104718,10 +104814,7 @@ var SettingsHistory = class {
       return text7 === void 0 ? click2.files.read(file) : contentOfText(text7);
     };
     for (const { file, text: text7 } of files) click2.files.prove(file, text7, read3);
-    for (const [i, s] of stepped2.entries()) {
-      if (s.kind !== "file") continue;
-      const change = step4[i];
-      if (change.kind !== "layer") throw new Error("a file step has no layer");
+    for (const { change, ...s } of files) {
       const before = requireLayerText(s.file, click2.files.read(s.file));
       const all2 = click2.files.land(s.file, before, s.text);
       const delta = before === all2.before ? all2 : preparedFile(before, s.text);
@@ -104768,13 +104861,10 @@ function afterUndo(history, step4) {
   };
 }
 function without3(steps2, gone) {
-  return steps2.map((step4) => step4.filter((c) => !gone.has(identity2(c)))).filter((step4) => step4.length > 0);
+  return steps2.map((step4) => step4.filter((c) => !gone.has(identity3(c)))).filter((step4) => step4.length > 0);
 }
 function describeStep(step4) {
-  return step4.map(describe).join(", ");
-}
-function describe(change) {
-  return change.kind === "session" ? `session setting "${change.key}"` : `the ${change.role} layer`;
+  return step4.map((c) => targetOf(c).what).join(", ");
 }
 var TOWARD = { before: invertChanges, after: (changes) => changes };
 function stepOf2(click2, sessionId2, change, to2) {
@@ -104782,26 +104872,27 @@ function stepOf2(click2, sessionId2, change, to2) {
   if (change.kind === "session")
     return click2.held.get(sessionId2, change.key) === change[from] ? { kind: "session", key: change.key, value: change[to2] } : {
       kind: "moved",
-      target: identity2(change),
-      what: `session setting "${change.key}"`
+      target: identity3(change),
+      what: targetOf(change).what
     };
-  const file = click2.files.pathOf(change.role);
-  if (file === null || digestOf(file) !== change.digest)
+  const live = click2.current(change);
+  const file = click2.files.pathOf(live.role);
+  if (file === null || digestOf(file) !== live.digest)
     return {
       kind: "moved",
-      target: identity2(change),
-      what: `the ${change.role} layer (${file === null ? "this session renders from none now" : "it is another file now"})`
+      target: identity3(live),
+      what: `${targetOf(live).what} (${file === null ? "this session renders from none now" : "it is another file now"})`
     };
   const applied3 = applyChanges(
     requireLayerText(file, click2.files.read(file)),
-    TOWARD[to2](change.changes),
+    TOWARD[to2](live.changes),
     void 0,
     true
   );
-  return applied3.kind === "applied" ? { kind: "file", file, text: applied3.text } : {
+  return applied3.kind === "applied" ? { kind: "file", change, file, text: applied3.text } : {
     kind: "moved",
-    target: identity2(change),
-    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${change.role} layer`
+    target: identity3(live),
+    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${live.role} layer`
   };
 }
 function forgotten({ past, future }, gone) {
@@ -105368,9 +105459,9 @@ function buildDisclosureNest(config) {
     if (memo !== void 0) return memo;
     const found3 = /* @__PURE__ */ new Map();
     const visit = (d) => {
-      for (const [id2, child] of inside.get(idOf2(d)) ?? []) {
-        if (found3.has(id2)) continue;
-        found3.set(id2, child);
+      for (const [id3, child] of inside.get(idOf2(d)) ?? []) {
+        if (found3.has(id3)) continue;
+        found3.set(id3, child);
         visit(child);
       }
     };
@@ -105487,8 +105578,8 @@ function has2(doc, p2) {
 }
 function authoredLayout(node) {
   if (node.kind === "segment") {
-    const { name, id: id2, settings, when } = node;
-    return id2 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id2, settings, when };
+    const { name, id: id3, settings, when } = node;
+    return id3 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id3, settings, when };
   }
   if (node.kind === "container") {
     const { kind, direction, children: children2, ...own2 } = node;
@@ -105602,12 +105693,12 @@ function cascadeOf(doc, under2, preset) {
   ].filter((layer) => layer !== null);
   return layers.reduce(applyLayer, /* @__PURE__ */ new Map());
 }
-function layoutPlacementOf(doc, under2, preset, id2) {
+function layoutPlacementOf(doc, under2, preset, id3) {
   for (const { node, ...placement } of cascadeOf(doc, under2, preset).values()) {
-    if (hasSegmentRef(node, id2)) return placement;
+    if (hasSegmentRef(node, id3)) return placement;
   }
   throw new BadVerbArgs(
-    `${stagedPathOf(doc, under2, preset).join(".")} holds no placement "${id2}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
+    `${stagedPathOf(doc, under2, preset).join(".")} holds no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
   );
 }
 function stagedPathOf(doc, under2, preset) {
@@ -105669,15 +105760,29 @@ function heldLayer(layer, text7) {
 function heldSnapshot(into, layers) {
   return { ...into.snapshot, chain: layers };
 }
-function commit2(store, into, before, after, refuse5) {
+function commit2(store, into, before, after, promise) {
   const will = loadOrRefuse(into, after);
   let held;
   const was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
   refuseNewDrops(into, was, will);
-  refuse5(into, was, will);
+  const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
-  return wholeBar(will.config);
+  return bar;
 }
+var barChanges = (into, was, will) => {
+  refuseHidden(into, was, will);
+  return wholeBar(will.config);
+};
+var layerLetsGo = (_into, _was, will) => wholeBar(will.config);
+var drawnHolds = (at, unsettled) => (into, _was, _will, after) => {
+  const bar = barOver(into, after, at);
+  const left = unsettled(bar);
+  if (left.length > 0)
+    throw new BadVerbArgs(
+      `refused: after saving to the ${into.role} level, the bar drawn at ${levelName(at)} would still differ from your picks on ${left.join(", ")} \u2014 choose the ${into.role} level to see what that save draws, or save to the level that sets them`
+    );
+  return bar;
+};
 function refuseHidden(into, was, will) {
   if (into.above.length === 0) return;
   const hidden = hiddenBy(into, was(), will);
@@ -105687,8 +105792,6 @@ function refuseHidden(into, was, will) {
     );
   }
 }
-var releases = () => {
-};
 function writtenOnly(into, read3) {
   try {
     return read3();
@@ -105730,11 +105833,16 @@ function inheritedOf(into) {
   }
 }
 function chainOver(into, text7) {
-  const layers = [
+  return loadLayers(into, layersOver(into, text7));
+}
+function layersOver(into, text7) {
+  return [
     ...into.below,
     ...text7 !== null ? [heldLayer(into, text7)] : [],
     ...into.above
   ];
+}
+function loadLayers(into, layers) {
   return loadSnapshot(
     heldSnapshot(into, layers),
     into.home,
@@ -105802,15 +105910,39 @@ function readDeclared(file, before, key) {
   const { text: text7, doc } = editedText(file, before);
   const node = nodeAt(doc, persistPath(target));
   if (node === void 0) return { kind: "none" };
-  const source2 = textOf(text7, node);
+  const source2 = textOf2(text7, node);
   if (node.kind === "number" && Number.isInteger(node.value))
     return { kind: "integer", value: node.value };
   return node.kind === "string" ? { kind: "text", value: node.value, source: source2 } : { kind: "other", source: source2 };
 }
-function writeValues(store, into, pairs3) {
-  writeDrafts(store, into, pairs3, []);
+function writeValues(store, layer, pairs3) {
+  writeSettings(store, layer, pairs3, [], barChanges);
 }
-function writeDrafts(store, layer, pairs3, placements) {
+function writeDrafts(store, layer, pairs3, placements, at, unsettled) {
+  return writeSettings(
+    store,
+    layer,
+    pairs3,
+    placements,
+    drawnHolds(at, unsettled)
+  );
+}
+function barAt(store, layer, at) {
+  const into = seenBy(layer, (file) => store.read(file));
+  return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
+}
+function barOver(into, text7, at) {
+  try {
+    return loadLayers(into, chainAt(layersOver(into, text7), at)).config;
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e;
+    throw new BadVerbArgs(
+      `refused: the files up to ${levelName(at)} do not load \u2014 ${e.message}`
+    );
+  }
+}
+var levelName = (at) => at === "every" ? "every level" : `the ${at} level`;
+function writeSettings(store, layer, pairs3, placements, promise) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
   const { text: text7 } = editedText(into.path, before);
@@ -105824,58 +105956,53 @@ function writeDrafts(store, layer, pairs3, placements) {
     ),
     text7
   );
-  return commit2(
-    store,
+  const after = writtenOnly(
     into,
-    before,
-    writtenOnly(
-      into,
-      () => withPlacements(valued, under2, into.path, placements, (text8) => text8)
-    ),
-    refuseHidden
+    () => withPlacements(valued, under2, into.path, placements, (text8) => text8)
   );
+  return commit2(store, into, before, after, promise);
 }
 function withPlacements(text7, under2, file, placements, own2) {
   const landed = /* @__PURE__ */ new Map();
-  return placements.reduce((prior, { preset, id: id2, setting, value }) => {
-    if (isFixedPlacement(id2))
+  return placements.reduce((prior, { preset, id: id3, setting, value }) => {
+    if (isFixedPlacement(id3))
       return setValue(
         prior,
-        ["presets", preset, "fixedPlacements", id2, setting],
+        ["presets", preset, "fixedPlacements", id3, setting],
         json5Text(value),
         JSON5_DIALECT
       );
-    const acc = own2(prior, under2, preset, id2);
-    const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id2);
+    const acc = own2(prior, under2, preset, id3);
+    const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
     const spelled3 = json5Text(value);
-    const slot = `${placement.path.join(".")}\0${id2}\0${setting}`;
+    const slot = `${placement.path.join(".")}\0${id3}\0${setting}`;
     const rival = landed.get(slot);
     if (rival !== void 0 && rival.value !== spelled3) {
       throw new BadVerbArgs(
-        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id2}.${setting}: reset one of the drafts`
+        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id3}.${setting}: reset one of the drafts`
       );
     }
     landed.set(slot, { preset, value: spelled3 });
     const set2 = setPlacementSetting(
       ensureAuthored(acc, placement),
       placement.path,
-      id2,
+      id3,
       setting,
       spelled3
     );
     if (set2 === null) {
       throw new BadVerbArgs(
-        `${placement.path.join(".")} in ${file} has no placement "${id2}" \u2014 the bar you clicked is stale (it reloads on the next render)`
+        `${placement.path.join(".")} in ${file} has no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render)`
       );
     }
     return set2;
   }, text7);
 }
-function ownRow(text7, under2, preset, id2) {
+function ownRow(text7, under2, preset, id3) {
   const doc = parseDocument(text7);
   const own2 = ["presets", preset, "root"];
   for (const [row, { path: path42, unit, node }] of cascadeOf(doc, under2, preset)) {
-    if (!hasSegmentRef(node, id2)) continue;
+    if (!hasSegmentRef(node, id3)) continue;
     if (own2.every((key, i) => path42[i] === key)) return text7;
     const rowText = unit === null ? movableTextOf(text7, node) : json5Text(unit.value);
     if (row !== TREE_BLOCK) {
@@ -105909,7 +106036,7 @@ function deleteValues(store, layer, keys3) {
     text7
   );
   if (after === text7) return;
-  commit2(store, into, before, after, releases);
+  commit2(store, into, before, after, layerLetsGo);
 }
 var SAVED_PRESET_PREFIX = "custom-";
 function presetKeys(doc) {
@@ -106005,7 +106132,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
       ownRow
     )
   );
-  return { name, config: commit2(store, into, before, placed3, refuseHidden) };
+  return { name, config: commit2(store, into, before, placed3, barChanges) };
 }
 function writeThemeDefault(store, layer, theme24, look) {
   const into = seenBy(layer, (file) => store.read(file));
@@ -106016,7 +106143,7 @@ function writeThemeDefault(store, layer, theme24, look) {
     json5Text(look),
     JSON5_DIALECT
   );
-  return commit2(store, into, before, after, refuseHidden);
+  return commit2(store, into, before, after, barChanges);
 }
 function deletePreset(store, layer, name) {
   const into = seenBy(layer, (file) => store.read(file));
@@ -106044,7 +106171,7 @@ function deletePreset(store, layer, name) {
     into,
     before,
     paths2.reduce((text8, at) => deleteAtPath(text8, under2, at), text7),
-    releases
+    layerLetsGo
   );
 }
 function applyLayoutOp(store, layer, key, op, suffix) {
@@ -106079,7 +106206,7 @@ function applyLayoutOp(store, layer, key, op, suffix) {
       `${placement.path.join(".")} in ${into.path} has no placement "${subject}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
     );
   }
-  commit2(store, into, before, after, refuseHidden);
+  commit2(store, into, before, after, barChanges);
   return placed3;
 }
 function spliceOp(text7, path42, op, suffix, rendered) {
@@ -106104,7 +106231,7 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const domains = configOptionDomains(config);
   const propose = (row, ruled = "", unavailable3 = "[]") => {
     const members = dealOptions(row, domains);
-    if (!members?.length)
+    if (!members.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable3, members);
     if (!blocked.ok)
@@ -106414,8 +106541,8 @@ function sessionOrigin(ctx) {
   }
   return ctx.context.durable.origin;
 }
-function changeDone(ctx, id2, outcome, effects) {
-  const landed = ctx.configWrites.settled(id2, outcome);
+function changeDone(ctx, id3, outcome, effects) {
+  const landed = ctx.configWrites.settled(id3, outcome);
   if (landed === void 0) return false;
   if (landed !== "owed") runInAction(() => changeLanded(ctx, landed, effects));
   return true;
@@ -106802,51 +106929,73 @@ var save = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.wholeConfigFor(origin, ctx.session);
+  const store = editStore(ctx, sid);
+  const into = heldLayer2(ctx, origin, role);
+  const whole2 = ctx.wholeConfigFor(origin, sid);
+  const at = viewLevelOf(ctx.sessionState.get(sid, LEVEL_KEY), whole2);
+  const drawn = barAt(store, into, at);
   const pick2 = (key) => ctx.sessionState.get(sid, key);
-  const drafts = settingDrafts(config, pick2);
-  const placements = placementDrafts(config, pick2);
+  const drafts = settingDrafts(drawn, pick2);
+  const placements = placementDrafts(drawn, pick2);
+  const settled = { domain: whole2 };
   if (drafts.length + placements.length === 0) {
-    ctx.log("info", `save: nothing unsaved (session=${sid})`);
-    releaseSaved(ctx, config);
+    ctx.log(
+      "info",
+      `save: nothing unsaved at the ${role} level, drawn at ${at} (session=${sid})`
+    );
+    releaseSaved(ctx, drawn, settled);
     ctx.finishEdit("save");
     return;
   }
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = ctx.gates.state.gateFor(drawn);
   const pairs3 = drafts.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
     return [d.target, result.value];
   });
   gatePlacements("save", gate2, placements);
-  const into = heldLayer2(ctx, origin, role);
-  releaseSaved(ctx, writeDrafts(editStore(ctx, sid), into, pairs3, placements));
+  const unsettled = (bar) => draftKeys(bar, pick2);
+  releaseSaved(
+    ctx,
+    writeDrafts(store, into, pairs3, placements, at, unsettled),
+    settled
+  );
   ctx.finishEdit("save");
   ctx.log(
     "info",
     `save: ${[
       ...pairs3.map(([k, v]) => `${k}=${v}`),
       ...placements.map(placementLog)
-    ].join(" ")} \u2192 ${into.path} (session=${sid})`
+    ].join(
+      " "
+    )} \u2192 ${role} level, ${into.path}, drawn at ${at} (session=${sid})`
   );
 };
 function releaseSaved(ctx, written2, settled = {}) {
   const sid = ctx.session;
   const pick2 = settled.read ?? ((key) => ctx.sessionState.get(sid, key));
-  const drafted = /* @__PURE__ */ new Set([
-    ...settingDrafts(written2, pick2).map((d) => d.sessionKey),
-    ...placementDrafts(written2, pick2).map((p2) => p2.key)
-  ]);
+  const drafted = new Set(draftKeys(written2, pick2));
   for (const key of settled.movedOn ?? []) drafted.delete(key);
-  const released = [...settingTable(written2).rows].flatMap(([key, row]) => {
+  const domain2 = settingTable(settled.domain ?? written2).rows;
+  const holdable = (key, raw) => domain2.get(key)?.parse(raw) != null;
+  const settles = [...settingTable(written2).rows].flatMap(([key, row]) => {
     const raw = pick2(key);
-    return drafted.has(key) || raw === null ? [] : [{ key, stale: row.parse(raw) === null }];
+    if (drafted.has(key) || raw === null) return [];
+    const held = row.parse(raw) !== null;
+    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
   });
+  const released = settles.filter((s) => !s.kept);
+  const kept2 = settles.filter((s) => s.kept);
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
     ctx.log(
       "info",
       `released: ${released.map((r) => `${r.key}${r.stale ? " (stale)" : ""}`).join(" ")} (session=${sid})`
+    );
+  if (kept2.length > 0)
+    ctx.log(
+      "info",
+      `kept: ${kept2.map((k) => k.key).join(" ")} (a level above declares the value, session=${sid})`
     );
 }
 var placementLog = (p2) => `${p2.preset}/${p2.id}.settings.${p2.setting}=${settingSpelling(p2.value)}`;
@@ -107062,6 +107211,13 @@ var slash2 = (args, ctx) => {
     line: action2.slash
   });
 };
+function impliedStrip(config, key, after) {
+  const row = settingTable(config).rows.get(key);
+  if (row === void 0)
+    throw new Error(`deal: no setting "${key}" for an implied change to spin`);
+  const options = dealOptions(row, configOptionDomains(config));
+  return options.length === 0 || options.includes(after) ? options : [after, ...options];
+}
 function runOf3({ action: action2, capture: capture4 }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
@@ -107300,7 +107456,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   )) ? visibleSettings(scoped.configFor(origin, sid), pick2) : null;
   const dealPicks = new Map(
     [...chosen].flatMap(
-      ([key, choice2]) => choice2.options ? [[key, choice2]] : []
+      ([key, choice2]) => choice2.options ? [[key, { value: choice2.value, options: choice2.options }]] : []
     )
   );
   const dealValues = observe2 && animate && origin !== null && dealPicks.size ? visibleSettings(
@@ -107363,9 +107519,10 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
           const dealt = new Map(
             [...dealPicks].map(([key, choice2]) => [key, choice2.options])
           );
+          const config = ctx.configFor(origin, sid);
           for (const { key, after } of changes)
-            if (!chosen.has(key) && dealValues?.get(key) === after)
-              dealt.set(key, void 0);
+            if (after !== null && !chosen.has(key) && dealValues?.get(key) === after)
+              dealt.set(key, impliedStrip(config, key, after));
           observe2(change, current, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);
@@ -107446,10 +107603,10 @@ function closeIdleMenus(sid, context, idle, ctx, effects) {
       nestOf(origin, (of) => c.wholeConfigFor(of, sid))
     ];
     const depth = c.edits.draft(sid)?.depth();
-    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(
+    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + draftKeys(
       c.wholeConfigFor(sessionOrigin(c), sid),
       (key) => c.sessionState.get(sid, key)
-    ) > 0;
+    ).length > 0;
     const roots = nests.flatMap(
       (nest) => openRoots(nest, (key) => c.sessionState.get(sid, key)).filter(
         (root) => !hasWork || !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY)
@@ -107479,7 +107636,7 @@ function verbsOver(ctx) {
   return {
     click: (click2, facts) => runClick(click2, { ...ctx, ...facts }),
     closeIdle: (sessionId2, context, idle, effects) => closeIdleMenus(sessionId2, context, idle, ctx, effects),
-    changeDone: (id2, outcome, effects) => changeDone(ctx, id2, outcome, effects),
+    changeDone: (id3, outcome, effects) => changeDone(ctx, id3, outcome, effects),
     landing: () => ctx.configWrites.landing()
   };
 }
@@ -107496,13 +107653,13 @@ var ActsOnTheirWay = class {
   owed = /* @__PURE__ */ new Set();
   // `act` asked of the host, in the turn whose effects are `effects`.
   ask(effects, act) {
-    const id2 = this.mint();
-    this.owed.add(id2);
-    effects.push({ ...act, id: id2 });
+    const id3 = this.mint();
+    this.owed.add(id3);
+    effects.push({ ...act, id: id3 });
   }
   // An act's `effect-done`: false for an id no act of this renderer's holds.
-  done(id2, session, outcome) {
-    if (!this.owed.delete(id2)) return false;
+  done(id3, session, outcome) {
+    if (!this.owed.delete(id3)) return false;
     if (session !== null && (outcome.kind === "failed" || outcome.kind === "refused"))
       this.failed(session, outcome.reason);
     return true;
@@ -107791,7 +107948,11 @@ function sessionSource(deps) {
     );
     const record3 = (key, parse3) => {
       const raw = store.derive(key, "computed", () => pick2(key));
-      return store.derive(key + ".parsed", "computed", () => parse3(raw.read()));
+      return store.derive(
+        key + ".parsed",
+        "computed",
+        () => heldRecord(parse3(raw.read()), deps.log)
+      );
     };
     const sessionReels = record3(SETTINGS_TRANSITION_KEY, readTransition);
     const dealReels = record3(DEAL_TRANSITION_KEY, readDealTransition);
@@ -107821,9 +107982,12 @@ function sessionSource(deps) {
         sources: [...state.sources.keys()],
         effective: effective.read(),
         configFacts: {
-          // What a save writes is counted against the whole bar, whatever
-          // level the view draws.
-          ...settingCounts(whole2().config, state.fileHeldSettings, pick2),
+          ...settingCounts(
+            whole2().config,
+            state.config,
+            state.fileHeldSettings,
+            pick2
+          ),
           picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess()))
@@ -107965,9 +108129,9 @@ function introspectSegments(state) {
       ),
       // The render sink is keyed by placement id, so each placement reads
       // its own.
-      placements: (placed3.get(name) ?? []).map((id2) => ({
-        id: id2,
-        lastRender: lastRenderBySegment.get(id2) ?? null
+      placements: (placed3.get(name) ?? []).map((id3) => ({
+        id: id3,
+        lastRender: lastRenderBySegment.get(id3) ?? null
       }))
     });
   }
@@ -107979,8 +108143,8 @@ function placementsBySegment(config) {
     for (const node of walkNodes(presetRoot(config, preset).node)) {
       if (node.kind !== "segment") continue;
       const ids = out.get(node.name) ?? [];
-      const id2 = placementId(node);
-      if (!ids.includes(id2)) out.set(node.name, [...ids, id2]);
+      const id3 = placementId(node);
+      if (!ids.includes(id3)) out.set(node.name, [...ids, id3]);
     }
   }
   return out;
@@ -108079,9 +108243,9 @@ function mainRenderer(parts, stores) {
   const { time, turnLog, feeds, menuIdle } = parts;
   const deliveries = /* @__PURE__ */ new Map();
   const prepare2 = (delivery) => {
-    const id2 = parts.mint();
-    deliveries.set(id2, delivery);
-    return id2;
+    const id3 = parts.mint();
+    deliveries.set(id3, delivery);
+    return id3;
   };
   let subscriptions = {
     sources: {},
@@ -108568,6 +108732,7 @@ function build(booted, attached, settingsChanged) {
         sessionState: edits.view,
         worldStates,
         home: booted.locations.home,
+        log,
         history: (sessionId2) => edits.depth(sessionId2, settingsHistory),
         // Measured against the gate of the config the view draws with.
         navigation: (sessionId2, config) => (edits.draft(sessionId2)?.navigation ?? navigationHistory).depth(
@@ -108661,6 +108826,7 @@ function build(booted, attached, settingsChanged) {
       { at: time.at, tick: time.tick },
       booted.hostClock,
       animate,
+      log,
       ruleSeeds
     ),
     settingsTransactions: booted.settingsTransactions,
@@ -109116,19 +109282,19 @@ var randomUUID = () => globalThis.crypto.randomUUID();
 var randomBytes = (n) => import_buffer2.Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(n)));
 
 // src/utils/atomic-write.ts
-function publishByRename(file, bytes, mode) {
+function stageThen(file, bytes, mode, publish) {
   const staged = stagedName(file);
   try {
     fs_default.writeFileSync(staged, bytes, { flag: "wx", mode });
     if (mode !== void 0) fs_default.chmodSync(staged, mode);
-    fs_default.renameSync(staged, file);
+    return { staged, published: publish(staged) };
   } catch (e) {
-    throw noted(
-      e,
-      staged,
-      failure(() => fs_default.rmSync(staged, { force: true }))
-    );
+    throw noted(e, staged, removed(staged));
   }
+}
+var removed = (staged) => failure(() => fs_default.rmSync(staged, { force: true }));
+function publishByRename(file, bytes, mode) {
+  stageThen(file, bytes, mode, (name) => fs_default.renameSync(name, file));
 }
 async function publishByRenameAsync(file, bytes, mode, signal, files = fs_default.promises) {
   const staged = stagedName(file);
@@ -109143,23 +109309,16 @@ async function publishByRenameAsync(file, bytes, mode, signal, files = fs_defaul
   }
 }
 function publishByLink(file, bytes, mode) {
-  const staged = stagedName(file);
-  let outcome;
-  try {
-    fs_default.writeFileSync(staged, bytes, { flag: "wx", mode });
-    if (mode !== void 0) fs_default.chmodSync(staged, mode);
-    outcome = taken(() => fs_default.linkSync(staged, file));
-  } catch (e) {
-    throw noted(
-      e,
-      staged,
-      failure(() => fs_default.rmSync(staged, { force: true }))
-    );
-  }
-  const removal = failure(() => fs_default.rmSync(staged, { force: true }));
+  const { staged: name, published: outcome } = stageThen(
+    file,
+    bytes,
+    mode,
+    (at) => taken(() => fs_default.linkSync(at, file))
+  );
+  const removal = removed(name);
   return {
     outcome,
-    leftover: removal === null ? null : `${staged} was left behind: ${removal.message}`
+    leftover: removal === null ? null : `${name} was left behind: ${removal.message}`
   };
 }
 function taken(link) {
@@ -110399,8 +110558,8 @@ function linkMac(key, link) {
     createHmac("sha256", key).update(link).digest().subarray(0, LINK_MAC_BYTES)
   );
 }
-function signLinkWith(key, id2, link, source2) {
-  const signer = `${transitForm(link)}${LINK_MAC_MARK}${id2}`;
+function signLinkWith(key, id3, link, source2) {
+  const signer = `${transitForm(link)}${LINK_MAC_MARK}${id3}`;
   const issued = source2 === void 0 ? signer : [
     signer,
     SOURCE_VERSION,
@@ -110473,9 +110632,9 @@ function linkSigner(key) {
     throw new Error(`a link key is ${LINK_KEY_BYTES} bytes, got ${key.length}`);
   }
   const signed = /* @__PURE__ */ new Map();
-  const id2 = linkKeyId(key);
+  const id3 = linkKeyId(key);
   return {
-    keyId: () => ({ kind: "ok", value: id2 }),
+    keyId: () => ({ kind: "ok", value: id3 }),
     sign: (fields4) => digest(key, fields4).toString("hex"),
     verify: (fields4, mac) => {
       if (!MAC_SPELLING.test(mac)) return false;
@@ -110486,12 +110645,12 @@ function linkSigner(key) {
       let done = signed.get(cacheKey);
       if (done === void 0) {
         if (signed.size >= SIGNED_LINKS_HELD) signed.clear();
-        done = signLinkWith(key, id2, link, source2);
+        done = signLinkWith(key, id3, link, source2);
         signed.set(cacheKey, done);
       }
       return done;
     },
-    openLink: (link) => openLinkWith(key, id2, link)
+    openLink: (link) => openLinkWith(key, id3, link)
   };
 }
 var SIGNED_LINKS_HELD = 1024;
@@ -110890,9 +111049,9 @@ function foregroundMembers(pane, listing) {
   for (const line of lines2) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);
     if (!match) throw new Error("invalid source tty process metadata");
-    const [, id2, parent, group, foreground, tty, start] = match;
-    members.set(Number(id2), {
-      pid: Number(id2),
+    const [, id3, parent, group, foreground, tty, start] = match;
+    members.set(Number(id3), {
+      pid: Number(id3),
       parent: Number(parent),
       group: Number(group),
       foreground: Number(foreground),
@@ -112079,7 +112238,6 @@ init_globals();
 // src/daemon/pane-subscription.ts
 init_globals();
 var INSTANCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-var PANE_ID = /^%[0-9]+$/;
 function parsePaneHello(raw) {
   const { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } = raw;
   return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } : null;
@@ -112221,7 +112379,7 @@ var statIdentity = (folder) => {
   }
 };
 var sameIdentity = (a, b) => a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs;
-var identityKey = (identity3) => identity3 === "gone" ? "gone" : `${identity3.dev}:${identity3.ino}:${identity3.birthtimeNs}`;
+var identityKey = (identity4) => identity4 === "gone" ? "gone" : `${identity4.dev}:${identity4.ino}:${identity4.birthtimeNs}`;
 var boundOf = (folder) => {
   try {
     return statIdentity(folder);
@@ -112378,10 +112536,10 @@ var FileEventDelivery = class {
       () => this.tick(),
       { unref: true }
     );
-    let identity3;
+    let identity4;
     try {
       fs_default.mkdirSync(folder, { recursive: true });
-      identity3 = this.identityOf(folder);
+      identity4 = this.identityOf(folder);
     } catch (e) {
       this.end(
         stopPeriod,
@@ -112389,14 +112547,14 @@ var FileEventDelivery = class {
       );
       return;
     }
-    if (identity3 === "gone") {
+    if (identity4 === "gone") {
       this.end(stopPeriod, "the probe folder was removed as it was made");
       return;
     }
     const probing = {
       kind: "probing",
       folder,
-      identity: identity3,
+      identity: identity4,
       stopPeriod,
       // [LAW:single-enforcer] The only acquirer of this registry key.
       handle: this.watchers.acquire(
@@ -113048,8 +113206,8 @@ function fileReader(files, filePath2, readMode, signal) {
     }
   };
 }
-function readerOf(files, launcher, { run: { identity: identity3 }, env: env2 }, signal) {
-  const { read: read3 } = identity3;
+function readerOf(files, launcher, { run: { identity: identity4 }, env: env2 }, signal) {
+  const { read: read3 } = identity4;
   switch (read3.kind) {
     case "shell":
       return shellReader(launcher, read3, env2, signal);
@@ -113203,10 +113361,10 @@ var SourceRuns = class {
           identity: { refresh: refresh2 }
         }
       }) => refresh2.kind === "ttl" ? { okMs: refresh2.durationMs, failedMs: refresh2.durationMs } : null,
-      watch: ({ digest: digest2, run: { identity: identity3 } }, changed) => {
-        if (identity3.refresh.kind !== "watch_file") return NO_WATCH();
+      watch: ({ digest: digest2, run: { identity: identity4 } }, changed) => {
+        if (identity4.refresh.kind !== "watch_file") return NO_WATCH();
         const unsubscribe = this.watchMgr.subscribe(
-          identity3.refresh.path,
+          identity4.refresh.path,
           changed,
           (fault) => runInAction(() => {
             if (fault === null) this.faults.delete(digest2);
@@ -113567,7 +113725,7 @@ var msOf2 = (ms) => ms === null ? "-" : `${ms}ms`;
 function recorded2(facts, delivered) {
   facts.push(...delivered.record);
 }
-async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id2, recipient, facts, selectedAfterContext) {
+async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id3, recipient, facts, selectedAfterContext) {
   const { req, error: checkoutError } = located(arrived2, locate);
   const session = req.sighting.sessionId;
   const settledPresents = /* @__PURE__ */ new WeakSet();
@@ -113601,10 +113759,10 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       for (const effect of turn.effects) {
         switch (effect.kind) {
           case "present":
-            if (effect.request !== id2)
+            if (effect.request !== id3)
               done2(
                 effect,
-                `presents request ${effect.request}, not this turn's ${id2}`
+                `presents request ${effect.request}, not this turn's ${id3}`
               );
             else if (effect.session !== session)
               done2(
@@ -113612,7 +113770,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
                 `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`
               );
             else if (drawn !== null)
-              done2(effect, `a second statusline frame for request ${id2}`);
+              done2(effect, `a second statusline frame for request ${id3}`);
             else {
               drawn = effect;
               if (turn.kind === "threw") done2(effect, "its turn threw");
@@ -113625,7 +113783,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       return drawn;
     };
     const drawOnce = async () => {
-      const draw3 = unlessClosing(() => ({ kind: "request", id: id2, context: req }));
+      const draw3 = unlessClosing(() => ({ kind: "request", id: id3, context: req }));
       const turn = await host.answer(
         () => abandoned() ? DRAW_ABANDONED : draw3()
       );
@@ -113697,7 +113855,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
         outcome: DRAW_ABANDONED,
         clean: false,
         stated,
-        resp: timeoutResponse(id2, DRAW_ABANDONED.message),
+        resp: timeoutResponse(id3, DRAW_ABANDONED.message),
         seen: "failed",
         settled: NOTHING_TO_SETTLE
       };
@@ -113710,7 +113868,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     if (ending.kind === "unpresented")
       return failed2(
         host,
-        failureOf(new Error(`presented no statusline frame for request ${id2}`)),
+        failureOf(new Error(`presented no statusline frame for request ${id3}`)),
         stated
       );
     const done = (present, reason) => settle3(ending.turn, present, reason);
@@ -113859,7 +114017,7 @@ function validateHookData(raw, schema) {
     if (value === void 0 || value === null) {
       report2.missingRequired.push(path42);
     } else {
-      const got = kindOf(value);
+      const got = kindOf2(value);
       if (got !== expectedType) {
         report2.typeMismatches.push({ path: path42, expected: expectedType, got });
       }
@@ -113879,14 +114037,14 @@ function validateHookData(raw, schema) {
   }
   return { data: raw, report: report2 };
 }
-function kindOf(value) {
+function kindOf2(value) {
   if (Array.isArray(value)) return "array";
   if (typeof value === "string" && !value.isWellFormed())
     return "ill-formed string";
   return typeof value;
 }
 function optionalKind(value) {
-  return Array.isArray(value) && value.every((v) => kindOf(v) === "string") ? "string-list" : kindOf(value);
+  return Array.isArray(value) && value.every((v) => kindOf2(v) === "string") ? "string-list" : kindOf2(value);
 }
 function resolvePath2(obj, dotPath) {
   let cur = obj;
@@ -113969,15 +114127,15 @@ function checkRenderRequest(req, stats, log, lookup) {
   }
   const observed2 = parseObservedHints(req);
   const parsed2 = agent.hook.parse(raw, observed2.parentPid);
-  const { identity: identity3 } = parsed2;
-  const sessionId2 = identity3.kind !== "ok" ? {
+  const { identity: identity4 } = parsed2;
+  const sessionId2 = identity4.kind !== "ok" ? {
     ok: false,
-    problem: identity3.kind === "failed" ? identity3.reason : "is absent"
-  } : parseSessionId(identity3.value.rawId);
+    problem: identity4.kind === "failed" ? identity4.reason : "is absent"
+  } : parseSessionId(identity4.value.rawId);
   if (!sessionId2.ok) {
     wireProblems.push(`field 'session_id' ${sessionId2.problem}`);
   }
-  const conversation = identity3.kind === "ok" ? identity3.value.conversation : "started";
+  const conversation = identity4.kind === "ok" ? identity4.value.conversation : "started";
   if (typeof req.cwd !== "string" || !(0, import_node_path11.isAbsolute)(req.cwd)) {
     wireProblems.push(
       `request 'cwd' is not an absolute path: ${JSON.stringify(req.cwd)}`
@@ -114329,13 +114487,13 @@ var SingleFlight = class {
 };
 
 // src/utils/transcript-fs.ts
-function statStamp(filePath2) {
-  if (!filePath2) return "";
+function statVersion(filePath2) {
+  if (!filePath2) return void 0;
   try {
     const stat3 = statSync(filePath2, { bigint: true });
-    return stat3.isFile() ? transcriptVersion(stat3) : "";
+    return stat3.isFile() ? transcriptVersion(stat3) : void 0;
   } catch {
-    return "";
+    return void 0;
   }
 }
 function transcriptVersion(stat3) {
@@ -114383,7 +114541,7 @@ var Observations = class {
   pending = new SingleFlight();
   recent = /* @__PURE__ */ new Map();
   async read(path42, stamp, range, read3) {
-    if (stamp === "") return observedValue(await read3());
+    if (stamp === void 0) return observedValue(await read3());
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== void 0) {
@@ -114434,7 +114592,7 @@ var TranscriptWindows = class {
     this.counts.reads++;
     return this.observed.read(
       transcript2.path,
-      end?.stamp ?? statStamp(transcript2.path),
+      end?.stamp ?? statVersion(transcript2.path),
       JSON.stringify(from),
       async () => {
         const read3 = await this.parsed(transcript2, from, end?.size);
@@ -114481,7 +114639,7 @@ function copied(lent) {
   }
 }
 function readTailText(path42, maxBytes) {
-  return tails.read(path42, statStamp(path42), String(maxBytes), async () => {
+  return tails.read(path42, statVersion(path42), String(maxBytes), async () => {
     const read3 = await readTail(path42, maxBytes);
     if (read3.kind !== "ok") return read3;
     const { stamp, fromStart, buf } = read3.value;
@@ -114492,22 +114650,37 @@ function readTailText(path42, maxBytes) {
     });
   });
 }
-async function readWholeLines(path42, prior, until2, window2) {
-  let fh = null;
+async function readRegularFile(op, path42, body) {
+  const failure2 = (e) => e.code === "ENOENT" ? ABSENT : failed(`${op} ${path42}: ${diagnosticMessage(e)}`, "read");
+  let fh;
   try {
     fh = await open(path42, constants.O_RDONLY | constants.O_NONBLOCK);
-    const st = await fh.stat({ bigint: true });
-    if (!st.isFile())
-      return failed(`readAppended ${path42}: not a regular file`, "read");
+  } catch (e) {
+    return failure2(e);
+  }
+  try {
+    const stat3 = await fh.stat({ bigint: true });
+    if (!stat3.isFile())
+      return failed(`${op} ${path42}: not a regular file`, "read");
+    return ok(await body(fh, stat3));
+  } catch (e) {
+    return failure2(e);
+  } finally {
+    await fh.close().catch((e) => {
+      debug(`transcript-fs: close failed: ${diagnosticMessage(e)}`);
+    });
+  }
+}
+function readWholeLines(path42, prior, until2, window2) {
+  return readRegularFile("readAppended", path42, async (fh, st) => {
     const size = Number(st.size);
     const ino = Number(st.ino);
     const stamp = transcriptVersion(st);
     const reset = prior !== void 0 && (ino !== prior.ino || size < prior.offset);
     const start = reset || prior === void 0 ? 0 : prior.offset;
     const end = reset || until2 === void 0 ? size : Math.min(size, until2);
-    let bytesRead = 0;
     const first2 = await readInto(fh, window2.subarray(0, end - start), start);
-    bytesRead += first2.length;
+    let bytesRead = first2.length;
     let lastNl = first2.lastIndexOf(10);
     let reached = start + first2.length;
     let shortRead = first2.length < Math.min(window2.length, end - start);
@@ -114524,39 +114697,26 @@ async function readWholeLines(path42, prior, until2, window2) {
       reached += next3.length;
     }
     const bytes = lastNl + 1;
-    const longLine = bytes > window2.length ? bytes : 0;
-    const wholeLines = longLine > 0 ? await readInto(fh, import_buffer.Buffer.allocUnsafe(bytes), start) : first2.subarray(0, bytes);
-    bytesRead += longLine > 0 ? wholeLines.length : 0;
+    const long = bytes > window2.length;
+    const wholeLines = long ? await readInto(fh, import_buffer.Buffer.allocUnsafe(bytes), start) : first2.subarray(0, bytes);
     const complete = wholeLines.length === bytes;
+    const longLine = long ? bytes : 0;
     totals.reads++;
-    totals.bytes += bytesRead;
-    totals.longLines += longLine > 0 ? 1 : 0;
+    totals.bytes += bytesRead + (long ? wholeLines.length : 0);
+    totals.longLines += Number(long);
     totals.largestLine = Math.max(totals.largestLine, longLine);
-    return ok({
+    const readToEnd = long ? start + bytes >= end : reached >= end || shortRead;
+    return {
       lines: complete ? wholeLines : wholeLines.subarray(0, 0),
       start,
-      // A long line was found by its newline alone, so lines after it may
-      // still be unread; otherwise the read saw everything up to its end.
-      atEnd: !complete || (longLine > 0 ? start + bytes >= end : reached >= end || shortRead),
+      atEnd: !complete || readToEnd,
       size,
       stamp,
       ino,
       reset,
       longLine
-    });
-  } catch (e) {
-    if (e.code === "ENOENT") return ABSENT;
-    return failed(
-      `readAppended ${path42}: ${e instanceof Error ? e.message : String(e)}`,
-      "read"
-    );
-  } finally {
-    await fh?.close().catch((e) => {
-      debug(
-        `transcript-fs: close failed: ${e instanceof Error ? e.message : String(e)}`
-      );
-    });
-  }
+    };
+  });
 }
 async function readInto(fh, buf, position) {
   let off = 0;
@@ -114572,35 +114732,18 @@ async function readInto(fh, buf, position) {
   }
   return buf.subarray(0, off);
 }
-async function readTail(path42, maxBytes) {
-  return gate.run(async () => {
-    let fh = null;
-    try {
-      fh = await open(path42, constants.O_RDONLY | constants.O_NONBLOCK);
-      const stat3 = await fh.stat({ bigint: true });
-      if (!stat3.isFile())
-        return failed(`readTail ${path42}: not a regular file`, "read");
+function readTail(path42, maxBytes) {
+  return gate.run(
+    () => readRegularFile("readTail", path42, async (fh, stat3) => {
       const size = Number(stat3.size);
       const start = Math.max(0, size - maxBytes);
-      return ok({
+      return {
         buf: await readInto(fh, import_buffer.Buffer.alloc(size - start), start),
         fromStart: start === 0,
         stamp: transcriptVersion(stat3)
-      });
-    } catch (e) {
-      if (e.code === "ENOENT") return ABSENT;
-      return failed(
-        `readTail ${path42}: ${e instanceof Error ? e.message : String(e)}`,
-        "read"
-      );
-    } finally {
-      await fh?.close().catch((e) => {
-        debug(
-          `transcript-fs: close failed: ${e instanceof Error ? e.message : String(e)}`
-        );
-      });
-    }
-  });
+      };
+    })
+  );
 }
 
 // src/daemon/foundations/debug-types.ts
@@ -114635,8 +114778,8 @@ init_globals();
 var MAX_PROCESSES = 256;
 var continuityFacts = (continuity) => continuity.kind === "continues" ? { continuity: "continues", continues: continuity.session } : { continuity: continuity.why };
 var SessionContinuity = class {
-  constructor(startOf2) {
-    this.startOf = startOf2;
+  constructor(startOf) {
+    this.startOf = startOf;
   }
   startOf;
   shown = /* @__PURE__ */ new Map();
@@ -114787,8 +114930,8 @@ function parseOwner(raw) {
   });
   if (typeof raw !== "object" || raw === null)
     return bad("owner is an object of id, gestures and hover");
-  const { id: id2, gestures: gestures2, hover } = raw;
-  if (typeof id2 !== "string" || id2 === "")
+  const { id: id3, gestures: gestures2, hover } = raw;
+  if (typeof id3 !== "string" || id3 === "")
     return bad("owner.id is a non-empty string");
   if (!Array.isArray(gestures2))
     return bad("owner.gestures is a list of the gestures delivered");
@@ -114799,7 +114942,7 @@ function parseOwner(raw) {
     return bad(`owner.gestures: ${delivered.reason}`);
   return {
     kind: "ok",
-    value: { id: id2, pointer: { gestures: delivered.value, hover } }
+    value: { id: id3, pointer: { gestures: delivered.value, hover } }
   };
 }
 function subscription(req) {
@@ -116119,9 +116262,9 @@ var FAMILIES2 = [
     model: "claude-haiku-4-5-20251001"
   }
 ];
-function namesVersion(id2, name) {
-  for (let at = id2.indexOf(name); at !== -1; at = id2.indexOf(name, at + 1)) {
-    if (!/^[-.]?\d{1,2}(?!\d)/.test(id2.slice(at + name.length))) return true;
+function namesVersion(id3, name) {
+  for (let at = id3.indexOf(name); at !== -1; at = id3.indexOf(name, at + 1)) {
+    if (!/^[-.]?\d{1,2}(?!\d)/.test(id3.slice(at + name.length))) return true;
   }
   return false;
 }
@@ -116606,12 +116749,12 @@ var EMPTY_FILE_FOLD = {
   response: void 0
 };
 function responseOf(entry) {
-  const id2 = entry.message.id;
-  return id2 === void 0 ? void 0 : `${id2}:${entry.requestId ?? ""}`;
+  const id3 = entry.message.id;
+  return id3 === void 0 ? void 0 : `${id3}:${entry.requestId ?? ""}`;
 }
 async function foldFile(state, entries2, prices, keep3, calendar) {
   let table;
-  let count = state.entries;
+  let count2 = state.entries;
   let cost = state.cost;
   const unpriced = new Map(state.unpriced);
   let turnOpen = state.turnOpen;
@@ -116625,7 +116768,7 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     const response = responseOf(entry);
     if (response !== void 0 && response === last2) continue;
     last2 = response;
-    count++;
+    count2++;
     const price = entry.costUSD ?? costOf(table ??= await prices(), entry.message);
     const model = entry.message.model ?? "";
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
@@ -116647,7 +116790,7 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     });
   }
   return {
-    entries: count,
+    entries: count2,
     cost,
     unpriced,
     breakdown,
@@ -116673,13 +116816,13 @@ function lossLines(prior, record3) {
   ];
 }
 function mergeFolds(files) {
-  let count = 0;
+  let count2 = 0;
   let unpriced = 0;
   let cost = 0;
   const bd = emptyBreakdown();
   const draft = new DayLedgersDraft();
   for (const { value: f } of files.values()) {
-    count += f.entries;
+    count2 += f.entries;
     for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
     bd.input += f.breakdown.input;
@@ -116689,13 +116832,13 @@ function mergeFolds(files) {
     draft.union(f.days);
   }
   const days = draft.done();
-  if (count === 0) return { usage: EMPTY_USAGE, days };
+  if (count2 === 0) return { usage: EMPTY_USAGE, days };
   const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
   return {
     usage: {
       // A session none of whose responses could be priced has no cost to
       // state, which is not a cost of nothing.
-      calculatedCost: count > unpriced ? cost : null,
+      calculatedCost: count2 > unpriced ? cost : null,
       unpriced,
       tokens,
       tokenBreakdown: bd
@@ -116715,7 +116858,7 @@ function daySumsOver(slots, roots) {
   }
   return dayTotals(sets);
 }
-async function mapPool(items2, limit, fn) {
+async function mapPool(items2, limit2, fn) {
   let cursor = 0;
   const worker = async () => {
     while (cursor < items2.length) {
@@ -116723,7 +116866,7 @@ async function mapPool(items2, limit, fn) {
       await fn(item2);
     }
   };
-  const width = Math.min(limit, items2.length);
+  const width = Math.min(limit2, items2.length);
   await Promise.all(Array.from({ length: width }, worker));
 }
 function answer2(box, value) {
@@ -116840,7 +116983,7 @@ var SessionUsageStore = class {
     let refresh2 = null;
     const once2 = () => {
       if (refresh2 !== null) return refresh2;
-      const stamp = statStamp(transcript2.path);
+      const stamp = statVersion(transcript2.path);
       refresh2 = {
         stamp,
         record: this.refreshed(sessionId2, transcript2, stamp, by)
@@ -116988,7 +117131,7 @@ var SessionUsageStore = class {
   // cache). This is the single write-path of a slot's record.
   async ingest(sessionId2, transcript2, tally, stamp) {
     const existing = this.see(sessionId2)?.record;
-    if (existing && stamp !== "" && existing.transcriptStamp === stamp) {
+    if (existing && existing.transcriptStamp === stamp) {
       tally.hits++;
       return ok(existing);
     }
@@ -117159,16 +117302,16 @@ var SessionUsageStore = class {
       for (const item2 of listed) {
         const st = await unlessGone(stat2(item2.path, { bigint: true }));
         if (st === void 0 || Number(st.mtimeMs) < cutoff) continue;
-        const id2 = parseSessionId(item2.rawSessionId);
-        if (!id2.ok) {
+        const id3 = parseSessionId(item2.rawSessionId);
+        if (!id3.ok) {
           this.log(
             "warn",
-            `usageStore scan: transcript ${JSON.stringify(item2.rawSessionId)} names no session: session id ${id2.problem}`
+            `usageStore scan: transcript ${JSON.stringify(item2.rawSessionId)} names no session: session id ${id3.problem}`
           );
           continue;
         }
         candidates.push({
-          sessionId: id2.id,
+          sessionId: id3.id,
           path: item2.path,
           stamp: transcriptVersion(st)
         });
@@ -117827,9 +117970,9 @@ var GitService = class {
       this.resolveCommonGitDir(this.resolveGitDir(workingDir)),
       "config"
     );
-    const identity3 = configIdentity(configPath);
-    if (identity3 === null) return this.readRemotes(workingDir);
-    const { key, stamp } = identity3;
+    const identity4 = configIdentity(configPath);
+    if (identity4 === null) return this.readRemotes(workingDir);
+    const { key, stamp } = identity4;
     const memo = this.remotesByConfig.get(key);
     if (memo !== void 0 && memo.stamp === stamp) {
       this.remotesByConfig.delete(key);
@@ -118033,8 +118176,8 @@ var TranscriptFold = class {
   async read(sessionId2, transcript2, by) {
     const held = this.sessions.get(sessionId2);
     const prior = held?.folded;
-    const stamp = statStamp(transcript2.path);
-    if (held?.folded && stamp !== "" && held.folded.cursor.stamp === stamp) {
+    const stamp = statVersion(transcript2.path);
+    if (held?.folded !== void 0 && held.folded.cursor.stamp === stamp) {
       const { folded: folded3, answer: answer4 } = held;
       if (answer4.kind === "ok" && answer4.value === folded3.value) {
         this.sessions.touch(sessionId2);
@@ -118249,8 +118392,8 @@ function step3(state, entry) {
   if (activity.started !== void 0) {
     pending = [...pending, ...activity.started];
   }
-  for (const id2 of activity.finished ?? []) {
-    const at = pending.findIndex((call) => call.id === id2);
+  for (const id3 of activity.finished ?? []) {
+    const at = pending.findIndex((call) => call.id === id3);
     if (at < 0) continue;
     done = bump2(done, pending[at].name);
     pending = [...pending.slice(0, at), ...pending.slice(at + 1)];
@@ -118537,7 +118680,8 @@ function cacheActivityTs(line, format) {
   const read3 = lineOf(line, format);
   if (read3.kind !== "entry") return null;
   const usage = read3.entry.message.usage;
-  const positive2 = (usage?.cache_read_input_tokens ?? 0) > 0 || (usage?.cache_creation_input_tokens ?? 0) > 0;
+  if (usage === void 0) return null;
+  const positive2 = usage.cache_read_input_tokens > 0 || usage.cache_creation_input_tokens > 0;
   return positive2 ? read3.entry.timestampMs : null;
 }
 var MAX_SESSIONS3 = 256;
@@ -118560,9 +118704,9 @@ var CacheExpiryProvider = class {
   refreshes;
   // The session's refresh, which its transcript's watch and period make.
   async refresh(sessionId2, transcript2, by) {
-    const stamp = statStamp(transcript2.path);
+    const stamp = statVersion(transcript2.path);
     const prior = this.known.get(sessionId2);
-    if (prior !== void 0 && stamp !== "" && prior.stamp === stamp && prior.outcome.kind !== "failed") {
+    if (prior !== void 0 && stamp !== void 0 && prior.stamp === stamp && prior.outcome.kind !== "failed") {
       this.known.touch(sessionId2);
       return prior.outcome;
     }
@@ -118582,7 +118726,7 @@ var CacheExpiryProvider = class {
     const startedAt = this.clock.monotonic();
     const outcome = await cacheExpiresAt(transcript2);
     this.refreshes.recorded(
-      `sid=${valueOf(sessionId2)} stamp=${valueOf(stamp)}`,
+      `sid=${valueOf(sessionId2)} stamp=${valueOf(stamp ?? "")}`,
       by,
       outcome,
       elapsedMs(this.clock, startedAt)
@@ -118900,8 +119044,8 @@ var ManagedStorage = class {
   }
   readAt(folder) {
     try {
-      const identity3 = this.identityOf(folder);
-      return identity3 === "gone" ? { kind: "gone" } : { kind: "found", identity: identity3 };
+      const identity4 = this.identityOf(folder);
+      return identity4 === "gone" ? { kind: "gone" } : { kind: "found", identity: identity4 };
     } catch (e) {
       return {
         kind: "unreadable",
@@ -118917,12 +119061,12 @@ var ManagedStorage = class {
     if (changed.size > 0) this.sessions.changed((f) => changed.has(f.folder));
   }
   // Opens a folder's next generation on the folder a read found.
-  opened(folder, identity3) {
+  opened(folder, identity4) {
     const key = { folder, generation: this.generations++ };
     const watching = {
       kind: "watching",
       key,
-      identity: identity3,
+      identity: identity4,
       // [LAW:single-enforcer] The only reader of this registry key past an
       // acquire, so the slot's one lasting callback is this generation's own.
       handle: this.watchers.acquire(
@@ -119090,8 +119234,8 @@ var ManagedStorage = class {
     const startedAt = this.clock.monotonic();
     const cutoff = this.clock.now() - STORAGE_FILE_MAX_AGE_MS;
     let scanned = 0;
-    let removed = 0;
-    const event = () => `plugin storage sweep folder=${valueOf(key.folder)} scanned=${scanned} removed=${removed} took=${elapsedMs(this.clock, startedAt)}ms`;
+    let removed2 = 0;
+    const event = () => `plugin storage sweep folder=${valueOf(key.folder)} scanned=${scanned} removed=${removed2} took=${elapsedMs(this.clock, startedAt)}ms`;
     try {
       const entries2 = await fs_default.promises.readdir(key.folder, {
         withFileTypes: true
@@ -119107,7 +119251,7 @@ var ManagedStorage = class {
           );
           if (mtimeMs >= cutoff || referenced) continue;
           await fs_default.promises.unlink(file);
-          removed++;
+          removed2++;
         } catch (e) {
           if (e.code !== "ENOENT") throw e;
         }
@@ -119293,7 +119437,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.283.0";
+var PACKAGE_VERSION = "1.284.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -119799,9 +119943,9 @@ function gapOf(reading, before) {
   const { charge, usage } = reading;
   return charge.kind === "charged" && usage.kind === "read" ? usage.sizes.rss - charge.bytes : before;
 }
-function artifactFile(dir, kind, identity3) {
+function artifactFile(dir, kind, identity4) {
   const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-  return import_node_path21.default.join(dir, `${prefix2}${identity3}${suffix}`);
+  return import_node_path21.default.join(dir, `${prefix2}${identity4}${suffix}`);
 }
 function breachArtifactOf(base) {
   for (const kind of Object.keys(BREACH_ARTIFACTS)) {
@@ -119811,7 +119955,7 @@ function breachArtifactOf(base) {
   return null;
 }
 function makeLimits(deps) {
-  const limit = deps.limitBytes;
+  const limit2 = deps.limitBytes;
   let triggered = false;
   let latest = /* @__PURE__ */ new Map();
   let inFlight = null;
@@ -119884,11 +120028,11 @@ function makeLimits(deps) {
         { reading, gap, at }
       ])
     );
-    deps.log("info", eventLine("memory", readingFields(read3, limit)));
+    deps.log("info", eventLine("memory", readingFields(read3, limit2)));
     for (const { process, reading } of read3) {
       if (disarmed) return false;
       const { charge } = reading;
-      if (charge.kind === "unread" || judgedBytes(charge) <= limit) continue;
+      if (charge.kind === "unread" || judgedBytes(charge) <= limit2) continue;
       const ended = await breach(process, charge, reading.usage);
       if (ended === "daemon") {
         triggered = true;
@@ -119899,14 +120043,14 @@ function makeLimits(deps) {
   }
   async function breach(judged, charge, usage) {
     const who = processWords(judged.process);
-    const why = breachWords(charge, limit);
+    const why = breachWords(charge, limit2);
     deps.log(
       "warn",
       `${who} ${why} (${usageWords(usage)}); recording its memory, then ending it`
     );
-    const identity3 = identityOf2(judged.process, deps.clock.now(), judged.pid);
+    const identity4 = identityOf2(judged.process, deps.clock.now(), judged.pid);
     await attempt3(deps.log, `${who} memory report`, async () => {
-      const file = artifactFile(deps.snapshotDir, "memoryReport", identity3);
+      const file = artifactFile(deps.snapshotDir, "memoryReport", identity4);
       const report2 = await deps.captureMemoryReport(judged.pid);
       if (disarmed) return;
       deps.writeMemoryReport(file, report2);
@@ -119925,7 +120069,7 @@ function makeLimits(deps) {
       deps.log,
       `${who} heap snapshot`,
       () => judged.writeHeap(
-        artifactFile(deps.snapshotDir, "heapSnapshot", identity3)
+        artifactFile(deps.snapshotDir, "heapSnapshot", identity4)
       )
     );
     if (closedDuring()) return null;
@@ -119954,8 +120098,8 @@ function makeLimits(deps) {
         ...checked.reading,
         ageMs: deps.clock.monotonic() - checked.at
       },
-      limit,
-      nearAt: nearAtOf(limit)
+      limit: limit2,
+      nearAt: nearAtOf(limit2)
     };
   }
   function arm3(intervalMs = DEFAULT_CHECK_INTERVAL) {
@@ -119995,9 +120139,9 @@ function nameOf(process) {
 function processWords(process) {
   return nameOf(process).join(" ");
 }
-function readingFields(read3, limit) {
+function readingFields(read3, limit2) {
   return [
-    ["limit", `${mb(limit)}MB`],
+    ["limit", `${mb(limit2)}MB`],
     ...read3.flatMap(({ process, reading: { charge, usage } }) => {
       const at = nameOf(process.process).join(".");
       return [
@@ -120022,10 +120166,10 @@ function identityOf2(process, at, pid2) {
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
 var UNNAMED = { kind: "unnamed" };
-function breachedOf(identity3) {
-  const stamp = STAMP.exec(identity3);
+function breachedOf(identity4) {
+  const stamp = STAMP.exec(identity4);
   if (stamp === null) return UNNAMED;
-  const named3 = /^(?:(.*)-)?\d+$/.exec(identity3.slice(stamp[0].length));
+  const named3 = /^(?:(.*)-)?\d+$/.exec(identity4.slice(stamp[0].length));
   if (named3 === null) return UNNAMED;
   const [, words3 = "host"] = named3;
   if (words3 === "host") return { kind: "host" };
@@ -120065,15 +120209,15 @@ function postMortemsOf(files) {
     const kind = breachArtifactOf(base);
     if (kind === null) continue;
     const { prefix: prefix2, suffix } = BREACH_ARTIFACTS[kind];
-    const identity3 = base.slice(prefix2.length, base.length - suffix.length);
-    byIdentity.set(identity3, { ...byIdentity.get(identity3), [kind]: file });
+    const identity4 = base.slice(prefix2.length, base.length - suffix.length);
+    byIdentity.set(identity4, { ...byIdentity.get(identity4), [kind]: file });
   }
   const kinds = Object.keys(BREACH_ARTIFACTS);
   return [...byIdentity].sort(
     ([a], [b]) => Number(STAMP.test(b)) - Number(STAMP.test(a)) || (laterIdentity(a, b) ? -1 : 1)
-  ).map(([identity3, found3]) => ({
-    identity: identity3,
-    process: breachedOf(identity3),
+  ).map(([identity4, found3]) => ({
+    identity: identity4,
+    process: breachedOf(identity4),
     artifacts: Object.fromEntries(
       kinds.flatMap((k) => found3[k] === void 0 ? [] : [[k, found3[k]]])
     )
@@ -120250,10 +120394,10 @@ var References = class {
   // Releases every reference and refuses new ones: the home is gone.
   close() {
     this.closed = true;
-    const count = this.references.size;
+    const count2 = this.references.size;
     for (const release3 of this.references.values()) release3();
     this.references.clear();
-    return count;
+    return count2;
   }
   get size() {
     return this.references.size;
@@ -120275,7 +120419,7 @@ function restamp(prior, next3, at) {
 }
 
 // src/daemon/facts-assembly.ts
-var over = (reading, project) => reading.kind === "ok" ? ok(project(reading.value)) : reading;
+var over2 = (reading, project) => reading.kind === "ok" ? ok(project(reading.value)) : reading;
 function prOf(git) {
   switch (git.kind) {
     case "pending":
@@ -120308,11 +120452,11 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
     activity: stamp(held.activity, lanes.activity),
     cache: stamp(held.cache, lanes.cache),
     autocompact: stamp(held.autocompact, lanes.autoCompact),
-    git: stamp(held.git, over(lanes.git, gitFactsOf)),
+    git: stamp(held.git, over2(lanes.git, gitFactsOf)),
     pr: stamp(held.pr, prOf(lanes.git)),
     tmux: stamp(
       held.tmux,
-      over(lanes.tmuxSession, (name) => ({ session: name }))
+      over2(lanes.tmuxSession, (name) => ({ session: name }))
     ),
     hostName: stamp(held.hostName, lanes.hostName),
     hostUser: stamp(held.hostUser, lanes.hostUser)
@@ -121370,6 +121514,146 @@ var FrameFeeds = class {
 
 // src/daemon/pane-visibility.ts
 init_globals();
+
+// src/tmux-layout.ts
+init_globals();
+var PANE_FIELDS = {
+  pane: "#{pane_id}",
+  session: "#{session_id}",
+  window: "#{window_id}",
+  left: "#{pane_left}",
+  top: "#{pane_top}",
+  width: "#{pane_width}",
+  height: "#{pane_height}",
+  zoomed: "#{window_zoomed_flag}",
+  active: "#{pane_active}",
+  // A pane runs a process as the host's observer reads it: one kept after
+  // its process exited has no pid.
+  running: "#{?pane_pid,1,0}",
+  floating: "#{?pane_floating_flag,#{pane-border-lines},}"
+};
+var PANE_KEYS = Object.keys(PANE_FIELDS);
+var PANE_LAYOUT = PANE_KEYS.map((key) => PANE_FIELDS[key]).join("|");
+var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+var PANE_LAYOUT_FIELDS = PANE_KEYS.length;
+var count = (word) => {
+  if (word === void 0 || !/^\d+$/.test(word))
+    throw new Error("tmux returned an invalid count");
+  return Number(word);
+};
+var flag2 = (word) => {
+  if (word !== "0" && word !== "1")
+    throw new Error("tmux returned an invalid pane flag");
+  return word === "1";
+};
+var id = (pattern2, word) => {
+  if (!pattern2.test(word))
+    throw new Error("tmux returned an invalid pane layout identity");
+  return word;
+};
+function readPaneLayout(fields4) {
+  if (fields4.length !== PANE_LAYOUT_FIELDS)
+    throw new Error("tmux returned an incomplete pane layout row");
+  const row = Object.fromEntries(
+    PANE_KEYS.map((key, at) => [key, fields4[at]])
+  );
+  return {
+    pane: id(PANE_ID, row.pane),
+    session: id(/^\$\d+$/, row.session),
+    window: id(/^@\d+$/, row.window),
+    left: count(row.left),
+    top: count(row.top),
+    width: count(row.width),
+    height: count(row.height),
+    zoomed: flag2(row.zoomed),
+    active: flag2(row.active),
+    running: flag2(row.running),
+    floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1
+  };
+}
+var WINDOW_LAYOUT = "#{window_id}|#{window_layout}";
+var invalidLayout = () => new Error("tmux returned an invalid window layout");
+function jsonCell(node) {
+  if (typeof node !== "object" || node === null) throw invalidLayout();
+  const { t: t2, I, c } = node;
+  if (t2 === "p" && typeof I === "string" && PANE_ID.test(I))
+    return { kind: "pane", pane: I };
+  if ((t2 === "h" || t2 === "v") && Array.isArray(c))
+    return {
+      kind: t2 === "h" ? "left-right" : "top-bottom",
+      cells: c.filter(
+        (child) => !(typeof child === "object" && child !== null && "z" in child)
+      ).map(jsonCell)
+    };
+  throw invalidLayout();
+}
+function jsonLayout(text7) {
+  const tree = JSON.parse(text7);
+  if (tree.V !== 2)
+    throw new Error("tmux returned an unknown window layout version");
+  return jsonCell(tree.L);
+}
+var COMPACT_CELL = /\d+x\d+,\d+,\d+(?:,(\d+))?/y;
+function compactCell(text7, at) {
+  COMPACT_CELL.lastIndex = at.index;
+  const head2 = COMPACT_CELL.exec(text7);
+  if (!head2) throw invalidLayout();
+  at.index = COMPACT_CELL.lastIndex;
+  if (head2[1] !== void 0) return { kind: "pane", pane: "%" + head2[1] };
+  const open2 = text7[at.index];
+  if (open2 !== "{" && open2 !== "[") throw invalidLayout();
+  const cells = [];
+  do {
+    at.index += 1;
+    cells.push(compactCell(text7, at));
+  } while (text7[at.index] === ",");
+  if (text7[at.index] !== (open2 === "{" ? "}" : "]")) throw invalidLayout();
+  at.index += 1;
+  return { kind: open2 === "{" ? "left-right" : "top-bottom", cells };
+}
+function compactLayout(text7) {
+  if (!/^[0-9a-f]{4},/.test(text7)) throw invalidLayout();
+  const at = { index: 5 };
+  const root = compactCell(text7, at);
+  if (at.index !== text7.length) throw invalidLayout();
+  return root;
+}
+function readWindowLayout(fields4) {
+  const [window2 = "", layout = ""] = fields4;
+  if (fields4.length !== 2 || !/^@\d+$/.test(window2))
+    throw new Error("tmux returned an incomplete window layout row");
+  return {
+    window: window2,
+    root: layout.startsWith("{") ? jsonLayout(layout) : compactLayout(layout)
+  };
+}
+function pathTo(cell3, pane) {
+  if (cell3.kind === "pane") return cell3.pane === pane ? [] : null;
+  for (const [index, child] of cell3.cells.entries()) {
+    const below2 = pathTo(child, pane);
+    if (below2) return [{ cell: cell3, index }, ...below2];
+  }
+  return null;
+}
+var rowOf3 = (path42) => path42.findLast((step4) => step4.cell.kind === "top-bottom");
+function stripSizing(claude, strip2, root) {
+  const toClaude = pathTo(root, claude.pane);
+  const toStrip = pathTo(root, strip2.pane);
+  if (!toClaude || !toStrip) return { kind: "apart" };
+  if (claude.zoomed) return { kind: "held" };
+  const stripRow = rowOf3(toStrip);
+  if (!stripRow) return { kind: "held" };
+  const claudeRow = rowOf3(toClaude);
+  if (!claudeRow || !toClaude.some((step4) => step4.cell === stripRow.cell))
+    return { kind: "apart" };
+  return claudeRow.cell === stripRow.cell && Math.abs(claudeRow.index - stripRow.index) === 1 ? {
+    kind: "trades",
+    split: paneSplitOf(claude.height + strip2.height),
+    strip: stripRow.index > claudeRow.index ? "below" : "above"
+  } : { kind: "held" };
+}
+
+// src/daemon/pane-visibility.ts
 function runsProcess(view, hint) {
   return Boolean(paneIn(view, hint)?.process);
 }
@@ -121383,7 +121667,7 @@ function readServer(raw) {
   const rowsOfPanes = [];
   const layout = [];
   for (const row of rows) {
-    if (/^[LK] /.test(row)) {
+    if (/^[LKW] /.test(row)) {
       layout.push(row);
       continue;
     }
@@ -121401,39 +121685,63 @@ function readServer(raw) {
   }
   const memberships = /* @__PURE__ */ new Map();
   for (const row of rowsOfPanes) {
-    const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
+    const [, id3, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
     const membership = {
       shown: Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1"),
       zoomed: zoomed === "1",
       mouse: mouse === "1",
       process: pid2 === "-" ? null : { pid: Number(pid2), tty }
     };
-    const group = memberships.get(id2);
+    const group = memberships.get(id3);
     if (group) group.push(membership);
-    else memberships.set(id2, [membership]);
+    else memberships.set(id3, [membership]);
   }
   const panes = new Map(
-    [...memberships].map(([id2, all2]) => {
+    [...memberships].map(([id3, all2]) => {
       const [first2] = all2;
       if (!all2.every((m) => samePane(m, first2)))
         throw new Error("inconsistent tmux pane identity or zoom");
       const shown = all2.some((m) => m.shown);
       const mouse = all2.filter((m) => m.shown === shown).every((m) => m.mouse);
-      return [id2, { ...first2, shown, mouse }];
+      return [id3, { ...first2, shown, mouse }];
     })
   );
-  return { view: { serverPid, panes }, layout: layout.join("\n") };
+  let geometry;
+  try {
+    geometry = { kind: "ok", value: readGeometry(serverPid, layout) };
+  } catch (err) {
+    geometry = {
+      kind: "failed",
+      reason: err instanceof Error ? err.message : String(err)
+    };
+  }
+  return { view: { serverPid, panes }, geometry, layout: layout.join("\n") };
+}
+function readGeometry(serverPid, rows) {
+  const places = /* @__PURE__ */ new Map();
+  const windows = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    if (row.startsWith("L ")) {
+      const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
+      places.set(place.pane, place);
+    }
+    if (row.startsWith("W ")) {
+      const { window: window2, root } = readWindowLayout(row.slice(2).split("|"));
+      windows.set(window2, root);
+    }
+  }
+  const panes = /* @__PURE__ */ new Map();
+  for (const [pane, place] of places) {
+    const windowLayout = windows.get(place.window);
+    if (!windowLayout)
+      throw new Error("tmux listed a pane in a window it gave no layout for");
+    panes.set(pane, { ...place, windowLayout });
+  }
+  return { serverPid, panes };
 }
 var samePane = (a, b) => a.zoomed === b.zoomed && a.process?.pid === b.process?.pid && a.process?.tty === b.process?.tty;
 function sameView(a, b) {
-  if (a === null || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
-    return false;
-  for (const [id2, next3] of b.panes) {
-    const pane = a.panes.get(id2);
-    if (!pane || !samePane(pane, next3) || pane.shown !== next3.shown || pane.mouse !== next3.mouse)
-      return false;
-  }
-  return true;
+  return a !== null && a.serverPid === b.serverPid && a.panes.size === b.panes.size && [...b.panes].every(([id3, pane]) => compareStructural(a.panes.get(id3), pane));
 }
 var RETRY = { okMs: 0, failedMs: 5e3 };
 var RETRY_MAX_MS = 6e4;
@@ -121449,6 +121757,14 @@ var PaneVisibility = class {
   log;
   clock;
   servers = /* @__PURE__ */ new Map();
+  // [LAW:one-source-of-truth] Where each observed server last read its panes
+  // tiled. A loss leaves it standing, since the server's layout is then
+  // unknown, not gone; it goes with its observation, or when a read finds a
+  // layout the host cannot read. Observable, so a strip's split follows it.
+  geometries = observable.map(
+    {},
+    { deep: false }
+  );
   // [LAW:one-source-of-truth] Why the host cannot hear each server it
   // observes, held from the observation's end until a read of the server
   // succeeds, so restarting an observation does not hide its loss.
@@ -121460,6 +121776,10 @@ var PaneVisibility = class {
   // The panes of the server's last read, while it is heard.
   view(socket) {
     return this.servers.get(socket)?.view ?? null;
+  }
+  // Where the server's last read tiled its panes, heard or not.
+  geometry(socket) {
+    return this.geometries.get(socket) ?? null;
   }
   shown(hint) {
     if (!hint) return true;
@@ -121474,7 +121794,10 @@ var PaneVisibility = class {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
-      runInAction(() => this.losses.delete(socket));
+      runInAction(() => {
+        this.losses.delete(socket);
+        this.geometries.delete(socket);
+      });
       observation.retry?.cancel();
       observation.close?.();
       if (observation.view) this.heard.changed(socket, null);
@@ -121512,6 +121835,7 @@ var PaneVisibility = class {
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
       layout: null,
+      unreadable: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
       close: null,
@@ -121558,19 +121882,31 @@ var PaneVisibility = class {
           }
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
+          const moved2 = held.layout !== read3.layout;
+          if (moved2) {
+            held.layout = read3.layout;
+            const { geometry } = read3;
+            const unreadable3 = geometry.kind === "failed" ? geometry.reason : null;
+            if (unreadable3 !== null && unreadable3 !== held.unreadable)
+              this.log(
+                "warn",
+                `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable3}`
+              );
+            held.unreadable = unreadable3;
+            runInAction(
+              () => geometry.kind === "ok" ? this.geometries.set(socket, geometry.value) : this.geometries.delete(socket)
+            );
+          }
           const { view } = read3;
           if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",
-              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id2]) => id2).join(",") || "-"}`
+              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id3]) => id3).join(",") || "-"}`
             );
             this.heard.changed(socket, view);
           }
-          if (held.layout !== read3.layout) {
-            held.layout = read3.layout;
-            this.heard.moved(socket);
-          }
+          if (moved2) this.heard.moved(socket);
         }
       });
       if (current()) held.close = close;
@@ -121584,7 +121920,7 @@ var PaneVisibility = class {
 // src/daemon/tmux-source-authority.ts
 init_globals();
 var claimKey = (claim) => JSON.stringify([claim.pid]);
-var describe2 = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
+var describe = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
 var MAX_PENDING_CLAIMS = 256;
 var TmuxSourceAuthority = class {
   constructor(deps) {
@@ -121640,16 +121976,16 @@ var TmuxSourceAuthority = class {
       this.held.set(key, held);
       this.locate(held, this.views.get(source2.socket) ?? null);
     }
-    const id2 = claimKey(claim);
-    if (held.claims.get(id2)?.sid === claim.sid) {
+    const id3 = claimKey(claim);
+    if (held.claims.get(id3)?.sid === claim.sid) {
       if (held.running) return held.running;
       return held.reason !== null ? this.changed(held) : Promise.resolve();
     }
-    if (!held.claims.has(id2) && held.claims.size >= MAX_PENDING_CLAIMS) {
+    if (!held.claims.has(id3) && held.claims.size >= MAX_PENDING_CLAIMS) {
       const oldest = held.claims.keys().next();
       if (!oldest.done) held.claims.delete(oldest.value);
     }
-    held.claims.set(id2, claim);
+    held.claims.set(id3, claim);
     return this.changed(held);
   }
   observed(socket, view) {
@@ -121676,7 +122012,7 @@ var TmuxSourceAuthority = class {
     this.changed(held).catch((error) => {
       this.deps.log(
         "error",
-        `source ${describe2(held.source)}: ${failureOf(error).message}`
+        `source ${describe(held.source)}: ${failureOf(error).message}`
       );
     });
   }
@@ -121706,7 +122042,7 @@ var TmuxSourceAuthority = class {
           if (held.reason !== proof.reason)
             this.deps.log(
               "warn",
-              `source ${describe2(held.source)}: ${proof.reason}`
+              `source ${describe(held.source)}: ${proof.reason}`
             );
           held.reason = proof.reason;
         } else {
@@ -122529,12 +122865,43 @@ function deliveredWithMouse(mouse) {
   return mouse ? [...ALL_GESTURES.filter((g) => !TAKEN_BY_TMUX.includes(g)), HOVER] : [PLAIN_CLICK];
 }
 
+// src/daemon/strips.ts
+init_globals();
+function tiled(strip2, read3) {
+  const claude = read3 ? paneIn(read3, strip2.source) : void 0;
+  const own2 = read3 ? paneIn(read3, { server: strip2.source.server, pane: strip2.pane }) : void 0;
+  return claude && own2 ? { claude, own: own2, sizing: stripSizing(claude, own2, claude.windowLayout) } : void 0;
+}
+function rowsBeside({ claude, own: own2, sizing }) {
+  switch (sizing.kind) {
+    case "trades":
+      return splitStatuslineRows(sizing.split);
+    case "held":
+      return Math.min(statuslineRows(claude.height), own2.height);
+    case "apart":
+      return void 0;
+  }
+}
+function stripBound(strips, geometry) {
+  const bounds2 = strips.flatMap((strip2) => {
+    const at = tiled(strip2, geometry(strip2.source.socket));
+    const rows = at && rowsBeside(at);
+    return rows === void 0 ? [] : [rows];
+  });
+  return bounds2.length ? stripRowsOf(Math.min(...bounds2)) : void 0;
+}
+var heldStrip = (strip2, read3) => (tiled(strip2, read3)?.sizing.kind ?? "held") === "held";
+
 // src/daemon/declared-bar-panes.ts
 var paneChoice = (lanes, session) => {
   const declared = session === null ? void 0 : lanes[session];
   if (declared === void 0) return "no-view";
   return declared.lane === "pane" ? "pane" : "other";
 };
+var stripOf = (s, c) => ({
+  source: s.source,
+  pane: c.hello.drawing
+});
 var SPLIT_RETRY_MS = 1e3;
 var NOT_SEEN = { shown: false, mouse: false, zoomed: false };
 var lastSeen = (placement, session) => placement?.session === session ? placement : NOT_SEEN;
@@ -122547,6 +122914,18 @@ var DeclaredSurfaces = class {
   views = /* @__PURE__ */ new Map();
   lanes = {};
   closed = false;
+  // [LAW:one-source-of-truth] Says when a client's assignment moves to
+  // another session, so what is read off the assignments follows them.
+  assignments = createAtom("bar pane assignments");
+  // The strips a session stands in: the drawing panes assigned the session.
+  strips(session) {
+    this.assignments.reportObserved();
+    return [...this.sources.values()].flatMap(
+      (s) => [...s.clients].flatMap(
+        (c) => c.assignment?.session === session ? [stripOf(s, c)] : []
+      )
+    );
+  }
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
   current(source2) {
@@ -122652,6 +123031,12 @@ var DeclaredSurfaces = class {
     }
     this.reported();
   }
+  // Where the server tiles its panes may have changed, which decides whether
+  // a bar pane there is held.
+  moved(socket) {
+    for (const state of [...this.sources.values()])
+      if (state.source.socket === socket) this.reconcile(state);
+  }
   enroll(hello, stream) {
     if (this.closed) {
       stream.disconnect();
@@ -122706,9 +123091,15 @@ var DeclaredSurfaces = class {
       this.reconcile(s);
     };
   }
+  // [LAW:single-enforcer] The one writer of a client's assignment.
+  assign(c, p2) {
+    const moved2 = c.assignment?.session !== p2?.session;
+    c.assignment = p2;
+    if (moved2) this.assignments.reportChanged();
+  }
   remove(s, c) {
     s.clients.delete(c);
-    c.assignment = null;
+    this.assign(c, null);
     c.leave?.();
     c.leave = null;
     c.release();
@@ -122735,17 +123126,20 @@ var DeclaredSurfaces = class {
   }
   attach(s, c, sid, { shown, mouse, zoomed }) {
     const previous2 = c.assignment;
+    const held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer = previous2?.session === sid && previous2.shown === shown && previous2.mouse === mouse;
-    if (samePointer && previous2.zoomed === zoomed) return;
+    if (samePointer && previous2.zoomed === zoomed && previous2.held === held)
+      return;
     const p2 = {
       session: sid,
       shown,
       mouse,
       zoomed,
+      held,
       owner: samePointer ? previous2.owner : randomUUID()
     };
     s.failure = null;
-    c.assignment = p2;
+    this.assign(c, p2);
     if (previous2?.session !== sid) c.frame = null;
     c.stream.update(p2, c.frame);
     if (samePointer) {
@@ -123372,7 +123766,7 @@ function writeBase(observed2, empty3) {
     setAside: result.kind === "ok" ? null : result
   };
 }
-var textOf2 = (value) => `${JSON.stringify(value, null, 2)}
+var textOf3 = (value) => `${JSON.stringify(value, null, 2)}
 `;
 function stateFile(file, empty3, parse3, readText = readTextIfPresent) {
   const observe2 = () => {
@@ -123402,7 +123796,7 @@ function stateFile(file, empty3, parse3, readText = readTextIfPresent) {
       rewrite: {
         file,
         was: setAside2 === null ? observed2.text : null,
-        will: textOf2(value)
+        will: textOf3(value)
       }
     } : null;
     return { value, write };
@@ -124761,15 +125155,15 @@ var SessionDirs = class {
     const dropped2 = [];
     for (const entry of entries2.sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (!entry.isDirectory()) continue;
-      const id2 = parseSessionId(entry.name);
-      if (id2.ok) {
-        sessions.push(id2.id);
-        this.found(id2.id);
+      const id3 = parseSessionId(entry.name);
+      if (id3.ok) {
+        sessions.push(id3.id);
+        this.found(id3.id);
       } else
         dropped2.push({
           session: entry.name,
           part: null,
-          why: `session id ${id2.problem}`
+          why: `session id ${id3.problem}`
         });
     }
     return { sessions, dropped: dropped2 };
@@ -124807,9 +125201,9 @@ var SessionDirs = class {
   // [LAW:no-ambient-temporal-coupling] Synchronous, so no write of another
   // store begins between the choice and the removal.
   enforce() {
-    const over2 = this.made.size - this.bound;
-    if (over2 <= 0) return;
-    const past = [...this.made].sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1)).slice(0, over2);
+    const over3 = this.made.size - this.bound;
+    if (over3 <= 0) return;
+    const past = [...this.made].sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1)).slice(0, over3);
     for (const [session] of past) this.remove(session);
   }
   remove(session) {
@@ -124888,10 +125282,10 @@ var DirFile = class {
     const dropped2 = [...listed.dropped];
     const sessions = /* @__PURE__ */ new Map();
     this.unread.clear();
-    for (const id2 of listed.sessions) {
-      const { value, dropped: gave } = this.read(id2);
+    for (const id3 of listed.sessions) {
+      const { value, dropped: gave } = this.read(id3);
       dropped2.push(...gave);
-      if (value !== null) sessions.set(id2, value);
+      if (value !== null) sessions.set(id3, value);
     }
     const empty3 = listed.sessions.length + listed.dropped.length === 0;
     return {
@@ -124971,8 +125365,8 @@ var DirFile = class {
         wrote.written++;
         wrote.bytes += import_buffer.Buffer.byteLength(body);
       } catch (e) {
-        const removed = isAbsent(e) && step4.kind === "write" && !this.dirs.current(session, step4.into);
-        if (!removed) first2 ??= asError(e);
+        const removed2 = isAbsent(e) && step4.kind === "write" && !this.dirs.current(session, step4.into);
+        if (!removed2) first2 ??= asError(e);
       }
     }
     if (first2 !== null) throw first2;
@@ -126622,8 +127016,8 @@ init_globals();
 var failedEntry = (code) => `error:${code}`;
 var absentPolledEntry = failedEntry("ENOENT");
 function polledEntryOf(stat3) {
-  const identity3 = `${stat3.mode}:${identityKey(stat3)}`;
-  return stat3.isDirectory() ? identity3 : `${identity3}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
+  const identity4 = `${stat3.mode}:${identityKey(stat3)}`;
+  return stat3.isDirectory() ? identity4 : `${identity4}:${stat3.size}:${stat3.mtimeNs}:${stat3.ctimeNs}`;
 }
 function readPolledEntry(at) {
   try {
@@ -127406,14 +127800,15 @@ function createDaemon(inputs) {
     host: { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source2, act) => acts.inPaneTurn(source2, act),
+    geometry: (socket) => paneVisibility.geometry(socket),
     interest: (source2) => {
       physical.set(source2, (physical.get(source2) ?? 0) + 1);
       reconcileTmux(source2.socket);
       return () => {
-        const count = physical.get(source2);
-        if (count === void 0) return;
-        if (count === 1) physical.delete(source2);
-        else physical.set(source2, count - 1);
+        const count2 = physical.get(source2);
+        if (count2 === void 0) return;
+        if (count2 === 1) physical.delete(source2);
+        else physical.set(source2, count2 - 1);
         reconcileTmux();
       };
     },
@@ -127424,7 +127819,7 @@ function createDaemon(inputs) {
       for (const [name, runtime] of renderers)
         if (runtime.engine === "webkit")
           runtime.link.panels?.(
-            [...desired.keys()].filter((id2) => nameOf4(id2) === name)
+            [...desired.keys()].filter((id3) => nameOf4(id3) === name)
           );
     },
     clock,
@@ -127485,7 +127880,10 @@ function createDaemon(inputs) {
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
       },
-      moved: (socket) => windowFollowers.tmuxMoved(socket)
+      moved: (socket) => {
+        windowFollowers.tmuxMoved(socket);
+        declaredSurfaces.moved(socket);
+      }
     },
     log,
     clock
@@ -127569,10 +127967,17 @@ function createDaemon(inputs) {
   });
   const collector = new Collector({
     owners: payloadProviders,
-    displays: (session) => ({
-      windowIssue: windowFollowers.issue(session),
-      ...windowFollowers.visible.has(session) && { windowShown: true }
-    }),
+    displays: (session) => {
+      const stripRows = stripBound(
+        declaredSurfaces.strips(session),
+        (socket) => paneVisibility.geometry(socket)
+      );
+      return {
+        windowIssue: windowFollowers.issue(session),
+        ...windowFollowers.visible.has(session) && { windowShown: true },
+        ...stripRows !== void 0 && { stripRows }
+      };
+    },
     daemon: () => daemonFaults.get(),
     destination: nameOf4,
     clock,
@@ -127629,14 +128034,14 @@ function createDaemon(inputs) {
     const folders = /* @__PURE__ */ new Set();
     for (const [name, subscription2] of declared) {
       for (const folder of subscription2.managedFolders) folders.add(folder);
-      for (const [id2, values2] of Object.entries(subscription2.sources)) {
-        if (nameOf4(id2) !== name) continue;
-        sources[id2] = values2.filter(
+      for (const [id3, values2] of Object.entries(subscription2.sources)) {
+        if (nameOf4(id3) !== name) continue;
+        sources[id3] = values2.filter(
           (source2) => source2.kind !== "plugin" || subscription2.managedFolders.has(source2.folder)
         );
       }
-      for (const [id2, values2] of Object.entries(subscription2.lanes))
-        if (nameOf4(id2) === name) lanes[id2] = values2;
+      for (const [id3, values2] of Object.entries(subscription2.lanes))
+        if (nameOf4(id3) === name) lanes[id3] = values2;
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
@@ -127697,8 +128102,8 @@ function createDaemon(inputs) {
     const clicks = /* @__PURE__ */ new Map();
     const link = prepared.start({
       panel: {
-        reset(id2) {
-          const session = sessionIdOf(id2);
+        reset(id3) {
+          const session = sessionIdOf(id3);
           if (nameOf4(session) === name) windowFollowers.reset(session);
         },
         geometry(event) {
@@ -127813,8 +128218,8 @@ function createDaemon(inputs) {
             managedFolders,
             lanes: subscriptions.lanes
           });
-          for (const [id2, lane] of Object.entries(subscriptions.lanes)) {
-            const session = id2;
+          for (const [id3, lane] of Object.entries(subscriptions.lanes)) {
+            const session = id3;
             const route = routes.get(session);
             if (!route) continue;
             const selected2 = lane.engine ?? "node";
@@ -128911,17 +129316,17 @@ var WatcherRegistry = class {
         t2
       ])
     );
-    for (const [id2, listener] of slot.listeners)
-      if (!named3.has(id2) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
-        slot.listeners.delete(id2);
+    for (const [id3, listener] of slot.listeners)
+      if (!named3.has(id3) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
+        slot.listeners.delete(id3);
         this.left(listener, cause);
       }
-    for (const [id2, target] of named3)
-      if (!slot.listeners.has(id2)) {
+    for (const [id3, target] of named3)
+      if (!slot.listeners.has(id3)) {
         const dir = this.dirFor(target, cause);
         const listener = { slot, dir };
         dir.listeners.add(listener);
-        slot.listeners.set(id2, listener);
+        slot.listeners.set(id3, listener);
         if (slot.references.size > 0 && dir.state.kind === "deaf")
           this.fire(slot, failedOf(dir.state.deafness));
       }
@@ -128943,20 +129348,20 @@ var WatcherRegistry = class {
   // The directory watch a slot's target joins: the one already open there,
   // judged, or a new one.
   dirFor(target, cause) {
-    const id2 = dirId(target);
-    const existing = this.dirs.get(id2);
+    const id3 = dirId(target);
+    const existing = this.dirs.get(id3);
     if (existing !== void 0) {
       this.judged(existing, cause);
       return existing;
     }
     const where = { path: target.path, recursive: target.recursive === true };
     const dir = {
-      id: id2,
+      id: id3,
       ...where,
       listeners: /* @__PURE__ */ new Set(),
       state: this.open(where, () => dir, cause, null)
     };
-    this.dirs.set(id2, dir);
+    this.dirs.set(id3, dir);
     return dir;
   }
   // [LAW:single-enforcer] The one rule that a directory watch names the
@@ -129371,13 +129776,6 @@ var import_node_path35 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/tmux-observer-hooks.ts
 init_globals();
-
-// src/bar-window/layout-facts.ts
-init_globals();
-var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
-var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
-
-// src/daemon/tmux-observer-hooks.ts
 var events = /* @__PURE__ */ new Set([
   "client-attached",
   "client-detached",
@@ -129505,8 +129903,8 @@ var ObserverServer = class {
         command("show-hooks", ...scopeArgs(scope2))
       ].join(" ; ");
       if (scope2.startsWith("g")) return table;
-      const id2 = scope2[0] === "$" ? "session_id" : scope2[0] === "@" ? "window_id" : "pane_id";
-      return `if-shell -F -t '${scope2}' '#{==:#{${id2}},${scope2}}' { ${table} }`;
+      const id3 = scope2[0] === "$" ? "session_id" : scope2[0] === "@" ? "window_id" : "pane_id";
+      return `if-shell -F -t '${scope2}' '#{==:#{${id3}},${scope2}}' { ${table} }`;
     });
     const result = await this.program(lines2);
     const slots = /* @__PURE__ */ new Map();
@@ -129552,7 +129950,7 @@ var ObserverServer = class {
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
-    const viewport = ["c", "C", "U", "D", "L", "R"].map((flag2) => `#{hook_flag_${flag2}}`).join("");
+    const viewport = ["c", "C", "U", "D", "L", "R"].map((flag3) => `#{hook_flag_${flag3}}`).join("");
     const moved2 = `#{||:#{!=:#{hook},after-refresh-client},${viewport}}`;
     const action2 = `if-shell -F '#{&&:${this.current},#{&&:${external},${moved2}}}' { ${changed} }`;
     await this.program([
@@ -129593,8 +129991,8 @@ var ObserverServer = class {
       );
       let authorized = this.current;
       if (!scope.startsWith("g")) {
-        const id2 = scope[0] === "$" ? "session_id" : scope[0] === "@" ? "window_id" : "pane_id";
-        authorized = `#{&&:${authorized},#{==:#{${id2}},${scope}}}`;
+        const id3 = scope[0] === "$" ? "session_id" : scope[0] === "@" ? "window_id" : "pane_id";
+        authorized = `#{&&:${authorized},#{==:#{${id3}},${scope}}}`;
         for (const parent of parents) {
           const inherited = references.get(parent + " " + name);
           if (inherited)
@@ -129614,6 +130012,7 @@ var ObserverServer = class {
         command("list-panes", "-a", "-F", paneFacts),
         command("list-clients", "-F", "C #{session_id} #{client_control_mode}"),
         command("list-panes", "-a", "-F", `L ${PANE_LAYOUT}`),
+        command("list-windows", "-a", "-F", `W ${WINDOW_LAYOUT}`),
         command("list-clients", "-F", `K ${CLIENT_LAYOUT}`),
         command("display-message", "-p", "E #{pid}")
       ],
@@ -129663,15 +130062,15 @@ var ObserverServer = class {
       throw new Error("unexpected bytes on tmux observer wake channel");
   }
   async retire() {
-    const identity3 = await runTmuxAtSocket(
+    const identity4 = await runTmuxAtSocket(
       this.launcher,
       this.socket,
       "frames.visibility",
       ["-N", "display-message", "-p", "#{pid} #{" + this.live + "}"]
     );
-    if (identity3.kind === "gone") return;
-    if (identity3.kind !== "ok") throw new Error(identity3.reason);
-    if (![this.pid + " 1", this.pid + " 0"].includes(identity3.stdout.trim()))
+    if (identity4.kind === "gone") return;
+    if (identity4.kind !== "ok") throw new Error(identity4.reason);
+    if (![this.pid + " 1", this.pid + " 0"].includes(identity4.stdout.trim()))
       return;
     await this.program([command("set-option", "-s", this.live, "0")]);
     const slots = await this.tables();
@@ -129694,8 +130093,8 @@ var ObserverServer = class {
       this.waiting
     ])
       lines2.push(command("set-option", "-su", option));
-    for (const flag2 of ["-L", "-S", "-S", "-U"])
-      lines2.push(command("wait-for", flag2, this.prefix));
+    for (const flag3 of ["-L", "-S", "-S", "-U"])
+      lines2.push(command("wait-for", flag3, this.prefix));
     lines2.push(command("set-option", "-su", this.live));
     await this.program(lines2);
   }
@@ -129718,7 +130117,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
         };
       }
       const endpoint = (0, import_node_path35.join)(directory, "s");
-      let removed = false;
+      let removed2 = false;
       let retired = false;
       let peer;
       let lease;
@@ -129779,8 +130178,8 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
       function stopListening() {
         startup();
         if (host.listening) host.close();
-        if (!removed) {
-          removed = true;
+        if (!removed2) {
+          removed2 = true;
           rmSync(endpoint, { force: true });
           rmdirSync(directory);
         }
@@ -130411,7 +130810,7 @@ var serial = 0;
 var endedAt = null;
 var nowSec = () => Date.now() / 1e3;
 var clockAt = (at) => nowSec() - (t - at);
-var id = (prefix2) => `${prefix2}_${(serial++).toString(36)}`;
+var id2 = (prefix2) => `${prefix2}_${(serial++).toString(36)}`;
 var onClock = ({
   headAt,
   ...rest3
@@ -130459,7 +130858,7 @@ function lines(entry, at) {
     sessionId,
     cwd: REPO,
     isSidechain: false,
-    uuid: id("u")
+    uuid: id2("u")
   };
   const usage = (output) => ({
     input_tokens: 4,
@@ -130470,9 +130869,9 @@ function lines(entry, at) {
   const assistant = (content, output) => ({
     ...base,
     type: "assistant",
-    requestId: id("req"),
+    requestId: id2("req"),
     message: {
-      id: id("msg"),
+      id: id2("msg"),
       model: "claude-opus-4-8",
       role: "assistant",
       type: "message",
