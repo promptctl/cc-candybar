@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1098",
+      "ref": "refs/pull/1098/merge",
+      "sha": "7d1951bf5a92e6010d64e7f77ff0b11396a3cff1",
+      "timestamp": "2026-12-14T13:26:05.828Z",
+      "commits": [
+        {
+          "sha": "7d1951bf5a92e6010d64e7f77ff0b11396a3cff1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:24:41-07:00",
+          "message": "Merge 618d471ca3852917403092a0f1e00c5c57863672 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "618d471ca3852917403092a0f1e00c5c57863672",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:24:20-07:00",
+          "message": "fix(tmux): hear a tmux server through one control-mode client and write nothing into it\n\nThe daemon used to claim an entry on 29 of the user's tmux hooks, keep a\nglobal @ccb_observer_* option, and run a detached guardian per server to\nremove them again. It now runs one `tmux -C` client per observed server as\nits own child. One format subscription is the whole read, sent within a\nsecond of any change in any session; a focus move triggers an immediate read\nof the same format. The reader's own client is a row the parser takes off its\nsession's count, and a tmux that can't list clients (before 3.4) loses the\nobservation with that reason.\n\nRefs: candybar-tmux-events-y457.ew6\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1097",
       "ref": "refs/pull/1097/merge",
       "sha": "5221adfd0563fdf6697fe23c10751897390e52cd",
