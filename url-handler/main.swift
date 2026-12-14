@@ -152,21 +152,22 @@ func carryOut(_ steps: [Step], click: UUID) {
 // is private: a copy link carries the text being copied, and the unified log is
 // readable by every admin on the machine. The daemon's own click event records
 // the link, in the user's own log. [LAW:nothing-unseen] A click's one record
-// names the socket that took or failed it, what came of it there, and every
-// forward it passed over.
-func conclude(_ link: String, _ delivery: Delivery) {
+// names the socket that took or failed it, what came of it there, every
+// forward it passed over, and the lane it waited in and for how long, so a
+// click held behind an earlier one is told apart from a slow daemon.
+func conclude(_ link: String, _ delivery: Delivery, lane: Lane, waitedMs: UInt64) {
   let socket = delivery.route.socket
   let passed = delivery.passed
   func lost(_ title: String, _ why: String, _ identifier: String) {
     log.error(
-      "\(title, privacy: .public): \(link, privacy: .private) at \(socket, privacy: .public): \(why, privacy: .public), passing over \(passed, privacy: .public)"
+      "\(title, privacy: .public): \(link, privacy: .private) at \(socket, privacy: .public): \(why, privacy: .public), passing over \(passed, privacy: .public), after \(waitedMs, privacy: .public)ms in lane \(String(describing: lane), privacy: .public)"
     )
     notify(title, notice(why, via: delivery.route, passed: passed), identifier)
   }
   switch delivery.outcome {
   case .delivered(let acts):
     log.notice(
-      "forwarded \(link, privacy: .private) to \(socket, privacy: .public), passing over \(passed, privacy: .public)"
+      "forwarded \(link, privacy: .private) to \(socket, privacy: .public), passing over \(passed, privacy: .public), after \(waitedMs, privacy: .public)ms in lane \(String(describing: lane), privacy: .public)"
     )
     carryOut(steps(for: acts, via: delivery.route), click: UUID())
   case .refused(let why): lost("Click refused", why, refusedClickNotice)
@@ -178,8 +179,9 @@ func conclude(_ link: String, _ delivery: Delivery) {
 
 final class Handler: NSObject, NSApplicationDelegate {
   // One serial queue per lane, made on the main thread Launch Services
-  // delivers on: clicks for one daemon are sent in the order they were made,
-  // and one daemon that is slow to answer holds no other's.
+  // delivers on: clicks in one lane are sent in the order they were made, and
+  // a lane slow to answer holds no other's. A lane names a daemon only as far
+  // as the forward files on this Mac do, so two lanes can reach one daemon.
   private var queues: [Lane: DispatchQueue] = [:]
 
   private func queue(for lane: Lane) -> DispatchQueue {
@@ -195,9 +197,11 @@ final class Handler: NSObject, NSApplicationDelegate {
     for url in urls {
       let link = url.absoluteString
       let routed = routes(of: link, home: NSHomeDirectory(), own: socketPath())
+      let queued = monotonicMs()
       queue(for: routed.lane).async {
+        let waitedMs = monotonicMs() - queued
         let delivery = deliver(link, via: routed)
-        DispatchQueue.main.async { conclude(link, delivery) }
+        DispatchQueue.main.async { conclude(link, delivery, lane: routed.lane, waitedMs: waitedMs) }
       }
     }
   }

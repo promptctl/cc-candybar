@@ -63,16 +63,14 @@ export function defaultSocketPath(): string {
 }
 
 // [LAW:one-source-of-truth] Where a remote machine's daemon socket lands on
-// the machine the user sits at. A link names the key of the daemon that signed
-// it (link-signer.ts), and the URL handler app sends the click down a file named
-// for that key (`<key id>.<alias>.sock`) in this directory that accepts the
-// connection (under the home; the directory and the suffix are mirrored in
-// url-handler/wire.swift), else to its own daemon. An ssh
-// `LocalForward` puts the socket there, named by the remote's key so two
-// remotes never share one, whatever they are called. The file name carries the
-// alias the user's ssh config reaches that machine by too, after the key, which
-// is all a Mac's editor has to reach the machine's files with:
-// `<key id>.<alias>.sock`, the alias written by ssh's `%n`.
+// the machine the user sits at, under the home. An ssh `LocalForward` puts it
+// there as `<key id>.<alias>.sock`, named by the key of the daemon that signs
+// that machine's links (link-signer.ts) so two remotes never share one,
+// whatever they are called. The alias the user's ssh config reaches that
+// machine by follows the key, written by ssh's `%n`, because it is all a Mac's
+// editor has to reach the machine's files with. The URL handler routes a click
+// by these names, and url-handler/wire.swift mirrors the directory and the
+// spelling.
 export const REMOTE_SOCKET_DIR_UNDER_HOME = ".cc-candybar/remote";
 export const REMOTE_SOCKET_SUFFIX = ".sock";
 export const REMOTE_SOCKET_HOST_SEPARATOR = ".";

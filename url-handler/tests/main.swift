@@ -89,6 +89,10 @@ do {
     named, Routes(forwards: [entry("\(id).new.sock", in: dir), entry("\(id).old.sock", in: dir)], passed: [], own: own),
     "every forward file naming the key, at its path, in the order of their names, ahead of this Mac's daemon")
   expect(named.lane, .signer(id), "in the lane of the signer they name")
+  expect(
+    routes(.files(["\(id).sock", "\(id).u2.local.sock", "\(id).-bad.sock", "\(id).alpha.sock"])).forwards.map(\.socket),
+    ["\(id).alpha.sock", "\(id).u2.local.sock", "\(id).-bad.sock", "\(id).sock"].map { "\(dir)/\($0)" },
+    "forwards that name their host first, so the one that takes a click can reach its files")
 
   let unread = routes(.unreadable("denied"))
   expect(
@@ -163,8 +167,12 @@ do {
   expect(notice("/tmp/own: connect: refused", via: own, passed: []), "/tmp/own: connect: refused", "a click that passed nothing over says its reason alone")
   expect(
     notice("/tmp/own: connect: refused", via: own, passed: passed),
-    "/tmp/own: connect: refused; no ssh forward for the link's key took the connection: /fwd/a.sock: connect: refused; /fwd/b.sock: connect: not a socket",
+    "/tmp/own: connect: refused; no ssh forward for the link's key took it: /fwd/a.sock: connect: refused; /fwd/b.sock: connect: not a socket",
     "a click no forward took names each forward with what connect returned")
+  expect(
+    notice("the link is not this daemon's", via: own, passed: ["cannot read the ssh forwards in /fwd: denied"]),
+    "the link is not this daemon's; no ssh forward for the link's key took it: cannot read the ssh forwards in /fwd: denied",
+    "a click whose forwards could not be listed says so, not that one refused it")
   expect(
     notice("the link is not this daemon's", via: .forward(entry("\(id).new.sock")), passed: passed),
     "the link is not this daemon's",
@@ -452,7 +460,7 @@ scene("every forward dead and no daemon here") { home, remote in
   expect(delivery.outcome, .failed(lost), "and is lost when no daemon is here, saying what connecting to it returned")
   expect(
     notice(lost, via: delivery.route, passed: delivery.passed),
-    "\(lost); no ssh forward for the link's key took the connection: \(shut): connect: Permission denied (errno 13); \(remote)/\(id).web.sock: \(refused)",
+    "\(lost); no ssh forward for the link's key took it: \(shut): connect: Permission denied (errno 13); \(remote)/\(id).web.sock: \(refused)",
     "its notice names each forward with what connect returned, the one that may not be connected to among them")
 }
 

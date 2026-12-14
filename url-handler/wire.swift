@@ -203,7 +203,10 @@ enum Lane: Hashable {
 }
 
 // The routes a link may take, in the order they are tried: each forward file
-// naming its signer, in the order of their names, then this Mac's own daemon.
+// naming its signer, then this Mac's own daemon. A forward that names its host
+// is tried before one that does not, because the forward that takes a click is
+// the one its open acts reach the files through, and only an alias reaches
+// them; among those alike, the order of their names.
 // [LAW:one-source-of-truth] A forward is live when its socket takes a
 // connection, and nothing else says so. ssh leaves a forward's file behind when
 // the connection that bound it ends, and one left by an ssh session into this
@@ -236,8 +239,7 @@ enum Directory {
 // forwards. One that cannot be read is passed over like a forward that cannot
 // be connected to, and kept in the click's record, so it blocks no click on
 // this Mac's own bars and is named in the notice of a click that did not land.
-// The directory is listed only for a link that names a signer. The listing's
-// order is the file system's, so the names set the order a click tries them in.
+// The directory is listed only for a link that names a signer.
 func routesOf(
   _ link: String, own: String, directory dir: String, listing: () -> Directory
 ) -> Routes {
@@ -247,11 +249,19 @@ func routesOf(
   case .unreadable(let why):
     return Routes(forwards: [], passed: ["cannot read the ssh forwards in \(dir): \(why)"], own: own)
   case .files(let files):
-    let forwards = files.sorted().compactMap { file -> ForwardEntry? in
+    let forwards = files.compactMap { file -> ForwardEntry? in
       guard let name = ForwardName(file: file), name.keyId == id else { return nil }
       return ForwardEntry(name: name, socket: dir + "/" + file)
     }
-    return Routes(forwards: forwards, passed: [], own: own)
+    return Routes(forwards: forwards.sorted { tryOrder($0) < tryOrder($1) }, passed: [], own: own)
+  }
+}
+
+// Where a forward comes in the order a click tries them.
+private func tryOrder(_ entry: ForwardEntry) -> (Int, String) {
+  switch entry.name.host {
+  case .alias: return (0, entry.socket)
+  case .unnamed, .malformed: return (1, entry.socket)
   }
 }
 
@@ -303,7 +313,7 @@ func notice(_ why: String, via route: Route, passed: [String]) -> String {
   case .forward: return why
   case .own:
     return passed.isEmpty
-      ? why : "\(why); no ssh forward for the link's key took the connection: \(passed.joined(separator: "; "))"
+      ? why : "\(why); no ssh forward for the link's key took it: \(passed.joined(separator: "; "))"
   }
 }
 
