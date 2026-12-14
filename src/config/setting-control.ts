@@ -115,16 +115,16 @@ export type Affordance =
   | (AffordanceParts & { readonly kind: "picker"; readonly list: PickerList });
 
 // Ordered choices shared by controls and settings actions. A stepper and a
-// multi-select have distinct operations and do not declare an option list.
+// multi-select have distinct operations and declare no options: an empty list.
 export function controlOptions(
   domain: ControlDomain,
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
-): readonly string[] | undefined {
+): readonly string[] {
   if (domain === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain) return undefined;
+  if ("multiple" in domain) return [];
   if ("min" in domain) {
     const { min, max, multipleOf } = domain;
-    if (multipleOf === undefined) return undefined;
+    if (multipleOf === undefined) return [];
     return Array.from({ length: (max - min) / multipleOf + 1 }, (_, i) =>
       String(min + i * multipleOf),
     );

@@ -233,8 +233,11 @@ the user layer, with approved project and local layers still available.
 A project layer in a session with no approved project is refused. When the
 file does not exist yet, the first write creates it, and a local file it
 creates is added to the repository's `info/exclude` so git never shows it. A
-click whose change a layer above would hide (that file sets the same value) is
-refused, naming the file, rather than writing a value the bar would not show.
+`persist` click whose change a layer above would hide (that file sets the same
+value) is refused, naming the file, rather than writing a value the bar would
+not show. A `save` drawn with that layer above refuses the same way; drawn
+from a level view of the layer it writes, it writes whatever a layer above
+sets (see "Drafts and `save`").
 The payload's `layers.user`, `layers.project` and `layers.local` say which
 layers this session can write. Use these flags to gate layer choices in
 authored menus. If a click needs the session's config before its first render,
@@ -304,7 +307,8 @@ draws for.
 
 A setting the menu offers — theme, style, variation, shade, endcaps, wrap,
 padding, preset — is a **draft** while the bar your session
-renders differs from the bar your config file renders on its own. Nothing
+renders differs from the bar your config files render on their own (while a
+level view is held, the files up to that level). Nothing
 records that: the daemon compares the two on every render and publishes how
 many differ as the payload input `unsaved`. Pick a value and then pick your
 saved one back, and there is nothing to save; a pick the bar ignores (a preset
@@ -327,7 +331,7 @@ A save writes the user's own file by default; `layer: "project"` or
 `"local"` fixes another, and `layer: "ask"` has each link bind one as the
 action's value. The
 settings menu's `💾 save N` is exactly this, shown while `unsaved` is above
-zero, with a link per layer the session can write:
+zero, as one link when your own file is the only layer the session can write:
 
 ```json5 check:pass
 {
@@ -354,6 +358,22 @@ zero, with a link per layer the session can write:
 Gate the button with `gt`, which renders `true` or `false`: a `when` hides
 only on the literal text `false`, so a bare `{{ .unsaved }}` would leave an
 empty cell at zero.
+
+A save writes one layer, and judges your picks against the bar it was drawn
+on: a pick that bar already draws is not written, every other pick is, and
+the save promises that bar draws every pick once it lands. Drawn from a level
+view of the layer it writes, that always holds, so the save never moves the
+bar and leaves nothing unsaved, whatever a layer above sets. Drawn with a layer
+above the one it writes, a pick that layer sets over it is refused, naming it,
+since saving it would change nothing you see. A value only a layer above declares
+(a preset the project adds) is no draft at a lower layer's view, and a save
+there leaves it unsaved. In a session that can
+write more than your own file, the settings menu's `💾 save N` opens a choice
+of layer: choosing one draws the bar as that layer would with your picks on
+top, `💾 save N` counts what that layer's save writes, and its `✓ save to
+<layer>` writes there without changing the bar. Closing the menu draws every
+layer again. To offer a save to a fixed layer in such a session, put it inside
+a level group of that layer, so its count and its write judge the same bar.
 
 The click carries nothing but your session id and the layer — which settings are drafts, and
 their values, are read at the moment of the click, so the save writes what the
@@ -1708,7 +1728,10 @@ there is nothing to go back to), and the bar's row closes up where the door was.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and
-  the part disappears (see "Drafts and `save`" above). `↩ revert`, shown
+  the part disappears. In a session that can write more than your own file it
+  first offers the layers this session can write, each drawing the bar as that
+  layer would, with `✓ save to <layer>` beneath the one chosen (see "Drafts and
+  `save`" above). `↩ revert`, shown
   while this session holds any pick at all, drops every one of them, so the
   bar draws what your files give. Beside them, `↶` and `↷`
   undo and redo every one of those changes, saves included, and `⟲` resets
@@ -2308,7 +2331,7 @@ calm when it comes on, so a rule switching it on mid-session begins gently.
 A group collapses an arbitrary layout subtree behind a synthesized ▸/▾ toggle
 segment. Declared inline in `root`:
 
-`{ kind: "group", name, label, children, open?, direction?, key?, bg?, fg?, when?, distribution? }`
+`{ kind: "group", name, label, children, open?, direction?, key?, level?, bg?, fg?, when?, distribution? }`
 
 - `name` — an identifier (letters/digits/`_`, not starting with a digit, never
   `"closed"`); it names the synthesized `groups.*` artifacts.
@@ -2321,6 +2344,19 @@ segment. Declared inline in `root`:
   parent hides its children, and closing it returns every group and
   `{{ menu }}` inside it to how a fresh session finds them, so it reopens with
   them closed, or open for a group that declares `open: true`.
+- `level` — `"user"`, `"project"` or `"local"`. While the group is open, this
+  session's bar is drawn from the saved levels up to that one (the user's own
+  file; then the repository's file; then the local file beside it), with the
+  session's unsaved changes on top, so it shows what that level would draw
+  once they were saved there. Every level group shares one key, so opening
+  one closes any other: the bar is drawn at one level at a time. Closing the
+  group lets the view go and the bar draws every level again; so do closing
+  whatever encloses it, Back, and the menus' idle close. A view writes no file,
+  changes no other session's bar, and keeps what the session may write: every
+  level it can save to is still offered. A level group names no `key`, is
+  never `open: true`, and sits in a file its level draws: a `"user"` group in
+  the repository's file would be left out of its own view, which hides the
+  toggle that closes it (all three are load errors).
 - `open: true` — initially open; at most one group per shared key.
 - `direction` — how the body container stacks (`vertical` default). Every
   row of the open body leads with a `✕` that closes the group (it writes the
@@ -2345,6 +2381,26 @@ The accordion drawer:
     { h: [
       { kind: "group", name: "details", label: "session details", key: "drawer", children: ["sessionDetails"] },
       { kind: "group", name: "links", label: "links", key: "drawer", children: ["links"] },
+    ] },
+  ] },
+}
+```
+
+Looking at the bar level by level, inside a drawer of its own, so closing the
+drawer draws every level again:
+
+```json5 check:pass
+{
+  segments: {
+    shown: { template: '🎨 {{ .theme.effective }}' },
+    note: { template: 'drawn at this level' },
+  },
+  root: { v: [
+    { h: ["directory", "shown"] },
+    { kind: "group", name: "levels", label: "look by level", children: [
+      { kind: "group", name: "asGlobal", label: "global", level: "user", children: [{ kind: "segment", name: "note", id: "noteGlobal" }] },
+      { kind: "group", name: "asProject", label: "project", level: "project", children: [{ kind: "segment", name: "note", id: "noteProject" }] },
+      { kind: "group", name: "asLocal", label: "local", level: "local", children: [{ kind: "segment", name: "note", id: "noteLocal" }] },
     ] },
   ] },
 }

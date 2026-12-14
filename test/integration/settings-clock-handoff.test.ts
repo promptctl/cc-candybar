@@ -12,10 +12,8 @@ import {
   windowFrame,
   type Delivery,
 } from "../../src/renderer/draw-bar";
-import {
-  readTransition,
-  type SettingsTransition,
-} from "../../src/renderer-interface/settings-transition";
+import { type SettingsTransition } from "../../src/renderer-interface/settings-transition";
+import { readTransition } from "../helpers/transition-records";
 import type { SessionPicks } from "../../src/renderer-interface/stored-state";
 import type { Instant, Tick } from "../../src/utils/instant";
 import { originOf } from "../helpers/config-host";

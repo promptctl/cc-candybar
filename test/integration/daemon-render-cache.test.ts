@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -100,7 +101,7 @@ const oneRow = (...segments: string[]): LayoutNode => ({
 // `observers` defaults to the ReloadSignal's — the tests that hand in their
 // own are probing the observer contract itself, not awaiting a reload.
 function makeCache(
-  observers?: RenderCacheObservers,
+  observers?: Partial<RenderCacheObservers>,
   log?: DaemonLogger,
 ): {
   cache: RenderCache;
@@ -147,7 +148,7 @@ function makeCache(
       // fifth evicts the oldest. The byte budget is the sharing test's.
       budgetBytes: byteCountOf(64 * COMPILE_BYTES),
       maxEntries: 4,
-      observers: observers ?? reloads.observers,
+      observers: { ...QUIET_OBSERVERS, ...(observers ?? reloads.observers) },
     },
   );
   const configs = configHost(cache, {
@@ -1168,7 +1169,7 @@ describe("RenderCache", () => {
     const { cache, originAt, cleanups, reloads, watchers } = makeCache({
       onReload: (entry, sessions, cause, settled) => {
         causes.push(cause.kind);
-        reloads.observers.onReload!(entry, sessions, cause, settled);
+        reloads.observers.onReload(entry, sessions, cause, settled);
       },
     });
     try {
@@ -1502,7 +1503,7 @@ describe("RenderCache close", () => {
         sessionState: new SessionState(),
         source: SOURCES_NOTHING,
       },
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES) },
+      { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES) },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1564,7 +1565,7 @@ describe("RenderCache frames and pins", () => {
       },
       // Room for four entries over one load and one compile, and the view of
       // one.
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1694,7 +1695,7 @@ describe("RenderCache frames and pins", () => {
           },
         },
         {
-          budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES),
+          observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES),
           maxEntries: 1,
         },
       );
@@ -1708,7 +1709,7 @@ describe("RenderCache frames and pins", () => {
         configs.again();
         if (which === "draft") {
           draft = cache.snapshotFor(originAt(dir, dir, undefined));
-          cache.refreshEditedView(S1);
+          cache.settleViews();
         }
       };
       try {
@@ -1799,7 +1800,7 @@ describe("RenderCache frames and pins", () => {
           return SOURCES_NOTHING(view);
         },
       },
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
     );
     const configs = configHost(cache, {
       locations: locations(host),

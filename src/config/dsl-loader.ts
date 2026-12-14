@@ -28,6 +28,7 @@
 
 import nodePath from "path-browserify";
 import type { LoadSource, PluginFile, Stray } from "./config-snapshot.js";
+import type { LayerRole } from "./layer-role.js";
 import {
   type DslConfig,
   type InsertCell,
@@ -217,6 +218,8 @@ export function noProject(home: string): LoadContext {
  */
 export function loadConfigSource(
   path: string,
+  // The file's place in the chain: which levels draw it.
+  role: LayerRole,
   source: string,
   dflt: DslConfig,
   ctx: LoadContext,
@@ -228,23 +231,29 @@ export function loadConfigSource(
   // rather than the config that lists it. The names the file may author as a
   // delta are the segments of that very layer.
   // A name a dropped plugin owns is a delta too: its stand-in is the base.
-  const parsed = parseDslFile(path, source, allowedPalettes, (refs, names) => {
-    const layer = layPlugins(
-      listedPlugins(refs, path, ctx.listed),
-      ctx,
-      { config: dflt, rendering: ctx.beneath.rendering },
-      path,
-      allowedPalettes,
-    );
-    const owning = dropsOwning(layer, ctx.beneath.dropped);
-    return {
-      inherited: new Set([
-        ...inheritableSegmentNames(layer.config),
-        ...names.filter((n) => owning(n).length > 0),
-      ]),
-      layer: { plugins: layer, owning },
-    };
-  });
+  const parsed = parseDslFile(
+    path,
+    role,
+    source,
+    allowedPalettes,
+    (refs, names) => {
+      const layer = layPlugins(
+        listedPlugins(refs, path, ctx.listed),
+        ctx,
+        { config: dflt, rendering: ctx.beneath.rendering },
+        path,
+        allowedPalettes,
+      );
+      const owning = dropsOwning(layer, ctx.beneath.dropped);
+      return {
+        inherited: new Set([
+          ...inheritableSegmentNames(layer.config),
+          ...names.filter((n) => owning(n).length > 0),
+        ]),
+        layer: { plugins: layer, owning },
+      };
+    },
+  );
   const { plugins, owning } = parsed.layer;
   const standing = withDroppedPlacements(
     mergeWithDefault(parsed.raw, plugins.config),
@@ -405,7 +414,7 @@ function mergeChain(
   };
   const base = plugins.config;
   const layers: MergedLayers = [];
-  for (const { path, content, listed } of snapshot.chain) {
+  for (const { path, role, content, listed } of snapshot.chain) {
     // [LAW:dataflow-not-control-flow] A layer not written yet is no layer of
     // the merge; a write creates it.
     if (content.kind === "absent") continue;
@@ -420,6 +429,7 @@ function mergeChain(
     const below = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path,
+      role,
       content.text,
       layers.at(-1)?.config ?? base,
       {
@@ -1020,7 +1030,7 @@ export function parseDslConfig(
   allowedPalettes: ReadonlySet<string> = new Set(listResolvablePaletteNames()),
   inheritedSegments: ReadonlySet<string> = NO_INHERITED_SEGMENTS,
 ): RawDslConfig {
-  return parseDslFile(filePath, source, allowedPalettes, () => ({
+  return parseDslFile(filePath, null, source, allowedPalettes, () => ({
     inherited: inheritedSegments,
     layer: null,
   })).raw;
@@ -1034,6 +1044,9 @@ export function parseDslConfig(
 // beside that error, not after it is fixed.
 function parseDslFile<L>(
   filePath: string,
+  // The file's level, or null for one beneath every level (the bundled
+  // default, a file judged alone).
+  level: LayerRole | null,
   source: string,
   allowedPalettes: ReadonlySet<string> | undefined,
   // The layer the file merges over, built from the plugins it lists, and the
@@ -1106,6 +1119,7 @@ function parseDslFile<L>(
     inherited,
     actionHomeOf(filePath),
     filePath,
+    level,
   );
 
   const advised = [...warnings];
@@ -1132,6 +1146,7 @@ function validateTopLevel(
   home: ActionHome,
   // The file being parsed: stamped on each `insert` cell it writes.
   file: string,
+  level: LayerRole | null,
 ): RawDslConfig {
   for (const key of Object.keys(raw)) {
     if (!TOP_LEVEL_KEYS.has(key)) {
@@ -1183,7 +1198,7 @@ function validateTopLevel(
   // reads the sections before `synthesizeGroupDecls` writes its minted
   // `groups.` keys into them, or it refuses the loader's own keys as authored.
   refuseMintedKeys(ctx, out, checkMenuDecls(ctx, out));
-  synthesizeGroupDecls(ctx, out);
+  synthesizeGroupDecls(ctx, out, level);
   // [LAW:one-source-of-truth] Edit-mode's TOGGLE half (brandon-layout-edit-
   // 2gc.3) — unconditional, like the reservation above, so `edit.mode`/
   // `edit.toggle` exist in EVERY parsed file and a hand-authored trigger

@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -271,11 +272,12 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
         sessionState,
         worldStates: served.worldStates,
         home: providers.home,
+        log: () => {},
         history: () => EMPTY_HISTORY_DEPTH,
         navigation: () => 0,
       }),
     },
-    { budgetBytes: byteCountOf(1024 * 1024 * 1024) },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(1024 * 1024 * 1024) },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);

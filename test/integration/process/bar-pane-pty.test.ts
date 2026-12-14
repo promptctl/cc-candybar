@@ -11,6 +11,7 @@ import { productionBarPaneEdge } from "../../../src/daemon/lane-edge";
 import { tmuxEnvOf } from "../../../src/tmux-hint";
 import { ObservedChanges } from "../../../scripts/lib/observed-changes";
 import { tmuxCall } from "../../helpers/tmux-guard";
+import { TmuxWindow, pane } from "../../helpers/tmux-window";
 import { tmuxCommandPeer } from "../../helpers/tmux-command-peer";
 import { testAnswer, testDir, untilTestEnds } from "../../helpers/test-end";
 test("the live follower handles resize, zoom, mouse and refusal on one addressed stream", async () => {
@@ -61,6 +62,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       truecolor: null,
     };
     const drawing = "%1";
+    const window = new TmuxWindow(pane(source.pane, 30));
     const rowCounts: number[] = [];
     let zoomed = false;
     const effects: string[] = [];
@@ -85,9 +87,16 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       ]);
       const [cmd] = call.commands;
       if (cmd![0] === "split-window") {
+        window.split(source.pane, drawing, Number(cmd![cmd!.indexOf("-l") + 1]));
         split.resolve(cmd!);
         return { stdout: drawing + "\n" };
       }
+      if (cmd![0] === "display-message")
+        return {
+          stdout: call.commands
+            .map(([, , , target, format]) => window.display(target!, format!) + "\n")
+            .join(""),
+        };
       if (cmd![4] === "#{==:#{window_zoomed_flag},0}") {
         expect(cmd!.slice(0, 5)).toEqual([
           "if-shell",
@@ -96,10 +105,13 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           drawing,
           "#{==:#{window_zoomed_flag},0}",
         ]);
-        const match = /^resize-pane -t %1 -y ([12])$/.exec(cmd![5]!);
+        // The bar pane stands right below Claude's, so it changes height by
+        // a resize of Claude's pane, and the fake moves the rows as tmux does.
+        const match = /^resize-pane -t %0 -y (\d+)$/.exec(cmd![5]!);
         if (!match) throw Error("unexpected resize: " + cmd);
         if (!zoomed) {
-          const rows = Number(match[1]);
+          window.resize(source.pane, Number(match[1]));
+          const rows = window.height(drawing);
           rowCounts.push(rows);
           resize(rows);
         } else effects.push("guarded");
@@ -178,7 +190,12 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         what,
       );
     await waitFor(() => wire !== undefined, "packaged pane enrollment");
-    const frame = (output: string, shown = true, zoomed = false) =>
+    const frame = (
+      output: string,
+      shown = true,
+      zoomed = false,
+      held = false,
+    ) =>
       wire!.write(
         encodeFrame({
           kind: "pane-state",
@@ -186,6 +203,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           session: "physical-test",
           shown,
           zoomed,
+          held,
           mouse: true,
           frame: {
             ok: true,
@@ -203,6 +221,11 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           },
         }),
       );
+    // A layout that holds the pane's height is left as it is, until the host
+    // places the pane again with a layout that does not.
+    frame("held\nheld", true, false, true);
+    await waitFor(() => output.includes("held"), "the held frame was painted");
+    expect(rowCounts).toEqual([]);
     frame("a\nb");
     await waitFor(() => rowCounts.includes(2), "two-row resize");
     zoomed = true;
