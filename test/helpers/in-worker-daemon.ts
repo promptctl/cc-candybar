@@ -138,7 +138,7 @@ export function prepareDaemon(
           ...launcher,
           async launch(request) {
             if (request.bin !== "tmux") return launcher.launch(request);
-            const [flag, socket] = request.args ?? [];
+            const [flag, socket] = request.args;
             if (flag !== "-S" || !socket)
               throw Error("unexpected unaddressed tmux call in daemon fixture");
             return {

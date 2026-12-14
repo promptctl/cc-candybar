@@ -25,7 +25,7 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
   const layout = new WindowLayout(
     {
       launch: async (spec) => {
-        const call = tmuxCall(spec.args ?? []);
+        const call = tmuxCall(spec.args);
         expect([call.socket, call.server]).toEqual([
           target.socket,
           target.server,

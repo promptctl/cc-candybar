@@ -45,6 +45,12 @@ const facts = (over: Partial<PreloadFacts> = {}): PreloadFacts => ({
   ...over,
 });
 
+test("a preload path is written for Bun with each space and backslash escaped", () => {
+  expect(preloadOption("/opt/cc candybar/a\\b.js")).toBe(
+    "--preload /opt/cc\\ candybar/a\\\\b.js",
+  );
+});
+
 describe("the attach preload", () => {
   const bun = "/opt/bun 1.4/bin/bun";
   const bunFacts = (env: PreloadFacts["env"]): PreloadFacts => facts({
