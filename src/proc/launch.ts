@@ -1324,8 +1324,10 @@ export const warningText = (change: WarningChange): string | null =>
         : lifelineMessage(change.fault);
 
 // The sink of a process main, whose stderr is its own terminal's.
+// A refused signal is warned as its error, cause and all.
 export const warnOnStderr = (change: WarningChange): void => {
-  const message = warningText(change);
+  const message =
+    change.kind === "job-signal-refused" ? change.error : warningText(change);
   if (message !== null) process.emitWarning(message);
 };
 
