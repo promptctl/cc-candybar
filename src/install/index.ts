@@ -35,7 +35,12 @@ import type { PermanentOutcome } from "../daemon/foundations/protocol";
 import { APP_NAME, URL_SCHEME } from "../click/wire";
 import { PACKAGE_VERSION } from "../version";
 import { readClaudeSettingsText } from "../claude-settings-read";
-import { installTargetsFor, planSettings, type InstallTarget } from "./targets";
+import {
+  installTargetsFor,
+  planSettings,
+  presentTargets,
+  type InstallTarget,
+} from "./targets";
 import {
   assessCurrency,
   currencyReport,
@@ -738,24 +743,24 @@ export async function install(
   return changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
     const binPath = stagedBinPath(dir);
-    const planned = (
-      alone !== null ? [alone] : targets.filter((t) => t.present)
-    ).map((target) => {
-      const settings = planSettings(
-        target,
-        readClaudeSettingsText(target.settingsFile),
-        binPath,
-        force,
-      );
-      // [LAW:one-source-of-truth] The statusline every session of the agent
-      // runs once this install lands: its settings file as the install
-      // leaves it, under any file that outranks it.
-      return {
-        target,
-        settings,
-        statusLine: target.sessionStatusLine(settings.leaves),
-      };
-    });
+    const planned = (alone !== null ? [alone] : presentTargets(targets)).map(
+      (target) => {
+        const settings = planSettings(
+          target,
+          readClaudeSettingsText(target.settingsFile),
+          binPath,
+          force,
+        );
+        // [LAW:one-source-of-truth] The statusline every session of the agent
+        // runs once this install lands: its settings file as the install
+        // leaves it, under any file that outranks it.
+        return {
+          target,
+          settings,
+          statusLine: target.sessionStatusLine(settings.leaves),
+        };
+      },
+    );
     const record = recordingStep(null, planned, world, changes);
 
     const { verify, register } = await prepareInstallation(

@@ -6,6 +6,7 @@ import type { SessionStatusLine } from "../claude-settings-read";
 import {
   currentStatusLine,
   installTargetsFor,
+  presentTargets,
   type InstallTarget,
 } from "./targets";
 import { PRINT_BUNDLE_ENV, parseBundleAnswer } from "../cli-flags";
@@ -243,9 +244,9 @@ export async function recordIfInstall(
   bundle: string,
   world: RecordWorld,
 ): Promise<readonly TargetRecording[]> {
-  const statusLines = installTargetsFor(world)
-    .filter((target) => target.present)
-    .map((target) => ({ target, statusLine: currentStatusLine(target) }));
+  const statusLines = presentTargets(installTargetsFor(world)).map(
+    (target) => ({ target, statusLine: currentStatusLine(target) }),
+  );
   const outcome = await changeInstallation(world, async (changes) =>
     recordingStep(bundle, statusLines, world, changes),
   );
