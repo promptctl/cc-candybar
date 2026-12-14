@@ -18,6 +18,9 @@ interface LayoutResult {
   clients: Client[];
   selected?: Client;
   layout: PanelLayout;
+  // The rows Claude's pane and the reserved strip divide between them, while
+  // the window is placed over a strip.
+  splitRows?: number;
   issue?: string;
   closed?: boolean;
 }
@@ -423,6 +426,7 @@ export class WindowLayout {
           clients,
           selected: client,
           layout: { kind: "layout", placement: "inset", ...client, ...box },
+          splitRows: usable,
         };
       issue ??= "Reserved pane is outside the terminal viewport";
     }

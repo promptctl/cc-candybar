@@ -43,7 +43,7 @@ export interface Collected {
 
 export function collected(
   deps: Pick<CollectorDeps, "owners" | "log"> &
-    Partial<Pick<CollectorDeps, "clock" | "watched" | "daemon">>,
+    Partial<Pick<CollectorDeps, "clock" | "watched" | "daemon" | "displays">>,
   cleanups: Array<() => void>,
 ): Collected {
   const worldStates = new WorldStates();

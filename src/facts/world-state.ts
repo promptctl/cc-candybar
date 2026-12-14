@@ -100,6 +100,9 @@ export interface DisplayFacts {
   readonly windowIssue: string;
   // Older recordings omit this physical display observation.
   readonly windowShown?: boolean;
+  // The rows Claude's pane and the window's strip divide between them, while
+  // the window holds a strip.
+  readonly windowSplitRows?: number;
 }
 
 export interface WorldState {

@@ -91,6 +91,9 @@ export class WindowFollowers {
     Extract<PanelGeometry, { kind: "contentHeight" }>
   >();
   readonly visible = observable.set<SessionId>();
+  // The rows each session's Claude pane and its window's strip divide between
+  // them, while the window holds a strip.
+  readonly splitRows = observable.map<SessionId, number>({}, { deep: false });
   private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
   private closing = false;
@@ -150,7 +153,10 @@ export class WindowFollowers {
   reset(session: SessionId): void {
     this.clickIssue(session, "");
     this.height.delete(session);
-    runInAction(() => this.visible.delete(session));
+    runInAction(() => {
+      this.visible.delete(session);
+      this.splitRows.delete(session);
+    });
     const follower = this.active.get(session);
     if (follower && this.live(session, follower))
       follower.channel.write(encodeHostCommand({ kind: "reset" }));
@@ -169,8 +175,13 @@ export class WindowFollowers {
     follower.channel.write(encodeHostCommand(event));
   }
 
+  // [LAW:one-source-of-truth] A hidden window holds no strip: its follower
+  // removes the strip, or the strip went with the follower.
   private hide(session: SessionId) {
-    runInAction(() => this.visible.delete(session));
+    runInAction(() => {
+      this.visible.delete(session);
+      this.splitRows.delete(session);
+    });
     this.configure(session, { kind: "layout", placement: "hidden" });
     this.configure(session, { kind: "clients", clients: [] });
   }
@@ -332,6 +343,15 @@ export class WindowFollowers {
       if (!this.live(sid, follower)) return;
       if (status.kind === "clients" || status.kind === "layout") {
         this.configure(sid, status);
+        return;
+      }
+      if (status.kind === "split") {
+        const { rows } = status;
+        runInAction(() =>
+          rows === null
+            ? this.splitRows.delete(sid)
+            : this.splitRows.set(sid, rows),
+        );
         return;
       }
       if (status.kind === "following") follower.found = true;

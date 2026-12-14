@@ -114,7 +114,7 @@ export type { ColorCompatibility, Endcaps };
 // didn't give us one (no COLUMNS and no TTY on the client's stderr). RAW — not
 // post-reserve — so the Claude-Code-UI reserve applies uniformly across
 // wire and fallback paths (callers thread this through
-// applyClaudeCodeReserve from src/utils/terminal-width).
+// applyClaudeCodeReserve from src/utils/statusline-extent).
 export const DEFAULT_TERMINAL_WIDTH = 120;
 
 export interface BuildLineOptions {

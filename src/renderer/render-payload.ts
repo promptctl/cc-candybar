@@ -28,7 +28,7 @@ import {
   DEFAULT_TERMINAL_WIDTH,
   type BuildLineOptions,
 } from "../render/strip.js";
-import { applyClaudeCodeReserve } from "../utils/terminal-width.js";
+import { applyClaudeCodeReserve } from "../utils/statusline-extent.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";

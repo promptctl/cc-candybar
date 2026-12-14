@@ -451,10 +451,11 @@ describe("the viewer", () => {
 });
 
 describe("the viewer's row cap", () => {
-  test("is the least of its own ceiling, the terminal's rows and every surface showing it", () => {
-    expect(viewerRowCap(undefined)).toBe(20);
-    expect(viewerRowCap(12)).toBe(12);
-    // A feed's frame the tmux status line shows pages within its five rows.
+  test("is the least of its own ceiling and every surface's bound", () => {
+    expect(viewerRowCap([])).toBe(20);
+    expect(viewerRowCap([40])).toBe(20);
+    expect(viewerRowCap([12])).toBe(12);
+    expect(viewerRowCap([12, 7])).toBe(7);
   });
 });
 

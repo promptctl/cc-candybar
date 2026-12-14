@@ -162,6 +162,9 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
     height: 2,
   });
   expect(reservedRows).toBe(2);
+  // Claude's pane and the strip divide the same rows whatever the strip
+  // holds of them: 24 less the divider between the two.
+  expect((await locate()).splitRows).toBe(23);
   if (format === "JSON") {
     const beforeCover = writes;
     floatBorder = "single";
@@ -184,7 +187,10 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
     ...a,
     state: "locating",
   });
-  expect((await locate()).layout.placement).toBe("hidden");
+  const locating = await locate();
+  expect(locating.layout.placement).toBe("hidden");
+  // A window placed over no strip divides no rows with Claude's pane.
+  expect(locating.splitRows).toBeUndefined();
   expect(reservedRows).toBe(2);
   observations.set(clientKey(a), {
     kind: "availability",
@@ -208,7 +214,9 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
   expect((await locate(b)).selected).toBeUndefined();
   expect(reservedRows).toBe(0);
   attached = [b];
-  expect((await locate(b, 50)).layout).toMatchObject({placement:"inset", height:11});
+  const tall = await locate(b, 50);
+  expect(tall.layout).toMatchObject({placement:"inset", height:11});
+  expect(tall.splitRows).toBe(23);
   const before = writes;
   textColumns = 79; // A modal scrollbar occupies a text column inside the same tile.
   expect((await locate(b, 50)).layout.height).toBe(11);

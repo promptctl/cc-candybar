@@ -711,6 +711,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "windowPlacement",
   "windowShown",
   "windowSize",
+  "windowSplitRows",
   "within",
   "workingTree",
   "workspace",
@@ -994,7 +995,7 @@ const C126 = w.literal("task-threw");
 const C127 = w.literal("store-load");
 const C128 = w.literal("unclassified");
 const C129 = w.literal("saturated");
-const C130 = new Set(["windowIssue", "windowShown"]);
+const C130 = new Set(["windowIssue", "windowShown", "windowSplitRows"]);
 const C131 = new Set(["origin", "config", "retained"]);
 const C132 = new Set(["projectDir", "cwd", "target"]);
 const C133 = w.literal("unknown");
@@ -3040,6 +3041,7 @@ function read_DisplayFacts(v: unknown): DisplayFacts {
   return {
     windowIssue: w.field(o, "windowIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
+    ...w.optional(o, "windowSplitRows", w.number),
   };
 }
 function read_WorldState(v: unknown): WorldState {

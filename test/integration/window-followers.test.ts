@@ -188,6 +188,31 @@ test("a lost observer of the session's server shows while the host holds the los
   stop();
 });
 
+test("the rows a window's strip shares with Claude's pane stand while it holds the strip", async () => {
+  const { channels, windows, clock } = followers();
+  const a = sessionIdOf("a");
+  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
+  windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
+  const said = (rows: unknown) =>
+    channels[0]!.opts.heard.stdout(
+      JSON.stringify({ kind: "split", rows }) + "\n",
+    );
+  said(30);
+  expect(windows.splitRows.get(a)).toBe(30);
+  said(null);
+  expect(windows.splitRows.has(a)).toBe(false);
+  said(28);
+  // A report no follower writes changes nothing it reported, and says why.
+  said(0);
+  expect(windows.splitRows.get(a)).toBe(28);
+  expect(windows.issue(a)).toBe("Error: Invalid window follower split");
+  // The strip goes with the follower.
+  windows.declare(new Map());
+  expect(windows.splitRows.has(a)).toBe(false);
+  channels[0]!.finish();
+  await clock.settle(0);
+});
+
 test("a follower's status line is read through its one parser", () => {
   const { channels, windows } = followers();
   const a = sessionIdOf("a");

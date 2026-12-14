@@ -56,6 +56,11 @@ import { renderWidth } from "../../src/renderer/render-payload";
 import { parseFrame, textOf } from "../../src/render/frame";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
 import {
+  splitStatuslineRows,
+  statuslineRows,
+} from "../../src/utils/statusline-extent";
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
+import {
   MOVING_FPS,
   UNFOLLOWED_FEEDS,
   type Drawing,
@@ -112,7 +117,11 @@ import {
   isBarLink,
   VERB_UNDO,
 } from "../../src/click/wire";
-import type { DaemonFacts, WorldState } from "../../src/facts/world-state";
+import type {
+  DaemonFacts,
+  DisplayFacts,
+  WorldState,
+} from "../../src/facts/world-state";
 import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 import { DAEMON_EVENT_HOLD_S, joinedEvent } from "../../src/utils/event-hold";
 import {
@@ -159,6 +168,7 @@ function renderer(
   verbs?: RendererVerbs,
   daemon?: () => DaemonFacts,
   locations?: Locations,
+  displays?: () => DisplayFacts,
 ): {
   readonly r: Renderer;
   readonly parts: MainRendererParts;
@@ -185,6 +195,7 @@ function renderer(
     observers: { onViewChanged: (sessionId) => changed.push(sessionId) },
     ...(daemon === undefined ? {} : { daemon }),
     ...(locations === undefined ? {} : { locations }),
+    ...(displays === undefined ? {} : { displays }),
   });
   const parts: MainRendererParts = {
     ...rendererParts({
@@ -2660,12 +2671,12 @@ test("overlapping requests draw the latest pane with each client's width, then a
   again.settled(TAKEN);
 });
 
-test("diagnostics use the requesting client's rows or its own default ceiling", async () => {
+test("a request's viewer fits the rows Claude Code shows of its statusline, or its own ceiling", async () => {
   const t = renderer();
   const current = checked(undefined, "config.json5", { termRows: 18 });
   await configure(t, current);
   for (const [terminal, rows] of [
-    [{ termRows: 4 }, 4],
+    [{ termRows: 24 }, statuslineRows(24)],
     [{}, MAX_VIEWER_ROWS],
   ] as const) {
     using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], terminal);
@@ -2679,6 +2690,51 @@ test("diagnostics use the requesting client's rows or its own default ceiling", 
     );
     expect(drawn.geometry.rows).toBe(rows);
   }
+});
+
+test("while the window holds a strip, the statusline beside it stands at the strip's bound", async () => {
+  // 42 rows shared: a strip of 10 leaves the statusline 32 rows, which show 11.
+  const t = renderer(undefined, undefined, undefined, () => ({
+    ...NO_DISPLAY_ISSUES,
+    windowSplitRows: 42,
+  }));
+  const current = checked(undefined, "config.json5", { termRows: 32 });
+  await configure(t, current);
+  using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], {
+    termRows: 32,
+  });
+  const { drawn } = drawRender(
+    t.parts,
+    setup,
+    LIVE_REQUEST,
+    new Set(),
+    UNFOLLOWED_FEEDS,
+    null,
+  );
+  expect(drawn.geometry.rows).toBe(splitStatuslineRows(42));
+  expect(drawn.geometry.rows).toBeLessThan(statuslineRows(32));
+});
+
+test("a pane's frames keep the terminal's rows, since the pane's height follows its frame", async () => {
+  const t = renderer();
+  const current = checked("%2", "config.json5", { termRows: 32 });
+  fs.writeFileSync(
+    current.requested.target.path!,
+    '{ globals: { renderer: "tmux" } }',
+  );
+  await configure(t, current);
+  using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], {
+    termRows: 32,
+  });
+  const { drawn } = drawRender(
+    t.parts,
+    setup,
+    { by: "feed", fps: MOVING_FPS },
+    new Set(["pane"] as const),
+    UNFOLLOWED_FEEDS,
+    null,
+  );
+  expect(drawn.geometry.rows).toBe(MAX_VIEWER_ROWS);
 });
 
 describe("a click", () => {

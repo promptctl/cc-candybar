@@ -15,11 +15,13 @@ export type HostCommand =
   { readonly kind: "tmux" } | { readonly kind: "reset" } | PanelGeometry;
 
 // What a follower tells the host over its stdout: that it found Claude's
-// pane, or the window's issue, "" for none.
+// pane, the window's issue ("" for none), or the rows Claude's pane and the
+// window's strip divide between them (null while the window holds no strip).
 export type FollowerStatus =
   | GeometryCommand
   | { readonly kind: "following" }
-  | { readonly kind: "issue"; readonly reason: string };
+  | { readonly kind: "issue"; readonly reason: string }
+  | { readonly kind: "split"; readonly rows: number | null };
 
 export function encodeHostCommand(command: HostCommand): string {
   return JSON.stringify(command) + "\n";
@@ -49,11 +51,19 @@ export function encodeFollowerStatus(status: FollowerStatus): string {
   return JSON.stringify(status) + "\n";
 }
 
+const rowCount = (n: unknown): n is number =>
+  typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+
 export function readFollowerStatus(line: string): FollowerStatus {
   const message = readMessage(line);
   if (message.kind === "clients" || message.kind === "layout")
     return windowMessageOf(message, ["clients", "layout"], "window geometry");
   if (message.kind === "following") return { kind: "following" };
+  if (message.kind === "split") {
+    const { rows } = message;
+    if (rows === null || rowCount(rows)) return { kind: "split", rows };
+    throw new Error("Invalid window follower split");
+  }
   if (message.kind !== "issue" || typeof message.reason !== "string")
     throw new Error("Invalid window follower status");
   return { kind: "issue", reason: message.reason };

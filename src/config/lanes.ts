@@ -5,6 +5,7 @@ import {
   type FeedEncoding,
 } from "../render/encodings.js";
 import type { TemplateVarDecl } from "./dsl-types.js";
+import { statuslineRows } from "../utils/statusline-extent.js";
 import {
   DRAWS_BAR_ITSELF,
   type SightingRole,
@@ -19,7 +20,9 @@ const IN_TMUX = 'ne .tmux.pane ""';
 // statusline: while it is followed, the statusline hands off to it
 // (src/renderer/lane-handoff.ts). The statusline lane draws the statusline
 // itself, so it hands off nowhere. `encoding` is what its subscribers are
-// pushed (src/render/encodings.ts), and `called` is what prose calls it.
+// pushed (src/render/encodings.ts), `called` is what prose calls it, and
+// `showsRows` is the most rows its surface shows of a bar on a terminal that
+// many rows tall.
 // [LAW:one-source-of-truth] The feed and the protocol derive the pushed
 // displays from this table.
 export const LANES = {
@@ -27,18 +30,24 @@ export const LANES = {
     handsOff: false,
     encoding: "ansi",
     called: "the statusline",
+    showsRows: statuslineRows,
   },
+  // The pane's height follows its frame, taking rows from Claude's pane, so
+  // a bound read off the statusline those rows hold would chase its height.
   pane: {
     handsOff: true,
     encoding: "hit-mapped",
     called: "the pane",
+    showsRows: (termRows) => termRows,
   },
   // The window occupies reserved tmux rows. Claude Code keeps its own
-  // interactive statusline in the source pane.
+  // interactive statusline in the source pane, and the window stands as tall
+  // as that statusline.
   window: {
     handsOff: false,
     encoding: "frame",
     called: "the window",
+    showsRows: statuslineRows,
   },
 } as const satisfies Readonly<
   Record<
@@ -47,6 +56,7 @@ export const LANES = {
       readonly handsOff: boolean;
       readonly encoding: FeedEncoding;
       readonly called: string;
+      readonly showsRows: (termRows: number) => number;
     }
   >
 >;

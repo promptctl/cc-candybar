@@ -59,7 +59,12 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
   const tmuxRevision = observable.box(0);
   const attachment = observable.box(0);
   const geometry = observable.box<
-    { clients: readonly Client[]; layout: PanelLayout } | undefined
+    | {
+        clients: readonly Client[];
+        layout: PanelLayout;
+        splitRows: number | null;
+      }
+    | undefined
   >(undefined, { deep: false });
   let target: Client | undefined;
   let sourceRetired = false;
@@ -88,6 +93,12 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
     },
     { equals: compareStructural },
   );
+  const sendSplit = reaction(
+    () => geometry.get()?.splitRows,
+    (rows) => {
+      if (rows !== undefined) send({ kind: "split", rows });
+    },
+  );
   const reads = new LayoutReads(world.clock, {
     open: () => !closed,
     read: async () => {
@@ -109,7 +120,11 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
       }
       issues.setLayout(next.issue ?? "");
       runInAction(() => {
-        geometry.set({ clients: next.clients, layout: next.layout });
+        geometry.set({
+          clients: next.clients,
+          layout: next.layout,
+          splitRows: next.splitRows ?? null,
+        });
         const watching = new Set(next.clients.map(clientKey));
         for (const key of observations.keys())
           if (!watching.has(key)) observations.delete(key);
@@ -125,6 +140,7 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
         geometry.set({
           clients: geometry.get()?.clients ?? [],
           layout: { kind: "layout", placement: "hidden" },
+          splitRows: null,
         }),
       );
     },
@@ -189,6 +205,7 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
     readWhenChanged();
     sendClients();
     sendLayout();
+    sendSplit();
     reads.close();
     process.stdin.off("data", commands.push).off("end", stop).pause();
   }

@@ -18,7 +18,7 @@ import {
 } from "../../src/renderer/render-cache";
 import { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import { stateDir } from "../../src/daemon/paths";
-import type { DaemonFacts } from "../../src/facts/world-state";
+import type { DaemonFacts, DisplayFacts } from "../../src/facts/world-state";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { collected } from "./collected";
 import { settledWorld } from "../../scripts/lib/draw-fixtures/settled";
@@ -35,6 +35,7 @@ import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
 import { bareGates } from "./gates";
 import { locs } from "./host";
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import type { Locations } from "../../src/config/loader/chain-places";
 import {
   absentOwners,
@@ -148,7 +149,8 @@ export type SessionRig = ReturnType<typeof sessionRig>;
 // The daemon's composition over those owners: the host's collector reading
 // them into world states handed straight to the store the views read, as the
 // daemon's renderer takes them. `daemon` is what every world state carries
-// of the daemon itself, `source` overrides what the session source reads beyond the world
+// of the daemon itself, `displays` what it carries of the session's
+// displays, `source` overrides what the session source reads beyond the world
 // state (the depths), `log` is the daemon's log, and `observers` hear what the
 // cache tells the daemon. `owners` replaces the fixed owners it names.
 // `locations` are where a load finds the user's home and folders.
@@ -157,6 +159,7 @@ export function sessionRig(
   cleanups: Array<() => void>,
   {
     daemon = () => daemonFactsOf(),
+    displays = () => NO_DISPLAY_ISSUES,
     owners = {},
     source = {},
     log = () => {},
@@ -165,6 +168,7 @@ export function sessionRig(
     editRevision = () => null,
   }: {
     readonly daemon?: () => DaemonFacts;
+    readonly displays?: () => DisplayFacts;
     readonly owners?: Partial<ReturnType<typeof fixedOwners>>;
     readonly source?: Partial<SessionSourceDeps>;
     readonly log?: (level: string, message: string) => void;
@@ -178,7 +182,7 @@ export function sessionRig(
   // The rig serves its one session, as a hand-off would.
   sessionState.take(SESSION, null, null);
   const served = collected(
-    { owners: providers as never, daemon, log },
+    { owners: providers as never, daemon, displays, log },
     cleanups,
   );
   const watchers = new WatcherRegistry({

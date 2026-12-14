@@ -69,7 +69,9 @@ import {
 import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingRenderer,
+  LANES,
   MOVING_FPS,
+  RENDERERS,
   feedsFact,
   runsEffects,
   type Drawing,
@@ -121,6 +123,7 @@ import {
 } from "../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { type Instant, type Readings } from "../utils/instant.js";
+import { splitStatuslineRows } from "../utils/statusline-extent.js";
 import {
   drawEvent,
   noteFacts,
@@ -609,10 +612,35 @@ export function drawRender(
   const { terminal } = setup;
   const width =
     terminal === undefined ? payload.term.cols : renderWidth(terminal);
-  const rows = viewerRowCap(
-    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
-  );
-  noteFacts(facts, { width: String(width) });
+  // [LAW:one-source-of-truth] The rows each surface showing the viewer shows:
+  // a request's answer is Claude Code's statusline, a frame its lane's (a
+  // renderer with no lane is Claude Code polling its statusline). Rows the
+  // client could not measure (no LINES and no TTY on its stderr) bound
+  // nothing rather than a guess. While the window holds a strip, the strip
+  // and the statusline beside it stand at the strip's bound.
+  const termRows =
+    terminal === undefined ? view.source.hints().termRows : terminal.termRows;
+  const surface =
+    LANES[
+      drawing.by === "request"
+        ? "statusline"
+        : (RENDERERS[drawnBy].lane ?? "statusline")
+    ];
+  const { windowSplitRows } = document.displays;
+  const rows = viewerRowCap([
+    ...(termRows === undefined ? [] : [surface.showsRows(termRows)]),
+    ...(windowSplitRows === undefined
+      ? []
+      : [splitStatuslineRows(windowSplitRows)]),
+  ]);
+  // [LAW:nothing-unseen] The viewer's row bound, and the strip rows it was
+  // read off (`-` while the window holds none), so a viewer cut short says
+  // which surface bounded it.
+  noteFacts(facts, {
+    width: String(width),
+    viewerRows: String(rows),
+    windowSplitRows: String(windowSplitRows ?? "-"),
+  });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every
   // render inside its hold, and past it by a request until an answer has
