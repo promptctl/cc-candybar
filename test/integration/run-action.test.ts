@@ -233,8 +233,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     logger: log,
   });
   const ledger = new RefreshLedger(log);
-  const providers = createPayloadProviders({
-    parser: inProcessParser(),
+  const providers = createPayloadProviders({ parser: inProcessParser(),
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
     clock: systemTimekeeper,
@@ -290,12 +289,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
       kind: "ok",
       value: sessionEnvironment(
         TEST_ENV,
-        {
-          sessionId: SID,
-          conversation: "started",
-          projectDir: dir,
-          dataDir: "/u/.claude-x",
-        },
+        { sessionId: SID, conversation: "started", projectDir: dir, dataDir: "/u/.claude-x" },
         CLAUDE_CODE_AGENT.sessionVariables,
       ),
     }),
@@ -339,11 +333,7 @@ function draw(view: SessionView<SessionSource>): {
     view.state.compiled,
     view.store,
     view.registry,
-    {
-      drawing: { by: "request", client: "statusline" } satisfies Drawing,
-      feeds: UNFOLLOWED_FEEDS,
-      today: undefined,
-    },
+    { drawing: { by: "request", client: "statusline" } satisfies Drawing, feeds: UNFOLLOWED_FEEDS, today: undefined },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
     drawnSelection(effective),
@@ -837,10 +827,7 @@ describe("a click on a run link", () => {
   });
 
   test("the program runs in its declaring file's directory and sees the session, never the daemon", async () => {
-    const r = rig(
-      fixtureLauncher({ stats: UNMETERED, inherited: daemonSessionEnv() })
-        .launch,
-    );
+    const r = rig(fixtureLauncher({ stats: UNMETERED, inherited: daemonSessionEnv() }).launch);
     const { view, link } = await drawnLink(r);
 
     await clickActing(
@@ -1085,10 +1072,8 @@ describe("the session's process environment", () => {
       agent: AgentDefinition = CLAUDE_CODE_AGENT,
       from: Record<string, string> = reported,
     ): Promise<Record<string, string>> => {
-      const ran = await launcher.launch({
-        cwd: INHERIT_FROM_OWNER,
-        bin: "/usr/bin/env",
-        args: [],
+      const ran = await launcher.launch({ cwd: INHERIT_FROM_OWNER,
+        bin: "/usr/bin/env", args: [],
         environment: sessionEnvironment(from, facts, agent.sessionVariables),
         category: "click.run",
       });
@@ -1134,12 +1119,7 @@ describe("the session's process environment", () => {
     // directory, and the host writes none of Claude Code's. What its client
     // reported of an outer Claude Code session is left as it was.
     const agy = await childSees(
-      {
-        sessionId: S9,
-        conversation: "started",
-        projectDir: "/p",
-        dataDir: "/u/.agy",
-      },
+      { sessionId: S9, conversation: "started", projectDir: "/p", dataDir: "/u/.agy" },
       ANTIGRAVITY_AGENT_DEF,
     );
     expect(agy).toMatchObject({
@@ -1153,12 +1133,7 @@ describe("the session's process environment", () => {
     // CLI issued, so its programs are given no id to resume or key on, not
     // even one an outer Antigravity session left in its environment.
     const pending = await childSees(
-      {
-        sessionId: S9,
-        conversation: "pending",
-        projectDir: "/p",
-        dataDir: "/u/.agy",
-      },
+      { sessionId: S9, conversation: "pending", projectDir: "/p", dataDir: "/u/.agy" },
       ANTIGRAVITY_AGENT_DEF,
       { ...reported, ANTIGRAVITY_CONVERSATION_ID: "outer-conversation" },
     );

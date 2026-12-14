@@ -10,15 +10,8 @@ import {
   MAX_CAPTURED_BYTES,
   type TestableLauncher,
 } from "../../../src/proc/launch";
-import {
-  OWNER_CONTEXT,
-  type LaunchCategory,
-  type WarningChange,
-} from "../../../src/proc/launcher.js";
-import type {
-  DrainEnd,
-  LaunchStatsHandle,
-} from "../../../src/proc/stats-handle";
+import { OWNER_CONTEXT, type LaunchCategory, type WarningChange } from "../../../src/proc/launcher.js";
+import type { DrainEnd, LaunchStatsHandle } from "../../../src/proc/stats-handle";
 import { eventually, testChanges } from "../../helpers/test-end";
 import { heldGrandchild } from "../../helpers/held-grandchild";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";

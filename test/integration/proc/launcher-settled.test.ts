@@ -16,8 +16,7 @@ const scope = () => {
   const closing = new AbortController();
   const launcher = systemLauncher(
     {
-      stats: UNMETERED,
-      inherited: process.env,
+      stats: UNMETERED, inherited: process.env,
       signal: closing.signal,
       observeWarnings: () => {},
     },

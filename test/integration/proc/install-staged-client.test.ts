@@ -70,10 +70,7 @@ test.each([
     probe: installerProbe(),
     clock: systemTimekeeper,
     claudeSettings: { managedDir, userFile },
-    antigravitySettings: path.join(
-      home,
-      ".gemini/antigravity-cli/settings.json",
-    ),
+    antigravitySettings: path.join(home, ".gemini/antigravity-cli/settings.json"),
   };
   const output: string[] = [];
   const stdout = jest

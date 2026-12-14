@@ -97,12 +97,7 @@ const scoped = (
   owner = ending,
 ): void => {
   launcher = systemLauncher(
-    {
-      stats: UNMETERED,
-      inherited: process.env,
-      signal: owner.signal,
-      ...scope,
-    },
+    { stats: UNMETERED, inherited: process.env, signal: owner.signal, ...scope },
     systemTimekeeper,
   );
   scopes.push({ owner, launcher });
@@ -220,10 +215,7 @@ describe("launch (async)", () => {
         );
         expect(r[stream]).toBe("a".repeat(MAX_CAPTURED_BYTES));
         const pid = Number(fs.readFileSync(pidFile, "utf8"));
-        await eventually(
-          () => !processProbe.alive(pid),
-          "the endless writer's end",
-        );
+        await eventually(() => !processProbe.alive(pid), "the endless writer's end");
       });
     },
   );
@@ -279,8 +271,7 @@ describe("launch (async)", () => {
   it("reports spawn-error for a nonexistent binary", async () => {
     const r = await launch({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/binary-x9k7",
-      args: [],
+      bin: "/nonexistent/binary-x9k7", args: [],
       category: "user-shell",
     });
     expect(r.ok).toBe(false);
@@ -330,10 +321,7 @@ describe("launch (async)", () => {
         category: "user-shell",
         signal: controller.signal,
       });
-      await eventually(
-        () => fs.existsSync(marker),
-        "the child's SIGTERM handler",
-      );
+      await eventually(() => fs.existsSync(marker), "the child's SIGTERM handler");
       controller.abort();
       const r = await pending;
       expect(r).toMatchObject({
@@ -381,10 +369,7 @@ describe("launch (async)", () => {
         category: "user-shell",
         signal: controller.signal,
       });
-      await signals.waitFor(
-        () => sent.includes("SIGTERM"),
-        "the timeout's SIGTERM",
-      );
+      await signals.waitFor(() => sent.includes("SIGTERM"), "the timeout's SIGTERM");
       controller.abort();
       expect(await pending).toMatchObject({ ok: false, reason: "timeout" });
     } finally {
@@ -534,8 +519,7 @@ describe("launch (async)", () => {
   it("pipes stdinInput to the child", async () => {
     const r = await launch({
       ...OWNER_CONTEXT,
-      bin: "/bin/cat",
-      args: [],
+      bin: "/bin/cat", args: [],
       stdinInput: "via stdin",
       category: "user-shell",
     });
@@ -697,8 +681,7 @@ describe("launchDetachedSync", () => {
   it("returns spawn-error synchronously when the binary does not exist", () => {
     const r = launchDetachedSync({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/daemon-x9k7",
-      args: [],
+      bin: "/nonexistent/daemon-x9k7", args: [],
       category: "daemon-spawn",
     });
     expect(r.ok).toBe(false);
@@ -815,8 +798,7 @@ describe("launch — per-category rate-limit", () => {
     // "rate-limited" — proving the gate runs before spawn-error attribution.
     const first = await launch({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/binary-rate-x9k7",
-      args: [],
+      bin: "/nonexistent/binary-rate-x9k7", args: [],
       category: "click.pbcopy",
     });
     expect(first.ok).toBe(false);
@@ -824,8 +806,7 @@ describe("launch — per-category rate-limit", () => {
 
     const second = await launch({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/binary-rate-x9k7",
-      args: [],
+      bin: "/nonexistent/binary-rate-x9k7", args: [],
       category: "click.pbcopy",
     });
     expect(second.ok).toBe(false);
@@ -884,10 +865,7 @@ describe("the lifeline", () => {
     const replacement = lifeline();
     expect(replacement.pid).not.toBe(lostPid);
     await Promise.all([firstChild.started(), secondChild.started()]);
-    await eventually(
-      () => lifelineWarning() === null,
-      "the replacement running",
-    );
+    await eventually(() => lifelineWarning() === null, "the replacement running");
     expect(heard.at(-1)).toBe(null);
     replacement.cut();
     expect(await first).toMatchObject({ ok: false, reason: "signal" });
@@ -1007,8 +985,7 @@ describe("a launcher's scope", () => {
     scoped({ stats: next.handle });
     const echo = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: [],
+      bin: "/bin/echo", args: [],
       category: "user-shell",
     } as const;
 
@@ -1026,8 +1003,7 @@ describe("a launcher's scope", () => {
   it("a launcher's rate limits are its own", async () => {
     const once = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: [],
+      bin: "/bin/echo", args: [],
       category: "click.open",
     } as const;
     expect(await launch(once)).toMatchObject({ ok: true });
@@ -1048,8 +1024,7 @@ describe("a launcher's scope", () => {
     scoped({ stats: handle }, closing);
     const once = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: [],
+      bin: "/bin/echo", args: [],
       category: "click.open",
     } as const;
     expect(await launch(once)).toMatchObject({ ok: true });
@@ -1088,34 +1063,30 @@ describe("a launcher's scope", () => {
     expect(fs.existsSync(marker)).toBe(false);
   });
 
-  it.each([false, true])(
-    "closing an unreleased job withdraws its start gate (stopped shell: %s)",
-    async (stopped) => {
-      const ending = new AbortController();
-      scoped({}, ending);
-      const marker = path.join(scratch, "withdrawn");
-      const files = {
-        stdout: marker + ".out",
-        stderr: marker + ".err",
-        status: marker + ".status",
-      };
-      const job = launchJobSync(touching(marker), files);
-      if (!job.ok) throw new Error(job.error);
-      if (stopped) process.kill(job.pid, "SIGSTOP");
-      ending.abort();
-      job.release();
-      expect(await launcher.settled()).toEqual({ unreaped: [] });
-      expect(fs.existsSync(marker)).toBe(false);
-      expect(fs.existsSync(files.status)).toBe(false);
-    },
-  );
+  it.each([false, true])("closing an unreleased job withdraws its start gate (stopped shell: %s)", async (stopped) => {
+    const ending = new AbortController();
+    scoped({}, ending);
+    const marker = path.join(scratch, "withdrawn");
+    const files = {
+      stdout: marker + ".out",
+      stderr: marker + ".err",
+      status: marker + ".status",
+    };
+    const job = launchJobSync(touching(marker), files);
+    if (!job.ok) throw new Error(job.error);
+    if (stopped) process.kill(job.pid, "SIGSTOP");
+    ending.abort();
+    job.release();
+    expect(await launcher.settled()).toEqual({ unreaped: [] });
+    expect(fs.existsSync(marker)).toBe(false);
+    expect(fs.existsSync(files.status)).toBe(false);
+  });
 
   it("a refused job says what refused it", () => {
     scoped({});
     const once = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: [],
+      bin: "/bin/echo", args: [],
       category: "click.open",
     } as const;
     const files = {
@@ -1147,8 +1118,7 @@ describe("a launcher's scope", () => {
     );
     await launch({
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: [],
+      bin: "/bin/echo", args: [],
       category: "user-shell",
     });
     const { pid } = lifeline();
@@ -1157,8 +1127,7 @@ describe("a launcher's scope", () => {
     closing.abort();
     await launch({
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
-      args: [],
+      bin: "/bin/echo", args: [],
       category: "user-shell",
     });
 

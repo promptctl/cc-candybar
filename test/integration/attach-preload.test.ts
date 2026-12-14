@@ -41,21 +41,18 @@ const facts = (over: Partial<PreloadFacts> = {}): PreloadFacts => ({
   exists: (f) => f === attachLauncherOf(SELF),
   isExecutable: (f) => f === "/usr/local/bin/node" || f === "relative/bin/node",
   canonical: (f) => path.resolve(f),
-  runProbe: () => {
-    throw new Error("unexpected Bun probe");
-  },
+  runProbe: () => { throw new Error("unexpected Bun probe"); },
   ...over,
 });
 
 describe("the attach preload", () => {
   const bun = "/opt/bun 1.4/bin/bun";
-  const bunFacts = (env: PreloadFacts["env"]): PreloadFacts =>
-    facts({
-      env: { [ATTACH_BUN]: bun, ...env },
-      exists: (file) => file === bunSupervisorOf(SELF),
-      isExecutable: (file) => file === bun,
-      runProbe: () => "cc-candybar:ok\n",
-    });
+  const bunFacts = (env: PreloadFacts["env"]): PreloadFacts => facts({
+    env: { [ATTACH_BUN]: bun, ...env },
+    exists: (file) => file === bunSupervisorOf(SELF),
+    isExecutable: (file) => file === bun,
+    runProbe: () => "cc-candybar:ok\n",
+  });
 
   test("execs the selected Bun and keeps child startup options out of the supervisor", () => {
     const childOptions = "--smol -r /my/preload.cjs";
@@ -67,15 +64,7 @@ describe("the attach preload", () => {
     expect(planExec(input)).toEqual({
       kind: "exec",
       file: bun,
-      argv: [
-        bun,
-        "--cwd=/",
-        "--no-env-file",
-        "--config=/dev/null",
-        bunSupervisorOf(SELF),
-        CLAUDE,
-        ...input.argv.slice(2),
-      ],
+      argv: [bun, "--cwd=/", "--no-env-file", "--config=/dev/null", bunSupervisorOf(SELF), CLAUDE, ...input.argv.slice(2)],
       env: [
         `${ATTACH_BUN}=${bun}`,
         `${CHILD_BUN_ENV}=${JSON.stringify({ cwd: "/my project", env: { BUN_OPTIONS: childOptions, BUN_INSPECT_CONNECT_TO: "/my/socket" } })}`,
@@ -83,63 +72,36 @@ describe("the attach preload", () => {
     });
   });
 
-  test.each(["", "bin/bun", "/missing/bun", CLAUDE])(
-    "refuses an unusable standalone Bun path %j",
-    (file) => {
-      const input = bunFacts({ [ATTACH_BUN]: file, PATH: "/usr/local/bin" });
-      expect(
-        planExec({
-          ...input,
-          isExecutable: (p) => p === CLAUDE || p === "/usr/local/bin/node",
-        }),
-      ).toEqual({
-        kind: "refused",
-        why: expect.stringContaining(ATTACH_BUN),
-      });
-    },
-  );
+  test.each(["", "bin/bun", "/missing/bun", CLAUDE])("refuses an unusable standalone Bun path %j", (file) => {
+    const input = bunFacts({ [ATTACH_BUN]: file, PATH: "/usr/local/bin" });
+    expect(planExec({ ...input, isExecutable: (p) => p === CLAUDE || p === "/usr/local/bin/node" })).toEqual({
+      kind: "refused", why: expect.stringContaining(ATTACH_BUN),
+    });
+  });
 
   test("an executable that silently accepts all arguments cannot replace Claude", () => {
     const file = "/usr/bin/true";
     const input = bunFacts({ [ATTACH_BUN]: file });
-    expect(
-      planExec({
-        ...input,
-        isExecutable: (p) => p === file,
-        runProbe: ([binary, ...args]) =>
-          execFileSync(binary!, args, { encoding: "utf8", env: {} }),
-      }),
-    ).toEqual({
-      kind: "refused",
-      why: expect.stringContaining(file),
+    expect(planExec({ ...input, isExecutable: (p) => p === file,
+      runProbe: ([binary, ...args]) => execFileSync(binary!, args, {encoding: "utf8", env: {}}),
+    })).toEqual({
+      kind: "refused", why: expect.stringContaining(file),
     });
   });
 
   test("reports the detected version of an older Bun", () => {
-    expect(
-      planExec({ ...bunFacts({}), runProbe: () => "cc-candybar:old:1.2.23\n" }),
-    ).toEqual({
-      kind: "refused",
-      why: expect.stringContaining("running 1.2.23"),
+    expect(planExec({ ...bunFacts({}), runProbe: () => "cc-candybar:old:1.2.23\n" })).toEqual({
+      kind: "refused", why: expect.stringContaining("running 1.2.23"),
     });
   });
 
-  test.each(["--version", "-v", "--help", "-h"])(
-    "%s completes in the original process",
-    (flag) => {
-      const input = facts({
-        argv: ["bun", "/$bunfs/root/cli", flag],
-        exists: () => false,
-      });
-      expect(planExec(input)).toEqual({ kind: "stock", bunOptions: null });
-    },
-  );
+  test.each(["--version", "-v", "--help", "-h"])("%s completes in the original process", (flag) => {
+    const input = facts({ argv: ["bun", "/$bunfs/root/cli", flag], exists: () => false });
+    expect(planExec(input)).toEqual({ kind: "stock", bunOptions: null });
+  });
 
   test("a flag in user text does not bypass the launcher", () => {
-    expect(
-      planExec(facts({ argv: ["bun", "/$bunfs/root/cli", "--", "--help"] }))
-        .kind,
-    ).toBe("exec");
+    expect(planExec(facts({ argv: ["bun", "/$bunfs/root/cli", "--", "--help"] })).kind).toBe("exec");
   });
 
   test("execs the launcher beside it on this binary, with every argument the user typed", () => {
@@ -179,19 +141,14 @@ describe("the attach preload", () => {
     const plain = "/opt/cc-candybar/dist/attach-preload.cjs";
     const is = (self: string) => (f: string) => f === self;
     expect(withoutPreload(`--preload=${plain}`, is(plain))).toBeNull();
-    expect(
-      withoutPreload(preloadOption(SELF).replace("--preload", "-r"), is(SELF)),
-    ).toBeNull();
+    expect(withoutPreload(preloadOption(SELF).replace("--preload", "-r"), is(SELF))).toBeNull();
   });
 
   test("every other word reaches the session with the bytes it was typed with", () => {
     // `--preload=` keeps its backslash, so rewriting the word would name
     // another file.
     expect(
-      withoutPreload(
-        `--preload=/x\\y.js  -r /a\\ b.js ${preloadOption(SELF)}`,
-        (f) => f === SELF,
-      ),
+      withoutPreload(`--preload=/x\\y.js  -r /a\\ b.js ${preloadOption(SELF)}`, (f) => f === SELF),
     ).toBe("--preload=/x\\y.js -r /a\\ b.js");
   });
 
@@ -212,17 +169,10 @@ describe("the attach preload", () => {
   test("starts nothing in place of a process that is not a Bun-compiled Claude Code", () => {
     // An exported BUN_OPTIONS reaches `bun install` too.
     expect(
-      planExec(
-        facts({
-          executable: "/u/.bun/bin/bun",
-          argv: ["/u/.bun/bin/bun", "install"],
-        }),
-      ),
+      planExec(facts({ executable: "/u/.bun/bin/bun", argv: ["/u/.bun/bin/bun", "install"] })),
     ).toEqual({
       kind: "refused",
-      why: expect.stringContaining(
-        "/u/.bun/bin/bun is not a Bun-compiled Claude Code",
-      ),
+      why: expect.stringContaining("/u/.bun/bin/bun is not a Bun-compiled Claude Code"),
     });
   });
 
@@ -230,8 +180,7 @@ describe("the attach preload", () => {
     expect(
       planExec(
         facts({
-          canonical: (f) =>
-            f === "/usr/local/bin/node" ? "/u/.bun/bin/bun" : f,
+          canonical: (f) => (f === "/usr/local/bin/node" ? "/u/.bun/bin/bun" : f),
         }),
       ),
     ).toEqual({
@@ -243,20 +192,16 @@ describe("the attach preload", () => {
   test("refuses, saying why, when there is no launcher beside it or no node on PATH", () => {
     expect(planExec(facts({ exists: () => false }))).toEqual({
       kind: "refused",
-      why: expect.stringContaining(
-        `attach launcher is not at ${attachLauncherOf(SELF)}`,
-      ),
+      why: expect.stringContaining(`attach launcher is not at ${attachLauncherOf(SELF)}`),
     });
-    expect(planExec(facts({ env: { PATH: "relative/bin:/nowhere" } }))).toEqual(
-      { kind: "refused", why: expect.stringContaining("no `node` on PATH") },
-    );
+    expect(
+      planExec(facts({ env: { PATH: "relative/bin:/nowhere" } })),
+    ).toEqual({ kind: "refused", why: expect.stringContaining("no `node` on PATH") });
   });
 
   test("finds node only in absolute PATH entries, first first", () => {
     const has = new Set(["/a/node", "/b/node", "rel/node"]);
-    expect(executableOn("node", "rel:/b:/a", (f) => has.has(f))).toBe(
-      "/b/node",
-    );
+    expect(executableOn("node", "rel:/b:/a", (f) => has.has(f))).toBe("/b/node");
     expect(executableOn("node", undefined, () => true)).toBeNull();
   });
 
@@ -286,17 +231,9 @@ describe("the attach preload", () => {
         ["-c", `${assignment} sh -c 'printf %s "$BUN_OPTIONS"'`],
         { encoding: "utf8" },
       );
-      expect(bunWords(value).map((w) => w.text)).toEqual([
-        "--preload",
-        preload,
-      ]);
+      expect(bunWords(value).map((w) => w.text)).toEqual(["--preload", preload]);
     }
-    expect(
-      attachCommandLine(
-        "/Users/u/code/cc-candybar/dist/attach-preload.cjs",
-        BARE_CLAUDE,
-      ),
-    ).toBe(
+    expect(attachCommandLine("/Users/u/code/cc-candybar/dist/attach-preload.cjs", BARE_CLAUDE)).toBe(
       "BUN_OPTIONS='--preload /Users/u/code/cc-candybar/dist/attach-preload.cjs' claude",
     );
   });
@@ -304,23 +241,12 @@ describe("the attach preload", () => {
   test("the line --help prints names a preload that outlives an upgrade", () => {
     const root = path.resolve(__dirname, "../..");
     // A checkout's own build…
-    expect(
-      stableAttachPreload(
-        path.join(root, "src", "index.ts"),
-        HOST,
-        process.platform,
-      ),
-    ).toBe(path.join(root, "dist", "attach-preload.cjs"));
-    // …else the staged runtime, never the package's store path.
-    const store =
-      "/u/pnpm/global/.pnpm/@promptctl+cc-candybar@1.0.0/node_modules/@promptctl/cc-candybar/dist/index.mjs";
-    expect(stableAttachPreload(store, HOST, process.platform)).not.toContain(
-      "@1.0.0",
+    expect(stableAttachPreload(path.join(root, "src", "index.ts"), HOST, process.platform)).toBe(
+      path.join(root, "dist", "attach-preload.cjs"),
     );
-    expect(
-      stableAttachPreload(store, HOST, process.platform).endsWith(
-        path.join("dist", "attach-preload.cjs"),
-      ),
-    ).toBe(true);
+    // …else the staged runtime, never the package's store path.
+    const store = "/u/pnpm/global/.pnpm/@promptctl+cc-candybar@1.0.0/node_modules/@promptctl/cc-candybar/dist/index.mjs";
+    expect(stableAttachPreload(store, HOST, process.platform)).not.toContain("@1.0.0");
+    expect(stableAttachPreload(store, HOST, process.platform).endsWith(path.join("dist", "attach-preload.cjs"))).toBe(true);
   });
 });

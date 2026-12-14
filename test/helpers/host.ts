@@ -49,10 +49,7 @@ export function worldOf(
   host: Host,
   clock: Timekeeper = systemTimekeeper,
 ): World {
-  const launcher = fixtureLauncher(
-    { stats: UNMETERED, inherited: host.env },
-    clock,
-  );
+  const launcher = fixtureLauncher({ stats: UNMETERED, inherited: host.env }, clock);
   return { host, launcher, probe: systemProbe(launcher), clock };
 }
 

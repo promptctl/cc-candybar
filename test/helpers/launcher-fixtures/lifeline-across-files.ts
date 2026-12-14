@@ -15,8 +15,7 @@ export const LIFELINE_DIR_ENV = "CC_CANDYBAR_LIFELINE_DIR";
 
 export function lifelineAcrossFiles(file: string): void {
   const dir = process.env[LIFELINE_DIR_ENV];
-  if (dir === undefined)
-    throw new Error(`${LIFELINE_DIR_ENV} names no directory`);
+  if (dir === undefined) throw new Error(`${LIFELINE_DIR_ENV} names no directory`);
   let pid: number | undefined;
 
   test("no lifeline an earlier file held still runs", () => {
@@ -27,17 +26,9 @@ export function lifelineAcrossFiles(file: string): void {
   });
 
   test("this file's launcher holds a lifeline", async () => {
-    const launcher = fixtureLauncher({
-      stats: UNMETERED,
-      inherited: process.env,
-    });
+    const launcher = fixtureLauncher({ stats: UNMETERED, inherited: process.env });
     expect(
-      await launcher.launch({
-        ...OWNER_CONTEXT,
-        bin: "/bin/echo",
-        args: [],
-        category: "user-shell",
-      }),
+      await launcher.launch({ ...OWNER_CONTEXT, bin: "/bin/echo", args: [], category: "user-shell" }),
     ).toMatchObject({ ok: true });
     pid = launcher.__lifelineForTest().pid;
     expect(pid).toEqual(expect.any(Number));

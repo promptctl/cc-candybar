@@ -1,5 +1,5 @@
-import { UNMETERED } from "../../src/proc/launch";
 import type { Timekeeper } from "../../src/time";
+import { UNMETERED } from "../../src/proc/launch";
 import {
   fakeLauncher,
   turns,
@@ -13,11 +13,7 @@ export function fixtureFakeLauncher(
   inherited: NodeJS.ProcessEnv,
 ) {
   const owner = new AbortController();
-  const fixture = fakeLauncher(clock, {
-    inherited,
-    signal: owner.signal,
-    stats: UNMETERED,
-  });
+  const fixture = fakeLauncher(clock, { inherited, signal: owner.signal, stats: UNMETERED });
   const close = async () => {
     owner.abort();
     let finished = false;

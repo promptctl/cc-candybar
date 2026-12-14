@@ -1,9 +1,5 @@
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
-import {
-  createLauncher,
-  MAX_CAPTURED_BYTES,
-  UNMETERED,
-} from "../../src/proc/launch";
+import { createLauncher, MAX_CAPTURED_BYTES, UNMETERED } from "../../src/proc/launch";
 import { PassThrough } from "node:stream";
 import { EventEmitter } from "node:events";
 import type { Spawner } from "../../src/proc/spawner";
@@ -239,16 +235,11 @@ describe("an owner's launcher over a scripted OS", () => {
     async (form) => {
       const r = rig();
       r.spawner.program(shell("leaves a reader"), exits(0));
-      const held = Object.assign(new PassThrough(), {
-        ref() {},
-        unref() {},
-      });
+      const held = Object.assign(new PassThrough(), { ref() {}, unref() {} });
       const spawner: Spawner = {
         ...r.spawner,
         spawn: (bin, args, options) =>
-          Object.assign(r.spawner.spawn(bin, args, options), {
-            stdout: held,
-          }),
+          Object.assign(r.spawner.spawn(bin, args, options), { stdout: held }),
       };
       const warnings: unknown[] = [];
       const launcher = createLauncher(
@@ -310,8 +301,7 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1000));
     const owner = new AbortController();
     const { spawner } = fakeLauncher(clock, {
-      stats: UNMETERED,
-      inherited: {},
+      stats: UNMETERED, inherited: {},
       signal: owner.signal,
     });
     spawner.program((bin) => bin === "/bin/sh", runsFor(1000, exits(0)));
@@ -424,8 +414,7 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1_000_000));
     const closing = new AbortController();
     const { launcher, spawner, started } = fakeLauncher(clock, {
-      stats: UNMETERED,
-      inherited: {},
+      stats: UNMETERED, inherited: {},
       signal: closing.signal,
     });
     spawner.program(shell("sleep 60"), hangs());

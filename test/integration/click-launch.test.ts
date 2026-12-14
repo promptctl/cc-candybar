@@ -54,12 +54,7 @@ describe("clickLaunch", () => {
           signal: null,
           error: "too many click.pbcopy launches",
         }),
-        {
-          bin: "/usr/bin/pbcopy",
-          args: [],
-          stdinInput: "x",
-          category: "click.pbcopy",
-        },
+        { bin: "/usr/bin/pbcopy", args: [], stdinInput: "x", category: "click.pbcopy" },
         "pbcopy",
         "copied",
       ),
@@ -73,8 +68,7 @@ describe("clickLaunch", () => {
     const clock = heldClock(new Date(0));
     const closing = new AbortController();
     const { launcher, spawner } = fakeLauncher(clock, {
-      stats: UNMETERED,
-      inherited: {},
+      stats: UNMETERED, inherited: {},
       signal: closing.signal,
     });
     spawner.program((bin) => bin === "/example/opener", hangs());

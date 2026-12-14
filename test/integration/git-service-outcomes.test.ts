@@ -176,8 +176,7 @@ describe("GitService outcome classification", () => {
     // The git the service launches inherits a global config of its own.
     const shadowed = new GitService(
       fixtureLauncher({
-        stats: UNMETERED,
-        inherited: { ...process.env, GIT_CONFIG_GLOBAL: fakeGlobal },
+        stats: UNMETERED, inherited: { ...process.env, GIT_CONFIG_GLOBAL: fakeGlobal },
       }),
     );
     try {

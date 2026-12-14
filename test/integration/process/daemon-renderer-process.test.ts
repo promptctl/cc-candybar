@@ -174,14 +174,7 @@ test("a built renderer answers command and draw events on the same numbered stre
   const lines: HostLine[] = events.map((event, index) => ({
     kind: "input",
     n: index + 1,
-    input: {
-      kind: "event",
-      released: [],
-      handed: [],
-      at: 0 as Instant,
-      tick: 0 as Tick,
-      event,
-    },
+    input: { kind: "event", released: [], handed: [], at: 0 as Instant, tick: 0 as Tick, event },
   }));
   const child = bootChild(BOOT_LINE, ...lines);
   expect(child.status).toBe(0);
