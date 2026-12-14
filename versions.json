@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1103",
+      "ref": "refs/pull/1103/merge",
+      "sha": "07b33a09a581adb65feb3395752ceed96cc69c77",
+      "timestamp": "2026-12-14T17:06:23.030Z",
+      "commits": [
+        {
+          "sha": "07b33a09a581adb65feb3395752ceed96cc69c77",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:05-07:00",
+          "message": "Merge 4d954f2bcb11e6dfea5faa1869b5ab15569f216b into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "4d954f2bcb11e6dfea5faa1869b5ab15569f216b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:32-07:00",
+          "message": "refactor(daemon): one row per reply kind holds its event and its reply\n"
+        },
+        {
+          "sha": "93bffa6663c81ed58cd6ec7624e883b17a1ffa5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:01:07-07:00",
+          "message": "refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n"
+        },
+        {
+          "sha": "16ab460419ef99e398b327fb6c9e6d37693bd941",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:43-07:00",
+          "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1102",
       "ref": "refs/pull/1102/merge",
       "sha": "23028be412fdd60fe3c67c317ca4321e725ec495",
