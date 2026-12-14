@@ -249,7 +249,8 @@ test("synchronous failure at registration retires the returned observer", () => 
 test("a lost server is observed again on its own, later each time it stays lost, and promptly again once read", () => {
   const { visibility, registrations, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
-  const lose = () => registrations.at(-1)!.events.lost("tmux control client ended");
+  const lose = () =>
+    registrations.at(-1)!.events.lost("tmux control client ended");
   const delays: number[] = [];
   for (let attempt = 0; attempt < 6; attempt++) {
     lose();
@@ -291,11 +292,12 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   expect(moved).toHaveBeenCalledTimes(3);
 });
 
-test("a request from a lost server brings its backed-off retry forward to the first delay, and never puts one off", () => {
+test("a request from a server lost as gone brings its backed-off retry forward to the first delay, and never puts one off", () => {
   const { visibility, registrations, timers } = harness();
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
-  const lose = () => registrations.at(-1)!.events.lost("tmux control client ended");
+  const lose = () =>
+    registrations.at(-1)!.events.lost("no server running on /a");
   lose();
   timers.fire();
   lose();
@@ -320,4 +322,42 @@ test("a request from a lost server brings its backed-off retry forward to the fi
   expect(timers.due()).toEqual([10_000]);
   visibility.reconcile(wanted, "/b");
   expect(timers.due()).toEqual([10_000]);
+});
+
+test("a request from a server that refused the read leaves its retry backed off", () => {
+  const { visibility, registrations, timers } = harness();
+  const wanted = new Set(["/a"]);
+  visibility.reconcile(wanted);
+  const lose = () =>
+    registrations
+      .at(-1)!
+      .events.lost("tmux listed no clients: candybar needs tmux 3.4 or later");
+  lose();
+  timers.fire();
+  lose();
+  timers.fire();
+  lose();
+  expect(timers.due()).toEqual([20_000]);
+  visibility.reconcile(wanted, "/a");
+  expect(timers.due()).toEqual([20_000]);
+});
+
+test("every loss is logged with how many came in a row", () => {
+  const { visibility, registrations, timers, log } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const lose = () =>
+    registrations.at(-1)!.events.lost("tmux control client ended");
+  lose();
+  timers.fire();
+  lose();
+  expect(log.mock.calls).toEqual([
+    [
+      "warn",
+      'visibility socket="/a" lost=1 unknown: tmux control client ended',
+    ],
+    [
+      "warn",
+      'visibility socket="/a" lost=2 unknown: tmux control client ended',
+    ],
+  ]);
 });

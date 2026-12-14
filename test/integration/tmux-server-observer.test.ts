@@ -60,12 +60,13 @@ async function server() {
   };
 }
 
-// The observer on `socket`, read as visibility reads it.
-function observe(socket: string) {
+// The observer on `socket`, read as visibility reads it, by a daemon whose
+// environment is `inherited`.
+function observe(socket: string, inherited = process.env) {
   const ending = new AbortController();
   const launcher = systemLauncher(
     {
-      inherited: process.env,
+      inherited,
       signal: ending.signal,
       stats: null,
       observeWarnings: () => {},
@@ -185,21 +186,82 @@ test("observing leaves nothing on the server, and adds one client that views not
   ]);
 });
 
-test("a client the user detaches attaches again, and a server that has gone is lost in tmux's words", async () => {
+test("a change in a session the client is not attached to reaches the read", async () => {
   const s = await server();
+  await s.tmux("new-session", "-d", "-s", "b");
   const o = observe(s.socket);
   await o.read("a first read", () => true);
-  const [first] = await s.clients();
-  const count = o.reads.length;
+  const [own] = await s.clients();
+  const other = own!.split(" ")[1] === "a" ? "b" : "a";
+  const pane = await s.tmux("display-message", "-p", "-t", other, "#{pane_id}");
+  // A client attaching.
+  s.attach(other);
+  await o.read(
+    "the other session's pane shown",
+    ({ view }) => view.panes.get(pane)?.shown === true,
+  );
+  // A split and a zoom, which tmux announces to no control client elsewhere.
+  const split = await s.tmux(
+    "split-window",
+    "-P",
+    "-F",
+    "#{pane_id}",
+    "-t",
+    other,
+  );
+  await s.tmux("resize-pane", "-Z", "-t", split);
+  await o.read(
+    "the split, zoomed",
+    ({ view }) =>
+      view.panes.get(split)?.shown === true &&
+      view.panes.get(pane)?.zoomed === true,
+  );
+  // A focus move: the test's client follows the new current window.
+  const window = await s.tmux(
+    "new-window",
+    "-P",
+    "-F",
+    "#{window_id}",
+    "-t",
+    other,
+  );
+  await o.read("the viewing client on the new window", ({ layout }) =>
+    layout
+      .split("\n")
+      .some((row) => row.startsWith("K ") && row.split("|")[3] === window),
+  );
+  // A pane closing.
+  await s.tmux("kill-pane", "-t", split);
+  await o.read("the split gone", ({ view }) => !view.panes.has(split));
+});
+
+test("a daemon started inside tmux attaches its client all the same", async () => {
+  const s = await server();
+  // An empty pane has no tty, and neither has a client on pipes.
+  await s.tmux("split-window", "-t", "a", "");
+  await observe(s.socket, {
+    ...process.env,
+    TMUX: `${s.socket},1,0`,
+  }).read("a first read", () => true);
+});
+
+test("a client the user detaches loses the server, and a server that has gone refuses the next client in tmux's words", async () => {
+  const s = await server();
+  const detached = observe(s.socket);
+  await detached.read("a first read", () => true);
   await s.tmux("detach-client", "-s", "a");
-  // Every read after the detach is the new client's.
-  await o.read("the new client's read", () => o.reads.length > count);
-  const [second] = await s.clients();
-  expect(second).toMatch(/\bno-output\b/);
-  expect(second).not.toBe(first);
+  await detached.heard.waitFor(
+    () => detached.lost.length > 0,
+    "the detached client's loss",
+  );
+  expect(detached.lost).toEqual(["tmux control client ended"]);
   await s.kill();
-  await o.heard.waitFor(() => o.lost.length > 0, "the server's loss");
-  expect(o.lost).toEqual([`no server running on ${s.socket}`]);
+  const gone = observe(s.socket);
+  await gone.heard.waitFor(
+    () => gone.lost.length > 0,
+    "the gone server's loss",
+  );
+  expect(gone.lost).toEqual([`no server running on ${s.socket}`]);
 });
 
 test("closing the observation ends its client and loses nothing", async () => {

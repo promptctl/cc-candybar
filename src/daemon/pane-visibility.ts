@@ -5,6 +5,7 @@ import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { CLIENT_LAYOUT, PANE_LAYOUT } from "../bar-window/layout-facts.js";
+import { saysServerGone } from "../proc/tmux.js";
 
 // The process a pane runs, as tmux reports it.
 export interface PaneProcess {
@@ -232,13 +233,15 @@ export class PaneVisibility {
     for (const socket of wanted) {
       const held = this.servers.get(socket);
       if (!held) this.start(socket);
-      // [LAW:single-enforcer] A request from a lost server is evidence it is
-      // alive, so its retry, backed off while nothing spoke from it, comes due
-      // after the first delay instead. Never sooner: requests at any rate
-      // observe it again once a delay at most.
+      // [LAW:single-enforcer] A request from a server lost as gone is evidence
+      // it is back, so its retry, backed off while nothing spoke from it,
+      // comes due after the first delay instead. Never sooner: requests at
+      // any rate observe it again once a delay at most. A server that spoke
+      // and refused the read gains nothing from a request.
       else if (
         socket === live &&
         held.retry &&
+        saysServerGone(this.losses.get(socket)!, socket) &&
         held.retry.due - this.clock.monotonic() > RETRY.failedMs
       ) {
         held.lostInRow = 0;
@@ -286,11 +289,10 @@ export class PaneVisibility {
       held.view = null;
       held.lostInRow += 1;
       const fresh = !this.losses.has(socket);
-      if (this.losses.get(socket) !== reason)
-        this.log(
-          "warn",
-          `visibility socket=${JSON.stringify(socket)} unknown: ${reason}`,
-        );
+      this.log(
+        "warn",
+        `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} unknown: ${reason}`,
+      );
       runInAction(() => this.losses.set(socket, reason));
       const close = held.close;
       held.close = null;

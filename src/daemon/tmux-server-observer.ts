@@ -1,15 +1,11 @@
-import {
-  OWNER_CONTEXT,
-  whyFailed,
-  type Channel,
-  type Launcher,
-} from "../proc/launcher.js";
+import { OWNER_CONTEXT, whyFailed, type Launcher } from "../proc/launcher.js";
 import { spelled } from "../proc/tmux.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 
 export interface TmuxServerObserver {
   // Hears `format` as the server at `socket` expands it, each time it may
-  // have changed.
+  // have changed, until the client ends or the returned close. A closed
+  // observation reports nothing more.
   observe(
     socket: string,
     format: string,
@@ -39,66 +35,59 @@ export function productionTmuxServerObserver(
 ): TmuxServerObserver {
   return {
     observe(socket, format, events) {
+      let open = true;
+      const lost = (reason: string) => {
+        if (open) events.lost(reason);
+      };
       // tmux expands a subscription each second and sends it when it differs
       // from what it last sent, so a change in any session arrives within a
       // second. Added again under its name, it sends at its next tick.
       const subscribe =
         spelled([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled([["display-message", "-p", format]]) + "\n";
-      const attach = (): Channel => {
-        let reply: string | undefined;
-        let said = "";
-        let heard = false;
-        const snapshot = (raw: string) => {
-          heard = true;
-          events.snapshot(raw);
-        };
-        const stdout = lineSplitter((line) => {
-          const word = line.split(" ", 1)[0]!;
-          if (word === "%subscription-changed")
-            snapshot(line.slice(line.indexOf(" : ") + 3));
-          else if (word === "%end" && reply !== undefined) snapshot(reply);
-          else if (word === "%error") events.lost(reply ?? line);
-          // [LAW:one-source-of-truth] A focus read hands over the server
-          // between two ticks, and a change tmux announces to no control
-          // client can then take it back to what the subscription last sent,
-          // which the subscription never sends again. Added again with every
-          // focus read, the subscription sends what the server then holds.
-          else if (FOCUS.has(word)) channel.write(expand + subscribe);
-          reply = word.startsWith("%") ? undefined : line;
-        });
-        const channel = launcher.launchChannel({
-          ...OWNER_CONTEXT,
-          bin: "tmux",
-          args: [
-            ...["-S", socket, "-N", "-C", "attach-session", "-E"],
-            ...["-f", "ignore-size,no-output,no-detach-on-destroy"],
-          ],
-          category: "frames.visibility",
-          heard: { stdout: stdout.push, stderr: (text) => (said += text) },
-        });
-        channel.write(subscribe);
-        launcher.clock.detach("tmux control client " + socket, async () => {
-          const result = await channel.ended;
-          if (channel !== current) return;
-          // A client that read the server and then ended cleanly was detached
-          // or saw the server exit, and the user's `attach -d` or
-          // `detach-client` detaches it too. Attaching again tells which: a
-          // server that has gone refuses the client in its own words.
-          if (result.ok && heard) current = attach();
-          else
-            events.lost(
-              said.trim() ||
-                (result.ok ? "tmux control client ended" : whyFailed(result)),
-            );
-        });
-        return channel;
-      };
-      // The client while the observation is open; null once it is closed.
-      let current: Channel | null = attach();
+      let reply: string | undefined;
+      let said = "";
+      const stdout = lineSplitter((line) => {
+        if (!open) return;
+        const word = line.split(" ", 1)[0]!;
+        if (word === "%subscription-changed")
+          events.snapshot(line.slice(line.indexOf(" : ") + 3));
+        else if (word === "%end" && reply !== undefined) events.snapshot(reply);
+        else if (word === "%error") lost(reply ?? line);
+        // [LAW:one-source-of-truth] A focus read hands over the server
+        // between two ticks, and a change tmux announces to no control client
+        // can then take it back to what the subscription last sent, which the
+        // subscription never sends again. Added again with every focus read,
+        // the subscription sends what the server then holds.
+        else if (FOCUS.has(word)) channel.write(expand + subscribe);
+        reply = word.startsWith("%") ? undefined : line;
+      });
+      const channel = launcher.launchChannel({
+        ...OWNER_CONTEXT,
+        bin: "tmux",
+        args: [
+          ...["-S", socket, "-N", "-C", "attach-session", "-E"],
+          ...["-f", "ignore-size,no-output,no-detach-on-destroy"],
+        ],
+        // The daemon's environment is the shell's that spawned it, often one
+        // in a tmux pane. tmux refuses as nested a client whose `$TMUX` is
+        // set when its tty is a pane's, and a client on pipes has no tty, as
+        // an empty pane has none.
+        envOverlay: { TMUX: null },
+        category: "frames.visibility",
+        heard: { stdout: stdout.push, stderr: (text) => (said += text) },
+      });
+      channel.write(subscribe);
+      launcher.clock.detach("tmux control client " + socket, async () => {
+        const result = await channel.ended;
+        lost(
+          said.trim() ||
+            (result.ok ? "tmux control client ended" : whyFailed(result)),
+        );
+      });
       return () => {
-        current?.end();
-        current = null;
+        open = false;
+        channel.end();
       };
     },
   };
