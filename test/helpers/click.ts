@@ -1,3 +1,4 @@
+import { wholeBar } from "../../src/config/view-level";
 import { placementSeedOf, placementSuffixes } from "../../src/config/layout-ops";
 import { StoredMoves } from "../../src/renderer/stored-moves";
 import { configQuery } from "../../src/config/loader/chain-places.js";
@@ -313,7 +314,6 @@ export function testVerbContext(
     sessionState,
     history,
     edits,
-    editViewChanged: () => {},
     navigation: new NavigationHistory(new StoredMoves()),
     context: null,
     clickLanded: () => {},
@@ -329,6 +329,12 @@ export function testVerbContext(
         throw new Error("configFor: this test handed in no config");
       }
       return config;
+    },
+    // No view is held here, so the whole bar is the bar drawn: whatever
+    // config a test hands in for the session is also what a save compares
+    // against.
+    wholeConfigFor(origin, session) {
+      return wholeBar(this.configFor(origin, session));
     },
     // A test that drives a run click hands in its own run owner and the
     // storage keys of its config's sources.

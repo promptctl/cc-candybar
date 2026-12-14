@@ -7,7 +7,7 @@ import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { SAMPLE_CALENDAR } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { daemonFactsOf, FILE_EVENTS_STALLED } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { restamp, type Fact } from "../../src/facts/fact";
-import type { BuiltinFacts } from "../../src/facts/world-state";
+import type { BuiltinFacts, WorldState } from "../../src/facts/world-state";
 import type { GitRead } from "../../src/segments/git";
 import {
   assembleFacts,
@@ -272,6 +272,24 @@ describe("a session's facts document", () => {
         unwritten: { kind: "absent", at: T0 },
       });
     });
+  });
+
+  test("a source and a run named like an inherited member are new on the turn they appear", async () => {
+    const r = await sampled(rig());
+    const value = ok({ home: "/h" });
+    const turn = (named: boolean, when: Instant, prior?: WorldState) => {
+      const run = { digest: "constructor", current: () => value, fault: () => null };
+      const lanes = {
+        ...r.inputs.lanes(),
+        sources: new Map(named ? [["constructor", settledLane(value)]] : []),
+        runs: new Map(named ? [["constructor", run]] : []),
+      };
+      return assembleFacts(prior, SID, readingsOf(r.inputs, lanes), daemonFactsOf(), when, NO_DISPLAY_ISSUES);
+    };
+    const second = turn(true, at(5), turn(false, T0));
+    const fact = { kind: "ok", value: { home: "/h" }, at: at(5) };
+    expect(second.sources["constructor"]).toEqual(fact);
+    expect(second.runs["constructor"]).toEqual({ reading: fact, fault: null });
   });
 
   describe("restamped against the document it replaces", () => {

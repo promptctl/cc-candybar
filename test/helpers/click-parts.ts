@@ -4,6 +4,7 @@
 // the test hands in its own. A test that builds its daemon parts by hand spreads
 // these in.
 
+import { wholeBar } from "../../src/config/view-level";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import {
   holdable,
@@ -35,6 +36,7 @@ import { bookedContext } from "./click";
 import { snapshotOf } from "./main-renderer";
 import { loadSnapshot } from "../../src/config/dsl-loader";
 import type { DslConfig } from "../../src/config/dsl-types";
+import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { originKey } from "../../src/config-hint";
 import type { SessionBook } from "../../src/daemon/session-book";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
@@ -92,8 +94,15 @@ export function clickParts(
     // renderer wires it.
     verbs: verbsOver({
       ...verbCtx,
-      configFor: (origin, editing) =>
-        delivered.get(originKey(origin)) ?? verbCtx.configFor(origin, editing),
+      configFor: (origin, session) =>
+        delivered.get(originKey(origin)) ?? verbCtx.configFor(origin, session),
+      // A delivered config is the whole bar: this rig holds no view.
+      wholeConfigFor: (origin, session) => {
+        const held = delivered.get(originKey(origin));
+        return held === undefined
+          ? verbCtx.wholeConfigFor(origin, session)
+          : wholeBar(held);
+      },
       log: turnLog.add,
       clickLanded: (sessionId) => {
         verbCtx.clickLanded(sessionId);
@@ -108,13 +117,15 @@ export function clickParts(
       managedFolders: () => [],
       referenceView: () => null,
       configure: (origin, snapshot) => {
-        const loaded = loadSnapshot(snapshot, HOST.home, verbCtx.configFor(origin), { warned: () => {} });
+        const loaded = loadSnapshot(snapshot, HOST.home, DEFAULT_DSL_CONFIG, { warned: () => {} });
         delivered.set(originKey(origin), loaded.config);
       },
       holdsConfig: (origin) => delivered.has(originKey(origin)),
       prune: (keep) => {
         for (const key of delivered.keys()) if (!keep.has(key)) delivered.delete(key);
       },
+      // No session renders here, so no view has anything to follow.
+      settleViews: () => {},
     } satisfies Pick<
       MainRendererParts["renderCache"],
       | "subscriptions"
@@ -125,6 +136,7 @@ export function clickParts(
       | "configure"
       | "holdsConfig"
       | "prune"
+      | "settleViews"
     >,
     // No session renders here: no world state is held, and a session's
     // context is the one the rig's book holds.

@@ -140,6 +140,7 @@ function makeDeps(
     },
     shutdown: (code) => rec.shutdownCalls.push(code),
     startedAtMs: rec.startedAtMs,
+    snapshotsKeep: 3,
     // The fixture's own limit: these tests judge readings against a limit they
     // state, not whatever the shipped default is.
     limitBytes: FIXTURE_LIMIT_MB * MB,

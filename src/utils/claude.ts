@@ -5,6 +5,7 @@ import type { TranscriptFormat, TranscriptRef } from "./transcript-types";
 import {
   readdir,
   type TranscriptWindows,
+  type Stamp,
   type WholeLines,
 } from "./transcript-fs";
 import { join } from "node:path";
@@ -259,7 +260,7 @@ function sidechainOwnerOf(head: FirstLine, sessionId: string): SidechainOwner {
 export interface TranscriptCursor {
   readonly offset: number;
   readonly line: number;
-  readonly stamp: string;
+  readonly stamp: Stamp;
   readonly ino: number;
 }
 
@@ -327,7 +328,7 @@ export async function foldAppended<S>(
 ): Promise<Outcome<{ folded: Folded<S>; longLines: readonly LongLine[] }>> {
   let longLines: readonly LongLine[] = [];
   let folded = prior;
-  let end: { size: number; stamp: string } | undefined;
+  let end: { size: number; stamp: Stamp } | undefined;
   for (;;) {
     const read = await windows.read(
       transcript,

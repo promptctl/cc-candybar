@@ -4,13 +4,17 @@
 // them.
 
 import { rfc3339Ms } from "./rfc3339.js";
+import { diagnosticMessage } from "./describe-value";
 import {
   entryActivity,
+  fieldOf,
   turnText,
   type MessageKind,
 } from "./transcript-activity";
 import {
+  MALFORMED_USAGE,
   NO_ENTRY,
+  tokenCountsOf,
   dropped,
   type LineRead,
   type ParsedEntry,
@@ -34,10 +38,7 @@ function messageKindOf(
 ): MessageKind {
   if (type === "assistant") return "response";
   if (firstBlockType(msg) === "tool_result") return "tool-result";
-  const origin =
-    typeof parsed.origin === "object" && parsed.origin !== null
-      ? (parsed.origin as { kind?: unknown }).kind
-      : undefined;
+  const origin = fieldOf(parsed.origin, "kind");
   if (origin !== undefined && origin !== "human") return "turn";
   // Claude Code marks the rest only by the fixed text it writes. A skill
   // command, which Claude answers, leads with `<command-message>`; a built-in
@@ -84,13 +85,16 @@ export function turnOpenAfter(open: boolean, entry: ParsedEntry): boolean {
 const CLAUDE_CODE_TEXT =
   /^<(?:command-name|local-command-std(?:out|err)|bash-(?:input|stdout|stderr))>/;
 
+// A field the entry keeps only as text: any other value is no value.
+function textOf(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
 // The first content block's `type`; the array (full LLM text) is never
-// retained. Text content (a bare string) has no block type.
+// retained. Text content (a bare string) has no block type: a string's "0"
+// is a character, never an object.
 function firstBlockType(msg: Record<string, unknown>): unknown {
-  const content = msg.content;
-  return Array.isArray(content) && typeof content[0] === "object" && content[0]
-    ? (content[0] as { type?: unknown }).type
-    : undefined;
+  return fieldOf(fieldOf(msg.content, "0"), "type");
 }
 
 // [LAW:types-are-the-program] What one line gives a fold: its entry, for a
@@ -100,41 +104,14 @@ function firstBlockType(msg: Record<string, unknown>): unknown {
 // the conversation; or a line the folds drop, and why (`reason` says what the
 // line is: "is not JSON (…)").
 
-// The token counts the folds read off a message's usage.
-const USAGE_COUNTS = [
-  "input_tokens",
-  "output_tokens",
-  "cache_creation_input_tokens",
-  "cache_read_input_tokens",
-] as const;
-
-// [LAW:parse-dont-validate] A message's usage as the folds read it: none,
-// when it writes no count (no usage, a null one, or one with none of the
-// counts), since a fold counts a response only for the tokens it gives; its
-// counts; or malformed, when a count it gives is not a number.
-type Usage =
-  | { readonly kind: "none" }
-  | { readonly kind: "counts"; readonly counts: UsageCounts }
-  | { readonly kind: "malformed" };
-
-const NO_USAGE: Usage = { kind: "none" };
-
-function usageOf(usage: unknown): Usage {
-  if (usage === undefined || usage === null) return NO_USAGE;
-  if (typeof usage !== "object" || Array.isArray(usage))
-    return { kind: "malformed" };
-  const given = usage as Record<string, unknown>;
-  const counts: { -readonly [K in keyof UsageCounts]: UsageCounts[K] } = {};
-  for (const key of USAGE_COUNTS) {
-    const count = given[key];
-    if (count === undefined || count === null) continue;
-    if (typeof count !== "number" || !Number.isFinite(count))
-      return { kind: "malformed" };
-    counts[key] = count;
-  }
-  return Object.keys(counts).length === 0
-    ? NO_USAGE
-    : { kind: "counts", counts };
+// [LAW:parse-dont-validate] A message's usage: none when absent or null,
+// malformed when it is no object, and otherwise its counts.
+function usageOf(
+  usage: unknown,
+): UsageCounts | undefined | typeof MALFORMED_USAGE {
+  if (usage === undefined || usage === null) return undefined;
+  if (typeof usage !== "object" || Array.isArray(usage)) return MALFORMED_USAGE;
+  return tokenCountsOf((key) => fieldOf(usage, key));
 }
 
 // [LAW:locality-or-seam] Claude Code's transcript format plugin (also used by
@@ -148,10 +125,9 @@ function parseClaudeTranscriptRecord(
   if (typeof message !== "object" || message === null || Array.isArray(message))
     return dropped("has no message");
   const msg = message as Record<string, unknown>;
-  const read = usageOf(msg.usage);
-  if (read.kind === "malformed")
+  const usage = usageOf(msg.usage);
+  if (usage === MALFORMED_USAGE)
     return dropped("has usage whose counts are not numbers");
-  const usage = read.kind === "counts" ? read.counts : undefined;
   // A JSON writer spells an absent field as null as readily as by leaving it
   // out, so either is no timestamp.
   if (parsed.timestamp === undefined || parsed.timestamp === null)
@@ -161,25 +137,21 @@ function parseClaudeTranscriptRecord(
   if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type, parsed, msg);
-  const id = typeof msg.id === "string" ? msg.id : undefined;
-  const model = typeof msg.model === "string" ? msg.model : undefined;
   return {
     kind: "entry",
     entry: {
       timestampMs,
       kind,
       message: {
-        id,
-        model,
+        id: textOf(msg.id),
+        model: textOf(msg.model),
         usage,
-        stopReason:
-          typeof msg.stop_reason === "string" ? msg.stop_reason : undefined,
+        stopReason: textOf(msg.stop_reason),
       },
       costUSD: typeof parsed.costUSD === "number" ? parsed.costUSD : undefined,
       isSidechain: parsed.isSidechain === true,
       activity: entryActivity(msg, kind),
-      requestId:
-        typeof parsed.requestId === "string" ? parsed.requestId : undefined,
+      requestId: textOf(parsed.requestId),
     },
   };
 }
@@ -230,7 +202,7 @@ export function jsonLine(line: string): JsonLine {
   } catch (parseError) {
     return {
       kind: "unparsed",
-      reason: `is not JSON (${parseError instanceof Error ? parseError.message : String(parseError)})`,
+      reason: `is not JSON (${diagnosticMessage(parseError)})`,
     };
   }
 }

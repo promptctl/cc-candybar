@@ -348,3 +348,89 @@ describe("save writes the layer it is asked for", () => {
     });
   });
 });
+
+// [LAW:verifiable-goals] candybar-settings-levels-3ljw.77h's done-when, on the
+// real path: a config asks for its session's bar at each saved level by a
+// level group, and each view draws that level's value with the session's
+// unsaved pick on top, writes no file, keeps every save link, and closing the
+// group draws every level again.
+describe("a level group draws the bar at its level", () => {
+  const [, , , D] = listResolvablePaletteNames().filter((t) => t !== "dusk");
+  const VIEWING = `{
+  globals: { palette: "${A}" },
+  actions: {
+    pickD: { set: "theme", to: "${D}" },
+    keep: { save: true, layer: "ask" },
+  },
+  variables: {
+    project: { kind: "input", path: "layers.project", type: "boolean", default: false },
+    local: { kind: "input", path: "layers.local", type: "boolean", default: false },
+  },
+  segments: {
+    shown: { template: 'THEME={{ .theme.effective }}' },
+    picks: { template: '{{ action "pickD" "D" }}' },
+    saves: {
+      template: '{{ action "keep" "U" "user" }}{{ if .project }} {{ action "keep" "P" "project" }}{{ end }}{{ if .local }} {{ action "keep" "L" "local" }}{{ end }}',
+    },
+    note: { template: 'VIEWING' },
+  },
+  root: {
+    kind: "container", direction: "vertical", children: [
+      { h: ["shown", "picks", "saves"] },
+      { kind: "group", name: "atUser", label: "AT-USER", level: "user", children: [{ kind: "segment", name: "note", id: "noteUser" }] },
+      { kind: "group", name: "atProject", label: "AT-PROJECT", level: "project", children: [{ kind: "segment", name: "note", id: "noteProject" }] },
+      { kind: "group", name: "atLocal", label: "AT-LOCAL", level: "local", children: [{ kind: "segment", name: "note", id: "noteLocal" }] },
+    ],
+  },
+}
+`;
+
+  test("each level draws its own file's value under the session's pick, and writes nothing", async () => {
+    await withProject(VIEWING, async (c) => {
+      const { daemon, project } = c;
+      fs.writeFileSync(c.projectFile, `{ globals: { palette: "${B}" } }`);
+      fs.writeFileSync(c.localFile, `{ globals: { palette: "${C}" } }`);
+      const files = [c.userFile, c.projectFile, c.localFile];
+      const before = files.map((file) => fs.readFileSync(file, "utf8"));
+      const draw = () => render(daemon, SID, project);
+      const shows = async (theme: string) => {
+        const frame = await renderUntil(
+          daemon,
+          SID,
+          project,
+          (f) => textOf(f).includes(`THEME=${theme}`),
+          `the bar drawing ${theme}`,
+        );
+        // Every level the session can write is offered at every level.
+        const text = textOf(frame);
+        for (const save of [" U", " P", " L"]) expect(text).toContain(save);
+        return frame;
+      };
+
+      await shows(C!);
+      await click(daemon, linkTo(await draw(), "AT-USER ▸"));
+      await shows(A!);
+      await click(daemon, linkTo(await draw(), "AT-PROJECT ▸"));
+      await shows(B!);
+      await click(daemon, linkTo(await draw(), "AT-LOCAL ▸"));
+      await shows(C!);
+      // Closing the group lets the view go.
+      await click(daemon, linkTo(await draw(), "AT-USER ▸"));
+      await shows(A!);
+      await click(daemon, linkTo(await draw(), "AT-USER ▾"));
+      await shows(C!);
+
+      // The unsaved pick is drawn over every level.
+      await click(daemon, linkTo(await draw(), "D"));
+      await shows(D!);
+      for (const level of ["AT-USER", "AT-PROJECT"]) {
+        await click(daemon, linkTo(await draw(), `${level} ▸`));
+        await shows(D!);
+      }
+
+      expect(files.map((file) => fs.readFileSync(file, "utf8"))).toEqual(
+        before,
+      );
+    });
+  });
+});
