@@ -653,7 +653,7 @@ export function parseStatusV2(stdout: string): CoreStatus {
     const header = /^# branch\.(\S+) ([\s\S]*)$/.exec(line);
     // [LAW:no-silent-failure] exception: git adds headers and entry kinds on
     // its own schedule, and one this build does not read sets nothing.
-    if (header) BRANCH_HEADERS.get(header[1]!)?.(read, header[2]!.trim());
+    if (header) BRANCH_HEADERS.get(header[1]!)?.(read, header[2]!);
     else ENTRY_KINDS.get(line.charAt(0))?.(read.workingTree, line);
   }
   const { staged, unstaged, untracked, conflicts } = read.workingTree;

@@ -7,8 +7,8 @@
 // addressed only on the server its hint names. The observer's wake channel is
 // a process held open, not a call, and launches itself.
 
-import { span } from "./launcher.js";
 import {
+  span,
   failureText,
   launcherIn,
   OWNER_CONTEXT,
@@ -22,6 +22,7 @@ import {
 import { singleQuoted } from "../shell-word.js";
 import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
 
+// How long one tmux command, or finding tmux on PATH, may take.
 const TMUX_BOUND = span(2000);
 
 // The host's named hook slots are internal. Window observers can distinguish

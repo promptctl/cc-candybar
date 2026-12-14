@@ -13,11 +13,11 @@
 // accounting tools DO report it, so the capture is their output, verbatim
 // (design-docs/peer-exploration/3-mechanisms/jemalloc-rss-accounting.md).
 
-import { span } from "../proc/launcher.js";
 import fs from "node:fs";
 import type { RendererEngine } from "../config/lanes.js";
 
 import {
+  span,
   OWNER_CONTEXT,
   failureText,
   type LaunchResult,

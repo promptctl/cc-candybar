@@ -6,7 +6,8 @@ import {
   type LaunchResult,
 } from "./launcher";
 
-const PS_BOUND = span(2000);
+// How long a `ps` read of the process table may take.
+export const PS_BOUND = span(2000);
 
 // ─── Process start-time fingerprint ──────────────────────────────────────────
 //

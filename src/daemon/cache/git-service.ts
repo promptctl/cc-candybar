@@ -2,10 +2,11 @@
 // commit times and its remotes, each memoized on the fact that dates it. The
 // shapes they answer in, and the status parse, are shared (src/segments/git.ts).
 
-import { span, type Span } from "../../proc/launcher.js";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  span,
+  type Span,
   INHERIT_FROM_OWNER,
   type LaunchResult,
   type Launcher,
@@ -38,7 +39,9 @@ import {
   parseGitlabMr,
 } from "../../segments/git";
 
+// How long one git read may take.
 const GIT_BOUND = span(2000);
+// How long one forge CLI query may take.
 const FORGE_BOUND = span(5000);
 
 // [LAW:dataflow-not-control-flow] Lift a pure, nullable derivation onto the

@@ -4,9 +4,10 @@
 // it — the click is answered at once — so the sources it made stale are this
 // owner's to resume, and how it ended is its act's outcome.
 
-import { span, type Span } from "../proc/launcher.js";
 import path from "node:path";
 import {
+  span,
+  type Span,
   failureText,
   saidBy,
   type LaunchResult,

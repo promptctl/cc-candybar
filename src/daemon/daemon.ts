@@ -1,6 +1,5 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
-import { span } from "../proc/launcher.js";
 import { attachBundleOf } from "./build-currency.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
@@ -70,6 +69,7 @@ import {
 } from "./tmux-source-authority.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import {
+  span,
   type Launcher,
   whyFailed,
   launcherIn,
@@ -152,7 +152,8 @@ import { checkoutObservations } from "./checkout-observations.js";
 import type { CheckoutFiles } from "../utils/git-root.js";
 import { RewriteRecovery, type WriteConfigFile } from "./file-rewrites.js";
 
-const PANE_READ_BOUND = span(2000);
+// How long `open` may take to hand a URL to the browser.
+const OPEN_URL_BOUND = span(2000);
 
 // How this daemon's node runs the bundle it was loaded from.
 export interface RunningBundle {
@@ -1210,7 +1211,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
                   bin: "/usr/bin/open",
                   args: ["-u", url.href],
                   category: "click.open",
-                  timeoutMs: PANE_READ_BOUND,
+                  timeoutMs: OPEN_URL_BOUND,
                 });
                 if (!result.ok && result.reason !== "rate-limited")
                   throw new Error(whyFailed(result));

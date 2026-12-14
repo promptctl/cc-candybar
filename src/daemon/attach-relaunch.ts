@@ -48,8 +48,10 @@ import { BadVerbArgs } from "./foundations/verb-error.js";
 import type { SourceEdges } from "./tmux-source-authority.js";
 import { claudeSessionMatches } from "./tmux-source-edge.js";
 
-const PROBE_BOUND = span(2000);
-const RELAUNCH_BOUND = span(5000);
+// How long tmux may take to say whether it can attach a session.
+const CAPABILITY_BOUND = span(2000);
+// How long a check that Claude starts under the attach launcher may take.
+const ATTACH_CHECK_BOUND = span(5000);
 
 const NATIVE_HANDOFF = "candybar-attach-session-v2";
 
@@ -215,7 +217,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     bin: helper,
     args: ["attach-session", "--capability"],
     category: "lane.tmux",
-    timeoutMs: PROBE_BOUND,
+    timeoutMs: CAPABILITY_BOUND,
   });
   if (!capability.ok || capability.stdout.trim() !== NATIVE_HANDOFF)
     refuse(
@@ -306,7 +308,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         bin: executable,
         args: ["--print", "--version"],
         category: "lane.tmux",
-        timeoutMs: RELAUNCH_BOUND,
+        timeoutMs: ATTACH_CHECK_BOUND,
       });
       if (!probe.ok || !/^\d+\.\d+\.\d+.*Claude Code/m.test(probe.stdout))
         refuse(
@@ -330,7 +332,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           executable,
         ],
         category: "lane.tmux",
-        timeoutMs: RELAUNCH_BOUND,
+        timeoutMs: ATTACH_CHECK_BOUND,
       });
       if (!check.ok || check.stdout.trim() !== "supported")
         refuse(

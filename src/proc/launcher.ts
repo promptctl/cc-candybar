@@ -101,6 +101,8 @@ export const OWNER_CONTEXT = Object.freeze({
 
 // [LAW:parse-dont-validate] A launch's bound: a positive, finite number of
 // milliseconds, made only by `span`, which throws where a bound is defined.
+// [LAW:one-source-of-truth] The launcher enforces the bound, so it names it in
+// the timeout's error; callers never spell it from a constant of their own.
 declare const SPAN: unique symbol;
 export type Span = number & { readonly [SPAN]: true };
 export function span(ms: number): Span {
