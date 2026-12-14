@@ -1,3 +1,31 @@
+## [1.284.0](https://github.com/promptctl/cc-candybar/compare/v1.283.1...v1.284.0) (2026-12-14)
+
+### Features
+
+* **settings:** save to the level the bar shows, and confirm without the bar moving ([#1117](https://github.com/promptctl/cc-candybar/issues/1117)) ([30eb9aa](https://github.com/promptctl/cc-candybar/commit/30eb9aab81dec049b876b57b2befe7f2fba0e2b5))
+
+### Bug Fixes
+
+* **window:** the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline ([#1102](https://github.com/promptctl/cc-candybar/issues/1102)) ([9e3e031](https://github.com/promptctl/cc-candybar/commit/9e3e03186c1285f2a98b0a3bdaceb7fffdef0172))
+
+## [1.283.1](https://github.com/promptctl/cc-candybar/compare/v1.283.0...v1.283.1) (2026-12-14)
+
+### Bug Fixes
+
+* **test:** run a process-tier worker per two cores ([#1115](https://github.com/promptctl/cc-candybar/issues/1115)) ([d7d4e07](https://github.com/promptctl/cc-candybar/commit/d7d4e07bb289b741ebf9ae6f69926501e3b79da2))
+
+## [1.283.0](https://github.com/promptctl/cc-candybar/compare/v1.282.0...v1.283.0) (2026-12-14)
+
+### Features
+
+* **settings:** draw a session's bar at one saved level ([#1106](https://github.com/promptctl/cc-candybar/issues/1106)) ([bc40fb9](https://github.com/promptctl/cc-candybar/commit/bc40fb9db51eff0481d4baa772e5f7d36a72ae9d))
+
+## [1.282.0](https://github.com/promptctl/cc-candybar/compare/v1.281.0...v1.282.0) (2026-12-14)
+
+### Features
+
+* **agents:** every agent definition says how to start the agent ([#1101](https://github.com/promptctl/cc-candybar/issues/1101)) ([0ed7db7](https://github.com/promptctl/cc-candybar/commit/0ed7db73943aa4444ff974ed6ef1c36db491d976))
+
 ## [1.281.0](https://github.com/promptctl/cc-candybar/compare/v1.280.3...v1.281.0) (2026-12-14)
 
 ### Features

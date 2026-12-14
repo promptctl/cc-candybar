@@ -40,6 +40,7 @@ import { MenuIdle } from "../../src/renderer/menu-idle";
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { textOf, type Frame, type Row } from "../../src/render/frame";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
+import { LEVEL_KEY, levelMember } from "../../src/config/view-level";
 
 const at = (s: number): Instant => s as Instant;
 const S = sessionIdOf("s");
@@ -272,6 +273,32 @@ describe("the close is the write the door's ✕ makes, on a click's own path", (
     expect(menuRows(rt.draw(instantOf(new Date())))).toBe(0);
     expect(rt.logged).toContain(
       `menu-idle: closed=${library} idle=30.0s timeout=30s (session=${SID})`,
+    );
+  });
+
+  // A level group's view is its open state: the timer ends it as it ends any
+  // group's, and an author's edit toggle inside it is no disclosure of it, so
+  // the edit, and the work it holds, stays.
+  test("a level group closes with the menus as any group does; an edit it holds keeps its work", async () => {
+    const rt = idleBar(`{
+      segments: { arrange: { template: '{{ action "edit.toggle" "✎" }}' } },
+      root: { h: ['directory', { kind: 'group', name: 'asUser', label: 'AT-USER', level: 'user', children: ['arrange'] }] },
+    }`);
+    await rt.clickWriting(LEVEL_KEY, levelMember("user", "asUser"));
+    await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
+    await CLICK_VERBS.get("set-state")!(`${SID}/theme/nord`, rt.ctx);
+    await closeIdleMenus(
+      SID,
+      bookedContext(rt.ctx.sessionState, SID),
+      IDLE,
+      rt.ctx,
+      rt.ctx.effects,
+    );
+    expect(rt.held(LEVEL_KEY)).toBe(DISCLOSURE_CLOSED);
+    expect(rt.held(EDIT_MODE_KEY)).toBe(EDIT_MODE_ARRANGE);
+    expect(rt.ctx.edits.draft(SID)).not.toBeNull();
+    expect(rt.logged).toContain(
+      `menu-idle: closed=${LEVEL_KEY} idle=30.0s timeout=30s (session=${SID})`,
     );
   });
 

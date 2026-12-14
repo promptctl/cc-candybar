@@ -14,6 +14,7 @@
 //   - A control writes a draft: only that placement renders it, `💾 save`
 //     counts it, and saving writes it INTO the placement in the config file.
 
+import { wholeBar } from "../../src/config/view-level";
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
 import { linkUrls } from "../helpers/frame";
@@ -537,7 +538,7 @@ describe("configure mode: one placement's settings at a time", () => {
     rt.ctx.sessionState.set(SID, draftKey("vcs2", "form"), "medium");
     expect(textOf(rt.render())).toContain("d-long-2");
     expect(
-      placementDrafts(rt.config, (k) => rt.ctx.edits.view.get(SID, k)),
+      placementDrafts(wholeBar(rt.config), (k) => rt.ctx.edits.view.get(SID, k)),
     ).toEqual([]);
   });
 });
@@ -547,7 +548,7 @@ describe("configure mode's drafts are saved into the placement", () => {
     durable.write(SRC);
     const rt = configureBar(SRC);
     const drafts = () =>
-      placementDrafts(rt.config, (k) => rt.ctx.edits.view.get(SID, k));
+      placementDrafts(wholeBar(rt.config), (k) => rt.ctx.edits.view.get(SID, k));
     configurePlacement(rt.ctx, SID, "default", "vcs2", "vcs");
     await rt.click(
       rt.urlWriting(rt.render(), draftKey("vcs2", "detail"), "true"),
@@ -834,12 +835,12 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
       placementDraftKey({ preset: "b", id: "vcs2", segment: "vcs" }, "depth"),
       "1",
     );
-    expect(placementDrafts(rt.config, pick).map((d) => d.preset)).toEqual([
+    expect(placementDrafts(wholeBar(rt.config), pick).map((d) => d.preset)).toEqual([
       "default",
       "b",
     ]);
     expect(
-      presetSnapshot(rt.config, pick).placements.map((d) => d.preset),
+      presetSnapshot(wholeBar(rt.config), pick).placements.map((d) => d.preset),
     ).toEqual(["default"]);
   });
 

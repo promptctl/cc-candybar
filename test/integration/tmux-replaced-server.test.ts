@@ -69,7 +69,8 @@ function twoServers() {
         break;
       }
       case "list-panes":
-        stdout = "%0|$0|@0|0|0|80|24|0|1|1|0\n";
+        // Claude's pane, tiled, with its window's layout.
+        stdout = "%0|$0|@0|0|0|80|24|0|1|1||b25e,80x24,0,0,0\n";
         break;
       case "list-clients":
         stdout = "";
@@ -130,13 +131,7 @@ describe("a hint's pane on a server that replaced its own", () => {
 
   test("a window follower of the first server ends, and never lays out on the second server's pane", async () => {
     const { first, second, launcher, accepted } = twoServers();
-    const layoutOn = (hint: TmuxHint) =>
-      new WindowLayout(
-        launcher,
-        hint,
-        { title: "cc-candybar-window-test", holder: "/fixture/holder" },
-        "/fixture/tmux",
-      );
+    const layoutOn = (hint: TmuxHint) => new WindowLayout(launcher, hint);
       expect(
         await layoutOn(first).locate(1, undefined, new Map()),
       ).toMatchObject({

@@ -164,7 +164,7 @@ export async function answerStatusline(
     readonly gone: () => boolean;
   },
   facts: RequestFacts,
-  selectedAfterContext?: SelectedAfterContext,
+  selectedAfterContext: SelectedAfterContext,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(arrived, locate);
   const session = req.sighting.sessionId;
@@ -304,7 +304,7 @@ export async function answerStatusline(
         worldState: collector.documentOf(session),
       }));
       configured = await host.answer(context);
-      if (selectedAfterContext && !closing.aborted) {
+      if (!closing.aborted) {
         ({ host, configured } = await selectedAfterContext(
           session,
           host,

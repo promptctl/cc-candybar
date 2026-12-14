@@ -10,6 +10,7 @@ import fs from "node:fs";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import os from "node:os";
 import path from "node:path";
+import { RewriteRecovery, writeConfigFile } from "../../src/daemon/file-rewrites";
 import { rendererHost, type HostWorld } from "../../src/daemon/renderer-host";
 import type { HostAct } from "../../src/daemon/acts";
 import { RendererDown } from "../../src/daemon/foundations/verb-error";
@@ -126,6 +127,8 @@ function hostOver(
       return { kind: "ok" };
     },
     stateDir: path.join(dir, "state"),
+    writeConfigFile,
+    recovery: new RewriteRecovery(path.join(dir, "state"), writeConfigFile),
     // The origin's one layer is the test's file.
     configs: {
       ...NO_CONFIGS,
@@ -231,6 +234,69 @@ test("a landing that failed performs no act: each is skipped, and only the chang
   ]);
   // A skipped act with no session is no failure of the daemon's.
   expect(unheard).toEqual([]);
+});
+
+test("a performer that throws before it returns fails only its own act: its renderer hears so, and the next act is performed", async () => {
+  const [broken, next] = [copy(), copy()];
+  const { turn, did } = hostOver([broken, next], {
+    perform: (act) => {
+      if (act.id === broken.id) throw new Error("the performer broke at once");
+      did.push(`perform ${act.kind} ${act.id}`);
+      return Promise.resolve({ kind: "ok" });
+    },
+  });
+  const answered = await turn();
+  expect(did).toEqual(
+    expect.arrayContaining([
+      `done ${broken.id} failed`,
+      `perform copy ${next.id}`,
+      `done ${next.id} ok`,
+    ]),
+  );
+  expect(answered.settled).toEqual([
+    { kind: "failed", reason: expect.stringContaining("the performer broke at once") },
+    { kind: "ok" },
+  ]);
+});
+
+describe("a settings commit is refused, by its own reason, when", () => {
+  const commit = (session = S): Effect => ({
+    kind: "settings-commit",
+    id: ++ids as EffectId,
+    session,
+    picks: [],
+    layers: [],
+  });
+  const refusal = async (effects: readonly Effect[], click: boolean) => {
+    const { turn } = hostOver(effects);
+    const answered = await (click ? turn([]) : turn());
+    return answered.settled;
+  };
+
+  test("a turn makes more than one", async () => {
+    expect(await refusal([commit(), commit()], true)).toEqual([
+      { kind: "refused", reason: "a turn makes one settings commit" },
+      { kind: "refused", reason: "a turn makes one settings commit" },
+    ]);
+  });
+
+  test("its turn is not a click", async () => {
+    expect(await refusal([commit()], false)).toEqual([
+      {
+        kind: "refused",
+        reason: "a settings commit belongs to a click, not a due turn",
+      },
+    ]);
+  });
+
+  test("it names another session than its click's", async () => {
+    expect(await refusal([commit(sessionIdOf("other"))], true)).toEqual([
+      {
+        kind: "refused",
+        reason: "a settings commit belongs to its click's session",
+      },
+    ]);
+  });
 });
 
 test("once the daemon's close has begun, nothing lands and no act is performed", async () => {

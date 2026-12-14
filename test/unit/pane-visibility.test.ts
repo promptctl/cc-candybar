@@ -2,6 +2,7 @@ import { autorun } from "mobx";
 import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
+import { TmuxWindow, pane } from "../helpers/tmux-window";
 
 // The pid each socket's snapshot below names.
 const SERVER: Readonly<Record<string, number>> = { "/a": 7, "/b": 8 };
@@ -68,14 +69,101 @@ test.each([
   expect(view.panes.get("%1")?.shown).toBe(true);
 });
 
-test("the layout rows are kept whole and apart from the view", () => {
+// A `PANE_LAYOUT` row: pane %1 of window @1, `rows` tall.
+const placed = (pane: string, top: number, rows: number, session = "$1") =>
+  `L ${pane}|${session}|@1|0|${top}|80|${rows}|0|1|1|`;
+// A `WINDOW_LAYOUT` row: window @1 holding pane %1 alone, as it is listed for
+// each session it is linked into.
+const WINDOW = "W @1|b25d,80x23,0,0,1";
+
+test("the layout rows are kept whole, and place each pane once however many sessions link its window", () => {
   const layout = [
-    "L %1|$1|@1|0|0|80|23|0|1",
+    placed("%1", 0, 23),
+    placed("%1", 0, 23, "$2"),
+    WINDOW,
+    WINDOW,
     "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
   ];
   const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
   expect(read.layout).toBe(layout.join("\n"));
   expect(read.view).toEqual(readServer(snapshot(7, row, "C $1 0")).view);
+  expect(read.geometry.kind === "ok" && read.geometry.value.panes).toEqual(
+    new Map([
+      [
+        "%1",
+        {
+          pane: "%1",
+          window: "@1",
+          left: 0,
+          top: 0,
+          width: 80,
+          height: 23,
+          zoomed: false,
+          active: true,
+          running: true,
+          floating: null,
+          windowLayout: { kind: "pane", pane: "%1" },
+        },
+      ],
+    ]),
+  );
+  // A layout it cannot read says why, and leaves the panes' facts read.
+  const unreadable = (...rows: string[]) => {
+    const { view, geometry } = readServer(snapshot(7, row, ...rows));
+    expect(view).toEqual(read.view);
+    return geometry;
+  };
+  expect([
+    unreadable("L %1|$1|@1|0|0|80|23|0|1"),
+    unreadable(placed("%1", 0, 23)),
+    unreadable(placed("%1", 0, 23), 'W @1|{"V":3,"L":{}}'),
+  ]).toEqual(
+    [
+      "tmux returned an incomplete pane layout row",
+      "tmux listed a pane in a window it gave no layout for",
+      "tmux returned an unknown window layout version",
+    ].map((reason) => ({ kind: "failed", reason })),
+  );
+});
+
+test("a pane that only moves is published to what reads its place and to nothing that reads visibility, and a loss leaves its place standing", () => {
+  const { visibility, registrations, changed, log } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const window = new TmuxWindow(pane("%1", 30));
+  window.split("%1", "%2", 2);
+  const read = () =>
+    registrations
+      .at(-1)!
+      .events.snapshot(
+        snapshot(
+          7,
+          row,
+          ...["%1", "%2"].map((p) => "L " + window.layoutRow(p)),
+          "W " + window.windowRow(),
+        ),
+      );
+  const heights: number[][] = [];
+  const stop = autorun(() =>
+    heights.push(
+      [...(visibility.geometry("/a")?.panes.values() ?? [])].map(
+        (pane) => pane.height,
+      ),
+    ),
+  );
+  read();
+  read();
+  window.resize("%1", 24);
+  read();
+  expect(heights).toEqual([[], [27, 2], [24, 5]]);
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledTimes(1);
+  registrations.at(-1)!.events.lost("guardian died");
+  expect(visibility.view("/a")).toBeNull();
+  expect(heights.at(-1)).toEqual([24, 5]);
+  // Only a server no longer observed takes its place with it.
+  visibility.reconcile(new Set());
+  expect(visibility.geometry("/a")).toBeNull();
+  stop();
 });
 
 test.each([
@@ -146,19 +234,71 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
   const { visibility, registrations, moved } = harness();
   visibility.reconcile(new Set(["/a"]));
   const [a] = registrations;
-  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1`;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
   // The first read of an observation is news: nothing was read before it.
-  a!.events.snapshot(snapshot(7, row, pane(80)));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
   expect(moved.mock.calls).toEqual([["/a"]]);
   // An option set or a title change wakes a read and moves nothing laid out.
-  a!.events.snapshot(snapshot(7, row, pane(80)));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
   expect(moved).toHaveBeenCalledTimes(1);
-  a!.events.snapshot(snapshot(7, row, pane(90)));
+  a!.events.snapshot(snapshot(7, row, pane(90), WINDOW));
   expect(moved).toHaveBeenCalledTimes(2);
   a!.events.snapshot(
-    snapshot(7, row, pane(90), "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
+    snapshot(7, row, pane(90), WINDOW, "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
   );
   expect(moved).toHaveBeenCalledTimes(3);
+});
+
+test("a read that changes a pane's facts and its place is heard with the place it read", () => {
+  const { visibility, registrations, changed, moved } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [a] = registrations;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
+  const width = () => visibility.geometry("/a")?.panes.get("%1")?.width;
+  const heard: Array<[string, number | undefined]> = [];
+  changed.mockImplementation(() => heard.push(["changed", width()]));
+  moved.mockImplementation(() => heard.push(["moved", width()]));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  // Its mouse option turns off as its window widens.
+  a!.events.snapshot(
+    snapshot(7, row.replace(" 1 45 ", " 0 45 "), pane(90), WINDOW),
+  );
+  expect(heard).toEqual([
+    ["changed", 80],
+    ["moved", 80],
+    ["changed", 90],
+    ["moved", 90],
+  ]);
+});
+
+test("a layout the host cannot read leaves the server heard and its panes' place unknown, said once", () => {
+  const { visibility, registrations, changed, moved, log } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [a] = registrations;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
+  const newer = 'W @1|{"V":3,"L":{}}';
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  // A newer tmux's layout, as the window widens twice.
+  a!.events.snapshot(snapshot(7, row, pane(90), newer));
+  a!.events.snapshot(snapshot(7, row, pane(100), newer));
+  expect(visibility.view("/a")?.panes.has("%1")).toBe(true);
+  expect([visibility.geometry("/a"), visibility.loss("/a")]).toEqual([
+    null,
+    undefined,
+  ]);
+  expect([changed, moved].map((heard) => heard.mock.calls.length)).toEqual([
+    1, 3,
+  ]);
+  expect(
+    log.mock.calls.filter(([, line]) => String(line).startsWith("geometry")),
+  ).toEqual([
+    [
+      "warn",
+      'geometry socket="/a" unknown: tmux returned an unknown window layout version',
+    ],
+  ]);
+  a!.events.snapshot(snapshot(7, row, pane(100), WINDOW));
+  expect(visibility.geometry("/a")?.panes.get("%1")?.width).toBe(100);
 });
 
 test("a hint naming another server than the socket's is a pane that is not shown, whatever the id", () => {
@@ -247,8 +387,8 @@ test("a lost server is observed again on its own, later each time it stays lost,
 test("a loss wakes the followers once as it begins, a failed restart wakes none, and the first read after it wakes them once more", () => {
   const { visibility, registrations, moved, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
-  const layout = "L %1|$1|@1|0|0|80|23|0|1";
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  const layout = [placed("%1", 0, 23), WINDOW];
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   moved.mockClear();
   registrations.at(-1)!.events.lost("guardian died");
   expect(moved).toHaveBeenCalledTimes(1);
@@ -258,10 +398,10 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   expect(moved).toHaveBeenCalledTimes(1);
   // The layout matches the host's last read, but the followers read the
   // server at the loss's wake, which may have moved since, so it wakes them.
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   expect(moved).toHaveBeenCalledTimes(2);
   expect(visibility.loss("/a")).toBeUndefined();
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   expect(moved).toHaveBeenCalledTimes(2);
   registrations.at(-1)!.events.lost("guardian died");
   expect(moved).toHaveBeenCalledTimes(3);

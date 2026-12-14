@@ -6,11 +6,49 @@
 import type { EntryActivity, MessageKind } from "./transcript-activity";
 
 export interface UsageCounts {
-  readonly input_tokens?: number;
-  readonly output_tokens?: number;
-  readonly cache_creation_input_tokens?: number;
-  readonly cache_read_input_tokens?: number;
+  readonly input_tokens: number;
+  readonly output_tokens: number;
+  readonly cache_creation_input_tokens: number;
+  readonly cache_read_input_tokens: number;
 }
+
+// [LAW:single-enforcer] The one reading of a message's token counts, for
+// every dialect: `count` reads a count by its name in the dialect's own
+// spelling. A usage that writes none of the counts is none (`undefined`),
+// since a fold counts a response only for the tokens it gives; one that
+// writes any is every count, an unwritten one being zero; and one whose count
+// is not a number is malformed.
+export const MALFORMED_USAGE = Symbol("malformed usage");
+const USAGE_KEYS = [
+  "input_tokens",
+  "output_tokens",
+  "cache_creation_input_tokens",
+  "cache_read_input_tokens",
+] as const;
+
+export function tokenCountsOf(
+  count: (key: keyof UsageCounts) => unknown,
+): UsageCounts | undefined | typeof MALFORMED_USAGE {
+  const counts = { ...NO_TOKENS };
+  let written = false;
+  for (const key of USAGE_KEYS) {
+    const value = count(key);
+    if (value === undefined || value === null) continue;
+    if (typeof value !== "number" || !Number.isFinite(value))
+      return MALFORMED_USAGE;
+    counts[key] = value;
+    written = true;
+  }
+  return written ? counts : undefined;
+}
+
+// Every count zero: what a usage that writes some counts starts from.
+export const NO_TOKENS: UsageCounts = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_creation_input_tokens: 0,
+  cache_read_input_tokens: 0,
+};
 
 // [LAW:types-are-the-program] Readonly throughout: one window's parse is
 // shared by every fold that reads it, so an entry is never a fold's to change.

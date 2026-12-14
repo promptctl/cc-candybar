@@ -30,6 +30,7 @@ import {
 } from "../render/strip.js";
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
+import { resumeLineOf } from "../agents/launch.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
@@ -274,12 +275,14 @@ export interface RenderPayloadOf<P>
   // Per role, whether this session's chain can write that layer, so the
   // save cell offers exactly the layers a click there would write.
   readonly layers: Readonly<Record<LayerRole, boolean>>;
-  // The shell command that resumes this session (AgentDefinition.resume) —
-  // what the menu's `⎘ resume` copies; absent for an agent cc-candybar
-  // cannot start.
+  // The shell command that resumes this session (resumeLineOf,
+  // src/agents/launch.ts) — what the menu's `⎘ resume` copies: its
+  // conversation continued, or its agent started afresh before it has one.
+  // Absent for an agent cc-candybar cannot start, and for a conversation its
+  // agent cannot continue.
   readonly resumeCommand?: string;
   // The width the bar is drawn to (`renderWidth`): the client's measure less
-  // Claude Code's reserve.
+  // the agent's statusline reserve.
   readonly term: { readonly cols: number };
 
   // Usage-family. Each provider returns null when it has no data (no
@@ -431,7 +434,7 @@ function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
       ...rawWorkspace,
       current_dir: sighting.workspace.currentDir,
       project_dir: sighting.workspace.projectDir,
-      added_dirs: sighting.workspace.addedDirs ?? [],
+      added_dirs: sighting.workspace.addedDirs,
     },
   };
 }
@@ -870,9 +873,29 @@ export function renderWidth(
 function firstPending(
   ...lanes: ReadonlyArray<Reading<unknown>>
 ): Pending | undefined {
-  const lane = lanes.find((l) => l.kind === "pending");
-  return lane?.kind === "pending" ? PENDING : undefined;
+  return lanes.some((l) => l.kind === "pending") ? PENDING : undefined;
 }
+
+// `over` is the total fold of one lane's reading into its payload field:
+// ok → its projection, absent or failed → undefined, pending → the payload's
+// pending spelling. [LAW:no-silent-failure] A failed lane was logged by the
+// refresh that failed, its owner's (src/utils/refresh-ledger.ts), so a
+// payload derived from it logs nothing again.
+function over<T, U>(
+  reading: Reading<T>,
+  project: (value: T) => U | undefined,
+): U | Pending | undefined {
+  switch (reading.kind) {
+    case "pending":
+      return PENDING;
+    case "failed":
+    case "absent":
+      return undefined;
+    case "ok":
+      return project(reading.value);
+  }
+}
+const identity = <T>(value: T): T => value;
 
 // What a payload is composed from besides the document: the hook's
 // instantaneous fields and the sections parsed from it, the client's hints
@@ -936,25 +959,6 @@ export function composePayload(
     hostName: unstamped(built.hostName),
     hostUser: unstamped(built.hostUser),
   };
-  // `over` is the total fold of one lane's reading into its payload field:
-  // ok → its projection, absent or failed → undefined, pending → the payload's
-  // pending spelling. [LAW:no-silent-failure] A failed lane was logged by the
-  // refresh that failed, its owner's (src/utils/refresh-ledger.ts), so a
-  // payload derived from it logs nothing again.
-  const over = <T, U>(
-    reading: Reading<T>,
-    project: (value: T) => U | undefined,
-  ): U | Pending | undefined => {
-    switch (reading.kind) {
-      case "pending":
-        return PENDING;
-      case "failed":
-      case "absent":
-        return undefined;
-      case "ok":
-        return project(reading.value);
-    }
-  };
   const valueOf = <T>(reading: Reading<T>): T | undefined =>
     reading.kind === "ok" ? reading.value : undefined;
 
@@ -964,18 +968,10 @@ export function composePayload(
   // src/daemon/cache/autocompact.ts): their values are stored, so
   // logging one here would repeat a failure on every render. Their failures
   // reach the payload as values.
-  const git =
-    lanes.git.kind === "pending"
-      ? PENDING
-      : lanes.git.kind === "ok"
-        ? projectGitInfo(lanes.git.value, lanes.pr)
-        : undefined;
-  const tmuxValue =
-    lanes.tmux.kind === "pending" ? PENDING : valueOf(lanes.tmux)?.session;
-  const hostName =
-    lanes.hostName.kind === "pending" ? PENDING : valueOf(lanes.hostName);
-  const hostUser =
-    lanes.hostUser.kind === "pending" ? PENDING : valueOf(lanes.hostUser);
+  const git = over(lanes.git, (info) => projectGitInfo(info, lanes.pr));
+  const tmuxValue = over(lanes.tmux, (tmux) => tmux.session);
+  const hostName = over(lanes.hostName, identity);
+  const hostUser = over(lanes.hostUser, identity);
   // The controls are capped to the model's context window, so they are not
   // answered while the window is not — unless the agent has no auto-compact
   // setting, when there is nothing to cap.
@@ -1035,12 +1031,7 @@ export function composePayload(
 
   // The supported hosts report POSIX paths. A backslash in one is data.
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting.workspace.currentDir,
-    project_dir: sighting.workspace.projectDir,
-    added_dirs: sighting.workspace.addedDirs ?? [],
-  };
-  const { resume } = agentOf(sighting.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting.agent), sighting);
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1083,13 +1074,7 @@ export function composePayload(
     term: { cols: renderWidth(hints, sighting) },
     ...settingCounts,
     ...(configPath !== null && { configPath }),
-    ...(resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting.conversation === "started" ? sighting.sessionId : null,
-        sighting.dataDir,
-      ),
-    }),
+    ...(resumeCommand !== null && { resumeCommand }),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),
     ...(speedPayload !== undefined && { speed: speedPayload }),
@@ -1262,16 +1247,16 @@ export function todayOf(
   at: Instant,
   calendar: ZonedCalendar,
 ): TodayPayload | Pending | undefined {
-  if (fact.kind === "pending") return PENDING;
-  if (fact.kind !== "ok") return undefined;
-  const today = projectToday(fact.value, at, calendar);
-  return today.kind === "ok"
-    ? {
-        cost: today.value.cost,
-        unpriced: today.value.unpriced,
-        tokens: today.value.tokens,
-      }
-    : undefined;
+  return over(fact, (facts) => {
+    const today = projectToday(facts, at, calendar);
+    return today.kind === "ok"
+      ? {
+          cost: today.value.cost,
+          unpriced: today.value.unpriced,
+          tokens: today.value.tokens,
+        }
+      : undefined;
+  });
 }
 
 // [LAW:effects-at-boundaries] Pure: the settings read and the model's context
@@ -1368,19 +1353,6 @@ function projectGitInfo(
   info: GitRead,
   pullRequest: Reading<PullRequest>,
 ): GitPayloadOf<Pending> {
-  const field = <T>(oc: Outcome<T>): T | undefined =>
-    oc.kind === "ok" ? oc.value : undefined;
-
-  const aheadBehind = field(info.aheadBehind);
-  const sha = field(info.sha);
-  const operation = field(info.operation);
-  const committedAt = field(info.committedAt);
-  const stash = field(info.stashCount);
-  const upstream = field(info.upstream);
-  const tracking = field(trackingOf(info.upstream, info.aheadBehind));
-  const repoName = field(info.repoName);
-  const repoUrl = field(info.repoUrl);
-
   // [LAW:no-silent-failure] The PR deliberately breaks the `field` pattern: a
   // `failed` lookup is NOT dropped to a missing key (which the template can't
   // tell apart from "no PR"). It is surfaced as `prError` so the segment
@@ -1393,55 +1365,60 @@ function projectGitInfo(
     pullRequest.kind === "pending"
       ? pullRequest
       : prOfHead(pullRequest, info.head);
-  let prFields: PrPayload | PrPendingOf<Pending> = {};
-  switch (pr.kind) {
-    case "pending": {
-      const p = PENDING;
-      prFields = {
-        prNumber: p,
-        prState: p,
-        prUrl: p,
-        prError: p,
-        prEarlier: p,
-      };
-      break;
-    }
-    case "ok":
-      prFields = {
-        prNumber: pr.value.number,
-        prState: pr.value.state,
-        prUrl: pr.value.url,
-      };
-      break;
-    case "failed":
-      prFields = { prError: pr.reason };
-      break;
-    case "earlier":
-      prFields = { prEarlier: pr.value.state };
-      break;
-    case "absent":
-      break;
-  }
-
   return {
     branch: info.branch,
     status: info.status,
-    ...(aheadBehind !== undefined && {
-      ahead: aheadBehind.ahead,
-      behind: aheadBehind.behind,
-    }),
+    ...okFields(info.aheadBehind, ({ ahead, behind }) => ({ ahead, behind })),
     staged: info.workingTree.staged,
     unstaged: info.workingTree.unstaged,
     untracked: info.workingTree.untracked,
     conflicts: info.workingTree.conflicts,
-    ...(sha !== undefined && { sha }),
-    ...(operation !== undefined && { operation }),
-    ...(committedAt !== undefined && { committedAt }),
-    ...(stash !== undefined && { stash }),
-    ...(upstream !== undefined && { upstream }),
-    ...(tracking !== undefined && { tracking }),
-    ...(repoName !== undefined && { repoName }),
-    ...(repoUrl !== undefined && { repoUrl }),
-    ...prFields,
+    ...okFields(info.sha, (sha) => ({ sha })),
+    ...okFields(info.operation, (operation) => ({ operation })),
+    ...okFields(info.committedAt, (committedAt) => ({ committedAt })),
+    ...okFields(info.stashCount, (stash) => ({ stash })),
+    ...okFields(info.upstream, (upstream) => ({ upstream })),
+    ...okFields(trackingOf(info.upstream, info.aheadBehind), (tracking) => ({
+      tracking,
+    })),
+    ...okFields(info.repoName, (repoName) => ({ repoName })),
+    ...okFields(info.repoUrl, (repoUrl) => ({ repoUrl })),
+    ...prFieldsOf(pr),
   };
+}
+
+// [LAW:dataflow-not-control-flow] The one fold of an outcome into payload
+// fields: ok becomes its fields, absent and failed become missing keys.
+function okFields<T, F extends object>(
+  outcome: Outcome<T>,
+  fields: (value: T) => F,
+): F | Record<never, never> {
+  return outcome.kind === "ok" ? fields(outcome.value) : {};
+}
+
+function prFieldsOf(
+  pr: Pending | ReturnType<typeof prOfHead>,
+): PrPayload | PrPendingOf<Pending> {
+  switch (pr.kind) {
+    case "pending":
+      return {
+        prNumber: PENDING,
+        prState: PENDING,
+        prUrl: PENDING,
+        prError: PENDING,
+        prEarlier: PENDING,
+      };
+    case "ok":
+      return {
+        prNumber: pr.value.number,
+        prState: pr.value.state,
+        prUrl: pr.value.url,
+      };
+    case "failed":
+      return { prError: pr.reason };
+    case "earlier":
+      return { prEarlier: pr.value.state };
+    case "absent":
+      return {};
+  }
 }
