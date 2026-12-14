@@ -73096,7 +73096,7 @@ function read_readonly_currentDir_string_readonly_proj(v) {
   return {
     currentDir: field(o, "currentDir", string),
     projectDir: field(o, "projectDir", string),
-    ...optional(o, "addedDirs", read_readonly_string)
+    addedDirs: field(o, "addedDirs", read_readonly_string)
   };
 }
 function read_readonly_id_string_readonly_displayName_(v) {
@@ -99560,26 +99560,6 @@ init_globals();
 init_globals();
 var import_path_browserify12 = __toESM(require_path_browserify(), 1);
 
-// src/claude-command-line.ts
-init_globals();
-
-// src/shell-word.ts
-init_globals();
-var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
-function singleQuoted(s) {
-  return `'${s.replaceAll("'", `'\\''`)}'`;
-}
-function shellWord(s) {
-  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
-}
-
-// src/claude-command-line.ts
-function claudeCommandLine(command2) {
-  const cd = command2.dir === void 0 ? "" : `cd ${shellWord(command2.dir)} && `;
-  const env2 = command2.env.map(([name, value]) => `${name}=${shellWord(value)} `).join("");
-  return `${cd}${env2}${[command2.program, ...command2.args].map(shellWord).join(" ")}`;
-}
-
 // src/claude-input/prompt-screen.ts
 init_globals();
 var ESC = String.fromCharCode(27);
@@ -100090,17 +100070,16 @@ var ANTIGRAVITY_AGENT_DEF = {
   // Gemini and the third-party models Antigravity CLI runs have windows of
   // their own sizes, which only its hook states.
   contextWindow: null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
-  resume: (workspace, conversation, appDataDir) => claudeCommandLine({
-    dir: workspace.project_dir,
-    env: appDataDir === void 0 ? [] : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
+  // `agy --resume` finds the conversation only under the app data
+  // directory the session ran with, which the launch sets by
+  // sessionVariables.dataDir.
+  launch: {
     program: "agy",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir])
-    ]
-  })
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/claude-code.ts
@@ -100177,18 +100156,6 @@ function extractClaudeHookFacts(raw) {
     ...effortLevel !== void 0 && { effortLevel },
     ...sessionName !== void 0 && { sessionName }
   };
-}
-function claudeResumeCommand(workspace, conversation, configDir) {
-  const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-  return claudeCommandLine({
-    dir: workspace.project_dir,
-    env: configDir === void 0 ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...added
-    ]
-  });
 }
 function claudeIdentityOf(raw) {
   return ok({
@@ -100268,7 +100235,16 @@ var CLAUDE_CODE_AGENT = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 2e5,
-  resume: claudeResumeCommand
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/muse.ts
@@ -100315,7 +100291,7 @@ function externalFeederDefinition(id2, displayName = id2) {
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    resume: null
+    launch: null
   };
 }
 var MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
@@ -100357,6 +100333,107 @@ function agentOf(id2) {
 function relaunchDriverOf(id2) {
   const { actions } = agentOf(id2);
   return actions.kind === "pane" && actions.attachRelaunch ? actions.driver : null;
+}
+
+// src/agents/launch.ts
+init_globals();
+
+// src/agent-command.ts
+init_globals();
+
+// src/shell-word.ts
+init_globals();
+var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
+function singleQuoted(s) {
+  return `'${s.replaceAll("'", `'\\''`)}'`;
+}
+function shellWord(s) {
+  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
+}
+
+// src/agent-command.ts
+function shellCommandLine(command2) {
+  const set2 = command2.env.flatMap(
+    ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
+  );
+  const words3 = [...set2, ...[command2.program, ...command2.args].map(shellWord)];
+  return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
+}
+
+// src/daemon/foundations/session-env.ts
+init_globals();
+function environmentKey(env2) {
+  const entries2 = Object.entries(env2).map((pair) => ({
+    name: import_buffer.Buffer.from(pair[0]),
+    pair
+  }));
+  entries2.sort((a, b) => a.name.compare(b.name));
+  return digestOf(entries2.map(({ pair }) => pair));
+}
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
+function plainEnvironment(env2) {
+  return Object.fromEntries(
+    Object.entries(env2).flatMap(
+      ([name, value]) => value === void 0 ? [] : [[name, value]]
+    )
+  );
+}
+function variableOf(env2, name) {
+  const value = ownValue(env2, name);
+  return value === void 0 ? ABSENT : ok(value);
+}
+var NOT_HEARD = {
+  kind: "failed",
+  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
+};
+var conversationOf = (session) => session.conversation === "started" ? session.sessionId : void 0;
+function sessionEnvironment(reported2, facts, names) {
+  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
+  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
+  const rest3 = Object.fromEntries(
+    Object.entries(reported2).filter(([name]) => !owned.has(name))
+  );
+  return {
+    ...rest3,
+    ...set2(names.sessionId, conversationOf(facts)),
+    ...set2(names.projectDir, facts.projectDir),
+    ...set2(names.dataDir, facts.dataDir)
+  };
+}
+
+// src/agents/launch.ts
+var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
+function commandOf({ sessionVariables, launch }, place, dataDir, args) {
+  const variable = sessionVariables.dataDir;
+  const flag2 = launch.addDirFlag;
+  return {
+    dir: place.projectDir,
+    env: [
+      ...launch.env,
+      ...variable === null ? [] : [[variable, dataDir ?? null]]
+    ],
+    program: launch.program,
+    args: [
+      ...args,
+      ...flag2 === null ? [] : place.addedDirs.flatMap((dir) => [flag2, dir])
+    ]
+  };
+}
+var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
+function resumeCommandOf(agent, place, dataDir, conversation) {
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null ? null : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
+}
+function resumeLineOf(definition, session) {
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
+  const conversation = conversationOf(session);
+  const command2 = conversation === void 0 ? startCommandOf(agent, workspace, dataDir) : resumeCommandOf(agent, workspace, dataDir, conversation);
+  return command2 === null ? null : shellCommandLine(command2);
 }
 
 // src/segments/git.ts
@@ -100827,7 +100904,7 @@ function hookFieldsOf(sighting2) {
       ...rawWorkspace,
       current_dir: sighting2.workspace.currentDir,
       project_dir: sighting2.workspace.projectDir,
-      added_dirs: sighting2.workspace.addedDirs ?? []
+      added_dirs: sighting2.workspace.addedDirs
     }
   };
 }
@@ -101007,12 +101084,7 @@ function composePayload(facts, inputs, draw3) {
     expiresAt
   }));
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting2.workspace.currentDir,
-    project_dir: sighting2.workspace.projectDir,
-    added_dirs: sighting2.workspace.addedDirs ?? []
-  };
-  const { resume } = agentOf(sighting2.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting2.agent), sighting2);
   const payload = {
     ...hookFieldsOf(sighting2),
     ...home !== void 0 && { home },
@@ -101050,13 +101122,7 @@ function composePayload(facts, inputs, draw3) {
     term: { cols: renderWidth(hints, sighting2) },
     ...settingCounts2,
     ...configPath !== null && { configPath },
-    ...resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting2.conversation === "started" ? sighting2.sessionId : null,
-        sighting2.dataDir
-      )
-    },
+    ...resumeCommand !== null && { resumeCommand },
     ...sessionPayload !== void 0 && { session: sessionPayload },
     ...burn !== void 0 && { burn },
     ...speedPayload !== void 0 && { speed: speedPayload },
@@ -107326,9 +107392,9 @@ function sightingOfHook(hook, agent, session, {
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...hook.workspace.added_dirs !== void 0 && {
-        addedDirs: hook.workspace.added_dirs
-      }
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? []
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
     // as none chosen yet, and checks both strings otherwise.
@@ -108574,6 +108640,7 @@ function localLink(name, build2, restore, retire) {
     }
   };
   return {
+    kind: "windowless",
     renderer,
     // [LAW:single-enforcer] Each turn timed around its answer, on the host's
     // clock, which the renderer's process is.
@@ -108582,12 +108649,8 @@ function localLink(name, build2, restore, retire) {
     },
     arm: () => {
     },
-    // A renderer in the host has no service of its own and no windows.
+    // A renderer in the host has no service of its own to stop.
     suspend: () => {
-    },
-    configure: () => {
-    },
-    panels: () => {
     },
     restart: async () => {
       const previous2 = built;
@@ -108602,52 +108665,6 @@ function localLink(name, build2, restore, retire) {
     },
     // Its memory is the host process's, and charged as the host's.
     process: () => ({ kind: "in-host" })
-  };
-}
-
-// src/daemon/foundations/session-env.ts
-init_globals();
-function environmentKey(env2) {
-  const entries2 = Object.entries(env2).map((pair) => ({
-    name: import_buffer.Buffer.from(pair[0]),
-    pair
-  }));
-  entries2.sort((a, b) => a.name.compare(b.name));
-  return digestOf(entries2.map(({ pair }) => pair));
-}
-var keyedEnvironment = (env2) => ({
-  env: env2,
-  envKey: environmentKey(env2)
-});
-function plainEnvironment(env2) {
-  return Object.fromEntries(
-    Object.entries(env2).flatMap(
-      ([name, value]) => value === void 0 ? [] : [[name, value]]
-    )
-  );
-}
-function variableOf(env2, name) {
-  const value = ownValue(env2, name);
-  return value === void 0 ? ABSENT : ok(value);
-}
-var NOT_HEARD = {
-  kind: "failed",
-  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
-};
-function sessionEnvironment(reported2, facts, names) {
-  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
-  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
-  const rest3 = Object.fromEntries(
-    Object.entries(reported2).filter(([name]) => !owned.has(name))
-  );
-  return {
-    ...rest3,
-    ...set2(
-      names.sessionId,
-      facts.conversation === "started" ? facts.sessionId : void 0
-    ),
-    ...set2(names.projectDir, facts.projectDir),
-    ...set2(names.dataDir, facts.dataDir)
   };
 }
 
@@ -110869,7 +110886,7 @@ async function attachRelaunch(task) {
     refuse3(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout\u2019s native client."
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !import_node_path6.default.isAbsolute(dir)))
     refuse3(
       "Claude reported an additional working directory that is not absolute"
@@ -111064,10 +111081,18 @@ async function attachRelaunch(task) {
         refuse3(
           "The prepared pane could not start the replacement Claude session"
         );
-      if (!(await replies.next()).done)
-        refuse3(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`
+      if (!(await replies.next()).done) {
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume = agent === null ? null : resumeCommandOf(
+          agent,
+          req.sighting.workspace,
+          req.sighting.dataDir,
+          sid
         );
+        refuse3(
+          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`
+        );
+      }
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane]
       ]);
@@ -113780,9 +113805,15 @@ function checkRenderRequest(req, stats, log, lookup) {
     };
   if (wireProblems.length > 0 || !sessionId2.ok || !encoding.ok || presented.kind === "refused")
     return { ok: false, problems: wireProblems, deadline };
-  const reported2 = presented.kind === "reference" ? heardOf(lookup.reportedFor(sessionId2.id, presented.key)) : { ...presented, heard: null };
-  if (reported2 === null) return { need: ENVIRONMENT_NEEDED, deadline };
-  const { env: env2 } = reported2;
+  let reported2;
+  if (presented.kind === "reference") {
+    const registration = lookup.reportedFor(sessionId2.id, presented.key);
+    if (!registration) return { need: ENVIRONMENT_NEEDED, deadline };
+    reported2 = { kind: "heard", registration };
+  } else {
+    reported2 = presented;
+  }
+  const { env: env2 } = sentOf(reported2);
   const { HOME: HOME2 } = env2;
   const clientHome = () => HOME2 ? (0, import_node_path11.resolve)(req.cwd, HOME2) : lookup.accountHome();
   const hints = {
@@ -113864,12 +113895,16 @@ function checkRenderRequest(req, stats, log, lookup) {
   };
   return verified;
 }
-var heardOf = (heard) => heard === null ? null : { env: heard.reported, key: heard.key, heard };
+var sentOf = (report2) => report2.kind === "sent" ? report2 : {
+  kind: "sent",
+  env: report2.registration.reported,
+  key: report2.registration.key
+};
 var validKey = (key) => typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
 function registrationFor(report2, facts, names) {
-  const { env: env2, key, heard } = report2;
-  if (heard?.projectDir === facts.projectDir && heard.dataDir === facts.dataDir)
-    return heard;
+  if (report2.kind === "heard" && report2.registration.projectDir === facts.projectDir && report2.registration.dataDir === facts.dataDir)
+    return report2.registration;
+  const { env: env2, key } = sentOf(report2);
   return {
     key,
     reported: env2,
@@ -120687,18 +120722,18 @@ var Collector = class {
 
 // src/daemon/frame-feed.ts
 init_globals();
+var presents = ({ display, drawing: drawing2 }) => display.kind === "placed" ? display.shown() : drawing2();
 var MAX_REQUESTS = 256;
 var ignored = () => {
 };
 function ownerOf(watched) {
   let found3 = null;
   for (const [sub2, { owner: owner2 }] of watched.followers)
-    if (owner2 !== null && (found3 === null || owner2.said > found3.said) && sub2.presenting())
+    if (owner2 !== null && (found3 === null || owner2.said > found3.said) && presents(sub2))
       found3 = owner2;
   return found3;
 }
 var ownerIdOf = (watched) => ownerOf(watched)?.id ?? null;
-var UNCONFIRMED = { json: "", displayedEvents: [] };
 var failedFeed = (refusal2) => {
   const encoded2 = { json: JSON.stringify(refusal2), displayedEvents: [] };
   return { answer: () => encoded2, failure: encoded2.json };
@@ -120747,9 +120782,12 @@ var FrameFeeds = class {
   // said: a subscriber is gated by its lane.
   lanes = {};
   delivery = "current";
-  // The viewers as the renderer was last handed them, serialized: `null`
-  // serialized, which no viewers read as, when what it holds is unknown.
-  handed = JSON.stringify({});
+  // The viewers as the renderer was last handed them, serialized, unless
+  // what it holds is unknown (a delivery failed).
+  handedViewers = {
+    kind: "handed",
+    json: JSON.stringify({})
+  };
   frameDemands = 0;
   ownersSaid = 0;
   pushed = 0;
@@ -120822,7 +120860,7 @@ var FrameFeeds = class {
     if (watched.followers.has(sub2))
       return () => this.unsubscribe(sessionId2, sub2);
     const follower = {
-      confirmed: UNCONFIRMED,
+      confirmed: { kind: "none" },
       writes: /* @__PURE__ */ new Set(),
       owner: sub2.owner === null ? null : this.held(sub2.owner)
     };
@@ -120846,7 +120884,7 @@ var FrameFeeds = class {
       return;
     }
     this.send(sessionId2, watched, sub2, watched.last, (delivered) => {
-      if (!delivered && watched.followers.get(sub2) === follower && follower.confirmed === UNCONFIRMED && follower.writes.size === 0) {
+      if (!delivered && watched.followers.get(sub2) === follower && follower.confirmed.kind === "none" && follower.writes.size === 0) {
         watched.frameDemand = ++this.frameDemands;
         this.announce();
       }
@@ -120863,7 +120901,7 @@ var FrameFeeds = class {
   pointerOf(sessionId2, owner2) {
     const watched = this.watched.get(sessionId2);
     const reporting = [...watched?.followers ?? []].flatMap(
-      ([sub2, follower]) => follower.owner?.id === owner2.id && sub2.presenting() ? [follower] : []
+      ([sub2, follower]) => follower.owner?.id === owner2.id && presents(sub2) ? [follower] : []
     );
     if (watched === void 0 || reporting.length === 0)
       return {
@@ -120918,7 +120956,9 @@ var FrameFeeds = class {
     return {
       lanes: Object.fromEntries(lanes),
       pointer: ownerOf(watched)?.pointer ?? null,
-      shown: subs.some((sub2) => sub2.shown(() => this.shown(sessionId2))),
+      shown: subs.some(
+        ({ display }) => display.kind === "placed" ? display.shown() : this.shown(sessionId2)
+      ),
       joined: watched.frameDemand
     };
   }
@@ -120929,16 +120969,18 @@ var FrameFeeds = class {
   // good by the next announcement.
   announce() {
     if (this.moving || this.delivery !== "current") return;
-    if (JSON.stringify(this.viewers()) === this.handed) return;
+    const handed2 = this.handedViewers;
+    if (handed2.kind === "handed" && JSON.stringify(this.viewers()) === handed2.json)
+      return;
     this.delivery = "owed";
     void this.deps.deliver(() => {
       if (this.delivery === "owed") this.delivery = "current";
       const viewers = this.viewers();
-      this.handed = JSON.stringify(viewers);
+      this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
       return viewers;
     }).then(
       ({ kind }) => {
-        if (kind !== "answered") this.handed = JSON.stringify(null);
+        if (kind !== "answered") this.handedViewers = { kind: "unknown" };
       },
       // [LAW:no-silent-failure] A delivery that rejected is said, and what
       // it owed is owed to the next announcement.
@@ -120947,15 +120989,19 @@ var FrameFeeds = class {
           "error",
           `feed viewers delivery rejected: ${inspect(thrown2)}`
         );
-        this.handed = JSON.stringify(null);
+        this.handedViewers = { kind: "unknown" };
         if (this.delivery === "owed") this.delivery = "current";
       }
     );
   }
-  // The renderer was handed the viewers some other way, a start's: null once
-  // that turn failed, so what it holds is unknown, as after a failed delivery.
-  handedIn(viewers) {
-    this.handed = JSON.stringify(viewers);
+  // The renderer was handed the viewers some other way, a start's.
+  handed(viewers) {
+    this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
+  }
+  // What the renderer holds is unknown, as after a failed delivery: a start
+  // failed, or a session moved between renderers.
+  unknown() {
+    this.handedViewers = { kind: "unknown" };
   }
   // A session with no view yet has no renderer to say otherwise.
   admits(sessionId2, lane) {
@@ -121104,8 +121150,9 @@ var FrameFeeds = class {
       superseded(false);
       return;
     }
-    if (latest === void 0 && covers(follower.confirmed, answer2)) {
-      done(sub2.presenting());
+    const { confirmed } = follower;
+    if (latest === void 0 && confirmed.kind === "took" && covers(confirmed.answer, answer2)) {
+      done(presents(sub2));
       return;
     }
     const write = { answer: answer2, done };
@@ -121113,10 +121160,10 @@ var FrameFeeds = class {
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
-      const displayed2 = delivered && sub2.presenting();
+      const displayed2 = delivered && presents(sub2);
       if (displayed2) this.deps.acknowledgeDisplayed(answer2.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer2;
+      if (delivered) follower.confirmed = { kind: "took", answer: answer2 };
       settleWrite(write, displayed2);
     };
     try {
@@ -122532,8 +122579,7 @@ var DeclaredSurfaces = class {
           pointer: { gestures: deliveredWithMouse(p2.mouse), hover: null }
         },
         drawing: current,
-        presenting: shownNow,
-        shown: shownNow,
+        display: { kind: "placed", shown: shownNow },
         frame: (json2, done) => {
           if (!current()) {
             done(false);
@@ -127206,11 +127252,9 @@ function createDaemon(inputs) {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      for (const [name, runtime] of renderers)
-        if (runtime.engine === "webkit")
-          runtime.link.panels(
-            [...desired.keys()].filter((id2) => nameOf4(id2) === name)
-          );
+      for (const [name, { link }] of renderers)
+        if (link.kind === "window")
+          link.panels([...desired.keys()].filter((id2) => nameOf4(id2) === name));
     },
     clock,
     log
@@ -127282,7 +127326,10 @@ function createDaemon(inputs) {
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
-    (session, command2) => renderers.get(nameOf4(session))?.link.configure(session, command2)
+    (session, command2) => {
+      const link = renderers.get(nameOf4(session))?.link;
+      if (link?.kind === "window") link.configure(session, command2);
+    }
   );
   const stopObservingWindows = reaction(
     () => windowFollowers.sockets(),
@@ -127464,7 +127511,6 @@ function createDaemon(inputs) {
       name,
       entry,
       boot,
-      engine,
       recording: () => recordings?.generation(name),
       node: bundle.node
     });
@@ -127480,60 +127526,60 @@ function createDaemon(inputs) {
     prepared
   }) => {
     const clicks = /* @__PURE__ */ new Map();
-    const link = prepared.start({
-      panel: {
-        reset(id2) {
-          const session = sessionIdOf(id2);
-          if (nameOf4(session) === name) windowFollowers.reset(session);
-        },
-        geometry(event) {
-          const session = sessionIdOf(event.session);
-          if (nameOf4(session) === name)
-            windowFollowers.geometry(session, event);
-        },
-        input(event, current) {
-          if (event.kind !== "panelActivate") return;
-          const session = sessionIdOf(event.session);
-          const previous2 = clicks.get(event.attachment) ?? Promise.resolve();
-          const done = previous2.then(async () => {
-            if (!current() || nameOf4(session) !== name) return;
-            const target = lineOf3(readDrawnLink)(event.target);
-            const href = publishLink(target, linkSigner2, {
-              session,
-              renderer: name
-            });
-            if (isBarLink(href)) {
-              const result = await tryClickViaDaemon({ host, clock }, href);
-              if (result.kind !== "ok")
-                throw new Error(describeFailure(result));
-            } else {
-              const url = new URL(href);
-              const result = await launcher.launch({
-                ...OWNER_CONTEXT,
-                bin: "/usr/bin/open",
-                args: ["-u", url.href],
-                category: "click.open",
-                timeoutMs: 2e3
-              });
-              if (!result.ok && result.reason !== "rate-limited")
-                throw new Error(whyFailed(result));
-            }
-            if (current()) windowFollowers.clickIssue(session, "");
-          }).catch((error) => {
-            if (current()) windowFollowers.clickIssue(session, String(error));
-            log(
-              "warn",
-              `window sid=${JSON.stringify(session)} click failed: ${String(error)}`
-            );
-          });
-          clicks.set(event.attachment, done);
-          clock.detach("window click " + session, async () => {
-            await done;
-            if (clicks.get(event.attachment) === done)
-              clicks.delete(event.attachment);
-          });
-        }
+    const panel = {
+      reset(id2) {
+        const session = sessionIdOf(id2);
+        if (nameOf4(session) === name) windowFollowers.reset(session);
       },
+      geometry(event) {
+        const session = sessionIdOf(event.session);
+        if (nameOf4(session) === name) windowFollowers.geometry(session, event);
+      },
+      input(event, current) {
+        if (event.kind !== "panelActivate") return;
+        const session = sessionIdOf(event.session);
+        const previous2 = clicks.get(event.attachment) ?? Promise.resolve();
+        const done = previous2.then(async () => {
+          if (!current() || nameOf4(session) !== name) return;
+          const target = lineOf3(readDrawnLink)(event.target);
+          const href = publishLink(target, linkSigner2, {
+            session,
+            renderer: name
+          });
+          if (isBarLink(href)) {
+            const result = await tryClickViaDaemon({ host, clock }, href);
+            if (result.kind !== "ok")
+              throw new Error(describeFailure(result));
+          } else {
+            const url = new URL(href);
+            const result = await launcher.launch({
+              ...OWNER_CONTEXT,
+              bin: "/usr/bin/open",
+              args: ["-u", url.href],
+              category: "click.open",
+              timeoutMs: 2e3
+            });
+            if (!result.ok && result.reason !== "rate-limited")
+              throw new Error(whyFailed(result));
+          }
+          if (current()) windowFollowers.clickIssue(session, "");
+        }).catch((error) => {
+          if (current()) windowFollowers.clickIssue(session, String(error));
+          log(
+            "warn",
+            `window sid=${JSON.stringify(session)} click failed: ${String(error)}`
+          );
+        });
+        clicks.set(event.attachment, done);
+        clock.detach("window click " + session, async () => {
+          await done;
+          if (clicks.get(event.attachment) === done)
+            clicks.delete(event.attachment);
+        });
+      }
+    };
+    const link = prepared.start({
+      ...engine === "webkit" ? { engine, panel } : { engine },
       log,
       clock,
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's
@@ -127542,7 +127588,7 @@ function createDaemon(inputs) {
         if (!serving()) return;
         const started2 = await renderer.start(() => {
           const viewers = frameFeeds.viewers();
-          if (renderers.size === 1) frameFeeds.handedIn(viewers);
+          if (renderers.size === 1) frameFeeds.handed(viewers);
           return {
             kind: "event",
             event: {
@@ -127555,7 +127601,7 @@ function createDaemon(inputs) {
           };
         }, [["why", "renderer-start"]]);
         if (started2.kind === "threw") {
-          frameFeeds.handedIn(null);
+          frameFeeds.unknown();
           throw new CrossedFailure(started2.failure);
         }
         if (renderers.size > 1) frameFeeds.announce();
@@ -127719,7 +127765,7 @@ function createDaemon(inputs) {
     const observer = probe2 && renderers.get(probe2.node);
     if (observer && observer !== previous2)
       retireUnlessRouted(observer, session);
-    frameFeeds.handedIn(null);
+    frameFeeds.unknown();
     frameFeeds.announce();
   }
   function changeEngine(session, route, engine) {
@@ -128492,7 +128538,7 @@ function folded(window2, next3) {
   for (const p2 of next3.paths) window2.paths.add(p2);
   return window2;
 }
-var heardOf2 = (window2) => window2.kind === "changed" ? { kind: "changed", paths: [...window2.paths].sort() } : window2;
+var heardOf = (window2) => window2.kind === "changed" ? { kind: "changed", paths: [...window2.paths].sort() } : window2;
 var namedOf = (dir, filename) => filename === null ? { kind: "unknown" } : { kind: "changed", paths: /* @__PURE__ */ new Set([import_node_path34.default.join(dir, filename)]) };
 var failedOf = (d) => ({
   kind: "failed",
@@ -128856,7 +128902,7 @@ var WatcherRegistry = class {
   deliver(changes, completed2) {
     for (const [changed, gathered] of changes) {
       if (this.slots.get(changed.key) !== changed) continue;
-      const heard = heardOf2(gathered);
+      const heard = heardOf(gathered);
       for (const reference of changed.references)
         this.clock.detach(
           `watch ${changed.key} reader`,

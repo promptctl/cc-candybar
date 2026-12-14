@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1111",
+      "ref": "refs/pull/1111/merge",
+      "sha": "12f2ad50ff8d5b1f5f5f495d4782c9da46a3923e",
+      "timestamp": "2026-12-14T18:00:55.577Z",
+      "commits": [
+        {
+          "sha": "12f2ad50ff8d5b1f5f5f495d4782c9da46a3923e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:54:54Z",
+          "message": "Merge 364f06dccfa344f4de66979dc0c9c0b5a9b24a22 into 0ed7db73943aa4444ff974ed6ef1c36db491d976\n"
+        },
+        {
+          "sha": "364f06dccfa344f4de66979dc0c9c0b5a9b24a22",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:54:42-07:00",
+          "message": "refactor(daemon): only a window engine's owner and link carry windows, a feed is handed viewers or told they are unknown, and a reported environment is a union again\n"
+        },
+        {
+          "sha": "5fa7667e7032e31328a3d8a83781b1c113251940",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:38:44-07:00",
+          "message": "refactor(daemon): a subscriber's display is a kind, a renderer is live with its readable form, and an engine without windows refuses window acts\n"
+        },
+        {
+          "sha": "338cdc50e3c454b72bc93ac2b871119a18640970",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:25:38-07:00",
+          "message": "refactor(effects): a file no change named yet is a rewrite as read\n"
+        },
+        {
+          "sha": "b5adf7f97a9c893f174e01461051fd469e09311f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:22:40-07:00",
+          "message": "style(feed): spell the lane pairs as the lint asks\n"
+        },
+        {
+          "sha": "5c85f1584e5baec15459087b89f0d58527958c94",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:19:28-07:00",
+          "message": "refactor(effects): a turn that answers nothing hands an empty trust book, and every renderer link is handed the panel ports\n"
+        },
+        {
+          "sha": "49154b34b336d853034e82239e5df64591346522",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:15:07-07:00",
+          "message": "refactor(checkpoint): a reported environment carries what the host heard of it, so nothing re-derives the sent one\n"
+        },
+        {
+          "sha": "b24f901c57d6ff9bec65114496e7db1f0cc5e189",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:13:52-07:00",
+          "message": "refactor(renderer): the in-process link has no windows to place, and the daemon calls every link alike\n"
+        },
+        {
+          "sha": "471247033783c97943e5b0cdd3aeb1c29bd4a67a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:13:09-07:00",
+          "message": "refactor(renderer): a link's window methods are required, and an input is made readable once per renderer build\n"
+        },
+        {
+          "sha": "ae61ee977a03027550b7bac6ad76d441b9b2f174",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:10:57-07:00",
+          "message": "refactor(feed): a subscriber says each of drawing, presenting and shown, with one meaning each\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1108",
       "ref": "refs/pull/1108/merge",
       "sha": "114af7ac8c3363ac2c5ff6dce66737ee9ae393a7",
@@ -969,70 +1047,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:44:41-07:00",
           "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline\n\nOne account of Claude Code's statusline geometry bounds every surface:\nboth two-column margins, `floor(rows/2) − 1` footer rows shared with the\nprompt box and the hint line, and the statusline's place right above the\nhint line on the pane's last row (measured on Claude Code 2.1.332,\nfullscreen). The viewer stands as tall as the statusline Claude Code\nshows, up to its 20-row cap, so its scrollbar column and toolbar row are\non screen on every surface.\n\nThe WebKit window no longer reserves a tmux strip. Its panel lies over the\nrows Claude Code draws the statusline in, so Claude's pane, and the rows\nit gives the statusline, never move for the window. The reservation goes\nwhole: the split, the resize, the kill, the holder socket and the\nreservation tests.\n\nThe tmux bar pane is the one strip left. It changes height by a resize of\nClaude's pane, never of itself, because tmux moves a resized pane's rows\nto or from the next pane in its column; while it stands right below\nClaude's pane, the bar is bounded by the rows the two divide, which hold\nstill as it grows and shrinks.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1111",
-      "ref": "refs/pull/1111/merge",
-      "sha": "070e556a59208736a50a58dc7c051b3a8f54ffd1",
-      "timestamp": "2026-12-14T17:28:35.880Z",
-      "commits": [
-        {
-          "sha": "070e556a59208736a50a58dc7c051b3a8f54ffd1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:26:48-07:00",
-          "message": "Merge 338cdc50e3c454b72bc93ac2b871119a18640970 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "338cdc50e3c454b72bc93ac2b871119a18640970",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:25:38-07:00",
-          "message": "refactor(effects): a file no change named yet is a rewrite as read\n"
-        },
-        {
-          "sha": "b5adf7f97a9c893f174e01461051fd469e09311f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:22:40-07:00",
-          "message": "style(feed): spell the lane pairs as the lint asks\n"
-        },
-        {
-          "sha": "5c85f1584e5baec15459087b89f0d58527958c94",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:19:28-07:00",
-          "message": "refactor(effects): a turn that answers nothing hands an empty trust book, and every renderer link is handed the panel ports\n"
-        },
-        {
-          "sha": "49154b34b336d853034e82239e5df64591346522",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:15:07-07:00",
-          "message": "refactor(checkpoint): a reported environment carries what the host heard of it, so nothing re-derives the sent one\n"
-        },
-        {
-          "sha": "b24f901c57d6ff9bec65114496e7db1f0cc5e189",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:13:52-07:00",
-          "message": "refactor(renderer): the in-process link has no windows to place, and the daemon calls every link alike\n"
-        },
-        {
-          "sha": "471247033783c97943e5b0cdd3aeb1c29bd4a67a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:13:09-07:00",
-          "message": "refactor(renderer): a link's window methods are required, and an input is made readable once per renderer build\n"
-        },
-        {
-          "sha": "ae61ee977a03027550b7bac6ad76d441b9b2f174",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:10:57-07:00",
-          "message": "refactor(feed): a subscriber says each of drawing, presenting and shown, with one meaning each\n"
         }
       ]
     },
