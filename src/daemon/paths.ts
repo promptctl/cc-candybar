@@ -64,9 +64,10 @@ export function defaultSocketPath(): string {
 
 // [LAW:one-source-of-truth] Where a remote machine's daemon socket lands on
 // the machine the user sits at. A link names the key of the daemon that signed
-// it (link-signer.ts), and the URL handler app opens the newest file named for
-// that key (`<key id>.<alias>.sock`) in this directory (under the home; the directory and the suffix are mirrored in
-// url-handler/wire.swift) when a link of another machine's is clicked. An ssh
+// it (link-signer.ts), and the URL handler app sends the click down a file named
+// for that key (`<key id>.<alias>.sock`) in this directory that accepts the
+// connection (under the home; the directory and the suffix are mirrored in
+// url-handler/wire.swift), else to its own daemon. An ssh
 // `LocalForward` puts the socket there, named by the remote's key so two
 // remotes never share one, whatever they are called. The file name carries the
 // alias the user's ssh config reaches that machine by too, after the key, which

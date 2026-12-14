@@ -382,7 +382,7 @@ export interface ClickRequest {
 // and knows nothing a release changes, so a daemon upgrade must not refuse it,
 // and the daemon accepts every `urlV` it has shipped (URL_FRAME_VERSIONS).
 // Not a member of `Request`, which is what the `v` gate admits. Mirrored by
-// url-handler/main.swift, the one frame that app spells, and pinned by
+// url-handler/wire.swift, the one frame that app spells, and pinned by
 // scripts/check-protocol.mjs.
 export const URL_FRAME_KIND = "url";
 export const URL_FRAME_VERSION = 2;

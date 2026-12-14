@@ -58,60 +58,103 @@ expect(ForwardName(file: "\(id)web.sock") == nil, true, "no separator after the 
 expect(ForwardName(file: "\(id).web") == nil, true, "no suffix is no forward's name")
 expect(ForwardName(file: "short.sock") == nil, true, "a short key is no forward's name")
 
-// Of the forwards naming a key, the newest takes the link.
-do {
-  func entry(_ file: String, _ at: TimeInterval) -> ForwardEntry {
-    ForwardEntry(file: file, name: ForwardName(file: file)!, modified: Date(timeIntervalSince1970: at))
-  }
-  let old = entry("\(id).old.sock", 1)
-  let new = entry("\(id).new.sock", 2)
-  let other = entry("Zz9-_abc.other.sock", 3)
-  expect(newestForward(naming: id, among: [new, old, other]), new, "the newest forward naming the key")
-  expect(newestForward(naming: id, among: [other]), nil, "no forward naming the key")
-  expect(newestForward(naming: id, among: []), nil, "no forwards")
+// A forward file naming the key, at its path in `dir`.
+func entry(_ file: String, in dir: String = "/fwd") -> ForwardEntry {
+  ForwardEntry(name: ForwardName(file: file)!, socket: "\(dir)/\(file)")
 }
 
-// Where a link goes: the forward its signer's key names, else this Mac's daemon.
+// Where a link may go: each forward file naming its signer, then this Mac's daemon.
 do {
   let own = "/tmp/own"
   let dir = "/home/.fwd"
   let link = "cc-candybar://copy?t=x#\(id)/abc"
   let none: () -> Directory = { fatalError("a link that names no signer lists no directory") }
-  let route = { (listing: Directory, inspect: @escaping (String) -> Inspection) in
-    routeOf(link, own: own, directory: dir, listing: { listing }, inspect: inspect)
+  let routes = { (listing: Directory) in
+    routesOf(link, own: own, directory: dir, listing: { listing })
   }
-  let at = { (t: TimeInterval) in Inspection.modified(Date(timeIntervalSince1970: t)) }
+  let ownOnly = Result<Routes, ForwardError>.success(Routes(forwards: [], own: own))
 
   expect(
-    routeOf("cc-candybar://copy?t=x", own: own, directory: dir, listing: none, inspect: { _ in .vanished }),
-    .success(.own(socket: own)), "a link that names no signer goes to this Mac's daemon")
-  expect(route(.absent, { _ in .vanished }), .success(.own(socket: own)), "a Mac with no forwards directory")
-  expect(route(.files([]), { _ in .vanished }), .success(.own(socket: own)), "a directory with no forwards")
+    routesOf("cc-candybar://copy?t=x", own: own, directory: dir, listing: none), ownOnly,
+    "a link that names no signer goes to this Mac's daemon")
+  expect(routes(.absent), ownOnly, "a Mac with no forwards directory")
+  expect(routes(.files([])), ownOnly, "a directory with no forwards")
+  expect(routes(.files(["Zz9-_abc.web.sock", "notes.txt"])), ownOnly, "forwards that name another key")
   expect(
-    route(.files(["Zz9-_abc.web.sock", "notes.txt"]), { _ in at(1) }),
-    .success(.own(socket: own)), "forwards that name another key")
+    routes(.files(["\(id).old.sock", "Zz9-_abc.web.sock", "\(id).new.sock"])),
+    .success(Routes(forwards: [entry("\(id).old.sock", in: dir), entry("\(id).new.sock", in: dir)], own: own)),
+    "every forward file naming the key, at its path, ahead of this Mac's daemon")
   expect(
-    route(.files(["\(id).web.sock"]), { _ in .vanished }),
-    .success(.own(socket: own)), "a forward that vanished after the listing is no forward")
-  expect(
-    route(.files(["\(id).old.sock", "\(id).new.sock"]), { $0.contains("new") ? at(2) : at(1) }),
-    .success(.forward(entry: ForwardEntry(
-      file: "\(id).new.sock", name: ForwardName(file: "\(id).new.sock")!,
-      modified: Date(timeIntervalSince1970: 2)), socket: "\(dir)/\(id).new.sock")),
-    "the newest forward naming the key, at its path")
-  expect(
-    route(.unreadable("denied"), { _ in .vanished }),
+    routes(.unreadable("denied")),
     .failure(ForwardError("cannot read the ssh forwards in \(dir): denied")),
     "a directory that cannot be read is told, not read as no forwards")
-  expect(
-    route(.files(["\(id).web.sock"]), { _ in .unreadable("denied") }),
-    .failure(ForwardError("cannot inspect the ssh forward \(dir)/\(id).web.sock: denied")),
-    "a forward that cannot be inspected is told, not read as no forward")
   expect(Route.own(socket: own).actsOn, "daemon", "a link sent to this Mac's daemon asks for nothing")
   expect(
-    Route.forward(entry: ForwardEntry(file: "\(id).sock", name: ForwardName(file: "\(id).sock")!, modified: Date()), socket: "x").actsOn,
-    "desktop", "a link sent down a forward asks for its acts here")
+    Route.forward(entry("\(id).sock")).actsOn, "desktop",
+    "a link sent down a forward asks for its acts here")
 }
+
+// The walk: the first route whose socket takes the connection takes the link,
+// every forward before it is passed over with what connect returned, and no
+// socket after it is tried.
+do {
+  let own = "/tmp/own"
+  let dead = entry("\(id).dead.sock")
+  let live = entry("\(id).live.sock")
+  let refused = { (socket: String) in "connect \(socket): Connection refused (errno 61)" }
+  // The walk over `routes` where only `accepting` take a connection, and the
+  // sockets it tried, in order.
+  func walk(_ routes: Routes, accepting: Set<String>) -> (reach: Reach<String>, tried: [String]) {
+    var tried: [String] = []
+    let reached = reach(routes) { route -> Result<String, ForwardError> in
+      tried.append(route.socket)
+      return accepting.contains(route.socket)
+        ? .success(route.socket) : .failure(ForwardError(refused(route.socket)))
+    }
+    return (reached, tried)
+  }
+
+  let reported = walk(Routes(forwards: [dead], own: own), accepting: [own])
+  expect(
+    reported.reach,
+    Reach(route: .own(socket: own), connection: .success(own), passed: [refused(dead.socket)]),
+    "a forward file nothing listens on, naming this Mac's own key, passes the click to this Mac's daemon")
+  expect(reported.tried, [dead.socket, own], "trying the dead file first")
+
+  for forwards in [[dead, live], [live, dead]] {
+    let walked = walk(Routes(forwards: forwards, own: own), accepting: [live.socket, own])
+    expect(walked.reach.route, .forward(live), "a live forward takes the link whatever the listing's order: \(forwards.map(\.socket))")
+    expect(walked.tried.contains(own), false, "and this Mac's daemon is never tried: \(forwards.map(\.socket))")
+    expect(walked.tried.last, live.socket, "nor any socket after the one that took it: \(forwards.map(\.socket))")
+  }
+
+  let allDead = walk(Routes(forwards: [dead, live], own: own), accepting: [own])
+  expect(allDead.reach.route, .own(socket: own), "every forward dead goes to this Mac's daemon")
+  expect(allDead.reach.passed, [refused(dead.socket), refused(live.socket)], "with every forward passed over, in order")
+
+  let nothing = walk(Routes(forwards: [dead], own: own), accepting: [])
+  expect(
+    nothing.reach,
+    Reach(route: .own(socket: own), connection: .failure(ForwardError(refused(own))), passed: [refused(dead.socket)]),
+    "no socket taking the connection ends at this Mac's daemon's failure, with the forwards passed over")
+
+  expect(walk(Routes(forwards: [], own: own), accepting: [own]).tried, [own], "no forwards tries this Mac's daemon alone")
+}
+
+// What a click that did not land says: its reason, then each forward it passed over.
+expect(notice("connect /tmp/own: refused", passed: []), "connect /tmp/own: refused", "a click that passed nothing over says its reason alone")
+expect(
+  notice("connect /tmp/own: refused", passed: ["connect /fwd/a.sock: refused", "connect /fwd/b.sock: not a socket"]),
+  "connect /tmp/own: refused; no ssh forward for the link's key took the connection: connect /fwd/a.sock: refused; connect /fwd/b.sock: not a socket",
+  "a click that passed forwards over names each with what connect returned")
+
+// A forward that took the connection and not the link says whose it was.
+expect(
+  attributed(.failed("write: Broken pipe"), to: .forward(entry("\(id).web.sock"))),
+  .failed("the ssh forward for key \(id) did not take the link: write: Broken pipe"),
+  "a frame a forward did not take names the forward's key")
+expect(attributed(.failed("connect /tmp/own: refused"), to: .own(socket: "/tmp/own")), .failed("connect /tmp/own: refused"), "this Mac's daemon's failure is its own")
+expect(attributed(.unconfirmed("hung up"), to: .forward(entry("\(id).web.sock"))), .unconfirmed("hung up"), "only a frame that never reached the far end is the forward's")
 
 // An editor reaches a path on the host, percent-encoded as a URL path.
 expect(
@@ -162,11 +205,7 @@ expect(verdictOf(json("[]")), nil, "bytes that are no verdict")
 expect(verdictOf(json("not json")), nil, "bytes that are no JSON")
 
 // What the app does with a verdict's acts, by where the click was sent.
-func forwardVia(_ file: String) -> Route {
-  .forward(
-    entry: ForwardEntry(file: file, name: ForwardName(file: file)!, modified: Date()),
-    socket: "/fwd/\(file)")
-}
+func forwardVia(_ file: String) -> Route { .forward(entry(file)) }
 let named = forwardVia("\(id).web.eu-1.sock")
 let partial = verdictOf(json(#"{"ok":true,"output":"","desktopActs":[{"kind":"copy","text":"hi"}],"desktopError":"cannot open the remote file"}"#))
 if case .accepted(let acts) = partial {
@@ -225,6 +264,155 @@ for act in [DesktopAct.unknown("burn"), .malformed("a copy with no text")] {
   } else {
     expect(false, true, "an act the app cannot carry out is told: \(act)")
   }
+}
+
+// The socket half against real unix sockets, each scene in a directory of its
+// own, so what the walk is handed is what the kernel says of a socket file, not
+// what a test says it says.
+
+// A daemon whose answer the test reads on a socket that has gone away must be
+// an EPIPE, not the end of the run.
+signal(SIGPIPE, SIG_IGN)
+
+// A socket listening at `path`.
+func listener(at path: String) -> Int32 {
+  let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+  guard fd >= 0, case .success(var addr) = unixAddress(path) else { fatalError("socket \(path)") }
+  let bound = withUnsafePointer(to: &addr) {
+    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+      bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+    }
+  }
+  guard bound == 0, listen(fd, 8) == 0 else { fatalError(errnoText("bind \(path)")) }
+  return fd
+}
+
+// A forward file whose ssh connection has ended: the socket was bound and
+// listened on, and its holder is gone, leaving the file.
+func staleSocket(at path: String) { close(listener(at: path)) }
+
+// A daemon at `path` that takes one frame and answers it with an accepted
+// verdict. It keeps the frame before it answers, so once a click it answered is
+// delivered, the frame is there to read.
+final class OneFrameDaemon {
+  private var received: [String: Any] = [:]
+  private let kept = DispatchSemaphore(value: 0)
+
+  init(at path: String) {
+    let fd = listener(at: path)
+    DispatchQueue.global().async { [self] in
+      let taken = accept(fd, nil, nil)
+      let header = readAll(taken, FRAME_HEADER_BYTES)
+      let body = readAll(taken, frameLength(header))
+      received = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
+      kept.signal()
+      let answer = json(#"{"ok":true,"output":""}"#)
+      var length = UInt32(answer.count).bigEndian
+      var reply = Data(bytes: &length, count: FRAME_HEADER_BYTES)
+      reply.append(answer)
+      _ = reply.withUnsafeBytes { write(taken, $0.baseAddress!, reply.count) }
+      close(taken)
+      close(fd)
+    }
+  }
+
+  // The frame it took. Read it only once a click it answered was delivered.
+  func took() -> [String: Any] {
+    kept.wait()
+    return received
+  }
+}
+
+func readAll(_ fd: Int32, _ count: Int) -> Data {
+  var data = Data(count: count)
+  var got = 0
+  while got < count {
+    let n = data.withUnsafeMutableBytes { read(fd, $0.baseAddress! + got, count - got) }
+    if n <= 0 { break }
+    got += n
+  }
+  return data.prefix(got)
+}
+
+// A directory of the scene's own with a forwards directory in it, short enough
+// for a socket's path, removed after.
+func scene(_ what: String, _ body: (_ dir: String, _ remote: String) -> Void) {
+  var template = Array("/tmp/ccb-uh-XXXXXX".utf8CString)
+  guard let made = mkdtemp(&template) else { fatalError(errnoText("mkdtemp")) }
+  let dir = String(cString: made)
+  let remote = dir + "/remote"
+  guard mkdir(remote, 0o700) == 0 else { fatalError(errnoText("mkdir \(remote)")) }
+  body(dir, remote)
+  do {
+    try FileManager.default.removeItem(atPath: dir)
+  } catch {
+    expect(error.localizedDescription, "", "\(what): its directory is removed")
+  }
+}
+
+let signed = "cc-candybar://copy?t=x#\(id)/abc"
+
+func delivered(_ remote: String, own: String) -> Delivery {
+  deliver(signed, via: try! routesOf(signed, own: own, directory: remote, listing: { listing(of: remote) }).get())
+}
+
+scene("a stale forward file naming this Mac's own key") { dir, remote in
+  staleSocket(at: "\(remote)/\(id).self.sock")
+  let own = OneFrameDaemon(at: "\(dir)/own")
+  let delivery = delivered(remote, own: "\(dir)/own")
+  expect(delivery.sent, .delivered(acts: nil), "a click this Mac's daemon drew lands while a forward file nothing listens on names its key")
+  expect(delivery.route, .own(socket: "\(dir)/own"), "on this Mac's daemon")
+  expect(delivery.passed.count, 1, "the stale forward file is in the click's record")
+  expect(delivery.passed.first?.contains("\(remote)/\(id).self.sock: Connection refused") ?? false, true, "as the file and what connect returned: \(delivery.passed)")
+  if case .delivered = delivery.sent {
+    let frame = own.took()
+    expect(frame["url"] as? String, signed, "this Mac's daemon got the link")
+    expect(frame["actsOn"] as? String, ACTS_ON_DAEMON, "as its own, acting here")
+  }
+}
+
+scene("a live forward beside a dead one") { dir, remote in
+  staleSocket(at: "\(remote)/\(id).dead.sock")
+  let live = OneFrameDaemon(at: "\(remote)/\(id).live.sock")
+  // No daemon on this Mac: a link that reached it would be lost, not landed.
+  let delivery = delivered(remote, own: "\(dir)/own")
+  expect(delivery.sent, .delivered(acts: nil), "a click on another machine's bar lands down the live forward beside a dead one")
+  expect(delivery.route.socket, "\(remote)/\(id).live.sock", "on the live forward")
+  if case .delivered = delivery.sent {
+    expect(live.took()["actsOn"] as? String, ACTS_ON_DESKTOP, "asking for its acts back here")
+  }
+}
+
+scene("every forward dead and no daemon here") { dir, remote in
+  staleSocket(at: "\(remote)/\(id).web.sock")
+  let delivery = delivered(remote, own: "\(dir)/own")
+  expect(delivery.route, .own(socket: "\(dir)/own"), "a click no forward takes goes to this Mac's daemon")
+  guard case .failed(let why) = delivery.sent else {
+    expect("\(delivery.sent)", "failed", "and is lost when no daemon is here")
+    return
+  }
+  let said = notice(why, passed: delivery.passed)
+  expect(said.contains("connect \(dir)/own: "), true, "its notice says what connecting to this Mac's daemon returned: \(said)")
+  expect(said.contains("no ssh forward for the link's key took the connection: connect \(remote)/\(id).web.sock: Connection refused"), true, "and names the dead forward: \(said)")
+}
+
+scene("a forward's path that is no socket") { dir, remote in
+  expect(FileManager.default.createFile(atPath: "\(remote)/\(id).file.sock", contents: Data()), true, "a regular file at a forward's path")
+  let own = OneFrameDaemon(at: "\(dir)/own")
+  let delivery = delivered(remote, own: "\(dir)/own")
+  expect(delivery.sent, .delivered(acts: nil), "a file that is no socket does not stop the click")
+  expect(delivery.passed.count, 1, "and is in its record")
+  expect(delivery.passed.first?.contains("\(remote)/\(id).file.sock") ?? false, true, "as the file and what connect returned: \(delivery.passed)")
+  if case .delivered = delivery.sent { _ = own.took() }
+}
+
+scene("a forward file gone after the listing") { dir, remote in
+  let own = OneFrameDaemon(at: "\(dir)/own")
+  let gone = entry("\(id).gone.sock", in: remote)
+  let delivery = deliver(signed, via: Routes(forwards: [gone], own: "\(dir)/own"))
+  expect(delivery.sent, .delivered(acts: nil), "a forward file gone after the listing does not stop the click")
+  expect(delivery.passed.first?.contains("\(gone.socket): No such file or directory") ?? false, true, "and is in its record as what connect returned: \(delivery.passed)")
+  if case .delivered = delivery.sent { _ = own.took() }
 }
 
 if failures > 0 {
