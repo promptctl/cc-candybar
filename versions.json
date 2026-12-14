@@ -2,6 +2,119 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1096",
+      "ref": "refs/pull/1096/merge",
+      "sha": "902501f2b4e3bc9f8e257523159055a577f8619b",
+      "timestamp": "2026-12-14T15:02:46.910Z",
+      "commits": [
+        {
+          "sha": "902501f2b4e3bc9f8e257523159055a577f8619b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T15:01:23Z",
+          "message": "Merge 61fc8e02c419e1fc80bd2a9b01fa9e7fdf43697a into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "61fc8e02c419e1fc80bd2a9b01fa9e7fdf43697a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:01:08-07:00",
+          "message": "docs(agents): the attach relaunch is Claude Code's, and says so\n\nEvery step of the attach relaunch is Claude Code's: its process records,\nexecutable, version probe, arguments and session variables, and its own\nruntime with the launcher's preload. So an agent's definition allows it\nwith a flag rather than supplying the steps. The module and the flag now\nsay this.\n"
+        },
+        {
+          "sha": "9d639072c2a89c20539a0e14e851689d4fadcbd6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:55:45-07:00",
+          "message": "fix(agents): a session's programs see its own agent's variables\n\nA program run for an Antigravity CLI session got Claude Code's session\nid, project and config directory variables, written by the host as\nthough every session were Claude Code's. Each definition now names the\nvariables its agent sets in the shells it spawns: Claude Code's three,\nand Antigravity CLI's conversation id and app data directory. The host\nwrites only those. A program run for a session sees what the agent's own\nshells see, and what its client reported of an outer session stays as it\nwas.\n\nThe registration keys on the session's data directory, which the\ncheckpoint read once through the agent's definition, not on Claude\nCode's directory hint. The stats sighting carries that data directory\ntoo. The session book stops keeping Claude Code's directory, which\nnothing read back.\n"
+        },
+        {
+          "sha": "a6d21ea15ab16c1b737661c287774b68e5053640",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:47:06-07:00",
+          "message": "refactor(agents): each hook profile parses its payload once\n\nAn agent's hook profile read the payload in four separate calls, and the\ncheckpoint cast the raw payload for each one and assembled the pending\nsession id from the agent's own parts. The profile now has one parse\nthat returns the session the payload names, its sections and its facts.\nThe checkpoint calls it once and parses the session id it returns.\n\nA null model now means no model chosen yet, from any agent, so the\nper-agent flag that allowed it is gone. A model an agent names still\nneeds both strings.\n\nWhat keeps Antigravity CLI's prompt from a typed line (a pending tool\nconfirmation, or a Vim mode other than Insert) is now a fact its parse\nreads off the payload. The slash click refuses on that fact, so prompt\ndrivers no longer read raw passthrough fields when a click arrives.\n"
+        },
+        {
+          "sha": "0b6d0daad13648ee62fbc79b2fce92e91f18a502",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:36:12-07:00",
+          "message": "fix(install): a row per registered agent, presence asked where install acts\n\nInstall's targets were a hand list beside the registry, so an agent\nadded there and not here would never be configured or verified, with\nnothing said. Install now has a row for each registered agent (its\ntarget, or none for a feeder, which starts its own client), and a unit\ntest holds the rows to the registry. A target names the directory whose\npresence says its agent is on the machine, and install asks the disk\nwhen it acts rather than when the list is built.\n\nThe daemon's check on a typed line's agent is the parse of an id that\ncrossed the renderer's wire, and its comment now says so: the click's\npane and agent are one moment's, and the refusal is the renderer's.\n"
+        },
+        {
+          "sha": "fbd7309da74f8aff6cd92aa8aacfb4c1484afdeb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:34:12-07:00",
+          "message": "fix(agents): say why an agent was chosen, and borrow no agent's facts\n\nThe render record names how the checkpoint chose the session's agent\n(its profile matched, it named itself, or it fell to Claude Code), so a\npayload that stopped matching its profile is visible.\n\nAn agent with no window of its own no longer fills Claude Code's 200k:\neach definition holds its fallback window, Claude Code's 200k and none\nfor Antigravity CLI or a feeder, whose context reads as tokens with no\nshare. The bundled context segment draws a share only of a known window.\n\nAntigravity CLI keeps its own list of the keys it sends instead of\nClaude Code's. Its transcript path is the brain path the hook names\nunder the session's app data directory, with no disk probe on each tick.\nA planner step the person cancelled starts no calls. A unit test holds\nthe parse worker's dialect table to every registered definition.\n"
+        },
+        {
+          "sha": "cc669eb845cc118c8aff0dc1e27a7f6de6e05885",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:10:53-07:00",
+          "message": "fix(pricing): a family prices one version, and a short sum says so\n\nA model family stood for every model whose id contained its name, so\nclaude-opus-4-7 was priced as Opus 4 and claude-sonnet-5-0 as Sonnet\n4.5. A family now names one version under its other spellings\n(a provider prefix, a date, a dotted version), and the bare haiku,\nopus and sonnet catch-alls are gone.\n\nA session or day with responses no price was found for showed the\npriced sum as its whole cost. The usage now counts those responses\nbeside the cost, the session and today payloads carry the count, and\nthe bundled cost segments draw such a cost as at least its sum (≥).\nA cost the agent states itself leaves nothing out.\n"
+        },
+        {
+          "sha": "14ad32ca9e52bad5411d34d3741ae437ae086b79",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:42:06-07:00",
+          "message": "refactor(agents): drop the readers no agent calls, keep the reasons\n\nClaude's directory walk and its single-file statusline reader have no\ncaller once each agent lists its own transcripts and install reads each\ntarget's own settings, so they go. The memory test walks the transcript\ntree through the daemon's gated listing, the walk the store really runs.\n\nParsedEntry's field reasons and the line parse's reasons come back where\nthe types now live, and the hook validator keeps its trust-boundary\nmarker. The sighting contract and the feeder guide describe the shape\nthe type has: no feeder-declared capabilities, since an agent's actions\ncome from its definition. The Antigravity draft test uses prompt rows\ncaptured from a live agy pane.\n"
+        },
+        {
+          "sha": "69f30b505e4fd329ea516da15a16ebcf6a16bc15",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:31:02-07:00",
+          "message": "fix(pricing): a model no table names has no price, never Sonnet's\n\nA response whose model the price table does not name (a Gemini response\nfrom Antigravity CLI, a model newer than the table) or that names none\nused to be priced at Sonnet's rates: a cost nobody paid. Now it has no\nprice. It adds nothing to the session's or the day's cost, each file's\nfold counts such responses by model, and the store logs what the cost\nleaves out. A session none of whose responses could be priced has no\ncost, which is not a cost of nothing. A response that used no tokens\nstill costs nothing whatever its model.\n"
+        },
+        {
+          "sha": "bf00fe4e238b243644955565a2069d0347029727",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:22:36-07:00",
+          "message": "fix(install): configure and verify each agent's statusline by its own rules\n\nInstall has one target per agent that installs, named by the agent's\ndefinition. Each target reads its own settings dialect, so Claude Code\nrefuses a boolean statusLine while Antigravity CLI reads `true` as a\nstatusline to configure and `false` as the person's, kept unless --force.\n\nInstall configures every agent on this machine (or the one its flag\nnames) and asks each configured statusline which bundle it runs; a deploy\nasks every agent's. The first answer naming a bundle records it, each\nafter it is measured against that bundle, and every agent's outcome is\nreported. Antigravity CLI's settings are located from the installer's own\nenvironment, honoring ANTIGRAVITY_APP_DATA_DIR, and the report is built\nfrom the targets themselves.\n"
+        },
+        {
+          "sha": "5bca3b54bf4cfa2e4c1c1f650ba66bb801c2f8d1",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:09:10-07:00",
+          "message": "fix(agents): Antigravity's readers report what they cannot read\n\nA planner step whose tool call has no name, or whose update_steps plan\ncannot be read, is dropped with its reason, so the fold reports it rather\nthan drawing activity with a call missing. An empty string is no value in\nAntigravity's text fields: an empty model is no model, and an empty\nsession name or effort falls through to the next spelling of it.\n\nThe pre-conversation rule (a context window of size 0 is no window)\nbelongs to Antigravity's reader; the shared reader reads the size as the\nhook states it. The message kind for what the harness itself writes is\nnamed for that concept, harness, rather than for Claude Code.\n"
+        },
+        {
+          "sha": "404cead0a16b27c7d5e78e93ce74af0a693120d7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:01:03-07:00",
+          "message": "refactor(agents): read each transcript in its agent's dialect\n\nA transcript reader carries the transcript's path together with its\nagent's dialect, and only the dialect's id crosses to the parse worker,\nwhich resolves it through the one table of dialects. Nothing sniffs a\nline to guess which agent wrote it, so one dialect's field names can no\nlonger be read as another's, and the shared line reader no longer imports\nupward into the agents.\n\nThe cache-expiry tail scan uses the dialect's own cache-hit filter; the\nday scan ingests every session in its target's dialect; sidechains are\nread in their session's dialect.\n"
+        },
+        {
+          "sha": "7610de18d5367638d3bc5976af06c61ad3dc8b53",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T05:47:21-07:00",
+          "message": "refactor(agents): one agent definition, looked up once, read everywhere\n\nThe checkpoint chooses the payload's agent once and the sighting carries its\nid; every later reader resolves it through one total lookup. The host\nadapters, the sighting's capabilities and the per-agent Claude fallbacks are\nfolded into the definition.\n\n- A session's identity is a conversation, or the agent's process before one\n  starts; a pending tick with no process is refused, not shared.\n- Pane typing, the relaunch and the resume take the session's own agent:\n  no Claude prompt driver default, no name check, no `claude --resume` for a\n  feeder (its `⎘ resume` is hidden).\n- The data directory is read once at the checkpoint from the session's\n  environment; autocompact, today and the process record read it from the\n  sighting. An agent with no transcript tree has no `today`, not a zero.\n- The today scan stats, cuts off and checks ids in one walk; each agent\n  only lists where its transcripts are.\n- Facts are the one source of effort, session name and width; a session\n  with no model chosen has no model in its payload.\n- One RFC 3339 parser for every agent's timestamps, pure enough for the\n  portable renderer; a month-13 date is no date.\n- An Antigravity session's limits are its model family's buckets only; an\n  unreadable bucket is the hook's failure on the bar.\n- `cc-candybar <renderer>` refuses a shell that names two agents' sessions.\n- Every render event names the agent the checkpoint read the payload as.\n"
+        },
+        {
+          "sha": "3d23ecabe27228bec058a14d6399a87b3dd8df25",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T05:08:16-07:00",
+          "message": "refactor(agents): the today lane takes only a scan target\n\ndeclareToday accepted a directory string or a TodayTarget and fell back to Claude Code's layout for the string; every daemon caller already passes a target, so the store takes only the target and the tests build theirs.\n"
+        },
+        {
+          "sha": "2c3a4f24a8d703eacefcabe4b378a7518c9faebc",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T04:54:25-07:00",
+          "message": "feat(agents): draw the bar in Antigravity CLI through one agent definition per coding agent\n\nClaude Code, Antigravity CLI and muse are each an AgentDefinition chosen from the hook payload: hook parsing, the facts the agent can supply, pane actions, resume, and settings location. Install writes Antigravity CLI's statusline alongside Claude Code's. Refs brandon-agent-launcher-sr1q.d3i.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1099",
       "ref": "refs/pull/1099/merge",
       "sha": "594a4752cf3c764a03ec7bf4924096b48e09ca98",
@@ -155,77 +268,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T06:20:36-07:00",
           "message": "fix(render): a statusline request draws once and never waits for a newer world state\n\nA request draws once from the world state the daemon holds and answers.\nThe wait that held a request for a newer world state is deleted, with the\nworld-state sequence number, the draw's report of what it still owes, the\nwait's endings and deadline budget, and the pending reasons that only\ndecided whether to wait. Pending is one state.\n\nWorld-state delivery reads the session's document when the renderer's\nmailbox slot comes up, so an older document can no longer reach the\nrenderer after a newer one (the race behind \"world state seq N ... does\nnot follow the held seq M\").\n\nThe client still sends its deadline; the daemon reads it for lateness\ndiagnostics and to abandon a draw whose client has hung up.\n\nRefs: brandon-render-1mo2.k8q\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1096",
-      "ref": "refs/pull/1096/merge",
-      "sha": "2649e7c2ee24f661510c9a744fd2a431e94c36d8",
-      "timestamp": "2026-12-14T13:48:49.964Z",
-      "commits": [
-        {
-          "sha": "2649e7c2ee24f661510c9a744fd2a431e94c36d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T13:47:22Z",
-          "message": "Merge 14ad32ca9e52bad5411d34d3741ae437ae086b79 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
-        },
-        {
-          "sha": "14ad32ca9e52bad5411d34d3741ae437ae086b79",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:42:06-07:00",
-          "message": "refactor(agents): drop the readers no agent calls, keep the reasons\n\nClaude's directory walk and its single-file statusline reader have no\ncaller once each agent lists its own transcripts and install reads each\ntarget's own settings, so they go. The memory test walks the transcript\ntree through the daemon's gated listing, the walk the store really runs.\n\nParsedEntry's field reasons and the line parse's reasons come back where\nthe types now live, and the hook validator keeps its trust-boundary\nmarker. The sighting contract and the feeder guide describe the shape\nthe type has: no feeder-declared capabilities, since an agent's actions\ncome from its definition. The Antigravity draft test uses prompt rows\ncaptured from a live agy pane.\n"
-        },
-        {
-          "sha": "69f30b505e4fd329ea516da15a16ebcf6a16bc15",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:31:02-07:00",
-          "message": "fix(pricing): a model no table names has no price, never Sonnet's\n\nA response whose model the price table does not name (a Gemini response\nfrom Antigravity CLI, a model newer than the table) or that names none\nused to be priced at Sonnet's rates: a cost nobody paid. Now it has no\nprice. It adds nothing to the session's or the day's cost, each file's\nfold counts such responses by model, and the store logs what the cost\nleaves out. A session none of whose responses could be priced has no\ncost, which is not a cost of nothing. A response that used no tokens\nstill costs nothing whatever its model.\n"
-        },
-        {
-          "sha": "bf00fe4e238b243644955565a2069d0347029727",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:22:36-07:00",
-          "message": "fix(install): configure and verify each agent's statusline by its own rules\n\nInstall has one target per agent that installs, named by the agent's\ndefinition. Each target reads its own settings dialect, so Claude Code\nrefuses a boolean statusLine while Antigravity CLI reads `true` as a\nstatusline to configure and `false` as the person's, kept unless --force.\n\nInstall configures every agent on this machine (or the one its flag\nnames) and asks each configured statusline which bundle it runs; a deploy\nasks every agent's. The first answer naming a bundle records it, each\nafter it is measured against that bundle, and every agent's outcome is\nreported. Antigravity CLI's settings are located from the installer's own\nenvironment, honoring ANTIGRAVITY_APP_DATA_DIR, and the report is built\nfrom the targets themselves.\n"
-        },
-        {
-          "sha": "5bca3b54bf4cfa2e4c1c1f650ba66bb801c2f8d1",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:09:10-07:00",
-          "message": "fix(agents): Antigravity's readers report what they cannot read\n\nA planner step whose tool call has no name, or whose update_steps plan\ncannot be read, is dropped with its reason, so the fold reports it rather\nthan drawing activity with a call missing. An empty string is no value in\nAntigravity's text fields: an empty model is no model, and an empty\nsession name or effort falls through to the next spelling of it.\n\nThe pre-conversation rule (a context window of size 0 is no window)\nbelongs to Antigravity's reader; the shared reader reads the size as the\nhook states it. The message kind for what the harness itself writes is\nnamed for that concept, harness, rather than for Claude Code.\n"
-        },
-        {
-          "sha": "404cead0a16b27c7d5e78e93ce74af0a693120d7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:01:03-07:00",
-          "message": "refactor(agents): read each transcript in its agent's dialect\n\nA transcript reader carries the transcript's path together with its\nagent's dialect, and only the dialect's id crosses to the parse worker,\nwhich resolves it through the one table of dialects. Nothing sniffs a\nline to guess which agent wrote it, so one dialect's field names can no\nlonger be read as another's, and the shared line reader no longer imports\nupward into the agents.\n\nThe cache-expiry tail scan uses the dialect's own cache-hit filter; the\nday scan ingests every session in its target's dialect; sidechains are\nread in their session's dialect.\n"
-        },
-        {
-          "sha": "7610de18d5367638d3bc5976af06c61ad3dc8b53",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T05:47:21-07:00",
-          "message": "refactor(agents): one agent definition, looked up once, read everywhere\n\nThe checkpoint chooses the payload's agent once and the sighting carries its\nid; every later reader resolves it through one total lookup. The host\nadapters, the sighting's capabilities and the per-agent Claude fallbacks are\nfolded into the definition.\n\n- A session's identity is a conversation, or the agent's process before one\n  starts; a pending tick with no process is refused, not shared.\n- Pane typing, the relaunch and the resume take the session's own agent:\n  no Claude prompt driver default, no name check, no `claude --resume` for a\n  feeder (its `⎘ resume` is hidden).\n- The data directory is read once at the checkpoint from the session's\n  environment; autocompact, today and the process record read it from the\n  sighting. An agent with no transcript tree has no `today`, not a zero.\n- The today scan stats, cuts off and checks ids in one walk; each agent\n  only lists where its transcripts are.\n- Facts are the one source of effort, session name and width; a session\n  with no model chosen has no model in its payload.\n- One RFC 3339 parser for every agent's timestamps, pure enough for the\n  portable renderer; a month-13 date is no date.\n- An Antigravity session's limits are its model family's buckets only; an\n  unreadable bucket is the hook's failure on the bar.\n- `cc-candybar <renderer>` refuses a shell that names two agents' sessions.\n- Every render event names the agent the checkpoint read the payload as.\n"
-        },
-        {
-          "sha": "3d23ecabe27228bec058a14d6399a87b3dd8df25",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T05:08:16-07:00",
-          "message": "refactor(agents): the today lane takes only a scan target\n\ndeclareToday accepted a directory string or a TodayTarget and fell back to Claude Code's layout for the string; every daemon caller already passes a target, so the store takes only the target and the tests build theirs.\n"
-        },
-        {
-          "sha": "2c3a4f24a8d703eacefcabe4b378a7518c9faebc",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T04:54:25-07:00",
-          "message": "feat(agents): draw the bar in Antigravity CLI through one agent definition per coding agent\n\nClaude Code, Antigravity CLI and muse are each an AgentDefinition chosen from the hook payload: hook parsing, the facts the agent can supply, pane actions, resume, and settings location. Install writes Antigravity CLI's statusline alongside Claude Code's. Refs brandon-agent-launcher-sr1q.d3i.\n"
         }
       ]
     },
