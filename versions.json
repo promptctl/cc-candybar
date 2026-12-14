@@ -2,6 +2,133 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1105",
+      "ref": "refs/pull/1105/merge",
+      "sha": "351faa8ac37e115f1c47a59a350b024c7642e866",
+      "timestamp": "2026-12-14T19:35:51.339Z",
+      "commits": [
+        {
+          "sha": "351faa8ac37e115f1c47a59a350b024c7642e866",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:32:55-07:00",
+          "message": "Merge b97f74d9dfa88bf75b7613778bf380045e7128b9 into d7d4e07bb289b741ebf9ae6f69926501e3b79da2\n"
+        },
+        {
+          "sha": "b97f74d9dfa88bf75b7613778bf380045e7128b9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:32:53-07:00",
+          "message": "Merge branch 'main' into conditionals/utils"
+        },
+        {
+          "sha": "d6d58916c43a9caef985b5f2634509520803d56e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:05:43-07:00",
+          "message": "Merge branch 'main' into conditionals/utils"
+        },
+        {
+          "sha": "665b0364b407f2e5614f092aca7b8028571c63c4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:02:51-07:00",
+          "message": "Merge branch 'main' into conditionals/utils"
+        },
+        {
+          "sha": "dd03f43eb876ee4536f873f9911a108f08d85168",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:56:37-07:00",
+          "message": "fix(utils): list every aggregate slot and read descriptors only within the budget\n"
+        },
+        {
+          "sha": "8593d375309fcd1f5a89473f73e78d8c8cbb8b56",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:41:59-07:00",
+          "message": "fix(utils): recognise an error's slot without node:util, so the portable renderer builds\n"
+        },
+        {
+          "sha": "5971119a1d8b9dc853572f625a7f03def034f46e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:34:03-07:00",
+          "message": "refactor(utils): address law review pass 2 — one stamp spelling, absent activity keys, native-error slot, free trailing holes, typed name absence\n"
+        },
+        {
+          "sha": "763646decc9a97b4994c75ced4ccb485531e7e04",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:25:01-07:00",
+          "message": "style(utils): array type spelling\n"
+        },
+        {
+          "sha": "f910eeb609a4836b648aee24ebe80d9c85e5bd6d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:17:00-07:00",
+          "message": "refactor(utils): address law review pass 1 — branded stamp, one budget, total parses, one realm-safe reader, complete token counts\n"
+        },
+        {
+          "sha": "40541c402faf19619c8e91e8bb14e7c43500676b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:10-07:00",
+          "message": "test(utils): drop an unused lint directive\n"
+        },
+        {
+          "sha": "0ac139fa0ed08de31004cc9004390a99d83f9fdc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:06:45-07:00",
+          "message": "refactor(utils): one synchronous staging for both publishes\n"
+        },
+        {
+          "sha": "f9548c510d4473b2bd4ce8a7630f9e467a0ac961",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:41-07:00",
+          "message": "refactor(utils): one model-version reading feeds both model renderings\n"
+        },
+        {
+          "sha": "9c14f0e2ab246de65a7872a687da5cc7d66f24b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:53-07:00",
+          "message": "refactor(utils): read transcript fields through one shape-blind accessor; usage none is no counts\n"
+        },
+        {
+          "sha": "94d4fe693ace3acb586aabe446f4cf30e820a8e7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:03-07:00",
+          "message": "refactor(utils): one boundary opens a transcript file; no-stamp is an ordinary key\n"
+        },
+        {
+          "sha": "bd983b6a6d394fcec13844cfe99f29ee336cc390",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:16-07:00",
+          "message": "test(utils): format describe-value test\n"
+        },
+        {
+          "sha": "ff9cd2336562ec83590ff0877f4c8dc7cd6490b6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:13-07:00",
+          "message": "refactor(utils): describe a value by kind tables, not per-site branches\n"
+        },
+        {
+          "sha": "a57cfe5df1d4a8fc674600971dba6cb7af51c0f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:54:25-07:00",
+          "message": "test(utils): characterize describe-value's output\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1102",
       "ref": "refs/pull/1102/merge",
       "sha": "e2b818684b9bdf08a82e8a15018526a6f48bf9a2",
@@ -614,126 +741,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:19:37-07:00",
           "message": "feat(agents): an agent's launch says how its session is named at birth\n\nA bar that sights a session when candybar starts its agent has to name the\nsession the agent's own reports will name, or one agent shows as two. That\nis a fact of each agent, so it lives on its launch: Claude Code takes the id\ncandybar chooses after --session-id, and Antigravity CLI names a session\nwith no conversation yet by its own process id. freshLaunchOf is the one\nprojection that turns it into a start command and the session the started\nprocess is; the agy hook reads the same prefix, so the two cannot drift.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1105",
-      "ref": "refs/pull/1105/merge",
-      "sha": "fde41138e977382aed5233b3e98a0b86ef5bd584",
-      "timestamp": "2026-12-14T19:08:41.100Z",
-      "commits": [
-        {
-          "sha": "fde41138e977382aed5233b3e98a0b86ef5bd584",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:05:46Z",
-          "message": "Merge d6d58916c43a9caef985b5f2634509520803d56e into 88547fe4c40d6a5840fd8c158a4d52e3c38b449f\n"
-        },
-        {
-          "sha": "d6d58916c43a9caef985b5f2634509520803d56e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:05:43-07:00",
-          "message": "Merge branch 'main' into conditionals/utils"
-        },
-        {
-          "sha": "665b0364b407f2e5614f092aca7b8028571c63c4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:02:51-07:00",
-          "message": "Merge branch 'main' into conditionals/utils"
-        },
-        {
-          "sha": "dd03f43eb876ee4536f873f9911a108f08d85168",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:56:37-07:00",
-          "message": "fix(utils): list every aggregate slot and read descriptors only within the budget\n"
-        },
-        {
-          "sha": "8593d375309fcd1f5a89473f73e78d8c8cbb8b56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:41:59-07:00",
-          "message": "fix(utils): recognise an error's slot without node:util, so the portable renderer builds\n"
-        },
-        {
-          "sha": "5971119a1d8b9dc853572f625a7f03def034f46e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:34:03-07:00",
-          "message": "refactor(utils): address law review pass 2 — one stamp spelling, absent activity keys, native-error slot, free trailing holes, typed name absence\n"
-        },
-        {
-          "sha": "763646decc9a97b4994c75ced4ccb485531e7e04",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:25:01-07:00",
-          "message": "style(utils): array type spelling\n"
-        },
-        {
-          "sha": "f910eeb609a4836b648aee24ebe80d9c85e5bd6d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:17:00-07:00",
-          "message": "refactor(utils): address law review pass 1 — branded stamp, one budget, total parses, one realm-safe reader, complete token counts\n"
-        },
-        {
-          "sha": "40541c402faf19619c8e91e8bb14e7c43500676b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:08:10-07:00",
-          "message": "test(utils): drop an unused lint directive\n"
-        },
-        {
-          "sha": "0ac139fa0ed08de31004cc9004390a99d83f9fdc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:06:45-07:00",
-          "message": "refactor(utils): one synchronous staging for both publishes\n"
-        },
-        {
-          "sha": "f9548c510d4473b2bd4ce8a7630f9e467a0ac961",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:05:41-07:00",
-          "message": "refactor(utils): one model-version reading feeds both model renderings\n"
-        },
-        {
-          "sha": "9c14f0e2ab246de65a7872a687da5cc7d66f24b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:04:53-07:00",
-          "message": "refactor(utils): read transcript fields through one shape-blind accessor; usage none is no counts\n"
-        },
-        {
-          "sha": "94d4fe693ace3acb586aabe446f4cf30e820a8e7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:03:03-07:00",
-          "message": "refactor(utils): one boundary opens a transcript file; no-stamp is an ordinary key\n"
-        },
-        {
-          "sha": "bd983b6a6d394fcec13844cfe99f29ee336cc390",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:59:16-07:00",
-          "message": "test(utils): format describe-value test\n"
-        },
-        {
-          "sha": "ff9cd2336562ec83590ff0877f4c8dc7cd6490b6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:59:13-07:00",
-          "message": "refactor(utils): describe a value by kind tables, not per-site branches\n"
-        },
-        {
-          "sha": "a57cfe5df1d4a8fc674600971dba6cb7af51c0f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:54:25-07:00",
-          "message": "test(utils): characterize describe-value's output\n"
         }
       ]
     },
