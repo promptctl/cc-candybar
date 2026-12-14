@@ -28,7 +28,6 @@ import {
   type LayoutNode,
   type RawDslConfig,
   type RootFragment,
-  type SegmentDecl,
   type SegmentNode,
   type VariableDecl,
 } from "../dsl-types.js";
@@ -1605,9 +1604,7 @@ export function validateDeclarations(
 
 // The target an action writes or resets, with the field that names it; none
 // for an action that writes no file.
-function writtenTarget(
-  a: ActionDecl,
-): {
+function writtenTarget(a: ActionDecl): {
   readonly discriminator: "persist" | "reset";
   readonly key: string;
 } | null {
