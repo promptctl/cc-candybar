@@ -44,36 +44,14 @@ const KEY_OF_FIELD: ReadonlyMap<string, string> = new Map(
 export const settingFieldOf = (key: string): ControlledField | undefined =>
   FIELD_OF_KEY.get(key);
 
-// [LAW:single-enforcer] Where a session key's pick sits in a layer — a
-// setting's field under `globals`, a placement setting under `placements` —
-// and the file value a pick is there (undefined for one its field's kind
-// cannot hold). Undefined for a key that is no setting's (an open menu, a
-// held error). The one place a key's kind is asked.
-interface Slot {
-  readonly path: readonly [string, string];
-  readonly lift: (pick: string) => FileValue | undefined;
-}
-
-function slotOf(key: string): Slot | undefined {
-  const field = FIELD_OF_KEY.get(key);
-  if (field !== undefined) {
-    return {
-      path: ["globals", field],
-      lift: (pick) => {
-        const lifted = liftToFile(field, pick);
-        return "value" in lifted ? lifted.value : undefined;
-      },
-    };
-  }
-  return isPlacementSetting(key)
-    ? { path: ["placements", key], lift: (pick) => pick }
-    : undefined;
-}
-
 // The value a pick is in a config file, or undefined for a pick no file can
-// hold.
-const fileValueOf = (key: string, pick: string): FileValue | undefined =>
-  slotOf(key)?.lift(pick);
+// hold as its field's kind.
+function fileValueOf(key: string, pick: string): FileValue | undefined {
+  const field = FIELD_OF_KEY.get(key);
+  if (field === undefined) return isPlacementSetting(key) ? pick : undefined;
+  const lifted = liftToFile(field, pick);
+  return "value" in lifted ? lifted.value : undefined;
+}
 
 // [LAW:parse-dont-validate] Picks of settings a config layer can hold: each
 // key a setting's, each pick a value of its field's kind. Only
@@ -240,10 +218,12 @@ export function sessionConfigWith(
   settings: SettingPicks,
 ): string | null {
   if (config.kind === "unreadable") return config.text;
-  // Both kinds of session setting are edited by their address, keeping
-  // existing comments and fields that this build cannot read. A key of
-  // `SettingPicks` has a slot by construction.
-  const pathOf = (key: string): readonly [string, string] => slotOf(key)!.path;
+  // [LAW:single-enforcer] Both kinds of session setting are edited by their
+  // address. Keep existing comments and fields that this build cannot read.
+  const pathOf = (key: string): readonly [string, string] => {
+    const field = FIELD_OF_KEY.get(key);
+    return field === undefined ? ["placements", key] : ["globals", field];
+  };
   if (config.text === null) {
     if (settings.size === 0) return null;
     const sections: Record<string, Record<string, FileValue>> = {};

@@ -352,25 +352,21 @@ export function movableTextOf(text: string, node: Node): string {
 }
 
 // Every span inside `node` whose bytes are a string's — a value or a key.
+// Exhaustive by kind, so a new kind is a compile error here.
 function literalSpans(node: Node): readonly Span[] {
-  return (LITERAL_SPANS[node.kind] as (n: Node) => readonly Span[])(node);
+  switch (node.kind) {
+    case "object":
+      return node.entries.flatMap((e) => [e.keySpan, ...literalSpans(e.value)]);
+    case "array":
+      return node.elements.flatMap(literalSpans);
+    case "string":
+      return [node.span];
+    case "number":
+    case "boolean":
+    case "null":
+      return [];
+  }
 }
-
-// [LAW:dataflow-not-control-flow] One row per node kind, so a new kind is a
-// compile error here rather than a silent "holds no string".
-const LITERAL_SPANS: {
-  readonly [K in Node["kind"]]: (
-    node: Extract<Node, { readonly kind: K }>,
-  ) => readonly Span[];
-} = {
-  object: (node) =>
-    node.entries.flatMap((e) => [e.keySpan, ...literalSpans(e.value)]),
-  array: (node) => node.elements.flatMap(literalSpans),
-  string: (node) => [node.span],
-  number: () => [],
-  boolean: () => [],
-  null: () => [],
-};
 
 // ─── Text generation ─────────────────────────────────────────────────────────
 

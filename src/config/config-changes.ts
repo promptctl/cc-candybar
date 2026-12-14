@@ -190,27 +190,17 @@ function parse(text: string | null): Parsed {
   }
 }
 
-// [LAW:dataflow-not-control-flow] What is at an address, by what the file
-// is. [LAW:no-silent-failure] A setting in a file that no longer parses is not
-// there to agree with what was read, so the file's bytes are what was found;
-// the document's own address is its bytes whatever they hold.
-const READ_AT: {
-  readonly [K in Parsed["kind"]]: (
-    parsed: Extract<Parsed, { readonly kind: K }>,
-    at: Address,
-  ) => Read;
-} = {
-  none: () => ABSENT,
-  unparsed: ({ text }) => ({ kind: "file", text }),
-  document: ({ text, root }, at) => {
-    if (at.length === 0) return { kind: "file", text };
-    const node = nodeAt(root, at);
-    return node === undefined ? ABSENT : heldOf(text, node);
-  },
-};
-
-const readAt = (parsed: Parsed, at: Address): Read =>
-  (READ_AT[parsed.kind] as (p: Parsed, at: Address) => Read)(parsed, at);
+// What is at an address, by what the file is. [LAW:no-silent-failure] A
+// setting in a file that no longer parses is not there to agree with what was
+// read, so the file's bytes are what was found; the document's own address is
+// its bytes whatever they hold.
+function readAt(parsed: Parsed, at: Address): Read {
+  if (parsed.kind === "none") return ABSENT;
+  if (parsed.kind === "unparsed" || at.length === 0)
+    return { kind: "file", text: parsed.text };
+  const node = nodeAt(parsed.root, at);
+  return node === undefined ? ABSENT : heldOf(parsed.text, node);
+}
 
 const heldOf = (text: string, node: Node): Held => ({
   kind: "value",
