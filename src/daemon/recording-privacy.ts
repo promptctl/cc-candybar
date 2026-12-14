@@ -308,6 +308,9 @@ interface Judge {
 }
 // [LAW:carrying-cost] The bundled menu is built once, and only when a session
 // first holds a value to judge by it.
+// [LAW:no-shared-mutable-globals] exception: the judge is derived only from
+// the constant bundled config through a keyspace no one else holds, and its
+// gate is read-only once built, so it cannot go stale.
 let bundledJudge: Judge | undefined;
 const judge = (): Judge => (bundledJudge ??= judgeOfBundled());
 function judgeOfBundled(): Judge {
@@ -354,8 +357,6 @@ const historyProblem = ({ past, future }: SessionHistory): string | null =>
     return problem === null ? null : `${problem} or record from a new session`;
   });
 
-// [LAW:effects-at-boundaries] A recording carries edits produced during a
-// turn as well as edits handed in after a restart.
 // [LAW:single-enforcer] A guarded draft exports both sides of its write.
 const editProblem = (open: StoredEdit): string | null =>
   unknownUnless(

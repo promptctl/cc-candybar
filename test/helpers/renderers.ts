@@ -1,7 +1,3 @@
-import {
-  RewriteRecovery,
-  writeConfigFile,
-} from "../../src/daemon/file-rewrites";
 // Renderers a test builds around its own answer to an input.
 
 import type {
@@ -73,9 +69,6 @@ export const NO_STORES: SlotStores = {
   take: () => {},
   moved: () => ({ released: [], handed: [] }),
   released: () => {},
-  prepareSettings: () => {
-    throw new Error("this rig keeps no session settings");
-  },
 };
 
 // The config discovery of a rig whose renderer names no origin: one it
@@ -109,10 +102,6 @@ export const NO_ACTS: HostWorld = {
     reason: `${act.kind}: this rig performs no act`,
   }),
   stateDir: "/nonexistent/this-rig-has-no-state-dir",
-  recovery: new RewriteRecovery(
-    "/nonexistent/this-rig-has-no-state-dir",
-    writeConfigFile,
-  ),
   configs: NO_CONFIGS,
   closing: () => false,
   acknowledgeDisplayed: () => {},

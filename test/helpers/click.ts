@@ -1,11 +1,4 @@
-import {
-  RewriteRecovery,
-  writeConfigFile,
-} from "../../src/daemon/file-rewrites";
-import {
-  placementSeedOf,
-  placementSuffixes,
-} from "../../src/config/layout-ops";
+import { placementSeedOf, placementSuffixes } from "../../src/config/layout-ops";
 import { StoredMoves } from "../../src/renderer/stored-moves";
 import { configQuery } from "../../src/config/loader/chain-places.js";
 import { EditTransactions } from "../../src/renderer/edit-transaction.js";
@@ -51,12 +44,7 @@ import type {
   EffectOutcome,
 } from "../../src/renderer-interface/interface";
 import { ActsOnTheirWay } from "../../src/renderer/acts";
-import {
-  Acts,
-  outlives,
-  type ActPrograms,
-  type ActDeps,
-} from "../../src/daemon/acts";
+import { Acts, outlives, type ActPrograms, type ActDeps } from "../../src/daemon/acts";
 import { ACTS_ON_DAEMON } from "../../src/daemon/foundations/protocol";
 import type { HostWorld } from "../../src/daemon/renderer-host";
 import { holdClickError } from "../../src/daemon/foundations/click-error";
@@ -68,12 +56,7 @@ import {
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import type { ReaderRenderRequest } from "../../src/daemon/foundations/protocol";
 import type { ConfigTarget } from "../../src/config-hint";
-import {
-  admitClick,
-  VERB_NAMES,
-  type ClickAdmission,
-  type RunEvidence,
-} from "../../src/click/wire";
+import { admitClick, VERB_NAMES, type ClickAdmission, type RunEvidence } from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
 import type { SessionStateRW } from "../../src/renderer-interface/session-state";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
@@ -244,9 +227,7 @@ class LandingAtOnce extends ConfigWrites {
     super.seal(effects, session, consequence);
     const landing = effects.splice(from);
     if (landing.length === 0) return;
-    const layers = landing.flatMap((e) =>
-      e.kind === "settings-commit" ? e.layers : e.kind === "change" ? [e] : [],
-    );
+    const layers = landing.flatMap(e => e.kind === "settings-commit" ? e.layers : e.kind === "change" ? [e] : []);
     const landed = performChanges(
       layers,
       {
@@ -413,19 +394,11 @@ export async function clickUrl(url: string, ctx: VerbContext): Promise<void> {
   clickVerb(verb, value, ctx);
 }
 
-export const CLICK_VERBS: ReadonlyMap<
-  string,
-  (value: string, ctx: VerbContext) => void
-> = new Map(
-  VERB_NAMES.map((verb) => [verb, (value, ctx) => clickVerb(verb, value, ctx)]),
-);
+export const CLICK_VERBS: ReadonlyMap<string, (value: string, ctx: VerbContext) => void> =
+  new Map(VERB_NAMES.map((verb) => [verb, (value, ctx) => clickVerb(verb, value, ctx)]));
 
 // Enter through the same admission and dispatch as the daemon.
-export function clickVerb(
-  verb: string,
-  value: string,
-  ctx: VerbContext,
-): ClickAdmission {
+export function clickVerb(verb: string, value: string, ctx: VerbContext): ClickAdmission {
   const admission = admitClick(verb, value, TEST_SIGNER);
   const { click } = admission;
   const store = STORES.get(ctx.sessionState);
@@ -433,10 +406,7 @@ export function clickVerb(
     handedIn(store, click.session);
   runClick(click, {
     ...ctx,
-    context:
-      click.scope === "session"
-        ? bookedContext(ctx.sessionState, click.session)
-        : null,
+    context: click.scope === "session" ? bookedContext(ctx.sessionState, click.session) : null,
   });
   return admission;
 }
@@ -452,14 +422,9 @@ export function testActs(
   const missing = (part: string) => async (): Promise<never> => {
     throw new Error(`${part}: no host part in this test`);
   };
-  const {
-    launch = missing("launch"),
-    claudeInput = {
-      read: missing("claude input read"),
-      type: missing("claude input type"),
-    },
-    ...rest
-  } = deps;
+  const { launch = missing("launch"), claudeInput = {
+    read: missing("claude input read"), type: missing("claude input type"),
+  }, ...rest } = deps;
   return new Acts({
     detach: heldClock(new Date(0)).detach,
     programsFor: () => ({ launch, claudeInput }),
@@ -481,11 +446,9 @@ export function actingWorld(
 ): HostWorld {
   const acts = testActs(ctx.log, deps);
   return {
-    authorizeRun: (request, captures) =>
-      authorizeRun(TEST_SIGNER, request, captures),
+    authorizeRun: (request, captures) => authorizeRun(TEST_SIGNER, request, captures),
     perform: (act, actsOn) => acts.perform(act, actsOn),
     stateDir: stateDir(HOST),
-    recovery: new RewriteRecovery(stateDir(HOST), writeConfigFile),
     configs: { ...NO_CONFIGS, ...discoveryNow(HOST) },
     closing: () => false,
     acknowledgeDisplayed: () => {},
@@ -517,15 +480,11 @@ export async function performActs(
   const outcomes: EffectOutcome[] = [];
   for (const act of asked) {
     if (act.kind === "approve-repo") continue;
-    const read =
-      act.kind === "run"
-        ? authorizeRun(signer, act, captures)
-        : ({ kind: "ok", value: act } as const);
+    const read = act.kind === "run"
+      ? authorizeRun(signer, act, captures)
+      : { kind: "ok", value: act } as const;
     if (read.kind === "failed") {
-      const outcome = {
-        kind: "refused",
-        reason: `run: ${read.reason}`,
-      } as const;
+      const outcome = { kind: "refused", reason: `run: ${read.reason}` } as const;
       (ctx.acts as ActsOnTheirWay).done(act.id, act.session, outcome);
       outcomes.push(outcome);
       continue;

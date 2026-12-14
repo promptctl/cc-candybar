@@ -1,7 +1,3 @@
-import {
-  RewriteRecovery,
-  writeConfigFile,
-} from "../../src/daemon/file-rewrites";
 // [LAW:verifiable-goals] A turn's acts as the host takes them
 // (src/daemon/renderer-host.ts): performed only once the turn's config
 // changes have landed, in the order the turn returned them, and never once
@@ -38,10 +34,7 @@ import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
 import { VERB_RUN, type RunEvidence } from "../../src/click/wire";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { testActs } from "../helpers/click";
-import {
-  ACTS_ON_DAEMON,
-  type ActsOn,
-} from "../../src/daemon/foundations/protocol";
+import { ACTS_ON_DAEMON, type ActsOn } from "../../src/daemon/foundations/protocol";
 import { readTextIfPresent } from "../../src/utils/regular-text";
 import { rendererLineOf } from "../../src/renderer-interface/wire";
 
@@ -65,13 +58,7 @@ const output = (effects: readonly Effect[]): RendererOutput => ({
   kind: "answered",
   stored: [],
   effects,
-  subscriptions: {
-    sources: {},
-    lanes: {},
-    managedFolders: [],
-    configSelections: [],
-    configs: [],
-  },
+  subscriptions: { sources: {}, lanes: {}, managedFolders: [], configSelections: [], configs: [] },
   wake: null,
   record: [],
   frames: [],
@@ -131,8 +118,7 @@ function hostOver(
   const unheard: string[] = [];
   const heard: EventInput[] = [];
   const world: HostWorld = {
-    authorizeRun: (request, captures) =>
-      authorizeRun(TEST_SIGNER, request, captures),
+    authorizeRun: (request, captures) => authorizeRun(TEST_SIGNER, request, captures),
     perform: async (act: HostAct): Promise<EffectOutcome> => {
       did.push(
         `perform ${act.kind} ${act.id} (file says ${fs.readFileSync(file, "utf8").includes("dawn") ? "dawn" : "dusk"})`,
@@ -140,7 +126,6 @@ function hostOver(
       return { kind: "ok" };
     },
     stateDir: path.join(dir, "state"),
-    recovery: new RewriteRecovery(path.join(dir, "state"), writeConfigFile),
     // The origin's one layer is the test's file.
     configs: {
       ...NO_CONFIGS,
@@ -180,18 +165,14 @@ function hostOver(
     },
     world,
   );
-  const turn = (
-    runEvidence?: readonly RunEvidence[],
-    actsOn: ActsOn = ACTS_ON_DAEMON,
-  ) =>
+  const turn = (runEvidence?: readonly RunEvidence[], actsOn: ActsOn = ACTS_ON_DAEMON) =>
     runEvidence === undefined
       ? host.answer(() => ({ kind: "event", event: { kind: "due" } }))
       : host.answerClick(S, actsOn, () => ({
           kind: "event",
           runEvidence,
           event: {
-            kind: "click",
-            placementSeed: placementSeedOf("test-click"),
+            kind: "click", placementSeed: placementSeedOf("test-click"),
             click: {
               scope: "session",
               verb: VERB_RUN,
@@ -437,10 +418,7 @@ test("a session's failed act whose effect-done its renderer did not answer is th
     async () => {
       throw new Error("the renderer broke on its effect-done");
     },
-    handClock(
-      { now: () => 0, monotonic: () => 0 as Monotonic },
-      (task) => void faults.push(task),
-    ),
+    handClock({ now: () => 0, monotonic: () => 0 as Monotonic }, (task) => void faults.push(task)),
   );
   await turn();
   expect(faults).toEqual(["renderer main effect-done"]);
@@ -459,22 +437,14 @@ test("a session's failed act its renderer heard is its renderer's to show", asyn
 describe("a click forwarded from the desktop", () => {
   test("its acts are performed for the desktop, and what the performer hands over is settled in order", async () => {
     const copied = copy();
-    const opened: Act = {
-      kind: "open",
-      id: ++ids as EffectId,
-      session: S,
-      target: file,
-    };
+    const opened: Act = { kind: "open", id: ++ids as EffectId, session: S, target: file };
     const destinations: string[] = [];
     const { turn, did } = hostOver([copied, opened], {
       perform: async (act, actsOn) => {
         destinations.push(`${act.kind} ${actsOn}`);
         return act.kind === "copy"
           ? { kind: "desktop", act: { kind: "copy", text: "x" } }
-          : {
-              kind: "desktop",
-              act: { kind: "open", target: file, file: true },
-            };
+          : { kind: "desktop", act: { kind: "open", target: file, file: true } };
       },
     });
     const answered = await turn([], "desktop");
@@ -488,9 +458,7 @@ describe("a click forwarded from the desktop", () => {
 
   test("closes without handing over an act after shutdown begins", async () => {
     const { turn } = hostOver([copy()], { closing: () => true });
-    expect((await turn([], "desktop")).settled.map((o) => o.kind)).toEqual([
-      "closing",
-    ]);
+    expect((await turn([], "desktop")).settled.map((o) => o.kind)).toEqual(["closing"]);
   });
 
   test("a click that is not forwarded performs its acts on the daemon's own machine", async () => {
@@ -512,9 +480,7 @@ describe("a click forwarded from the desktop", () => {
 describe("the performer's acts for the desktop", () => {
   const lines: string[] = [];
   const performer = (closing = false) =>
-    testActs((level, text) => void lines.push(`${level} ${text}`), {
-      closing: () => closing,
-    });
+    testActs((level, text) => void lines.push(`${level} ${text}`), { closing: () => closing });
   const open = (target: string): HostAct => ({
     kind: "open",
     id: ++ids as EffectId,
@@ -540,33 +506,22 @@ describe("the performer's acts for the desktop", () => {
     });
     expect(lines).toEqual([
       `info act kind=copy sid=s id=${copied.id} outcome=desktop — copy: handed to the desktop`,
-      expect.stringMatching(
-        /^info act kind=open .* outcome=desktop — open: handed to the desktop$/,
-      ),
-      expect.stringMatching(
-        /^info act kind=open .* outcome=desktop — open: handed to the desktop$/,
-      ),
+      expect.stringMatching(/^info act kind=open .* outcome=desktop — open: handed to the desktop$/),
+      expect.stringMatching(/^info act kind=open .* outcome=desktop — open: handed to the desktop$/),
     ]);
   });
 
   test("refuses an act once the daemon is closing, and says so on its line", async () => {
     const outcome = await performer(true).perform(copy() as HostAct, "desktop");
     expect(outcome).toMatchObject({ kind: "closing" });
-    expect(lines).toEqual([
-      expect.stringMatching(/^info act kind=copy .* outcome=closing /),
-    ]);
+    expect(lines).toEqual([expect.stringMatching(/^info act kind=copy .* outcome=closing /)]);
   });
 
   test("a path gone since the draw is the act's failure, said on its line", async () => {
     const gone = path.join(dir, "removed");
     const outcome = await performer().perform(open(gone), "desktop");
-    expect(outcome).toMatchObject({
-      kind: "failed",
-      reason: expect.stringContaining("open: "),
-    });
-    expect(lines).toEqual([
-      expect.stringMatching(/^warn act kind=open .* outcome=failed /),
-    ]);
+    expect(outcome).toMatchObject({ kind: "failed", reason: expect.stringContaining("open: ") });
+    expect(lines).toEqual([expect.stringMatching(/^warn act kind=open .* outcome=failed /)]);
   });
 
   test("an act that is not a copy or open ends the same whatever the destination", async () => {
