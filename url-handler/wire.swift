@@ -1,7 +1,8 @@
 // What the URL handler knows of the wire, as pure reads over bytes and names:
-// no socket, no AppKit, no clock. main.swift does the I/O and carries out what
-// these functions decide; url-handler/tests/main.swift states what they decide,
-// and `check.sh` runs it, so the decisions are checked without a click.
+// no socket, no AppKit, no clock. delivery.swift does the socket I/O and
+// main.swift the rest, carrying out what these functions decide;
+// url-handler/tests/main.swift states what they decide, and `check.sh` runs it,
+// so the decisions are checked without a click.
 //
 // [LAW:one-source-of-truth] The constants are mirrored from
 // src/daemon/foundations/protocol.ts, src/daemon/paths.ts and
@@ -65,7 +66,11 @@ func frame(_ url: String, actsOn: String) -> Data {
   let said: [String: Any] = [
     "kind": URL_FRAME_KIND, "urlV": URL_FRAME_VERSION, "url": url, "actsOn": actsOn,
   ]
-  let body = try! JSONSerialization.data(withJSONObject: said, options: [])
+  return framed(try! JSONSerialization.data(withJSONObject: said, options: []))
+}
+
+// A body as one frame: its length big-endian, then the body.
+func framed(_ body: Data) -> Data {
   var header = UInt32(body.count).bigEndian
   var data = Data(bytes: &header, count: FRAME_HEADER_BYTES)
   data.append(body)
@@ -141,20 +146,15 @@ struct ForwardName: Equatable {
   }
 }
 
+// A forward file naming a link's signer: what its name says of the machine
+// behind it, and the socket at its path.
 struct ForwardEntry: Equatable {
-  let file: String
   let name: ForwardName
-  let modified: Date
+  let socket: String
 }
 
-// Which forward file takes a link: of those naming its key, the newest, because
-// a Mac can hold forwards to one key from two aliases (one machine reached two
-// ways, or an alias renamed) and the live connection made the latest file.
-func newestForward(naming id: String, among entries: [ForwardEntry]) -> ForwardEntry? {
-  entries.filter { $0.name.keyId == id }.max { $0.modified < $1.modified }
-}
-
-struct ForwardError: Error, Equatable {
+// What stopped an operation on a socket, in words that name the socket.
+struct SocketError: Error, Equatable {
   let why: String
   init(_ why: String) { self.why = why }
 }
@@ -165,21 +165,23 @@ struct ForwardError: Error, Equatable {
 // first field of its proof, `#<key id>/…`. The user's ssh forwards that
 // daemon's socket to `<key id>.<alias>.sock` in REMOTE_SOCKET_DIR_UNDER_HOME
 // (`cc-candybar ssh-config` on that machine prints the lines), so the link goes
-// to the one daemon it names: no route and no key is learned, nothing is tried
-// in turn, and no daemon sees a link that is not its own. A link that names no
-// forward on this Mac, its own or one whose ssh connection is not set up, goes
-// to this Mac's daemon, which says which daemon signed it. A frame sent down a
-// forward asks for its copy and open acts to come back, because the daemon's
-// machine is not the person's.
-// [LAW:single-enforcer] One route decides the socket, where the acts go and
-// what is done with them, so none is derived twice.
+// to a forward that names its signer: no route and no key is learned, and no
+// other machine sees a link it did not sign. A link that no forward on this Mac
+// takes goes to this Mac's daemon, which signs this Mac's own bars and says
+// which daemon signed any other link. A frame sent down a forward asks for its
+// copy and open acts to come back, because the daemon's machine is not the
+// person's.
+// [LAW:single-enforcer] One route decides the socket, where the acts go, how
+// long the verdict is waited for and what is done with the acts, so none is
+// derived twice.
 enum Route: Equatable {
   case own(socket: String)
-  case forward(entry: ForwardEntry, socket: String)
+  case forward(ForwardEntry)
 
   var socket: String {
     switch self {
-    case .own(let socket), .forward(_, let socket): return socket
+    case .own(let socket): return socket
+    case .forward(let entry): return entry.socket
     }
   }
 
@@ -191,6 +193,41 @@ enum Route: Equatable {
   }
 }
 
+// What a click waits behind: the clicks made before it for the same daemon, as
+// far as this Mac can name that daemon before a socket takes the connection.
+enum Lane: Hashable {
+  // The signer a forward file on this Mac names.
+  case signer(String)
+  // This Mac's own daemon, for a link no forward file names.
+  case own
+}
+
+// The routes a link may take, in the order they are tried: each forward file
+// naming its signer, then this Mac's own daemon. A forward that names its host
+// is tried before one that does not, because the forward that takes a click is
+// the one its open acts reach the files through, and only an alias reaches
+// them; among those alike, the order of their names.
+// [LAW:one-source-of-truth] A forward is live when its socket takes a
+// connection, and nothing else says so. ssh leaves a forward's file behind when
+// the connection that bound it ends, and one left by an ssh session into this
+// Mac itself names this Mac's own key, so a file read as a forward would take
+// every click on this Mac's own bars to a socket nothing listens on. Connecting
+// carries no part of the link, so trying the files in turn writes it to no
+// socket but the one that takes it. The app does not know this Mac's key: only
+// this Mac's daemon holds the key it signs with, and a click on another
+// machine's bar must reach a live forward while that daemon is down. So this
+// Mac's daemon is the last route, and the one that says whose link it is.
+struct Routes: Equatable {
+  let forwards: [ForwardEntry]
+  // What kept forwards from being tried at all: a directory that cannot be read.
+  let passed: [String]
+  let own: String
+
+  // [LAW:carrying-cost] A lane is named by a file on this Mac, never by a link
+  // alone, so a link from any web page adds no lane.
+  var lane: Lane { forwards.first.map { .signer($0.name.keyId) } ?? .own }
+}
+
 // What listing the forwards' directory said.
 enum Directory {
   case absent
@@ -198,47 +235,104 @@ enum Directory {
   case files([String])
 }
 
-// What looking at one forward file said.
-enum Inspection {
-  case modified(Date)
-  // The file was there in the listing and is gone: an ssh connection that ended.
-  case vanished
-  case unreadable(String)
+// [LAW:no-silent-failure] A directory that does not exist is a Mac with no
+// forwards. One that cannot be read is passed over like a forward that cannot
+// be connected to, and kept in the click's record, so it blocks no click on
+// this Mac's own bars and is named in the notice of a click that did not land.
+// The directory is listed only for a link that names a signer.
+func routesOf(
+  _ link: String, own: String, directory dir: String, listing: () -> Directory
+) -> Routes {
+  guard let id = keyId(of: link) else { return Routes(forwards: [], passed: [], own: own) }
+  switch listing() {
+  case .absent: return Routes(forwards: [], passed: [], own: own)
+  case .unreadable(let why):
+    return Routes(forwards: [], passed: ["cannot read the ssh forwards in \(dir): \(why)"], own: own)
+  case .files(let files):
+    let forwards = files.compactMap { file -> ForwardEntry? in
+      guard let name = ForwardName(file: file), name.keyId == id else { return nil }
+      return ForwardEntry(name: name, socket: dir + "/" + file)
+    }
+    return Routes(forwards: forwards.sorted { tryOrder($0) < tryOrder($1) }, passed: [], own: own)
+  }
 }
 
-// [LAW:no-silent-failure] A directory that does not exist is a Mac with no
-// forwards, which sends the link to its own daemon; one that cannot be read, or
-// a file in it that cannot be inspected, is told, never read as "no forward",
-// because that would hand the link to a daemon that is not the one that drew
-// it. A file that vanished between the listing and the look is an ssh
-// connection that ended, and is no forward. The directory is listed only for a
-// link that names a signer.
-func routeOf(
-  _ link: String, own: String, directory dir: String,
-  listing: () -> Directory, inspect: (String) -> Inspection
-) -> Result<Route, ForwardError> {
-  guard let id = keyId(of: link) else { return .success(.own(socket: own)) }
-  let files: [String]
-  switch listing() {
-  case .absent: return .success(.own(socket: own))
-  case .unreadable(let why):
-    return .failure(ForwardError("cannot read the ssh forwards in \(dir): \(why)"))
-  case .files(let named): files = named
+// Where a forward comes in the order a click tries them.
+private func tryOrder(_ entry: ForwardEntry) -> (Int, String) {
+  switch entry.name.host {
+  case .alias: return (0, entry.socket)
+  case .unnamed, .malformed: return (1, entry.socket)
   }
-  var entries: [ForwardEntry] = []
-  for file in files {
-    guard let name = ForwardName(file: file), name.keyId == id else { continue }
-    switch inspect(file) {
-    case .modified(let at): entries.append(ForwardEntry(file: file, name: name, modified: at))
-    case .vanished: continue
-    case .unreadable(let why):
-      return .failure(ForwardError("cannot inspect the ssh forward \(dir)/\(file): \(why)"))
+}
+
+// Where a link's routes led: the first whose socket took the connection, else
+// this Mac's own daemon, with what came of the click there.
+struct Reach<Outcome> {
+  let route: Route
+  let outcome: Outcome
+  // What stopped each forward before `route`, in the order tried.
+  // [LAW:no-silent-failure] A forward is passed over for whatever stopped the
+  // connection, and that is kept as what connect returned, never as a reading
+  // of it: a refused connect is a file no ssh connection holds, and also a live
+  // listener with a full backlog.
+  let passed: [String]
+
+  func map<Next>(_ next: (Outcome) -> Next) -> Reach<Next> {
+    Reach<Next>(route: route, outcome: next(outcome), passed: passed)
+  }
+}
+
+extension Reach: Equatable where Outcome: Equatable {}
+
+// Every forward is tried the same way and no failure ends the walk, so whether
+// a click lands depends only on whether some forward naming its signer takes
+// the connection. The walk ends at the first that does, because a connection
+// opened down a live forward and left unused reaches that daemon for nothing.
+func reach<Opened>(
+  _ routes: Routes, connect: (Route) -> Result<Opened, SocketError>
+) -> Reach<Result<Opened, SocketError>> {
+  var passed = routes.passed
+  for entry in routes.forwards {
+    let route = Route.forward(entry)
+    switch connect(route) {
+    case .success(let made): return Reach(route: route, outcome: .success(made), passed: passed)
+    case .failure(let error): passed.append(error.why)
     }
   }
-  guard let chosen = newestForward(naming: id, among: entries) else {
-    return .success(.own(socket: own))
+  let own = Route.own(socket: routes.own)
+  return Reach(route: own, outcome: connect(own), passed: passed)
+}
+
+// A notice's body for a click that did not land. A click that went to this
+// Mac's daemon because no forward took it names each forward it passed over, so
+// a click lost with every forward dead says so whatever this Mac's daemon
+// answered. A click a forward took is that forward's to explain: the forwards
+// passed over before it are in the click's record, not its notice.
+func notice(_ why: String, via route: Route, passed: [String]) -> String {
+  switch route {
+  case .forward: return why
+  case .own:
+    return passed.isEmpty
+      ? why : "\(why); no ssh forward for the link's key took it: \(passed.joined(separator: "; "))"
   }
-  return .success(.forward(entry: chosen, socket: dir + "/" + chosen.file))
+}
+
+// [LAW:no-silent-failure] A click a forward took the connection for and did
+// not land says whose forward it went down, before the cause, because ssh takes
+// the connection on this Mac while the daemon behind it can be gone: ssh closes
+// the connection when the far end will not take it, which the app reads as a
+// frame it could not write or a verdict that never came. Only a frame that could
+// not be written is told as the forward's failure; a missing verdict is told as
+// unconfirmed wherever it went, since the click may still land.
+func attributed(_ sent: Forward, to route: Route) -> Forward {
+  switch (route, sent) {
+  case (.forward(let entry), .failed(let why)):
+    return .failed("the ssh forward for key \(entry.name.keyId) did not take the link: \(why)")
+  case (.forward(let entry), .unconfirmed(let why)):
+    return .unconfirmed("no verdict came back down the ssh forward for key \(entry.name.keyId): \(why)")
+  default:
+    return sent
+  }
 }
 
 // The editor's link to `path` on the machine `host` names, or nil for a path
@@ -374,7 +468,11 @@ enum Step: Equatable {
 // never dropped. A click sent to this Mac's own daemon asked for nothing: that
 // daemon acted here already.
 func steps(for acts: [DesktopAct]?, via route: Route) -> [Step] {
-  guard case .forward(let entry, _) = route else { return [] }
+  let entry: ForwardEntry
+  switch route {
+  case .own: return []
+  case .forward(let sent): entry = sent
+  }
   guard let acts = acts else {
     return [
       .tell(

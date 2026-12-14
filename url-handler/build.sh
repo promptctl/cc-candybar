@@ -13,7 +13,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 for arch in arm64 x86_64; do
-  swiftc -O -target "${arch}-apple-macos12.0" -o "$work/$arch" "$here/wire.swift" "$here/main.swift"
+  swiftc -O -target "${arch}-apple-macos12.0" -o "$work/$arch" "$here/wire.swift" "$here/delivery.swift" "$here/main.swift"
 done
 mkdir -p "$(dirname "$out")"
 lipo -create "$work/arm64" "$work/x86_64" -output "$out"

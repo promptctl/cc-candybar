@@ -16,18 +16,10 @@
 // no verb; the one thing it knows of the user's tools is the scheme of the
 // editor's link to a file on a machine ssh reaches.
 //
-// [LAW:carrying-cost] No retry. The socket is non-blocking: a connect either
-// completes at once (a unix socket with room in its backlog needs no round
-// trip) or fails. The waits are bounded, so a daemon that reads nothing cannot
-// hold a click for long: one for a frame longer than the socket buffer, which
-// lands only as the daemon reads it (WRITE_WAIT_MS), and one for the verdict,
-// which the daemon writes as soon as it has read the frame (VERDICT_WAIT_MS),
-// or, for a frame that asks for the click's acts, once the click has run
-// (LANDED_WAIT_MS: a click that takes longer is told as unconfirmed, and its
-// copy is not made). Launch Services delivers the next click on the main
-// thread, so a click waits on its socket's own serial queue, in the order it
-// arrived, and only carrying out what it asked (the pasteboard, the editor)
-// runs on the main thread.
+// Launch Services delivers the next click on the main thread, so a click
+// waits on its lane's serial queue, in the order it arrived, and only carrying
+// out what it asked (the pasteboard, the editor) runs on the main thread.
+// delivery.swift holds the socket half.
 //
 // [LAW:no-silent-failure] The app sees four failures: a frame that could not
 // be written, a frame written that got no verdict it could read (the click may
@@ -59,19 +51,6 @@ import AppKit
 import UserNotifications
 import os
 
-// How long a write waits for the daemon to make room in the socket buffer.
-// A daemon that is up reads a frame as soon as its loop turns; a bound this
-// long is only ever reached by one that is wedged.
-let WRITE_WAIT_MS: Int32 = 1000
-
-// How long the app waits for the daemon's verdict on a link it wrote.
-let VERDICT_WAIT_MS: Int32 = 1000
-
-// How long it waits when the frame asks for the click's acts: the verdict
-// comes after the click has run, and a daemon older than this app answers at
-// once, so only a busy or wedged one reaches this bound.
-let LANDED_WAIT_MS: Int32 = 5000
-
 // Mirrored: src/daemon/paths.ts defaultSocketPath.
 func socketPath() -> String {
   let uid = getuid()
@@ -83,173 +62,6 @@ func socketPath() -> String {
 // ever starts the app from its bundle, so the id is always there.
 let bundleId = Bundle.main.bundleIdentifier!
 let log = Logger(subsystem: bundleId, category: "forward")
-
-func errnoText(_ what: String) -> String {
-  "\(what): \(String(cString: strerror(errno))) (errno \(errno))"
-}
-
-// One frame to the route's socket, non-blocking throughout, saying where the
-// click's acts go: a frame that says the desktop gets them back with the
-// verdict.
-func forward(_ url: String, via route: Route) -> Forward {
-  let path = route.socket
-  let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-  if fd < 0 { return .failed(errnoText("socket")) }
-  defer { close(fd) }
-  if fcntl(fd, F_SETFL, O_NONBLOCK) < 0 { return .failed(errnoText("fcntl")) }
-  // A daemon that ends the socket mid-write (it exited, or refused the frame)
-  // must be an EPIPE this function reports, never a SIGPIPE that ends the app
-  // with nothing logged. [LAW:no-silent-failure]
-  var one: Int32 = 1
-  if setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size)) < 0 {
-    return .failed(errnoText("setsockopt SO_NOSIGPIPE"))
-  }
-
-  var addr = sockaddr_un()
-  addr.sun_family = sa_family_t(AF_UNIX)
-  let capacity = MemoryLayout.size(ofValue: addr.sun_path)
-  let pathBytes = Array(path.utf8CString)
-  if pathBytes.count > capacity {
-    return .failed("socket path longer than sun_path: \(path)")
-  }
-  withUnsafeMutablePointer(to: &addr.sun_path) { sunPath in
-    sunPath.withMemoryRebound(to: CChar.self, capacity: capacity) { buffer in
-      for (i, byte) in pathBytes.enumerated() { buffer[i] = byte }
-    }
-  }
-
-  let connected = withUnsafePointer(to: &addr) {
-    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-      connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
-    }
-  }
-  if connected < 0 { return .failed(errnoText("connect \(path)")) }
-
-  let bytes = frame(url, actsOn: route.actsOn)
-  let written: String? = bytes.withUnsafeBytes { buffer in
-    var sent = 0
-    while sent < bytes.count {
-      let n = write(fd, buffer.baseAddress! + sent, bytes.count - sent)
-      if n >= 0 {
-        sent += n
-        continue
-      }
-      if errno != EAGAIN { return errnoText("write") }
-      // The socket buffer is full: a frame longer than it (a long link) lands
-      // only as the daemon reads. Wait for room, bounded, and no longer.
-      var ready = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-      let polled = poll(&ready, 1, WRITE_WAIT_MS)
-      if polled < 0 { return errnoText("poll") }
-      if polled == 0 {
-        return "the daemon read nothing for \(WRITE_WAIT_MS)ms: \(sent) of \(bytes.count) bytes sent"
-      }
-    }
-    return nil
-  }
-  if let why = written { return .failed(why) }
-  return verdict(
-    fd, waiting: route.actsOn == ACTS_ON_DESKTOP ? LANDED_WAIT_MS : VERDICT_WAIT_MS)
-}
-
-func isNoSuchFile(_ error: NSError) -> Bool {
-  error.code == NSFileReadNoSuchFileError || error.code == NSFileNoSuchFileError
-    || (error.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == Int(ENOENT)
-}
-
-func listing(of dir: String) -> Directory {
-  do {
-    return .files(try FileManager.default.contentsOfDirectory(atPath: dir))
-  } catch let error as NSError {
-    return isNoSuchFile(error) ? .absent : .unreadable(error.localizedDescription)
-  }
-}
-
-// [LAW:no-silent-failure] A modification time that cannot be read is told: the
-// newest forward is chosen by it.
-func inspection(of path: String) -> Inspection {
-  do {
-    let attributes = try FileManager.default.attributesOfItem(atPath: path)
-    guard let modified = attributes[.modificationDate] as? Date else {
-      return .unreadable("it has no modification time")
-    }
-    return .modified(modified)
-  } catch let error as NSError {
-    return isNoSuchFile(error) ? .vanished : .unreadable(error.localizedDescription)
-  }
-}
-
-// The listing and the looks, as the file system gives them; wire.swift decides.
-// NSHomeDirectory, not $HOME: it is the account's home, which is what ssh's `%d`
-// spells in the stanza.
-func route(of link: String) -> Result<Route, ForwardError> {
-  let dir = NSHomeDirectory() + "/" + REMOTE_SOCKET_DIR_UNDER_HOME
-  return routeOf(
-    link, own: socketPath(), directory: dir,
-    listing: { listing(of: dir) }, inspect: { inspection(of: dir + "/" + $0) })
-}
-
-// A forward file can outlive the ssh connection that made it (ssh killed), and
-// a daemon on the far end can be gone behind a live one, so a forward a link
-// names that does not take the link says whose it is and what to look at,
-// before the cause. [LAW:no-silent-failure]
-func deliver(_ url: String, via route: Route) -> Forward {
-  let sent = forward(url, via: route)
-  guard case .forward(let entry, _) = route, case .failed(let why) = sent else { return sent }
-  return .failed(
-    "the ssh forward for key \(entry.name.keyId) did not take the link; is the ssh connection to the machine that drew it open? \(why)"
-  )
-}
-
-// Exactly `count` bytes from the socket by `deadline` (a monotonic ms count),
-// or what stopped them.
-func readExactly(
-  _ fd: Int32, _ count: Int, by deadline: UInt64, waiting: Int32
-) -> Result<Data, ForwardError> {
-  var data = Data(count: count)
-  var got = 0
-  while got < count {
-    let n = data.withUnsafeMutableBytes { read(fd, $0.baseAddress! + got, count - got) }
-    if n > 0 {
-      got += n
-      continue
-    }
-    if n == 0 { return .failure(ForwardError("the daemon hung up before its verdict")) }
-    if errno != EAGAIN { return .failure(ForwardError(errnoText("read"))) }
-    let left = Int64(deadline) - Int64(monotonicMs())
-    if left <= 0 {
-      return .failure(ForwardError("the daemon sent no verdict within \(waiting)ms"))
-    }
-    var ready = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-    if poll(&ready, 1, Int32(left)) < 0 { return .failure(ForwardError(errnoText("poll"))) }
-  }
-  return .success(data)
-}
-
-func monotonicMs() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000 }
-
-// The daemon's verdict on the link: one frame, read by wire.swift. The longest
-// it reads is the longest frame the daemon sends, because a copy's text is in it.
-func verdict(_ fd: Int32, waiting: Int32) -> Forward {
-  let deadline = monotonicMs() + UInt64(waiting)
-  let header: Data
-  switch readExactly(fd, FRAME_HEADER_BYTES, by: deadline, waiting: waiting) {
-  case .success(let d): header = d
-  case .failure(let e): return .unconfirmed(e.why)
-  }
-  let length = frameLength(header)
-  if length > MAX_FRAME_BYTES {
-    return .unconfirmed("the daemon's verdict is \(length) bytes, past \(MAX_FRAME_BYTES)")
-  }
-  let body: Data
-  switch readExactly(fd, length, by: deadline, waiting: waiting) {
-  case .success(let d): body = d
-  case .failure(let e): return .unconfirmed(e.why)
-  }
-  guard let read = verdictOf(body) else {
-    return .unconfirmed("the daemon's verdict is not one this app reads")
-  }
-  return told(read)
-}
 
 // Tells the user a click was lost or refused, in a form that needs no bar to
 // land on. The body is the observed failure as the forward reported it, or the
@@ -339,53 +151,57 @@ func carryOut(_ steps: [Step], click: UUID) {
 // can answer "did the click reach the socket" after the fact. The link itself
 // is private: a copy link carries the text being copied, and the unified log is
 // readable by every admin on the machine. The daemon's own click event records
-// the link, in the user's own log. [LAW:nothing-unseen]
-func conclude(_ link: String, via routed: Route, _ sent: Forward) {
-  let socket = routed.socket
-  switch sent {
+// the link, in the user's own log. [LAW:nothing-unseen] A click's one record
+// names the socket that took or failed it, what came of it there, every
+// forward it passed over, and the lane it waited in and for how long, so a
+// click held behind an earlier one is told apart from a slow daemon.
+func conclude(_ link: String, _ delivery: Delivery, lane: Lane, waitedMs: UInt64) {
+  let socket = delivery.route.socket
+  let passed = delivery.passed
+  func lost(_ title: String, _ why: String, _ identifier: String) {
+    log.error(
+      "\(title, privacy: .public): \(link, privacy: .private) at \(socket, privacy: .public): \(why, privacy: .public), passing over \(passed, privacy: .public), after \(waitedMs, privacy: .public)ms in lane \(String(describing: lane), privacy: .public)"
+    )
+    notify(title, notice(why, via: delivery.route, passed: passed), identifier)
+  }
+  switch delivery.outcome {
   case .delivered(let acts):
-    log.notice("forwarded \(link, privacy: .private) to \(socket, privacy: .public)")
-    carryOut(steps(for: acts, via: routed), click: UUID())
-  case .refused(let why):
-    log.error("refused \(link, privacy: .private) by \(socket, privacy: .public): \(why, privacy: .public)")
-    notify("Click refused", why, refusedClickNotice)
-  case .unconfirmed(let why):
-    log.error("unconfirmed \(link, privacy: .private) at \(socket, privacy: .public): \(why, privacy: .public)")
-    notify("Click unconfirmed", why, lostClickNotice)
-  case .daemonFailed(let why):
-    log.error("failed \(link, privacy: .private) at \(socket, privacy: .public): \(why, privacy: .public)")
-    notify("Click failed", why, failedClickNotice)
-  case .failed(let why):
-    log.error("lost \(link, privacy: .private) to \(socket, privacy: .public): \(why, privacy: .public)")
-    notify("Click not delivered", why, lostClickNotice)
+    log.notice(
+      "forwarded \(link, privacy: .private) to \(socket, privacy: .public), passing over \(passed, privacy: .public), after \(waitedMs, privacy: .public)ms in lane \(String(describing: lane), privacy: .public)"
+    )
+    carryOut(steps(for: acts, via: delivery.route), click: UUID())
+  case .refused(let why): lost("Click refused", why, refusedClickNotice)
+  case .unconfirmed(let why): lost("Click unconfirmed", why, lostClickNotice)
+  case .daemonFailed(let why): lost("Click failed", why, failedClickNotice)
+  case .failed(let why): lost("Click not delivered", why, lostClickNotice)
   }
 }
 
 final class Handler: NSObject, NSApplicationDelegate {
-  // One serial queue per socket, made on the main thread Launch Services
-  // delivers on: the clicks a daemon is sent are read in the order they were
-  // made, and one daemon that is slow to answer holds no other's.
-  private var queues: [String: DispatchQueue] = [:]
+  // One serial queue per lane, made on the main thread Launch Services
+  // delivers on: clicks in one lane are sent in the order they were made, and
+  // a lane slow to answer holds no other's. A lane names a daemon only as far
+  // as the forward files on this Mac do, so two lanes can reach one daemon.
+  private var queues: [Lane: DispatchQueue] = [:]
 
-  private func queue(for socket: String) -> DispatchQueue {
-    if let made = queues[socket] { return made }
-    let made = DispatchQueue(label: "\(bundleId).\(socket)")
-    queues[socket] = made
+  private func queue(for lane: Lane) -> DispatchQueue {
+    if let made = queues[lane] { return made }
+    let made = DispatchQueue(label: "\(bundleId).\(lane)")
+    queues[lane] = made
     return made
   }
 
+  // NSHomeDirectory, not $HOME: it is the account's home, which is what ssh's
+  // `%d` spells in the stanza.
   func application(_ application: NSApplication, open urls: [URL]) {
     for url in urls {
       let link = url.absoluteString
-      switch route(of: link) {
-      case .failure(let error):
-        log.error("lost \(link, privacy: .private): \(error.why, privacy: .public)")
-        notify("Click not delivered", error.why, lostClickNotice)
-      case .success(let routed):
-        queue(for: routed.socket).async {
-          let sent = deliver(link, via: routed)
-          DispatchQueue.main.async { conclude(link, via: routed, sent) }
-        }
+      let routed = routes(of: link, home: NSHomeDirectory(), own: socketPath())
+      let queued = monotonicMs()
+      queue(for: routed.lane).async {
+        let waitedMs = monotonicMs() - queued
+        let delivery = deliver(link, via: routed)
+        DispatchQueue.main.async { conclude(link, delivery, lane: routed.lane, waitedMs: waitedMs) }
       }
     }
   }
