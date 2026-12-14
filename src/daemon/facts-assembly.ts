@@ -137,11 +137,10 @@ export function assembleFacts(
   const unknownReads = readings.unknown;
   // [LAW:single-enforcer] `restamp` is the one judge of whether a fact moved,
   // and it returns the prior fact itself when not, so the document is
-  // unmoved when every fact is the prior's own. The builtins, sources and runs are
-  // compared by that identity, never walked again (a source's value can be
+  // unmoved when every fact is the prior's own. The builtins, sources and runs
+  // are compared by that identity, never walked again (a source's value can be
   // large JSON); the daemon's facts and the unknown reads are small and not
-  // restamped here. A prior drawn from older facts
-  // is moved by this stamp holding.
+  // restamped here. A prior drawn from older facts is moved by this stamp.
   if (
     prior !== undefined &&
     sameFacts(builtins, prior.builtins) &&
@@ -156,7 +155,6 @@ export function assembleFacts(
     )
   )
     return prior;
-  const stampFailure = null;
   return {
     session,
     builtins,
@@ -165,7 +163,7 @@ export function assembleFacts(
     env,
     daemon,
     displays,
-    stampFailure,
+    stampFailure: null,
     unknownReads,
   };
 }

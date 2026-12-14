@@ -174,7 +174,7 @@ export class PaneVisibility {
     return this.servers.get(socket)?.view ?? null;
   }
 
-  shown(hint: TmuxHint | null | undefined): boolean {
+  shown(hint: TmuxHint | null): boolean {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
     return !view || paneIn(view, hint)?.shown === true;
