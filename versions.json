@@ -4,15 +4,22 @@
     {
       "version": "pr-1100",
       "ref": "refs/pull/1100/merge",
-      "sha": "4a0c8e8f23595ff8335113ff9330825e1717d2fd",
-      "timestamp": "2026-12-14T15:42:57.312Z",
+      "sha": "163e1d017a63071c36fa39712b73ee7944227233",
+      "timestamp": "2026-12-14T15:49:26.026Z",
       "commits": [
         {
-          "sha": "4a0c8e8f23595ff8335113ff9330825e1717d2fd",
+          "sha": "163e1d017a63071c36fa39712b73ee7944227233",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:41:34Z",
-          "message": "Merge f1931eb2682e28fd5996f9f3ec2eefb471cf2d12 into 4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392\n"
+          "timestamp": "2026-12-14T15:48:03Z",
+          "message": "Merge 8bf8b8ad448627d4b8bb6d365a933391aa9ebf1a into 4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392\n"
+        },
+        {
+          "sha": "8bf8b8ad448627d4b8bb6d365a933391aa9ebf1a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:47:45-07:00",
+          "message": "fix(settings): re-bless the payload golden for `picked` and say what revert drops\n\nThe payload composition golden gains the one `picked` line per snapshot.\nThe authoring doc's picture of the open menu and its save-cell bullet now\nshow `↩ revert`. Revert's spoken description and comments say it drops the\nsession's picks, since \"unsaved\" names the drafts count.\n"
         },
         {
           "sha": "f1931eb2682e28fd5996f9f3ec2eefb471cf2d12",
