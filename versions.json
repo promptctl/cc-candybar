@@ -4,15 +4,22 @@
     {
       "version": "pr-1101",
       "ref": "refs/pull/1101/merge",
-      "sha": "96701eb0a308da36d10ef8d4c60cf3d29f184006",
-      "timestamp": "2026-12-14T17:19:43.714Z",
+      "sha": "83b8e97f2aab6feeba40e93013f0b894a382ee34",
+      "timestamp": "2026-12-14T17:25:50.118Z",
       "commits": [
         {
-          "sha": "96701eb0a308da36d10ef8d4c60cf3d29f184006",
+          "sha": "83b8e97f2aab6feeba40e93013f0b894a382ee34",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:18:34Z",
-          "message": "Merge d63b9b3b8ff69048e80f8216151e770fd3dc1026 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+          "timestamp": "2026-12-14T17:24:33Z",
+          "message": "Merge 2651149142cdfa7e9d9ce6ab45a18e69c38a14b8 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "2651149142cdfa7e9d9ce6ab45a18e69c38a14b8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:24:19-07:00",
+          "message": "refactor(agents): one type for an agent cc-candybar can start\n\nLaunchableAgent is an agent's sessionVariables with a launch that is not\nnull, and launchableOf is the one place a definition narrows into it.\nstartCommandOf and resumeCommandOf take it whole, so a launch can't be\npaired with another agent's data-directory variable, and\nresumeCommandOf's null now means only that the agent cannot resume.\nClaude Code's definition is typed launchable, so `--help` passes it as it\nis, and the separate launch export is gone. The projection takes the\ndomain's word, resume, for continuing a conversation by its id.\n"
         },
         {
           "sha": "d63b9b3b8ff69048e80f8216151e770fd3dc1026",

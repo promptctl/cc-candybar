@@ -100157,13 +100157,6 @@ function extractClaudeHookFacts(raw) {
     ...sessionName !== void 0 && { sessionName }
   };
 }
-var CLAUDE_LAUNCH = {
-  program: "claude",
-  env: [],
-  startArgs: [],
-  resumeArgs: ["--resume"],
-  addDirFlag: "--add-dir"
-};
 function claudeIdentityOf(raw) {
   return ok({
     rawId: raw.session_id,
@@ -100242,7 +100235,16 @@ var CLAUDE_CODE_AGENT = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 2e5,
-  launch: CLAUDE_LAUNCH
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/muse.ts
@@ -100410,8 +100412,9 @@ function sessionEnvironment(reported2, facts, names) {
 }
 
 // src/agents/launch.ts
-function commandOf(agent, launch, place, dataDir, args) {
-  const variable = agent.sessionVariables.dataDir;
+var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
+function commandOf({ sessionVariables, launch }, place, dataDir, args) {
+  const variable = sessionVariables.dataDir;
   const flag2 = launch.addDirFlag;
   return {
     dir: place.projectDir,
@@ -100426,23 +100429,17 @@ function commandOf(agent, launch, place, dataDir, args) {
     ]
   };
 }
-var startCommandOf = (agent, launch, place, dataDir) => commandOf(agent, launch, place, dataDir, launch.startArgs);
-function continueCommandOf(agent, place, dataDir, conversation) {
-  const { launch } = agent;
-  return launch === null || launch.resumeArgs === null ? null : commandOf(agent, launch, place, dataDir, [
-    ...launch.resumeArgs,
-    conversation
-  ]);
+var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
+function resumeCommandOf(agent, place, dataDir, conversation) {
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null ? null : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
 }
-function resumeLineOf(agent, session) {
-  const { launch } = agent;
+function resumeLineOf(definition, session) {
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
   const conversation = conversationOf(session);
-  const command2 = conversation !== void 0 ? continueCommandOf(
-    agent,
-    session.workspace,
-    session.dataDir,
-    conversation
-  ) : launch === null ? null : startCommandOf(agent, launch, session.workspace, session.dataDir);
+  const command2 = conversation === void 0 ? startCommandOf(agent, workspace, dataDir) : resumeCommandOf(agent, workspace, dataDir, conversation);
   return command2 === null ? null : shellCommandLine(command2);
 }
 
@@ -111088,8 +111085,9 @@ async function attachRelaunch(task) {
           "The prepared pane could not start the replacement Claude session"
         );
       if (!(await replies.next()).done) {
-        const resume = continueCommandOf(
-          agentOf(req.sighting.agent),
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume = agent === null ? null : resumeCommandOf(
+          agent,
           req.sighting.workspace,
           req.sighting.dataDir,
           sid
