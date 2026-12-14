@@ -62,18 +62,26 @@ export interface SessionSighting {
   readonly fields?: Readonly<Record<string, JsonValue>>;
 }
 
-// [LAW:types-are-the-program] Which sighting failure each hook section's
-// failure is, for every section.
+// [LAW:one-source-of-truth] Which sighting failure each hook section's
+// failure is: both directions of the translation read this one table. The
+// list and the table are checked against each other and against every
+// section, so neither can miss one.
+const SECTIONS = [
+  "totalCostUsd",
+  "costMetrics",
+  "contextWindow",
+  "fiveHour",
+  "sevenDay",
+] as const;
 const SECTION_FACT: Readonly<
-  Record<keyof HookSections, keyof SightingFactsFailed>
+  Record<(typeof SECTIONS)[number], keyof SightingFactsFailed>
 > = {
   totalCostUsd: "cost",
   costMetrics: "costMetrics",
   contextWindow: "context",
   fiveHour: "fiveHour",
   sevenDay: "sevenDay",
-};
-const SECTIONS = Object.keys(SECTION_FACT) as ReadonlyArray<keyof HookSections>;
+} satisfies Record<keyof HookSections, keyof SightingFactsFailed>;
 
 // The rate windows a sighting carries, each its own hook section.
 const RATE_WINDOWS = ["fiveHour", "sevenDay"] as const;
@@ -261,9 +269,14 @@ function omitKeys(
 // sighting says of cost, context and rate limits (hookSectionsError reads
 // these, as it read the hook's).
 export function sectionsOfSighting(sighting: SessionSighting): HookSections {
-  // A sighting that claims no facts, or no failures, claims none of each.
+  // [LAW:parse-dont-validate] exception: the sighting crosses the renderer
+  // wire, whose parse is generated from this type and spells "claims none"
+  // by leaving a field out; making it required changes the contract for
+  // every pairing of builds. So it is read here, once, as the empty claim.
   const facts: SightingFacts = sighting.facts ?? {};
   const factsFailed: SightingFactsFailed = sighting.factsFailed ?? {};
+  const failure = (section: keyof HookSections) =>
+    factsFailed[SECTION_FACT[section]];
   const outcome = <T>(
     value: T | undefined,
     reason: string | undefined,
@@ -287,9 +300,10 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
           },
       reason,
     );
+  // [LAW:parse-dont-validate] exception: as above, no rate limits claimed.
   const rateLimits = facts.rateLimits ?? {};
   return {
-    totalCostUsd: outcome(facts.costUsd, factsFailed.cost),
+    totalCostUsd: outcome(facts.costUsd, failure("totalCostUsd")),
     costMetrics: outcome<HookCostMetrics>(
       facts.durationMs !== undefined &&
         facts.apiDurationMs !== undefined &&
@@ -302,7 +316,7 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
             total_lines_removed: facts.linesRemoved,
           }
         : undefined,
-      factsFailed.costMetrics,
+      failure("costMetrics"),
     ),
     contextWindow: outcome<HookContextWindow>(
       facts.context === undefined
@@ -328,9 +342,9 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
                     },
             }),
           },
-      factsFailed.context,
+      failure("contextWindow"),
     ),
-    fiveHour: rateWindow(rateLimits.fiveHour, factsFailed.fiveHour),
-    sevenDay: rateWindow(rateLimits.sevenDay, factsFailed.sevenDay),
+    fiveHour: rateWindow(rateLimits.fiveHour, failure("fiveHour")),
+    sevenDay: rateWindow(rateLimits.sevenDay, failure("sevenDay")),
   };
 }
