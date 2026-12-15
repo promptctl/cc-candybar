@@ -1,16 +1,15 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { Guide, Plugin, Reading } from "../guide-api";
 import { download } from "./download";
 import { examples } from "./feeds";
 import catalog from "../catalog.json";
 import type { Screen } from "./player";
-import { styleOf, useKeys } from "../../src/window-app/rows";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 
 const workspace = {
   prompt: [
     "Terminal & prompt",
-    "Type a request for Qwen and press Enter. Ctrl+C interrupts a turn. Opening a reading in Candybar prints evidence here without sending it to the model.",
+    "Type a request for Qwen and press Enter. Ctrl+C interrupts a turn. Open a reading for evidence. Project results are available to Qwen on your next request.",
   ],
   preview: [
     "Running site",
@@ -66,46 +65,6 @@ export function Target({
           onClick={() => pick({ area })}
         />
       )}
-    </div>
-  );
-}
-
-export function PickingBar({ screen }: { screen: Screen }) {
-  const pick = useContext(Picker)!;
-  const [highlight, setHighlight] = useState("");
-  const rows = screen.display.fragments;
-  const keys = useKeys(rows.map((row) => row.map((f) => f.reading?.key).join("|")));
-  return (
-    <div className="bar picking" aria-label="Choose a segment" role="group">
-      {rows.map((row, y) => (
-        <div className="line" key={keys[y]}>
-          {row.map(({ reading, runs }, x) => {
-            const content = runs.map((run, i) => (
-              <span key={i} className={run.attrs.join(" ")} style={styleOf(run)}>
-                {run.text}
-              </span>
-            ));
-            if (!reading) return <span key={x}>{content}</span>;
-            const { key, name, id } = reading;
-            return (
-              <button
-                type="button"
-                key={x}
-                title={name + " · " + id}
-                aria-label={"Inspect " + name + " · " + id + " · " + reading.value.trim()}
-                className={highlight === key ? "highlight" : ""}
-                onMouseEnter={() => setHighlight(key)}
-                onMouseLeave={() => setHighlight("")}
-                onFocus={() => setHighlight(key)}
-                onBlur={() => setHighlight("")}
-                onClick={() => pick({ key, name, id })}
-              >
-                {content}
-              </button>
-            );
-          })}
-        </div>
-      ))}
     </div>
   );
 }

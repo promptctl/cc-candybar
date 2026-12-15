@@ -45,7 +45,12 @@ function buildSite(args: string[], env: NodeJS.ProcessEnv = {}): void {
 
 test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a path outside the page is refused", () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-site-"));
-  buildSite([out], { LANDSCAPE_DIR: "landscape" });
+  buildSite([out], { LANDSCAPE_DIR: "landscape", GITHUB_SHA: "709f8b8c7c0f0000" });
+  const deployed = (file: string) => fs.readFileSync(path.join(out, file), "utf8");
+  for (const file of ["style.css", "xterm.css", "guide.js", "transport.js"])
+    expect(deployed("index.html")).toContain(file + "?v=709f8b8c7c0f");
+  expect(deployed("guide.js")).toContain("console.js?v=709f8b8c7c0f");
+  expect(deployed("qwen.js")).toContain("web-llm.js?v=709f8b8c7c0f");
   const printed = probed(`
     const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
     console.log(JSON.stringify(guide.landscape));
@@ -512,15 +517,156 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
   `);
 });
 
+test("one xterm keeps a multiline draft, caret and live actions through overlapping logs and reflow", () => {
+  probeGuide(`
+    import xterm from "@xterm/xterm";
+    import { tsImport } from "tsx/esm/api";
+    const { attachShell }=await tsImport("./site/ui/shell.ts",import.meta.url);
+    const { hitMap }=await tsImport("./site/ui/grid.ts",import.meta.url);
+    guide.installPlugin("service",examples.plugins.service);
+    guide.apply(examples.recipes.qwen,"qwen");
+    const term=new xterm.Terminal({cols:80,rows:18});
+    const grid={
+      getBoundingClientRect:()=>({left:0,top:0,width:term.cols,height:term.rows}),
+      closest:()=>({clientLeft:0,clientTop:0,scrollLeft:0,getBoundingClientRect:()=>({left:0,top:0})})
+    };
+    const drawn=async width=>({display:await guide.render({width,rows:18}),width,time:null});
+    const wide=await drawn(80),narrow=await drawn(36);
+    let cols=80, painted, resize;
+    const commands=[];
+    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},()=>({cols,rows:18}),
+      width=>{resize=width},(display,first)=>painted?.(display,first));
+    const buffer=term.buffer.active;
+    const row=y=>buffer.getLine(buffer.baseY+y).translateToString(true).replaceAll("\\u00a0"," ");
+    const all=()=>Array.from({length:term.rows},(_,i)=>row(i)).join("\\n");
+    const waitForFrame=(test)=>new Promise(resolve=>{
+      painted=(display,first)=>{if(test(display,first)) resolve(first)};
+    });
+    try {
+      shell.draw(wide);
+      shell.write("Incident");
+      const loaded=waitForFrame(display=>display===wide.display);
+      shell.begin();
+      await loaded;
+      const printed=waitForFrame(()=>all().includes("next lin!e"));
+      // All of this arrives before xterm completes the first repaint.
+      term.input("my draft");
+      term.input("\\x1b\\r");
+      term.input("next line");
+      term.input("\\x1b[D");
+      shell.write("WARN  Boot");
+      shell.write("Qwen ready");
+      term.input("!");
+      await printed;
+      assert.match(all(),/Incident\\nWARN  Boot\\nQwen ready\\n❯ my draft\\nnext lin!e/);
+      assert.equal(buffer.cursorX,9);
+      assert.deepEqual(commands,[]);
+      const reflowed=waitForFrame(display=>display===narrow.display);
+      cols=36;
+      shell.draw(narrow);
+      const first=await reflowed;
+      assert.equal(resize,36);
+      assert.equal(row(first-1),"next lin!e");
+      assert.equal(row(first-2),"❯ my draft");
+      assert.equal(all().split("Boot ·").length,2);
+      const targets=hitMap(term,grid,narrow.display,first);
+      const boot=narrow.display.lines.flat().find(cell=>cell.link?.label.startsWith("Boot"));
+      const {left,top,width}=targets.boxes.get(boot);
+      assert.equal(buffer.getLine(buffer.baseY+first+top).translateToString(false,left,left+width)
+        .replaceAll("\\u00a0"," ").trim(),boot.link.label);
+      const done=waitForFrame(()=>all().includes("Response"));
+      term.input("\\r");
+      shell.write("Response");
+      await done;
+      assert.deepEqual(commands,["my draft\\nnext lin!e"]);
+      const recalled=waitForFrame(()=>all().split("next lin!e").length===3);
+      term.input("\\x1b[A");
+      await recalled;
+      assert.equal(all().split("Boot ·").length,2);
+    } finally {
+      shell.close();
+    }
+  `);
+});
+
+test("the exported supervisor keeps controls and startup evidence when its port is taken", () => {
+  probeGuide(`
+    import { spawn, execFile } from "node:child_process";
+    import { createServer } from "node:net";
+    import { once } from "node:events";
+    import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    import { join } from "node:path";
+    import { promisify } from "node:util";
+    import { createInterface } from "node:readline";
+    guide.installPlugin("service",examples.plugins.service);
+    guide.apply(examples.recipes.qwen,"qwen");
+    const kit=unzipSync(new Uint8Array(guide.download().bytes));
+    const cwd=mkdtempSync(join(tmpdir(),"ccb-afterglow-"));
+    const prefix="plugins/service/";
+    for (const [path, bytes] of Object.entries(kit))
+      if (path.startsWith(prefix)) writeFileSync(join(cwd,path.slice(prefix.length)),bytes);
+    const child=spawn(process.execPath,["serve.mjs"],{cwd,stdio:["ignore","pipe","inherit"]});
+    const conflict=createServer();
+    const control=cmd=>promisify(execFile)(process.execPath,["control.mjs",cmd],{cwd,timeout:4000});
+    const read=()=>JSON.parse(readFileSync(join(cwd,"service.json"),"utf8"));
+    const log=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+    async function waitFor(pattern) {
+      for (;;) {
+        const {value,done}=await log.next();
+        if (done) throw Error("Supervisor exited before "+pattern);
+        if (pattern.test(value)) return value;
+      }
+    }
+    try {
+      const url=(await waitFor(/^Open http/)).split(" ")[1];
+      assert.equal((await fetch(url)).status,200);
+      await assert.rejects(promisify(execFile)(process.execPath,["serve.mjs"],{cwd,timeout:4000}),/already running/);
+      await control("stop");
+      assert.equal(read().state,"stopped");
+      conflict.listen(Number(new URL(url).port),"127.0.0.1");
+      await once(conflict,"listening");
+      await control("start");
+      const failed=read();
+      assert.equal(failed.state,"failed");
+      assert.equal(failed.errors,1);
+      assert.equal(failed.probes,0);
+      await control("logs");
+      assert.match(await waitFor(/^ERROR/),/EADDRINUSE/);
+      await new Promise(resolve=>conflict.close(resolve));
+      await control("start");
+      assert.equal(read().state,"running");
+      assert.equal(read().errors,0);
+      assert.equal((await fetch(url+"/health")).status,503);
+    } finally {
+      if(conflict.listening) conflict.close();
+      if(child.exitCode===null && child.signalCode===null) {
+        const closed=once(child,"close");
+        child.kill();
+        await closed;
+      }
+      rmSync(cwd,{recursive:true,force:true});
+    }
+  `);
+});
+
 test("a stopped Qwen worker loses the draft, retains reported usage and cannot finish over the next turn", () => {
   probeGuide(`
     import { tsImport } from "tsx/esm/api";
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
-    const { Engine } = await tsImport("./site/ui/engine.ts",import.meta.url);
+    const { Engine, modelRequirement } = await tsImport("./site/ui/engine.ts",import.meta.url);
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     guide.apply(examples.recipes.qwen,"qwen");
     const workers=[];
-    Object.defineProperty(globalThis,"navigator",{value:{gpu:{}},configurable:true});
+    const gpu={requestAdapter:async()=>null};
+    Object.defineProperty(globalThis,"navigator",{value:{gpu},configurable:true});
+    assert.match(await modelRequirement(),/Requires WebGPU/);
+    const features=new Set();
+    gpu.requestAdapter=async()=>({features});
+    assert.match(await modelRequirement(),/shader-f16/);
+    features.add("shader-f16");
+    const requirement=await modelRequirement();
+    assert.equal(requirement,"");
     globalThis.Worker=class {
       constructor(){workers.push(this)}
       postMessage(request){this.request=request}
@@ -530,7 +676,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     };
     let run,stop,view;
     const output=[];
-    const session=openSession(guide,examples.plugins.service,v=>view=v,p=>new Engine(p));
+    const session=openSession(guide,examples.plugins.service,v=>view=v,p=>new Engine(p,()=>requirement));
     session.attach((execute,interrupt)=>{
       run=execute;
       stop=interrupt;
@@ -548,12 +694,21 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("Idle");
     assert.match(output.at(-1),/No tools/);
     assert.equal(workers.length,0);
+    const parts=(await draw()).fragments.flat();
+    const model=parts.find(f=>f.reading?.name==="model").reading.explain();
+    assert.deepEqual(Object.keys(model.files), guide.describe(model.config).plugins);
+    const agentReading=parts.find(f=>f.reading?.name==="plugins.service.agent");
+    const exported=agentReading.reading.explain();
+    assert.equal(exported.isolated,false);
+    assert.match(exported.config,/"activity"/);
     const loading=session.load();
     await activate("Stop Qwen");
     await loading;
     assert.ok(workers[0].stopped);
+    await activate("Server running");
     const pending=run("Change the page");
     const old=workers[1];
+    assert.match(old.request.user,/Routes.*GET .tickets.*Change the page/s);
     old.done("EDIT");
     await until("Editing");
     old.send({type:"chunk",text:"<main>partial"});

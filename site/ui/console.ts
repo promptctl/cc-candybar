@@ -1,37 +1,26 @@
 import { Terminal } from "@xterm/xterm";
+import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { FitAddon } from "@xterm/addon-fit";
-import { Readline } from "xterm-readline";
-import { diagnosticMessage } from "../../src/utils/describe-value";
-
-const colors = {
-  note: "38;2;186;178;210",
-  heading: "38;2;250;193;130",
-  tool: "38;2;197;170;255",
-  error: "38;2;255;149;143",
-  success: "38;2;125;224;173",
-  normal: "0",
-};
-export type Tone = keyof typeof colors;
-
-// [LAW:effects-at-boundaries] Text from the project and the model is literal.
-// Only this terminal writes control sequences.
-function literal(text: string) {
-  return text.replace(/[\p{Cc}]/gu, (c) => (c === "\n" ? c : " "));
-}
+import { hitMap, type HitMap } from "./grid";
+import type { Screen } from "./player";
+import { attachShell } from "./shell";
 
 export function openConsole(
   host: HTMLElement,
   run: (command: string) => Promise<void>,
   interrupt: () => void,
+  resize: (cols: number) => void,
+  present: (map: HitMap | null) => void,
 ) {
   const terminal = new Terminal({
+    allowProposedApi: true,
     theme: {
       background: "#191923",
       foreground: "#f1ebff",
       cursor: "#c9afff",
       selectionBackground: "#544576",
     },
-    fontFamily: 'Menlo, Consolas, "Liberation Mono", monospace',
+    fontFamily: 'Powerline, Menlo, Consolas, "Liberation Mono", monospace',
     fontSize: 14,
     lineHeight: 1.36,
     cursorBlink: true,
@@ -39,78 +28,58 @@ export function openConsole(
     scrollback: 1500,
   });
   const fit = new FitAddon();
-  const reader = new Readline();
+  terminal.loadAddon(new Unicode11Addon());
+  terminal.unicode.activeVersion = "11";
   terminal.loadAddon(fit);
-  terminal.loadAddon(reader);
   terminal.open(host);
   fit.fit();
+  resize(terminal.cols);
   if (document.activeElement === host.closest("#demo") && matchMedia("(pointer: fine)").matches)
     terminal.focus();
-  const observer = new ResizeObserver(() => fit.fit());
-  observer.observe(host);
-  const lifetime = new AbortController();
-  reader.setCtrlCHandler(interrupt);
-  function write(text: string, tone: Tone = "normal") {
-    if (reading) {
-      // [LAW:one-source-of-truth] Suspend the actual readline prompt for
-      // background output. Keep the draft out of history and agent input.
-      resume = reader.getLine();
-      reader.updateLine("");
-      reading.abort(redraw);
-      reading = undefined;
-      reader.println("");
-    }
-    for (const line of text.split("\n")) {
-      const ink = /^(?:FAIL|ERROR)/.test(line)
-        ? "error"
-        : line.startsWith("PASS")
-          ? "success"
-          : line.startsWith("WARN")
-            ? "heading"
-            : tone;
-      reader.println("\x1b[" + colors[ink] + "m" + literal(line) + "\x1b[0m");
-    }
+
+  terminal.attachCustomKeyEventHandler((event) => {
+    // Tab belongs to page navigation, including the statusline.
+    if (event.key === "Tab") return false;
+    if (event.key !== "Enter" || !event.shiftKey) return true;
+    if (event.type === "keydown") terminal.input("\x1b\r");
+    return false;
+  });
+
+  const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
+  let columns = 0;
+  function measure(screen: Screen | null) {
+    const dims = fit.proposeDimensions();
+    const cols = columns || dims?.cols || terminal.cols;
+    // Keep the initial ticket and prompt visible above even a wrapped bar.
+    const minimum = (screen?.width === cols ? screen.display.lines.length : 0) + 6;
+    const rowHeight = grid.getBoundingClientRect().height / terminal.rows;
+    host.style.minHeight = Math.ceil(rowHeight * minimum) + "px";
+    return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 
-  // [LAW:no-ambient-temporal-coupling] One foreground command owns stdin.
-  const redraw = Symbol("redraw");
-  let reading: AbortController | undefined;
-  let resume = "";
-  async function listen() {
-    while (!lifetime.signal.aborted) {
-      reading = new AbortController();
-      const next = reader.read("❯ ", { signal: reading.signal });
-      // Readline queues input while the prompt is being painted. A direct
-      // update here would write onto the previous line.
-      if (resume) terminal.input(resume);
-      resume = "";
-      const input = await next.catch((error: unknown) => {
-        if (error === redraw) return "";
-        throw error;
-      });
-      reading = undefined;
-      if (input.trim()) {
-        try {
-          await run(input.trim());
-        } catch (error) {
-          if (!lifetime.signal.aborted) write(diagnosticMessage(error), "error");
-        }
-      }
-      if (!lifetime.signal.aborted) terminal.scrollToBottom();
-    }
-  }
+  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first) => {
+    present(display ? hitMap(terminal, grid, display, first) : null);
+  });
+  const observer = new ResizeObserver(shell.paint);
+  observer.observe(host);
   return {
-    write,
-    begin() {
-      void listen().catch((error) => {
-        if (!lifetime.signal.aborted) write(diagnosticMessage(error), "error");
-      });
+    begin: shell.begin,
+    write: shell.write,
+    draw(next: Screen | null, font: number, light: boolean, width: number) {
+      columns = width;
+      if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
+      const background = light ? "#fbf9f3" : "#191923";
+      if (terminal.options.theme?.background !== background)
+        terminal.options.theme = {
+          background,
+          foreground: light ? "#1e192a" : "#f1ebff",
+          cursor: light ? "#6031c0" : "#c9afff",
+        };
+      shell.draw(next);
     },
     close() {
-      lifetime.abort();
-      reading?.abort();
       observer.disconnect();
-      terminal.dispose();
+      shell.close();
     },
   };
 }

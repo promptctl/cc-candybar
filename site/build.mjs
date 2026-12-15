@@ -71,7 +71,11 @@ const page = path.join(here, "..", "scripts", "bar-web");
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
-const pages = documentation(here);
+// [LAW:one-source-of-truth] Pages reuses the URL of a PR. Give its HTML,
+// lazy imports, worker and example data the same deployment revision.
+const revision = process.env.GITHUB_SHA?.slice(0, 12);
+const tag = revision ? "?v=" + revision : "";
+const pages = documentation(here, tag);
 const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
 // [LAW:one-source-of-truth] The same manifest drives the downloads, the
 // simulated filesystem and each ZIP. Bundle the HTML parser for the portable kit.
@@ -103,6 +107,7 @@ const ctx = await context({
       console: path.join(here, "ui", "console.ts"),
       xterm: path.join(here, "..", "node_modules", "@xterm", "xterm", "css", "xterm.css"),
       "XTERM-LICENSE": path.join(here, "..", "node_modules", "@xterm", "xterm", "LICENSE"),
+      "UNICODE-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-unicode11", "LICENSE"),
       "FIT-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-fit", "LICENSE"),
       "READLINE-LICENSE": path.join(here, "..", "node_modules", "xterm-readline", "LICENSE-MIT"),
       guide: path.join(here, "ui", "index.tsx"),
@@ -128,15 +133,10 @@ const ctx = await context({
     setup(build) {
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
       // Injecting the daemon's process shim selects its Node WASM loader.
-      build.onResolve({ filter: /^@mlc-ai\/web-llm$/ }, () => ({ path: "./web-llm.js", external: true }));
+      build.onResolve({ filter: /^@mlc-ai\/web-llm$/ }, () => ({ path: "./web-llm.js" + tag, external: true }));
       // Load the terminal only when a visitor opens the coding session.
       build.onResolve({ filter: /^\.\/console$/ }, (args) =>
-        args.kind === "dynamic-import" ? { path: "./console.js", external: true } : undefined);
-      // [LAW:no-shared-mutable-globals] The readline add-on otherwise persists
-      // prompts under "history", shared by every site on this Pages origin.
-      build.onLoad({ filter: /xterm-readline[/\\]lib[/\\]history\.js$/ }, ({ path: file }) => ({
-        contents: "const window = undefined;\n" + readFileSync(file, "utf8"), loader: "js",
-      }));
+        args.kind === "dynamic-import" ? { path: "./console.js" + tag, external: true } : undefined);
       build.onEnd(async result => {
         if (!result.errors.length) await connector(result.metafile.outputs);
       });

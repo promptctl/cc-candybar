@@ -319,25 +319,33 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
   .agent ol li{overflow-wrap:anywhere}
 }
 
-/* The terminal scrolls independently. The monitor stays in the same place. */
+/* xterm owns the transcript, prompt and statusline. */
 .lab{--edge:#413d54;--quiet:#bab3cd;--lavender:#d4baff;--chrome:#252432;--pane:#191923;margin:-4px -8px 4px;font:14px/1.45 var(--mono);color:inherit}
 .light .lab{--edge:#c9c6d3;--quiet:#615c73;--lavender:#593799;--chrome:#eae7f0;--pane:#f8f6ff}
-.lab-tools,.pane-heading,.bar-caption{display:flex;align-items:center;gap:8px}
+.lab-tools,.pane-heading{display:flex;align-items:center;gap:8px}
 .lab-tools{margin:0 0 14px;flex-wrap:wrap}
 .lab-tools strong{font:600 14px var(--mono);color:var(--lavender);margin-right:auto}
 .lab-tools button{padding:6px 10px;color:inherit;background:var(--chrome);border-color:var(--edge);font-size:13px}
 .lab button:hover{color:var(--lavender);border-color:currentColor}
 .lab-tools [role=status]{color:var(--lavender)}
-.studio{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:clamp(182px,23vh,249px) clamp(241px,27vh,262px);gap:12px}
+.studio{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:minmax(clamp(182px,23vh,249px),auto) minmax(clamp(241px,27vh,262px),auto);gap:12px}
 .studio>div,.studio>section{border-radius:10px;overflow:hidden;min-width:0;display:flex;flex-direction:column;border:1px solid var(--edge);background:var(--pane)}
-.studio .agent-shell{grid-row:span 2}
+.studio .agent-shell{grid-row:span 2;position:relative;min-height:min-content;overflow-x:auto}
+.studio :is(.source-file,.site-preview),.shell-host .xterm{contain:size}
+.agent-shell [data-area=prompt]{flex:1;min-height:min-content;display:flex;flex-direction:column}
+.grid-links{position:absolute;min-height:0;overflow:visible;pointer-events:none;z-index:4}
+.grid-links :is(.bar,.line){display:contents}
+.grid-links button{position:absolute;appearance:none;pointer-events:auto;background:none;color:inherit;padding:0;border:0;border-radius:0}
+.grid-links button:is(:hover,:focus-visible,.highlight){outline:2px solid #fff;outline-offset:-1px;background:#fff2}
+.grid-links button.highlight{outline-color:#83ffe1;cursor:crosshair}
+.light .shell-host{background:#fbf9f3}
 .pane-heading{background:var(--chrome);border-bottom:1px solid var(--edge);padding:0 12px;min-height:34px;font-size:12px}
 .pane-heading b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pane-heading span{color:var(--quiet);margin-left:auto;white-space:nowrap}
 .pane-heading button{color:inherit;font-size:19px;padding:0 3px;border:none;background:none}
 /* FitAddon measures the parent’s computed width and height in cells. */
 .shell-host{box-sizing:content-box;flex:1;min-height:0;padding:10px 6px 6px 12px;background:#191923}
-.shell-host .xterm{box-shadow:none;border-radius:0}
+.shell-host .xterm{box-shadow:none;border-radius:0;min-width:max-content}
 .site-preview iframe{width:100%;flex:1;min-height:0;background:#fff;border:0}
 .offline{margin:auto;color:var(--quiet)}
 .source-file pre{flex:1;position:relative;overflow:auto;margin:0;padding:7px 0;white-space:pre;border-radius:0;background:var(--pane);color:inherit;tab-size:2;font-size:12px;line-height:1.32;scrollbar-color:#777083 transparent}
@@ -349,11 +357,9 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .source-file .hljs-attr,.source-file .hljs-attribute{color:#ffbd8d}
 .light .source-file .hljs-string,.light .source-file .hljs-number{color:#14654d}
 .light .source-file .hljs-attr,.light .source-file .hljs-attribute{color:#8c4009}
-.bar-caption{font:600 12px var(--font);margin:14px 0 8px;color:var(--lavender)}
-.bar-caption span{color:var(--quiet);font-weight:500}
-.bar-caption:after{content:"";flex:1;border-top:1px solid var(--edge)}
+
 @media(max-width:900px){
-  .studio{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:240px 202px}
+  .studio{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(335px,auto) 202px}
   .studio .agent-shell{grid-column:1/-1;grid-row:1}
   .lab-tools strong{width:100%}
   .lab-tools{gap:6px}
@@ -361,12 +367,12 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 }
 @media(max-width:640px){
   .lab{margin-inline:-4px}
-  .studio{grid-template-columns:minmax(0,1fr);grid-template-rows:200px 164px 124px;gap:6px}
+  .studio{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(345px,auto) 164px 138px;gap:6px}
   .pane-heading{font-size:11px;min-height:28px}
   .source-file pre{font-size:11px}
   .lab-tools strong{display:none}
   .lab-tools button{font-size:11px;padding:5px 4px}
-  .bar-caption{margin:8px 0 2px}
+
   .lab-tools{gap:4px;margin-bottom:8px}
 }
 

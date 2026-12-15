@@ -26,7 +26,7 @@ const stops = [
   [
     "[data-area=model]",
     "Bring in Qwen",
-    "Optional · Qwen runs in this browser with WebGPU. The first load is about 870 MB. Load it here, or send a first request in the terminal to begin. The tour won’t download anything.",
+    "Qwen runs locally with WebGPU and half-precision shaders. The first download is about 870 MB. Use Load Qwen or send a first request to begin. The tour won’t download anything.",
   ],
   [
     "[data-area=prompt]",
@@ -48,7 +48,7 @@ function firstVisit() {
   }
 }
 
-export function Tour({ available }: { available: boolean }) {
+export function Tour({ available, model }: { available: boolean; model: string }) {
   const [step, go] = useState<number | null>(() => (firstVisit() ? 0 : null));
   const modal = useRef<HTMLDialogElement>(null);
   const replay = useRef<HTMLButtonElement>(null);

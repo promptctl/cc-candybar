@@ -75,6 +75,6 @@ cndy replay ./bar.jsonl</pre>
   </section>
 </main>
 <script type="module">
-  import { boot } from "./guide.js";
-  boot(import("./transport.js").then(module => module.guide));
+  import { boot } from "./guide.js{{tag}}";
+  boot(import("./transport.js{{tag}}").then(module => module.guide));
 </script>

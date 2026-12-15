@@ -13,7 +13,7 @@ import type { DrawSelection } from "../src/dsl/render";
 import { runOf, type Frame, type Run } from "../src/render/frame";
 import type { Cell, Fragment, Plugin, Reading } from "./guide-api";
 import { loadSnapshot } from "../src/config/dsl-loader";
-import { guideSnapshot } from "./preview";
+import { describe, guideSnapshot } from "./preview";
 import { HOME, pluginFiles } from "./world";
 import catalog from "./catalog.json";
 
@@ -50,13 +50,27 @@ export const traceRuns: NonNullable<DrawSelection["traceRuns"]> = (config, nodes
   };
 };
 
+// [LAW:locality-or-seam] The authoring tree belongs to a preview and
+// changes with the saved config. Probes update live data independently.
+export function authoringTree(dirs: Parameters<typeof guideSnapshot>[1]) {
+  let last: { source: string; placed: ReturnType<typeof loadSnapshot>["placed"] } | undefined;
+  return (source: string) => {
+    if (last?.source === source) return last.placed;
+    const { placed } = loadSnapshot(guideSnapshot(source, dirs), HOME, DEFAULT_DSL_CONFIG, {
+      warned: () => {},
+    });
+    last = { source, placed };
+    return placed;
+  };
+}
+
 // [LAW:one-source-of-truth] A link can span styles and a placement can span
 // links and lines. Keep the two partitions independent over the same runs.
 export function fragments(
   frame: Frame,
   lines: Cell[][],
   source: string,
-  dirs: Parameters<typeof guideSnapshot>[1],
+  tree: ReturnType<typeof authoringTree>,
 ): Fragment[][] {
   const seen = new Map<string, Reading>();
   return lines.map((line, y) => {
@@ -79,7 +93,7 @@ export function fragments(
               preset,
               value: "",
               links: [],
-              explain: () => explain(trace, source, dirs),
+              explain: () => explain(trace, source, tree),
             };
             seen.set(key, reading);
           }
@@ -113,7 +127,7 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 function explain(
   { config, placement, settings }: Trace,
   source: string,
-  dirs: Parameters<typeof guideSnapshot>[1],
+  tree: ReturnType<typeof authoringTree>,
 ): ReturnType<Reading["explain"]> {
   const { segment: name, preset, id } = placement;
   const decl = config.segments[name]!;
@@ -125,10 +139,7 @@ function explain(
   const builtin = Object.hasOwn(DEFAULT_DSL_CONFIG.segments, name);
   // [LAW:one-source-of-truth] Copy the placement before the loader adds
   // edit-mode gates and removal actions. Those belong to Candybar itself.
-  const { placed } = loadSnapshot(guideSnapshot(source, dirs), HOME, DEFAULT_DSL_CONFIG, {
-    warned: () => {},
-  });
-  const located = find(presetRoot(placed, preset).node, id);
+  const located = find(presetRoot(tree(source), preset).node, id);
   const node = located?.node;
   const ref = {
     seg: name,
@@ -167,11 +178,14 @@ function explain(
   }
   const inputs = [...new Set(reads.map((r) => r.path))];
   const files: ReturnType<Reading["explain"]>["files"] = {};
+  // A copied row retains the config's declarations. Include their kits
+  // even if the selected reading itself uses no external data.
+  const installed = describe(source).plugins;
   let plugin: Plugin | undefined;
   for (const p of Object.keys(catalog.plugins) as Plugin[]) {
     const owns = ownedBy(pluginNs({ scope: "plugins", name: p }));
     if (owns(name)) plugin = p;
-    if (![name, ...inputs, ...reached, ...actions, ...calls].some(owns)) continue;
+    if (!installed.includes(p) && ![name, ...inputs, ...reached, ...actions, ...calls].some(owns)) continue;
     const filesFor = pluginFiles([p]);
     const read = (file: string) => filesFor["plugins/" + p + "/" + file]!;
     files[p] = { data: read(catalog.plugins[p].data), source: read(catalog.plugins[p].definition) };
@@ -191,6 +205,7 @@ function explain(
   const isolated =
     !!node &&
     !generated &&
+    !node.when &&
     !node.opens &&
     !node.insertedBy &&
     !node.drafts &&

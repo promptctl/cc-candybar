@@ -15,7 +15,9 @@
   },
   root: { v: [
     { h: ["plugins.service.server", "plugins.service.startup", "plugins.service.tests"] },
-    { h: ["plugins.service.health", "model", "plugins.service.agent", "spent", "window",
+    { h: ["plugins.service.health", "model",
+      { seg: "plugins.service.agent", when: '{{ hasKey .plugins.service.data "agent" }}' },
+      "spent", "window",
       { seg: "activity", when: '{{ not (hasKey .plugins.service.data "agent") }}' }] },
   ] },
 }

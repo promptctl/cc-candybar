@@ -1,0 +1,159 @@
+import type { Terminal } from "@xterm/xterm";
+import { Tty } from "xterm-readline/lib/tty";
+import { Prompt } from "./prompt";
+import type { Screen } from "./player";
+import { diagnosticMessage } from "../../src/utils/describe-value";
+
+const colors = {
+  note: "38;2;186;178;210",
+  heading: "38;2;250;193;130",
+  tool: "38;2;197;170;255",
+  error: "38;2;255;149;143",
+  success: "38;2;125;224;173",
+  normal: "0",
+};
+export type Tone = keyof typeof colors;
+
+// [LAW:effects-at-boundaries] Text from the project and the model is literal.
+// Only this terminal writes control sequences.
+function literal(text: string) {
+  return text.replace(/[\p{Cc}]/gu, (c) => (c === "\n" ? c : " "));
+}
+
+export function attachShell(
+  terminal: Terminal,
+  run: (command: string) => Promise<void>,
+  interrupt: () => void,
+  measure: (screen: Screen | null) => { cols: number; rows: number },
+  resize: (cols: number) => void,
+  present: (display: Screen["display"] | undefined, first: number) => void,
+) {
+  const prompt = new Prompt();
+  const tty = new Tty(terminal.cols, terminal.rows, 8, {
+    write: (text) => terminal.write(text),
+    print: (text) => terminal.write(text),
+    println: (text) => terminal.writeln(text),
+  });
+  let active = false;
+  let closed = false;
+  let busy = false;
+  let queue = "";
+  let screen: Screen | null = null;
+  let painted: Screen["display"] | undefined;
+  let painting = false;
+  let dirty = false;
+  let cursorRow = 0;
+  let rowsAfterCursor = 0;
+  const up = (n: number) => (n ? "\x1b[" + n + "A" : "");
+  function position() {
+    if (painting || closed) return;
+    const buffer = terminal.buffer.active;
+    const first = buffer.cursorY + rowsAfterCursor + 1;
+    present(painted, first);
+  }
+
+  // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
+  // the old footer at its original width before reflowing the scrollback.
+  // One write commits output, prompt and Candybar before publishing targets.
+  function paint() {
+    if (closed || !active) return;
+    if (painting) {
+      dirty = true;
+      return;
+    }
+    painting = true;
+    const erase = "\r" + up(cursorRow) + "\x1b[J";
+    const { cols, rows } = measure(screen);
+    const bar = screen?.width === cols ? screen.display : undefined;
+    if (cols !== terminal.cols || rows !== terminal.rows) {
+      terminal.write(erase, () => {
+        if (closed) return;
+        const changed = cols !== terminal.cols;
+        terminal.resize(cols, rows);
+        if (changed) resize(cols);
+        cursorRow = 0;
+        painting = false;
+        paint();
+      });
+      return;
+    }
+    dirty = false;
+    tty.col = cols;
+    tty.row = rows;
+    const status = bar?.lines.length ?? 0;
+    const edit = prompt.layout(tty, rows - status);
+    cursorRow = edit.row;
+    rowsAfterCursor = edit.lines.length - cursorRow - 1;
+    // [LAW:one-source-of-truth] The daemon has already wrapped these
+    // rows. Use its ANSI, including SGR and OSC 8, on the same terminal.
+    const ansi =
+      bar && status ? "\r\n\x1b[?7l" + bar.ansi().slice(0, -1).replaceAll("\n", "\r\n") + "\x1b[?7h" : "";
+    const caret = "\r" + up(rowsAfterCursor + status) + (edit.col ? "\x1b[" + edit.col + "C" : "");
+    const frame = erase + queue + edit.lines.join("\r\n") + ansi + caret;
+    queue = "";
+    terminal.write(frame, () => {
+      painted = bar;
+      painting = false;
+      position();
+      if (dirty) paint();
+    });
+  }
+  terminal.onScroll(position);
+
+  function write(text: string, tone: Tone = "normal") {
+    for (const line of text.split("\n")) {
+      const ink = /^(?:FAIL|ERROR)/.test(line)
+        ? "error"
+        : line.startsWith("PASS")
+          ? "success"
+          : line.startsWith("WARN")
+            ? "heading"
+            : tone;
+      queue += "\x1b[" + colors[ink] + "m" + literal(line) + "\x1b[0m\r\n";
+    }
+    if (active && !closed) terminal.scrollToBottom();
+    paint();
+  }
+
+  terminal.onData((data) => {
+    terminal.scrollToBottom();
+    if (data === "\x03") {
+      interrupt();
+      prompt.clear();
+      write("^C", "note");
+    } else if (data === "\x0c") {
+      queue += "\x1b[H\x1b[2J";
+      paint();
+    } else if (!busy) {
+      const command = prompt.input(data);
+      if (command === undefined) return paint();
+      write("❯ " + command);
+      if (!command.trim()) return;
+      busy = true;
+      void run(command.trim())
+        .catch((error) => {
+          if (!closed) write(diagnosticMessage(error), "error");
+        })
+        .finally(() => {
+          busy = false;
+        });
+    }
+  });
+
+  return {
+    write,
+    begin() {
+      active = true;
+      paint();
+    },
+    draw(next: Screen | null) {
+      screen = next;
+      paint();
+    },
+    paint,
+    close() {
+      closed = true;
+      terminal.dispose();
+    },
+  };
+}

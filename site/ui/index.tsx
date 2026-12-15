@@ -251,8 +251,9 @@ function App({ guide, files, library, local }: Props) {
           </select>
         </div>
         <Terminal key={key} {...{ player, guide, screen, columns, setColumns, copy }} title={live ? recipe.label : undefined}>
-          {key === "qwen" ? (
+          {key === "qwen" ? (options) => (
             <Qwen
+              {...options} screen={screen} player={player}
               key={revision}
               guide={guide}
               files={library.service}
@@ -484,7 +485,7 @@ export async function boot(loading: Promise<Guide>) {
   }
   const app = document.getElementById("app")!;
   try {
-    const [guide, response] = await Promise.all([loading, fetch("./examples.json")]);
+    const [guide, response] = await Promise.all([loading, fetch("./examples.json" + new URL(import.meta.url).search)]);
     if (!response.ok) throw new Error(`Examples returned HTTP ${response.status}`);
     const { recipes: sources, plugins: library } = (await response.json()) as Examples;
     const files = new Map(

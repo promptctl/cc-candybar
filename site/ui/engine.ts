@@ -1,4 +1,17 @@
+import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Completion, Inference, InferenceRequest, Report } from "../repair";
+
+// [LAW:effects-at-boundaries] Some browsers expose WebGPU without a usable
+// adapter. This model needs half precision. Checking downloads no weights.
+export async function modelRequirement() {
+  try {
+    const adapter = await navigator.gpu?.requestAdapter();
+    if (!adapter) return "Requires WebGPU";
+    return adapter.features.has("shader-f16") ? "" : "Requires WebGPU with shader-f16";
+  } catch (error) {
+    return "WebGPU unavailable · " + diagnosticMessage(error);
+  }
+}
 
 // [LAW:no-ambient-temporal-coupling] A worker owns the model across requests.
 // Terminating it also settles its one in-flight initialization or generation.
@@ -6,7 +19,10 @@ export class Engine {
   private worker?: Worker;
   private reject?: (err: Error) => void;
   ready = false;
-  constructor(private progress: (text: string) => void) {}
+  constructor(
+    private progress: (text: string) => void,
+    private requirement: () => string,
+  ) {}
 
   async load() {
     if (!this.ready) await this.request({ type: "load" });
@@ -20,9 +36,13 @@ export class Engine {
   };
 
   private request(request: InferenceRequest | { type: "load" }, stream?: (text: string) => void) {
-    if (!navigator.gpu) throw new Error("WebGPU is unavailable. You can still use Candybar and the site.");
+    const reason = this.requirement();
+    if (reason) throw new Error(reason + ". You can still use Candybar and the site.");
     if (this.reject) throw new Error("Qwen is already working.");
-    const agent = (this.worker ??= new Worker(new URL("./qwen.js", import.meta.url), { type: "module" }));
+    const agent = (this.worker ??= new Worker(
+      new URL("./qwen.js" + new URL(import.meta.url).search, import.meta.url),
+      { type: "module" },
+    ));
     return new Promise<Completion | { type: "ready" }>((resolve, reject) => {
       this.reject = reject;
       agent.onerror = (e) => {

@@ -61,7 +61,7 @@ import {
 import type { Guide, Meter, Playback } from "./guide-api";
 import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
 import { TAKEN } from "../src/daemon/foundations/delivery";
-import { traceRuns, fragments } from "./inspect";
+import { authoringTree, traceRuns, fragments } from "./inspect";
 import { LiveSession } from "./live-session";
 import type { LiveSource } from "./activity";
 
@@ -157,7 +157,7 @@ function preview(configDir = CLAUDE_DIR) {
       throw new Error(`the page's daemon asked to exit ${code}`);
     },
   }).serve();
-  return { world, env, daemon: pageDaemon };
+  return { world, env, daemon: pageDaemon, tree: authoringTree(locations(host)) };
 }
 
 let current = preview();
@@ -401,10 +401,10 @@ async function activate(url: string): Promise<string | null> {
 async function display(size: Size) {
   const owner = live?.id ?? sessionId;
   const source = currentConfig();
-  const dirs = locations(current.world.host);
+  const { tree } = current;
   const drawn = await frame(size);
   const lines = cells(drawn, owner);
-  return { lines, fragments: fragments(drawn, lines, source, dirs), ansi: () => composeBar(drawn), source };
+  return { lines, fragments: fragments(drawn, lines, source, tree), ansi: () => composeBar(drawn), source };
 }
 
 // ── The player ──

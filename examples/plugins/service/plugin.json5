@@ -39,7 +39,6 @@
     },
     agent: {
       description: "Open the latest local tool call and its evidence. A check means the tool returned, even if a test failed.",
-      when: '{{ hasKey .self.data "agent" }}',
       template: '{{ with .self.data.agent }}{{ action "self.tool" .label }}{{ if .busy }}  {{ action "self.stopQwen" "■ Stop Qwen" }}{{ else if .undo }}  {{ action "self.undo" "↶ Undo index.html" }}{{ end }}{{ end }}',
     },
   },

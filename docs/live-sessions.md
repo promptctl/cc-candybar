@@ -10,7 +10,7 @@ The homepage is a working view of the site served inside this tab. Follow a link
 
 ## Operate the project from Candybar
 
-Select a reading by mouse, touch or Tab and Enter. Evidence appears in the [xterm.js](https://xtermjs.org/) terminal. You can keep a draft prompt open and use the project controls while Qwen is working or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|
@@ -34,6 +34,7 @@ Choose **Load Qwen** to prepare the model without sending a request. Sending a f
 | `/edit` followed by a request | Ask Qwen to change the open file |
 | `/source` | Print the saved file in the terminal |
 | `/help` | Show available inputs |
+| `Shift+Enter` | Add a line to your draft |
 | `Ctrl+C` | Interrupt the model or clear a draft prompt |
 
 The console operates on the sample project. Reset starts over with the original files and an empty history. Download your changes before leaving the session.

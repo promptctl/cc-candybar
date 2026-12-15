@@ -116,7 +116,7 @@ function article(file, markdown) {
   };
 }
 
-export function documentation(here) {
+export function documentation(here, tag) {
   const layout = path.join(here, "layout.html");
   const pages = new Map(sources.map((file) => [route(file), file]));
   const entries = Object.fromEntries([...pages.keys()].map((id) => ["docs/" + id, layout + "?doc=" + id]));
@@ -136,9 +136,10 @@ export function documentation(here) {
           }
           const page = file
             ? article(file, read("../" + file))
-            : { body: read("index.html"), head: read("home-head.html") };
+            : { body: read("index.html").replaceAll("{{tag}}", tag), head: read("home-head.html").replaceAll("{{tag}}", tag) };
           const slots = {
             ...page,
+            tag,
             home: file ? "../" : "",
             base: file ? "../" : "./",
             skip: file ? "article" : "demo",

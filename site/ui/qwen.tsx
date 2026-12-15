@@ -8,7 +8,11 @@ import type { Files, Guide } from "../guide-api";
 import { openSession, type Page, type View } from "./session";
 import { Target, Picker } from "./inspect";
 import { Tour } from "./tour";
-import { Engine } from "./engine";
+import { Bar } from "./bar";
+import type { HitMap } from "./grid";
+import type { openConsole } from "./console";
+import type { Player, Screen } from "./player";
+import { Engine, modelRequirement } from "./engine";
 
 hljs.registerLanguage("xml", xml);
 hljs.registerLanguage("css", css);
@@ -113,26 +117,43 @@ function Preview({ page, styles, navigate }: { page: Page | null; styles: string
 }
 
 interface Props {
+  player: Player;
+  screen: Screen | null;
+  columns: number;
+  font: number;
+  light: boolean;
   guide: Guide;
   files: Files;
   reset: () => void;
 }
 
-export function Qwen({ guide, files, reset }: Props) {
+export function Qwen({ guide, files, reset, player, screen, font, light, columns }: Props) {
+  const shell = useRef<ReturnType<typeof openConsole> | null>(null);
+  const [map, present] = useState<HitMap | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const picking = useContext(Picker);
   const session = useRef<ReturnType<typeof openSession> | null>(null);
   const [view, show] = useState<View>();
   const [error, fail] = useState("");
+  const [requirement, report] = useState("Checking WebGPU…");
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     let disposed = false;
-    const app = openSession(guide, files, show, (progress) => new Engine(progress));
+    let reason = "Checking WebGPU…";
+    void modelRequirement().then((result) => {
+      reason = result;
+      if (!disposed) report(result);
+    });
+    const app = openSession(guide, files, show, (progress) => new Engine(progress, () => reason));
     session.current = app;
     import("./console")
       .then(({ openConsole }) => {
         if (disposed) return;
-        app.attach((run, stop) => openConsole(host.current!, run, stop));
+        app.attach((run, stop) => {
+          const console = openConsole(host.current!, run, stop, (cols) => player.resize(cols), present);
+          shell.current = console;
+          return console;
+        });
         setReady(true);
       })
       .catch((error) => {
@@ -142,28 +163,31 @@ export function Qwen({ guide, files, reset }: Props) {
       disposed = true;
       app.close();
       session.current = null;
+      shell.current = null;
     };
-  }, [guide, files]);
+  }, [guide, files, player]);
+  useLayoutEffect(() => {
+    shell.current?.draw(screen, font, light, columns);
+  }, [screen, ready, font, light, columns]);
   return (
     <div className="lab">
       <div className="lab-tools">
         <strong>~/afterglow</strong>
-        <Tour available={ready && !picking} />
+        <Tour
+          available={!!map && !picking}
+          model={requirement || view?.progress || (view?.loaded ? "Qwen is ready" : "")}
+        />
         <Target area="model">
           <button
             className="load-model"
             onClick={() => void session.current?.load()}
-            disabled={!ready || !navigator.gpu || view?.loaded || !!view?.progress}
+            disabled={!ready || !!requirement || view?.loaded || !!view?.progress}
           >
-            {!navigator.gpu
-              ? "Qwen unavailable"
-              : view?.loaded
-                ? "Qwen ready"
-                : view?.progress || "Load Qwen"}
+            {requirement ? "Qwen unavailable" : view?.loaded ? "Qwen ready" : view?.progress || "Load Qwen"}
           </button>
         </Target>
         <span className="model-note" role="status">
-          {!navigator.gpu ? "Requires WebGPU" : view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB"}
+          {requirement || (view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB")}
         </span>
         {!view?.progress && (
           <Target area="reset">
@@ -174,18 +198,23 @@ export function Qwen({ guide, files, reset }: Props) {
         )}
       </div>
       <div className="studio">
-        <Target area="prompt" className="agent-shell">
-          <div className="pane-heading">
-            <b>Terminal</b>
-            <span>Qwen2.5 Coder · local</span>
+        <div className="agent-shell">
+          <Target area="prompt">
+            <div className="pane-heading">
+              <b>Terminal</b>
+              <span>Qwen2.5 Coder · local</span>
+            </div>
+            <div ref={host} className="shell-host" aria-label="Qwen terminal" />
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+          </Target>
+          <div className="bounds grid-links" style={map?.style}>
+            {map && <Bar display={map.display} boxes={map.boxes} player={player} />}
           </div>
-          <div ref={host} className="shell-host" aria-label="Qwen terminal" />
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-        </Target>
+        </div>
         {view && (
           <>
             <Preview
@@ -196,9 +225,6 @@ export function Qwen({ guide, files, reset }: Props) {
             <Editor source={view.source} previous={view.previous} draft={view.draft} />
           </>
         )}
-      </div>
-      <div className="bar-caption">
-        Candybar <span>Live monitor</span>
       </div>
     </div>
   );

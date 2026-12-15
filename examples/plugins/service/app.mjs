@@ -61,8 +61,9 @@ function inspect(html) {
 }
 
 /** @param {string} html @param {string} styles */
-export function start(html, styles) {
+export function start(html, styles, failure = "") {
   const { errors, warnings, href, heading } = inspect(html);
+  if (failure) errors.push(failure);
   const logs = [
     ...warnings.map((line) => "WARN  " + line),
     ...errors.map((line) => "ERROR " + line),
@@ -82,7 +83,7 @@ export function start(html, styles) {
     }
     return { status: 404, body: page("404", "That page doesn’t exist.") };
   }
-  return { html, href, heading, logs, errors, warnings, get };
+  return { html, styles, href, heading, logs, errors, warnings, get };
 }
 
 /** @param {ReturnType<typeof start>} app */
@@ -104,8 +105,8 @@ export const pollMs = 2000;
 // process owns its own log and probe history. Stopping leaves evidence intact.
 export class Service {
   /** @param {string} html @param {string} styles */
-  constructor(html, styles) {
-    this.app = start(html, styles);
+  constructor(html, styles, failure = "") {
+    this.app = start(html, styles, failure);
     this.state = this.app.errors.length ? "failed" : "running";
     this.detail = "";
     this.results = tests(this.app);

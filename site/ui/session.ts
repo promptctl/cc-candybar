@@ -44,7 +44,7 @@ class Usage {
   }
 }
 
-type Shell = ReturnType<typeof openConsole>;
+type Shell = Pick<ReturnType<typeof openConsole>, "write" | "begin" | "close">;
 export interface Page {
   path: string;
   status: number;
@@ -297,6 +297,7 @@ export function openSession(
           service = result.service;
           if (result.refresh) navigate("/");
           else publish();
+          remember(result.output);
           console.write(result.output, "note");
         });
       }
@@ -313,7 +314,6 @@ export function openSession(
       console.write("INBOX   ·   Box office", "heading");
       console.write("“" + incident + "”");
       console.write("\nMessage Qwen or type /help.", "note");
-      console.write("WebGPU · ~870 MB on first load", "note");
       console.begin();
     },
     close() {

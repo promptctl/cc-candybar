@@ -1,65 +1,17 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Cell, Guide } from "../guide-api";
+import type { Guide } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
-import { styleOf, useKeys } from "../../src/window-app/rows";
+import { useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
-import { Picker, PickingBar, Inspection, Target, type Selection } from "./inspect";
+import { Picker, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
-
-function identity(cell: Cell) {
-  return cell.runs[0]?.action ?? cell.link?.url ?? cell.runs.map((run) => run.text).join("");
-}
-
-function Line({ line, player }: { line: readonly Cell[]; player: Player }) {
-  const keys = useKeys(line.map(identity));
-  return (
-    <div className="line">
-      {line.map(({ link, runs }, x) => {
-        const content = runs.map((run, i) => (
-          <span key={i} className={run.attrs.join(" ")} style={styleOf(run)}>
-            {run.text}
-          </span>
-        ));
-        return link ? (
-          <button
-            key={keys[x]}
-            type="button"
-            title={link.description}
-            aria-label={link.label || link.description}
-            onClick={() => player.follow(link)}
-          >
-            {content}
-          </button>
-        ) : (
-          <span key={keys[x]}>{content}</span>
-        );
-      })}
-    </div>
-  );
-}
-
-function Bar({ screen, player }: { screen: Screen; player: Player }) {
-  const { lines } = screen.display;
-  const keys = useKeys(
-    lines.map((line) => {
-      const anchor = line.find((cell) => cell.link);
-      return anchor ? identity(anchor) : "";
-    }),
-  );
-  return (
-    <div className="bar" aria-label="Interactive statusline" role="group">
-      {lines.map((line, y) => (
-        <Line key={keys[y]} line={line} player={player} />
-      ))}
-    </div>
-  );
-}
+import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
 
 interface Props {
-  children?: ReactNode;
+  children?: ReactNode | ((options: { font: number; light: boolean; columns: number }) => ReactNode);
   copy: (s: string) => Promise<void>;
   title?: string;
   player: Player;
@@ -93,10 +45,12 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   }
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
+  const embedded = typeof children === "function";
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
   const time = screen?.time;
   useLayoutEffect(() => {
+    if (embedded) return;
     const observer = new ResizeObserver(([entry]) => {
       // This is a terminal-cell measurement. Browser emoji and powerline caps
       // may be wider than one cell, so the bar can scroll at a fixed width.
@@ -105,7 +59,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
     });
     observer.observe(bounds.current!);
     return () => observer.disconnect();
-  }, [player, columns, font]);
+  }, [player, columns, font, embedded]);
   return (
     <div className="terminal">
       <div className="titlebar">
@@ -146,7 +100,9 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
       )}
       <Picker.Provider value={picking ? choose : null}>
         <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
-          {children ? (
+          {embedded ? (
+            children({ font: font ?? 14, light, columns })
+          ) : children ? (
             <>{children}</>
           ) : (
             <Target area="replay" className="conversation">
@@ -158,74 +114,78 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
               </div>
             </Target>
           )}
-          <div className="bounds" ref={bounds}>
-            <span className="measure" aria-hidden="true">
-              0000000000
-            </span>
-            {screen && (picking ? <PickingBar screen={screen} /> : <Bar screen={screen} player={player} />)}
-          </div>
+          {!embedded && (
+            <div className="bounds" ref={bounds}>
+              <span className="measure" aria-hidden="true">
+                0000000000
+              </span>
+              {screen && <Bar display={screen.display} player={player} />}
+            </div>
+          )}
         </div>
       </Picker.Provider>
-      <div className={children ? "controls live-controls" : "controls"}>
-        {!children && (
-          <>
-            <button
-              className="play"
-              type="button"
-              aria-label={time?.playing ? "Pause replay" : "Play replay"}
-              onClick={() => (time?.playing ? scenario.pause() : scenario.play())}
-            >
-              <Icon name={time?.playing ? "pause" : "play"} />
-            </button>
-            <button
-              type="button"
-              aria-label="Restart replay"
-              title="Restart replay"
-              onClick={scenario.replay}
-            >
-              <Icon name="reset" />
-            </button>
-            <span className="timer">
-              {elapsed(time?.seconds ?? 0)} <span>/ {elapsed(duration)}</span>
-            </span>
-            <input
-              type="range"
-              aria-label="Session time"
-              min={0}
-              max={duration}
-              step={1}
-              value={Math.floor(time?.seconds ?? 0)}
-              style={{ backgroundSize: `${((time?.seconds ?? 0) * 100) / duration}% 100%` }}
-              aria-valuetext={elapsed(time?.seconds ?? 0)}
-              onChange={(event) => scenario.seekSeconds(event.target.valueAsNumber)}
-            />
-            <select
-              aria-label="Playback speed"
-              value={time?.speed ?? 1}
-              onChange={(e) => scenario.setSpeed(Number(e.target.value))}
-            >
-              {[1, 2, 4].map((n) => (
-                <option key={n} value={n}>
-                  {n}×
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        {children && <span>Terminal width</span>}
-        <select
-          aria-label="Terminal width"
-          value={columns}
-          onChange={(e) => setColumns(Number(e.target.value))}
-        >
-          <option value={0}>Fit{screen && !columns ? ` · ${screen.width} col` : ""}</option>
-          {[48, 80, 120, 200].map((n) => (
-            <option key={n} value={n}>
-              {n} col
-            </option>
-          ))}
-        </select>
-      </div>
+      {(!embedded || inspect) && (
+        <div className={children ? "controls live-controls" : "controls"}>
+          {!children && (
+            <>
+              <button
+                className="play"
+                type="button"
+                aria-label={time?.playing ? "Pause replay" : "Play replay"}
+                onClick={() => (time?.playing ? scenario.pause() : scenario.play())}
+              >
+                <Icon name={time?.playing ? "pause" : "play"} />
+              </button>
+              <button
+                type="button"
+                aria-label="Restart replay"
+                title="Restart replay"
+                onClick={scenario.replay}
+              >
+                <Icon name="reset" />
+              </button>
+              <span className="timer">
+                {elapsed(time?.seconds ?? 0)} <span>/ {elapsed(duration)}</span>
+              </span>
+              <input
+                type="range"
+                aria-label="Session time"
+                min={0}
+                max={duration}
+                step={1}
+                value={Math.floor(time?.seconds ?? 0)}
+                style={{ backgroundSize: `${((time?.seconds ?? 0) * 100) / duration}% 100%` }}
+                aria-valuetext={elapsed(time?.seconds ?? 0)}
+                onChange={(event) => scenario.seekSeconds(event.target.valueAsNumber)}
+              />
+              <select
+                aria-label="Playback speed"
+                value={time?.speed ?? 1}
+                onChange={(e) => scenario.setSpeed(Number(e.target.value))}
+              >
+                {[1, 2, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {n}×
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {children && <span>Terminal width</span>}
+          <select
+            aria-label="Terminal width"
+            value={columns}
+            onChange={(e) => setColumns(Number(e.target.value))}
+          >
+            <option value={0}>Fit{screen && !columns ? ` · ${screen.width} col` : ""}</option>
+            {[48, 80, 120, 200].map((n) => (
+              <option key={n} value={n}>
+                {n} col
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <section hidden={!inspect} id="inspect" aria-label="Bar inspector">
         {inspect && (
           <button className="close-inspect" onClick={close}>
