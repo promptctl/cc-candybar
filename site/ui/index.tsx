@@ -471,8 +471,7 @@ function App({ guide, files, library, local }: Props) {
             ))}
         </div>
         <p className="how">
-          The real Candybar daemon runs in your browser. Replay uses sample data. Open <b>Inspect bar</b> to
-          see what each click does, try a lighter background or save the ANSI output.
+          The real Candybar daemon runs in your browser. Replay uses sample data. Choose <b>Inspect</b> to trace a reading to its template, copy a working configuration or adjust the terminal display.
         </p>
       </section>
     </>

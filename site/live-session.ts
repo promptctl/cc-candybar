@@ -63,8 +63,9 @@ export class LiveSession {
       if (event.kind === "response") {
         if (event.model) this.model = event.model;
         if (this.source === "qwen" && event.usage) {
-          const used = event.usage.input_tokens + event.usage.output_tokens;
-          const percent = (100 * used) / qwen.context;
+          // [LAW:one-source-of-truth] The context meter reports the latest
+          // request. Generated tokens contribute to the session total.
+          const percent = (100 * event.usage.input_tokens) / qwen.context;
           this.context = {
             context_window_size: qwen.context,
             used_percentage: percent,

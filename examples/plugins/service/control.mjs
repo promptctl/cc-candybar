@@ -5,6 +5,8 @@ import { connect } from "node:net";
 
 const { socket } = JSON.parse(readFileSync(new URL("service.json", import.meta.url), "utf8"));
 if (!socket) throw new Error("Run node plugins/service/serve.mjs first.");
+const name = process.argv[2];
+if (!name) throw new Error("Expected an Afterglow action name.");
 const client = connect(socket);
 client.setEncoding("utf8");
 client.on("error", (error) => {
@@ -15,4 +17,4 @@ client.on("data", (error) => {
   console.error(error);
   process.exitCode = 1;
 });
-client.end(process.argv[2]);
+client.end(name);

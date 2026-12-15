@@ -177,8 +177,8 @@ function Source({
       </p>
       {plugins.length > 0 && (
         <p>
-          Unzip the kit beside your config and keep the plugins folder intact. Each plugin reads the JSON file
-          next to its definition.
+          Unzip the kit separately, then place its plugins folder beside your config. Each plugin reads the
+          JSON file next to its definition.
         </p>
       )}
       {plugins.map((p) => (
@@ -190,7 +190,7 @@ function Source({
       <p>
         Your agent supplies session and tool events.{" "}
         {plugins.includes("service") &&
-          "The browser adds Qwen and its editor. The kit runs the site and monitor on Node.js."}
+          "The browser supplies Qwen, tool details, usage explanations and undo. Your local agent supplies its own activity."}
       </p>
       <div className="tools">
         <button onClick={() => void copy(info.config)}>

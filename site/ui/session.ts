@@ -1,9 +1,48 @@
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
+import { qwen, type Observation } from "../activity";
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type ToolStep, type Inspection } from "../repair";
 import type { openConsole } from "./console";
 import type { Engine } from "./engine";
+
+// [LAW:one-source-of-truth] Count the reports that reach the transcript,
+// including the selector and a rejected edit. Never estimate streamed work.
+class Usage {
+  private calls = 0;
+  private input = 0;
+  private output = 0;
+  private last = 0;
+  record(event: Observation) {
+    if (event.kind !== "response" || !event.usage) return;
+    this.last = event.usage.input_tokens;
+    this.calls++;
+    this.input += this.last;
+    this.output += event.usage.output_tokens;
+  }
+  explain() {
+    const n = (value: number) => value.toLocaleString("en-US");
+    const capacity = n(qwen.context);
+    if (!this.calls)
+      return (
+        "No usage reported yet. Qwen has a " +
+        capacity +
+        " token context window. Counts update after each model call."
+      );
+    return [
+      "Latest input   " + n(this.last) + " / " + capacity + " context tokens",
+      "Session total  " +
+        n(this.input + this.output) +
+        " tokens · " +
+        this.calls +
+        " reported call" +
+        (this.calls === 1 ? "" : "s"),
+      "               " + n(this.input) + " input + " + n(this.output) + " output",
+      "Each call counts its own instructions, request and any history, source or tool results it receives.",
+      "Tool selection and the reply or edit are separate calls. Totals update when Qwen reports usage, even for a rejected edit. Unreported work is excluded.",
+    ].join("\n");
+  }
+}
 
 type Shell = ReturnType<typeof openConsole>;
 export interface Page {
@@ -43,6 +82,7 @@ export function openSession(
   let service = launch(guide, files);
   let page: Page | null = null;
   let history = "";
+  const usage = new Usage();
   let previous: string | undefined;
   let draft: string | undefined;
   let progress = "";
@@ -204,7 +244,9 @@ export function openSession(
             display();
           },
           record(event) {
-            if (!closed) guide.record([event]);
+            if (closed) return;
+            usage.record(event);
+            guide.record([event]);
           },
           now: Date.now,
           id: crypto.randomUUID(),
@@ -258,6 +300,7 @@ export function openSession(
           console.write(result.output, "note");
         });
       }
+      actions.set("plugins.service.usage", () => console.write(usage.explain(), "note"));
       actions.set("plugins.service.tool", () => console.write(activity().body, "note"));
       actions.set("plugins.service.stopQwen", interrupt);
       actions.set("plugins.service.undo", () => {

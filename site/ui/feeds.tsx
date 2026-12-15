@@ -16,7 +16,7 @@ export const examples: Record<
     initial: "Stopped",
     choices: {},
     run: () => "node plugins/service/serve.mjs",
-    use: "From the unzipped kit, run the demo site and write server and test readings beside its plugin.",
+    use: "Run this from the config directory with Node.js 20.19 or newer. Keep the terminal open for evidence from bar actions. The host updates service.json.",
   },
   deploy: {
     initial: "Staging",

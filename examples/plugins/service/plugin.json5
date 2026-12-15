@@ -2,6 +2,7 @@
   data: "./service.json",
   actions: {
     // The browser supplies these capabilities for its local Qwen session.
+    usage: { run: ["node", "control.mjs", "usage"] },
     tool: { run: ["node", "control.mjs", "tool"] },
     undo: { run: ["node", "control.mjs", "undo"] },
     stopQwen: { run: ["node", "control.mjs", "stopQwen"] },

@@ -543,6 +543,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
       assert.ok(link,"no control for "+label+" on "+text(f));
       assert.equal(await guide.activate(link.url),null);
     };
+    await activate("Context");
+    assert.match(output.at(-1),/No usage reported.*4,096/);
     await activate("Idle");
     assert.match(output.at(-1),/No tools/);
     assert.equal(workers.length,0);
@@ -563,6 +565,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(output.at(-1),/FAIL  Ticket link/);
     await activate("/health");
     assert.match(output.at(-1),/503 .*degraded/);
+    await activate("tokens");
+    assert.match(output.at(-1),/43 . 4,096.*50 tokens.*43 input . 7 output/s);
     const zip=unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
     assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
@@ -581,6 +585,17 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.source,first);
     const idle=text(await until("50 tokens"));
     assert.doesNotMatch(idle,/✓ Edit/);
+    await activate("Context");
+    assert.match(output.at(-1),/50 tokens/);
+    const rejected=run("Edit that does not produce HTML");
+    const next=workers.at(-1);
+    next.done("EDIT");
+    await until("Editing");
+    next.done("no HTML");
+    await assert.rejects(rejected,/did not return/);
+    await activate("150 tokens");
+    assert.match(output.at(-1),/43 . 4,096.*150 tokens.*3 reported calls.*129 input . 21 output/s);
+    assert.equal(workers.length,4);
     session.close();
   `);
 });
@@ -696,6 +711,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(output.at(-1).split("PASS").length-1,4);
     await until("✓ Edit");
     assert.match(text(await until("420 tokens")),/100\\/4,096/);
+    await action("Context");
+    assert.match(output.at(-1),/100 . 4,096.*420 tokens.*4 reported calls.*400 input . 20 output/s);
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
     assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);

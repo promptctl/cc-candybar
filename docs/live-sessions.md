@@ -4,51 +4,68 @@
 
 ## Take the on-call shift
 
-The box office has left you a message. Try the site in the preview. The terminal on the left is [xterm.js](https://xtermjs.org/) running a project console. You can type requests to Qwen or use the controls to check the site yourself.
+Doors open in an hour. Nobody can get tickets. Try the site, open a reading in Candybar and decide what to investigate. **Tour** shows you around and keeps your current project intact. You can skip it or replay it at any time.
 
-The source pane shows the HTML served at `/`. Only Qwen can edit it. As the model writes, the editor follows its draft. The last saved page stays online until the edit completes. A save restarts the app, runs its tests and reloads the homepage. Green lines show what changed. Use `/undo` to restore the previous file.
+The homepage is a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. The read-only editor shows the file behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
 
-The server handles requests inside the tab. Candybar monitors it from the moment you open the project. You can investigate with the model idle or unavailable.
+## Operate the project from Candybar
 
-| Watch the bar | What it measures |
+Select a reading by mouse, touch or Tab and Enter. Evidence appears in the [xterm.js](https://xtermjs.org/) terminal. You can keep a draft prompt open and use the project controls while Qwen is working or unavailable.
+
+| Reading | What opens |
 |---|---|
-| Server and boot | Process state and counts of warnings and errors from the last start |
-| /health | Latest response and failed probes out of all probes since startup |
-| Tests | Checks passing and failing against the saved file |
-| Tokens | Qwen's reported input and output tokens across calls in the session |
-| Context | Input size for the latest model call and its context capacity |
-| Activity | Tools the model called, with a check when a call returned |
+| Server | Recent requests and routes. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server. |
+| Boot | The log behind the warning and error counts, including a failed start. Each start replaces the log and begins a new probe history. |
+| /health | A new request with its status and body, or an offline message. It counts once alongside the automatic probes. |
+| Tests | The last individual results. Select **Run tests** in the expanded reading for a fresh run against the saved file. |
+| Activity | Qwen’s latest tool, its target and any returned result. A check marks a returned call. Its result may include failing tests. **Stop Qwen** interrupts a busy model and discards an unfinished draft. |
+| Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
+| Tokens or Context | The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens. |
 
-A running server can be unhealthy. A completed tool can report failing tests. The monitor reads these outcomes directly from the app.
+A request can involve one model call to choose a tool and another to answer or edit. Each reported call adds its own input and output to the total, even when the proposed edit is rejected. A call's input may include instructions, recent conversation, source and tool results. The context reading shows just the most recent input. An interrupted call with no report adds nothing.
 
 ## Use the terminal
 
+Choose **Load Qwen** to prepare the model without sending a request. Sending a first message also loads it. [WebLLM](https://github.com/mlc-ai/web-llm) downloads about 870 MB of [Qwen2.5 Coder 1.5B weights](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.
+
 | Input | Action |
 |---|---|
-| A message | Let Qwen choose how to respond |
+| A message and Enter | Let Qwen choose a tool or reply |
 | `/edit` followed by a request | Ask Qwen to change the open file |
-| `/logs`, `/access` | Read startup messages or recent requests |
-| `/routes`, `/source` | Inspect available paths or the saved page |
-| `/health`, `/test` | Probe the app or run its checks |
-| `/stop`, `/restart` | Stop the server or start it with the saved file |
-| `/undo` | Swap the latest edit with the previous version |
-| `Ctrl+C` | Interrupt inference or clear a pending command |
+| `/source` | Print the saved file in the terminal |
+| `/help` | Show available inputs |
+| `Ctrl+C` | Interrupt the model or clear a draft prompt |
 
-The console operates on the sample project. Commands stay inside the browser. Reset starts over with the original files and an empty history. Download your changes before leaving the session.
+The console operates on the sample project. Reset starts over with the original files and an empty history. Download your changes before leaving the session.
 
-On the first message, [WebLLM](https://github.com/mlc-ai/web-llm) downloads roughly 870 MB of [Qwen2.5 Coder 1.5B weights](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) plus the runtime. You need WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key. The agent sees the open document and recent conversation. It can make mistakes. Check the running page, logs and tests as you go.
+## Inspect a reading and take it home
+
+Choose **Inspect**, then select a segment. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and model control without activating them. Press Escape to exit.
+
+Choose **Copy row config** for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.
 
 ## Use the monitor in a real terminal
 
-Choose **Get service kit** at any point. The ZIP contains your saved site, the [monitor layout](../examples/plugin-service.json5), [service plugin](../examples/plugins/service/plugin.json5), and [Node host](../examples/plugins/service/serve.mjs). Unpack it into an empty directory and run the example with Node.js 20.19 or newer.
+Choose **Get service kit** to download the saved site, [monitor layout](../examples/plugin-service.json5), [plugin](../examples/plugins/service/plugin.json5), [control client](../examples/plugins/service/control.mjs) and [Node host](../examples/plugins/service/serve.mjs). The kit starts offline. It contains the saved file even if an edit is streaming. Your conversation, model and draft stay in the browser.
+
+1. [Install Candybar](../README.md) with click support. Unzip the kit into an empty directory. Keep `config.json5` beside `plugins/`.
+2. Put those two items in `~/.config/cc-candybar/` or your XDG Candybar config directory. If you have a config, merge the plugin path, segments and rows with yours before using it.
+3. From that directory run the following with Node.js 20.19 or newer. Keep this terminal visible for evidence from clicks.
 
 ```bash
 node plugins/service/serve.mjs
 ```
 
-Open the printed loopback URL to try the same page over HTTP. The server updates `plugins/service/service.json` every two seconds. Ctrl+C stops the server and publishes the stopped state. In another terminal, [install Candybar](../README.md) and use the included config or merge the plugin and segments into your existing layout. Keep the plugin folder beside your config.
+4. Open the printed loopback URL and start your coding agent in a second terminal. Use the bar's usual click gesture, such as Cmd-click in a configured macOS terminal. Open **Boot**, then **Tests**. The first terminal prints the same evidence you saw in the browser.
+5. Edit `plugins/service/index.html` locally. Select **Server** and **Restart** to load your save and run checks. Stop server leaves the supervisor available for the next start. Ctrl+C in the supervisor terminal ends the monitor.
 
-To monitor a different service, write your readings in the same [data format](../examples/plugins/service/service.json). Keep the counters for the lifetime of each process. See [authoring a plugin](./segment-authoring.md#a-segment-another-program-ships-plugins) for how to integrate it.
+### How the actions work
+
+The [app](../examples/plugins/service/app.mjs) owns the readings and the project operations. The plugin reads `service.json` and declares named [run actions](./interaction-authoring.md). For example, the startup template uses `action "self.logs"`. In a terminal, that runs `node control.mjs logs` in the plugin directory. The client sends the operation to the supervisor over a local socket. The supervisor prints the log and updates the snapshot. HTTP serves the project pages and health endpoint.
+
+In the browser the guide binds the same action name, `plugins.service.logs`, to the open project. It writes the result to xterm. Browser buttons never execute a command on your machine. Qwen activity, interruption, undo and the usage explanation come from the browser session. The installed bar gets its model, activity and usage from your agent.
+
+For your own project, publish the [readings](../examples/plugins/service/service.json) and replace the control program with your commands. Keep the counter lifetime tied to the process and update the snapshot after each action. See [authoring a plugin](./segment-authoring.md#a-segment-another-program-ships-plugins).
 
 ## Follow a local Claude Code session
 
