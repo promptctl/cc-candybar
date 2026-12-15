@@ -19,8 +19,12 @@ import { authoredRules } from "./projections.js";
 import { SYNTAX_ENGINE } from "./syntax-engine.js";
 import {
   compileHelpers,
+  defineSource,
+  isTemplateParseFailure,
   parseInScope,
   sharedHelpers,
+  templateParseMessage,
+  TemplateScopeError,
   type HelperScope,
 } from "./template-scope.js";
 import type { ValidateCtx } from "./validate-core.js";
@@ -52,16 +56,20 @@ export function checkTemplatesCompile(
   authored: readonly RawDslConfig[],
 ): void {
   const helpers = sharedHelpers(merged.helpers);
-  const inScope = (path: string, src: string, scope: HelperScope): void =>
+  const inScope = (path: string, src: string, scope: HelperScope): void => {
     parses(ctx, path, () => parseInScope(SYNTAX_ENGINE, src, scope));
+  };
   for (const [name, seg] of authoredIn(merged.segments, authored, "segments")) {
-    const scope =
-      seg.partials === undefined
-        ? helpers
-        : compileHelpers(seg.partials, `segments.${name}.partials`, helpers);
+    // A segment's partials over the helpers; one that declares none parses
+    // in an empty set of its own. Partials that do not compile together are
+    // the segment's issue, and its fields have no scope to parse in.
+    const scope = parses(ctx, `segments.${name}.partials`, () =>
+      compileHelpers(seg.partials ?? {}, `segments.${name}.partials`, helpers),
+    );
     for (const field of SEGMENT_TEMPLATE_FIELDS) {
       const src = seg[field];
-      if (src !== undefined) inScope(`segments.${name}.${field}`, src, scope);
+      if (src !== undefined && scope !== undefined)
+        inScope(`segments.${name}.${field}`, src, scope);
     }
   }
   for (const [name, action] of authoredIn(merged.actions, authored, "actions"))
@@ -89,17 +97,29 @@ function authoredIn<T>(
 }
 
 function defineOf(name: string, body: string): unknown {
-  return SYNTAX_ENGINE.parse(`{{ define "${name}" }}${body}{{ end }}`);
+  return SYNTAX_ENGINE.parse(defineSource(name, body));
 }
 
-function parses(ctx: ValidateCtx, path: string, parse: () => unknown): void {
+// [LAW:no-silent-failure] Only a template that does not compile is the
+// file's issue; anything else thrown here is a defect and propagates.
+function parses<T>(
+  ctx: ValidateCtx,
+  path: string,
+  parse: () => T,
+): T | undefined {
   try {
-    parse();
+    return parse();
   } catch (e) {
+    if (!isTemplateParseFailure(e)) throw e;
+    const [at, reason] =
+      e instanceof TemplateScopeError
+        ? [e.at ?? path, e.reason]
+        : [path, e.message];
     ctx.issues.push({
-      path,
-      message: `Template parse error in ${path}: ${(e as Error).message}`,
-      line: findKeyLine(ctx.source, path.split(".")),
+      path: at,
+      message: templateParseMessage(at, reason),
+      line: findKeyLine(ctx.source, at.split(".")),
     });
+    return undefined;
   }
 }

@@ -6,6 +6,7 @@ import {
   parseInScope,
   sharedHelpers,
   type HelperScope,
+  templateParseMessage,
 } from "../config/loader/template-scope.js";
 // [LAW:single-enforcer] registerCompiled + drawDsl are THE two spine
 // functions the daemon calls verbatim (through its render cache).
@@ -879,7 +880,10 @@ export function compileDslConfig({
         return read(src);
       } catch (e) {
         throw new Error(
-          `Template parse error in segments.${segName}.${field}: ${(e as Error).message}`,
+          templateParseMessage(
+            `segments.${segName}.${field}`,
+            (e as Error).message,
+          ),
           { cause: e },
         );
       }
@@ -904,7 +908,7 @@ export function compileDslConfig({
       return parseShared(src);
     } catch (e) {
       throw new Error(
-        `Template parse error in ${path}.${field}: ${(e as Error).message}`,
+        templateParseMessage(`${path}.${field}`, (e as Error).message),
         { cause: e },
       );
     }
@@ -1166,7 +1170,7 @@ function parseExpressionSlot(
     return parse(source);
   } catch (e) {
     throw new Error(
-      `Template parse error in ${path}: ${e instanceof Error ? e.message : String(e)}`,
+      templateParseMessage(path, e instanceof Error ? e.message : String(e)),
     );
   }
 }

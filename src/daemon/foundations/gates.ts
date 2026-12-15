@@ -23,8 +23,9 @@ export const GATES: Gates = {
   config: makeConfigKeyspace(),
 };
 
-// Derive both write gates of `config`. A conflicting action throws its
-// ActionTableError, a config diagnostic before a user ever clicks it.
+// [LAW:single-enforcer] The one judgement of whether a config's actions can
+// gate their clicks. A conflicting action throws its ActionTableError, a
+// config diagnostic before a user ever clicks it.
 export function deriveActionGates(config: DslConfig): void {
   GATES.state.gateFor(config);
   GATES.config.gateFor(config);

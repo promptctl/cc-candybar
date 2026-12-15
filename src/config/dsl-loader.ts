@@ -526,24 +526,17 @@ function judgeChain(
   // a plugin this session lacks draws nothing and one under a plugin it has
   // is checked against what that plugin declares.
   const rendering = layers.at(-1)?.plugins.rendering ?? plugins.rendering;
-  const top = layers.at(-1);
-  // [LAW:dataflow-not-control-flow] An empty chain validates the bundled
-  // default through the same no-file load.
-  const { warnings, ...renderable } =
-    top === undefined
-      ? validateRenderable(
-          noFile(plugins.config),
-          rendering,
-          "<default>",
-          allowedPalettes,
-        )
-      : validateRenderable(
-          top,
-          rendering,
-          top.path,
-          allowedPalettes,
-          layers.slice(0, -1).reverse(),
-        );
+  // [LAW:dataflow-not-control-flow] The top file is validated over the files
+  // beneath it; an empty chain's top is the bundled default's no-file load,
+  // with nothing beneath.
+  const top = layers.at(-1) ?? { ...noFile(plugins.config), path: "<default>" };
+  const { warnings, ...renderable } = validateRenderable(
+    top,
+    rendering,
+    top.path,
+    allowedPalettes,
+    layers.slice(0, -1).reverse(),
+  );
   return {
     base: plugins.config,
     installed: {
@@ -596,19 +589,20 @@ function settled(
       );
     return refused;
   };
-  // The advisories a left-out file's own text earned: its merged layer's, or,
-  // when it failed to merge, those its error carries.
-  const leftOut = (file: TextLayer): BrokenFile => {
+  // The advisories a left-out file earned before it failed: its merge's, when
+  // it merged, then those its refusal carries (the merge's own, when the merge
+  // refused it, or validation's, when validation did).
+  const brokenFile = (file: TextLayer): BrokenFile => {
     const { layers, error } = refusalOf(file);
-    const own = layers.find((l) => l.path === file.path);
+    const merged = layers.filter((l) => l.path === file.path);
     return {
       error: new BrokenFileError(file.path, error),
-      warnings: own?.warnings ?? error.warnings,
+      warnings: [...merged.flatMap((l) => l.warnings), ...error.warnings],
     };
   };
   const brokenOf = (layer: ChainLayer): readonly BrokenFile[] => [
     ...unreadableFiles([layer]).map((error) => ({ error, warnings: [] })),
-    ...(isText(layer) && !kept.has(layer.path) ? [leftOut(layer)] : []),
+    ...(isText(layer) && !kept.has(layer.path) ? [brokenFile(layer)] : []),
   ];
   const broken = chain.flatMap(brokenOf);
   const { kind: _, ...loaded } = taken;
@@ -646,22 +640,26 @@ export function unreadableFiles(
 }
 
 /**
- * What a write is to blame for, given the chain its files load to before it
- * and after it: every file it writes that the chain after leaves out, and
- * every other file the chain after leaves out that the chain before did not.
+ * Why a write is refused, given the chain its files load to before it and
+ * after it, or null when it is not: it is to blame for every file it writes
+ * that the chain after leaves out, and every other file the chain after
+ * leaves out that the chain before did not.
  *
  * [LAW:single-enforcer] The one rule a click's write and the host's landing of
- * it are both refused by. A file already broken elsewhere in the chain is its
- * author's, and refuses no write that leaves it as it was.
+ * it are both refused by, in one wording. A file already broken elsewhere in
+ * the chain is its author's, and refuses no write that leaves it as it was.
  */
-export function brokenByWrite(
+export function writeRefusal(
   was: LoadedChain,
   will: LoadedChain,
   written: ReadonlySet<string>,
-): readonly BrokenFileError[] {
-  return will.broken.filter(
+): string | null {
+  const broken = will.broken.filter(
     (e) => written.has(e.file) || !leftOut(was, e.file),
   );
+  return broken.length === 0
+    ? null
+    : `a config file would not load after this click — ${broken.map((e) => e.message).join("\n")}`;
 }
 
 // [LAW:one-source-of-truth] Whether `chain` leaves the file at `path` out as

@@ -118,6 +118,10 @@ export function clickParts(
       referenceView: () => null,
       configure: (origin, snapshot) => {
         const loaded = loadSnapshot(snapshot, HOST.home, DEFAULT_DSL_CONFIG);
+        // A click test's fixture loads whole: one that leaves a file out
+        // would test a bar without it and pass anyway.
+        if (loaded.broken.length > 0)
+          throw new Error(loaded.broken.map((e) => e.message).join("\n"));
         delivered.set(originKey(origin), loaded.config);
       },
       holdsConfig: (origin) => delivered.has(originKey(origin)),

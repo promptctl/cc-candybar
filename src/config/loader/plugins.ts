@@ -36,6 +36,7 @@ import {
   type ActionDecl,
 } from "../action.js";
 import { listResolvablePaletteNames } from "../../themes/policy.js";
+import { defineSource, templateParseMessage } from "./template-scope.js";
 import {
   advisory,
   ConfigError,
@@ -794,7 +795,7 @@ function fragmentOf(
     } catch (e) {
       issues.push({
         path: where,
-        message: `Template parse error in ${where}: ${(e as Error).message}`,
+        message: templateParseMessage(where, (e as Error).message),
       });
     }
   }
@@ -997,7 +998,7 @@ function* fragmentTemplates(
     }
   }
   for (const [name, body] of Object.entries(fragment.helpers ?? {})) {
-    yield [`helpers.${name}`, `{{ define "${name}" }}${body}{{ end }}`];
+    yield [`helpers.${name}`, defineSource(name, body)];
   }
   for (const [name, a] of Object.entries(fragment.actions ?? {})) {
     for (const [field, source] of actionTemplates(a)) {

@@ -25,9 +25,9 @@
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
 import {
-  brokenByWrite,
   leftOut,
   loadSnapshot,
+  writeRefusal,
   type LoadedChain,
 } from "../config/dsl-loader.js";
 import {
@@ -200,7 +200,7 @@ function requireDeclared(
 ): void {
   if (!has(doc, own) && inherited === undefined) {
     throw new BadVerbArgs(
-      `cannot edit ${key}: neither the config file nor the layers beneath it declare ${own.join(".")}`,
+      `cannot edit ${key}: neither the config file nor the layers beneath it that load declare ${own.join(".")}`,
     );
   }
 }
@@ -474,7 +474,8 @@ export function writeLayerOf(
 // layer. A click writes several files (a `do` across layers, an undo step),
 // and each write is proved against the chain the click leaves, never the
 // disk's. A neighbour the click cannot read is a file the loader names
-// broken, as discovery's is, so it refuses no write to another file.
+// broken, as discovery's is, so it refuses no write to another file beyond
+// the one rule a new preset's name needs (presetsDeclaredBy).
 // [LAW:effects-at-boundaries] Each held text keeps the definitions discovery
 // read for its layer, so the loader proves a write from what discovery handed
 // in, opening no file; a text listing one discovery did not read is refused
@@ -719,18 +720,15 @@ export function proveLoads(
 }
 
 // The chain `text` loads to as the written layer, or the click's refusal
-// naming each file the write leaves broken (brokenByWrite).
+// naming each file the write leaves broken (writeRefusal).
 function loadOrRefuse(
   into: Seen,
   was: LoadedChain,
   text: string | null,
 ): LoadedChain {
   const will = chainOver(into, text);
-  const broken = brokenByWrite(was, will, new Set([into.path]));
-  if (broken.length > 0)
-    throw new BadVerbArgs(
-      `refused: a config file would not load after this click — ${broken.map((e) => e.message).join("\n")}`,
-    );
+  const refusal = writeRefusal(was, will, new Set([into.path]));
+  if (refusal !== null) throw new BadVerbArgs(`refused: ${refusal}`);
   return will;
 }
 

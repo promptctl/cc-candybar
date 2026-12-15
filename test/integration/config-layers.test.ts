@@ -894,7 +894,7 @@ test("a layer that could not be read is left out, naming it", () => {
       ["local", "absent"],
     ]);
     expect(loaded.error).toBeNull();
-    expect(loaded.broken.map((e) => e.message)).toEqual([
+    expect(loaded.broken?.map((e) => e.message)).toEqual([
       expect.stringMatching(
         new RegExp(`${projectFile}[\\s\\S]*could not be read[\\s\\S]*not a file`),
       ),

@@ -32,8 +32,8 @@ import {
   type LayerContent,
 } from "../config/config-snapshot.js";
 import {
-  brokenByWrite,
   loadSnapshot,
+  writeRefusal,
   type LoadedChain,
 } from "../config/dsl-loader.js";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
@@ -221,7 +221,7 @@ export function performChanges(
     }
     // A concurrent edit invalidates the renderer's proof of the full result.
     // Read the final chain once per rebased origin before the first rename,
-    // and refuse what the write leaves broken (brokenByWrite), as the click
+    // and refuse what the write leaves broken (writeRefusal), as the click
     // that made it was refused.
     if (files.snapshotOf && home !== undefined)
       for (const origin of toProve.values()) {
@@ -238,11 +238,12 @@ export function performChanges(
           if (rewrite)
             return {
               layer,
+              written: true,
               was: contentOfText(rewrite.was),
               will: contentOfText(rewrite.will),
             };
           const read = neighbourContent(() => files.readText(layer.path));
-          return { layer, was: read, will: read };
+          return { layer, written: false, was: read, will: read };
         });
         const chainWith = (side: "was" | "will"): LoadedChain =>
           loadSnapshot(
@@ -254,19 +255,14 @@ export function performChanges(
             DEFAULT_DSL_CONFIG,
           );
         const written = new Set(
-          snapshot.chain
-            .filter((layer) => rewriteOf(layer) !== undefined)
-            .map((layer) => layer.path),
+          sides.filter((s) => s.written).map((s) => s.layer.path),
         );
-        const broken = brokenByWrite(
+        const refusal = writeRefusal(
           chainWith("was"),
           chainWith("will"),
           written,
         );
-        if (broken.length > 0)
-          return refused(
-            `the config would not load after this change — ${broken.map((e) => e.message).join("\n")}`,
-          );
+        if (refusal !== null) return refused(refusal);
       }
     // [LAW:single-enforcer] A local layer a change creates is one person's,
     // so git never shows it: its repository's shared exclude names it, in the

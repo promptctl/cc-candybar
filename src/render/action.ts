@@ -1,3 +1,4 @@
+import { templateParseMessage } from "../config/loader/template-scope.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
 import { isSettingKey } from "../config/session-key.js";
 // [LAW:locality-or-seam] The runtime half of the actions seam. A `{{ action
@@ -850,7 +851,7 @@ function parseActionTemplate(
     return parse(src);
   } catch (e) {
     throw new Error(
-      `Template parse error in actions.${name}: ${(e as Error).message}`,
+      templateParseMessage(`actions.${name}`, (e as Error).message),
       { cause: e },
     );
   }

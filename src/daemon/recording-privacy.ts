@@ -17,10 +17,8 @@ import {
 import { isPlainObject } from "../config/loader/validate-core.js";
 import { synthesizeSettingsMenu } from "../config/settings-menu.js";
 import { sessionKeyKind } from "../config/session-key.js";
-import {
-  makeStateKeyspace,
-  type Gate,
-} from "./foundations/state-validators.js";
+import { GATES } from "./foundations/gates.js";
+import type { Gate } from "./foundations/state-validators.js";
 import type { WorldState } from "../facts/world-state.js";
 import type { WireFrame } from "../render/frame.js";
 import type {
@@ -322,7 +320,7 @@ function storedProblem({
   const known = (key: string, value: string | null): boolean => {
     if (judge === null) {
       const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
-      const gate = makeStateKeyspace().gateFor(bundled);
+      const gate = GATES.state.gateFor(bundled);
       judge = {
         gate,
         keys: new Set([...gate.listKeys(), HOVER_KEY]),

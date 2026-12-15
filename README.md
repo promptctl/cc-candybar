@@ -67,7 +67,7 @@ Config layers load in this order, with each layer overriding the ones before it.
 
 The bar writes to the layer you pick when saving. You can save to your user file, the shared project file, or the local project file. Candybar adds the local file to the repository's `info/exclude`. If a higher layer sets the same value, the bar names that file when it refuses the write.
 
-A config file that does not load leaves only itself out: the bar draws every other file as it stands, and a red ⚠ names the broken file and its error, the same after a restart. Saves to the other files still land. A save to the broken file is refused with its error, and a layer whose file the bar cannot read drops out of the Save choices until it can. Your draft stays available.
+A config file that does not load leaves only itself out: the bar draws every other file as it stands, and a red ⚠ names the broken file and its error, the same after a restart. Saves to the other files still land, except saving a new layout as a preset while a file does not parse: its preset names cannot be read, so a new name could collide with one of them. A save to the broken file is refused with its error, and a layer whose file the bar cannot read drops out of the Save choices until it can. Your draft stays available.
 
 Candybar asks once per project before loading its shared config, local config, or plugins in `.cc-candybar/plugins/`. Until you choose Approve or Decline, the bar uses your own config. Your choice covers later edits and additions, every renderer, daemon restarts, and linked Git worktrees. A saved project decision takes precedence over an older answer for one of its worktrees. A checkout with a separate Git directory, such as a submodule, keeps its own decision.
 

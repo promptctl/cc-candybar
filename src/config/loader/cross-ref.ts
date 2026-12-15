@@ -1,3 +1,4 @@
+import { templateParseMessage } from "./template-scope.js";
 import { layoutComponent } from "../../click/wire-value.js";
 // [LAW:single-enforcer] All cross-reference resolution on the MERGED config:
 // layout nodes name declared segments, every template-bearing field references
@@ -937,7 +938,7 @@ function checkWhenParses(
   } catch (e) {
     ctx.issues.push({
       path,
-      message: `Template parse error in ${path}: ${(e as Error).message}`,
+      message: templateParseMessage(path, (e as Error).message),
       line,
     });
   }

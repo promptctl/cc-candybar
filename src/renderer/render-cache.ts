@@ -682,7 +682,10 @@ type LoadFacts = Pick<
 // so two texts that load alike share the load and each keep what they said.
 export interface TextFacts {
   readonly warnings: readonly Advisory[];
-  readonly broken: readonly BrokenFileError[];
+  // [LAW:nothing-unseen] Each file the load left out, or null when the load
+  // threw before it judged any file: "none broken" and "never judged" are
+  // different facts.
+  readonly broken: readonly BrokenFileError[] | null;
 }
 
 // What resolving a config's files came to: the load, and what the texts said.
@@ -1104,7 +1107,7 @@ export function loadOrigin(
   const { snapshot } = revision;
   const resolved = loads.resolve(revision);
   if (resolved.kind === "failed")
-    return settle(snapshot, { warnings: [], broken: [] }, resolved);
+    return settle(snapshot, { warnings: [], broken: null }, resolved);
   const { load } = resolved;
   // [LAW:one-source-of-truth] The checkout is the snapshot's: discovery read
   // it for this origin's directory.
@@ -1742,7 +1745,7 @@ export class RenderCache<
       lastError: loaded.error,
       fault: null,
       lastWarnings: loaded.warnings,
-      lastBroken: loaded.broken,
+      lastBroken: loaded.broken ?? [],
       get state() {
         return this.selected.state;
       },
@@ -2594,7 +2597,9 @@ export class RenderCache<
       entry.lastError = loaded.error;
       entry.fault = null;
       entry.lastWarnings = loaded.warnings;
-      entry.lastBroken = loaded.broken;
+      // A load that judged no file leaves the last judgement standing: the
+      // state the bar keeps drawing was drawn without those files.
+      entry.lastBroken = loaded.broken ?? entry.lastBroken;
     });
     // Every step after the take runs whatever another throws, and their
     // throws are raised together: a step one throw skipped would stay
