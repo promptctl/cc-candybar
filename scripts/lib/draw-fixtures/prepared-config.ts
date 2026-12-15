@@ -7,7 +7,6 @@ import {
 // A config fixture uses the same loader, compiler, collector and DSL renderer as the statusline.
 import type { ConfigSnapshot } from "../../../src/config/config-snapshot";
 import { locations } from "../../../src/daemon/paths";
-import { createGates, deriveActionGates } from "../../../src/daemon/foundations/gates";
 import { diskFiles } from "../../../src/daemon/config-discovery/discovery-files";
 import {
   installedRoots,
@@ -37,7 +36,10 @@ import type { World } from "../../../src/host";
 import type { Frame } from "../../../src/render/frame";
 import { renderOptionsOf } from "../../../src/renderer/render-payload";
 import { SessionState } from "../../../src/renderer/session-state";
-import { configFiles, userAuthoredRoots } from "../../../src/renderer/render-cache";
+import {
+  configFiles,
+  userAuthoredRoots,
+} from "../../../src/renderer/render-cache";
 import { timeoutSignal } from "../../../src/time";
 import type { Instant } from "../../../src/utils/instant";
 import { SourceRegistry } from "../../../src/var-system/sources";
@@ -56,6 +58,8 @@ export interface PreparedConfig {
   // Plugins the config lists that did not load.
   readonly droppedPlugins: readonly DroppedPlugin[];
   readonly droppedPlacements: readonly string[];
+  // Each file the load left out, as the bar names it.
+  readonly brokenFiles: readonly string[];
   readonly config: ValidatedConfig;
   // [LAW:one-source-of-truth] The globals a session with these picks (none by
   // default) resolves over this load, its user file's authored preset roots
@@ -102,9 +106,17 @@ export async function prepareConfig(
   );
   const prepared = prepareSnapshot(world, snapshot, cwd, warnings);
   try {
-    const sample = await readySample(prepared, prepared.effective(), initial?.width ?? 200, at);
+    const sample = await readySample(
+      prepared,
+      prepared.effective(),
+      initial?.width ?? 200,
+      at,
+    );
     if (initial) await initial.ready(sample.draw);
-    else warnings.push(...sample.pending.map((name) => `source still pending: ${name}`));
+    else
+      warnings.push(
+        ...sample.pending.map((name) => `source still pending: ${name}`),
+      );
     return prepared;
   } catch (error) {
     prepared[Symbol.dispose]();
@@ -130,7 +142,6 @@ export function prepareSnapshot(
     loaded.layers,
     configFiles(snapshot.chain).user,
   );
-  deriveActionGates(createGates(), config);
   const store = new VariableStore(world.clock);
   const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({
@@ -164,6 +175,7 @@ export function prepareSnapshot(
     return {
       layers,
       droppedPlacements: loaded.dropped.map((issue) => issue.message),
+      brokenFiles: loaded.broken.map(({ message }) => message),
       droppedPlugins: [
         ...loaded.installed.dropped,
         ...loaded.layers.flatMap((l) => l.plugins.dropped),
@@ -207,14 +219,20 @@ async function readySample(
     effective,
     runs.readings,
   );
-  const pending = await runs.settled(timeoutSignal(store.clock, "test settle deadline", SETTLE_MS));
+  const pending = await runs.settled(
+    timeoutSignal(store.clock, "test settle deadline", SETTLE_MS),
+  );
   return {
     pending,
     draw: (): SampleDraw => {
       const { frame, warnings } = draw(at);
       return {
         rendered: frame,
-        failures: [...prepared.droppedPlacements, ...warnings.map((warning) => warning.message)],
+        failures: [
+          ...prepared.brokenFiles,
+          ...prepared.droppedPlacements,
+          ...warnings.map((warning) => warning.message),
+        ],
         pending,
       };
     },

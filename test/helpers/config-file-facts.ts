@@ -10,4 +10,5 @@ export const NO_CONFIG_FILE: ConfigFileFacts = {
   themeDefault: { differs: false },
   configPath: null,
   layers: { user: true, project: false, local: false },
+  presetSave: "",
 };

@@ -5,7 +5,7 @@
 // next.
 
 import { disclosureOfAction } from "./disclosure.js";
-import type { DslConfig } from "./dsl-types.js";
+import type { DslConfig, ValidatedConfig } from "./dsl-types.js";
 import { LAYER_ROLES, layerRoleOf, type LayerRole } from "./layer-role.js";
 import { SETTINGS_NS } from "./reserved-names.js";
 
@@ -65,8 +65,9 @@ export function viewLevelOf(held: string | null, config: DslConfig): ViewLevel {
 // write lands by a bar a view cut. A save is judged by, and lands by, the bar
 // it was drawn on, since it promises that bar holds its picks.
 declare const WHOLE: unique symbol;
-export type WholeBar = DslConfig & { readonly [WHOLE]: true };
+export type WholeBar = ValidatedConfig & { readonly [WHOLE]: true };
 
 // The one way a config becomes a whole bar: it was loaded from a chain no
 // view cut (the render cache's whole entry, a write's own load).
-export const wholeBar = (config: DslConfig): WholeBar => config as WholeBar;
+export const wholeBar = (config: ValidatedConfig): WholeBar =>
+  config as WholeBar;

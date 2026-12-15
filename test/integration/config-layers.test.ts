@@ -18,8 +18,7 @@ import { homeLayer } from "../../src/config/dsl-loader";
 import { loadDiscovered, originOf } from "../helpers/config-host";
 import { SessionState } from "../../src/renderer/session-state";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { bareGates } from "../helpers/gates";
-import { loadChain } from "../helpers/discovered-load";
+import { brokenError, loadChain } from "../helpers/discovered-load";
 import { contentOfText } from "../../src/config/config-snapshot";
 import type { LayerRole } from "../../src/config/layer-role";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
@@ -37,6 +36,7 @@ import { applyLayoutOp } from "../../src/renderer/config-file-store";
 import { walkNodes } from "../../src/config/dsl-types";
 import { fragmentNode } from "../../src/config/root";
 import { textOf, type Frame } from "../../src/render/frame";
+import { unreadNeighbourWithholds } from "../../src/config/presets";
 import { EDITS_IN_PLACE, layerNow } from "../helpers/history-step";
 
 let dir: string;
@@ -139,16 +139,15 @@ test("a click a project layer would hide is refused, naming the layer", () => {
   expect(fs.readFileSync(userFile, "utf8")).toBe(before);
 });
 
-// [LAW:verifiable-goals] A click's cost is its loads of the whole chain. A
-// write to the top layer hides nothing, so it loads only its result; the file
-// before it is loaded only where a layer above could hide what the write
-// changes.
-test("a write to the top layer loads the chain once, and one under a layer above loads the file before it too", () => {
+// [LAW:verifiable-goals] A click's cost is its loads of the whole chain: the
+// chain before it, which its reads inherit through and its write is judged
+// against, and its result, each loaded once whatever layer it writes.
+test("a write loads the chain before it once and its result once", () => {
   const loads = jest.spyOn(loader, "loadSnapshot");
   const store = { read: EDITS_IN_PLACE.read, record: () => {} };
   try {
     writeValues(store, projectLayer("project"), [["menuGlyph", "T"]]);
-    expect(loads).toHaveBeenCalledTimes(1);
+    expect(loads).toHaveBeenCalledTimes(2);
     loads.mockClear();
     fs.writeFileSync(projectFile, "{}");
     writeValues(store, projectLayer("user"), [["menuGlyph", "Q"]]);
@@ -186,6 +185,33 @@ test("save-as-preset never mints a name a project layer declares", () => {
     [],
   );
   expect(name).toBe("custom-2");
+});
+
+// [LAW:no-silent-failure] A name minted beside a file nobody can read could be
+// one that file holds, so the save is refused, naming the file, and nothing
+// is written.
+test("save-as-preset beside a project layer that cannot be read is refused, naming it", () => {
+  const layer = projectLayer("user");
+  const project = layer.snapshot.chain.find(({ role }) => role === "project");
+  expect(project).toBeDefined();
+  const record = jest.fn();
+  expect(() =>
+    writePreset(
+      {
+        read: (file) =>
+          file === project?.path
+            ? { kind: "unreadable", error: "EACCES" }
+            : EDITS_IN_PLACE.read(file),
+        record,
+      },
+      layer,
+      "default",
+      {},
+      [],
+      [],
+    ),
+  ).toThrow(`refused: ${unreadNeighbourWithholds(project!.path)}`);
+  expect(record).not.toHaveBeenCalled();
 });
 
 // A file above the user's inherits what the user's file says: a structural
@@ -267,36 +293,35 @@ describe("a write to a layer above the user's", () => {
     ).toThrow(/would change nothing on the bar/);
   });
 
-  test("a user-layer write refuses an unreadable neighbouring layer before recording it", () => {
+  // [LAW:no-silent-failure] A broken file is named on the bar and left out of
+  // it; a write to another file is judged by the chain without it.
+  test("a user-layer write lands beside a neighbouring layer that cannot be read", () => {
     const layer = projectLayer("user");
-    const before = fs.readFileSync(userFile, "utf8");
     const record = jest.fn();
     const target = layer.snapshot.chain.find(({ role }) => role === "project");
     expect(target).toBeDefined();
-    expect(() =>
-      writeValues(
-        {
-          read: (file) =>
-            file === target?.path
-              ? { kind: "unreadable", error: "EACCES" }
-              : EDITS_IN_PLACE.read(file),
-          record,
-        },
-        layer,
-        [["menuGlyph", "Q"]],
-      ),
-    ).toThrow(/\.cc-candybar\.json5 could not be read \(EACCES\)/);
-    expect(record).not.toHaveBeenCalled();
-    expect(fs.readFileSync(userFile, "utf8")).toBe(before);
+    writeValues(
+      {
+        read: (file) =>
+          file === target?.path
+            ? { kind: "unreadable", error: "EACCES" }
+            : EDITS_IN_PLACE.read(file),
+        record,
+      },
+      layer,
+      [["menuGlyph", "Q"]],
+    );
+    expect(record).toHaveBeenCalledWith(
+      userFile,
+      expect.anything(),
+      expect.stringContaining("Q"),
+    );
   });
 
-  test("a write over a layer beneath that does not load is refused, naming why", () => {
+  test("a write lands over a layer beneath that does not load", () => {
     fs.writeFileSync(userFile, `{ globals: { menuGlyph: `);
-    expect(() =>
-      writeValues(EDITS_IN_PLACE, projectLayer("project"), [
-        ["menuGlyph", "P"],
-      ]),
-    ).toThrow(/^refused: a layer beneath .* does not load/);
+    writeValues(EDITS_IN_PLACE, projectLayer("project"), [["menuGlyph", "P"]]);
+    expect(fs.readFileSync(projectFile, "utf8")).toContain("P");
   });
 
   // What a file inherits is the merge of the layers beneath it, never a
@@ -678,7 +703,9 @@ describe("a project layer inserting into the user's row", () => {
       expect(outcome.message).toContain(projectFile);
       expect(outcome.message).toContain("insert.0.after");
     }
-    expect(() => barLoad()).toThrow(/insert\.0\.after/);
+    expect(brokenError(barLoad(), projectFile).message).toMatch(
+      /insert\.0\.after/,
+    );
   });
 
   test("an inserted cell's label and another preset's editable label of the same id each read their own text", () => {
@@ -786,16 +813,18 @@ describe("a project layer inserting into the user's row", () => {
     expect(warnings.filter((w) => w.includes("insert.0"))).toEqual([]);
   });
 
-  test("an error the user's own bar has still refuses it, with or without the repo's cells", () => {
+  test("an error the user's own bar has is the user file's, with or without the repo's cells", () => {
     userRow(`{ rows: { status: { h: ["mine", "other", { seg: "other" }] } } }`);
     writeProject(`[{ seg: "theirs", after: "mine" }]`);
-    expect(() => barLoad()).toThrow(/2 placements with the id "other"/);
+    expect(brokenError(barLoad(), userFile).message).toMatch(
+      /2 placements with the id "other"/,
+    );
   });
 });
 
-// The chain without the layer is a config nobody wrote, so the load fails
-// naming the file, and the bar keeps its last good state.
-test("a layer that could not be read fails the load naming it", () => {
+// A file that cannot be read is left out of the bar and named on it; every
+// other file of the chain still draws.
+test("a layer that could not be read is left out, naming it", () => {
   fs.mkdirSync(projectFile);
   const loaded = loadDiscovered(project, project, undefined, {
     region: SAMPLE_REGION,
@@ -803,7 +832,6 @@ test("a layer that could not be read fails the load naming it", () => {
     stateDir: stateDir(host),
     locations: locations(host),
     sessionState: new SessionState(),
-    gates: bareGates(),
   });
   try {
     expect(loaded.snapshot.chain.map((l) => [l.role, l.content.kind])).toEqual([
@@ -811,9 +839,10 @@ test("a layer that could not be read fails the load naming it", () => {
       ["project", "unreadable"],
       ["local", "absent"],
     ]);
-    expect(loaded.kind).toBe("failed");
-    expect(loaded.error).toContain(projectFile);
-    expect(loaded.error).toContain("not a file");
+    expect(loaded.kind).toBe("built");
+    const [broken] = loaded.state!.broken;
+    expect(broken?.file).toBe(projectFile);
+    expect(broken?.message).toContain("not a file");
   } finally {
     loaded.state?.registry.dispose();
   }

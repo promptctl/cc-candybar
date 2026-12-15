@@ -27,6 +27,7 @@ import type { StoreNode, VariableStore } from "../var-system/store";
 import type { SourceRegistry } from "../var-system/sources";
 import {
   type DslConfig,
+  type ValidatedConfig,
   type Globals,
   type VariableDecl,
   authoredConfig,
@@ -64,7 +65,7 @@ import type { RichText } from "@promptctl/rich-js";
 export interface DaemonDslState {
   readonly store: VariableStore;
   readonly registry: SourceRegistry;
-  readonly config: DslConfig;
+  readonly config: ValidatedConfig;
   readonly compiled: CompiledConfig;
   // [LAW:dataflow-not-control-flow] Per-segment last-render strings live in
   // the same state bundle the renderer mutates. Today (legacy renderer) it
@@ -359,7 +360,10 @@ export function introspectConfig(
   settingsSchema?: number,
 ): DebugConfig | null {
   if (!state) return null;
-  const config = authoredConfig(state.config);
+  // The config as authored and merged: its gates are behaviour derived from
+  // it, with no wire shape.
+  const { gates: _gates, ...merged } = state.config;
+  const config = authoredConfig(merged);
   const projected = supportsHarmonySettings(settingsSchema)
     ? config
     : {

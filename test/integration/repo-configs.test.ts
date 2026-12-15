@@ -5,7 +5,6 @@
 
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { writeStatePlan } from "../helpers/state-file";
-import { bareGates } from "../helpers/gates";
 import { HOST, hostOf } from "../../scripts/lib/host";
 import { worldOf } from "../helpers/host";
 import type { Host, World } from "../../src/host";
@@ -16,6 +15,8 @@ import path from "node:path";
 
 import { renderConfig } from "../helpers/config-fixture";
 import { configResolutionNotice } from "../../src/config/dsl-loader";
+import { fieldOf } from "../../src/utils/logfmt";
+import { ConfigError } from "../../src/config/loader/diagnostics";
 import { resolutionOf } from "../helpers/config-search";
 import {
   repoUnreadNotice,
@@ -45,7 +46,10 @@ import { SourceRuns } from "../../src/daemon/source-runs";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { loadDiscovered, originOf } from "../helpers/config-host";
-import { revisionOf, type ConfigSnapshot } from "../../src/config/config-snapshot";
+import {
+  revisionOf,
+  type ConfigSnapshot,
+} from "../../src/config/config-snapshot";
 
 const SID_1 = sessionIdOf("sid-1");
 
@@ -174,10 +178,9 @@ describe("the gate over a project's plugins", () => {
   test("a plugin folder awaits the directory's answer, and loads once approved", () => {
     write(".cc-candybar/plugins/deploy/plugin.json5", PLUGIN);
     const deps = {
-    region: SAMPLE_REGION,
+      region: SAMPLE_REGION,
       clock: systemTimekeeper,
       sessionState: new SessionState(),
-      gates: bareGates(),
       stateDir: stateDir(host),
       locations: locations(host),
       env: host.env,
@@ -289,7 +292,7 @@ const loadedEntry: ReloadedEntry = {
   revision: revisionOf(NO_SNAPSHOT),
   lastError: null,
   lastWarnings: [],
-  state: undefined as never,
+  state: { config: undefined as never, broken: [] },
 };
 
 test.each<[LoadCause, string]>([
@@ -299,6 +302,22 @@ test.each<[LoadCause, string]>([
   expect(configLoadedLine(loadedEntry, cause, "built")).toContain(
     ` cwd=/p cause=${field} state=built files=`,
   );
+});
+
+test("the config loaded event names each file the served state left out, and why", () => {
+  const error = new ConfigError("/p/bad.json5", [
+    { path: "segments", message: "is not an object" },
+  ]);
+  const entry: ReloadedEntry = {
+    ...loadedEntry,
+    state: { ...loadedEntry.state, broken: [error] },
+  };
+  expect(configLoadedLine(loadedEntry, { kind: "open" }, "built")).toContain(
+    " broken=none ",
+  );
+  expect(
+    fieldOf(configLoadedLine(entry, { kind: "open" }, "built"), "broken"),
+  ).toBe(JSON.stringify([error.message]));
 });
 
 test("the config loaded event names the repository's standing, and why its worktree is unproven", () => {

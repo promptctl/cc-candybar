@@ -1,5 +1,19 @@
-import { VERB_SET_CONFIG, VERB_SET_STATE } from "../../click/wire.js";
+import { VERB_SET_CONFIG, VERB_SET_STATE } from "../write-verbs.js";
 import { clickValue } from "../../click/wire-value.js";
+// [LAW:no-silent-failure] A config's action table that cannot gate its
+// writes says so with this, and only this: the loader refuses the config for
+// it, while any other throw from a derivation is a defect and propagates.
+export class ActionTableConflict extends Error {
+  override readonly name = "ActionTableConflict";
+}
+
+// The writes a config's clicks may make: SessionState (`set-state`,
+// `step-state`) and the config file (`persist`).
+export interface ActionGates {
+  readonly state: Gate;
+  readonly config: Gate;
+}
+
 // [LAW:one-type-per-behavior] The keyed-validator ALGEBRA, extracted from
 // state-validators.ts (candybar-config-engine-71o.2) so it has exactly ONE
 // implementation shared by two independent keyspaces: SessionState writes
@@ -90,7 +104,7 @@ export function makeAllowListValidator(
   // Check the list when the gate is built, before its first click.
   const refused = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused.length)
-    throw new Error(
+    throw new ActionTableConflict(
       `makeAllowListValidator(${label}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused.map((option) => JSON.stringify(option)).join(", ")}`,
     );
   const allowedSet: ReadonlySet<string> = new Set(allowed);
@@ -176,7 +190,7 @@ export function mergeKeySpecs(
       ranges.length ||
       specs.some((s) => s.kind === "domain" && s.domain.parse !== domain.parse)
     ) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" is declared with incompatible value domains`,
       );
     }
@@ -185,7 +199,7 @@ export function mergeKeySpecs(
         clickValue.parse(value) === null || domain.parse(value) === null,
     );
     if (outside !== undefined) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain.description})`,
       );
     }
@@ -196,7 +210,7 @@ export function mergeKeySpecs(
   }
   const nonInt = allowed.filter((v) => !INT_RE.test(v));
   if (nonInt.length > 0) {
-    throw new Error(
+    throw new ActionTableConflict(
       `${space.noun} action table: key "${key}" is an integer spec (a paged ` +
         `cursor or a bounded value) but a click writes non-integer ` +
         `value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key ` +
@@ -204,7 +218,7 @@ export function mergeKeySpecs(
     );
   }
   if (hasInt && ranges.length > 0) {
-    throw new Error(
+    throw new ActionTableConflict(
       `${space.noun} action table: key "${key}" is declared as both a paged ` +
         `cursor (int) and a bounded value (range) — a ${space.noun} key has one key ` +
         `shape. Use distinct keys.`,
@@ -218,7 +232,7 @@ export function mergeKeySpecs(
       return n < min || n > max;
     });
     if (outOfRange.length > 0) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" is a bounded range [${min},${max}] ` +
           `but a click writes out-of-range value(s) to it ` +
           `(${outOfRange.join(", ")}). The range gate would clamp them, storing a ` +
@@ -316,49 +330,24 @@ export interface Gate {
 // key, or contradicts another on its key is a loud throw — never a silent
 // accept-and-store.
 //
-// [LAW:types-are-the-program] A daemon-wide key is a word list whose members
-// come and go while configs stay loaded. A config may add members to it and
-// may not give it another shape: refused here by the key alone, whatever the
-// list holds at the time, so a config that built its gate once builds it under
-// every later change to the members.
-function createGate(
+// [LAW:one-type-per-behavior] One gate builder for both wires. `baseline`
+// seeds the built-in keys (SessionState's theme/endcaps; none for the config
+// file), never re-claimable; `derived` is what a config's action table
+// writes; `space` names the wire in every message.
+export function createGate(
   baseline: Readonly<Record<string, KeyValidator>>,
-  daemonWide: readonly DaemonWideKey[],
   derived: readonly KeySpecContribution[],
   space: KeySpace,
 ): Gate {
   const validators = new Map<string, KeyValidator>(Object.entries(baseline));
   const ranges = new Map<string, RangeParams>();
-  const daemonKeys = new Set(daemonWide.map((d) => d.key));
-  const domain = {
-    int: "a paged cursor (int)",
-    range: "a bounded value (range)",
-    domain: "a parsed value domain",
-  };
-  for (const { key, spec } of derived) {
-    if (daemonKeys.has(key) && spec.kind !== "allow-list") {
-      throw new Error(
-        `${space.noun} gate: key "${key}" is written by the daemon's own links as ` +
-          `one of a list of values, and cannot be declared as ` +
-          `${domain[spec.kind]}. ` +
-          `Use a distinct key.`,
-      );
-    }
-  }
-  const contributions: KeySpecContribution[] = [
-    ...daemonWide.map(({ key, allowed }) => ({
-      key,
-      spec: { kind: "allow-list" as const, allowed },
-    })),
-    ...derived,
-  ];
-  for (const { key, spec } of mergeContributions(contributions, space)) {
+  for (const { key, spec } of mergeContributions(derived, space)) {
     if (clickValue.parse(key) === null)
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`,
       );
     if (Object.hasOwn(baseline, key)) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be ` +
           `re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`,
       );
@@ -386,72 +375,5 @@ function createGate(
     },
     listKeys: () => [...validators.keys()],
     rangeParamsFor: (key) => ranges.get(key) ?? null,
-  };
-}
-
-// Values every session may write to `key`, whatever config it renders.
-interface DaemonWideKey {
-  readonly key: string;
-  readonly allowed: readonly string[];
-}
-
-export interface Keyspace<C extends object> {
-  // A key every session may write whatever config it renders — the daemon's
-  // own links, drawn above any config's bar — and the
-  // values they write to it. An empty list holds the key with nothing
-  // writable yet; a later registration of the same key adds its members.
-  register(key: string, allowed: readonly string[]): () => void;
-  // The gate of the sessions rendering `config`.
-  gateFor(config: C): Gate;
-}
-
-// [LAW:one-type-per-behavior] ONE keyspace implementation, instantiated once
-// per wire. `baseline` seeds the built-in keys (raw KeyValidator functions,
-// never re-claimable — SessionState's theme/endcaps; none
-// for the config file). `derive` is what a config contributes: its action
-// table's writes. `noun` names the keyspace in every message
-// ("state"/"config").
-//
-// [LAW:one-source-of-truth] A gate is DERIVED from its config, so there is
-// nothing to register when a config loads and nothing to dispose when it
-// goes: two configs declaring one key differently each gate their own
-// sessions. The memo holds the derivation per config object (a reload is a
-// new object) and is dropped whole when a daemon-wide key changes.
-// [LAW:no-shared-mutable-globals] The daemon-wide contributions are the one
-// mutable thing here, owned by the keyspace and written only through
-// `register` and the disposer it returns.
-export function createKeyspace<C extends object>(
-  baseline: Readonly<Record<string, KeyValidator>>,
-  space: KeySpace,
-  derive: (config: C) => readonly KeySpecContribution[],
-): Keyspace<C> {
-  const daemonWide: DaemonWideKey[] = [];
-  let epoch = 0;
-  const gates = new WeakMap<C, { epoch: number; gate: Gate }>();
-
-  return {
-    register(key, allowed) {
-      const contribution = { key, allowed };
-      // Built before committing: a key the wire cannot address or a built-in
-      // re-claimed throws with the keyspace exactly as it was.
-      createGate(baseline, [contribution], [], space);
-      daemonWide.push(contribution);
-      epoch++;
-      let active = true;
-      return () => {
-        if (!active) return;
-        active = false;
-        daemonWide.splice(daemonWide.indexOf(contribution), 1);
-        epoch++;
-      };
-    },
-
-    gateFor(config) {
-      const held = gates.get(config);
-      if (held?.epoch === epoch) return held.gate;
-      const gate = createGate(baseline, daemonWide, derive(config), space);
-      gates.set(config, { epoch, gate });
-      return gate;
-    },
   };
 }

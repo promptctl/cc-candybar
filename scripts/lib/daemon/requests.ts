@@ -6,7 +6,10 @@
 
 import { REQUEST_TIMEOUT_MS } from "../../../src/daemon/foundations/request-deadline";
 import { fieldsOf } from "../../../src/utils/logfmt";
-import { interpretResponse } from "../../../src/daemon/client-transport";
+import {
+  interpretException,
+  interpretResponse,
+} from "../../../src/daemon/client-transport";
 import {
   PROTOCOL_VERSION,
   type ClickRequest,
@@ -88,6 +91,29 @@ const PENDING_ASK_INTERVAL_MS = 200;
 // real client calls busy (interpretResponse). The caller's end bounds the asks.
 const askAgain = (kind: "render" | "click", resp: Response): boolean =>
   interpretResponse(kind, resp, () => resp).kind === "busy";
+
+// [LAW:types-are-the-program] A render's ask either got the daemon's answer
+// or reached the client's own deadline first, which the real client calls busy
+// (interpretException): a listener holds the socket and has not answered yet.
+// A starved runner reaches that deadline with the daemon still working. A
+// render is safe to ask again, so a lapse is a TIMEOUT the client told itself;
+// a click is not, since the daemon answers a click it has read with its own
+// outcome however long its turn takes, so a click's lapse is thrown.
+type RenderAsked =
+  | { readonly kind: "answered"; readonly resp: Response }
+  | { readonly kind: "lapsed" };
+
+async function askRender(
+  send: () => Promise<Response>,
+  end: AbortSignal,
+): Promise<RenderAsked> {
+  try {
+    return { kind: "answered", resp: await send() };
+  } catch (thrown) {
+    if (end.aborted || interpretException(thrown).kind !== "busy") throw thrown;
+    return { kind: "lapsed" };
+  }
+}
 
 // A session's render events whose reply its client read, in log order
 // (scripts/lib/daemon/log.ts).
@@ -181,35 +207,37 @@ async function askForFrame(
     end.throwIfAborted();
     const before = answeredEvents(log, sessionId).length;
     const linesBefore = logLines(log).length;
-    const resp = await sendRender(target, request, "frame", replyBudgetMs, end);
+    const answer = await askRender(
+      () => sendRender(target, request, "frame", replyBudgetMs, end),
+      end,
+    );
     end.throwIfAborted();
+    // A timeout, the daemon's or the client's own, ends the client's wait
+    // while its render can still be in the mailbox. Wait for this attempt's
+    // settlement before asking again: the daemon's event for the request it
+    // answered, or after a lapse, any render event of the session since the
+    // ask. A backstop can also fire before a complete request was read. If
+    // there is no render event, ask again after a bounded backoff.
+    const settle = (req: string | null) =>
+      withBudget(
+        (tick) =>
+          holdsWithin(
+            () =>
+              renderEventsOf(logLines(log).slice(linesBefore), sessionId).some(
+                (line) => req === null || fieldsOf(line).get("req") === req,
+              ),
+            AbortSignal.any([end, tick]),
+          ),
+        Math.min(replyBudgetMs, REQUEST_TIMEOUT_MS * 2 ** (attempt - 1)),
+      );
+    if (answer.kind === "lapsed") {
+      await settle(null);
+      continue;
+    }
+    const { resp } = answer;
     if (!resp.ok) {
       if (askAgain("render", resp)) {
-        if (resp.code === "TIMEOUT") {
-          // A timeout ends the client's wait while its render can still be in
-          // the mailbox. Wait for this attempt's settlement before retrying.
-          // A backstop can also fire before a complete request was read. If
-          // there is no render event, retry with a bounded backoff.
-          const delay = Math.min(
-            replyBudgetMs,
-            REQUEST_TIMEOUT_MS * 2 ** (attempt - 1),
-          );
-          await withBudget(
-            (tick) =>
-              holdsWithin(
-                () =>
-                  renderEventsOf(
-                    logLines(log).slice(linesBefore),
-                    sessionId,
-                  ).some(
-                    (line) =>
-                      fieldsOf(line).get("req") === String(resp.request),
-                  ),
-                AbortSignal.any([end, tick]),
-              ),
-            delay,
-          );
-        }
+        if (resp.code === "TIMEOUT") await settle(String(resp.request));
         continue;
       }
       // [LAW:nothing-unseen] What the daemon logged across every attempt,

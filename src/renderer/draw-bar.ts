@@ -679,6 +679,29 @@ export function drawRender(
           },
         ]
       : []),
+    // A file the load left out, about that file: the bar draws the others.
+    // A file the host cannot read now is named too when the state drawn
+    // predates it (an edit's draft holds the files it was opened over).
+    // [LAW:no-silent-failure] While the latest load threw before judging any
+    // file, which files are broken is unknown: the bar shows that defect
+    // (above), and no list from an earlier load stands in for it.
+    ...(configAccess.kind === "available"
+      ? [
+          // [LAW:one-source-of-truth] What the host reads now wins over
+          // what the drawn load read, which a draft can predate.
+          ...configAccess.unreadable,
+          ...state.broken.filter(
+            ({ file }) => !configAccess.unreadable.some((u) => u.file === file),
+          ),
+        ]
+      : []
+    ).map(
+      ({ file, message }): DrawError => ({
+        about: aboutSubject("broken", file),
+        text: message,
+        copy: message,
+      }),
+    ),
     ...state.dropped.map(
       (e): DrawError => ({
         about: aboutSubject("dropped", e.file),
@@ -1203,6 +1226,7 @@ type DrawErrorKind =
   | "hints"
   | "hook"
   | "load"
+  | "broken"
   | "dropped"
   | "click"
   | "task-threw";

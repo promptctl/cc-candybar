@@ -202,6 +202,7 @@ const SAVE_SEG = `${SETTINGS_NS}save`;
 
 // ─── Presets the user makes (brandon-save-undo-bwi.o6u) ─────────────────────
 const PRESET_SAVE = `${SETTINGS_NS}preset.save`;
+const PRESET_SAVE_UNAVAILABLE = `${SETTINGS_NS}preset.saveUnavailable`;
 const PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
 // A default emoji (Emoji_Presentation), so rich-js measures it the two cells a
 // terminal draws: the wastebasket U+1F5D1 is text-default, measured one cell,
@@ -1089,7 +1090,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       [BACK_STEP]: { back: true },
       [BACK_ACTION]: { do: [BACK_STEP, ...DOOR_DISARMS] },
       [REDO_ACTION]: { redo: true },
-      [PRESET_SAVE]: { preset: "save" },
+      [PRESET_SAVE]: { preset: "save", unavailable: PRESET_SAVE_UNAVAILABLE },
       [THEME_DEFAULT_SEG]: { themeDefault: "save" },
       [PRESET_DELETE]: {
         preset: "delete",
@@ -1179,6 +1180,12 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     path: "navigation.back",
     type: "number",
     default: 0,
+  };
+  // Why a new preset cannot be saved, as the daemon publishes it every render.
+  artifacts.variables[PRESET_SAVE_UNAVAILABLE] = {
+    kind: "input",
+    path: "presetSave",
+    default: "",
   };
   // The layers the save offers, as the daemon publishes them every render.
   for (const role of LAYER_ROLES) {

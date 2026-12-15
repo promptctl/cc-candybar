@@ -55,7 +55,10 @@ import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import type { Frame } from "../../src/render/frame";
 import { linkUrls } from "../helpers/frame";
-import { picked, selectionFor } from "../../scripts/lib/draw-fixtures/selection";
+import {
+  picked,
+  selectionFor,
+} from "../../scripts/lib/draw-fixtures/selection";
 import { ownLinks } from "../helpers/ambient-chrome";
 import { SETTINGS_NS } from "../../src/config/reserved-names";
 import { getThemePalette } from "@promptctl/rich-js";
@@ -83,7 +86,7 @@ import {
   VERB_RESET_CONFIG,
 } from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
-import { deriveConfigActionValidators } from "../../src/daemon/foundations/config-validators";
+import { deriveConfigActionValidators } from "../../src/config/gates/config-validators";
 import { configGate } from "../helpers/gates";
 import { memoryLimitBytes } from "../../src/daemon/limits";
 import {
@@ -117,7 +120,6 @@ import { ReloadSignal } from "../helpers/reload-signal";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { instantOf } from "../../src/utils/instant";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -899,7 +901,11 @@ describe("the reset-layout banner survives quote/backslash preset names", () => 
     const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     let compiled: ReturnType<typeof registerDslConfig>;
     expect(() => {
-      compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
+      compiled = registerDslConfig(
+        config,
+        registry,
+        withoutCheckout(process.cwd()),
+      );
     }).not.toThrow();
     const basePalette = getThemePalette("textual-dark"!);
     const rendered = drawPayload(
@@ -950,7 +956,11 @@ describe("a preset root's own top-level `when` hides content, not the menu or ba
     sessionState.set(S1, EDIT_LIVE_KEY, "open");
     const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     try {
-      const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
+      const compiled = registerDslConfig(
+        config,
+        registry,
+        withoutCheckout(process.cwd()),
+      );
       const basePalette = getThemePalette("textual-dark"!);
       return textOf(
         drawPayload(
@@ -1019,7 +1029,6 @@ function makeCache(reloads?: ReloadSignal): {
       clock: systemTimekeeper,
       stateDir: stateDir(durable.host),
       locations: locations(durable.host),
-      gates: bareGates(),
       sessionState,
       watchers,
       source: SOURCES_NOTHING,
@@ -1221,7 +1230,6 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
         clock: systemTimekeeper,
         stateDir: stateDir(durable.host),
         locations: locations(durable.host),
-        gates: bareGates(),
         sessionState,
         watchers,
         source: SOURCES_NOTHING,

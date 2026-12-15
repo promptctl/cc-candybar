@@ -4,7 +4,6 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { observable, runInAction } from "mobx";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import type { RenderOrigin } from "../../src/config-hint";
-import { createGates } from "../../src/daemon/foundations/gates";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import {
@@ -90,7 +89,6 @@ function rig(
         dataDirs: [],
       },
       sessionState: state,
-      gates: createGates(),
       source: SOURCES_NOTHING,
     },
     { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(1024 * 1024 * 1024) },
@@ -104,7 +102,10 @@ function rig(
   const renderer = mainRenderer(
     {
       ...parts,
-      configWrites: { close: () => fault.closeJournal?.(say), offer: (_origin, apply) => apply() },
+      configWrites: {
+        close: () => fault.closeJournal?.(say),
+        offer: (_origin, apply) => apply(),
+      },
     },
     {
       "session-state": {

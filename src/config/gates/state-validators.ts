@@ -20,19 +20,17 @@ import {
   installedTheme,
   installedThemesNote,
 } from "../../themes/policy";
-import type { ActionDecl } from "../../config/action";
-import { configOptionDomains } from "../../config/edit-chrome";
+import type { ActionDecl } from "../action";
+import { configOptionDomains } from "../edit-chrome";
+import { resolveOptionDomain, type ResolvedDomain } from "../option-domain";
+import type { DslConfig } from "../dsl-types";
+import { memberDomainOf, settingTable } from "../setting-table";
 import {
-  resolveOptionDomain,
-  type ResolvedDomain,
-} from "../../config/option-domain";
-import type { DslConfig } from "../../config/dsl-types";
-import { memberDomainOf, settingTable } from "../../config/setting-table";
-import {
+  ActionTableConflict,
   STATE_KEYS,
-  createKeyspace,
+  createGate,
   mergeContributions,
-  type Keyspace,
+  type Gate,
   type KeySpecContribution,
   type KeyValidator,
 } from "./validator-registry";
@@ -92,10 +90,9 @@ const BASELINE: Readonly<Record<string, KeyValidator>> = {
   theme: validateTheme,
 };
 
-// [LAW:no-shared-mutable-globals] A SessionState keyspace is a value the root
-// builds (gates.ts) and passes in: the keys a daemon holds are its own.
-export function makeStateKeyspace(): Keyspace<DslConfig> {
-  return createKeyspace(BASELINE, STATE_KEYS, deriveActionValidators);
+// The SessionState gate of the sessions rendering `config`.
+export function stateGateOf(config: DslConfig): Gate {
+  return createGate(BASELINE, deriveActionValidators(config), STATE_KEYS);
 }
 
 // [LAW:one-source-of-truth] The ONE place mapping a decoupled ACTION to the
@@ -125,7 +122,7 @@ function actionKeySpecs(
   if ("toggleMember" in a) {
     const domain = memberDomainOf(settingTable(config).rows.get(a.set));
     if (domain === undefined)
-      throw new Error(`no multi-select setting at "${a.set}"`);
+      throw new ActionTableConflict(`no multi-select setting at "${a.set}"`);
     return [{ key: a.set, spec: { kind: "domain", domain } }];
   }
   if ("int" in a) {

@@ -296,19 +296,32 @@ describe("performChanges with the trust book", () => {
     const book = repoConfigsPath(state);
     fs.mkdirSync(path.dirname(book), { recursive: true });
     fs.writeFileSync(book, "{ not json");
-    const outcome = perform([], { stateDir: state, answers: [answer(dir)], said: () => {} });
-    if (outcome.kind !== "ok") throw new Error(`the landing failed: ${outcome.kind}`);
+    const outcome = perform([], {
+      stateDir: state,
+      answers: [answer(dir)],
+      said: () => {},
+    });
+    if (outcome.kind !== "ok")
+      throw new Error(`the landing failed: ${outcome.kind}`);
     const reported = outcome.reports;
-    expect(repoConfigs(state).read()).toEqual({ kind: "ok", value: { [dir]: "approved" } });
+    expect(repoConfigs(state).read()).toEqual({
+      kind: "ok",
+      value: { [dir]: "approved" },
+    });
     const to = expect.stringMatching(new RegExp(`^${book}\\.unread-`));
     expect(reported).toEqual([
       {
         store: "Repository config answers",
         file: book,
-        found: { kind: "set-aside", reason: expect.stringContaining(`${book} is not JSON`), to },
+        found: {
+          kind: "set-aside",
+          reason: expect.stringContaining(`${book} is not JSON`),
+          to,
+        },
       },
     ]);
-    const kept = reported[0]!.found.kind === "set-aside" ? reported[0]!.found.to : "";
+    const kept =
+      reported[0]!.found.kind === "set-aside" ? reported[0]!.found.to : "";
     expect(read(kept)).toBe("{ not json");
   });
 
@@ -322,13 +335,21 @@ describe("performChanges with the trust book", () => {
     fs.mkdirSync(path.dirname(target));
     fs.writeFileSync(target, "{ not json");
     fs.symlinkSync(target, book);
-    const outcome = perform([], { stateDir: state, answers: [answer(dir)], said: () => {} });
-    if (outcome.kind !== "ok") throw new Error(`the landing failed: ${outcome.kind}`);
+    const outcome = perform([], {
+      stateDir: state,
+      answers: [answer(dir)],
+      said: () => {},
+    });
+    if (outcome.kind !== "ok")
+      throw new Error(`the landing failed: ${outcome.kind}`);
     const reported = outcome.reports;
     expect(fs.lstatSync(book).isSymbolicLink()).toBe(true);
     expect(JSON.parse(read(target))).toEqual({ [dir]: "approved" });
     const found = reported[0]!.found;
-    expect(found).toMatchObject({ kind: "set-aside", to: expect.stringMatching(new RegExp(`^${target}\\.unread-`)) });
+    expect(found).toMatchObject({
+      kind: "set-aside",
+      to: expect.stringMatching(new RegExp(`^${target}\\.unread-`)),
+    });
     expect(read(found.kind === "set-aside" ? found.to : "")).toBe("{ not json");
   });
 
@@ -491,7 +512,11 @@ test("a receipt inverts the change to the layout the host actually read", () => 
 test("a disjoint edit cannot make a range illegal during host rebase", () => {
   const before = "{root:{seg:'block',settings:{warnAt:50,errorAt:80}}}";
   const concurrent = before.replace("errorAt:80", "errorAt:55");
-  const proposed = change(user, before, before.replace("warnAt:50", "warnAt:75"));
+  const proposed = change(
+    user,
+    before,
+    before.replace("warnAt:50", "warnAt:75"),
+  );
   fs.writeFileSync(user, concurrent);
   const result = performChanges(
     [{...proposed,target:{...proposed.target,digest:digestOf(user),sourceDigest:digestOf(JSON.stringify(before))}}],
@@ -500,6 +525,99 @@ test("a disjoint edit cannot make a range illegal during host rebase", () => {
       repo:null,plugins:[],strays:[],checkout:null,notices:[],watch:null,
     })}, undefined, undefined, undefined, dir,
   );
-  expect(result).toMatchObject({reason:expect.stringContaining("warnAt")});
+  expect(result).toMatchObject({ reason: expect.stringContaining("warnAt") });
   expect(read(user)).toBe(concurrent);
+});
+
+// [LAW:single-enforcer] The host's proof of a rebased landing is the
+// renderer's write rule: it lands beside a file already broken, read or not,
+// and is refused when it would leave another file out.
+describe("a rebased landing beside the chain's other files", () => {
+  const rebased = (before: string, after: string, concurrent: string) => {
+    const proposed = change(user, before, after);
+    fs.writeFileSync(user, concurrent);
+    return performChanges(
+      [
+        {
+          ...proposed,
+          target: {
+            ...proposed.target,
+            digest: digestOf(user),
+            sourceDigest: digestOf(JSON.stringify(before)),
+          },
+        },
+      ],
+      NO_ANSWERS,
+      {
+        ...places,
+        snapshotOf: () => ({
+          chain: [
+            {
+              role: "user",
+              path: user,
+              listed: {},
+              content: { kind: "text", text: before },
+            },
+            {
+              role: "project",
+              path: project,
+              listed: {},
+              content: { kind: "text", text: "{}" },
+            },
+          ],
+          repo: null,
+          plugins: [],
+          strays: [],
+          checkout: null,
+          notices: [],
+          watch: null,
+        }),
+      },
+      undefined,
+      undefined,
+      undefined,
+      dir,
+    );
+  };
+  const before = `{ globals: { padding: 1, menuGlyph: "A" } }`;
+
+  test.each([
+    [
+      "a file that does not load",
+      () => fs.writeFileSync(project, "{ globals: { padding: 'wide' } }"),
+    ],
+    [
+      "a file that cannot be read",
+      () => {
+        fs.rmSync(project);
+        fs.mkdirSync(project);
+      },
+    ],
+  ])("lands beside %s", (_what, breakIt) => {
+    breakIt();
+    const result = rebased(
+      before,
+      before.replace('"A"', '"B"'),
+      before.replace("padding: 1", "padding: 2"),
+    );
+    expect(result).toMatchObject({ kind: "ok" });
+    expect(read(user)).toContain('"B"');
+  });
+
+  test("is refused when it would leave another file out, and nothing is written", () => {
+    fs.writeFileSync(project, `{ actions: { b: { set: "k", to: "y" } } }`);
+    const owned = `{ globals: { padding: 1 }, actions: { a: { set: "k", to: "x" } } }`;
+    const concurrent = owned.replace("padding: 1", "padding: 2");
+    const result = rebased(
+      owned,
+      owned.replace('to: "x"', "int: true"),
+      concurrent,
+    );
+    expect(result).toMatchObject({
+      reason: expect.stringContaining(
+        `this write would leave ${project} out of the bar`,
+      ),
+    });
+    expect(read(user)).toBe(concurrent);
+  });
 });
