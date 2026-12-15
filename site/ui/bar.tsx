@@ -54,7 +54,7 @@ function Line({
               key={"inspect/" + keys[x] + "/" + key}
               type="button"
               style={style}
-              title={name + " · " + id}
+              data-pick={name}
               aria-label={"Inspect " + name + " · " + id + " · " + reading.value.trim()}
               className={highlight === key ? "highlight" : ""}
               onMouseEnter={() => mark(key)}

@@ -14,6 +14,42 @@ function firstVisit(): Stage {
   return "offer";
 }
 
+const invitations = [
+  "You want some candy?",
+  "Try it now!",
+  "Give it a shot!",
+  "I want candy!",
+  "Pick a flavor!",
+  "Unwrap Candybar!",
+  "Take a bite!",
+  "Help yourself!",
+];
+
+function invitation() {
+  // [LAW:one-source-of-truth] Store the phrase itself. Reordering the list
+  // or adding new options never changes a returning visitor’s invitation.
+  const key = "cc-candybar-invitation=";
+  try {
+    const saved = document.cookie.split("; ").find((pair) => pair.startsWith(key));
+    if (saved) return decodeURIComponent(saved.slice(key.length));
+    const phrase = invitations[Math.floor(Math.random() * invitations.length)]!;
+    document.cookie = key + encodeURIComponent(phrase) + "; Path=/; Max-Age=34560000; SameSite=Lax";
+    return phrase;
+  } catch (error) {
+    console.warn("Cannot access the tour invitation cookie", error);
+    return invitations[0]!;
+  }
+}
+
+function Invitation({ start }: { start: () => void }) {
+  const [phrase] = useState(invitation);
+  return (
+    <button className="tour-start" type="button" aria-label={phrase + " Start tour"} onClick={start}>
+      <span>{phrase}</span> <Icon name="next" />
+    </button>
+  );
+}
+
 interface Workspace {
   picking: boolean;
   terminal: "loading" | "unavailable" | "ready";
@@ -29,7 +65,7 @@ function firstRequest({ requirement, progress, loaded }: Workspace) {
     return "Follow Qwen’s progress in Candybar. When it’s idle, send a request in the terminal or try buying a ticket again.";
   return (
     "Try buying a ticket. " +
-    (loaded ? "" : "Choose Load Qwen and wait for “Qwen ready”. ") +
+    (loaded ? "" : "Click the red light to download Qwen. Wait for “Qwen ready”. ") +
     "Type a request in the terminal and press Enter. Try the link again."
   );
 }
@@ -59,7 +95,6 @@ export function useTour(workspace: Workspace) {
   const [stage, set] = useState(firstVisit);
   const panel = useRef<HTMLDivElement>(null);
   const replay = useRef<HTMLButtonElement>(null);
-  const returnFocus = useRef(false);
   const active = typeof stage === "number";
 
   function dismiss() {
@@ -71,18 +106,14 @@ export function useTour(workspace: Workspace) {
     }
   }
   function finish() {
-    returnFocus.current = true;
     dismiss();
+    replay.current?.focus({ preventScroll: true });
   }
   useLayoutEffect(() => {
     if (picking && stage !== "closed") dismiss();
   }, [picking, stage]);
 
   useLayoutEffect(() => {
-    if (returnFocus.current) {
-      returnFocus.current = false;
-      replay.current?.focus({ preventScroll: true });
-    }
     if (!active) return;
     const card = panel.current!;
     card.querySelector<HTMLButtonElement>(".tour-next")!.focus({ preventScroll: true });
@@ -102,25 +133,15 @@ export function useTour(workspace: Workspace) {
   return {
     dismiss,
     map: stage === 2,
-    control: !active && (
-      <button
-        ref={replay}
-        type="button"
-        onClick={stage === "closed" ? () => set(1) : finish}
-        disabled={picking}
-      >
-        {stage === "closed" ? "Tour" : "Skip tour"}
-      </button>
-    ),
-    // [LAW:effects-at-boundaries] A click inside the preview iframe cannot
-    // bubble out. One sibling button receives the first gesture over all panes.
-    invitation: stage === "offer" && (
-      <button className="tour-start" type="button" onClick={() => set(1)}>
-        <span>
-          Start tour <Icon name="next" />
-        </span>
-      </button>
-    ),
+    control: {
+      ref: replay,
+      play: stage === "closed",
+      label: stage === "closed" ? "Start tour" : "Skip tour",
+      onClick: stage === "closed" ? () => set(1) : finish,
+    },
+    // [LAW:effects-at-boundaries] A click inside the iframe cannot bubble
+    // out. The invitation’s hit area covers the contents of the window.
+    invitation: stage === "offer" && <Invitation start={() => set(1)} />,
     panel: active && (
       <div
         className="tour"

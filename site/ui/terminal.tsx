@@ -3,7 +3,7 @@ import type { Guide } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
-import { Picker, Inspection, Target, type Selection } from "./inspect";
+import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
 import { Bar } from "./bar";
@@ -15,7 +15,7 @@ export interface WorkspaceOptions {
   font: number | undefined;
   light: boolean;
   columns: number;
-  titlebar: (controls: ReactNode) => ReactNode;
+  inspectButton: ReactNode;
 }
 
 interface Props {
@@ -40,15 +40,20 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
     button.current?.focus({ preventScroll: true });
   }
   useLayoutEffect(() => {
-    if (!inspect) return;
+    if (!inspect && !picking) return;
     function exit(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape") return;
+      if (picking) {
+        pick(false);
+        button.current?.focus({ preventScroll: true });
+      } else close();
     }
     window.addEventListener("keydown", exit);
     return () => window.removeEventListener("keydown", exit);
-  }, [inspect]);
+  }, [inspect, picking]);
   function choose(target: Selection) {
     pick(false);
+    inspectBar(true);
     select(target);
   }
   const [font, setFont] = useState(storedFontSize);
@@ -68,9 +73,26 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
     observer.observe(bounds.current!);
     return () => observer.disconnect();
   }, [player, columns, font, embedded]);
-  function titlebar(controls?: ReactNode) {
-    return (
-      <>
+  const inspectButton = (
+    <button
+      type="button"
+      ref={button}
+      data-inspect
+      aria-controls="inspect"
+      aria-expanded={inspect}
+      aria-pressed={picking}
+      title={picking ? "Cancel inspection (Esc)" : "Inspect"}
+      onClick={() => {
+        pick(!picking);
+      }}
+    >
+      <Icon name="builder" /> <span>Inspect</span>
+    </button>
+  );
+  return (
+    <div className="terminal">
+      {picking && <PickLabel />}
+      {!embedded && (
         <div className="titlebar">
           <div className="lights" aria-hidden="true">
             <i />
@@ -84,40 +106,13 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
               </>
             )}
           </span>
-          {controls}
-          <button
-            type="button"
-            ref={button}
-            data-inspect
-            aria-controls="inspect"
-            aria-expanded={inspect}
-            onClick={() => {
-              if (picking) close();
-              else {
-                inspectBar(true);
-                pick(true);
-                select(undefined);
-              }
-            }}
-          >
-            <Icon name="builder" /> {picking ? "Cancel" : "Inspect"}
-          </button>
+          {inspectButton}
         </div>
-        {picking && (
-          <div className="pick-help" role="status">
-            Pick a reading or workspace pane. Tab to focus, Enter to inspect, Esc to exit.
-          </div>
-        )}
-      </>
-    );
-  }
-  return (
-    <div className="terminal">
-      {!embedded && titlebar()}
+      )}
       <Picker.Provider value={picking ? choose : null}>
         <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
           {embedded ? (
-            children({ font, light, columns, titlebar })
+            children({ font, light, columns, inspectButton })
           ) : children ? (
             <>{children}</>
           ) : (

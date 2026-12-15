@@ -36,8 +36,6 @@ export function openConsole(
   terminal.open(host);
   fit.fit();
   resize(terminal.cols);
-  if (document.activeElement === host.closest("#demo") && matchMedia("(pointer: fine)").matches)
-    terminal.focus();
 
   terminal.attachCustomKeyEventHandler((event) => {
     // Tab belongs to page navigation, including the statusline.

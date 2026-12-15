@@ -20,12 +20,20 @@ const workspace = {
     "This read-only file supplies the homepage. Watch Qwen draft changes here. The server, tests and download use the last saved version until a complete edit lands.",
   ],
   model: [
-    "Load Qwen",
+    "Download Qwen",
     "Choose this to start a local WebGPU model. The first load downloads about 870 MB. Candybar and the site work independently. Inspecting this control never loads the model.",
   ],
   reset: [
-    "Reset project",
+    "Reset workspace",
     "Start over with the original file, a fresh monitor and an empty conversation. Your Candybar configuration stays in place.",
+  ],
+  tour: [
+    "Workspace tour",
+    "The yellow control starts or skips the tour without changing the current session.",
+  ],
+  homepage: [
+    "Afterglow homepage",
+    "The green control opens the site with the same terminal floating over it. Return with Workspace or Escape.",
   ],
   replay: [
     "Session replay",
@@ -39,6 +47,39 @@ const workspace = {
 type Area = keyof typeof workspace;
 export type Selection = { area: Area } | { key: string; name: string; id: string };
 export const Picker = createContext<((selection: Selection) => void) | null>(null);
+
+// [LAW:effects-at-boundaries] Pointer motion moves one label without redrawing
+// the terminal or changing the selected reading below it.
+export function PickLabel() {
+  const label = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const tip = label.current!;
+    const surface = tip.parentElement!;
+    const hide = () => {
+      tip.hidden = true;
+    };
+    function show(event: PointerEvent | FocusEvent) {
+      const target = (event.target as Element).closest<HTMLElement>("[data-pick]");
+      if (!target) return hide();
+      const { x, y } =
+        "clientX" in event ? { x: event.clientX, y: event.clientY } : target.getBoundingClientRect();
+      const name = target.dataset.pick!;
+      if (tip.textContent !== name) tip.textContent = name;
+      tip.hidden = false;
+      const { width, height } = tip.getBoundingClientRect();
+      tip.style.left = Math.max(6, Math.min(x + 12, innerWidth - width - 6)) + "px";
+      tip.style.top = (y > height + 12 ? y - height - 10 : y + 16) + "px";
+    }
+    const events = new AbortController();
+    surface.addEventListener("pointermove", show, events);
+    surface.addEventListener("pointerover", show, events);
+    surface.addEventListener("pointerleave", hide, events);
+    surface.addEventListener("focusin", show, events);
+    surface.addEventListener("focusout", hide, events);
+    return () => events.abort();
+  }, []);
+  return <span className="pick-label" hidden aria-hidden="true" ref={label} />;
+}
 
 // [LAW:effects-at-boundaries] Inert contents keep pointer and keyboard picks
 // out of the embedded document and the terminal, including an active prompt.
@@ -61,6 +102,7 @@ export function Target({
         <button
           type="button"
           className="pick-area"
+          data-pick={workspace[area][0]}
           aria-label={"Inspect " + workspace[area][0]}
           onClick={() => pick({ area })}
         />

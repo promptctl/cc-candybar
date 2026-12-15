@@ -708,10 +708,24 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     const exported=agentReading.reading.explain();
     assert.equal(exported.isolated,false);
     assert.match(exported.config,/"activity"/);
+    // [LAW:behavior-not-structure] A canceled download leaves the red
+    // control available for another attempt. It changes to Reset once ready.
     const loading=session.load();
+    workers[0].send({type:"loading",progress:0.37});
+    assert.equal(view.progress,"Loading 37%");
+    assert.equal(view.loaded,false);
     await activate("Stop Qwen");
     await loading;
     assert.ok(workers[0].stopped);
+    assert.equal(view.loaded,false);
+    assert.equal(view.progress,"");
+    const resume=session.load();
+    assert.equal(workers[1].request.type,"load");
+    workers[1].send({type:"ready"});
+    await resume;
+    assert.equal(view.loaded,true);
+    assert.equal(view.progress,"");
+    assert.equal(view.source,first);
     await activate("Server running");
     const pending=run("Change the page");
     const old=workers[1];

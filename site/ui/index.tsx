@@ -202,65 +202,107 @@ function App({ guide, files, library, local }: Props) {
 
   const moments: [string, number][] = Object.entries(recipe.moments);
   const live = key === "claude" || key === "qwen";
+  const workflow = (
+    <select aria-label="Choose a workflow" value={key} onChange={(e) => choose(e.target.value as Recipe)}>
+      {keys.map((k) => (
+        <option key={k} value={k}>
+          {recipes[k].label}
+        </option>
+      ))}
+    </select>
+  );
+  const editLabel = expanded
+    ? "Hide config"
+    : dirty
+      ? "Edit draft"
+      : key === "qwen"
+        ? "Edit Candybar"
+        : "Edit config";
+  const downloadLabel = plugins.length
+    ? plugins.length === 1
+      ? `Get ${plugins[0]} kit`
+      : "Get plugin kit"
+    : "Get config";
+  const fileButtons = (
+    <div className="file-buttons">
+      <button
+        title={editLabel}
+        aria-expanded={expanded}
+        aria-controls="editor"
+        onClick={() => expand(!expanded)}
+      >
+        <Icon name="code" />
+        <span>{editLabel}</span>
+      </button>
+      <button
+        className="primary"
+        title={downloadLabel}
+        disabled={dirty || !screen}
+        onClick={() => {
+          try {
+            const filename = download(guide.download());
+            tell("Requested download of " + filename);
+          } catch (error) {
+            tell("Download failed. " + message(error));
+          }
+        }}
+      >
+        <Icon name="download" />
+        <span>{downloadLabel}</span>
+      </button>
+    </div>
+  );
   const meter = key === "context" ? "context" : key === "limits" ? "fiveHour" : null;
   return (
     <>
       <section className="workbench" aria-label="Live demo" id="demo" tabIndex={-1} ref={demo}>
-        <div className="demo-title">
-          <div>
-            <span className="live">
-              <i />
-              Live demo
-            </span>
-            <span className="sim">
-              {key === "qwen"
-                ? "Local coding session"
-                : key === "claude"
-                  ? "Local connector"
-                  : "Simulated session"}
-            </span>
+        {key !== "qwen" && (
+          <div className="demo-title">
+            <div>
+              <span className="live">
+                <i />
+                Live demo
+              </span>
+              <span className="sim">{key === "claude" ? "Local connector" : "Simulated session"}</span>
+            </div>
+            <nav className="live-links" aria-label="Live sessions">
+              <a href="?recipe=qwen#demo" onClick={(e) => follow(e.nativeEvent, "qwen")}>
+                <Icon name="qwen" />
+                Try Qwen
+              </a>
+              <a
+                aria-current={key === "claude" ? "page" : undefined}
+                href="?recipe=claude#demo"
+                onClick={(e) => follow(e.nativeEvent, "claude")}
+              >
+                <Icon name="claude" />
+                Connect Claude
+              </a>
+            </nav>
+            {workflow}
           </div>
-          <nav className="live-links" aria-label="Live sessions">
-            <a
-              aria-current={key === "qwen" ? "page" : undefined}
-              href="?recipe=qwen#demo"
-              onClick={(e) => follow(e.nativeEvent, "qwen")}
-            >
-              <Icon name="qwen" />
-              Try Qwen
-            </a>
-            <a
-              aria-current={key === "claude" ? "page" : undefined}
-              href="?recipe=claude#demo"
-              onClick={(e) => follow(e.nativeEvent, "claude")}
-            >
-              <Icon name="claude" />
-              Connect Claude
-            </a>
-          </nav>
-          <select
-            aria-label="Choose a workflow"
-            value={key}
-            onChange={(e) => choose(e.target.value as Recipe)}
-          >
-            {keys.map((k) => (
-              <option key={k} value={k}>
-                {recipes[k].label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Terminal key={key} {...{ player, guide, screen, columns, setColumns, copy }} title={live ? recipe.label : undefined}>
-          {key === "qwen" ? (options) => (
-            <Qwen
-              {...options} screen={screen} player={player}
-              key={revision}
-              guide={guide}
-              files={library.service}
-              reset={() => {
-                if (apply(source, "qwen", "qwen")) restart((n) => n + 1);
-              }}
-            />
+        )}
+        <Terminal
+          key={key}
+          {...{ player, guide, screen, columns, setColumns, copy }}
+          title={live ? recipe.label : undefined}
+        >
+          {key === "qwen" ? (
+            (options) => (
+              <Qwen
+                {...options}
+                screen={screen}
+                player={player}
+                workflow={workflow}
+                fileButtons={fileButtons}
+                key={revision}
+                guide={guide}
+                files={library.service}
+                reset={() => {
+                  if (apply(source, "qwen", "qwen")) restart((n) => n + 1);
+                }}
+              />
+            )
           ) : key === "claude" ? (
             <Claude
               guide={guide}
@@ -269,65 +311,37 @@ function App({ guide, files, library, local }: Props) {
             />
           ) : null}
         </Terminal>
-        <div className="shelf">
-          <div className="moments">
-            {!live && <span>Jump to</span>}
-            {moments.map(([label, seconds]) => (
-              <button
-                key={label}
-                aria-pressed={
-                  screen?.time != null &&
-                  !screen.time.playing &&
-                  !screen.time.adjusting &&
-                  screen.time.seconds === seconds
-                }
-                onClick={() => guide.scenario.seekSeconds(seconds)}
-              >
-                {label}
-              </button>
-            ))}
-            {live && (
-              <a
-                className="under"
-                href="?recipe=session#demo"
-                onClick={(e) => follow(e.nativeEvent, "session")}
-              >
-                Back to replay
-              </a>
-            )}
+        {key !== "qwen" && (
+          <div className="shelf">
+            <div className="moments">
+              {!live && <span>Jump to</span>}
+              {moments.map(([label, seconds]) => (
+                <button
+                  key={label}
+                  aria-pressed={
+                    screen?.time != null &&
+                    !screen.time.playing &&
+                    !screen.time.adjusting &&
+                    screen.time.seconds === seconds
+                  }
+                  onClick={() => guide.scenario.seekSeconds(seconds)}
+                >
+                  {label}
+                </button>
+              ))}
+              {live && (
+                <a
+                  className="under"
+                  href="?recipe=session#demo"
+                  onClick={(e) => follow(e.nativeEvent, "session")}
+                >
+                  Back to replay
+                </a>
+              )}
+            </div>
+            {fileButtons}
           </div>
-          <div className="file-buttons">
-            <button aria-expanded={expanded} aria-controls="editor" onClick={() => expand(!expanded)}>
-              <Icon name="code" />
-              {expanded
-                ? "Hide config"
-                : dirty
-                  ? "Edit draft"
-                  : key === "qwen"
-                    ? "Edit Candybar"
-                    : "Edit config"}
-            </button>
-            <button
-              className="primary"
-              disabled={dirty || !screen}
-              onClick={() => {
-                try {
-                  const filename = download(guide.download());
-                  tell("Requested download of " + filename);
-                } catch (error) {
-                  tell("Download failed. " + message(error));
-                }
-              }}
-            >
-              <Icon name="download" />
-              {plugins.length
-                ? plugins.length === 1
-                  ? `Get ${plugins[0]} kit`
-                  : "Get plugin kit"
-                : "Get config"}
-            </button>
-          </div>
-        </div>
+        )}
         <div className="lesson">
           <span aria-hidden="true">✦</span>
           <p>
@@ -472,7 +486,8 @@ function App({ guide, files, library, local }: Props) {
             ))}
         </div>
         <p className="how">
-          The real Candybar daemon runs in your browser. Replay uses sample data. Choose <b>Inspect</b> to trace a reading to its template, copy a working configuration or adjust the terminal display.
+          The real Candybar daemon runs in your browser. Replay uses sample data. Choose <b>Inspect</b> to
+          trace a reading to its template, copy a working configuration or adjust the terminal display.
         </p>
       </section>
     </>
@@ -485,7 +500,10 @@ export async function boot(loading: Promise<Guide>) {
   }
   const app = document.getElementById("app")!;
   try {
-    const [guide, response] = await Promise.all([loading, fetch("./examples.json" + new URL(import.meta.url).search)]);
+    const [guide, response] = await Promise.all([
+      loading,
+      fetch("./examples.json" + new URL(import.meta.url).search),
+    ]);
     if (!response.ok) throw new Error(`Examples returned HTTP ${response.status}`);
     const { recipes: sources, plugins: library } = (await response.json()) as Examples;
     const files = new Map(
