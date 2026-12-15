@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { Service, pollMs } from "./app.mjs";
+import { Service, operate, pollMs } from "./app.mjs";
 
 const file = (name) => new URL(name, import.meta.url);
 const read = (name) => readFileSync(file(name), "utf8");
-const service = new Service(read("index.html"), read("poster.css"));
+const boot = () => new Service(read("index.html"), read("poster.css"));
+let service = boot();
 const socket = join(tmpdir(), "afterglow-" + process.pid + ".sock");
 function publish(active = true) {
   writeFileSync(
@@ -28,7 +29,10 @@ const controls = controlServer({ allowHalfOpen: true }, (client) => {
   client.on("error", (error) => console.error("Control client:", error.message));
   client.on("end", () => {
     try {
-      console.log(service.control(name));
+      const result = operate(service, name, boot);
+      service = result.service;
+      console.log(result.output);
+      if (result.refresh) syncListener();
       publish();
       client.end();
     } catch (error) {
@@ -54,13 +58,22 @@ const server = createServer((req, res) => {
     .end(result.body);
   if (path === "/health") publish();
 });
-if (service.state === "running")
-  server.listen(0, "127.0.0.1", () => {
+let port = 0;
+function syncListener() {
+  if (service.state !== "running") {
+    if (server.listening) server.close();
+    return;
+  }
+  if (server.listening) return;
+  server.listen(port, "127.0.0.1", () => {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No listening address");
-    console.log("Open http://127.0.0.1:" + address.port);
+    port = address.port;
+    console.log("Open http://127.0.0.1:" + port);
     publish();
   });
+}
+syncListener();
 const timer = setInterval(() => {
   if (service.get("/health")) publish();
 }, pollMs);

@@ -130,8 +130,16 @@ export class Service {
     return response;
   }
 
+  recent() {
+    return this.access.join("\n") || "No requests yet.";
+  }
+
+  endpoints() {
+    return routes.map((path) => "GET " + path).join("\n");
+  }
+
   report() {
-    return this.results.map(test => (test.passed ? "PASS  " : "FAIL  ") + test.name).join("\n");
+    return this.results.map((test) => (test.passed ? "PASS  " : "FAIL  ") + test.name).join("\n");
   }
 
   check() {
@@ -147,6 +155,16 @@ export class Service {
   /** @param {string} name */
   control(name) {
     switch (name) {
+      case "server":
+        this.detail = this.detail === "server" ? "" : "server";
+        return [
+          "Server " + this.state,
+          ...(this.state === "running" ? [] : this.app.logs),
+          "Routes",
+          this.endpoints(),
+          "Recent requests",
+          this.recent(),
+        ].join("\n");
       case "results":
         this.detail = this.detail === "tests" ? "" : "tests";
         return "Latest test results\n" + this.report();
@@ -176,4 +194,25 @@ export class Service {
       failed: this.results.length - passed,
     };
   }
+}
+
+// [LAW:single-enforcer] The browser and the standalone supervisor agree
+// on which actions replace the process. Each supplies its saved files.
+export const projectActions = ["server", "start", "restart", "stop", "probe", "logs", "results", "test"];
+
+/** @param {Service} service @param {string} name @param {() => Service} boot */
+export function operate(service, name, boot) {
+  const running = service.state === "running";
+  if (name === "start" || name === "restart") {
+    if (running !== (name === "restart")) throw new Error("Server is " + service.state);
+    const next = boot();
+    return { service: next, refresh: true, output: next.app.logs.join("\n") };
+  }
+  if (name === "stop") {
+    if (!running) throw new Error("Server is " + service.state);
+    service.state = "stopped";
+    service.detail = "";
+    return { service, refresh: true, output: "Server stopped" };
+  }
+  return { service, refresh: false, output: service.control(name) };
 }

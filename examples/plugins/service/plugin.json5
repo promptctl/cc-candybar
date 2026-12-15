@@ -3,6 +3,10 @@
   actions: {
     // The Qwen host supplies this capability only while a turn is active.
     stopQwen: { run: ["node", "control.mjs", "stopQwen"] },
+    server: { run: ["node", "control.mjs", "server"] },
+    start: { run: ["node", "control.mjs", "start"] },
+    restart: { run: ["node", "control.mjs", "restart"] },
+    stop: { run: ["node", "control.mjs", "stop"] },
     probe: { run: ["node", "control.mjs", "probe"] },
     results: { run: ["node", "control.mjs", "results"] },
     test: { run: ["node", "control.mjs", "test"] },
@@ -10,8 +14,9 @@
   },
   segments: {
     server: {
-      description: "Server process",
-      template: '● Server {{ .self.data.state }}',
+      description: "Process state, available routes and recent requests. Open to manage the server.",
+      template: '{{ with .self.data }}{{ action "self.server" (printf "● Server %s %s" .state (ternary "▾" "▸" (eq .detail "server"))) }}\
+        {{- if eq .detail "server" }}  {{ if eq .state "running" }}{{ action "self.restart" "Restart" }} · {{ action "self.stop" "Stop server" }}{{ else }}{{ action "self.start" "Start server" }}{{ end }}{{ end }}{{ end }}',
       bg: '{{ if eq .self.data.state "running" }}success{{ else }}error{{ end }}',
     },
     startup: {

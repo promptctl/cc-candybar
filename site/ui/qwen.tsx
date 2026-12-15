@@ -165,17 +165,7 @@ export function Qwen({ guide, files, reset }: Props) {
         <span className="model-note" role="status">
           {!navigator.gpu ? "Requires WebGPU" : view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB"}
         </span>
-        {Object.entries({
-          ...(!view?.progress && {
-            "/restart": view?.page ? "Restart" : "Start server",
-            ...(view?.page && { "/stop": "Stop" }),
-            ...(view?.previous && { "/undo": "Undo" }),
-          }),
-        }).map(([command, label]) => (
-          <button key={command} disabled={!ready} onClick={() => session.current?.submit(command)}>
-            {label}
-          </button>
-        ))}
+        {!view?.progress && view?.previous && <button onClick={()=>session.current?.submit("/undo")}>Undo</button>}
         {!view?.progress && (
           <Target area="reset">
             <button onClick={reset} disabled={!view}>

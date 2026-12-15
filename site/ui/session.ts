@@ -1,5 +1,5 @@
 import { diagnosticMessage } from "../../src/utils/describe-value";
-import { Service, pollMs, routes } from "../../examples/plugins/service/app.mjs";
+import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type Inspection } from "../repair";
 import type { openConsole } from "./console";
@@ -21,8 +21,6 @@ export interface View {
 }
 
 const commands = {
-  "/access": "ACCESS",
-  "/routes": "ROUTES",
   "/source": "SOURCE",
 } satisfies Record<string, Inspection>;
 
@@ -91,20 +89,20 @@ export function openSession(
   function inspect(tool: Inspection): string {
     switch (tool) {
       case "ACCESS":
-        return service.access.join("\n") || "No requests yet.";
+        return service.recent();
       case "LOGS":
         return service.app.logs.join("\n");
       case "SOURCE":
         return service.app.html.trim();
       case "ROUTES":
-        return routes.map((path) => "GET " + path).join("\n");
+        return service.endpoints();
       case "HEALTH": {
         const response = service.probe();
         publish();
         return response;
       }
       case "TEST": {
-        const report=service.check();
+        const report = service.check();
         publish();
         return report;
       }
@@ -127,14 +125,6 @@ export function openSession(
       return tools[tool].call + "\n" + inspect(tool);
     }
     switch (command) {
-      case "/stop":
-        service.state = "stopped";
-        navigate("/");
-        return "Server stopped";
-      case "/restart":
-        service = new Service(service.app.html, files["poster.css"]!);
-        navigate("/");
-        return service.app.logs.join("\n");
       case "/undo":
         if (!previous) return "No edit to undo.";
         return save(previous);
@@ -142,8 +132,7 @@ export function openSession(
         return [
           "Type a request for Qwen. Follow up in the same session.",
           "/edit <request>   Ask Qwen to rewrite index.html",
-          "/access   /routes   /source",
-          "/stop     /restart  /undo",
+          "/source   /undo",
           "↑ previous command · Ctrl+C interrupt",
         ].join("\n");
       default:
@@ -223,11 +212,14 @@ export function openSession(
     attach(mount: (run: (message: string) => Promise<void>, stop: () => void) => Shell) {
       const console = mount((message) => execute(message, console.write), interrupt);
       shell = console;
-      const actions = new Map<string,()=>void>();
-      for(const name of ["logs","probe","results","test"]) {
-        actions.set("plugins.service."+name, () => {
-          console.write(service.control(name), "note");
-          publish();
+      const actions = new Map<string, () => void>();
+      for (const name of projectActions) {
+        actions.set("plugins.service." + name, () => {
+          const result = operate(service, name, () => new Service(service.app.html, files["poster.css"]!));
+          service = result.service;
+          if (result.refresh) navigate("/");
+          else publish();
+          console.write(result.output, "note");
         });
       }
       actions.set("plugins.service.stopQwen", interrupt);
