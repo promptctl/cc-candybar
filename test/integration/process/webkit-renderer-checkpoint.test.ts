@@ -216,28 +216,28 @@ interface Geometry {
       );
       return value!;
     };
-    const reservations = () =>
-      term
+    // The panel lies on the statusline rows, which end right above the hint
+    // line on Claude's pane's last row, and the window adds no pane beside
+    // Claude's.
+    const onStatusline = (b: Geometry) => {
+      const panes = term
         .tty(
           "list-panes",
           "-t",
           term.pane,
           "-F",
-          "#{pane_left} #{pane_top} #{pane_width} #{pane_height} #{pane_start_command}",
+          "#{pane_id} #{pane_left} #{pane_top} #{pane_width} #{pane_height}",
         )
-        .split("\n")
-        .filter((line) => line.includes("cc-candybar-window-"))
-        .map((line) => line.split(" ", 4).map(Number));
-    const inReservedCells = (b: Geometry) => {
-      const strips = reservations();
-      if (strips.length !== 1) return false;
-      const [left, top, width, height] = strips[0]!;
+        .split("\n");
+      if (panes.length !== 1 || !panes[0]!.startsWith(term.pane + " "))
+        return false;
+      const [left, top, width, height] = panes[0]!.split(" ").slice(1).map(Number);
       return (
         b.visible &&
         b.x === b.terminalLeft + 8 * left! &&
-        b.y === b.terminalTop - 16 * (top! + height!) &&
+        b.y === b.terminalTop - 16 * (top! + height! - 1) &&
         b.width === width! * 8 &&
-        b.height === height! * 16
+        b.height > 0
       );
     };
     const owner = async (name: string) => {
@@ -273,8 +273,8 @@ interface Geometry {
       const generation = await owner("checkpoint~webkit");
       const rest = await box(
         original,
-        (b) => inReservedCells(b) && b.width === 146 * 8,
-        "resting reservation",
+        (b) => onStatusline(b) && b.width === 146 * 8,
+        "resting on the statusline",
       );
       await status("attached", { generation, rest });
       const remotePid = await owner("checkpoint-ssh");
@@ -304,7 +304,7 @@ interface Geometry {
       const moved = await box(
         original,
         (b) => b.x === rest.x + 32 && b.y === rest.y - 16,
-        "translated reservation",
+        "translated with its terminal",
       );
       expect([moved.width, moved.height]).toEqual([rest.width, rest.height]);
       await status("moved", moved);
@@ -313,8 +313,8 @@ interface Geometry {
       await fresh(original);
       const narrow = await box(
         original,
-        (b) => inReservedCells(b) && b.width === 800,
-        "100-column reservation",
+        (b) => onStatusline(b) && b.width === 800,
+        "on a 100-column statusline",
       );
       await status("resized", narrow);
       await place({ state: "covered" });
@@ -368,14 +368,12 @@ interface Geometry {
           ),
         "successor copies the original session",
       );
-      const beforeQuit = await box(successor, inReservedCells, "successor bar");
+      const beforeQuit = await box(successor, onStatusline, "successor bar");
       await status("clear", beforeQuit);
-      await eventually(() => {
-        return (
-          reservations().length === 1 &&
-          /panel sid="before-clear" detached/.test(hostLog())
-        );
-      }, "only the successor owns the reservation and native panel");
+      await eventually(
+        () => /panel sid="before-clear" detached/.test(hostLog()),
+        "only the successor owns the native panel",
+      );
       // Hold this private executable away while the process is down, so the
       // independent request is known to complete before restart.
       const executable = path.join(root, "bin", "cc-candybar-window");
@@ -406,7 +404,7 @@ interface Geometry {
       expect(replacement).not.toBe(generation);
       const recovered = await box(
         successor,
-        inReservedCells,
+        onStatusline,
         "recovered panel",
       );
       expect([
@@ -421,7 +419,7 @@ interface Geometry {
         beforeQuit.height,
       ]);
       await status("GUI recovered", { replacement, geometry: recovered });
-      // The independent fixture uses the same visible strip. Capture the
+      // The independent fixture uses the same visible rows. Capture the
       // recovered session's updated child before the sibling panel occludes it.
       await fresh("successor-only");
       const sibling = await windowTerminal(

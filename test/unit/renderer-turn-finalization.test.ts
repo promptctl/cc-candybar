@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { observable, runInAction } from "mobx";
@@ -92,7 +93,7 @@ function rig(
       gates: createGates(),
       source: SOURCES_NOTHING,
     },
-    { budgetBytes: byteCountOf(1024 * 1024 * 1024) },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(1024 * 1024 * 1024) },
   );
   const parts = rendererParts({
     cache,

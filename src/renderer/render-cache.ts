@@ -95,6 +95,7 @@ import type { SessionStateRW } from "../renderer-interface/session-state.js";
 import { SETTINGS_TRANSITION_KEY } from "../config/reserved-names.js";
 import {
   readTransition,
+  heldRecord,
   sameClock,
   sameTracks,
 } from "../renderer-interface/settings-transition.js";
@@ -257,7 +258,7 @@ export interface RenderCacheObservers {
   // loaded: none for an entry just created. `cause` is why it loaded. Trusted
   // non-throwing: an observer that
   // throws is a caller bug surfaced loudly, never absorbed here.
-  readonly onReload?: (
+  readonly onReload: (
     entry: ReloadedEntry,
     sessions: readonly SessionId[],
     cause: LoadCause,
@@ -267,7 +268,7 @@ export interface RenderCacheObservers {
   // Fires with a session's id when its view opens and whenever what the view
   // draws from moves (openView's `changed`): what a feed showing the session
   // wakes on.
-  readonly onViewChanged?: (sessionId: SessionId) => void;
+  readonly onViewChanged: (sessionId: SessionId) => void;
 }
 
 // [LAW:types-are-the-program] The observer's view of an entry: an ALLOW-LIST
@@ -968,13 +969,12 @@ function buildRenderState(
   // [LAW:one-source-of-truth] The region the load compiled for, so the
   // templates and the store read one region.
   const checked = placementReader(config, deps.sessionState);
-  const registry = new SourceRegistry(
+  const registry = new SourceRegistry({
     store,
-    load.compile.input.region,
-    config.globals.default_empty_value ?? "",
-    checked,
-    null,
-  );
+    region: load.compile.input.region,
+    defaultEmptyValue: config.globals.default_empty_value ?? "",
+    sessionState: checked,
+  });
 
   let registration: Registration;
   try {
@@ -1489,7 +1489,7 @@ export class RenderCache<
     opts: {
       budgetBytes: ByteCount;
       maxEntries?: number;
-      observers?: RenderCacheObservers;
+      observers: RenderCacheObservers;
     },
   ) {
     this.deps = {
@@ -1500,7 +1500,7 @@ export class RenderCache<
     this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
-    this.observers = opts.observers ?? {};
+    this.observers = opts.observers;
   }
 
   // A `config` turn: what discovery found at `origin` now. The offer is
@@ -1750,7 +1750,7 @@ export class RenderCache<
           `render-cache entry projectDir=${projectDir} cwd=${cwd} load=${entry.state.load.key.slice(0, 12)} compile=${entry.state.load.compile.key.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`,
         ),
       // An entry just created was drawn by no session.
-      () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind),
+      () => this.observers.onReload(entry, [], { kind: "open" }, loaded.kind),
     ]);
 
     return entry;
@@ -1875,7 +1875,7 @@ export class RenderCache<
       );
     }
     this.dropOwned(sessionId, new Set([entry, entry.whole]));
-    this.observers.onViewChanged?.(sessionId);
+    this.observers.onViewChanged(sessionId);
   }
 
   // Whether `drawn` is a current load of what `session` is drawn from now,
@@ -2052,7 +2052,7 @@ export class RenderCache<
         facts,
         {
           source: this.deps.source,
-          changed: (sid) => this.observers.onViewChanged?.(sid),
+          changed: (sid) => this.observers.onViewChanged(sid),
           log: this.log,
           configAccess: () => this.accessTo(entry),
           whole: () => ({
@@ -2582,7 +2582,7 @@ export class RenderCache<
       // and charges the views it reopened, once their predecessors are
       // retired.
       () => this.fit(entry),
-      () => this.observers.onReload?.(entry, sessions, cause, loaded.kind),
+      () => this.observers.onReload(entry, sessions, cause, loaded.kind),
     ]);
   }
 
@@ -2612,8 +2612,9 @@ export class RenderCache<
     return runInAction(() =>
       this.presentations.accept(id, candidate, (drawn, clock) => {
         const store = this.deps.sessionState;
-        const current = readTransition(
-          store.get(session, SETTINGS_TRANSITION_KEY),
+        const current = heldRecord(
+          readTransition(store.get(session, SETTINGS_TRANSITION_KEY)),
+          this.log,
         );
         // A later click can replace the tracks between draw and receipt. Its
         // anchor also wins in memory, so the next draw and handoff agree.

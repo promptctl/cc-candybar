@@ -1,0 +1,72 @@
+import { stripSizing, type StripSizing } from "../tmux-layout.js";
+import {
+  splitStatuslineRows,
+  statuslineRows,
+  stripRowsOf,
+  type StripRows,
+} from "../render/statusline-geometry.js";
+import { paneIn, type TmuxHint } from "../tmux-hint.js";
+import type { ServerGeometry, TiledPane } from "./pane-visibility.js";
+
+// A tmux bar pane, split off Claude's pane to draw the bar in.
+export interface Strip {
+  // Claude's pane, which the strip was split off.
+  readonly source: Pick<TmuxHint, "socket" | "server" | "pane">;
+  readonly pane: string;
+}
+
+interface Tiled {
+  readonly claude: TiledPane;
+  readonly own: TiledPane;
+  readonly sizing: StripSizing;
+}
+
+// [LAW:single-enforcer] Claude's pane and the strip as the strip's server last
+// tiled them, and how the strip's height meets Claude's pane there; none until
+// the host has read both. A strip it has not read is neither resized nor
+// bounds the bar: how a resize would move it is unknown, and so is its height.
+function tiled(strip: Strip, read: ServerGeometry | null): Tiled | undefined {
+  const claude = read ? paneIn(read, strip.source) : undefined;
+  const own = read
+    ? paneIn(read, { server: strip.source.server, pane: strip.pane })
+    : undefined;
+  return claude && own
+    ? { claude, own, sizing: stripSizing(claude, own, claude.windowLayout) }
+    : undefined;
+}
+
+// [LAW:one-source-of-truth] What one strip leaves the bar, by how its height
+// meets Claude's pane: the tallest strip a trade leaves room for, or the rows
+// a held strip stands, no more than Claude Code shows of a statusline beside
+// it. A strip apart from Claude's pane leaves Claude's pane its rows, which
+// bound the bar as the client measures them.
+function rowsBeside({ claude, own, sizing }: Tiled): number | undefined {
+  switch (sizing.kind) {
+    case "trades":
+      return splitStatuslineRows(sizing.split);
+    case "held":
+      return Math.min(statuslineRows(claude.height), own.height);
+    case "apart":
+      return undefined;
+  }
+}
+
+// [LAW:dataflow-not-control-flow] The rows a session's strips leave its bar:
+// the least over them, so the bar fits beside each, as each server last tiled
+// its panes; none while no strip bounds it.
+export function stripBound(
+  strips: readonly Strip[],
+  geometry: (socket: string) => ServerGeometry | null,
+): StripRows | undefined {
+  const bounds = strips.flatMap((strip) => {
+    const at = tiled(strip, geometry(strip.source.socket));
+    const rows = at && rowsBeside(at);
+    return rows === undefined ? [] : [rows];
+  });
+  return bounds.length ? stripRowsOf(Math.min(...bounds)) : undefined;
+}
+
+// Whether the strip keeps the rows the person gives it, as its server last
+// tiled it, or the host has not read it.
+export const heldStrip = (strip: Strip, read: ServerGeometry | null): boolean =>
+  (tiled(strip, read)?.sizing.kind ?? "held") === "held";

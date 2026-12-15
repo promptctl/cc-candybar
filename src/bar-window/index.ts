@@ -1,14 +1,10 @@
-import path from "node:path";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { SOURCE_PANE_CLOSED } from "./exit.js";
 import type { World } from "../host.js";
-import { socketPath, checkOwnedPrivateDir } from "../daemon/paths.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
-import { tmuxExecutable } from "../proc/tmux.js";
 import { parseBarWindowArgv } from "./args.js";
 import { WindowLayout } from "./layout.js";
 import { LayoutReads } from "./layout-reads.js";
-import { holdReservation } from "./reservation.js";
 import { WindowIssues } from "./issues.js";
 import {
   clientKey,
@@ -32,19 +28,7 @@ export async function runBarWindow(
   const { target } = parseBarWindowArgv(argv);
   if (process.platform !== "darwin")
     throw new Error("The window surface requires macOS");
-  const hostSocket = socketPath(world.host);
-  const dir = path.dirname(hostSocket);
-  checkOwnedPrivateDir(dir);
-  const executable = await tmuxExecutable(world.launcher, "bar-window.tmux");
-  const held = await holdReservation(dir);
-  try {
-    return await follow(
-      world,
-      new WindowLayout(world.launcher, target, held.reservation, executable),
-    );
-  } finally {
-    await held.release();
-  }
+  return follow(world, new WindowLayout(world.launcher, target));
 }
 
 async function follow(world: World, layout: WindowLayout): Promise<number> {

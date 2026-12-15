@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -121,7 +122,7 @@ function makeCache(
         lines.push(line);
       },
     },
-    { budgetBytes: byteCountOf(opts.budgetBytes ?? 1024 * 1024 * 1024) },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(opts.budgetBytes ?? 1024 * 1024 * 1024) },
   );
   cleanups.push(() => cache.close());
   const ledger = new RefreshLedger();

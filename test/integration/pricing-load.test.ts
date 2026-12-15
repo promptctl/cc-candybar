@@ -15,6 +15,7 @@ import {
   type PriceTable,
 } from "../../src/daemon/cache/pricing";
 import { failed, ok, type Failed, type Ok } from "../../src/utils/outcome";
+import { NO_TOKENS } from "../../src/utils/transcript-types";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { heldClock } from "../helpers/held-clock";
 
@@ -41,7 +42,7 @@ const perMillion = (
   model: string,
   kind: "input_tokens" | "cache_creation_input_tokens" = "input_tokens",
 ): number | null =>
-  costOf(table, { model, usage: { [kind]: 1_000_000 } });
+  costOf(table, { model, usage: { ...NO_TOKENS, [kind]: 1_000_000 } });
 
 interface Asked {
   readonly signal: AbortSignal;
@@ -166,7 +167,11 @@ describe("the price table's first load", () => {
 
       // A bundled model's cache write, at Sonnet 4.5's $3.75 per million.
       expect(
-        perMillion(table, "claude-sonnet-4-5-20250929", "cache_creation_input_tokens"),
+        perMillion(
+          table,
+          "claude-sonnet-4-5-20250929",
+          "cache_creation_input_tokens",
+        ),
       ).toBe(3.75);
       expect(perMillion(table, FETCHED_ONLY)).toBeNull();
       expect(line).toContain("prices=bundled");

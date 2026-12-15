@@ -35,7 +35,7 @@ export function dealSettings(
     unavailable = "[]",
   ): DealPick => {
     const members = dealOptions(row, domains);
-    if (!members?.length)
+    if (!members.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable, members);
     if (!blocked.ok)

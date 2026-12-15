@@ -1,4 +1,4 @@
-import { PANE_ID } from "../daemon/pane-subscription.js";
+import { PANE_ID } from "../tmux-hint.js";
 import {
   parseSessionId,
   type SessionId,

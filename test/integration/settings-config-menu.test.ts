@@ -141,7 +141,7 @@ function rig(
       DEFAULT_DSL_CONFIG,
     );
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     // What the render cache reads off the file's raw parse (render.ts).
     const fileHeld = fileHeldSettings(
@@ -236,7 +236,12 @@ function rig(
           ...effectiveInputs(effective),
           // The daemon derives these per render (draw-bar.ts) through the same
           // function.
-          ...settingCounts(wholeBar(config), entry.fileHeld, sessionPick),
+          ...settingCounts(
+            wholeBar(config),
+            config,
+            entry.fileHeld,
+            sessionPick,
+          ),
           picked: sessionState.picked(SID).size,
           layers: layerFlags(["user"]),
           // What the daemon publishes from the session's settings history.
@@ -651,7 +656,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     expect(after).not.toContain("💾");
     // The save's event names what it wrote and where.
     expect(r.logs).toContainEqual(
-      `save: autoWrap=false padding=2 → ${durable.configPath} (session=${SID})`,
+      `save: autoWrap=false padding=2 → user level, ${durable.configPath}, drawn at every (session=${SID})`,
     );
     // ONE step in the history: the save's file write and its release together.
     const step = durable.history(SID).past.at(-1)!;
@@ -675,7 +680,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await expect(r.click(url)).resolves.toBeUndefined();
     expect(durable.text()).toBe(saved);
     expect(durable.history(SID).past).toHaveLength(depth);
-    expect(r.logs).toContainEqual(`save: nothing unsaved (session=${SID})`);
+    expect(r.logs).toContainEqual(`save: nothing unsaved at the user level, drawn at every (session=${SID})`);
   });
 
   // The click is taken; what the host refused shows on the session's ⚠.
@@ -725,7 +730,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await r.click(url);
     expect(durable.text()).toBe(saved);
     expect(r.sessionState.get(SID, "theme")).toBeNull();
-    expect(r.logs).toContainEqual(`save: nothing unsaved (session=${SID})`);
+    expect(r.logs).toContainEqual(`save: nothing unsaved at the user level, drawn at every (session=${SID})`);
     expect(r.logs).toContainEqual(
       expect.stringMatching(/^released: .*theme \(stale\)/),
     );
@@ -893,7 +898,7 @@ describe("save under a preset that pins the setting", () => {
       expect(after).toContain(PLAIN_SEAM);
       expect(after).not.toContain("💾");
       expect(r.logs).toContainEqual(
-        `save: presets.narrow.globals.endcaps=plain → ${durable.configPath} (session=${SID})`,
+        `save: presets.narrow.globals.endcaps=plain → user level, ${durable.configPath}, drawn at every (session=${SID})`,
       );
     } finally {
       r.dispose();

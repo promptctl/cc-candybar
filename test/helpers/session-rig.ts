@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "./quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -18,8 +19,9 @@ import {
 } from "../../src/renderer/render-cache";
 import { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import { stateDir } from "../../src/daemon/paths";
-import type { DaemonFacts } from "../../src/facts/world-state";
+import type { DaemonFacts, DisplayFacts } from "../../src/facts/world-state";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { collected } from "./collected";
 import { settledWorld } from "../../scripts/lib/draw-fixtures/settled";
 import {
@@ -151,20 +153,23 @@ export type SessionRig = ReturnType<typeof sessionRig>;
 // of the daemon itself, `source` overrides what the session source reads beyond the world
 // state (the depths), `log` is the daemon's log, and `observers` hear what the
 // cache tells the daemon. `owners` replaces the fixed owners it names.
-// `locations` are where a load finds the user's home and folders.
+// `locations` are where a load finds the user's home and folders, and
+// `displays` what the host observes of the session's displays.
 export function sessionRig(
   dir: string,
   cleanups: Array<() => void>,
   {
     daemon = () => daemonFactsOf(),
+    displays = () => NO_DISPLAY_ISSUES,
     owners = {},
     source = {},
     log = () => {},
-    observers = {},
+    observers = QUIET_OBSERVERS,
     locations = locs(),
     editRevision = () => null,
   }: {
     readonly daemon?: () => DaemonFacts;
+    readonly displays?: () => DisplayFacts;
     readonly owners?: Partial<ReturnType<typeof fixedOwners>>;
     readonly source?: Partial<SessionSourceDeps>;
     readonly log?: (level: string, message: string) => void;
@@ -178,7 +183,7 @@ export function sessionRig(
   // The rig serves its one session, as a hand-off would.
   sessionState.take(SESSION, null, null);
   const served = collected(
-    { owners: providers as never, daemon, log },
+    { owners: providers as never, daemon, displays, log },
     cleanups,
   );
   const watchers = new WatcherRegistry({
@@ -201,6 +206,7 @@ export function sessionRig(
         sessionState,
         worldStates: served.worldStates,
         home: providers.home,
+        log,
         history: () => EMPTY_HISTORY_DEPTH,
         navigation: () => 0,
         ...source,

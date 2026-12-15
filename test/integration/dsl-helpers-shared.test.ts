@@ -30,7 +30,7 @@ function registerStdlib() {
   });
   expect({ warnings, dropped }).toEqual({ warnings: [], dropped: [] });
   const store = new VariableStore(heldClock(new Date(0)));
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   return {
     registry,
     compiled: registerDslConfig(config, registry, withoutCheckout("/tmp")),

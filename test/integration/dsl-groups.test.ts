@@ -390,7 +390,15 @@ describe("level groups", () => {
       key: LEVEL_KEY,
       spec: {
         kind: "allow-list",
-        allowed: ["closed", "user.toGlobal", "project.toProject"],
+        // The authored groups', then the bundled save menu's level choices.
+        allowed: [
+          "closed",
+          "user.toGlobal",
+          "project.toProject",
+          "user.candybar.save",
+          "project.candybar.save",
+          "local.candybar.save",
+        ],
       },
     });
   });

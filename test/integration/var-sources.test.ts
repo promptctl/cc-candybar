@@ -208,18 +208,19 @@ function runsOver(deps: Partial<SourceRunsDeps> = {}) {
 }
 function registryOver(
   store: VariableStore,
-  defaultEmptyValue?: string,
-  sessionState?: SessionState,
-  parent?: SourceRegistry | null,
-  env?: Environment,
-  runs = runsOver(),
+  {
+    defaultEmptyValue = "",
+    sessionState = new SessionState(),
+    env,
+    runs = runsOver(),
+  }: {
+    defaultEmptyValue?: string;
+    sessionState?: SessionState;
+    env?: Environment;
+    runs?: ReturnType<typeof runsOver>;
+  } = {},
 ): SourceRegistry {
-  const registry = new SourceRegistry(
-    store, SAMPLE_REGION,
-    defaultEmptyValue,
-    sessionState,
-    parent,
-  );
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue, sessionState });
   live.add(registry);
   reference(registry, runs, env);
   return registry;
@@ -239,14 +240,7 @@ function make(
     store,
     events,
     clock,
-    registry: registryOver(
-      store,
-      defaultEmptyValue,
-      undefined,
-      undefined,
-      env,
-      runsOver({ clock, watchers: manualWatcherRegistry(clock, events) }),
-    ),
+    registry: registryOver(store, { defaultEmptyValue, env, runs: runsOver({ clock, watchers: manualWatcherRegistry(clock, events) }) }),
   };
 }
 
@@ -351,7 +345,7 @@ describe("SourceRegistry — env", () => {
     "draws a new pending fact after $prior, then recovers",
     ({ reading, text }) => {
       const store = new VariableStore(systemTimekeeper);
-      const registry = registryOver(store, "", new SessionState());
+      const registry = registryOver(store, { defaultEmptyValue: "", sessionState: new SessionState() });
       const config = parseAndValidate(
         "<test>",
         `{
@@ -698,9 +692,7 @@ function makePolled() {
   const clock = watchClock();
   const store = new VariableStore(systemTimekeeper);
   const runs = runsOver({ watchers: manualWatcherRegistry(clock) });
-  const registry = registryOver(
-    store, undefined, undefined, undefined, undefined, runs,
-  );
+  const registry = registryOver(store, { runs });
   return { store, registry, sweep: clock.sweep };
 }
 
@@ -807,19 +799,12 @@ describe("SourceRegistry — shell: basic", () => {
   it("a read its launcher refused is a failed read, not the registry's abort", async () => {
     const closing = new AbortController();
     closing.abort(new Error("the daemon closed"));
-    const registry = registryOver(
-      new VariableStore(systemTimekeeper),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      runsOver({
+    const registry = registryOver(new VariableStore(systemTimekeeper), { runs: runsOver({
         launcher: systemLauncher(
           { ...PROCESS_MAIN, inherited: process.env, signal: closing.signal },
           systemTimekeeper,
         ),
-      }),
-    );
+      }) });
     registry.declareShell("val", "echo x", {
       cwd: process.cwd(),
       env: SHELL_ENV,
@@ -1008,14 +993,7 @@ describe("SourceRegistry — shell: read timeout", () => {
     const { launcher, spawner, started } = fixtureFakeLauncher(clock, {});
     spawner.program(shell("sleep 99"), hangs());
     const store = new VariableStore(clock);
-    const registry = registryOver(
-      store,
-      "",
-      undefined,
-      undefined,
-      undefined,
-      runsOver({ launcher, clock }),
-    );
+    const registry = registryOver(store, { defaultEmptyValue: "", runs: runsOver({ launcher, clock }) });
     const periodMs = SHELL_READ_TIMEOUT_MS * 2;
     registry.declareShell("val", "sleep 99", {
       cwd: "/work",
@@ -1064,14 +1042,7 @@ describe("SourceRegistry — shell: read timeout", () => {
     const { launcher, spawner, started } = fixtureFakeLauncher(clock, {});
     spawner.program(shell("sleep 99"), ignoring(["SIGTERM"], hangs()));
     const store = new VariableStore(clock);
-    const registry = registryOver(
-      store,
-      "",
-      undefined,
-      undefined,
-      undefined,
-      runsOver({ launcher, clock }),
-    );
+    const registry = registryOver(store, { defaultEmptyValue: "", runs: runsOver({ launcher, clock }) });
     registry.declareShell("val", "sleep 99", {
       cwd: "/work",
       env: SHELL_ENV,
@@ -1114,14 +1085,7 @@ describe("SourceRegistry — shell: a failed read carries stderr", () => {
     const { launcher, spawner } = fixtureFakeLauncher(clock, {});
     spawner.program(shell(command), behaviour);
     const store = new VariableStore(clock);
-    const registry = registryOver(
-      store,
-      "",
-      undefined,
-      undefined,
-      undefined,
-      runsOver({ launcher, clock }),
-    );
+    const registry = registryOver(store, { defaultEmptyValue: "", runs: runsOver({ launcher, clock }) });
     registry.declareShell("val", command, {
       cwd: "/work",
       env: SHELL_ENV,
@@ -1189,9 +1153,7 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
     const clock = heldClock(new Date(0));
     const { launcher, spawner, started } = fixtureFakeLauncher(clock, {});
     const store = new VariableStore(clock);
-    const registry = registryOver(
-      store, "", undefined, undefined, undefined, runsOver({ clock, launcher }),
-    );
+    const registry = registryOver(store, { defaultEmptyValue: "", runs: runsOver({ clock, launcher }) });
     const command = "read-long-cache";
     const durationMs = parseDuration("600h");
     spawner.program(shell(command), exits(0, "first"));
@@ -1248,14 +1210,7 @@ describe("SourceRegistry — shell: ttl cache policy", () => {
       fs.writeFileSync(f, "v1");
       const ledger = new RefreshLedger();
       const store = new VariableStore(systemTimekeeper);
-      const registry = registryOver(
-        store,
-        "",
-        undefined,
-        null,
-        undefined,
-        runsOver({ ledger }),
-      );
+      const registry = registryOver(store, { defaultEmptyValue: "", runs: runsOver({ ledger }) });
       registry.declareShell("val", `cat ${f}`, {
         cwd: process.cwd(),
         env: SHELL_ENV,
@@ -2073,14 +2028,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       const events = handDelivery();
       const store = new VariableStore(systemTimekeeper);
       const runs = runsOver({ fileEvents: events });
-      const registry = registryOver(
-        store,
-        "",
-        undefined,
-        null,
-        undefined,
-        runs,
-      );
+      const registry = registryOver(store, { defaultEmptyValue: "", runs });
       const view = viewOf(registry);
       registry.declareFile("home", f, {
         parse: TEXT,
@@ -2138,14 +2086,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
       fs.writeFileSync(data, "before");
       const events = handDelivery();
       const store = new VariableStore(systemTimekeeper);
-      const registry = registryOver(
-        store,
-        "",
-        undefined,
-        null,
-        undefined,
-        runsOver({ fileEvents: events }),
-      );
+      const registry = registryOver(store, { defaultEmptyValue: "", runs: runsOver({ fileEvents: events }) });
       const cache = { kind: "watch_file", path: watched } as const;
       return { watched, data, events, store, registry, cache };
     }
@@ -2317,14 +2258,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         counters,
         logger: () => {},
       });
-      const home = registryOver(
-        new VariableStore(systemTimekeeper),
-        "",
-        undefined,
-        null,
-        undefined,
-        runsOver({ watchers }),
-      );
+      const home = registryOver(new VariableStore(systemTimekeeper), { defaultEmptyValue: "", runs: runsOver({ watchers }) });
       const view = viewOf(home);
       home.declareFile("a", f, {
         parse: TEXT,
@@ -2496,14 +2430,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
           logger: () => {},
         });
         const store = new VariableStore(systemTimekeeper);
-        const registry = registryOver(
-          store,
-          undefined,
-          undefined,
-          null,
-          undefined,
-          runsOver({ watchers }),
-        );
+        const registry = registryOver(store, { runs: runsOver({ watchers }) });
         registry.declareFile("val", state, {
           parse: TEXT,
           cache: { kind: "watch_file", path: one },
@@ -2767,7 +2694,7 @@ describe("SourceRegistry — template: basic", () => {
   // variable, by the `default` on the declaration that wants it.
   it("a failed template is NOT absorbed by defaultEmptyValue: the read is the failure", () => {
     const store = new VariableStore(systemTimekeeper);
-    const registry = registryOver(store, "(none)");
+    const registry = registryOver(store, { defaultEmptyValue: "(none)" });
     registry.declareTemplate("t", "{{ .nonexistent }}", DERIVED);
     expect(() => store.read("t")).toThrow(/variable "t"/);
     expect(registry.getLastError("t")).toBeDefined();
@@ -2847,7 +2774,7 @@ describe("SourceRegistry — template: cycle detection", () => {
   // so a second read says the same thing and the store is not left mid-compute.
   it("a self-referencing template reads as the failure, repeatably", () => {
     const store = new VariableStore(systemTimekeeper);
-    const registry = registryOver(store, "(cycle)");
+    const registry = registryOver(store, { defaultEmptyValue: "(cycle)" });
     registry.declareTemplate("self", "{{ .self }}", DERIVED);
     expect(() => store.read("self")).toThrow(/variable "self"/);
     expect(() => store.read("self")).toThrow(/variable "self"/);
@@ -2952,14 +2879,7 @@ describe("SourceRegistry — depends_on cache policy", () => {
       const clock = heldClock(new Date(0));
       const { launcher, spawner, started } = fixtureFakeLauncher(clock, {});
       const store = new VariableStore(clock);
-      const registry = registryOver(
-        store,
-        "",
-        undefined,
-        undefined,
-        undefined,
-        runsOver({ launcher, clock }),
-      );
+      const registry = registryOver(store, { defaultEmptyValue: "", runs: runsOver({ launcher, clock }) });
       const command = "read-dependencies";
       start(store);
       spawner.program(shell(command), exits(0, "previous"));
@@ -3159,7 +3079,7 @@ describe("SourceRegistry — state: read-through to SessionState", () => {
     const sessionState = new SessionState();
     sessionState.take(S1, null, null);
     const store = new VariableStore(systemTimekeeper);
-    const registry = registryOver(store, "", sessionState);
+    const registry = registryOver(store, { defaultEmptyValue: "", sessionState });
     // session.id is the conventional source for "which session am I in" —
     // inputs derive from the payload the view is bound to.
     registry.declareInput(
@@ -3228,17 +3148,6 @@ describe("SourceRegistry — state: read-through to SessionState", () => {
     expect(store.read("theme")).toBe("ember");
   });
 
-  test("declareState without SessionState injection fails loudly", () => {
-    // [LAW:no-silent-failure] If the registry was constructed without a
-    // SessionState, declareState refuses rather than silently returning
-    // empty — that would be a footgun where renders look fine until a
-    // verb fires and "nothing happens."
-    const store = new VariableStore(systemTimekeeper);
-    const registry = registryOver(store);
-    expect(() =>
-      registry.declareState("theme", { key: "theme", read: (raw) => raw }),
-    ).toThrow(/state-kind variables require a SessionState/);
-  });
 });
 
 // ─── parse seam: read → parse → publish ──────────────────────────────────────
@@ -3758,7 +3667,7 @@ describe("SourceRegistry — in-flight runs", () => {
 describe("SourceRegistry — the runs it needs", () => {
   it("are the same runs on a read in which nothing moved, with nothing observing", () => {
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     live.add(registry);
     registry.declareShell("val", "echo hi", {
       cwd: process.cwd(),

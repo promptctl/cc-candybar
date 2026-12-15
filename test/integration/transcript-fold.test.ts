@@ -24,7 +24,11 @@ import { tmpdir } from "node:os";
 
 import { TranscriptFold } from "../../src/utils/transcript-fold";
 import type { ParsedEntry } from "../../src/utils/transcript-line";
-import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
+import {
+  FOLD_WINDOW_BYTES,
+  readTailText,
+  transcriptReads,
+} from "../../src/utils/transcript-fs";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
@@ -198,6 +202,33 @@ test("the fast path re-orders for eviction, so a read keeps a session alive", as
   rmSync(paths[1]!);
   expect(await valueOf(fold, "x", paths[0]!)).toBe(2);
   expect(await valueOf(fold, "y", paths[1]!)).toBe(0);
+});
+
+// The fast hit's condition: a held fold whose cursor's version is the file's
+// version now answers without a read; any other version reads.
+test("an unchanged transcript answers from the held fold, with no read", async () => {
+  const path = join(dir, "hit.jsonl");
+  write(path, line("one"));
+  const fold = counting();
+  expect(await valueOf(fold, "s", path)).toBe(1);
+  const reads = transcriptReads().reads;
+  expect(await valueOf(fold, "s", path)).toBe(1);
+  expect(transcriptReads().reads).toBe(reads);
+
+  appendFileSync(path, line("two"));
+  moveMtime(path);
+  expect(await valueOf(fold, "s", path)).toBe(2);
+  expect(transcriptReads().reads).toBeGreaterThan(reads);
+});
+
+// No stamp matches nothing: a transcript no stat can see shares no kept read,
+// so its next read is a read of the file, which then exists.
+test("a tail no stat could see is never served from a kept read", async () => {
+  const path = join(dir, "later.jsonl");
+  expect((await readTailText(path, 1024)).kind).toBe("absent");
+  writeFileSync(path, "now\n");
+  const read = await readTailText(path, 1024);
+  expect(read.kind === "ok" && read.value.text).toBe("now\n");
 });
 
 // brandon-unfiled-3248.bfnj: the fold reads one window at a time, and a line

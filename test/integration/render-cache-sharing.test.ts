@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
 import { wholeBar } from "../../src/config/view-level";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
@@ -101,7 +102,7 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
     },
-    { budgetBytes: byteCountOf(budgetBytes), maxEntries },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(budgetBytes), maxEntries },
   );
   // Run first (cleanups run in reverse): every state the cache serves is torn
   // down before the watchers and git close under it.
@@ -181,7 +182,7 @@ class ProbeStore extends VariableStore {}
 // of the compile after the registry is disposed.
 const drawAlone = (config: ValidatedConfig, compiled: CompiledConfig): ProbeStore => {
   const store = new ProbeStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   declareDslVariables(config, registry, withoutCheckout(dir), EVERY_SCOPE);
   drawPayload(
     config,

@@ -232,7 +232,7 @@ describe("bar-pane pointer report", () => {
     const { sent, send } = sends();
     const followed = {
       attached: true,
-      placement: { session: sessionS, owner: "o", shown: true, zoomed: false, mouse: true },
+      placement: { session: sessionS, owner: "o", shown: true, zoomed: false, held: false, mouse: true },
     } as const;
     await reportPointer(
       followed,

@@ -1,4 +1,5 @@
-import { INSTANCE, PANE_ID } from "../daemon/pane-subscription.js";
+import { INSTANCE } from "../daemon/pane-subscription.js";
+import { PANE_ID } from "../tmux-hint.js";
 import { parseServerPid, type TmuxHint } from "../tmux-hint.js";
 
 const USAGE =

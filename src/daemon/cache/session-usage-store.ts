@@ -21,7 +21,8 @@ import { turnOpenAfter, type ParsedEntry } from "../../utils/transcript-line";
 import {
   readdir as gatedReaddir,
   stat as gatedStat,
-  statStamp,
+  statVersion,
+  type Stamp,
   transcriptVersion,
   type TranscriptWindows,
 } from "../../utils/transcript-fs";
@@ -170,7 +171,7 @@ interface SessionSlot {
   readonly ring: SpeedSample[];
   // The transcript stamp the ring's last sample was taken at: one sample per
   // stamp, so a period over an unchanged transcript moves no rate.
-  sampledAt: string | null;
+  sampledAt: Stamp | undefined | null;
   // What the session's last refresh answered, which a draw reads as they
   // stand: the record's ingest — `null` when it worked, else why it failed —
   // and the speed observation it took. Observable, so a view's payload over
@@ -183,7 +184,7 @@ interface SessionSlot {
 // One refresh of a session: the stamp it observed, and the record that
 // refresh answered.
 interface SessionRefresh {
-  readonly stamp: string;
+  readonly stamp: Stamp | undefined;
   readonly record: Promise<Outcome<SessionRecord>>;
 }
 
@@ -646,7 +647,7 @@ export class SessionUsageStore {
     let refresh: SessionRefresh | null = null;
     const once = (): SessionRefresh => {
       if (refresh !== null) return refresh;
-      const stamp = statStamp(transcript.path);
+      const stamp = statVersion(transcript.path);
       refresh = {
         stamp,
         record: this.refreshed(sessionId, transcript, stamp, by),
@@ -684,7 +685,7 @@ export class SessionUsageStore {
   private refreshed(
     sessionId: SessionId,
     transcript: TranscriptRef,
-    stamp: string,
+    stamp: Stamp | undefined,
     by: RefreshTrigger,
   ): Promise<Outcome<SessionRecord>> {
     return this.refreshFlight.run(`${sessionId}:${stamp}`, async () => {
@@ -847,10 +848,10 @@ export class SessionUsageStore {
     transcript: TranscriptRef,
     tally: IngestTally,
     // The transcript's stamp as the caller observed it.
-    stamp: string,
+    stamp: Stamp | undefined,
   ): Promise<Outcome<SessionRecord>> {
     const existing = this.see(sessionId)?.record;
-    if (existing && stamp !== "" && existing.transcriptStamp === stamp) {
+    if (existing && existing.transcriptStamp === stamp) {
       tally.hits++;
       return ok(existing);
     }
@@ -1076,7 +1077,7 @@ export class SessionUsageStore {
       const candidates: Array<{
         sessionId: SessionId;
         path: string;
-        stamp: string;
+        stamp: Stamp;
       }> = [];
 
       // [LAW:dataflow-not-control-flow] The agent lists where its

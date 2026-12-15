@@ -24,6 +24,7 @@ export class ReloadSignal {
     onReload: (entry) => {
       this.counts.set(entry, (this.counts.get(entry) ?? 0) + 1);
     },
+    onViewChanged: () => {},
   };
 
   async after(

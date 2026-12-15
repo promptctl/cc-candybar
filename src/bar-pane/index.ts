@@ -26,6 +26,7 @@ import { DRAWING, RESTORED, paint, paintChanges, paintedLines } from "./paint";
 import { readMouse } from "./mouse";
 import { heard, reportPointer, sameOwner, shown, type Follow } from "./report";
 import { singleFlight } from "./single-flight";
+import { resizeBarPane } from "./resize";
 import { touchOf } from "./hit-test";
 import { deliveredWithMouse } from "./pointer";
 import type { OwnerFacts } from "../daemon/foundations/protocol";
@@ -172,26 +173,22 @@ async function drawBarPane(
   // draw paint the frame whole.
   let painted: { text: string; rows: number; columns: number } | null = null;
   const resizeAnswered = tmuxPatience(world.clock);
-  // The pane's height follows the frame's, except while the bar pane is the
-  // zoomed pane, which a resize would unzoom. The height compared is the
-  // pane's own, so an unzoom or a hand resize is put right too.
+  // The pane's height follows the frame's, except while its window is zoomed
+  // or its layout holds its height, as the host placed it. The height
+  // compared is the pane's own, so an unzoom, a layout that stops holding it
+  // or a hand resize is put right too.
   const drawOnce = async (): Promise<void> => {
     const drawing = follow;
     if (!shown(drawing)) return;
     const desiredRows = paintedLines(text()).length;
-    if (desiredRows !== process.stdout.rows && !drawing.placement.zoomed)
+    if (
+      desiredRows !== process.stdout.rows &&
+      !drawing.placement.zoomed &&
+      !drawing.placement.held
+    )
       // Missed: the pane keeps its height, and the next draw asks again.
       resizeAnswered(
-        await runTmuxAsync(world.launcher, tmux, "bar-pane.tmux", [
-          [
-            "if-shell",
-            "-F",
-            "-t",
-            tmux.pane,
-            "#{==:#{window_zoomed_flag},0}",
-            `resize-pane -t ${tmux.pane} -y ${desiredRows}`,
-          ],
-        ]),
+        await resizeBarPane(world.launcher, tmux, pane, desiredRows),
       );
     if (!shown(follow)) return;
     const current = text();

@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] A click writes the layer its action names, by role,
@@ -93,7 +94,7 @@ function session(): {
       watchers,
       source: SOURCES_NOTHING,
     },
-    { budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
+    { observers: QUIET_OBSERVERS, budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
   );
   cleanups.push(() => cache.close());
   expect(cache.getOrCreate(origin).lastError).toBeNull();
