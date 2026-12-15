@@ -1,155 +1,153 @@
-import { createEngine, sprigDicts } from "@promptctl/go-template-js";
-import JSON5 from "json5";
-import { removeSegmentRef } from "../src/config/json5-edit";
 import { qwen, type Observation } from "./activity";
 
-// The guide supplies these readings to both the running bar and the test tool.
-export const target = { env: "production", release: "r42", state: "live" };
-const current = { env: target.env, release: target.release, status: 200, ms: 86 };
-export const probes = [
-  { label: "Old release", data: { ...current, release: "r41" }, expect: "previous" },
-  { label: "Current", data: current, expect: "verified" },
-  { label: "Staging", data: { ...current, env: "staging" }, expect: "pending" },
-  { label: "No header", data: { ...current, release: "" }, expect: "unknown" },
-  { label: "HTTP 503", data: { ...current, status: 503 }, expect: "failed" },
-  { label: "Offline", data: { ...current, status: 0 }, expect: "offline" },
-  { label: "Newer release", data: { ...current, release: "r43" }, expect: "previous" },
-] as const;
+export const incident = "Doors open in an hour. Nobody can get tickets.";
 
-const guard = /(?<=\{\{- else if )[^{}]+?(?= \}\}verified)/;
+// [LAW:single-enforcer] Both the chooser and the terminal dispatch this
+// vocabulary. The model receives no project-specific diagnosis or solution.
+export const tools = {
+  SOURCE: { call: "Read index.html", purpose: "read the homepage source" },
+  LOGS: {
+    call: "Read startup.log",
+    purpose: "view server startup warnings or errors",
+  },
+  ACCESS: { call: "Read access.log", purpose: "inspect recent requests" },
+  HEALTH: { call: "GET /health", purpose: "check server health" },
+  TEST: { call: "Test", purpose: "run unit tests" },
+  ROUTES: { call: "Read routes", purpose: "list web server endpoints" },
+  EDIT: { call: "Edit index.html", purpose: "modify the page" },
+  CHAT: { call: "Reply", purpose: "answer or explain" },
+};
 
-export function condition(source: string) {
-  return source.match(guard)?.[0];
+export type Action = keyof typeof tools;
+export type Inspection = Exclude<Action, "EDIT" | "CHAT">;
+export interface InferenceRequest {
+  system: string;
+  user: string;
+  max: number;
+  grammar?: string;
+  document?: boolean;
 }
-
-// [LAW:one-source-of-truth] Introduce the bug in a copy of the actual
-// downloadable recipe. The worker has no project directory or Git checkout.
-export function challenge(rollout: string) {
-  if (!condition(rollout)) throw new Error("The rollout example is missing its release comparison.");
-  const source = ["directory", "gitaculous"].reduce(
-    (text, id) => removeSegmentRef(text, ["root"], id) ?? text,
-    rollout,
-  );
-  return source.replace(guard, "eq $d.release $d.release");
-}
-
-export function checkRelease(source: string) {
-  const engine = createEngine<string>({ fromString: (s) => s, funcs: sprigDicts() });
-  const rule = engine.parse(JSON5.parse(source).variables.probeState.template);
-  return probes.map(({ label, data, expect }) => {
-    const actual = rule
-      .evaluate({ plugins: { deploy: { data: target }, health: { data } } })
-      .join("")
-      .trim();
-    return { label, actual, expect, passed: actual === expect };
-  });
-}
-
-export type Decision = { call: string; input: number; output: number };
-export interface Task {
-  source: string;
-  hint: string;
-}
-export type Inference = (prompt: string, grammar: string) => Promise<Decision>;
 export type Report =
   | { type: "loading"; text: string; progress: number }
-  | { type: "call"; event: Observation; call: string; tokens: number }
-  | { type: "result"; event: Observation; summary: string; source: string }
-  | { type: "done" }
+  | { type: "chunk"; text: string }
+  | { type: "done"; content: string; input: number; output: number }
   | { type: "error"; message: string };
+export type Completion = Extract<Report, { type: "done" }>;
+export type Inference = (input: InferenceRequest, stream?: (text: string) => void) => Promise<Completion>;
 
-// [LAW:single-enforcer] The model can compose a comparison, never run
-// arbitrary JS. The decoder and the tool dispatcher share one vocabulary.
-const fields = ["release", "env"];
-const operators = ["eq", "ne"];
-const alternatives = (names: string[]) => names.map((name) => JSON.stringify(name)).join(" | ");
-
-function toolGrammar(available: string[]) {
-  return [
-    "root ::= " +
-      (available.length ? alternatives(available) + " | " : "") +
-      '"Edit " op " $d." field " $h." field',
-    "op ::= " + alternatives(operators),
-    "field ::= " + alternatives(fields),
-  ].join("\n");
+interface Session {
+  source: string;
+  history: string;
+  inspect: (tool: Inspection) => string;
+  write: (html: string) => string;
+  output: (line: string, action?: Action) => void;
+  preview: (html: string) => void;
+  record: (event: Observation) => void;
+  now: () => number;
+  id: string;
 }
 
-function comparison(call: string) {
-  const args = call.match(/^Edit (\w+) \$d\.(\w+) \$h\.(\w+)$/);
-  if (!args || !operators.includes(args[1]!) || !fields.includes(args[2]!) || !fields.includes(args[3]!))
-    throw new Error("Invalid edit from Qwen: " + call);
-  return call.slice("Edit ".length);
+const selector = [
+  "Select the best tool to fulfill the user's current request. Reply with one word.",
+  ...Object.entries(tools).map(([key, tool]) => key + " = " + tool.purpose),
+].join("\n");
+const grammar =
+  "root ::= " +
+  Object.keys(tools)
+    .map((k) => JSON.stringify(k))
+    .join(" | ");
+const edit = `Edit the open index.html according to the user's request. Return only the complete HTML document starting with <!doctype html>. Preserve existing markup and styles except for the requested change. The site supports static HTML and CSS. Keep the link to /poster.css.`;
+const answer = `You're Qwen, a coding agent in the Afterglow project. Answer the user's request in one or two sentences using the open file and terminal evidence. Say when you need more evidence. You are reporting observations. Only an Edit tool can change the page.`;
+
+function isAction(name: string): name is Action {
+  return Object.hasOwn(tools, name);
 }
 
-const instructions = `Fix a Go template in config.json5. The environment is already checked earlier. The branch "verified" must run only if the two release IDs match.
-Choose a tool. Read shows the source. Test runs the fixtures. Edit replaces the comparison in the verified branch.
-Fields: $d.release is the desired ID. $h.release is the observed ID. $d.env and $h.env are environment names.
-Operators: ne means different, eq means equal. Read and test the file, edit it, then test your change.`;
+function documentText(text: string) {
+  return text
+    .replace(/^\s*`{3}(?:html)?\s*/i, "")
+    .replace(/\s*`{3}\s*$/, "")
+    .trim();
+}
 
-export async function repair(
-  { source, hint }: Task,
-  infer: Inference,
-  emit: (report: Report) => void,
-  now: () => number,
-) {
-  const history: string[] = [];
-  let available = ["Read", "Test"];
-  for (let step = 0; step < 7; step++) {
-    const prompt = [
-      instructions,
-      ...(hint ? ["User hint: " + hint] : []),
-      ...history,
-      "Next tool call:",
-    ].join("\n");
-    const { call, input, output } = await infer(prompt, toolGrammar(available));
-    const edit = available.includes(call) ? null : comparison(call);
-    const name = edit ? "Edit" : call;
-    const id = "tool-" + step;
-    emit({
-      type: "call",
-      call,
-      tokens: input + output,
-      event: {
-        kind: "response",
-        at: now(),
-        model: qwen.name,
-        request: "req-" + step,
-        message: "msg-" + step,
-        usage: {
-          input_tokens: input,
-          output_tokens: output,
-          cache_creation_input_tokens: 0,
-          cache_read_input_tokens: 0,
-        },
-        calls: [{ id, name }],
-        stop: "tool_use",
+// [LAW:effects-at-boundaries] The transcript describes executed tools. An
+// answer cannot report tests to Candybar or publish a change to the server.
+export async function turn(message: string, session: Session, infer: Inference) {
+  const { id, record, now } = session;
+  record({ at: now(), kind: "prompt" });
+  const choice = await infer({
+    system: selector,
+    user: message,
+    max: 12,
+    grammar: message.startsWith("/edit ") ? 'root ::= "EDIT"' : grammar,
+  });
+  const action = choice.content.trim();
+  if (!isAction(action)) throw new Error("Qwen returned an unknown tool.");
+  const tool = tools[action].call;
+  function usage(result: Completion, part: string, name?: string) {
+    const key = id + "-" + part;
+    record({
+      at: now(),
+      kind: "response",
+      model: qwen.name,
+      message: "msg-" + key,
+      request: "req-" + key,
+      usage: {
+        input_tokens: result.input,
+        output_tokens: result.output,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
       },
+      calls: name ? [{ id, name }] : [],
+      stop: name ? "tool_use" : "end_turn",
     });
-    let summary: string;
-    let passed = false;
-    if (edit !== null) {
-      const before = condition(source);
-      source = source.replace(guard, () => edit);
-      summary =
-        before === edit
-          ? "No change. Try another comparison."
-          : "Updated config.json5. Run Test to check this edit.";
-      available = ["Read", "Test"];
-    } else if (call === "Read") {
-      summary = "config.json5 · {{- else if " + condition(source) + " }}verified {{- else }}previous";
-    } else {
-      const readings = checkRelease(source);
-      const failures = readings.filter((item) => !item.passed);
-      passed = failures.length === 0;
-      summary = [
-        String(readings.length - failures.length) + "/" + readings.length + " passed",
-        ...failures.map((f) => f.label + " expected " + f.expect + " but got " + f.actual),
-      ].join(" · ");
-    }
-    available = available.filter((tool) => tool !== call);
-    history.push(call + " → " + summary);
-    emit({ type: "result", event: { kind: "result", at: now(), ids: [id] }, summary, source });
-    if (passed) return;
   }
-  throw new Error("Qwen used all seven tool calls without a passing test run. Inspect the patch or retry.");
+  const isTool = action !== "CHAT";
+  usage(choice, "select", isTool ? tool.split(" ")[0] : undefined);
+  const finish = () => record({ at: now(), kind: "result", ids: [id] });
+  const journal = ["You › " + message];
+  const changing = action === "EDIT";
+  let pending = isTool;
+  try {
+    if (isTool) {
+      session.output(tool, action);
+      if (!changing) {
+        const result = session.inspect(action);
+        session.output(result);
+        journal.push(tool + "\n" + result);
+        finish();
+        pending = false;
+      }
+    }
+    const user = [
+      "Support ticket: " + incident,
+      session.history,
+      "Open file index.html\n" + session.source,
+      ...journal.slice(1),
+      "User: " + message.replace(/^\/edit /, ""),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const result = await infer(
+      { system: changing ? edit : answer, user, max: changing ? 640 : 120, document: changing },
+      changing ? (text) => session.preview(documentText(text)) : undefined,
+    );
+    if (changing) {
+      const next = documentText(result.content);
+      if (!/<(?:!doctype html|html|main|body)\b/i.test(next))
+        throw new Error("Qwen did not return an HTML page. The file is unchanged.");
+      const resultText = session.write(next + "\n");
+      session.output(resultText);
+      journal.push(tool + "\n" + resultText);
+      finish();
+      pending = false;
+    } else {
+      session.output(result.content, "CHAT");
+      journal.push("Qwen › " + result.content);
+    }
+    usage(result, "finish");
+    return journal.join("\n");
+  } finally {
+    if (pending) finish();
+  }
 }

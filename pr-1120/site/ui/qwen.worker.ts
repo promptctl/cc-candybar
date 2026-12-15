@@ -1,41 +1,56 @@
 import { CreateMLCEngine } from "@mlc-ai/web-llm";
 import { qwen } from "../activity";
-import { repair, type Report, type Task } from "../repair";
+import type { Report, InferenceRequest } from "../repair";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 
 function emit(message: Report) {
   postMessage(message);
 }
 
-// [LAW:effects-at-boundaries] The worker owns the GPU engine for one run.
-// Terminating it cancels download or inference without blocking the guide.
-async function run(task: Task) {
-  const engine = await CreateMLCEngine(
+// [LAW:no-ambient-temporal-coupling] One worker owns one model, reused across
+// turns. The host awaits each request and terminates the worker on interrupt.
+let engine: Awaited<ReturnType<typeof CreateMLCEngine>> | undefined;
+
+async function run({ system, user, max, grammar, document }: InferenceRequest) {
+  engine ??= await CreateMLCEngine(
     qwen.id,
     {
       initProgressCallback: ({ text, progress }) => emit({ type: "loading", text, progress }),
     },
     { context_window_size: qwen.context },
   );
-  await repair(
-    task,
-    async (content, grammar) => {
-      const response = await engine.chat.completions.create({
-        messages: [{ role: "user", content }],
-        temperature: 0,
-        max_tokens: 40,
-        response_format: { type: "grammar", grammar },
-      });
-      const call = response.choices[0]?.message.content?.trim();
-      if (!call || !response.usage) throw new Error("Qwen returned an incomplete tool call.");
-      return { call, input: response.usage.prompt_tokens, output: response.usage.completion_tokens };
-    },
-    emit,
-    Date.now,
-  );
-  emit({ type: "done" });
+  const stream = await engine.chat.completions.create({
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+    temperature: 0,
+    max_tokens: max,
+    ...(grammar ? { response_format: { type: "grammar" as const, grammar } } : {}),
+    stream: true,
+    stream_options: { include_usage: true },
+  });
+  let content = "";
+  let usage;
+  for await (const chunk of stream) {
+    const partial = chunk.choices[0];
+    if (partial?.finish_reason === "length" && document)
+      throw new Error("Qwen ran out of space. The incomplete edit was discarded.");
+    if (partial?.delta.content) {
+      content += partial.delta.content;
+      if (document) emit({ type: "chunk", text: content });
+    }
+    if (chunk.usage) usage = chunk.usage;
+  }
+  if (!content.trim() || !usage) throw new Error("Qwen returned an incomplete response.");
+  emit({
+    type: "done",
+    content: content.trim(),
+    input: usage.prompt_tokens,
+    output: usage.completion_tokens,
+  });
 }
 
-onmessage = (event: MessageEvent<Task>) => {
+onmessage = (event: MessageEvent<InferenceRequest>) => {
   void run(event.data).catch((error) => emit({ type: "error", message: diagnosticMessage(error) }));
 };

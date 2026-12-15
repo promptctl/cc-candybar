@@ -1,0 +1,20 @@
+// The app publishes its own readings. Session usage comes from the agent.
+{
+  plugins: ["./plugins/service/plugin.json5"],
+  globals: { palette: "rose-pine" },
+  segments: {
+    spent: {
+      description: "All tokens recorded across this session",
+      template: '{{ formatInteger .session.tokens }} tokens',
+    },
+    window: {
+      description: "Input tokens in the most recent request and context capacity",
+      when: '{{ gt .context.maxTokens 0 }}',
+      template: 'Context {{ formatInteger .context.totalTokens }}/{{ formatInteger .context.maxTokens }}',
+    },
+  },
+  root: { v: [
+    { h: ["plugins.service.server", "plugins.service.startup", "plugins.service.tests"] },
+    { h: ["plugins.service.health", "model", "plugins.service.agent", "spent", "window", "activity"] },
+  ] },
+}

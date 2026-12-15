@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "26cbd2499e260b5c652e6bd95aecafce47f7ad04",
-      "timestamp": "2026-12-15T12:53:22.733Z",
+      "sha": "fc8e1cc6dd67c72c5f99a1a8dfea7dfff86701e3",
+      "timestamp": "2026-12-15T16:47:51.329Z",
       "commits": [
         {
-          "sha": "26cbd2499e260b5c652e6bd95aecafce47f7ad04",
+          "sha": "fc8e1cc6dd67c72c5f99a1a8dfea7dfff86701e3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T12:52:09Z",
-          "message": "Merge 5f861a0a62c7b6ed0974dc4c4883a4db755ad9d2 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T09:46:25-07:00",
+          "message": "Merge ad3c9f6710ffb177784ecb5891515f8016a4ce24 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "ad3c9f6710ffb177784ecb5891515f8016a4ce24",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T09:46:14-07:00",
+          "message": "feat(site): put a ticket site, xterm.js and live Candybar monitor beside local Qwen\n\nLet the visitor direct a local coding session with a single support ticket. Serve the saved HTML through the same app as the Node kit, track probes and test results independently, and show edits in a read-only source pane.\n"
         },
         {
           "sha": "5f861a0a62c7b6ed0974dc4c4883a4db755ad9d2",

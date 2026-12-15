@@ -29,24 +29,94 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html" aria-current="page">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#fix-a-release-check-with-qwen">Fix a release check with Qwen</a><a href="#put-the-check-to-work">Put the check to work</a><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#take-the-on-call-shift">Take the on-call shift</a><a href="#use-the-terminal">Use the terminal</a><a href="#use-the-monitor-in-a-real-terminal">Use the monitor in a real terminal</a><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Guide / Live sessions</span><a class="return" href="../?recipe=qwen#demo">Try the live example →</a></div>
-    <h1 id="live-sessions">Live sessions</h1><p>Watch Candybar respond to a coding agent in two ways. <a href="../?recipe=qwen#demo">Run Qwen</a> to fix a broken release check in this tab. <a href="../?recipe=claude#demo">Connect Claude Code</a> to follow a session you already have running on your computer.</p>
-<h2 id="fix-a-release-check-with-qwen"><a href="#fix-a-release-check-with-qwen">Fix a release check with Qwen</a></h2><p>A deploy script asked for <code>r42</code>. An HTTP probe returned 200, but the server still runs <code>r41</code>. The broken template compares the desired release to itself. A green bar can hide a failed rollout.</p>
-<ol>
-<li>Open <strong>Try Qwen</strong> and select <strong>Old release</strong>. Look at the HTTP result in the bar.</li>
-<li>Choose <strong>Run Qwen</strong>. The first run downloads roughly 870 MB of model weights, plus the runtime. <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> runs <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B</a> on your GPU. Browser caching can make later runs faster.</li>
-<li>Watch the tool calls, token counts and change to <code>config.json5</code>. After a successful run the bar should warn that the server still serves <code>r41</code>. Select <strong>Current</strong> to see a matching response, then <strong>No header</strong> to see an unknown release.</li>
-<li>Choose <strong>Get verified kit</strong>. Unpack the ZIP in a fresh directory. It contains the tested config, the deploy and health plugins, and the selected sample data. The seven checks cover the release rule on fixtures. They tell you nothing about the health of a real server.</li>
-</ol>
-<p>The model chooses among three tools. <strong>Read</strong> opens the release condition. <strong>Edit</strong> writes a comparison between a deployment field and a probe field. <strong>Test</strong> evaluates the current template with the same Go template library Candybar uses. Each result becomes input for the next decision. The model has seven calls and can fail. Give it a hint and try again, or inspect the <a href="../?recipe=rollout#demo">working release recipe</a>.</p>
-<p>The model and tools run locally in a worker. You need WebGPU with half-precision shader support, available GPU memory and access to the model downloads. No API key is required. Stop terminates the worker. Running again starts from the broken sample. Your hint and edits stay in the tab. The model can change only that comparison in the example.</p>
-<h2 id="put-the-check-to-work"><a href="#put-the-check-to-work">Put the check to work</a></h2><p>Set <code>env</code> and <code>release</code> in <code>plugins/deploy/deploy.json</code> from your deployment process. Configure your health endpoint to return its running version in the <code>X-Release-ID</code> header. From the unpacked directory, run the probe with your environment and endpoint.</p>
+    <h1 id="live-sessions">Live sessions</h1><p><a href="../?recipe=qwen#demo">Open Afterglow</a> to investigate a ticket with a local coding agent. <a href="../?recipe=claude#demo">Connect Claude Code</a> to follow a session already running on your computer.</p>
+<h2 id="take-the-on-call-shift"><a href="#take-the-on-call-shift">Take the on-call shift</a></h2><p>The box office has left you a message. Try the site in the preview. The terminal on the left is <a href="https://xtermjs.org/">xterm.js</a> running a project console. You can type requests to Qwen or use the controls to check the site yourself.</p>
+<p>The source pane shows the HTML served at <code>/</code>. Only Qwen can edit it. As the model writes, the editor follows its draft. The last saved page stays online until the edit completes. A save restarts the app, runs its tests and reloads the homepage. Green lines show what changed. Use <code>/undo</code> to restore the previous file.</p>
+<p>The server handles requests inside the tab. Candybar monitors it from the moment you open the project. You can investigate with the model idle or unavailable.</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Watch the bar</th>
+<th>What it measures</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Server and boot</td>
+<td>Process state and counts of warnings and errors from the last start</td>
+</tr>
+<tr>
+<td>/health</td>
+<td>Latest response and failed probes out of all probes since startup</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>Checks passing and failing against the saved file</td>
+</tr>
+<tr>
+<td>Tokens</td>
+<td>Qwen&#39;s reported input and output tokens across calls in the session</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>Input size for the latest model call and its context capacity</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td>Tools the model called, with a check when a call returned</td>
+</tr>
+</tbody></table>
+</div><p>A running server can be unhealthy. A completed tool can report failing tests. The monitor reads these outcomes directly from the app.</p>
+<h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A message</td>
+<td>Let Qwen choose how to respond</td>
+</tr>
+<tr>
+<td><code>/edit</code> followed by a request</td>
+<td>Ask Qwen to change the open file</td>
+</tr>
+<tr>
+<td><code>/logs</code>, <code>/access</code></td>
+<td>Read startup messages or recent requests</td>
+</tr>
+<tr>
+<td><code>/routes</code>, <code>/source</code></td>
+<td>Inspect available paths or the saved page</td>
+</tr>
+<tr>
+<td><code>/health</code>, <code>/test</code></td>
+<td>Probe the app or run its checks</td>
+</tr>
+<tr>
+<td><code>/stop</code>, <code>/restart</code></td>
+<td>Stop the server or start it with the saved file</td>
+</tr>
+<tr>
+<td><code>/undo</code></td>
+<td>Swap the latest edit with the previous version</td>
+</tr>
+<tr>
+<td><code>Ctrl+C</code></td>
+<td>Interrupt inference or clear a pending command</td>
+</tr>
+</tbody></table>
+</div><p>The console operates on the sample project. Commands stay inside the browser. Reset starts over with the original files and an empty history. Download your changes before leaving the session.</p>
+<p>On the first message, <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> downloads roughly 870 MB of <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B weights</a> plus the runtime. You need WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key. The agent sees the open document and recent conversation. It can make mistakes. Check the running page, logs and tests as you go.</p>
+<h2 id="use-the-monitor-in-a-real-terminal"><a href="#use-the-monitor-in-a-real-terminal">Use the monitor in a real terminal</a></h2><p>Choose <strong>Get service kit</strong> at any point. The ZIP contains your saved site, the <a href="../examples/plugin-service.json5">monitor layout</a>, <a href="../examples/plugins/service/plugin.json5">service plugin</a>, and <a href="../examples/plugins/service/serve.mjs">Node host</a>. Unpack it into an empty directory and run the example with Node.js 20.19 or newer.</p>
 <figure class="sample ">
     <figcaption>bash<button type="button" hidden data-copy>Copy</button></figcaption>
-    <pre><code>node plugins/health/probe.mjs production https://example.com/health</code></pre></figure>
-<p>The probe records one response. Run it again after each rollout. A staging response leaves a production check pending. A missing release ID leaves the release unknown. Use <a href="./segment-authoring.html#a-segment-another-program-ships-plugins">the plugin guide</a> to integrate the files with your existing layout.</p>
+    <pre><code>node plugins/service/serve.mjs</code></pre></figure>
+<p>Open the printed loopback URL to try the same page over HTTP. The server updates <code>plugins/service/service.json</code> every two seconds. Ctrl+C stops the server and publishes the stopped state. In another terminal, <a href="./index.html">install Candybar</a> and use the included config or merge the plugin and segments into your existing layout. Keep the plugin folder beside your config.</p>
+<p>To monitor a different service, write your readings in the same <a href="../examples/plugins/service/service.json">data format</a>. Keep the counters for the lifetime of each process. See <a href="./segment-authoring.html#a-segment-another-program-ships-plugins">authoring a plugin</a> for how to integrate it.</p>
 <h2 id="follow-a-local-claude-code-session"><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a></h2><ol>
 <li>Start Claude Code and send a prompt so it has a transcript.</li>
 <li>Choose <strong>Connect Claude</strong> in the guide and download <code>candybar-connect.cjs</code>. You need Node.js 20.19 or newer. The file includes the viewer and its dependencies. You can <a href="../site/connector.ts">read the connector source</a> first.</li>
@@ -61,7 +131,7 @@
 </ol>
 <p>The connector follows one <a href="https://code.claude.com/docs/en/how-claude-code-works">Claude Code transcript</a> under <code>~/.claude/projects</code> or your configured <code>CLAUDE_CONFIG_DIR</code>. If the session is missing, check which directory Claude uses, or give the connector the file path. Sessions with transcript persistence disabled have no file to follow.</p>
 <p>The viewer is read-only. The socket carries model and usage information, timing, turn boundaries, tool names and IDs that associate responses and tool results. Prompt text, tool arguments, output, file contents and task descriptions stay out of the stream. The local page displays a layout based on the <a href="../examples/recipes/claude.json5">recorded fields</a>. It cannot send keystrokes, change Claude settings or establish current rate limits from a transcript. The hosted guide never connects to your machine.</p>
-<h2 id="trace-a-tool-from-call-to-cell"><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></h2><p>The <a href="../site/ui/qwen.worker.ts">Qwen worker</a> runs the <a href="../site/repair.ts">tool loop</a>. The connector reads complete JSONL records and <a href="../site/activity.ts">selects activity fields</a> before sending them over the loopback socket. Both sources supply the same events to the <a href="../site/live-session.ts">browser session</a>.</p>
+<h2 id="trace-a-tool-from-call-to-cell"><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></h2><p>The <a href="../site/ui/qwen.worker.ts">Qwen worker</a> runs model inference for the <a href="../site/repair.ts">tool loop</a>. The connector reads complete JSONL records and <a href="../site/activity.ts">selects activity fields</a> before sending them over the loopback socket. Both sources supply the same events to the <a href="../site/live-session.ts">browser session</a>.</p>
 <p>Pair every call with its result using the same ID. Two concurrent calls can complete in either order. Start a fresh turn on a prompt and keep tool completion separate from the outcome of a check. Candybar&#39;s ordinary activity segment reads this stream and draws the tally. For a persistent integration, see <a href="./feeder-authoring.html">authoring a feeder</a>.</p>
 
     <div class="end"><a href="#article">Back to top ↑</a><a class="return" href="../?recipe=qwen#demo">Try the live example →</a></div></article></main>
