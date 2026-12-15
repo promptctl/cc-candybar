@@ -2,6 +2,7 @@
   data: "./service.json",
   actions: {
     // The browser supplies these capabilities for its local Qwen session.
+    tool: { run: ["node", "control.mjs", "tool"] },
     undo: { run: ["node", "control.mjs", "undo"] },
     stopQwen: { run: ["node", "control.mjs", "stopQwen"] },
     server: { run: ["node", "control.mjs", "server"] },
@@ -36,9 +37,9 @@
       bg: '{{ if .self.data.failed }}error{{ else }}{{ tint }}{{ end }}',
     },
     agent: {
-      description: "Local model activity",
+      description: "Open the latest local tool call and its evidence. A check means the tool returned, even if a test failed.",
       when: '{{ hasKey .self.data "agent" }}',
-      template: '{{ with .self.data.agent }}{{ if .busy }}{{ .label }}  {{ action "self.stopQwen" "■ Stop Qwen" }}{{ else if .undo }}{{ action "self.undo" "↶ Undo index.html" }}{{ end }}{{ end }}',
+      template: '{{ with .self.data.agent }}{{ action "self.tool" .label }}{{ if .busy }}  {{ action "self.stopQwen" "■ Stop Qwen" }}{{ else if .undo }}  {{ action "self.undo" "↶ Undo index.html" }}{{ end }}{{ end }}',
     },
   },
 }

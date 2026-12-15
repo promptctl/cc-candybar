@@ -543,6 +543,9 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
       assert.ok(link,"no control for "+label+" on "+text(f));
       assert.equal(await guide.activate(link.url),null);
     };
+    await activate("Idle");
+    assert.match(output.at(-1),/No tools/);
+    assert.equal(workers.length,0);
     const loading=session.load();
     await activate("Stop Qwen");
     await loading;
@@ -553,6 +556,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await until("Editing");
     old.send({type:"chunk",text:"<main>partial"});
     assert.equal(view.draft,"<main>partial");
+    await activate("Editing");
+    assert.match(output.at(-1),/Edit index.html.*pending/);
     await activate("Tests ·");
     await activate("Run tests");
     assert.match(output.at(-1),/FAIL  Ticket link/);
@@ -567,6 +572,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.draft,undefined);
     assert.equal(view.previous,undefined);
     assert.equal(view.page.body,first);
+    await activate("Edit interrupted");
+    assert.match(output.at(-1),/interrupted before a result/);
     const follow=run("Try again");
     old.done("<html>stale</html>");
     stop();
@@ -588,7 +595,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const files=examples.plugins.service;
     const original=files["index.html"];
     const repaired=original.replace('/book','./tickets?seat=4#pay');
-    let proposed, view, run;
+    let proposed, view, run, choice="EDIT";
     const output=[];
     const session=openSession(guide,files,next=>view=next,()=>({
       stop() {},
@@ -600,7 +607,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
           assert.equal(view.source,saved);
           if (view.page) assert.equal(view.page.body,saved);
         }
-        return {type:"done",content:request.grammar?"EDIT":proposed,input:100,output:5};
+        return {type:"done",content:request.grammar?choice:proposed,input:100,output:5};
       },
     }));
     assert.equal(view.page.body,original);
@@ -700,6 +707,17 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Boot");
     assert.match(output.at(-1),/INFO.*Listening/);
     assert.doesNotMatch(output.at(-1),/WARN|ERROR/);
+    await action("✓ Edit");
+    assert.match(output.at(-1),/Edit index.html.*returned.*Saved index.html/s);
+    await action("Undo index.html");
+    choice="TEST"; proposed="Some checks failed.";
+    await run("Check the site");
+    await action("✓ Test");
+    assert.match(output.at(-1),/Test index.html.*returned.*FAIL  Ticket link/s);
+    choice="SOURCE"; proposed="This is a homepage.";
+    await run("Read the file");
+    await action("✓ Read");
+    assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
     session.close();
     guide.apply(examples.recipes.qwen,"qwen");
     const fresh = openSession(guide,files,next=>view=next,()=>({stop(){}}));

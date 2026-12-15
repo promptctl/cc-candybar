@@ -1,7 +1,7 @@
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
 import type { Files, Guide } from "../guide-api";
-import { incident, tools, turn, type Inspection } from "../repair";
+import { incident, tools, turn, type ToolStep, type Inspection } from "../repair";
 import type { openConsole } from "./console";
 import type { Engine } from "./engine";
 
@@ -46,6 +46,31 @@ export function openSession(
   let previous: string | undefined;
   let draft: string | undefined;
   let progress = "";
+  let latest:
+    | ToolStep
+    | { action: ToolStep["action"]; state: "interrupted" }
+    | { action: ToolStep["action"]; state: "failed"; error: string }
+    | undefined;
+  function activity() {
+    const state = progress || "Idle";
+    if (!latest) return { label: state, body: state + " · No tools called yet." };
+    const tool = tools[latest.action].call;
+    const target = latest.action === "TEST" ? "Test index.html" : tool;
+    const title = state + " · " + target;
+    switch (latest.state) {
+      case "pending":
+        return { label: state, body: title + " · pending" };
+      case "returned":
+        return { label: state + " · ✓ " + tool.split(" ")[0], body: title + " · returned\n" + latest.result };
+      case "interrupted":
+        return {
+          label: state + " · " + tool.split(" ")[0] + " interrupted",
+          body: title + " · interrupted before a result",
+        };
+      case "failed":
+        return { label: state + " · " + tool.split(" ")[0] + " failed", body: title + " · " + latest.error };
+    }
+  }
   let closed = false;
   const model = connect(working);
   let shell: Shell | undefined;
@@ -64,7 +89,13 @@ export function openSession(
   }
   function publish() {
     if (!closed)
-      guide.setData("service", JSON.stringify({ ...service.snapshot(), agent: progress || previous!==undefined ? {busy:!!progress, label:progress, undo: canUndo()} : undefined }));
+      guide.setData(
+        "service",
+        JSON.stringify({
+          ...service.snapshot(),
+          agent: { busy: !!progress, label: activity().label, undo: canUndo() },
+        }),
+      );
   }
   function working(state: string) {
     if (progress === state) return;
@@ -73,6 +104,7 @@ export function openSession(
     publish();
   }
   function interrupt() {
+    if (latest?.state === "pending") latest = { action: latest.action, state: "interrupted" };
     if (progress) model.stop();
   }
   function navigate(path: string) {
@@ -104,26 +136,27 @@ export function openSession(
       }
     }
   }
-  function canUndo(){
-    return previous!==undefined && !progress;
+  function canUndo() {
+    return previous !== undefined && !progress;
   }
-  function commit(html:string,prior:string|undefined) {
+  function commit(html: string, prior: string | undefined) {
     service = launch(guide, files, html);
     previous = prior;
     draft = undefined;
     navigate("/");
     return "index.html · server " + service.state + "\n" + service.report();
   }
-  function save(html:string) {
-    if(html===service.app.html) return "Qwen returned the same file. No changes.";
-    return "Saved "+commit(html,service.app.html);
+  function save(html: string) {
+    if (html === service.app.html) return "Qwen returned the same file. No changes.";
+    return "Saved " + commit(html, service.app.html);
   }
   function remember(text: string) {
     history = (history + "\n" + text).slice(-1500);
   }
   function manual(command: string) {
     switch (command) {
-      case "/source": return tools.SOURCE.call+"\n"+inspect("SOURCE");
+      case "/source":
+        return tools.SOURCE.call + "\n" + inspect("SOURCE");
       case "/help":
         return [
           "Type a request for Qwen. Follow up in the same session.",
@@ -154,13 +187,17 @@ export function openSession(
           history,
           inspect,
           write: save,
-          output(text, action) {
+          output(text, step) {
             if (closed) return;
-            if (action === "CHAT") write("Qwen › " + text);
-            else if (action) {
-              working(action === "EDIT" ? "Editing…" : "Reading…");
+            if (step === "CHAT") return write("Qwen › " + text);
+            latest = step;
+            if (step.state === "pending") {
+              working(step.action === "EDIT" ? "Editing…" : "Reading…");
               write("◆ " + text, "tool");
-            } else write(text);
+            } else {
+              working("Thinking…");
+              write(text);
+            }
           },
           preview(html) {
             draft = html;
@@ -176,6 +213,8 @@ export function openSession(
       );
       remember(notes);
     } catch (err) {
+      if (latest?.state === "pending")
+        latest = { action: latest.action, state: "failed", error: diagnosticMessage(err) };
       if (!closed) guide.record([{ kind: "interrupt", at: Date.now() }]);
       throw err;
     } finally {
@@ -219,12 +258,13 @@ export function openSession(
           console.write(result.output, "note");
         });
       }
+      actions.set("plugins.service.tool", () => console.write(activity().body, "note"));
       actions.set("plugins.service.stopQwen", interrupt);
-      actions.set("plugins.service.undo",()=>{
-        if(!canUndo()) return;
-        const message = "Restored "+commit(previous!,undefined);
+      actions.set("plugins.service.undo", () => {
+        if (!canUndo()) return;
+        const message = "Restored " + commit(previous!, undefined);
         remember(message);
-        console.write(message,"note");
+        console.write(message, "note");
       });
       unbind = guide.bindActions(actions);
       console.write("INBOX   ·   Box office", "heading");

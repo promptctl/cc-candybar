@@ -28,7 +28,7 @@ export interface InferenceRequest {
   document?: boolean;
 }
 export type Report =
-  | {type:"ready"}
+  | { type: "ready" }
   | { type: "loading"; text: string; progress: number }
   | { type: "chunk"; text: string }
   | {
@@ -42,12 +42,17 @@ export type Report =
 export type Completion = Extract<Report, { type: "done" }>;
 export type Inference = (input: InferenceRequest, stream?: (text: string) => void) => Promise<Completion>;
 
+// [LAW:types-are-the-program] Only a tool that returned has evidence.
+export type ToolStep = { action: Exclude<Action, "CHAT"> } & (
+  | { state: "pending" }
+  | { state: "returned"; result: string }
+);
 interface Session {
   source: string;
   history: string;
   inspect: (tool: Inspection) => string;
   write: (html: string) => string;
-  output: (line: string, action?: Action) => void;
+  output: (line: string, step: ToolStep | "CHAT") => void;
   preview: (html: string) => void;
   record: (event: Observation) => void;
   now: () => number;
@@ -115,15 +120,15 @@ export async function turn(message: string, session: Session, infer: Inference) 
   const isTool = action !== "CHAT";
   usage(choice, "select", isTool ? tool.split(" ")[0] : undefined);
   const journal = ["You › " + message];
-  function returned(text: string) {
+  function returned(action: Exclude<Action, "CHAT">, text: string) {
     record({ at: now(), kind: "result", ids: [id] });
-    session.output(text);
+    session.output(text, { state: "returned", action, result: text });
     journal.push(tool + "\n" + text);
   }
   const changing = action === "EDIT";
   if (isTool) {
-    session.output(tool, action);
-    if (!changing) returned(session.inspect(action));
+    session.output(tool, { state: "pending", action });
+    if (!changing) returned(action, session.inspect(action));
   }
   const user = [
     "Support ticket: " + incident,
@@ -151,7 +156,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
     const next = documentText(result.content);
     if (!/^<(?:!doctype\s+html|html|main|body)(?=[\s>])/i.test(next))
       throw new Error("Qwen did not return an HTML page. The file is unchanged.");
-    returned(session.write(next + "\n"));
+    returned(action, session.write(next + "\n"));
   } else {
     if (!result.content) throw new Error("Qwen returned an empty response.");
     session.output(result.content, "CHAT");
