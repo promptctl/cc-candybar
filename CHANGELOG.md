@@ -1,3 +1,9 @@
+## [1.284.1](https://github.com/promptctl/cc-candybar/compare/v1.284.0...v1.284.1) (2026-12-15)
+
+### Bug Fixes
+
+* **test:** give the Chrome replays a timeout that covers a cold start and log each run's time ([#1114](https://github.com/promptctl/cc-candybar/issues/1114)) ([4f0eb81](https://github.com/promptctl/cc-candybar/commit/4f0eb8116887862843f7f61658553e1bf1d7fb85))
+
 ## [1.284.0](https://github.com/promptctl/cc-candybar/compare/v1.283.1...v1.284.0) (2026-12-14)
 
 ### Features
