@@ -4,15 +4,22 @@
     {
       "version": "pr-1122",
       "ref": "refs/pull/1122/merge",
-      "sha": "2d96ef90c5481b81602379afed4c480ca14e01d4",
-      "timestamp": "2026-12-15T05:29:56.114Z",
+      "sha": "54d72277a36346feedc9ae5ae3c9bc85d4ce0336",
+      "timestamp": "2026-12-15T05:35:31.960Z",
       "commits": [
         {
-          "sha": "2d96ef90c5481b81602379afed4c480ca14e01d4",
+          "sha": "54d72277a36346feedc9ae5ae3c9bc85d4ce0336",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T22:28:24-07:00",
-          "message": "Merge 6efed5004cc7e786c7318e5548d12111ab4b7d69 into 305191bed53d70d3109dce8dfad3571686a13b46\n"
+          "timestamp": "2026-12-15T05:34:20Z",
+          "message": "Merge dfc0f55bdf39d16ed9d412b3ebb0754127462262 into 305191bed53d70d3109dce8dfad3571686a13b46\n"
+        },
+        {
+          "sha": "dfc0f55bdf39d16ed9d412b3ebb0754127462262",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T22:34:09-07:00",
+          "message": "fix(test): every in-worker daemon has an empty home of its own, so no request reads the account's\n\nLaw review pass 1 on #1122: the leak was in the shared helper, not one case.\nThe per-case home, its comment and the assertion inside the wait are gone;\nthe restart case's ordering note lives once, at the wait that needs it.\n"
         },
         {
           "sha": "6efed5004cc7e786c7318e5548d12111ab4b7d69",
