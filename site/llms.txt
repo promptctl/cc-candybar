@@ -7,10 +7,11 @@ All paths here are relative to this file. The examples are complete JSON5 config
 ## Pick a starting point
 
 - [Follow the current task](./examples/recipes/session.json5) keeps the bundled layout.
-- [Warn before running out of context](./examples/recipes/context.json5) adds a segment with a threshold, a color ramp and a visibility condition. context.contextLeft is percent remaining.
+- [Warn before running out of context](./examples/recipes/context.json5) adds a segment with a threshold, a color change and a visibility condition. context.contextLeft is percent remaining.
 - [Check the branch before a push](./examples/recipes/git.json5) places Git state alongside session metrics and tool activity.
 - [Track usage and resets](./examples/recipes/limits.json5) gives the five-hour window its own warning and error settings. The window reports percent used.
 - [Fit a split pane](./examples/recipes/narrow.json5) uses a horizontal layout and plain separators.
+- [Build a personal bar](./examples/recipes/builder.json5) starts with one editable row. Set globals.palette and order the segment names in root.h.
 - [Watch a deployment](./examples/plugin-deploy.json5) loads [plugins/deploy/plugin.json5](./examples/plugins/deploy/plugin.json5). Put that definition and [plugins/deploy/deploy.json](./examples/plugins/deploy/deploy.json) in plugins/deploy/ beside config.json5. Update the JSON data file from the deployment tool. Candybar watches the file.
 
 ## Integrate

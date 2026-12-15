@@ -126,7 +126,16 @@ export function appendTranscript(file: string, entries: readonly object[]): void
   vol.appendFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
 }
 
-const DEPLOY = `${HOME}/.config/cc-candybar/plugins/deploy`;
+const DEPLOY_DIR = "plugins/deploy";
+const DEPLOY = `${HOME}/.config/cc-candybar/${DEPLOY_DIR}`;
+
+// The kit ships the very files the simulated plugin reads, in place relative
+// to config.json5. A rollout chosen after Apply is part of the download too.
+export function deploymentFiles(): Record<string, string> {
+  return Object.fromEntries(["plugin.json5", "deploy.json"].map(name => [
+    `${DEPLOY_DIR}/${name}`, String(vol.readFileSync(`${DEPLOY}/${name}`, "utf8")),
+  ]));
+}
 export function installPlugin(definition: string, data: string): void {
   vol.mkdirSync(DEPLOY, { recursive: true });
   vol.writeFileSync(`${DEPLOY}/plugin.json5`, definition);
@@ -141,7 +150,7 @@ export function currentConfig(): string {
 }
 
 export function writeConfig(text: string): void {
-  // A fresh inode makes even two same-length edits in one clock tick distinct.
+  // [LAW:no-ambient-temporal-coupling] A fresh inode makes even two same-length edits in one clock tick distinct.
   vol.writeFileSync(`${CONFIG_FILE}.next`, text);
   vol.renameSync(`${CONFIG_FILE}.next`, CONFIG_FILE);
   vol.writeFileSync(`${CLAUDE_DIR}/settings.json`, SETTINGS);

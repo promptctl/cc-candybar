@@ -3,12 +3,11 @@
 import type { PanelFrame } from "../src/bar-window/panel-protocol";
 
 export interface Cell {
-  readonly link?: { url: string; description: string };
+  readonly link?: { url: string; description: string; label: string; internal: boolean };
   readonly runs: PanelFrame["rows"][number]["runs"];
 }
 export interface Display {
   readonly lines: readonly (readonly Cell[])[];
-  readonly refused: string | null;
   readonly source: string;
 }
 export type Meter = "context" | "fiveHour";
@@ -26,9 +25,19 @@ export interface Row {
   readonly palette: string;
   readonly names: readonly string[];
 }
-export type RowChange = { palette: string } | { names: string[] };
+export type RowChange =
+  | { palette: string }
+  | { remove: string }
+  | { add: string; after: string }
+  | { move: string; anchor: string; relation: "before" | "after" };
+export interface Download {
+  filename: string;
+  type: string;
+  bytes: ArrayBuffer;
+}
 export interface Guide {
-  row(source: string): Row | null;
+  download(): Download;
+  describe(source: string): { row: Row | null; deployment: boolean };
   changeRow(source: string, change: RowChange): string;
   readonly landscape: string | null;
   readonly duration: number;
@@ -45,7 +54,7 @@ export interface Guide {
   };
   installPlugin(definition: string, data: string): void;
   deployment(data: string): void;
-  apply(source: string): readonly string[];
+  apply(source: string, start?: number): readonly string[];
   render(size: { width: number; rows: number }): Promise<Display>;
-  click(url: string, size: { width: number; rows: number }): Promise<Display>;
+  activate(url: string): Promise<string | null>;
 }

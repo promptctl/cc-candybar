@@ -90,11 +90,14 @@ section{scroll-margin-top:22px}
 .conversation div+div b{color:#ffa279}
 .bounds{min-height:72px;overflow:auto;scrollbar-color:#66647d transparent}
 .measure{position:absolute;opacity:0;pointer-events:none}
-.bar{width:max-content;color:#e9e5fa;padding:3px}
+.bar{color-scheme:dark;width:max-content;color:#e9e5fa;padding:3px}
 .line{white-space:pre;width:max-content;font:inherit;line-height:1.04;min-height:1.5em}
 .line button{display:inline;appearance:none;font:inherit;line-height:inherit;font-variant-ligatures:none;white-space:inherit;padding:0;border:0;background:none;color:inherit;border-radius:0}
 .line button:is(:hover,:focus-visible){filter:brightness(1.25);outline:2px solid white;outline-offset:1px}
-.line .bold{font-weight:bold}.line .dim{opacity:.72}.line .italic{font-style:italic}.line .conceal{visibility:hidden}
+.line .bold{font-weight:bold}.line .dim{opacity:.72}.line .italic{font-style:italic}.line .conceal{color:transparent!important}
+.line :is(.frame,.encircle){outline:1px solid currentColor;outline-offset:-1px}.line .encircle{border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.line .blink{animation:blink 1.2s steps(1) infinite}.line .blink2{animation:blink .6s steps(1) infinite}}
+@keyframes blink{50%{opacity:0}}
 .controls{gap:15px;padding:13px 22px;border-top:1px solid var(--edge);background:#21212d;font:13px var(--mono)}
 .controls button,.controls select{color:white;background:none;border:none;font-size:14px;min-width:34px;min-height:34px;padding:4px}
 .controls .play{color:#201734;background:#c7b1ff;border-radius:50%}

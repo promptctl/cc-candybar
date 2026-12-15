@@ -960,21 +960,24 @@ export function removeSegmentRef(
 
 /**
  * Insert `placement` immediately before or after the placement `anchor` (an
- * id), as `{ seg, id }`. A ref alone on its line gets its own line at the same
+ * id), as a bare name or `{ seg, id }`. A ref alone gets its own line at the same
  * indentation; an inline ref gets an inline sibling. Returns null when the
  * anchor is absent.
  */
 export function insertSegmentRef(
   text: string,
   rootPath: Path,
-  placement: { readonly seg: string; readonly id: string },
+  placement: string | { readonly seg: string; readonly id: string },
   anchor: string,
   relation: "before" | "after",
 ): string | null {
   const hit = refAt(text, rootPath, anchor);
   if (hit === null) return null;
   const { text: src, ref } = hit;
-  const newText = `{ seg: ${JSON.stringify(placement.seg)}, id: ${JSON.stringify(placement.id)} }`;
+  const newText =
+    typeof placement === "string"
+      ? JSON.stringify(placement)
+      : `{ seg: ${JSON.stringify(placement.seg)}, id: ${JSON.stringify(placement.id)} }`;
   const { comma, line } = trailerAfter(src, ref.span.end);
   if (startsLine(src, ref.span.start) && line !== null) {
     const indent = src.slice(lineStartOf(src, ref.span.start), ref.span.start);

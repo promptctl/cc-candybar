@@ -62,7 +62,7 @@ import {
   type RepoState,
 } from "./world";
 import type { Guide, Meter, Playback } from "./guide-api";
-import { cells, changeRow, inspectConfig, row, segments, themes } from "./preview";
+import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
 import { TAKEN } from "../src/daemon/foundations/delivery";
 
 // Where the deploy publishes the landscape explorer, relative to this page; null outside the deploy.
@@ -83,11 +83,9 @@ const PAUSE_AT_END_MS = 6000;
 
 // ── The session and the scenario clock ──
 //
-// One session for the life of the page: the scenario replaying, looping or
-// being seeked rewrites its transcript and moves its repository, as a session's
-// own turns would, but never takes away what the visitor did in the bar (an
-// open menu, a theme, a draft). Only "new session" starts another.
-let sessionId = crypto.randomUUID();
+// [LAW:one-source-of-truth] This is one recording. Its identity and transcript
+// survive layout changes, so "today" never bills an edit as another Claude run.
+const sessionId = crypto.randomUUID();
 let transcript = "";
 let moment: Required<Moment> = INITIAL_MOMENT;
 // A what-if reading lasts until the visitor resumes or seeks. The transcript
@@ -120,47 +118,48 @@ const onClock = ({
     : { ...rest, headTime: Math.floor(clockAt(headAt)) };
 
 seedWorld(onClock(INITIAL_REPO) as RepoState);
-// The simulated page serves without arming production socket resources.
-// The page is a process main of its own: it reads the machine it runs on (the
-// simulated one, under the node shims) once.
-// [LAW:single-enforcer] Its world is the daemon's: its clock reports into the
-// inbox the page's bar shows task throws from.
-const WORLD = daemonWorld(
-  (host, clock) => new DaemonLog(daemonPaths(host).log, clock),
-);
-const HOST = WORLD.host;
-// The environment the page's session reports: the world's, its Claude Code
-// directory the world's own.
-const SESSION_ENV = {
-  ...plainEnvironment(HOST.env),
-  CLAUDE_CONFIG_DIR: CLAUDE_DIR,
-};
-const paths = daemonPaths(HOST);
-const adapters = productionAdapters(paths, WORLD.log, WORLD.clock);
-const pageDaemon = createDaemon({
-  region: systemRegion(),
-  ...adapters,
-  renderer: inProcessRenderer(),
-  transcriptParser: () => inProcessParser(),
-  paths,
-  host: HOST,
-  bundle: {
-    digest: null,
-    path: "/app/dist/index.mjs",
-    node: [],
-    targets: [],
-  },
-  rendererName: DEFAULT_RENDERER_NAME,
-  // Its picks and history live only as long as the page.
-  sessionStorage: () => ephemeralSessionStorage(),
-  // Its sessions are the page's own, for as long as it is open.
-  sessionBook: () => ephemeralSessionFile(),
-  memoryLimitBytes: memoryLimitBytes(HOST.env),
-  clock: WORLD.clock,
-  exit: (code) => {
-    throw new Error(`the page's daemon asked to exit ${code}`);
-  },
-}).serve();
+// [LAW:effects-at-boundaries] Each preview owns its daemon, session picks,
+// watchers and ephemeral stores. Seeking within a recording keeps them alive.
+function preview() {
+  const world = daemonWorld(
+    (host, clock) => new DaemonLog(daemonPaths(host).log, clock),
+  );
+  const host = world.host;
+  // The environment the page's session reports: the world's, its Claude Code
+  // directory the world's own.
+  const env = {
+    ...plainEnvironment(host.env),
+    CLAUDE_CONFIG_DIR: CLAUDE_DIR,
+  };
+  const paths = daemonPaths(host);
+  const adapters = productionAdapters(paths, world.log, world.clock);
+  const pageDaemon = createDaemon({
+    region: systemRegion(),
+    ...adapters,
+    renderer: inProcessRenderer(),
+    transcriptParser: () => inProcessParser(),
+    paths,
+    host,
+    bundle: {
+      digest: null,
+      path: "/app/dist/index.mjs",
+      node: [],
+      targets: [],
+    },
+    rendererName: DEFAULT_RENDERER_NAME,
+    // Its picks and history live only as long as the page.
+    sessionStorage: () => ephemeralSessionStorage(),
+    sessionBook: () => ephemeralSessionFile(),
+    memoryLimitBytes: memoryLimitBytes(host.env),
+    clock: world.clock,
+    exit: (code) => {
+      throw new Error(`the page's daemon asked to exit ${code}`);
+    },
+  }).serve();
+  return { world, env, daemon: pageDaemon };
+}
+
+let current = preview();
 
 function lines(entry: Entry, at: number): object[] {
   const base = {
@@ -270,7 +269,7 @@ function startAt(seconds: number): void {
 }
 
 function hookData(): ClaudeHookData {
-  const now = Math.floor(nowSec());
+  const started = Math.floor(clockAt(0));
   const { context: used, fiveHour } = usageNow();
   const tokens = trial?.context === undefined ? moment.context : used * CONTEXT_WINDOW / 100;
   return {
@@ -301,11 +300,11 @@ function hookData(): ClaudeHookData {
     rate_limits: {
       five_hour: {
         used_percentage: fiveHour,
-        resets_at: now + 2 * 3600 + 17 * 60,
+        resets_at: started + 2 * 3600 + 17 * 60,
       },
       seven_day: {
         used_percentage: moment.sevenDay,
-        resets_at: now + 4 * 86400,
+        resets_at: started + 4 * 86400,
       },
     },
   };
@@ -316,6 +315,7 @@ async function daemon(
 ): Promise<Extract<Response, { ok: true }>> {
   // In the page there is no socket, so no reply timer to have fired, and the
   // answer in hand is the one the page draws.
+  const { daemon: pageDaemon } = current;
   const { resp, settled } = await pageDaemon.reply(
     request,
     () => false,
@@ -333,7 +333,7 @@ async function frame(size: Size): Promise<Frame> {
     v: PROTOCOL_VERSION,
     kind: "render",
     encoding: "frame",
-    ...keyedEnvironment(SESSION_ENV),
+    ...keyedEnvironment(current.env),
     hookData: hookData(),
     args: ["cc-candybar"],
     cwd: REPO,
@@ -396,18 +396,14 @@ async function activate(url: string): Promise<string | null> {
   return refused;
 }
 
-function clickThrough<T>(draw: (size: Size) => Promise<T>) {
-  return async (url: string, size: Size) => {
-    const refused = await activate(url);
-    return { ...(await draw(size)), refused };
-  };
+async function click(url: string, size: Size) {
+  const refused = await activate(url);
+  return { ...(await render(size)), refused };
 }
 
-const display = async (size: Size) => ({
-  lines: cells(await frame(size), sessionId),
-  source: currentConfig(),
-  refused: null as string | null,
-});
+async function display(size: Size) {
+  return { lines: cells(await frame(size), sessionId), source: currentConfig() };
+}
 
 // ── The player ──
 type Listener = (state: Playback & {
@@ -465,10 +461,15 @@ startAt(0);
 
 // A replacement starts with no menu or unsaved picks that could mask a file
 // setting. Seeking a different step in the same session preserves both.
-function newSession(): void {
-  pageDaemon.rediscover();
-  sessionId = crypto.randomUUID();
-  startAt(t);
+function newSession(start?: number): void {
+  const previous = current;
+  current = preview();
+  void previous.daemon.close().catch(error => console.error("Closing the previous preview failed", error));
+  if (start !== undefined) {
+    playing = false;
+    trial = null;
+  }
+  startAt(start ?? t);
   notify();
 }
 
@@ -479,7 +480,7 @@ export const transport = {
   landscape: __LANDSCAPE__,
   frame,
   render,
-  click: clickThrough(render),
+  click,
   // A new session over the bundled config: what the visitor's clicks wrote is
   // undone, and the daemon re-reads the config now, as a save's click does after it writes.
   restart: async (size: Size) => {
@@ -542,13 +543,13 @@ export const guide: Guide = {
   landscape: transport.landscape,
   duration: DURATION,
   scenario: transport.scenario,
-  render: display, click: clickThrough(display),
-  themes, segments, row, changeRow,
+  render: display, activate,
+  themes, segments, describe, changeRow, download,
   installPlugin, deployment,
-  apply(text) {
-    const warnings = inspectConfig(text, WORLD);
+  apply(text, start) {
+    const warnings = inspectConfig(text, current.world);
     writeConfig(text);
-    newSession();
+    newSession(start);
     return warnings;
   },
 };

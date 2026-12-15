@@ -23,12 +23,8 @@ export function Builder({
   const matches = guide.segments.filter((segment) =>
     (segment.name + " " + segment.description).toLowerCase().includes(filter.trim().toLowerCase()),
   );
-  const change = (names: string[]) => preview({ names });
-  const move = (index: number, offset: number) => {
-    const next = [...names];
-    next.splice(index + offset, 0, ...next.splice(index, 1));
-    change(next);
-  };
+  const move = (i: number, offset: -1 | 1) =>
+    preview({ move: names[i]!, anchor: names[i + offset]!, relation: offset === 1 ? "after" : "before" });
   return (
     <fieldset disabled={editing} className="builder">
       <legend>Design a row</legend>
@@ -58,7 +54,7 @@ export function Builder({
               ›
             </button>
             <button
-              onClick={() => change(names.filter((n) => n !== name))}
+              onClick={() => preview({ remove: name })}
               disabled={names.length === 1}
               aria-label={`Remove ${name}`}
             >
@@ -76,7 +72,11 @@ export function Builder({
       />
       <div className="catalog">
         {matches.map((s) => (
-          <button key={s.name} disabled={names.includes(s.name)} onClick={() => change([...names, s.name])}>
+          <button
+            key={s.name}
+            disabled={names.includes(s.name)}
+            onClick={() => preview({ add: s.name, after: names.at(-1)! })}
+          >
             <code>
               {names.includes(s.name) ? "✓" : "+"} {s.name}
             </code>

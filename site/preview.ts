@@ -1,5 +1,7 @@
+import { strToU8, zipSync } from "fflate";
 import { panelRows } from "../src/bar-window/panel-rows";
-import { describeLink } from "../src/click/read";
+import { describeLink, linkStretches } from "../src/click/read";
+import { isBarLink } from "../src/click/wire";
 import { revisionOf } from "../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { installedRoots, layerOf, sessionPlugins, snapshotOf } from "../src/daemon/config-discovery/discover";
@@ -7,17 +9,17 @@ import { diskFiles } from "../src/daemon/config-discovery/discovery-files";
 import { createGates } from "../src/daemon/foundations/gates";
 import { locations } from "../src/daemon/paths";
 import type { World } from "../src/host";
-import { hrefOfDrawnLink } from "../src/render/drawn-link";
 import type { Frame } from "../src/render/frame";
 import { LoadTable, loadOrigin } from "../src/renderer/render-cache";
 import { SessionState } from "../src/renderer/session-state";
 import { systemRegion } from "../src/utils/region";
-import { JSON5_DIALECT, setValue } from "../src/config/json5-edit";
+import { JSON5_DIALECT, insertSegmentRef, removeSegmentRef, setValue } from "../src/config/json5-edit";
 import { parseJson5Syntax } from "../src/config/loader/diagnostics";
+import { droppedPluginNotice, pluginList } from "../src/config/loader/plugins";
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { listResolvablePaletteNames } from "../src/themes/policy";
-import type { Cell, Row, RowChange } from "./guide-api";
-import { CONFIG_FILE, HOME, REPO } from "./world";
+import type { Cell, Download, Row, RowChange } from "./guide-api";
+import { CONFIG_FILE, HOME, REPO, currentConfig, deploymentFiles } from "./world";
 
 export const segments = Object.entries(DEFAULT_DSL_CONFIG.segments).flatMap(([name, segment]) =>
   segment.description ? [{ name, description: segment.description }] : [],
@@ -27,11 +29,39 @@ export const themes = listResolvablePaletteNames();
 
 // [LAW:one-source-of-truth] Re-read the applied file, including menu saves.
 // Only offer the single-row controls for a layout they can represent.
-export function row(source: string): Row | null {
-  const result = parseJson5Syntax(source);
-  if (result.kind !== "parsed" || !isPlainObject(result.value)) return null;
-  const { globals, root } = result.value;
+export function describe(source: string) {
+  const parsed = parseJson5Syntax(source);
+  if (parsed.kind === "invalid") throw new Error(parsed.issue.message);
+  if (!isPlainObject(parsed.value)) throw new Error("Expected a config object.");
+  // The deployment is the only plugin available to this simulated machine.
+  // A successful load of a listed definition always needs its companion files.
+  const deployment = Boolean(pluginList(parsed.value.plugins)?.length);
+  return { row: editableRow(parsed.value), deployment };
+}
+
+// [LAW:one-source-of-truth] The applied file decides what travels with it.
+// Pasting a plugin recipe into any editor must yield the same working kit.
+export function download(): Download {
+  const source = currentConfig();
+  if (!describe(source).deployment)
+    return {
+      filename: "config.json5",
+      bytes: strToU8(source).slice().buffer,
+      type: "text/plain;charset=utf-8",
+    };
+  const files = { "config.json5": source, ...deploymentFiles() };
+  const contents = Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)]));
+  return {
+    filename: "cc-candybar-deploy.zip",
+    bytes: zipSync(contents, { level: 0 }).slice().buffer,
+    type: "application/zip",
+  };
+}
+
+function editableRow({ globals, root, presets, insert }: Record<string, unknown>): Row | null {
   if (!isPlainObject(globals) || !isPlainObject(root)) return null;
+  // A preset can restage the visible root or override its palette.
+  if (globals.preset !== undefined || presets !== undefined || insert !== undefined) return null;
   const { palette } = globals;
   const names = root.h;
   if (typeof palette !== "string" || !themes.includes(palette)) return null;
@@ -46,9 +76,23 @@ export function row(source: string): Row | null {
 }
 
 export function changeRow(source: string, change: RowChange): string {
-  return "palette" in change
-    ? setValue(source, ["globals", "palette"], JSON.stringify(change.palette), JSON5_DIALECT)
-    : setValue(source, ["root", "h"], JSON.stringify(change.names), JSON5_DIALECT);
+  if ("palette" in change)
+    return setValue(source, ["globals", "palette"], JSON.stringify(change.palette), JSON5_DIALECT);
+  // Reuse the same splices as menu edits. Reprinting an array would drop
+  // hand-written comments, including comments on unrelated segments.
+  const root = ["root"] as const;
+  const removed = (name: string) => {
+    const rest = removeSegmentRef(source, root, name);
+    if (rest === null) throw new Error(`The row no longer contains ${name}.`);
+    return rest;
+  };
+  if ("remove" in change) return removed(change.remove);
+  const edited =
+    "move" in change
+      ? insertSegmentRef(removed(change.move), root, change.move, change.anchor, change.relation)
+      : insertSegmentRef(source, root, change.add, change.after, "after");
+  if (edited === null) throw new Error("The row changed. Check the updated config before editing.");
+  return edited;
 }
 
 // [LAW:single-enforcer] A normal reload keeps drawing the last working bar on
@@ -70,7 +114,11 @@ export function inspectConfig(text: string, world: World): readonly string[] {
   try {
     // A typo in a placement is recoverable on a running bar. A recipe silently
     // missing the very cell just added isn't ready to take home.
-    if (loaded.state.dropped.length) throw new Error(loaded.state.dropped.map((e) => e.message).join("\n"));
+    const errors = [
+      ...loaded.state.dropped.map((e) => e.message),
+      ...loaded.state.plugins.dropped.map(droppedPluginNotice),
+    ];
+    if (errors.length) throw new Error(errors.join("\n"));
     return loaded.warnings.map((w) => w.message);
   } finally {
     loaded.state.registry.dispose();
@@ -81,24 +129,18 @@ export function inspectConfig(text: string, world: World): readonly string[] {
 // [LAW:one-source-of-truth] Use the window's own resolved colours and the
 // matching frame's published destinations. An action name alone is not a URL.
 export function cells(frame: Frame, session: string): Cell[][] {
-  return panelRows(frame).map((row, y) => {
-    const cells: { link: Cell["link"]; runs: (typeof row.runs)[number][] }[] = [];
-    for (const [x, run] of row.runs.entries()) {
-      const link = frame.rows[y]!.runs[x]!.link;
-      const url = link === undefined ? undefined : hrefOfDrawnLink(link);
-      const last = cells.at(-1);
-      if (last && last.link?.url === url) {
-        last.runs.push(run);
-      } else {
-        cells.push({
-          link:
-            url === undefined
-              ? undefined
-              : { url, description: describeLink({ url, text: run.text }, session) },
-          runs: [run],
-        });
-      }
-    }
-    return cells;
-  });
+  return panelRows(frame).map((row, y) =>
+    linkStretches(frame.rows[y]!).map(({ start, end, url, text }) => ({
+      link:
+        url === undefined
+          ? undefined
+          : {
+              url,
+              label: text.trim(),
+              internal: isBarLink(url),
+              description: describeLink({ url, text: text.trim() }, session),
+            },
+      runs: row.runs.slice(start, end),
+    })),
+  );
 }

@@ -144,7 +144,7 @@ export const STEPS: readonly Step[] = [
     transcript: [{ kind: "tools", output: 300, calls: [
       { id: "task-1", name: "Task" }, { id: "task-2", name: "Task" }, { id: "task-3", name: "Task" }] }] },
   { at: 69, turn: 4, caption: "Context passes half the window", hook: { context: 112_000, costUsd: 1.9, fiveHour: 71, sevenDay: 52 } },
-  { at: 74, turn: 4, caption: "The 5-hour window turns to warning", hook: { context: 141_000, costUsd: 2.6, fiveHour: 83 },
+  { at: 74, turn: 4, caption: "The agents finish and Claude edits four files", hook: { context: 141_000, costUsd: 2.6, fiveHour: 83 },
     transcript: [{ kind: "results", ids: ["task-1", "task-2", "task-3"] }, { kind: "tools", output: 900, calls: [
       { id: "edit-2", name: "Edit" }, { id: "edit-3", name: "Edit" }, { id: "edit-4", name: "Edit" }, { id: "edit-5", name: "Edit" }] }],
     repo: { modified: ["src/storage/index.ts", "src/storage/disk.ts", "src/cache.ts"] } },

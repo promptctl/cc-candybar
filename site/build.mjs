@@ -57,11 +57,11 @@ const font = path.join(here, "..", "node_modules", "@fontsource-variable", "spac
 // [LAW:one-source-of-truth] The workbench reads the downloadable files. Give the
 // two JSON assets the copy loader without changing how dependencies import JSON.
 const files = [
-  "examples/recipes/session.json5", "examples/recipes/context.json5", "examples/recipes/git.json5",
+  "examples/recipes/builder.json5", "examples/recipes/session.json5", "examples/recipes/context.json5", "examples/recipes/git.json5",
   "examples/recipes/limits.json5", "examples/recipes/narrow.json5", "examples/plugin-deploy.json5",
   "examples/plugins/deploy/plugin.json5", "examples/plugins/deploy/deploy.json",
   "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
-  "docs/feeder-authoring.md", "docs/harmony.md",
+  "docs/feeder-authoring.md", "docs/harmony.md", "examples/harmony.json5", "src/config/shell-env.ts",
 ];
 const ctx = await context({
   entryPoints: {
@@ -84,7 +84,7 @@ const ctx = await context({
   plugins: [{
     name: "downloads",
     setup(build) {
-      build.onLoad({ filter: /\.(json5?|md)$/ }, ({ path: file, suffix }) =>
+      build.onLoad({ filter: /\.(json5?|md|ts)$/ }, ({ path: file, suffix }) =>
         suffix === "?download" ? { contents: readFileSync(file), loader: "copy" } : undefined);
     },
   }],
@@ -96,7 +96,7 @@ const ctx = await context({
   platform: "browser",
   target: "es2022",
   outdir: dist,
-  banner: { js: serving ? `new EventSource("/esbuild").addEventListener("change", () => location.reload());` : "" },
+  banner: { js: serving ? `if (!globalThis.candybarReload) { globalThis.candybarReload = new EventSource("/esbuild"); globalThis.candybarReload.addEventListener("change", () => location.reload()); }` : "" },
   alias,
   inject: [shim("globals.ts")],
   define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __SOURCE_DIGEST__: "undefined",

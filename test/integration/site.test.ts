@@ -161,9 +161,15 @@ describe("the dev server", () => {
     buildSite([built]);
     expect(fs.readFileSync(path.join(built, "transport.js"), "utf8")).not.toContain(RELOADS);
     expect(fs.readFileSync(path.join(built, "index.html"), "utf8")).toBe(fs.readFileSync(PAGE, "utf8"));
+    expect(fs.readFileSync(path.join(built, "live.html"), "utf8")).toBe(fs.readFileSync(TERMINAL, "utf8"));
     const links = fs.readFileSync(path.join(built, "llms.txt"), "utf8").matchAll(/\]\(\.\/([^)]*)\)/g);
     const documents = Array.from(links, match => match[1]!);
     expect(documents).toContain("schema/cc-candybar.schema.json");
+    for (const doc of documents.filter(name => name.endsWith(".md"))) {
+      const file = path.join(built, doc);
+      const linked = fs.readFileSync(file, "utf8").matchAll(/\]\((\.\.?\/[^)#]*)/g);
+      for (const match of linked) expect(fs.statSync(path.resolve(path.dirname(file), match[1]!)).size).toBeGreaterThan(0);
+    }
     for (const asset of ["guide.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
       expect(fs.statSync(path.join(built, asset)).size).toBeGreaterThan(0);
   });
@@ -191,6 +197,7 @@ test("a visitor can compare sessions, edit and export the running guide's config
     buildSite([out]);
     probed(`
       import assert from "node:assert/strict";
+      import { unzipSync, strFromU8 } from "fflate";
       import { readFileSync } from "node:fs";
       const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
       const example = name => readFileSync(${JSON.stringify(path.join(out, "examples") + "/")} + name, "utf8");
@@ -208,13 +215,11 @@ test("a visitor can compare sessions, edit and export the running guide's config
       const click = async (display, name) => {
         const item = display.lines.flat().find(c => c.link && c.runs.map(r => r.text).join("").trim() === name);
         assert.ok(item, "no " + name + " on " + text(display));
-        const result = await guide.click(item.link.url, size);
-        assert.equal(result.refused, null);
-        return result;
+        assert.equal(await guide.activate(item.link.url), null);
+        return draw();
       };
       const use = (name, time) => {
-        guide.scenario.seekSeconds(time);
-        assert.deepEqual(guide.apply(example("recipes/" + name + ".json5")), []);
+        assert.deepEqual(guide.apply(example("recipes/" + name + ".json5"), time), []);
       };
       use("session", 27);
       const opened = await click(await until("Finding the race"), "🍫");
@@ -234,25 +239,44 @@ test("a visitor can compare sessions, edit and export the running guide's config
       assert.match(text(warning), /12% left/);
       guide.scenario.adjust("context", 79);
       assert.ok(!text(await until("21% left")).includes("save a checkpoint"));
+      const warnEarlier = warning.source.replace("default: 20", "default: 30");
+      guide.apply(warnEarlier);
+      guide.scenario.adjust("context", 75);
+      assert.match(text(await until("25% left")), /save a checkpoint/);
+      guide.apply(warning.source);
       guide.scenario.seekSeconds(43);
-      assert.match(text(await draw()), /13,000/);
+      const compacted = new Intl.NumberFormat().format(13_000);
+      await until(compacted);
       for (const broken of ["{bad:", "{root:{h:['missing']}}", "{segments:{x:{template:'{{ if }}'}}}"]) {
         assert.throws(() => guide.apply(broken));
         assert.equal((await draw()).source, warning.source);
       }
-      const edit = warning.source.replace("left", "available");
+      const edit = warning.source.replace("}}% left", "}}% available");
       guide.apply(edit);
-      const exported = (await until("available")).source;
+      await until("available");
+      const exported = strFromU8(new Uint8Array(guide.download().bytes));
       assert.equal(exported, edit);
 
       const custom = "// My bar\\n{globals:{palette:'dracula', endcaps:'plain'}, root:{h:['model','context']}}";
       const themed = guide.changeRow(custom, {palette:"gruvbox"});
-      const moved = guide.changeRow(themed, {names:["context", "model"]});
+      const moved = guide.changeRow(themed, {move:"context",anchor:"model",relation:"before"});
       guide.apply(moved);
-      const bar = await until("13,000");
-      assert.deepEqual(guide.row(bar.source), {names:["context", "model"], palette:"gruvbox"});
+      const bar = await until(compacted);
+      assert.deepEqual(guide.describe(bar.source).row, {names:["context", "model"], palette:"gruvbox"});
       assert.ok(bar.source.includes("// My bar") && bar.source.includes("endcaps:'plain'"));
-      assert.equal(guide.row(example("recipes/limits.json5")), null);
+      assert.equal(guide.describe(example("recipes/limits.json5")).row, null);
+
+      assert.equal(guide.describe(moved.replace("endcaps:", "preset:'compact', endcaps:")).row, null);
+      assert.equal(guide.describe(moved.replace("root:", "insert:[{seg:'today',after:'model'}],root:")).row, null);
+
+      use("builder", 27);
+      const commented = (await draw()).source.replace('"context"', '/* space left */ "context"');
+      const withUsage = guide.changeRow(guide.changeRow(commented, {remove:"activity"}), {add:"today",after:"context"});
+      assert.ok(withUsage.includes("/* space left */"));
+      guide.apply(withUsage);
+      const total = text(await until("tokens")).split("☉").pop();
+      guide.apply(guide.changeRow(withUsage,{palette:"dracula"}));
+      assert.equal(text(await until("tokens")).split("☉").pop(), total, "editing re-billed the same work");
 
       use("limits", 80);
       await until("91%");
@@ -265,6 +289,17 @@ test("a visitor can compare sessions, edit and export the running guide's config
       await until("staging … rolling");
       guide.deployment(JSON.stringify({env:"production",state:"live"}));
       await until("production ✓ live");
+      const recipe = example("plugin-deploy.json5");
+      assert.throws(() => guide.apply(recipe.replace("./plugins/deploy", "./missing/deploy")), /missing/);
+      assert.equal((await draw()).source, recipe);
+      const kit = guide.download();
+      assert.equal(kit.filename, "cc-candybar-deploy.zip");
+      const files = unzipSync(new Uint8Array(kit.bytes));
+      const data = strFromU8(files["plugins/deploy/deploy.json"]);
+      const definition = strFromU8(files["plugins/deploy/plugin.json5"]);
+      assert.equal(strFromU8(files["config.json5"]), recipe);
+      assert.equal(definition, example("plugins/deploy/plugin.json5"));
+      assert.deepEqual(JSON.parse(data), {env:"production",state:"live"});
       guide.apply(exported);
       assert.match(text(await draw()), /available/);
       process.exit(0);

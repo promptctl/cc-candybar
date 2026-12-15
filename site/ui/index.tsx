@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { diagnosticMessage as message } from "../../src/utils/describe-value";
 import type { Guide, RowChange } from "../guide-api";
 import { Builder } from "./builder";
 import { download } from "./download";
@@ -7,10 +8,6 @@ import { Icon } from "./icons";
 import { Player, type Screen } from "./player";
 import { examples, keys, read, recipes, type Recipe } from "./recipes";
 import { Terminal } from "./terminal";
-
-function message(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 let noticeTimer: number;
 function tell(text: string) {
@@ -40,7 +37,11 @@ interface Props {
 
 function requested(): Recipe {
   const key = new URLSearchParams(location.search).get("recipe");
-  return keys.find((k) => k === key) ?? "session";
+  if (key === null) return "session";
+  const recipe = keys.find((k) => k === key);
+  if (recipe) return recipe;
+  tell("Unknown recipe. Showing Session replay.");
+  return "session";
 }
 
 function App({ guide, files, definition, data }: Props) {
@@ -61,7 +62,7 @@ function App({ guide, files, definition, data }: Props) {
   const active = useRef(key);
   const demo = useRef<HTMLElement>(null);
   const source = screen?.display.source ?? applied.current.get(key)!;
-  const selection = useMemo(() => (key === "builder" ? guide.row(source) : null), [guide, key, source]);
+  const { row: selection, deployment } = useMemo(() => guide.describe(source), [guide, source]);
   const draft = drafts[key] ?? source;
   const dirty = draft !== source;
 
@@ -72,9 +73,9 @@ function App({ guide, files, definition, data }: Props) {
     if (screen) applied.current.set(active.current, screen.display.source);
   }, [screen]);
 
-  function apply(text: string, target = key) {
+  function apply(text: string, target = key, start?: number) {
     try {
-      const notes = player.apply(text);
+      const notes = player.apply(text, start);
       applied.current.set(target, text);
       setWarnings(notes);
       setError("");
@@ -89,12 +90,11 @@ function App({ guide, files, definition, data }: Props) {
 
   function load(target: Recipe, initial = false) {
     const { scenario } = guide;
-    if (!apply(applied.current.get(target)!, target)) return;
+    if (!apply(applied.current.get(target)!, target, Object.values(recipes[target].moments)[0])) return;
     active.current = target;
     setKey(target);
     expand(false);
     setColumns(target === "narrow" ? 48 : 0);
-    scenario.seekSeconds(Object.values(recipes[target].moments)[0]!);
     if (target === "session" && !matchMedia("(prefers-reduced-motion: reduce)").matches) scenario.play();
     if (!initial || location.hash === "#demo") {
       demo.current!.focus({ preventScroll: true });
@@ -111,6 +111,12 @@ function App({ guide, files, definition, data }: Props) {
     load(target);
   }
 
+  function follow(event: MouseEvent, target: Recipe) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    choose(target);
+  }
+
   useLayoutEffect(() => {
     const stop = player.listen();
     load(key, true);
@@ -118,10 +124,7 @@ function App({ guide, files, definition, data }: Props) {
       const target = requested();
       if (target !== active.current) load(target);
     };
-    const build = (event: Event) => {
-      event.preventDefault();
-      choose("builder");
-    };
+    const build = (event: MouseEvent) => follow(event, "builder");
     const link = document.querySelector<HTMLAnchorElement>("[data-builder]")!;
     link.addEventListener("click", build);
     window.addEventListener("popstate", onNavigation);
@@ -200,10 +203,17 @@ function App({ guide, files, definition, data }: Props) {
             <button
               className="primary"
               disabled={dirty || !screen}
-              onClick={() => download(source, key === "deploy" ? { definition, data: deploy } : undefined)}
+              onClick={() => {
+                try {
+                  const filename = download(guide.download());
+                  tell("Requested download of " + filename);
+                } catch (error) {
+                  tell("Download failed. " + message(error));
+                }
+              }}
             >
               <Icon name="download" />
-              {key === "deploy" ? "Get deploy kit" : "Get config"}
+              {deployment ? "Get deploy kit" : "Get config"}
             </button>
           </div>
         </div>
@@ -276,7 +286,7 @@ function App({ guide, files, definition, data }: Props) {
             {note}
           </p>
         ))}
-        {key === "deploy" && (
+        {deployment && (
           <div className="deploy">
             <div className="options">
               <b>deploy.json</b>
@@ -325,12 +335,7 @@ function App({ guide, files, definition, data }: Props) {
                 className={k}
                 aria-current={key === k ? "true" : undefined}
                 href={`?recipe=${k}#demo`}
-                onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
-                    e.preventDefault();
-                    choose(k);
-                  }
-                }}
+                onClick={(e) => follow(e.nativeEvent, k)}
               >
                 <div className="stamp">
                   <Icon name={k} />

@@ -15,7 +15,7 @@ export const recipes = {
     title: "Know when to compact",
     question: "Flag the last 20% of context and see what a summary frees up.",
     lesson:
-      "The percentage is space left. Compare the same session before and after /compact. Later, the refactor leaves just 12%. Change the threshold in headroom to move the warning.",
+      "The percentage is space left. Compare the same session before and after /compact. Later, the refactor leaves just 12%. Edit the default for warnAt to move the warning.",
     file: "recipes/context.json5",
     moments: { "Heavy refactor": 80, "Before /compact": 35, "After /compact": 43 },
   },
@@ -61,23 +61,14 @@ export const recipes = {
     question: "Choose a palette and arrange the signals you care about.",
     lesson:
       "Choose a segment to add it. Use the arrows to reorder it. Some segments need a source such as SSH or tmux. The same layout can show different cells as data arrives.",
-    file: null,
+    file: "recipes/builder.json5",
     moments: { Editing: 24, Testing: 27, "Under load": 74 },
   },
 } as const;
 
 export type Recipe = keyof typeof recipes;
 export const keys = Object.keys(recipes) as Recipe[];
-const initialSelection = {
-  palette: "tokyo-night",
-  names: ["directory", "gitaculous", "model", "context", "activity"],
-};
-function compose({ palette, names }: typeof initialSelection): string {
-  return `{
-  globals: { palette: ${JSON.stringify(palette)} },
-  root: { h: ${JSON.stringify(names)} },
-}\n`;
-}
+// [LAW:no-silent-failure] A missing example should name the file that failed.
 export async function read(path: string) {
   const response = await fetch("./examples/" + path);
   if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}`);
@@ -88,7 +79,7 @@ export async function examples() {
   const pairs = await Promise.all(
     keys.map(async (key) => {
       const file = recipes[key].file;
-      return [key, file === null ? compose(initialSelection) : await read(file)] as const;
+      return [key, await read(file)] as const;
     }),
   );
   return new Map(pairs);

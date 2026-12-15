@@ -36,18 +36,34 @@ export interface DrawnLink {
  * stretches with none among them, and those fall away at the end.
  */
 export function linksOf({ rows }: Pick<Frame, "rows">): DrawnLink[] {
-  return rows.flatMap(({ runs }) => {
-    const stretches: Array<{ url: string | undefined; text: string }> = [];
-    for (const { link, text } of runs.filter((run) => run.text !== "")) {
-      const url = link === undefined ? undefined : hrefOfDrawnLink(link);
-      const last = stretches.at(-1);
-      if (last !== undefined && last.url === url) last.text += text;
-      else stretches.push({ url, text });
-    }
-    return stretches.flatMap(({ url, text }) =>
+  return rows.flatMap((row) =>
+    linkStretches(row).flatMap(({ url, text }) =>
       url === undefined ? [] : [{ url, text: text.trim() }],
-    );
-  });
+    ),
+  );
+}
+
+// [LAW:one-source-of-truth] A graphical host needs the same click boundaries
+// with the original runs' styles intact. The range is half-open.
+export function linkStretches({ runs }: Frame["rows"][number]) {
+  const stretches: Array<{
+    start: number;
+    end: number;
+    url: string | undefined;
+    text: string;
+  }> = [];
+  for (const [start, { link, text }] of runs.entries()) {
+    if (text === "") continue;
+    const url = link === undefined ? undefined : hrefOfDrawnLink(link);
+    const last = stretches.at(-1);
+    if (last !== undefined && last.url === url) {
+      last.text += text;
+      last.end = start + 1;
+    } else {
+      stretches.push({ start, end: start + 1, url, text });
+    }
+  }
+  return stretches;
 }
 
 export interface DecodedEffect {

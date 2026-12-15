@@ -1,68 +1,53 @@
 import { useLayoutEffect, useRef } from "react";
 import type { Cell, Guide } from "../guide-api";
+import { styleOf, useKeys } from "../../src/window-app/rows";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
 
-function Run({ run }: { run: Cell["runs"][number] }) {
-  const { fg, bg, attrs, text, underline, underlineColor } = run;
-  const reverse = attrs.includes("reverse");
+function identity(cell: Cell) {
+  return cell.runs[0]?.action ?? cell.link?.url ?? cell.runs.map((run) => run.text).join("");
+}
+
+function Line({ line, player }: { line: readonly Cell[]; player: Player }) {
+  const keys = useKeys(line.map(identity));
   return (
-    <span
-      className={attrs.join(" ")}
-      style={{
-        color: reverse ? (bg ?? "#191822") : fg,
-        backgroundColor: reverse ? (fg ?? "#fff") : bg,
-        textDecorationLine: [
-          underline && "underline",
-          attrs.includes("strike") && "line-through",
-          attrs.includes("overline") && "overline",
-        ]
-          .filter(Boolean)
-          .join(" "),
-        textDecorationColor: underlineColor,
-        textDecorationStyle: underline === "single" ? "solid" : underline === "curly" ? "wavy" : underline,
-      }}
-    >
-      {text}
-    </span>
+    <div className="line">
+      {line.map(({ link, runs }, x) => {
+        const content = runs.map((run, i) => (
+          <span key={i} className={run.attrs.join(" ")} style={styleOf(run)}>
+            {run.text}
+          </span>
+        ));
+        return link ? (
+          <button
+            key={keys[x]}
+            type="button"
+            title={link.description}
+            aria-label={link.label || link.description}
+            onClick={() => player.follow(link)}
+          >
+            {content}
+          </button>
+        ) : (
+          <span key={keys[x]}>{content}</span>
+        );
+      })}
+    </div>
   );
 }
 
 function Bar({ screen, player }: { screen: Screen; player: Player }) {
+  const { lines } = screen.display;
+  const keys = useKeys(
+    lines.map((line) => {
+      const anchor = line.find((cell) => cell.link);
+      return anchor ? identity(anchor) : "";
+    }),
+  );
   return (
     <div className="bar" aria-label="Interactive statusline" role="group">
-      {screen.display.lines.map((line, y) => (
-        <div className="line" key={y}>
-          {line.map(({ link, runs }, x) => {
-            const content = runs.map((run, i) => <Run key={i} run={run} />);
-            return link ? (
-              <button
-                key={x}
-                type="button"
-                title={link.description}
-                aria-label={
-                  runs
-                    .map((r) => r.text)
-                    .join("")
-                    .trim() || link.description
-                }
-                onClick={() =>
-                  player.follow(
-                    link.url,
-                    runs
-                      .map((r) => r.text)
-                      .join("")
-                      .trim(),
-                  )
-                }
-              >
-                {content}
-              </button>
-            ) : (
-              <span key={x}>{content}</span>
-            );
-          })}
-        </div>
+      {lines.map((line, y) => (
+        <Line key={keys[y]} line={line} player={player} />
       ))}
     </div>
   );
@@ -164,7 +149,7 @@ export function Terminal({ player, guide, screen, columns, setColumns }: Props) 
           value={columns}
           onChange={(e) => setColumns(Number(e.target.value))}
         >
-          <option value={0}>Fit{screen ? ` · ${screen.width} col` : ""}</option>
+          <option value={0}>Fit{screen && !columns ? ` · ${screen.width} col` : ""}</option>
           {[48, 80, 120, 200].map((n) => (
             <option key={n} value={n}>
               {n} col

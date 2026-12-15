@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { glyphs, isUnderlined, runColors, type Run } from "./paint.js";
 import type { PanelFrame } from "../bar-window/panel-protocol.js";
 
-function styleOf(run: Run): CSSProperties {
+export function styleOf(run: Run): CSSProperties {
   const { attrs } = run;
   const underlined = isUnderlined(run);
   const lines = [
@@ -31,7 +31,7 @@ interface Identity {
 // Match surviving siblings before allocating slots for new ones. A menu row
 // inserted above the bar or an item inserted before a pressed run keeps the
 // unchanged node alive. Changed labels can reuse a remaining positional slot.
-function useKeys(signatures: string[]): readonly number[] {
+export function useKeys(signatures: string[]): readonly number[] {
   const committed = useRef<readonly Identity[]>([]);
   const prior = committed.current;
   const groups = new Map<string, number[]>();

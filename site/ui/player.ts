@@ -1,4 +1,5 @@
-import type { Display, Guide, Playback } from "../guide-api";
+import { diagnosticMessage } from "../../src/utils/describe-value";
+import type { Cell, Display, Guide, Playback } from "../guide-api";
 
 export interface Screen {
   time: Playback;
@@ -12,11 +13,10 @@ export interface Screen {
 export class Player {
   private width = 100;
   private generation = 0;
-  private time!: Playback;
+  private time?: Playback;
   private lastSource = "";
   private dirty = false;
   private drawing = false;
-  private clicking = false;
 
   constructor(
     private guide: Guide,
@@ -36,39 +36,44 @@ export class Player {
     this.refresh();
   }
 
-  apply(text: string) {
-    const notices = this.guide.apply(text);
+  apply(text: string, start?: number) {
+    const notices = this.guide.apply(text, start);
     this.generation++;
+    this.lastSource = text;
     this.refresh();
     return notices;
   }
 
-  follow(url: string, description: string) {
-    if (!url.startsWith("cc-candybar://")) {
+  follow({ url, internal, label }: NonNullable<Cell["link"]>) {
+    if (!internal) {
       if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener");
       else this.tell(`This demo cannot open ${url}`);
       return;
     }
-    // Clipboard writes need the original click gesture. Start it now, even
-    // when a previous non-interactive draw is still pending.
-    if (this.clicking) return;
-    this.clicking = true;
-    this.generation++;
-    void this.draw(url, description).finally(() => {
-      this.clicking = false;
-      this.refresh();
-    });
+    // [LAW:no-ambient-temporal-coupling] Clipboard writes need the click's
+    // own gesture. An action can wait for permission without holding up a seek,
+    // another action or a new recipe. Redraw from the current clock on return.
+    const generation = this.generation;
+    void this.guide.activate(url).then(
+      (refused) => {
+        if (generation !== this.generation) return;
+        if (refused) this.tell(refused);
+        else this.tell("Activated " + label);
+        this.refresh();
+      },
+      (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),
+    );
   }
 
   private refresh() {
     this.dirty = true;
-    if (this.drawing || this.clicking) return;
+    if (this.drawing) return;
     this.drawing = true;
     queueMicrotask(async () => {
       try {
-        while (this.dirty && !this.clicking) {
+        while (this.dirty && this.time) {
           this.dirty = false;
-          await this.draw();
+          await this.draw(this.time);
         }
       } finally {
         this.drawing = false;
@@ -76,19 +81,18 @@ export class Player {
     });
   }
 
-  private async draw(url?: string, description?: string) {
-    const { width, time, generation } = this;
+  private async draw(time: Playback) {
+    const { width, generation } = this;
     const size = { width, rows: 40 };
     try {
-      const display = await (url ? this.guide.click(url, size) : this.guide.render(size));
+      const display = await this.guide.render(size);
       if (generation !== this.generation) return;
       this.show({ display, width, time });
-      if (display.refused) this.tell(display.refused);
-      else if (description && display.source !== this.lastSource)
-        this.tell("The preview file changed. Get config saves the current file.");
+      if (this.lastSource && display.source !== this.lastSource)
+        this.tell("The preview file changed. Your download includes the saved settings.");
       this.lastSource = display.source;
     } catch (e) {
-      this.tell(`Bar update failed. ${String(e)}`);
+      if (generation === this.generation) this.tell(`Bar update failed. ${diagnosticMessage(e)}`);
     }
   }
 }
