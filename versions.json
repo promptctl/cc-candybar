@@ -2,6 +2,203 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1113",
+      "ref": "refs/pull/1113/merge",
+      "sha": "9d5cfcac3d761b01bd4c13a9dd47fb333b363d35",
+      "timestamp": "2026-12-15T01:29:50.662Z",
+      "commits": [
+        {
+          "sha": "9d5cfcac3d761b01bd4c13a9dd47fb333b363d35",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T01:28:35Z",
+          "message": "Merge 542809764c461d6a54c64402782b3619199140af into 2d4a0c62b8a1c37aa758a54bdc22086ee5aa6da2\n"
+        },
+        {
+          "sha": "542809764c461d6a54c64402782b3619199140af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T18:28:18-07:00",
+          "message": "test(config): placement look and theme tests assert the tagged setting domain\n"
+        },
+        {
+          "sha": "a03398a5ce57ec88ca2c02dc570e64bc7ff5b7d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T18:25:43-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
+        },
+        {
+          "sha": "6117c0030767989c852c8496a4f3f3d5adad75b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:17:35-07:00",
+          "message": "refactor(config): authoredSetting dispatches exhaustively on the domain kind\n"
+        },
+        {
+          "sha": "1d9c31e28cab430fc85613935395164e916741ab",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:13:08-07:00",
+          "message": "refactor(dsl): cache policy lowers by stamped kind, segment layout and partials are read as resolved\n"
+        },
+        {
+          "sha": "54250a140ffc133cd7bbc9ed0487f4a51e21aa23",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:10:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\tsrc/config/dsl-types.ts\n#\tsrc/config/setting-control.ts\n"
+        },
+        {
+          "sha": "7e67b484084211a6e4a790678d6212cc90b88baf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:32:10-07:00",
+          "message": "refactor(config): the loader stamps a setting domain's arm, the authored config is derived from the loaded one, and the comma style is data\n"
+        },
+        {
+          "sha": "b8f0bcba78b67eb01e867442b8bad6c1804f60d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:17:21-07:00",
+          "message": "test(config): expect a merged segment's empty vars and partials and a tagged control domain\n"
+        },
+        {
+          "sha": "52f105b425ef9d20c958e475cc8f79c1b79b2517",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:12:43-07:00",
+          "message": "refactor(config): dispatch on a stamped arm by its tag, and drop the cache key list the schema already holds\n"
+        },
+        {
+          "sha": "469fa988bf1c3aebe1ea9b41ba354741a6af615b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:08:44-07:00",
+          "message": "style(config): format\n"
+        },
+        {
+          "sha": "ee26b3ccd3e64ca3363aff6770ae8d5102c8ad67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:07:35-07:00",
+          "message": "fix(debug): the config snapshot crosses builds in the shape a file writes, so a renderer and host of different builds still read it\n"
+        },
+        {
+          "sha": "9db3d54a62d76ee3e726bdb7737a5c3e11810e98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:04:26-07:00",
+          "message": "refactor(config): a config path is non-empty by type, a member's comma decides its removal, and a refused set names the step it met\n"
+        },
+        {
+          "sha": "a2d28d71d8072333779f3c12bf8397d4b70a9b2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:59:00-07:00",
+          "message": "refactor(config): persist targets and control domains dispatch through one tag table, cross-ref asks persist-or-reset once, and a template site carries its partial names\n"
+        },
+        {
+          "sha": "399f784d568164048be4705e65c6863013e52525",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:55:49-07:00",
+          "message": "refactor(config): a control domain carries its arm, a setting domain's arm is asked once, and both describe a flag and a range in one wording\n"
+        },
+        {
+          "sha": "885ffc429a04a2f1745ab59198428eebec6c1377",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:51:09-07:00",
+          "message": "test(config): pin a merged segment's resolved fields as literals and load the directory override through the loader\n"
+        },
+        {
+          "sha": "0953da8ecfc0a23da14cfe1516672bb6230a3f55",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:49:49-07:00",
+          "message": "refactor(config): a merged segment resolves its layout, vars and partials in one place, and every source joins through it\n"
+        },
+        {
+          "sha": "a31f76ecaf2c48739752e1735c77c0daa073df32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:45:44-07:00",
+          "message": "fix(config): a present-key union names its arms by own key, and cache's authored arms are separate from its stamped ones\n"
+        },
+        {
+          "sha": "4e24171aba63b2def08ce9bda24357365b88a067",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:34:54-07:00",
+          "message": "refactor(config): tighten the comma-style and control-arm notes\n"
+        },
+        {
+          "sha": "f02d3920635aa574b93e6f101c8028069f3506cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:30:51-07:00",
+          "message": "refactor(config): a merged segment carries its width, justify and truncate, resolved once at load\n"
+        },
+        {
+          "sha": "598c8b3a44f9da13bf77030e244c01bef33f3522",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:11:23-07:00",
+          "message": "refactor(config): the loader stamps each cache policy with its kind\n"
+        },
+        {
+          "sha": "fa5b5915dbd3883025b02f5d9a049514944132c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:27-07:00",
+          "message": "refactor(config): trim tables back to exhaustive switches; leave the session layer as it was\n"
+        },
+        {
+          "sha": "0cdf7b25b3b57fef6177259f960cd1e328eed871",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:33-07:00",
+          "message": "style(config): drop an unused import and format cross-ref\n"
+        },
+        {
+          "sha": "5379c65221724ac46e838a8de076b51dc11007f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:39-07:00",
+          "message": "refactor(config): a control domain's arm is asked once and its variation is a table per arm\n"
+        },
+        {
+          "sha": "2dab15e8b5e20e3efb89bacbfe3abaac9ba37ab9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:16-07:00",
+          "message": "refactor(config): a session key's slot in the layer is asked in one place\n"
+        },
+        {
+          "sha": "39031123c5e65a842ce84024c3c99a4c109714a1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:14-07:00",
+          "message": "refactor(config): a parsed file carries its text, so a read at an address asks one value\n"
+        },
+        {
+          "sha": "ff39547df1b396e872ff679fcbf1a90ba2a18cc8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:02:09-07:00",
+          "message": "refactor(config): the JSON5 editor carries a member's comma as style data and a set path as non-empty\n"
+        },
+        {
+          "sha": "75cb820be64ba3739cb17cbfc87a19b0be6b2d96",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:57:55-07:00",
+          "message": "refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1109",
       "ref": "refs/pull/1109/merge",
       "sha": "1ece6311fe37305e474d1cb43f0b595999d95a62",
@@ -231,189 +428,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T18:24:54-07:00",
           "message": "refactor: representation-first conditional removal (rest-of-src slice, partial) (#1108)\n\n* refactor(proc): meter every launch the same way and carry each termination's error from where it happens\n\n* refactor(segments): read every forge's PR answer and every porcelain line through one table\n\n* refactor(bar-window): read tmux's pane and client rows once into named fields, and an unheard client as one still locating\n\n* refactor(click): one ordered step list per click, and a direct link as one with no params\n\n* refactor(window-app): a run with no attributes has an empty list, and the currentColor decorations are one set\n\n* refactor(bar-pane): a pane not yet placed is an ordinary placement that shows nothing, and no hits is an empty map\n\n* refactor(proc): a launch timer not armed clears nothing\n\n* refactor(proc): the fake's streams always exist and only the piped reach the child, and a pid with no group is an ended one\n\n* refactor(attach): read BUN_OPTIONS words as one pattern of escaped or non-space characters\n\n* refactor(window-app): the canvas painter owns whether it paints, and one tick is scheduled at a time\n\n* style(proc): format\n\n* refactor(proc): every launch states its arguments, none being an empty list\n\n* refactor(bar-window): a pane's place is one record, read with its box\n\n* refactor(proc): every launch owner states its stats, an owner that keeps none passing the handle that counts nothing\n\n* refactor(proc): a launch's bound is parsed at admission, a timeout checks liveness itself, and a relayed pipe's late read error is a pipe event as a captured one's is\n\n* refactor(proc): each fake stream decides once whether the child sees it; comment markers sit on the units they govern\n\n* fix(segments): a porcelain header's value is the rest of its line; the header, entry and web-scheme tables are keyed by their known names\n\n* refactor: one spelling each for BUN_OPTIONS escaping, the session-write verbs and whether a run is underlined\n\n* refactor(window-app): each reason the canvas cannot paint is its own value, counted, and a lasting one is said\n\n* refactor(bar-pane): what the pane follows is one state, unplaced or placed with its stream held or failed\n\n* refactor(bar-window): each tmux fact a follower reads is one field, its format and its reading together; a row of the wrong width is refused, and a client not yet heard from is its own state\n\n* refactor(time): a one-shot timer and a repeating one are two functions, and a timer not armed cancels nothing, defined once\n\n* test: keep test files in their own formatting; only the edits the source changes need\n\n* style: lint fixes\n\n* refactor(proc): every owner names its warning sink and its stats; a timeout that is no positive span is the launch's failed result; a relayed pipe's late read error is a pipe event that signals nothing\n\n* fix(proc): a refused job signal is warned on stderr as its error, cause and all\n\n* test: args is required, so no case defaults it; preloadOption's output is pinned to a literal\n\n* refactor: the do-nothing callback is defined once, where the page bundle and the daemon both load it\n\n* fix(time): a repeating timer whose re-arm throws keeps the interval it had\n\n* refactor(bar-pane): whether the pane shows and whether the host hears it are each read once; a report carries the placement it is for\n\n* refactor(window): a panel run always carries its attributes, typed as the frame names them\n\n* refactor(window): whether a view paints on the canvas is decided where it is drawn; why the canvas cannot paint says whether it lasts, and each lasting reason is warned of once\n\n* refactor(bar-window): every tmux fact with a closed set of words refuses one outside it; floating is its own fact; an unreported client is locating\n\n* refactor: the git tables are their own key lists, the fake spawner says no-such-group as main did, a refused split's shape is the pane's place fields, and comments that restate code are cut\n\n* fix(bar-window): a pane's border style is read only for a floating pane, and any style but none takes a cell\n\n* refactor(proc): a launch bound is a Span, made once where each bound is defined; the run-time check and its spawn-error are gone\n\n* fix: a porcelain header keeps its whole value; each launch bound is named for what it bounds, the ps bound is shared, and the bound carries its one-source-of-truth marker\n\n* refactor(time): one deadline check serves the one-shot and the repeating timer\n\n* refactor: the daemon world carries its log and every warning sink reads one total mapping; the frame's attribute names are one page-safe list, checked against rich-js at compile time\n\n* refactor(window): a canvas that cannot paint warns through the engine's warn port; the glyph fixture checks each paint outcome\n\n* refactor(daemon): the daemon's shell makes the log its world carries\n\n* fix: a warning's mapping is its level and message; the global teardown resolves the clock and ps modules again\n\n* test(tmux-layout): cover the pane row's floating border parse\n\n* fix(window): the glyph fixture and the replay recording carry the attribute list every panel run now has\n\nA panel run always carries attrs (empty when it has none). The glyph\nfixture's hand-built runs omitted it, so the page's render threw and the\npanel mounted empty. The recorded session predated the always-present\nlist, so its replay differed in the run's fields. The session is recorded\nagain from the live WebKit window by the repo's capture."
-        }
-      ]
-    },
-    {
-      "version": "pr-1113",
-      "ref": "refs/pull/1113/merge",
-      "sha": "be954aceaa4343a10f5813fd33334e270e34b7f9",
-      "timestamp": "2026-12-15T00:22:29.471Z",
-      "commits": [
-        {
-          "sha": "be954aceaa4343a10f5813fd33334e270e34b7f9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T00:17:48Z",
-          "message": "Merge 6117c0030767989c852c8496a4f3f3d5adad75b0 into 4a28ef3b0d88debcb85eba171bccd35996fd6dc1\n"
-        },
-        {
-          "sha": "6117c0030767989c852c8496a4f3f3d5adad75b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:17:35-07:00",
-          "message": "refactor(config): authoredSetting dispatches exhaustively on the domain kind\n"
-        },
-        {
-          "sha": "1d9c31e28cab430fc85613935395164e916741ab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:13:08-07:00",
-          "message": "refactor(dsl): cache policy lowers by stamped kind, segment layout and partials are read as resolved\n"
-        },
-        {
-          "sha": "54250a140ffc133cd7bbc9ed0487f4a51e21aa23",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:10:40-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\tsrc/config/dsl-types.ts\n#\tsrc/config/setting-control.ts\n"
-        },
-        {
-          "sha": "7e67b484084211a6e4a790678d6212cc90b88baf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:32:10-07:00",
-          "message": "refactor(config): the loader stamps a setting domain's arm, the authored config is derived from the loaded one, and the comma style is data\n"
-        },
-        {
-          "sha": "b8f0bcba78b67eb01e867442b8bad6c1804f60d5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:17:21-07:00",
-          "message": "test(config): expect a merged segment's empty vars and partials and a tagged control domain\n"
-        },
-        {
-          "sha": "52f105b425ef9d20c958e475cc8f79c1b79b2517",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:12:43-07:00",
-          "message": "refactor(config): dispatch on a stamped arm by its tag, and drop the cache key list the schema already holds\n"
-        },
-        {
-          "sha": "469fa988bf1c3aebe1ea9b41ba354741a6af615b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:08:44-07:00",
-          "message": "style(config): format\n"
-        },
-        {
-          "sha": "ee26b3ccd3e64ca3363aff6770ae8d5102c8ad67",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:07:35-07:00",
-          "message": "fix(debug): the config snapshot crosses builds in the shape a file writes, so a renderer and host of different builds still read it\n"
-        },
-        {
-          "sha": "9db3d54a62d76ee3e726bdb7737a5c3e11810e98",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:04:26-07:00",
-          "message": "refactor(config): a config path is non-empty by type, a member's comma decides its removal, and a refused set names the step it met\n"
-        },
-        {
-          "sha": "a2d28d71d8072333779f3c12bf8397d4b70a9b2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:59:00-07:00",
-          "message": "refactor(config): persist targets and control domains dispatch through one tag table, cross-ref asks persist-or-reset once, and a template site carries its partial names\n"
-        },
-        {
-          "sha": "399f784d568164048be4705e65c6863013e52525",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:55:49-07:00",
-          "message": "refactor(config): a control domain carries its arm, a setting domain's arm is asked once, and both describe a flag and a range in one wording\n"
-        },
-        {
-          "sha": "885ffc429a04a2f1745ab59198428eebec6c1377",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:51:09-07:00",
-          "message": "test(config): pin a merged segment's resolved fields as literals and load the directory override through the loader\n"
-        },
-        {
-          "sha": "0953da8ecfc0a23da14cfe1516672bb6230a3f55",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:49:49-07:00",
-          "message": "refactor(config): a merged segment resolves its layout, vars and partials in one place, and every source joins through it\n"
-        },
-        {
-          "sha": "a31f76ecaf2c48739752e1735c77c0daa073df32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:45:44-07:00",
-          "message": "fix(config): a present-key union names its arms by own key, and cache's authored arms are separate from its stamped ones\n"
-        },
-        {
-          "sha": "4e24171aba63b2def08ce9bda24357365b88a067",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:34:54-07:00",
-          "message": "refactor(config): tighten the comma-style and control-arm notes\n"
-        },
-        {
-          "sha": "f02d3920635aa574b93e6f101c8028069f3506cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:30:51-07:00",
-          "message": "refactor(config): a merged segment carries its width, justify and truncate, resolved once at load\n"
-        },
-        {
-          "sha": "598c8b3a44f9da13bf77030e244c01bef33f3522",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:11:23-07:00",
-          "message": "refactor(config): the loader stamps each cache policy with its kind\n"
-        },
-        {
-          "sha": "fa5b5915dbd3883025b02f5d9a049514944132c1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:08:27-07:00",
-          "message": "refactor(config): trim tables back to exhaustive switches; leave the session layer as it was\n"
-        },
-        {
-          "sha": "0cdf7b25b3b57fef6177259f960cd1e328eed871",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:07:33-07:00",
-          "message": "style(config): drop an unused import and format cross-ref\n"
-        },
-        {
-          "sha": "5379c65221724ac46e838a8de076b51dc11007f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:05:39-07:00",
-          "message": "refactor(config): a control domain's arm is asked once and its variation is a table per arm\n"
-        },
-        {
-          "sha": "2dab15e8b5e20e3efb89bacbfe3abaac9ba37ab9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:04:16-07:00",
-          "message": "refactor(config): a session key's slot in the layer is asked in one place\n"
-        },
-        {
-          "sha": "39031123c5e65a842ce84024c3c99a4c109714a1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:03:14-07:00",
-          "message": "refactor(config): a parsed file carries its text, so a read at an address asks one value\n"
-        },
-        {
-          "sha": "ff39547df1b396e872ff679fcbf1a90ba2a18cc8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:02:09-07:00",
-          "message": "refactor(config): the JSON5 editor carries a member's comma as style data and a set path as non-empty\n"
-        },
-        {
-          "sha": "75cb820be64ba3739cb17cbfc87a19b0be6b2d96",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:57:55-07:00",
-          "message": "refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n"
         }
       ]
     },
