@@ -909,9 +909,9 @@ function drawSegment(
     };
     const layoutOf = (baseStyle: Style, disclosure?: Disclosure) =>
       ({
-        width: seg.width ?? "auto",
-        justify: seg.justify ?? "left",
-        truncate: seg.truncate ?? "right",
+        width: seg.width,
+        justify: seg.justify,
+        truncate: seg.truncate,
         baseStyle,
         // [LAW:dataflow-not-control-flow] Padding is uniform across every
         // line a segment contributes — inline rows AND dropped menu bands —

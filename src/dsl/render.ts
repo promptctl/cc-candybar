@@ -34,6 +34,7 @@ import {
   type LayoutNode,
   type ParseDecl,
   type PresetDecl,
+  type SegmentDecl,
   type SegmentNode,
   type SettingValue,
   type SourceDefault,
@@ -303,22 +304,24 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
   return joined;
 }
 
+// Whether a segment declares partials of its own: the merge resolves an
+// unwritten `partials` to none, so every segment answers.
+const ownsPartials = (seg: SegmentDecl): boolean =>
+  Object.keys(seg.partials).length > 0;
+
 // ─── CacheDecl → CachePolicy ─────────────────────────────────────────────────
 
-// Every key any CacheDecl arm is spelled by.
-type KeysOf<T> = T extends unknown ? keyof T : never;
-type CacheArm = KeysOf<CacheDecl>;
+type CacheKind = CacheDecl["kind"];
+type CacheOf = { [K in CacheKind]: Extract<CacheDecl, { kind: K }> };
 
-type Lower<C> = (
-  c: C,
-  helpers: HelperScope,
-  at: WorkingDirectory,
-) => CachePolicy;
-
-// [LAW:dataflow-not-control-flow] One row per CacheDecl arm, keyed by the one
-// property that spells it; the mapped type demands a row for every arm.
+// [LAW:dataflow-not-control-flow] One row per CacheDecl kind, stamped at load;
+// the mapped type demands a row for every kind.
 const CACHE_POLICY: {
-  readonly [K in CacheArm]: Lower<Extract<CacheDecl, Record<K, unknown>>>;
+  readonly [K in CacheKind]: (
+    cache: CacheOf[K],
+    helpers: HelperScope,
+    at: WorkingDirectory,
+  ) => CachePolicy;
 } = {
   ttl: (cache) => ({ kind: "ttl", durationMs: parseDuration(cache.ttl) }),
   watch_file: (cache, _helpers, at) => ({
@@ -330,21 +333,21 @@ const CACHE_POLICY: {
   never: () => ({ kind: "never" }),
 };
 
-function toCachePolicy(
-  cache: CacheDecl,
+// `kind` correlates the declaration with its row.
+function lowerCache<K extends CacheKind>(
+  kind: K,
+  cache: CacheOf[K],
   helpers: HelperScope,
   at: WorkingDirectory,
 ): CachePolicy {
-  // CacheDecl has no discriminator yet: its arm is the key with a row.
-  const arm = Object.keys(cache).find((key): key is CacheArm =>
-    Object.hasOwn(CACHE_POLICY, key),
-  );
-  if (arm === undefined)
-    throw new Error(
-      `Unknown CacheDecl arm — loader invariant violated: ${JSON.stringify(cache)}`,
-    );
-  return (CACHE_POLICY[arm] as Lower<CacheDecl>)(cache, helpers, at);
+  return CACHE_POLICY[kind](cache, helpers, at);
 }
+
+const toCachePolicy = (
+  cache: CacheDecl,
+  helpers: HelperScope,
+  at: WorkingDirectory,
+): CachePolicy => lowerCache(cache.kind, cache, helpers, at);
 
 // [LAW:one-source-of-truth] The authored parse step lowered onto the runtime
 // seam — the ONE place "no `parse:`" is read as the text arm. The regex
@@ -833,6 +836,10 @@ export function compileDslConfig({
     sharedTemplates.set(src, parsed);
     return parsed;
   };
+  const parseIn =
+    (scope: HelperScope) =>
+    (src: string): Template<RichText> =>
+      parse(src, scope);
   const stateKeyToVar = new Map(stateReads);
   // [LAW:one-source-of-truth] Actions resolve their set key → the reading
   // variable through the stateKeyToVar map, so an apply action and the picker
@@ -861,18 +868,13 @@ export function compileDslConfig({
     // other segment's templates (nor this one's siblings compiled against
     // plain `helpers`, like a layout node's `when`) can reach it
     // (candybar-templates-zh8b.53s). Segments that declare no partials parse
-    // against `helpers` unchanged — no new Defines, no new diagnostic
-    // surface for the common case.
-    const segDefines =
-      seg.partials === undefined
-        ? helpers
-        : compileHelpers(seg.partials, `segments.${segName}.partials`, helpers);
-    const segParse = (src: string): Template<RichText> =>
-      parse(src, segDefines);
-    // [LAW:one-source-of-truth] A template can share its parsed tree with
-    // every field and action using the same helpers. Segment-local partials
-    // give that segment its own scope, even for identical source text.
-    const read = seg.partials === undefined ? parseShared : segParse;
+    // through `parseShared`: a scope of their own would parse every identical
+    // source once per segment for nothing a template can see.
+    const read = ownsPartials(seg)
+      ? parseIn(
+          compileHelpers(seg.partials, `segments.${segName}.partials`, helpers),
+        )
+      : parseShared;
     const parseField = (src: string, field: string) => {
       try {
         return read(src);
@@ -1089,7 +1091,7 @@ export function compileDslConfig({
   // dispatch can reach, never shrinks it — a collision with a helper name is
   // already a load-time error) rather than replacing the generic answer.
   for (const [segName, seg] of Object.entries(config.segments)) {
-    if (seg.partials === undefined) continue;
+    if (!ownsPartials(seg)) continue;
     const segReadsInstant = templateInstants({
       reads: valueReads({
         names: instantNames,

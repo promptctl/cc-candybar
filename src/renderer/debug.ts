@@ -215,7 +215,6 @@ function buildSourceKindIndex(
     index.set(name, sourceKindOf(decl));
   }
   for (const [segName, seg] of Object.entries(config.segments)) {
-    if (!seg.vars) continue;
     for (const [varName, decl] of Object.entries(seg.vars)) {
       index.set(`${segName}.${varName}`, sourceKindOf(decl));
     }
