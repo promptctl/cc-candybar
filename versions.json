@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "709450cb67488df1554ef532ad627ac782f0331d",
+      "timestamp": "2026-12-15T10:06:41.248Z",
+      "commits": [
+        {
+          "sha": "709450cb67488df1554ef532ad627ac782f0331d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:04:42-07:00",
+          "message": "test(frame-feed): read 'no wake' and a click's wake from the feed's wake counts, not arrival gaps (#1124)\n\n* test(frame-feed): read 'no wake' and a click's wake from the feed's wake counts, not arrival gaps\n\nThe idle-warning test inferred that the frame counting the warning was no\nwake of its own from a >500 ms arrival gap; a late previous idle frame made\nan ordinary draw look like a wake (CI run 49508705441, gap 35 ms). It now\nasserts the feed's closing summary counts no wake of any cause. The\nstill-bar click test's frame-before-a-period check, the other cause\ninference, now reads the interaction wake count; its latency bound is\nmeasured from the first click's send like the second's.\n\n* test(frame-feed): assert both clicks' wakes and every wake cause at 0 without restating the cause list\n\n* test(frame-feed): match wake counts by name, not position, and name the interaction cause"
+        }
+      ]
+    },
+    {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
       "sha": "700ea6b748c938af2749a08a3b6c7ec2e6c1069d",
@@ -66,42 +81,6 @@
       ]
     },
     {
-      "version": "pr-1124",
-      "ref": "refs/pull/1124/merge",
-      "sha": "81ef367b702dd24ef05021718e40d8629de31f5a",
-      "timestamp": "2026-12-15T09:56:06.643Z",
-      "commits": [
-        {
-          "sha": "81ef367b702dd24ef05021718e40d8629de31f5a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T09:54:20Z",
-          "message": "Merge 57561fe22b9a969ab1b3f818df600c6a9029c14f into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
-        },
-        {
-          "sha": "57561fe22b9a969ab1b3f818df600c6a9029c14f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:54:08-07:00",
-          "message": "test(frame-feed): match wake counts by name, not position, and name the interaction cause\n"
-        },
-        {
-          "sha": "1b84c84a67c44e11691f00870efac6af34efa59c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:52:06-07:00",
-          "message": "test(frame-feed): assert both clicks' wakes and every wake cause at 0 without restating the cause list\n"
-        },
-        {
-          "sha": "159fafecc70ba1d34a26f5d5739f5a74425f0556",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:48:46-07:00",
-          "message": "test(frame-feed): read 'no wake' and a click's wake from the feed's wake counts, not arrival gaps\n\nThe idle-warning test inferred that the frame counting the warning was no\nwake of its own from a >500 ms arrival gap; a late previous idle frame made\nan ordinary draw look like a wake (CI run 49508705441, gap 35 ms). It now\nasserts the feed's closing summary counts no wake of any cause. The\nstill-bar click test's frame-before-a-period check, the other cause\ninference, now reads the interaction wake count; its latency bound is\nmeasured from the first click's send like the second's.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1123",
       "ref": "refs/pull/1123/merge",
       "sha": "7f4d5812aafa78ebe309a3fbb71e1efe70acc967",
@@ -141,21 +120,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-15T01:20:06-07:00",
           "message": "feat(settings): a per-segment setting is held by address at every level\n\nA file sets one segment's setting at `placements.<id>.<segment>.<setting>`,\nbeside its layout rather than in it, so a repository or a session can set a\nsegment's setting without holding any part of the arrangement.\n\n- The merge settles every address into the trees as each file is laid over\n  the ones beneath: a more specific level wins whichever form each level\n  used, and within one file the address outranks the layout node.\n- The session key spells the address with no preset, so every preset placing\n  it draws the pick; the session's own file holds it at the same address.\n- Save writes each unsaved per-segment setting at its address and never edits\n  a layout node; save-as-preset keeps writing on the copy it makes.\n- The bar's own cells answer the same declaration lookup, and\n  `presets.<p>.fixedPlacements` keeps loading.\n- Schema and authoring docs describe the addressed form.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "dd145338b6aba63399a897afe3fc3d4af14111f6",
-      "timestamp": "2026-12-15T05:54:44.351Z",
-      "commits": [
-        {
-          "sha": "dd145338b6aba63399a897afe3fc3d4af14111f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T22:53:13-07:00",
-          "message": "fix(config): one broken config file never takes the others down (#1121)\n\n* fix(config): one compile stage judges every template at load and is the build's only parser\n\nThe loader runs the compile stage over the config it validates, so a template\nthat does not parse in any field the build compiles refuses its file at load,\nat its path. The build runs the same stage with its own engine and only looks\ntemplates up.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(config): the load judges whether an action table can gate, and the validated config carries its gates\n\nDeriving the state and config write gates is part of validation: a file whose\nactions conflict is refused at load, naming the conflict, and every click and\nthe renderer read the gates off the config they act on. The gate modules move\nunder src/config so the loader can call them, and the daemon-wide key\nregistration, which nothing outside tests used, is deleted.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(config): one broken config file never takes the others down\n\nThe load takes the largest set of the chain's files that loads and names each\nfile it left out with its error, so the bar draws every other file in a\nrunning session, after a restart and in a directory first opened alike. One\nwrite rule, shared by a click and the host's landing, refuses a write only\nfor the files it leaves out, so saves beside a broken file land. A write's\nby-name reads look through the files the chain before it takes. A new\npreset's name skips every minted name a neighbour spells, and a neighbour\nthat cannot be read withholds only that save.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(test): a render or click whose client deadline lapses is asked again, as the real client calls it busy\n\nThe test helpers asked again on a TIMEOUT reply but failed on the client's\nown deadline lapsing, which the real client also calls busy. On a starved\nrunner that failed feed and reads-only e2e cases at random.\n\n* fix(config): the load line names each file it left out, and the managed-watch test drops its last-good premise\n\nA load that leaves a broken file out logged state=built with the file in\nfiles= and error=none, so the daemon log never said a file was dropped.\nThe line now carries broken= with each file and its error.\n\nThe managed-storage case for invalid config input waited for the old\nall-or-nothing failure and then for the broken file's plugin to keep\ndrawing; a broken file is now left out, so that premise is gone, and the\nwatch outliving one session is covered by the case's own later removal.\n\n* fix(config): one judgement per set of files names each file it leaves out\n\nLaw review pass 1 on #1121.\n\n- The load judges each set of files once, through one memoized judgement\n  that the search and the blame both read. An unreadable or unparseable file\n  goes through the same search, so the separate pre-check and its\n  syntax-shaped read failure are gone. A file left out is its own\n  ConfigError, which always names it; a chain error that names another\n  file is said as this file's. The bundled default's refusal carries its\n  cause.\n- Only an ActionTableConflict is a config conflict; any other throw while\n  deriving gates is a defect and propagates.\n- The write verbs live below config, so the gates no longer import the\n  click wire; the gate types sit below dsl-types.\n- The compile stage reads the one list of action templates.\n- A lapsed client deadline is asked again for a render, through the\n  TIMEOUT settle and backoff; a click's lapse is thrown, since the daemon\n  answers a click it read with its own outcome.\n- The unreadable-neighbour wording has one home; duplicate write-rule\n  short circuits are gone; refuseNewDrops excuses the drops of any file\n  the chain before left out, as data.\n- The reload test also shows a file left out is still watched: fixing it\n  draws it again.\n\n* fix(config): the set search is its own unit, and a write is judged by one load\n\nLaw review pass 2 on #1121.\n\n- The largest-set search and its blame live in loader/largest-set.ts, pure\n  over a judge and tested without a chain; the bundled default's refusal is\n  thrown as its ConfigError, file and line.\n- A written file the host cannot read is unreadable in the chain before the\n  write, as its neighbours are, never absent.\n- An unreadable file has one error (unreadableFile); the bar lists what the\n  host reads now ahead of what a drawn load read.\n- Template issues carry their location as keys, so a dotted name locates.\n- The renderer's proof and the host's landing load a written chain through\n  one loadForWrite.\n- A sample's failures carry its broken files; stale paths to the moved gate\n  modules are fixed; the compile stage's claim names what it judges.\n- Tests: the preset save beside an unreadable layer is refused naming it;\n  a config file that does not load is the bar's ⚠, naming it.\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
         }
       ]
     },
