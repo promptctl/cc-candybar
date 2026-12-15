@@ -2,7 +2,7 @@ import { Service, pollMs, routes, tests } from "../../examples/plugins/service/a
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type Inspection } from "../repair";
 import type { openConsole } from "./console";
-import { Engine } from "./engine";
+import type { Engine } from "./engine";
 
 type Shell = ReturnType<typeof openConsole>;
 export interface Page {
@@ -29,7 +29,7 @@ const commands = {
 
 // [LAW:no-ambient-temporal-coupling] Publish startup before the first render,
 // even if the terminal bundle has not arrived yet.
-export function launch(guide: Guide, files: Files, html = files["index.html"]!) {
+function launch(guide: Guide, files: Files, html = files["index.html"]!) {
   const service = new Service(html, files["poster.css"]!);
   guide.installPlugin("service", {
     ...files,
@@ -42,21 +42,20 @@ export function launch(guide: Guide, files: Files, html = files["index.html"]!) 
 // [LAW:one-source-of-truth] The editor's saved buffer, GET / and the
 // downloadable project all come from the same running Service instance.
 export function openSession(
-  host: HTMLElement,
-  mount: typeof openConsole,
   guide: Guide,
   files: Files,
-  service: Service,
   show: (view: View) => void,
+  connect: (progress: (text: string) => void) => Pick<Engine, "infer" | "stop">,
 ) {
+  let service = launch(guide, files);
   let page: Page | null = null;
   let history = "";
   let previous: string | undefined;
   let draft: string | undefined;
   let progress = "";
   let closed = false;
-  const model = new Engine(working);
-  const shell: Shell = mount(host, execute, interrupt);
+  const model = connect(working);
+  let shell: Shell | undefined;
 
   function display() {
     if (!closed)
@@ -152,14 +151,14 @@ export function openSession(
         return "Unknown command. Type /help.";
     }
   }
-  async function execute(message: string) {
+  async function execute(message: string, write: Shell["write"]) {
     if (message.startsWith("/") && !message.startsWith("/edit ")) {
       const output = manual(message);
-      shell.write(output, "note");
+      write(output, "note");
       remember(message + "\n" + output);
       return;
     }
-    if (message.length > 600) return shell.write("Use at most 600 characters per message.", "error");
+    if (message.length > 600) return write("Use at most 600 characters per message.", "error");
     working("Thinking…");
     try {
       const notes = await turn(
@@ -171,11 +170,11 @@ export function openSession(
           write: save,
           output(text, action) {
             if (closed) return;
-            if (action === "CHAT") shell.write("Qwen › " + text);
+            if (action === "CHAT") write("Qwen › " + text);
             else if (action) {
               working(action === "EDIT" ? "Editing…" : "Reading…");
-              shell.write("◆ " + text, "tool");
-            } else shell.write(text);
+              write("◆ " + text, "tool");
+            } else write(text);
           },
           preview(html) {
             draft = html;
@@ -200,29 +199,35 @@ export function openSession(
   }
 
   navigate("/");
-  shell.write("INBOX   ·   Box office", "heading");
-  shell.write("“" + incident + "”");
-  shell.write("\nMessage Qwen or type /help.", "note");
-  shell.write("First message downloads ~870 MB · WebGPU", "note");
-  shell.begin();
   // Only this mounted project polls. Reading the logs, interrupting Qwen
   // and testing a file never reset the observation window.
-  const timer = window.setInterval(() => {
+  const timer = globalThis.setInterval(() => {
     if (service.get("/health")) publish();
   }, pollMs);
   return {
     navigate,
     interrupt,
+    // [LAW:decomposition] The site and monitor are live while xterm loads.
+    attach(mount: (run: (message: string) => Promise<void>, stop: () => void) => Shell) {
+      const console = mount((message) => execute(message, console.write), interrupt);
+      shell = console;
+      console.write("INBOX   ·   Box office", "heading");
+      console.write("“" + incident + "”");
+      console.write("\nMessage Qwen or type /help.", "note");
+      console.write("First message downloads ~870 MB · WebGPU", "note");
+      console.begin();
+    },
     submit(command: string) {
+      if (!shell) return;
       if (!progress) return shell.submit(command);
       // Keep diagnostics available while the model occupies the prompt.
       if (Object.hasOwn(commands, command)) shell.write(manual(command), "note");
     },
     close() {
       closed = true;
-      window.clearInterval(timer);
+      globalThis.clearInterval(timer);
       model.stop();
-      shell.close();
+      shell?.close();
     },
   };
 }

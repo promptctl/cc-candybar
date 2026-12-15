@@ -2,9 +2,11 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
+import { route } from "../../examples/plugins/service/app.mjs";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Files, Guide } from "../guide-api";
-import { launch, openSession, type Page, type View } from "./session";
+import { openSession, type Page, type View } from "./session";
+import { Engine } from "./engine";
 
 hljs.registerLanguage("xml", xml);
 hljs.registerLanguage("css", css);
@@ -93,11 +95,10 @@ function Preview({ page, styles, navigate }: { page: Page | null; styles: string
           srcDoc={document}
           onLoad={(e) =>
             e.currentTarget.contentDocument?.addEventListener("click", (event) => {
-              const link = (event.target as Element).closest("a");
+              const link = (event.target as Element).closest("a[href]");
               if (!link) return;
               event.preventDefault();
-              const path = link.getAttribute("href") ?? "";
-              navigate(path.startsWith("/") ? path : "/" + path);
+              navigate(route(link.getAttribute("href")!, page.path));
             })
           }
         />
@@ -119,19 +120,23 @@ export function Qwen({ guide, files, reset }: Props) {
   const session = useRef<ReturnType<typeof openSession> | null>(null);
   const [view, show] = useState<View>();
   const [error, fail] = useState("");
+  const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     let disposed = false;
-    const app = launch(guide, files);
+    const app = openSession(guide, files, show, (progress) => new Engine(progress));
+    session.current = app;
     import("./console")
       .then(({ openConsole }) => {
-        if (!disposed) session.current = openSession(host.current!, openConsole, guide, files, app, show);
+        if (disposed) return;
+        app.attach((run, stop) => openConsole(host.current!, run, stop));
+        setReady(true);
       })
       .catch((error) => {
         if (!disposed) fail(diagnosticMessage(error));
       });
     return () => {
       disposed = true;
-      session.current?.close();
+      app.close();
       session.current = null;
     };
   }, [guide, files]);
@@ -150,7 +155,7 @@ export function Qwen({ guide, files, reset }: Props) {
             ...(view?.previous && { "/undo": "Undo" }),
           }),
         }).map(([command, label]) => (
-          <button key={command} disabled={!view} onClick={() => session.current?.submit(command)}>
+          <button key={command} disabled={!ready} onClick={() => session.current?.submit(command)}>
             {label}
           </button>
         ))}

@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
+:root { --ink: #251735; --sky: #ff8869; }
 body {
-  --ink: #251735; --sky: #ff8869;
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
   isolation: isolate; margin: 0; padding: 5vh 7vw 9vh; min-height: 100vh;
   color: var(--ink); font-family: system-ui, sans-serif;

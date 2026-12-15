@@ -156,6 +156,9 @@ importers:
       mobx-react-lite:
         specifier: 5.1.4
         version: 5.1.4(mobx@7.0.6)(react@19.3.1)
+      parse5:
+        specifier: 6.0.1
+        version: 6.0.1
       path-browserify:
         specifier: 1.0.1
         version: 1.0.1(patch_hash=557de3c49368a6655a7fb8a795342fe698717f3fa672f5c18476ee67c02d82f3)

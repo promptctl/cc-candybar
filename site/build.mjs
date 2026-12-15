@@ -74,7 +74,7 @@ const landscape = explorer === null ? null : explorer + "/";
 const pages = documentation(here);
 const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
 // [LAW:one-source-of-truth] The same manifest drives the downloads, the
-// simulated filesystem and each ZIP. Copy assets without bundling them.
+// simulated filesystem and each ZIP. Bundle the HTML parser for the portable kit.
 const files = [
   ...Object.values(catalog.recipes).map(file => `examples/${file}`),
   ...Object.entries(catalog.plugins).flatMap(([name, assets]) =>
@@ -83,6 +83,14 @@ const files = [
   "docs/feeder-authoring.md", "docs/harmony.md", "examples/harmony.json5", "src/config/shell-env.ts",
   "docs/live-sessions.md", "site/activity.ts", "site/live-session.ts", "site/connector.ts", "site/repair.ts", "site/ui/qwen.worker.ts",
 ];
+const parser = path.join(here, "..", "examples", "plugins", "service", catalog.plugins.service.parser);
+const license = readFileSync(path.join(here, "..", "node_modules", "parse5", "LICENSE"), "utf8");
+const parserBundle = await build({
+  entryPoints: [parser], write: false, bundle: true, format: "esm", minify: true,
+  banner: { js: "/* parse5\n" + license + "*/" },
+});
+const bundledParser = parserBundle.outputFiles.map(file => file.text).join("");
+const asset = file => file === parser ? bundledParser : readFileSync(file, "utf8");
 const ctx = await context({
   entryPoints: [
     ...Object.entries({
@@ -140,7 +148,7 @@ const ctx = await context({
         const read = name => {
           const file = path.join(here, "..", "examples", name);
           watchFiles.push(file);
-          return readFileSync(file, "utf8");
+          return asset(file);
         };
         const recipes = Object.fromEntries(Object.entries(catalog.recipes).map(([key, file]) => [key, read(file)]));
         const plugins = Object.fromEntries(Object.entries(catalog.plugins).map(([name, assets]) => [
@@ -149,7 +157,7 @@ const ctx = await context({
         return { loader: "copy", contents: JSON.stringify({ recipes, plugins }), watchFiles };
       });
       build.onLoad({ filter: /\.(json5?|md|ts|m?js|html|css)$/ }, ({ path: file, suffix }) =>
-        suffix === "?download" ? { contents: readFileSync(file), loader: "copy" } : undefined);
+        suffix === "?download" ? { contents: asset(file), loader: "copy" } : undefined);
     },
   }],
   loader: { ".css": "copy", ".svg": "copy", ".txt": "copy", ".html": "copy", ".woff2": "copy", "": "copy" },

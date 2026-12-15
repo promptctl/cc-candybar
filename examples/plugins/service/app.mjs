@@ -1,3 +1,5 @@
+import { parse } from "./html.mjs";
+
 // [LAW:one-source-of-truth] Both the in-tab host and Node serve these routes.
 // The browser supplies the same index.html that goes into the downloadable kit.
 const tickets = "/tickets";
@@ -17,24 +19,48 @@ const page = (title, message) =>
   message +
   '</p><a href="/">← Home</a></main>';
 
-// This project's landing page has one ticket link. Ignore comments and style
-// contents when inspecting it so an old, commented-out link cannot pass.
+// [LAW:one-source-of-truth] A link in the preview and the probe hit the
+// same route, including relative URLs, query strings and fragment links.
+export function route(href, from = home) {
+  const origin = "https://afterglow.local";
+  const base = from.startsWith("/") ? new URL(from, origin) : origin;
+  if (!URL.canParse(href, base)) return href;
+  const url = new URL(href, base);
+  return url.origin === origin ? url.pathname : href;
+}
+
+// [LAW:parse-dont-validate] Read real anchors, including nested labels, from
+// the served document. Comments, examples and data-href are not destinations.
 function inspect(html) {
-  const markup = html.replace(/<!--[\s\S]*?-->|<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
-  const link = /<a\s[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(markup);
-  const href = link?.[1] ?? link?.[2] ?? link?.[3];
+  const links = [];
+  let heading = false;
+  function visit(node) {
+    if (node.nodeName === "#text") return node.value;
+    if (!node.childNodes || ["script", "style", "template"].includes(node.tagName)) return "";
+    const label = node.childNodes.map(visit).join("").trim();
+    if (node.tagName === "h1" && label) heading = true;
+    if (node.tagName === "a") {
+      const attr = (name) => node.attrs.find(a => a.name === name)?.value;
+      links.push({ label, id: attr("id"), href: attr("href") });
+    }
+    return label;
+  }
+  visit(parse(html, { scriptingEnabled: false }));
+  const ticket = links.find(a => a.id === "box-office") ??
+    links.find(a => /tickets?/i.test(a.label)) ?? (links.length === 1 ? links[0] : undefined);
+  const href = ticket?.href && route(ticket.href);
   const warnings = [];
   const errors = [];
-  if (!/<h1\b[^>]*>\s*\S+?[^<]*<\/h1>/i.test(markup)) warnings.push("Missing event heading");
-  if (!markup.trim()) errors.push("Empty homepage");
+  if (!heading) warnings.push("Missing event heading");
+  if (!html.trim()) errors.push("Empty homepage");
   else if (!href) errors.push("Missing ticket link");
   else if (href !== tickets) warnings.push("Ticket link points to an unavailable page (" + href + ")");
-  return { href, warnings, errors };
+  return { heading, href, warnings, errors };
 }
 
 /** @param {string} html @param {string} styles */
 export function start(html, styles) {
-  const { errors, warnings, href } = inspect(html);
+  const { errors, warnings, href, heading } = inspect(html);
   const logs = [
     ...warnings.map((line) => "WARN  " + line),
     ...errors.map((line) => "ERROR " + line),
@@ -54,15 +80,14 @@ export function start(html, styles) {
     }
     return { status: 404, body: page("404", "That page doesn’t exist.") };
   }
-  return { html, href, logs, errors, warnings, get };
+  return { html, href, heading, logs, errors, warnings, get };
 }
 
 /** @param {ReturnType<typeof start>} app */
 export function tests(app) {
-  const html = app.get(home).body;
   return [
     { name: "Server can start", passed: !app.errors.length },
-    { name: "Homepage names the event", passed: /<h1\b[^>]*>[^<]+<\/h1>/i.test(html) },
+    { name: "Homepage names the event", passed: app.heading },
     {
       name: "Ticket link opens the box office",
       passed: app.href === tickets && app.get(app.href).status === 200,

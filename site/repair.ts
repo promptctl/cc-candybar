@@ -30,7 +30,13 @@ export interface InferenceRequest {
 export type Report =
   | { type: "loading"; text: string; progress: number }
   | { type: "chunk"; text: string }
-  | { type: "done"; content: string; input: number; output: number }
+  | {
+      type: "done";
+      content: string;
+      input: number;
+      output: number;
+      truncated?: boolean;
+    }
   | { type: "error"; message: string };
 export type Completion = Extract<Report, { type: "done" }>;
 export type Inference = (input: InferenceRequest, stream?: (text: string) => void) => Promise<Completion>;
@@ -77,13 +83,11 @@ export async function turn(message: string, session: Session, infer: Inference) 
   record({ at: now(), kind: "prompt" });
   const choice = await infer({
     system: selector,
-    user: message,
+    user: [session.history, "Current request: " + message].filter(Boolean).join("\n"),
     max: 12,
     grammar: message.startsWith("/edit ") ? 'root ::= "EDIT"' : grammar,
   });
   const action = choice.content.trim();
-  if (!isAction(action)) throw new Error("Qwen returned an unknown tool.");
-  const tool = tools[action].call;
   function usage(result: Completion, part: string, name?: string) {
     const key = id + "-" + part;
     record({
@@ -102,52 +106,55 @@ export async function turn(message: string, session: Session, infer: Inference) 
       stop: name ? "tool_use" : "end_turn",
     });
   }
+  if (!isAction(action)) {
+    usage(choice, "select");
+    throw new Error("Qwen returned an unknown tool.");
+  }
+  const tool = tools[action].call;
   const isTool = action !== "CHAT";
   usage(choice, "select", isTool ? tool.split(" ")[0] : undefined);
-  const finish = () => record({ at: now(), kind: "result", ids: [id] });
   const journal = ["You › " + message];
-  const changing = action === "EDIT";
-  let pending = isTool;
-  try {
-    if (isTool) {
-      session.output(tool, action);
-      if (!changing) {
-        const result = session.inspect(action);
-        session.output(result);
-        journal.push(tool + "\n" + result);
-        finish();
-        pending = false;
-      }
-    }
-    const user = [
-      "Support ticket: " + incident,
-      session.history,
-      "Open file index.html\n" + session.source,
-      ...journal.slice(1),
-      "User: " + message.replace(/^\/edit /, ""),
-    ]
-      .filter(Boolean)
-      .join("\n");
-    const result = await infer(
-      { system: changing ? edit : answer, user, max: changing ? 640 : 120, document: changing },
-      changing ? (text) => session.preview(documentText(text)) : undefined,
-    );
-    if (changing) {
-      const next = documentText(result.content);
-      if (!/<(?:!doctype html|html|main|body)\b/i.test(next))
-        throw new Error("Qwen did not return an HTML page. The file is unchanged.");
-      const resultText = session.write(next + "\n");
-      session.output(resultText);
-      journal.push(tool + "\n" + resultText);
-      finish();
-      pending = false;
-    } else {
-      session.output(result.content, "CHAT");
-      journal.push("Qwen › " + result.content);
-    }
-    usage(result, "finish");
-    return journal.join("\n");
-  } finally {
-    if (pending) finish();
+  function returned(text: string) {
+    record({ at: now(), kind: "result", ids: [id] });
+    session.output(text);
+    journal.push(tool + "\n" + text);
   }
+  const changing = action === "EDIT";
+  if (isTool) {
+    session.output(tool, action);
+    if (!changing) returned(session.inspect(action));
+  }
+  const user = [
+    "Support ticket: " + incident,
+    session.history,
+    "Open file index.html\n" + session.source,
+    ...journal.slice(1),
+    "User: " + message.replace(/^\/edit /, ""),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const result = await infer(
+    {
+      system: changing ? edit : answer,
+      user,
+      max: changing ? 640 : 120,
+      document: changing,
+    },
+    changing ? (text) => session.preview(documentText(text)) : undefined,
+  );
+  // [LAW:nothing-unseen] Inference used tokens even if its proposed edit
+  // cannot be saved. Only a returned tool earns a completion in the transcript.
+  usage(result, "finish");
+  if (changing) {
+    if (result.truncated) throw new Error("Qwen ran out of space. The incomplete edit was discarded.");
+    const next = documentText(result.content);
+    if (!/^<(?:!doctype\s+html|html|main|body)(?=[\s>])/i.test(next))
+      throw new Error("Qwen did not return an HTML page. The file is unchanged.");
+    returned(session.write(next + "\n"));
+  } else {
+    if (!result.content) throw new Error("Qwen returned an empty response.");
+    session.output(result.content, "CHAT");
+    journal.push("Qwen › " + result.content);
+  }
+  return journal.join("\n");
 }

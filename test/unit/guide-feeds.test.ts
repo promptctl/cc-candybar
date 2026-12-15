@@ -93,6 +93,7 @@ test("questions use the tool Qwen selected, its result and the conversation, wit
     requests.push(input);
     return answer(requests.length === 1 ? "HEALTH" : "I changed the file.");
   });
+  expect(requests[0]?.user).toContain(session.history);
   expect(requests[1]?.user).toContain(session.history);
   expect(requests[1]?.user).toContain("Observed HEALTH");
   expect(notes).toContain("How is the service?");
@@ -120,7 +121,7 @@ test("an interrupted HTML stream never publishes a partial page", async () => {
     }),
   ).rejects.toThrow("Interrupted");
   expect(files).toEqual([]);
-  expect(events.at(-1)).toMatchObject({ kind: "result", ids: ["turn-2"] });
+  expect(events.some((event) => event.kind === "result")).toBe(false);
 });
 
 test("only the final model document is saved, including open-ended changes outside the original incident", async () => {
@@ -144,3 +145,24 @@ test("invalid output cannot escape the available tools or overwrite the homepage
   ).rejects.toThrow("HTML page");
   expect(files).toEqual([]);
 });
+
+test.each([
+  [false, "Change the link inside <main>.", "HTML page"],
+  [true, "<!doctype html><main>unfinished", "out of space"],
+] as const)(
+  "rejected edits count inference but never report a completed write (%s)",
+  async (truncated, content, failure) => {
+    const { session, events, files } = fixture();
+    await expect(
+      turn("Update the link", session, async (request) =>
+        request.grammar ? answer("EDIT") : { ...answer(content), truncated, output: 640 },
+      ),
+    ).rejects.toThrow(failure);
+    expect(files).toEqual([]);
+    expect(events).toMatchObject([
+      { kind: "prompt" },
+      { kind: "response", calls: [{ name: "Edit" }] },
+      { kind: "response", usage: { output_tokens: 640 } },
+    ]);
+  },
+);

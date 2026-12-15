@@ -20,6 +20,7 @@
       "home": "index.html",
       "styles": "poster.css",
       "app": "app.mjs",
+      "parser": "html.mjs",
       "program": "serve.mjs"
     },
     "deploy": {

@@ -16,8 +16,6 @@ import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { WebSocket } from "ws";
-import { turn } from "../../site/repair";
-import type { Observation } from "../../site/activity";
 
 jest.setTimeout(60_000);
 
@@ -327,7 +325,7 @@ function probeGuide(scenario: string) {
         console.error("waiting for " + value);
         for (;;) {
           const result = await draw();
-          if (text(result).includes(value)) return result;
+          if (value instanceof RegExp ? value.test(text(result)) : text(result).includes(value)) return result;
           await new Promise(resolve => setTimeout(resolve, 50));
         }
       };
@@ -479,64 +477,84 @@ test("plugin files update the bar and travel with the applied configuration", ()
   `);
 });
 
-test("the monitor reports a broken service before inference, tracks failures and exports the edited site", async () => {
-  const source = fs.readFileSync(path.join(ROOT, "examples/plugins/service/index.html"), "utf8");
-  const events: Observation[] = [];
-  const edits: string[] = [];
-  await turn("Change the link", {
-    id: "turn-1", source, history: "", inspect: () => "No evidence yet",
-    write(html) { edits.push(html);return "Saved"; },
-    preview() {}, output() {}, record(e) { events.push(e); }, now: Date.now,
-  }, async request => ({
-    type: "done", content: request.grammar ? "EDIT" : source.replace("/book", "/tickets"), input: 100, output: 5,
-  }));
+test("the project serves the saved editor, probes before xterm loads and exports the last complete edit", () => {
   probeGuide(`
-    const {Service,tests} = await import(${JSON.stringify(path.join(ROOT, "examples/plugins/service/app.mjs"))});
+    import { tsImport } from "tsx/esm/api";
+    const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
+    const { route, Service } = await import("./examples/plugins/service/app.mjs");
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
-    const files=examples.plugins.service;
-    const boot = (html) => {
-      guide.installPlugin("service", {...files, "index.html":html});
-      return new Service(html,files["poster.css"]);
-    };
-    const publish = service => guide.setData("service",JSON.stringify(service.snapshot()));
-    const app=boot(files["index.html"]);
     guide.apply(examples.recipes.qwen, "qwen");
-    publish(app);
-    assert.equal(app.get("/book").status,404);
+    const files=examples.plugins.service;
+    const original=files["index.html"];
+    const repaired=original.replace('/book','./tickets?seat=4#pay');
+    let proposed, view, run;
+    const output=[];
+    const session=openSession(guide,files,next=>view=next,()=>({
+      stop() {},
+      async infer(request, preview) {
+        if (preview) {
+          const saved=view.source;
+          preview("<main>partial");
+          assert.equal(view.draft,"<main>partial");
+          assert.equal(view.source,saved);
+          if (view.page) assert.equal(view.page.body,saved);
+        }
+        return {type:"done",content:request.grammar?"EDIT":proposed,input:100,output:5};
+      },
+    }));
+    assert.equal(view.page.body,original);
+    assert.equal(view.source,original);
     const initial=text(await until("/health 503"));
     assert.match(initial,/Server running/);
     assert.match(initial,/1 warn/);
     assert.match(initial,/2 pass · 2 fail/);
     await until("0 tokens");
-    app.get("/health");
-    publish(app);
-    await until("2/2 failed");
+    await until(/503 · (?!1\\/1 )([0-9]+)\\/\\1 failed/);
     const brokenZip = unzipSync(new Uint8Array(guide.download().bytes));
-    assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),app.get("/").body);
-    app.state = "stopped";
-    assert.equal(app.get("/health"),null);
-    publish(app);
+    assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),original);
+    session.navigate("/book");
+    assert.equal(view.page.status,404);
+    session.attach(execute=>{
+      run=execute;
+      return { begin(){}, close(){}, write(line){output.push(line)}, submit:execute };
+    });
+    await run("/stop");
+    assert.equal(view.page,null);
     await until("/health offline");
-    const invalid=boot("<h1>Nothing to click</h1>");
-    publish(invalid);
+    await run("/restart");
+    proposed="<main><h1>Nothing to click</h1></main>";
+    await run("Remove all links");
     const crash=text(await until("Server failed"));
     assert.match(crash,/1 err/);
-    assert.equal(invalid.get("/"),null);
-    assert.ok(invalid.app.logs.some(line=>line.startsWith("ERROR")));
-    guide.record(${JSON.stringify(events)});
-    const running = boot(${JSON.stringify(edits[0])});
-    publish(running);
-    const repaired=text(await until("/health 200"));
-    assert.match(repaired,/4 pass · 0 fail/);
-    await until("Edit");
-    await until("210 tokens");
-    assert.match(repaired,/100\\/4,096/);
-    assert.equal(running.get(running.app.href).status,200);
-    assert.ok(tests(running.app).every(test=>test.passed));
+    assert.equal(view.page,null);
+    await run("/logs");
+    assert.match(output.at(-1),/ERROR/);
+    await run("/undo");
+    assert.equal(view.page.body,original);
+    proposed=repaired;
+    await run("Repair the link");
+    assert.equal(view.source,repaired);
+    assert.equal(view.page.body,repaired);
+    assert.equal(view.draft,undefined);
+    assert.match(text(await until("/health 200")),/4 pass · 0 fail/);
+    await until("✓ Edit");
+    assert.match(text(await until("420 tokens")),/100\\/4,096/);
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
-    assert.equal(strFromU8(bundle["plugins/service/index.html"]),running.get("/").body);
+    assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);
     assert.equal(strFromU8(bundle["plugins/service/app.mjs"]),example("plugins/service/app.mjs"));
+    assert.equal(strFromU8(bundle["plugins/service/html.mjs"]),example("plugins/service/html.mjs"));
+    session.navigate(route("./tickets?seat=4#pay"));
+    assert.equal(view.page.status,200);
+    assert.match(view.page.body,/Box office open/);
+    session.close();
+
+    const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');
+    assert.equal(decoy.get("/health").status,503);
+    assert.equal(decoy.get(decoy.app.href).status,404);
+    const nav=new Service(repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),'');
+    assert.equal(nav.get("/health").status,200);
+    assert.ok(nav.results.every(test=>test.passed));
 
     // An aggregate scans the whole Claude projects directory. A fresh live
     // source must be empty even if another session was just billing tokens.
