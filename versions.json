@@ -4,15 +4,22 @@
     {
       "version": "pr-1123",
       "ref": "refs/pull/1123/merge",
-      "sha": "224eda23bdbe1b60d84416c0b094c86e553d5f9a",
-      "timestamp": "2026-12-15T08:22:51.817Z",
+      "sha": "af1c3f5e1b8201f8125024720c1215bfc3b0c6d0",
+      "timestamp": "2026-12-15T08:49:46.221Z",
       "commits": [
         {
-          "sha": "224eda23bdbe1b60d84416c0b094c86e553d5f9a",
+          "sha": "af1c3f5e1b8201f8125024720c1215bfc3b0c6d0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T01:20:26-07:00",
-          "message": "Merge d4884a79dec3b7a3d454629063f37114ca2ef68a into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+          "timestamp": "2026-12-15T08:47:48Z",
+          "message": "Merge ab833ea4db9f272f7926392484f106ce9d34f870 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "ab833ea4db9f272f7926392484f106ce9d34f870",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T01:47:34-07:00",
+          "message": "fix(settings): settle addresses inside group bodies and refuse a preset pick an address overrides\n\nLaw-review pass 1 on #1123: settling reaches disclosure bodies through\nmapOpens; save-as-preset promises the new preset draws each pick; the\nvisible snapshot reads the drawn preset; the settings write tells key from\naddress by field, keeping the legacy preset field documented as unscoped;\nkey and variable spellings come from placement-identity; setting branches\nin config-changes are data; the dead cross-preset clash check is gone.\n"
         },
         {
           "sha": "d4884a79dec3b7a3d454629063f37114ca2ef68a",

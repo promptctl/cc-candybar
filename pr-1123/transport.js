@@ -40231,20 +40231,13 @@ function qualifiedLook(name) {
   return Object.hasOwn(QUALIFIED_LOOK, name) ? QUALIFIED_LOOK[name] : void 0;
 }
 function placementKeyScope(identity4) {
-  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
+  return `p${escapedIdent(identity4.preset)}.${addressScope(identity4)}`;
 }
 function placementOfKeyScope(scope) {
-  const [preset, id3, segment, ...more] = scope.split(".");
-  if (preset === void 0 || id3 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id3.startsWith("d") || !segment.startsWith("s"))
-    return void 0;
-  const parts = [preset, id3, segment].map(
-    (part) => unescapedIdent(part.slice(1))
-  );
-  return parts.includes(void 0) ? void 0 : {
-    preset: parts[0],
-    id: parts[1],
-    segment: parts[2]
-  };
+  const cut = scope.indexOf(".");
+  const preset = scope.startsWith("p") ? unescapedIdent(scope.slice(1, cut)) : void 0;
+  const address = addressOfScope(scope.slice(cut + 1));
+  return cut < 0 || preset === void 0 || address === void 0 ? void 0 : { preset, ...address };
 }
 var addressScope = ({ id: id3, segment }) => `d${escapedIdent(id3)}.s${escapedIdent(segment)}`;
 function addressOfScope(scope) {
@@ -40256,7 +40249,12 @@ function addressOfScope(scope) {
   return parsedId === void 0 || parsedSegment === void 0 ? void 0 : { id: parsedId, segment: parsedSegment };
 }
 function placementSettingKey(address, setting) {
-  const scope = addressScope(address);
+  return settingAt(addressScope(address), setting);
+}
+function placementSettingVariable(identity4, setting) {
+  return settingAt(placementKeyScope(identity4), setting);
+}
+function settingAt(scope, setting) {
   const name = setting.slice("look:".length);
   return setting === qualifiedLook(name) ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}` : `${PLACEMENT_DRAFT_NS}${scope}.${setting}`;
 }
@@ -70234,10 +70232,11 @@ function configureParts(ctx, node, decls) {
   const drafts = {};
   const controls = Object.entries(decls).map(([name, decl]) => {
     const key = placementSettingKey(identity4, name);
-    const variable = `${PLACEMENT_DRAFT_NS}p${ctx.presetIdent}.${key.slice(PLACEMENT_DRAFT_NS.length)}`;
+    const variable = placementSettingVariable(identity4, name);
     const slot = {
       preset: ctx.preset,
       id: id3,
+      segment: identity4.segment,
       setting: name,
       decl,
       key,
@@ -72035,6 +72034,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "scope",
   "seam",
   "secondary",
+  "segment",
   "segments",
   "sent",
   "server",
@@ -72885,6 +72885,7 @@ var C309 = /* @__PURE__ */ new Set([
   "variable",
   "preset",
   "id",
+  "segment",
   "setting",
   "decl",
   "key",
@@ -73051,7 +73052,15 @@ var C375 = /* @__PURE__ */ new Set(["kind", "storage"]);
 var C376 = literal("source");
 var C377 = /* @__PURE__ */ new Set(["kind", "slot"]);
 var C378 = literal("setting");
-var C379 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+var C379 = /* @__PURE__ */ new Set([
+  "preset",
+  "id",
+  "segment",
+  "setting",
+  "decl",
+  "key",
+  "beneath"
+]);
 var C380 = /* @__PURE__ */ new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
 var C381 = /* @__PURE__ */ new Set(["regex"]);
 var C382 = /* @__PURE__ */ new Set(["json"]);
@@ -76070,6 +76079,7 @@ function read_DraftSlot(v) {
     variable: field(o, "variable", string),
     preset: field(o, "preset", string),
     id: field(o, "id", string),
+    segment: field(o, "segment", string),
     setting: field(o, "setting", string),
     decl: field(o, "decl", read_SettingDecl),
     key: field(o, "key", string),
@@ -76710,6 +76720,7 @@ function read_PlacementSlot(v) {
   return {
     preset: field(o, "preset", string),
     id: field(o, "id", string),
+    segment: field(o, "segment", string),
     setting: field(o, "setting", string),
     decl: field(o, "decl", read_SettingDecl),
     key: field(o, "key", string),
@@ -84199,25 +84210,15 @@ function settled(beneath, own, ownNode) {
   return Object.keys(settings).length === 0 ? void 0 : settings;
 }
 function settleAddressed(config, beneath, own) {
-  const at = (address, node2) => {
-    const under2 = settingsAt(beneath, address);
-    const over3 = settingsAt(own, address);
-    return {
-      moved: under2 !== void 0 || over3 !== void 0,
-      settings: settled(under2, over3, node2)
-    };
-  };
+  const at = (address, node2) => settled(settingsAt(beneath, address), settingsAt(own, address), node2);
+  const container = (n) => ({
+    ...n,
+    children: n.children.map(node)
+  });
   const node = (n) => {
-    if (n.kind === "container") {
-      const children2 = n.children.map(node);
-      return children2.every((c, i) => c === n.children[i]) ? n : { ...n, children: children2 };
-    }
-    const { moved: moved2, settings } = at(
-      { id: placementId(n), segment: n.name },
-      n.settings
-    );
-    if (!moved2) return n;
-    const { settings: _was, ...rest3 } = n;
+    if (n.kind === "container") return container(n);
+    const { settings: _was, ...rest3 } = mapOpens(n, container);
+    const settings = at({ id: placementId(n), segment: n.name }, n.settings);
     return settings === void 0 ? rest3 : { ...rest3, settings };
   };
   const rows = (r) => Object.fromEntries(
@@ -84227,7 +84228,7 @@ function settleAddressed(config, beneath, own) {
   for (const [name, preset] of Object.entries(config.presets)) {
     const fixed2 = blank2();
     for (const cell3 of FIXED_PLACEMENTS) {
-      const { settings } = at(
+      const settings = at(
         { id: cell3, segment: cell3 },
         preset.fixedPlacements?.[cell3]
       );
@@ -84238,6 +84239,10 @@ function settleAddressed(config, beneath, own) {
       ...preset,
       ...root !== void 0 && { root },
       ...Object.keys(fixed2).length > 0 && {
+        // [LAW:types-are-the-program] exception: an address holds any
+        // setting, a bar cell only its implied ones. The load's check of the
+        // merged presets' bar cells (cross-ref.ts) is the one enforcer of
+        // that narrower domain, over both forms alike.
         fixedPlacements: fixed2
       }
     };
@@ -85816,11 +85821,15 @@ var settingsWrites = required(
       };
       if (!isPlainObject(item2) || typeof item2.value !== "string")
         return invalid;
-      const { key, preset, placement, segment, setting, value } = item2;
-      const fields4 = Object.keys(item2).length;
-      if (fields4 === 2 && nonEmpty2(key)) {
+      const { key, preset, placement, segment, setting, value, ...rest3 } = item2;
+      const extra = Object.keys(rest3).length > 0;
+      if (key !== void 0) {
+        const addressed = [preset, placement, segment, setting].some(
+          (v) => v !== void 0
+        );
+        if (!nonEmpty2(key) || extra || addressed) return invalid;
         writes2.push({ key, value });
-      } else if ((fields4 === 4 || fields4 === 5 && nonEmpty2(preset)) && nonEmpty2(placement) && nonEmpty2(segment) && nonEmpty2(setting)) {
+      } else if (!extra && (preset === void 0 || nonEmpty2(preset)) && nonEmpty2(placement) && nonEmpty2(segment) && nonEmpty2(setting)) {
         writes2.push({
           key: placementSettingKey({ id: placement, segment }, setting),
           value
@@ -89750,6 +89759,16 @@ function settingRelationProblems(declared, node) {
   );
 }
 function checkAddressedSettings(ctx, cfg, authored, presence2, rendered) {
+  const placedAt2 = /* @__PURE__ */ new Map();
+  for (const [key, tree] of rendered)
+    for (const node of walkNodes(tree))
+      if (node.kind === "segment") {
+        const address = addressScope({
+          id: placementId(node),
+          segment: node.name
+        });
+        placedAt2.set(address, [...placedAt2.get(address) ?? [], [key, node]]);
+      }
   for (const [id3, segments] of Object.entries(authored.placements ?? {})) {
     for (const [segment, settings] of Object.entries(segments)) {
       const path42 = ["placements", id3, segment];
@@ -89774,12 +89793,10 @@ function checkAddressedSettings(ctx, cfg, authored, presence2, rendered) {
       settingDomainProblems(declared, segment, settings).forEach(
         (m) => report2(`${where} ${m}`)
       );
-      for (const [key, tree] of rendered)
-        for (const node of walkNodes(tree))
-          if (node.kind === "segment" && node.name === segment && placementId(node) === id3)
-            settingRelationProblems(declared, node).forEach(
-              (m) => report2(`${where}, as placed in ${key}${m}`)
-            );
+      for (const [key, node] of placedAt2.get(addressScope({ id: id3, segment })) ?? [])
+        settingRelationProblems(declared, node).forEach(
+          (m) => report2(`${where}, as placed in ${key}${m}`)
+        );
     }
   }
 }
@@ -92536,7 +92553,7 @@ function visibleSettings(config, pick2) {
   const values2 = /* @__PURE__ */ new Map();
   for (const [name, row] of SETTING_ROWS)
     values2.set(row.sessionKey, spelled(globals, name));
-  for (const row of settingTable(config).placements)
+  for (const row of slotsOf(config, globals.preset))
     values2.set(
       row.key,
       settingSpelling(
@@ -92564,10 +92581,12 @@ function durableLanding(whole2, sessionPick, key) {
 function renderedGlobals(config, sessionPick) {
   return presetGlobals(config, presetOf(config, sessionPick).value);
 }
-var draftOf = (row, value) => {
-  const { address, setting } = placementSettingOfKey(row.key);
-  return { address, setting, key: row.key, value };
-};
+var draftOf = (row, value) => ({
+  address: { id: row.id, segment: row.segment },
+  setting: row.setting,
+  key: row.key,
+  value
+});
 function placementDraftsIn(config, preset, sessionPick) {
   return slotsOf(config, preset).flatMap((row) => {
     const { value } = placementFold(row, sessionPick(row.key));
@@ -92595,7 +92614,7 @@ function orderedGroups(config) {
   const ranges = /* @__PURE__ */ new Map();
   for (const row of settingTable(config).placements) {
     if (!rangeOf(row.decl)) continue;
-    const id3 = `${row.preset}\0${row.key.slice(0, row.key.lastIndexOf("."))}`;
+    const id3 = placementKeyScope(row);
     const group = ranges.get(id3) ?? [];
     group.push(row);
     ranges.set(id3, group);
@@ -103850,12 +103869,16 @@ function diffChanges(before, after) {
     return additions ?? (removals ? invertChanges(removals) : [change]);
   });
 }
-function onFixedPath(path42) {
-  return (path42.length < 1 || path42[0] === "presets") && (path42.length < 3 || path42[2] === "fixedPlacements") && (path42.length < 4 || isFixedPlacement(path42[3]));
-}
-var onAddressedPath = (path42) => path42.length < 1 || path42[0] === "placements";
-var isSettingLeaf = (path42) => path42[0] === "placements" ? path42.length === 4 : path42.length === 5 && onFixedPath(path42);
-var aboveSetting = (path42) => path42[0] === "placements" ? onAddressedPath(path42) && path42.length < 4 : onFixedPath(path42) && path42.length < 5;
+var SETTING_BRANCHES = [
+  {
+    along: (path42) => path42[0] === "presets" && (path42.length < 3 || path42[2] === "fixedPlacements") && (path42.length < 4 || isFixedPlacement(path42[3])),
+    leaf: 5
+  },
+  { along: (path42) => path42[0] === "placements", leaf: 4 }
+];
+var branchesOf = (path42) => SETTING_BRANCHES.filter((b) => path42.length === 0 || b.along(path42));
+var isSettingLeaf = (path42) => branchesOf(path42).some((b) => path42.length === b.leaf);
+var aboveSetting = (path42) => branchesOf(path42).some((b) => path42.length < b.leaf);
 function fixedLeafInsertions(before, after, at) {
   if (!aboveSetting(at)) return void 0;
   const root = parseDocument(after);
@@ -106402,6 +106425,21 @@ var drawnHolds = (at, unsettled) => (into, _was, _will, after) => {
     );
   return bar;
 };
+var presetDraws = (preset, placements) => (into, was, will, after) => {
+  const bar = barChanges(into, was, will, after);
+  const drawn = new Map(
+    settingTable(bar).placements.filter((row) => row.preset === preset).map((row) => [`${row.id}\0${row.setting}`, row.beneath])
+  );
+  const overridden = placements.filter(({ id: id3, setting, value }) => {
+    const beneath = drawn.get(`${id3}\0${setting}`);
+    return beneath === void 0 || settingSpelling(beneath) !== settingSpelling(value);
+  });
+  if (overridden.length > 0)
+    throw new BadVerbArgs(
+      `refused: a per-segment setting held by address over the new preset "${preset}" would draw instead of ${overridden.map(({ id: id3, setting }) => `${id3}.${setting}`).join(", ")} \u2014 save the picks to that level, or reset the address there first`
+    );
+  return bar;
+};
 function refuseHidden(into, was, will) {
   if (into.above.length === 0) return;
   const hidden = hiddenBy(into, was(), will);
@@ -106551,9 +106589,8 @@ function writeSettings(store, layer, pairs3, placements, promise) {
   );
   return commit2(store, into, before, after, promise);
 }
-function withPlacements(text7, under2, file, placements, own) {
-  const landed = /* @__PURE__ */ new Map();
-  return placements.reduce((prior, { preset, id: id3, setting, value }) => {
+function withPlacements(text7, under2, file, preset, placements) {
+  return placements.reduce((prior, { id: id3, setting, value }) => {
     if (isFixedPlacement(id3))
       return setValue(
         prior,
@@ -106561,23 +106598,14 @@ function withPlacements(text7, under2, file, placements, own) {
         json5Text(value),
         JSON5_DIALECT
       );
-    const acc = own(prior, under2, preset, id3);
+    const acc = ownRow(prior, under2, preset, id3);
     const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
-    const spelled3 = json5Text(value);
-    const slot = `${placement.path.join(".")}\0${id3}\0${setting}`;
-    const rival = landed.get(slot);
-    if (rival !== void 0 && rival.value !== spelled3) {
-      throw new BadVerbArgs(
-        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id3}.${setting}: reset one of the drafts`
-      );
-    }
-    landed.set(slot, { preset, value: spelled3 });
     const set2 = setPlacementSetting(
       ensureAuthored(acc, placement),
       placement.path,
       id3,
       setting,
-      spelled3
+      json5Text(value)
     );
     if (set2 === null) {
       throw new BadVerbArgs(
@@ -106711,15 +106739,12 @@ function writePreset(store, layer, from, globals, picks, placements) {
   );
   const placed3 = writtenOnly(
     into,
-    () => withPlacements(
-      after,
-      under2,
-      into.path,
-      placements.map((p2) => ({ ...p2, preset: name })),
-      ownRow
-    )
+    () => withPlacements(after, under2, into.path, name, placements)
   );
-  return { name, config: commit2(store, into, before, placed3, barChanges) };
+  return {
+    name,
+    config: commit2(store, into, before, placed3, presetDraws(name, placements))
+  };
 }
 function writeThemeDefault(store, layer, theme24, look) {
   const into = seenBy(layer, (file) => store.read(file));
@@ -108021,7 +108046,7 @@ function journaled(verb, sid, context2, ctx, effects, handler, received, animate
       for (const row of settingTable(scoped.wholeConfigFor(origin, sid)).placements) {
         const floor3 = rangeOf(row.decl)?.atLeast;
         if (floor3 === void 0) continue;
-        const floorKey = row.key.slice(0, -row.setting.length) + floor3;
+        const floorKey = placementSettingKey(row, floor3);
         if (touched.has(row.key) && !touched.has(floorKey))
           guards.add(floorKey);
         if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);
