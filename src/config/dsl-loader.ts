@@ -945,9 +945,9 @@ function judgeRenderable(
     return refuse();
   }
   const validated = { ...resolved, gates: derived.gates } as ValidatedConfig;
-  // [LAW:single-enforcer] Whether the config's templates build is the compile
-  // stage's judgement, the very one the build runs: no text the loader takes
-  // can make the build throw.
+  // [LAW:single-enforcer] Whether the config's templates build is judged over
+  // the very sites and scopes the build folds (foldSites): no text the loader
+  // takes can make the build throw.
   const lineOf = keyLocator(source);
   issues.push(
     ...judgeTemplates(validated).map(({ at, message }) => ({

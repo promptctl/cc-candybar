@@ -3,19 +3,23 @@
 // verdict must never stand in for a text it did not judge, nor for one judged
 // in a scope that differs.
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import { templateJudgement } from "../../src/config/loader/judge-templates";
 
 const FILE = "<judge>";
-const sound = parseAndValidate(
-  FILE,
-  `{ helpers: { row: "<{{ . }}>" },
+const SOUND = `{ helpers: { row: "<{{ . }}>" },
      segments: { a: { template: '{{ include "row" "x" }}' },
                  p: { partials: { mine: "[{{ . }}]" },
-                      template: '{{ include "mine" "y" }}' } } }`,
-);
+                      template: '{{ include "mine" "y" }}' } } }`;
+const sound = parseAndValidate(FILE, SOUND);
 
 describe("a template's verdict carries only to its own text in its own scope", () => {
-  test("the sound config loads", () => {
-    expect(sound.segments.a!.template).toBe('{{ include "row" "x" }}');
+  test("a config a live one already judged parses none of its templates again", () => {
+    const before = templateJudgement();
+    const again = parseAndValidate(FILE, SOUND);
+    const after = templateJudgement();
+    expect(after.parsed - before.parsed).toBe(0);
+    expect(after.reused).toBeGreaterThan(before.reused);
+    expect(again.segments.p!.template).toBe(sound.segments.p!.template);
   });
 
   test("a text no config judged is parsed, and refused where it fails", () => {
