@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1122",
-      "ref": "refs/pull/1122/merge",
-      "sha": "54d72277a36346feedc9ae5ae3c9bc85d4ce0336",
-      "timestamp": "2026-12-15T05:35:31.960Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "d50d86096ec2df9d77e15b506829a4f407b80650",
+      "timestamp": "2026-12-15T05:39:34.285Z",
       "commits": [
         {
-          "sha": "54d72277a36346feedc9ae5ae3c9bc85d4ce0336",
+          "sha": "d50d86096ec2df9d77e15b506829a4f407b80650",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T05:34:20Z",
-          "message": "Merge dfc0f55bdf39d16ed9d412b3ebb0754127462262 into 305191bed53d70d3109dce8dfad3571686a13b46\n"
-        },
-        {
-          "sha": "dfc0f55bdf39d16ed9d412b3ebb0754127462262",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T22:34:09-07:00",
-          "message": "fix(test): every in-worker daemon has an empty home of its own, so no request reads the account's\n\nLaw review pass 1 on #1122: the leak was in the shared helper, not one case.\nThe per-case home, its comment and the assertion inside the wait are gone;\nthe restart case's ordering note lives once, at the wait that needs it.\n"
-        },
-        {
-          "sha": "6efed5004cc7e786c7318e5548d12111ab4b7d69",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T22:28:04-07:00",
-          "message": "test: fix two worker-tier flakes from a scan of the account's transcripts and an unawaited launch\n\nThe reads-only pane case sent an empty environment, so its request named no\nClaude config dir and the daemon's today scan walked the account's own\n~/.claude/projects, which on a busy machine outlasts the test. The case now\nreports the suite's environment, and hands the daemon a case-owned home whose\nClaude directory cannot be listed, so a scan of the account's directory fails\nthe case at once.\n\nThe restart case closed its daemon once the commit read reached git, but the\nremote read launched beside the status could still be starting, and the close\nkilled it before it wrote its call. The case now waits for both.\n"
+          "timestamp": "2026-12-14T22:38:14-07:00",
+          "message": "test: fix the reads-only pane and restart-launch worker-tier flakes (#1122)\n\n* test: fix two worker-tier flakes from a scan of the account's transcripts and an unawaited launch\n\nThe reads-only pane case sent an empty environment, so its request named no\nClaude config dir and the daemon's today scan walked the account's own\n~/.claude/projects, which on a busy machine outlasts the test. The case now\nreports the suite's environment, and hands the daemon a case-owned home whose\nClaude directory cannot be listed, so a scan of the account's directory fails\nthe case at once.\n\nThe restart case closed its daemon once the commit read reached git, but the\nremote read launched beside the status could still be starting, and the close\nkilled it before it wrote its call. The case now waits for both.\n\n* fix(test): every in-worker daemon has an empty home of its own, so no request reads the account's\n\nLaw review pass 1 on #1122: the leak was in the shared helper, not one case.\nThe per-case home, its comment and the assertion inside the wait are gone;\nthe restart case's ordering note lives once, at the wait that needs it."
         }
       ]
     },
@@ -84,21 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:37:22-07:00",
           "message": "fix(config): one compile stage judges every template at load and is the build's only parser\n\nThe loader runs the compile stage over the config it validates, so a template\nthat does not parse in any field the build compiles refuses its file at load,\nat its path. The build runs the same stage with its own engine and only looks\ntemplates up.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "305191bed53d70d3109dce8dfad3571686a13b46",
-      "timestamp": "2026-12-15T02:46:46.011Z",
-      "commits": [
-        {
-          "sha": "305191bed53d70d3109dce8dfad3571686a13b46",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:45:35-07:00",
-          "message": "refactor(daemon): remove accidental conditionals by fixing representations (daemon-2 slice, partial) (#1109)\n\n* refactor(usage): a session with nothing folded holds the empty record\n\n* refactor(watchers): counters always exist and a window's fold starts from its identity\n\n* refactor(plugin-storage): one reread decides whether a generation keeps its folder\n\n* refactor(git): the PR's key is unkeyed, owed or current, one state\n\n* refactor(window): every wait carries its cancel, a timerless one cancelling nothing\n\n* refactor(webkit): a peer without panel ports holds ports that tell nobody\n\n* refactor(sighting): one table names the fact each hook section's failure is\n\n* refactor(pricing): one reading of a message's token counts for every price and sum\n\n* refactor(tmux-source): an unread server and a moved foreground are located apart\n\n* refactor(validators): a keyspace is one of two nouns, and each spec kind has its validator row\n\n* style(usage): format\n\n* refactor(git): a pass's failures are one reading of its outcome, and each PR key's lookup is its own in flight\n\n* refactor(today): a session's days outside its set are empty, never absent\n\n* refactor(usage): typed absence for unread transcripts, a landing count for the store's compare-and-set, one sweep period\n\n* refactor(window): a restarting wait cancels its timer, a parked or due wait holds none\n\n* refactor(webkit): panel ports are required; characterize the panel path\n\n* refactor(git): structural PR keys, one current-key test, lookups take their key, dropped reads are abandoned events\n\n* refactor(validators): a keyspace value carries its noun and its wire verb; one switch builds each validator\n\n* refactor(sighting): one checked table pairs each section with its fact, read both ways\n\n* refactor(context): the context reading takes a message's counts through the one token reading\n\n* refactor(tmux-source): the owner stays only while it is the pane's process\n\n* refactor(plugin-storage): a reread answers kept or lost with the read, and its callers dispatch once\n\n* docs(watchers): cite why a registry without counters counts into its own\n\n* test(transcript-windows): close each usage store a case builds\n\n* refactor(daemon): run the webkit channel test in the integration tier, since it builds a real directory tree\n\n* refactor(daemon): the unpriced-response loss text takes the no-model key as null itself\n\n* refactor(daemon): watcher counters are required, so the registry resolves no default\n\n* fix(daemon): the usage benchmarks close the stores they build\n\nA SessionUsageStore owns its sweep timer from construction now that the\nsweepIntervalMs opt-out is gone, so a benchmark that builds one closes it.\nThe cold fold closes each repetition's store after its timing; the warm\nfold closes its one store when the benchmark ends.\n\n* fix(ci): split the tests outside the process tier six ways so a shard fits its four minutes\n\nShard 5 ran 4m04s and 4m17s on two attempts and the job timeout cancelled it just after its last file passed, while shards 1 to 4 finished in two to three minutes. The shard count is the matrix length, so a sixth entry spreads the same files over one more runner."
         }
       ]
     },
