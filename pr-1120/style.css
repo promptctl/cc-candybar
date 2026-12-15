@@ -338,7 +338,8 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .studio .agent-shell{grid-column:1/-1;position:relative;min-height:min-content;overflow-x:auto}
 .studio :is(.source-file,.site-preview),.shell-host .xterm{contain:size}
 .agent-shell [data-area=prompt]{flex:1;min-height:min-content;display:flex;flex-direction:column}
-.grid-links{position:absolute;min-height:0;overflow:visible;pointer-events:none;z-index:4}
+/* Anchor the label in the visible pane. Fixed-width cell buttons keep their pixel offsets. */
+.grid-links{position:absolute;min-height:0;max-width:100%;overflow:visible;pointer-events:none;z-index:4}
 .grid-links :is(.bar,.line){display:contents}
 .grid-links button{position:absolute;appearance:none;pointer-events:auto;background:none;color:inherit;padding:0;border:0;border-radius:0}
 .grid-links button:is(:hover,:focus-visible,.highlight){outline:2px solid #fff;outline-offset:-1px;background:#fff2}
@@ -416,6 +417,7 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .tour-controls button{background:transparent;border-color:#b6cbe3;color:#144c94;padding:7px 12px}
 .tour-controls .tour-skip{margin-right:auto;border-color:transparent;padding-inline:4px}
 .tour-controls .tour-next{color:white;background:#1459b8;border-color:transparent}
+.tour-controls .tour-next[aria-disabled=true]{cursor:default;background:#405a7c}
 .tour-controls button:hover{box-shadow:inset 0 0 0 2px currentColor}
 .tour-pointer{display:none}
 .studio[data-map] .tour-pointer{display:block;position:absolute;right:14px;top:calc(100% + 9px);padding:4px 11px;z-index:5;border-radius:7px;pointer-events:none;background:#83c4ff;color:#102443;white-space:nowrap;font:700 14px/1.4 var(--font);filter:drop-shadow(0 1px 1px #0e214a) drop-shadow(0 3px 7px #071e4499)}

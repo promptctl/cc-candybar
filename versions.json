@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "b57f75e06e9ec79c7dc70146474648d867883403",
-      "timestamp": "2026-12-15T22:07:07.420Z",
+      "sha": "17db5c0e03000a7d76221bc2ed5e1e09b6bf9c81",
+      "timestamp": "2026-12-15T22:17:32.417Z",
       "commits": [
         {
-          "sha": "b57f75e06e9ec79c7dc70146474648d867883403",
+          "sha": "17db5c0e03000a7d76221bc2ed5e1e09b6bf9c81",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T15:05:50-07:00",
-          "message": "Merge 64206a944b4b5be5bd9c2271721c5f16fa9b8821 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T22:16:17Z",
+          "message": "Merge e3c8a4f5d2c348e0988a5e19cbb5f7970d002313 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "e3c8a4f5d2c348e0988a5e19cbb5f7970d002313",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T15:16:04-07:00",
+          "message": "fix(site): wait for the live bar and fit the opening transcript at narrow widths\n\nKeep the workspace map reachable only with a committed terminal frame, anchor the arrow in the visible pane, and preserve an inspection when the tour closes. Count the opening rows with the prompt layout so large text does not push the support ticket into scrollback.\n\ncandybar-live-bar-61r6.y8x\n"
         },
         {
           "sha": "64206a944b4b5be5bd9c2271721c5f16fa9b8821",
