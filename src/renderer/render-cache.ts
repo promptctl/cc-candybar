@@ -34,7 +34,6 @@ import {
 } from "../config/config-snapshot.js";
 import type { Drawing, Renderer } from "../config/lanes.js";
 import { laneDefaultsAfterReset } from "./lane-handoff.js";
-import { templateJudgement } from "../config/loader/judge-templates.js";
 import { PresentedFrames, type FrameCandidate } from "./presented-frames.js";
 import {
   loadSnapshot,
@@ -452,17 +451,8 @@ export function configLoadedLine(
   const { repo } = entry.revision.snapshot;
   const { projectDir, cwd } = entry.origin;
   const { broken } = entry.state;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)} templates=${templatesOf(templateJudgement())}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
-
-// The load judge's work in this process so far: texts parsed, texts whose
-// live verdict was reused, and the scopes those verdicts are held under.
-const templatesOf = ({
-  parsed,
-  reused,
-  scopes,
-}: ReturnType<typeof templateJudgement>) =>
-  `parsed:${parsed},reused:${reused},scopes:${scopes}`;
 
 export function configDisposeLine(
   teardown: Teardown,

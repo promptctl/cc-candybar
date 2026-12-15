@@ -28,6 +28,8 @@ const held = new WeakMap<ValidatedConfig, readonly Passed[]>();
 
 // [LAW:nothing-unseen] How much of the judging this process has done reused a
 // live verdict, so a key that stops matching shows as parses, not as nothing.
+// They depend on which configs are alive, so no replayed line may carry them:
+// a recording's diagnostics must reproduce in a fresh renderer.
 const counts = { parsed: 0, reused: 0 };
 
 /** The judge's work since the process started, and the scopes it holds. */
