@@ -30,7 +30,10 @@ import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
 import { TEST_ENV } from "../helpers/session-environment";
 import { logLines } from "../../src/daemon/log";
 import { logPath } from "../../src/daemon/paths";
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import {
+  ClientTimeoutError,
+  PROTOCOL_VERSION,
+} from "../../src/daemon/foundations/protocol";
 import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { REQUEST_TIMEOUT_MS } from "../../src/daemon/foundations/request-deadline";
 import { parseFrame, textOf, type Frame } from "../../src/render/frame";
@@ -448,6 +451,27 @@ describe("a daemon in this worker", () => {
             : send(req, budgetMs, end),
       },
       renderBody("in-worker-timeout", projectDir),
+    );
+    expect(textOf(out)).toContain("[wide]");
+    expect(asked).toBeGreaterThan(1);
+  });
+
+  // A starved runner reaches its own deadline while the daemon still works;
+  // the real client calls that busy, so the helper asks again.
+  test("a client deadline that lapses with no reply is the helper's to ask again", async () => {
+    daemon = startDaemon(env);
+    const { send, log, now } = daemon;
+    let asked = 0;
+    const out = await frameRequest(
+      {
+        log,
+        now,
+        send: (req, budgetMs, end) =>
+          ++asked === 1
+            ? Promise.reject(new ClientTimeoutError("deadline"))
+            : send(req, budgetMs, end),
+      },
+      renderBody("in-worker-client-deadline", projectDir),
     );
     expect(textOf(out)).toContain("[wide]");
     expect(asked).toBeGreaterThan(1);

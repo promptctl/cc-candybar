@@ -6,7 +6,10 @@
 
 import { REQUEST_TIMEOUT_MS } from "../../../src/daemon/foundations/request-deadline";
 import { fieldsOf } from "../../../src/utils/logfmt";
-import { interpretResponse } from "../../../src/daemon/client-transport";
+import {
+  interpretException,
+  interpretResponse,
+} from "../../../src/daemon/client-transport";
 import {
   PROTOCOL_VERSION,
   type ClickRequest,
@@ -88,6 +91,24 @@ const PENDING_ASK_INTERVAL_MS = 200;
 // real client calls busy (interpretResponse). The caller's end bounds the asks.
 const askAgain = (kind: "render" | "click", resp: Response): boolean =>
   interpretResponse(kind, resp, () => resp).kind === "busy";
+
+// [LAW:single-enforcer] The same rule for an ask that got no answer: the real
+// client calls its own deadline lapsing busy too (interpretException), since a
+// listener holds the socket and has not answered yet. A starved runner reaches
+// that deadline with the daemon still working, so it is asked again, never
+// failed. Undefined is that verdict; anything else the client would not retry
+// is thrown as it came.
+async function answerUnlessBusy(
+  send: () => Promise<Response>,
+  end: AbortSignal,
+): Promise<Response | undefined> {
+  try {
+    return await send();
+  } catch (thrown) {
+    if (end.aborted || interpretException(thrown).kind !== "busy") throw thrown;
+    return undefined;
+  }
+}
 
 // A session's render events whose reply its client read, in log order
 // (scripts/lib/daemon/log.ts).
@@ -181,8 +202,12 @@ async function askForFrame(
     end.throwIfAborted();
     const before = answeredEvents(log, sessionId).length;
     const linesBefore = logLines(log).length;
-    const resp = await sendRender(target, request, "frame", replyBudgetMs, end);
+    const resp = await answerUnlessBusy(
+      () => sendRender(target, request, "frame", replyBudgetMs, end),
+      end,
+    );
     end.throwIfAborted();
+    if (resp === undefined) continue;
     if (!resp.ok) {
       if (askAgain("render", resp)) {
         if (resp.code === "TIMEOUT") {
@@ -275,13 +300,11 @@ export async function sendClick(
 ): Promise<Response> {
   for (;;) {
     end.throwIfAborted();
-    const resp = await sendDaemonRequest(
-      target,
-      clickBody(url),
-      replyBudgetMs,
+    const resp = await answerUnlessBusy(
+      () => sendDaemonRequest(target, clickBody(url), replyBudgetMs, end),
       end,
     );
-    if (!askAgain("click", resp)) return resp;
+    if (resp !== undefined && !askAgain("click", resp)) return resp;
   }
 }
 
