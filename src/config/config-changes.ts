@@ -304,25 +304,29 @@ export function diffChanges(
 // Keep this representation only if it preserves both byte images. The
 // branches whose leaves are settings: a bar cell's fixed placement, and a
 // per-segment setting by address (`placements.<id>.<segment>.<setting>`).
-function onFixedPath(path: Address): boolean {
-  return (
-    (path.length < 1 || path[0] === "presets") &&
-    (path.length < 3 || path[2] === "fixedPlacements") &&
-    (path.length < 4 || isFixedPlacement(path[3]!))
-  );
-}
-const onAddressedPath = (path: Address): boolean =>
-  path.length < 1 || path[0] === "placements";
-// A setting itself: a leaf of either branch.
+// [LAW:one-type-per-behavior] Each branch is data: the path it runs along
+// and the depth its settings sit at.
+const SETTING_BRANCHES: ReadonlyArray<{
+  readonly along: (path: Address) => boolean;
+  readonly leaf: number;
+}> = [
+  {
+    along: (path) =>
+      path[0] === "presets" &&
+      (path.length < 3 || path[2] === "fixedPlacements") &&
+      (path.length < 4 || isFixedPlacement(path[3]!)),
+    leaf: 5,
+  },
+  { along: (path) => path[0] === "placements", leaf: 4 },
+];
+const branchesOf = (path: Address) =>
+  SETTING_BRANCHES.filter((b) => path.length === 0 || b.along(path));
+// A setting itself: a leaf of a branch.
 const isSettingLeaf = (path: Address): boolean =>
-  path[0] === "placements"
-    ? path.length === 4
-    : path.length === 5 && onFixedPath(path);
+  branchesOf(path).some((b) => path.length === b.leaf);
 // Above a setting: on a branch, and short of its leaves' depth.
 const aboveSetting = (path: Address): boolean =>
-  path[0] === "placements"
-    ? onAddressedPath(path) && path.length < 4
-    : onFixedPath(path) && path.length < 5;
+  branchesOf(path).some((b) => path.length < b.leaf);
 
 function fixedLeafInsertions(
   before: string,

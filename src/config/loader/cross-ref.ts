@@ -89,6 +89,7 @@ import {
 } from "./plugin-scope.js";
 import { SYNTAX_ENGINE } from "./syntax-engine.js";
 import { reportable } from "./unplaced.js";
+import { addressScope } from "../placement-identity.js";
 import { type ValidateCtx } from "./validate-core.js";
 import { authoredRules, instantReadOf, projectionsOf } from "./projections.js";
 import {
@@ -788,6 +789,17 @@ function checkAddressedSettings(
   presence: (name: string) => SegmentPresence,
   rendered: ReadonlyMap<string, LayoutNode>,
 ): void {
+  // Each tree is walked once; an address looks up the placements it reaches.
+  const placedAt = new Map<string, Array<[string, SegmentNode]>>();
+  for (const [key, tree] of rendered)
+    for (const node of walkNodes(tree))
+      if (node.kind === "segment") {
+        const address = addressScope({
+          id: placementId(node),
+          segment: node.name,
+        });
+        placedAt.set(address, [...(placedAt.get(address) ?? []), [key, node]]);
+      }
   for (const [id, segments] of Object.entries(authored.placements ?? {})) {
     for (const [segment, settings] of Object.entries(segments)) {
       const path = ["placements", id, segment];
@@ -813,16 +825,11 @@ function checkAddressedSettings(
         report(`${where} ${m}`),
       );
       // Relations are judged on each placement the address settles into.
-      for (const [key, tree] of rendered)
-        for (const node of walkNodes(tree))
-          if (
-            node.kind === "segment" &&
-            node.name === segment &&
-            placementId(node) === id
-          )
-            settingRelationProblems(declared, node).forEach((m) =>
-              report(`${where}, as placed in ${key}${m}`),
-            );
+      for (const [key, node] of placedAt.get(addressScope({ id, segment })) ??
+        [])
+        settingRelationProblems(declared, node).forEach((m) =>
+          report(`${where}, as placed in ${key}${m}`),
+        );
     }
   }
 }

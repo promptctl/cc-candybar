@@ -3,10 +3,12 @@
 // a level can set one segment's setting without holding any part of the
 // arrangement.
 //
-// [LAW:single-enforcer] Precedence is decided here and nowhere else, as one
-// total order: a less specific level ranks below a more specific one, and
-// within one file a value held by address ranks above that file's value on a
-// layout node. The merge settles it into each node's own `settings` as each
+// [LAW:single-enforcer] Precedence is decided here and nowhere else: a less
+// specific level ranks below a more specific one, and within one file a value
+// held by address ranks above that file's value on a layout node. A node's
+// own settings belong to the node, so a file that authors the placement anew
+// replaces them, while an address holds over whatever arrangement places it.
+// The merge settles it into each node's own `settings` as each
 // file is laid over the files beneath it, so every reader of a placement's
 // value (the load's checks, configure mode's slot, the render, save) reads
 // the settled value and knows nothing of addresses. A writer only ever adds a
@@ -15,7 +17,9 @@
 
 import {
   placementId,
+  mapOpens,
   type AddressedSettings,
+  type ContainerNode,
   type DslConfig,
   type SettingsAt,
   type LayoutNode,
@@ -101,30 +105,19 @@ export function settleAddressed(
   beneath: AddressedSettings,
   own: AddressedSettings,
 ): DslConfig {
-  const at = (address: PlacementAddress, node: SettingsAt | undefined) => {
-    const under = settingsAt(beneath, address);
-    const over = settingsAt(own, address);
-    return {
-      moved: under !== undefined || over !== undefined,
-      settings: settled(under, over, node),
-    };
-  };
-  // [LAW:dataflow-not-control-flow] Every node is walked; one no address
-  // reaches comes back as itself, so a tree nothing changes keeps its
-  // identity.
+  const at = (address: PlacementAddress, node: SettingsAt | undefined) =>
+    settled(settingsAt(beneath, address), settingsAt(own, address), node);
+  // [LAW:dataflow-not-control-flow] Every node is settled, one no address
+  // reaches to the settings it already holds. A disclosure body is reached
+  // through mapOpens, the one recursion into bodies, as every tree rewrite is.
+  const container = (n: ContainerNode): ContainerNode => ({
+    ...n,
+    children: n.children.map(node),
+  });
   const node = (n: LayoutNode): LayoutNode => {
-    if (n.kind === "container") {
-      const children = n.children.map(node);
-      return children.every((c, i) => c === n.children[i])
-        ? n
-        : { ...n, children };
-    }
-    const { moved, settings } = at(
-      { id: placementId(n), segment: n.name },
-      n.settings,
-    );
-    if (!moved) return n;
-    const { settings: _was, ...rest } = n;
+    if (n.kind === "container") return container(n);
+    const { settings: _was, ...rest } = mapOpens(n, container);
+    const settings = at({ id: placementId(n), segment: n.name }, n.settings);
     return settings === undefined ? rest : { ...rest, settings };
   };
   const rows = (r: Readonly<Record<string, LayoutNode>>) =>
@@ -140,7 +133,7 @@ export function settleAddressed(
   for (const [name, preset] of Object.entries(config.presets)) {
     const fixed = blank<SettingsAt>();
     for (const cell of FIXED_PLACEMENTS) {
-      const { settings } = at(
+      const settings = at(
         { id: cell, segment: cell },
         preset.fixedPlacements?.[cell],
       );
@@ -156,6 +149,10 @@ export function settleAddressed(
       ...preset,
       ...(root !== undefined && { root }),
       ...(Object.keys(fixed).length > 0 && {
+        // [LAW:types-are-the-program] exception: an address holds any
+        // setting, a bar cell only its implied ones. The load's check of the
+        // merged presets' bar cells (cross-ref.ts) is the one enforcer of
+        // that narrower domain, over both forms alike.
         fixedPlacements: fixed as PresetDecl["fixedPlacements"],
       }),
     };

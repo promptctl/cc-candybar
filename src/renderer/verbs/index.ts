@@ -136,6 +136,7 @@ import {
   isEditModeKey,
   isPlacementDraftKey,
 } from "../../config/session-key";
+import { placementSettingKey } from "../../config/placement-identity";
 import {
   durableLanding,
   renderedGlobals,
@@ -2263,7 +2264,7 @@ function journaled<C extends DaemonContext>(
         .placements) {
         const floor = rangeOf(row.decl)?.atLeast;
         if (floor === undefined) continue;
-        const floorKey = row.key.slice(0, -row.setting.length) + floor;
+        const floorKey = placementSettingKey(row, floor);
         if (touched.has(row.key) && !touched.has(floorKey))
           guards.add(floorKey);
         if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);

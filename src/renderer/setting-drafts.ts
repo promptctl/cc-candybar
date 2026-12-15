@@ -16,7 +16,7 @@ import type { SessionStateReader } from "../renderer-interface/session-state.js"
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import {
   isPlacementSetting,
-  placementSettingOfKey,
+  placementKeyScope,
   type PlacementAddress,
 } from "../config/placement-identity.js";
 import type { WholeBar } from "../config/view-level.js";
@@ -200,7 +200,9 @@ export function visibleSettings(
   const values = new Map<string, string | null>();
   for (const [name, row] of SETTING_ROWS)
     values.set(row.sessionKey, spelled(globals, name));
-  for (const row of settingTable(config).placements)
+  // [LAW:one-source-of-truth] An address may sit beneath different values in
+  // different presets; the visible bar is the preset the session draws.
+  for (const row of slotsOf(config, globals.preset))
     values.set(
       row.key,
       settingSpelling(
@@ -280,10 +282,12 @@ export interface PlacementDraft {
   readonly value: SettingValue;
 }
 
-const draftOf = (row: PlacementRow, value: SettingValue): PlacementDraft => {
-  const { address, setting } = placementSettingOfKey(row.key)!;
-  return { address, setting, key: row.key, value };
-};
+const draftOf = (row: PlacementRow, value: SettingValue): PlacementDraft => ({
+  address: { id: row.id, segment: row.segment },
+  setting: row.setting,
+  key: row.key,
+  value,
+});
 
 // Every placement setting the session renders differently from the value the
 // files give that placement, in one preset's layout. A stale pick is no draft:
@@ -346,7 +350,7 @@ function orderedGroups(config: DslConfig): readonly PlacementRow[][] {
   for (const row of settingTable(config).placements) {
     if (!rangeOf(row.decl)) continue;
     // One placement: its preset's tree, and its address there.
-    const id = `${row.preset}\0${row.key.slice(0, row.key.lastIndexOf("."))}`;
+    const id = placementKeyScope(row);
     const group = ranges.get(id) ?? [];
     group.push(row);
     ranges.set(id, group);

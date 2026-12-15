@@ -119,6 +119,18 @@ test("a layout node a file writes keeps what a file beneath set by address for t
   expect(text).toContain("N=y");
 });
 
+test("an address reaches a placement inside a group's body", async () => {
+  fs.writeFileSync(
+    userFile,
+    `{ segments: { ${TAG} }, root: { h: [{ kind: "group", name: "g", label: "g", open: true, children: [{ seg: "tag", id: "t" }] }] } }`,
+  );
+  fs.writeFileSync(
+    projectFile,
+    `{ placements: { t: { tag: { word: "b" } } } }`,
+  );
+  expect(await drawn()).toContain("W=b");
+});
+
 test("an address no layout places changes nothing and breaks nothing", async () => {
   fs.writeFileSync(
     userFile,

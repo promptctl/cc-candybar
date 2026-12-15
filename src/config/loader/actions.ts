@@ -392,12 +392,22 @@ const settingsWrites = required<readonly SettingWrite[]>(
       };
       if (!isPlainObject(item) || typeof item.value !== "string")
         return invalid;
-      const { key, preset, placement, segment, setting, value } = item;
-      const fields = Object.keys(item).length;
-      if (fields === 2 && nonEmpty(key)) {
+      // [LAW:one-type-per-behavior] Two writes, told apart by the field that
+      // names each: a key, or an address. `preset` is the one optional field
+      // an address write admits, and it names nothing: a per-segment setting
+      // is held by address, so it reaches every preset that places it. It is
+      // still read because configs written when it scoped the write carry it.
+      const { key, preset, placement, segment, setting, value, ...rest } = item;
+      const extra = Object.keys(rest).length > 0;
+      if (key !== undefined) {
+        const addressed = [preset, placement, segment, setting].some(
+          (v) => v !== undefined,
+        );
+        if (!nonEmpty(key) || extra || addressed) return invalid;
         writes.push({ key, value });
       } else if (
-        (fields === 4 || (fields === 5 && nonEmpty(preset))) &&
+        !extra &&
+        (preset === undefined || nonEmpty(preset)) &&
         nonEmpty(placement) &&
         nonEmpty(segment) &&
         nonEmpty(setting)

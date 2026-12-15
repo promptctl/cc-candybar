@@ -37,7 +37,7 @@ export interface PlacementIdentity {
 }
 
 export function placementKeyScope(identity: PlacementIdentity): string {
-  return `p${escapedIdent(identity.preset)}.d${escapedIdent(identity.id)}.s${escapedIdent(identity.segment)}`;
+  return `p${escapedIdent(identity.preset)}.${addressScope(identity)}`;
 }
 
 // The identity a scope spells, or undefined for a spelling `placementKeyScope`
@@ -45,27 +45,14 @@ export function placementKeyScope(identity: PlacementIdentity): string {
 export function placementOfKeyScope(
   scope: string,
 ): PlacementIdentity | undefined {
-  const [preset, id, segment, ...more] = scope.split(".");
-  if (
-    preset === undefined ||
-    id === undefined ||
-    segment === undefined ||
-    more.length > 0 ||
-    !preset.startsWith("p") ||
-    !id.startsWith("d") ||
-    !segment.startsWith("s")
-  )
-    return undefined;
-  const parts = [preset, id, segment].map((part) =>
-    unescapedIdent(part.slice(1)),
-  );
-  return parts.includes(undefined)
+  const cut = scope.indexOf(".");
+  const preset = scope.startsWith("p")
+    ? unescapedIdent(scope.slice(1, cut))
+    : undefined;
+  const address = addressOfScope(scope.slice(cut + 1));
+  return cut < 0 || preset === undefined || address === undefined
     ? undefined
-    : {
-        preset: parts[0]!,
-        id: parts[1]!,
-        segment: parts[2]!,
-      };
+    : { preset, ...address };
 }
 
 // [LAW:one-source-of-truth] Where a per-segment setting lives: the placement
@@ -85,7 +72,9 @@ export interface PlacementSetting {
   readonly setting: string;
 }
 
-const addressScope = ({ id, segment }: PlacementAddress): string =>
+// [LAW:one-source-of-truth] The one spelling of an address, which a
+// placement's scope extends with its preset.
+export const addressScope = ({ id, segment }: PlacementAddress): string =>
   `d${escapedIdent(id)}.s${escapedIdent(segment)}`;
 
 function addressOfScope(scope: string): PlacementAddress | undefined {
@@ -114,7 +103,20 @@ export function placementSettingKey(
   address: PlacementAddress,
   setting: string,
 ): string {
-  const scope = addressScope(address);
+  return settingAt(addressScope(address), setting);
+}
+
+// The variable one preset's placement reads a per-segment setting through:
+// the key's spelling under the placement's own scope, since the value
+// beneath the pick can differ by preset.
+export function placementSettingVariable(
+  identity: PlacementIdentity,
+  setting: string,
+): string {
+  return settingAt(placementKeyScope(identity), setting);
+}
+
+function settingAt(scope: string, setting: string): string {
   const name = setting.slice("look:".length);
   return setting === qualifiedLook(name)
     ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}`

@@ -191,6 +191,7 @@ export interface PlacementSlot {
   // The placement whose value it is. A name label carries its placement's
   // `theme` slot too, so the node holding a slot is not always its owner.
   readonly id: string;
+  readonly segment: string;
   readonly setting: string;
   readonly decl: SettingDecl;
   readonly key: string;
@@ -455,8 +456,9 @@ export type ThemeDefault = Partial<Pick<Globals, ThemeDefaultField>>;
 export type SettingsAt = Readonly<Record<string, SettingValue>>;
 
 // [LAW:types-are-the-program] Per-segment settings by address: id → segment
-// → settings (loader/addressed.ts). Every record is null-prototype, so an
-// author's id `__proto__` or `constructor` is an ordinary key.
+// → settings (loader/addressed.ts). An author's id may be `__proto__` or
+// `constructor`, so the map is read by own key alone (`settingsAt`), whoever
+// built the record.
 export type AddressedSettings = Readonly<
   Record<string, Readonly<Record<string, SettingsAt>>>
 >;

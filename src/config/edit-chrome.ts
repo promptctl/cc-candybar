@@ -52,7 +52,10 @@ import { controlDeclOf, settingControl } from "./setting-control.js";
 import { SESSION_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
 import { presetRootKey } from "./loader/persist-target.js";
 import { escapedIdent } from "./ident.js";
-import { placementSettingKey } from "./placement-identity.js";
+import {
+  placementSettingKey,
+  placementSettingVariable,
+} from "./placement-identity.js";
 import { GROUP_LABELS, LIBRARY_GROUPS, OTHER_GROUP } from "./segment-groups.js";
 import {
   configureMember,
@@ -60,11 +63,7 @@ import {
   EDIT_CONFIGURE_KEY,
   EDIT_MODE_REF,
 } from "./loader/edit-mode.js";
-import {
-  EDIT_NS,
-  PLACEMENT_DRAFT_NS,
-  isReservedName,
-} from "./reserved-names.js";
+import { EDIT_NS, isReservedName } from "./reserved-names.js";
 import { declareHelp } from "./help.js";
 import { TEXT_MIN_CONTRAST } from "../themes/decor.js";
 import { NO_FILL } from "../template-engine/colors.js";
@@ -392,10 +391,11 @@ function configureParts(
     // over this tree's value beneath it, which can differ by preset, so each
     // preset's placement reads the one key through a variable of its own.
     const key = placementSettingKey(identity, name);
-    const variable = `${PLACEMENT_DRAFT_NS}p${ctx.presetIdent}.${key.slice(PLACEMENT_DRAFT_NS.length)}`;
+    const variable = placementSettingVariable(identity, name);
     const slot: PlacementSlot = {
       preset: ctx.preset,
       id,
+      segment: identity.segment,
       setting: name,
       decl,
       key,

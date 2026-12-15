@@ -580,6 +580,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "scope",
   "seam",
   "secondary",
+  "segment",
   "segments",
   "sent",
   "server",
@@ -1431,6 +1432,7 @@ const C309 = new Set([
   "variable",
   "preset",
   "id",
+  "segment",
   "setting",
   "decl",
   "key",
@@ -1597,7 +1599,15 @@ const C375 = new Set(["kind", "storage"]);
 const C376 = w.literal("source");
 const C377 = new Set(["kind", "slot"]);
 const C378 = w.literal("setting");
-const C379 = new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+const C379 = new Set([
+  "preset",
+  "id",
+  "segment",
+  "setting",
+  "decl",
+  "key",
+  "beneath",
+]);
 const C380 = new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
 const C381 = new Set(["regex"]);
 const C382 = new Set(["json"]);
@@ -4643,6 +4653,7 @@ function read_DraftSlot(v: unknown): DraftSlot {
     variable: w.field(o, "variable", w.string),
     preset: w.field(o, "preset", w.string),
     id: w.field(o, "id", w.string),
+    segment: w.field(o, "segment", w.string),
     setting: w.field(o, "setting", w.string),
     decl: w.field(o, "decl", read_SettingDecl),
     key: w.field(o, "key", w.string),
@@ -5283,6 +5294,7 @@ function read_PlacementSlot(v: unknown): PlacementSlot {
   return {
     preset: w.field(o, "preset", w.string),
     id: w.field(o, "id", w.string),
+    segment: w.field(o, "segment", w.string),
     setting: w.field(o, "setting", w.string),
     decl: w.field(o, "decl", read_SettingDecl),
     key: w.field(o, "key", w.string),

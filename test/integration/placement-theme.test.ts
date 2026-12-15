@@ -11,6 +11,7 @@
 //     colour of the palette picking them would put on the placement, all on
 //     one ground, and save writes the pick into the placement.
 
+import JSON5 from "json5";
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
 import { linksOf } from "../../src/click/read";
@@ -308,11 +309,9 @@ describe("configure mode picks a placement's theme", () => {
     expect(saves).toHaveLength(1);
     expect(saves[0]).toContain(`placements.tag.tag.theme=${first}`);
     expect(rt.ctx.edits.view.get(SID, key)).toBeNull();
-    expect(durable.text()).toMatch(
-      new RegExp(
-        `placements: \\{\\s*tag: \\{\\s*tag: \\{\\s*theme: "${first}"`,
-      ),
-    );
+    expect(
+      (JSON5.parse(durable.text()!) as { placements: unknown }).placements,
+    ).toEqual({ tag: { tag: { theme: first } } });
   });
 });
 
