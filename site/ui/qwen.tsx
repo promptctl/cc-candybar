@@ -69,7 +69,8 @@ function Preview({ page, styles, navigate }: { page: Page | null; styles: string
       '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; base-uri &#39;none&#39;; form-action &#39;none&#39;">';
     const parsed = new DOMParser().parseFromString(policy + page.body, "text/html");
     for (const meta of parsed.querySelectorAll("meta[http-equiv=refresh i]")) meta.remove();
-    for (const link of parsed.querySelectorAll('link[href="/poster.css"]')) {
+    for (const link of parsed.querySelectorAll('link[rel="stylesheet"][href]')) {
+      if (route(link.getAttribute("href")!, page.path) !== "/poster.css") continue;
       const style = parsed.createElement("style");
       style.textContent = styles;
       link.replaceWith(style);

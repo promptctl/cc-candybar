@@ -1,6 +1,6 @@
 import { qwen, type Observation } from "./activity";
 
-export const incident = "Doors open in an hour. Nobody can get tickets.";
+export const incident = "Doors open in an hour.\nNobody can get tickets.";
 
 // [LAW:single-enforcer] Both the chooser and the terminal dispatch this
 // vocabulary. The model receives no project-specific diagnosis or solution.
@@ -62,7 +62,7 @@ const grammar =
   Object.keys(tools)
     .map((k) => JSON.stringify(k))
     .join(" | ");
-const edit = `Edit the open index.html according to the user's request. Return only the complete HTML document starting with <!doctype html>. Preserve existing markup and styles except for the requested change. The site supports static HTML and CSS. Keep the link to /poster.css.`;
+const edit = `Edit the open index.html according to the user's request. Return only the complete HTML document starting with <!doctype html>. Preserve existing markup and styles except for the requested change. The site supports static HTML and CSS. Keep the link to poster.css.`;
 const answer = `You're Qwen, a coding agent in the Afterglow project. Answer the user's request in one or two sentences using the open file and terminal evidence. Say when you need more evidence. You are reporting observations. Only an Edit tool can change the page.`;
 
 function isAction(name: string): name is Action {

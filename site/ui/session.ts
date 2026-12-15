@@ -214,7 +214,7 @@ export function openSession(
       console.write("INBOX   ·   Box office", "heading");
       console.write("“" + incident + "”");
       console.write("\nMessage Qwen or type /help.", "note");
-      console.write("First message downloads ~870 MB · WebGPU", "note");
+      console.write("WebGPU · ~870 MB on first message", "note");
       console.begin();
     },
     submit(command: string) {
