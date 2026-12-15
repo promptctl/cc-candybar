@@ -275,6 +275,9 @@ export interface RenderPayloadOf<P>
   // Per role, whether this session's chain can write that layer, so the
   // save cell offers exactly the layers a click there would write.
   readonly layers: Readonly<Record<LayerRole, boolean>>;
+  // Why a new preset cannot be saved here, "" where it can: what withholds
+  // the menu's `+ preset`.
+  readonly presetSave: string;
   // The shell command that resumes this session (resumeLineOf,
   // src/agents/launch.ts) — what the menu's `⎘ resume` copies: its
   // conversation continued, or its agent started afresh before it has one.
@@ -342,6 +345,7 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
     themeDefault: true,
     configPath: true,
     layers: true,
+    presetSave: true,
     resumeCommand: true,
     term: true,
     session: true,
@@ -839,6 +843,7 @@ export type ConfigFileFacts = SettingCounts & {
   readonly picked: number;
   readonly configPath: string | null;
   readonly layers: RenderPayload["layers"];
+  readonly presetSave: RenderPayload["presetSave"];
 };
 
 // What a view's payload reads of its view besides the world state and the

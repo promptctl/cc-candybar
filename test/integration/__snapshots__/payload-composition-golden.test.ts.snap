@@ -150,6 +150,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "customized": false,
       "effective": "compact",
     },
+    "presetSave": "",
     "rate_limits": {
       "five_hour": {
         "resets_at": 1700007200,
@@ -393,6 +394,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "customized": false,
       "effective": "default",
     },
+    "presetSave": "",
     "rate_limits": {
       "five_hour": {
         "resets_at": 1700007200,
@@ -636,6 +638,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "customized": false,
       "effective": "dense",
     },
+    "presetSave": "",
     "rate_limits": {
       "five_hour": {
         "resets_at": 1700007200,
@@ -879,6 +882,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "customized": false,
       "effective": "git",
     },
+    "presetSave": "",
     "rate_limits": {
       "five_hour": {
         "resets_at": 1700007200,
@@ -1122,6 +1126,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "customized": false,
       "effective": "usage",
     },
+    "presetSave": "",
     "rate_limits": {
       "five_hour": {
         "resets_at": 1700007200,
@@ -1365,6 +1370,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "customized": false,
       "effective": "verbose",
     },
+    "presetSave": "",
     "rate_limits": {
       "five_hour": {
         "resets_at": 1700007200,
@@ -1608,6 +1614,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "customized": false,
       "effective": "zen",
     },
+    "presetSave": "",
     "rate_limits": {
       "five_hour": {
         "resets_at": 1700007200,
@@ -1845,6 +1852,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "customized": false,
     "effective": "compact",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,
@@ -2080,6 +2088,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "customized": false,
     "effective": "default",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,
@@ -2315,6 +2324,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "customized": false,
     "effective": "dense",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,
@@ -2550,6 +2560,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "customized": false,
     "effective": "git",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,
@@ -2785,6 +2796,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "customized": false,
     "effective": "default",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,
@@ -3021,6 +3033,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "customized": false,
     "effective": "usage",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,
@@ -3258,6 +3271,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "customized": false,
     "effective": "verbose",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,
@@ -3490,6 +3504,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "customized": false,
     "effective": "zen",
   },
+  "presetSave": "",
   "rate_limits": {
     "five_hour": {
       "resets_at": 1700007200,

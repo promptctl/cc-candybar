@@ -160,6 +160,7 @@ import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 import { nothingHeard } from "../helpers/session-environment";
 
 import { claudeTranscript } from "../helpers/transcript-windows";
+import { brokenOf } from "../helpers/discovered-load";
 const LIVE_REQUEST: Drawing = { by: "request", client: "statusline" };
 
 let dir: string;
@@ -589,7 +590,9 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
 }
 
 describe("a statusline request", () => {
-  test("a replacement keeps the selected plugin build and the current error until valid removal", async () => {
+  // A broken file is left out of the bar and named on it, in the running
+  // renderer and in its replacement alike, until an edit repairs it.
+  test("a replacement draws the chain as it stands, naming the broken file, until a valid edit", async () => {
     const context = checked();
     const origin = context.requested;
     const file = path.join(dir, "config.json5");
@@ -622,16 +625,14 @@ describe("a statusline request", () => {
       await reload(file);
     };
     await edit("{ invalid syntax");
-    expect(await draw()).toContain("VALID-PLUGIN");
-    expect(discovery.retainedOf(origin)).toBe(good);
-    const error = entry().lastError;
-    expect(error).not.toBeNull();
+    expect(await draw()).not.toContain("VALID-PLUGIN");
+    expect(entry().lastError).toBeNull();
+    const broken = brokenOf(entry().state);
+    expect(broken).toContain(file);
 
     await replace();
-    expect(published.at(-1)?.sources[SESSION]).toEqual(originalSources);
-    expect(await draw()).toContain("VALID-PLUGIN");
-    expect(entry().lastError).toBe(error);
-    expect(discovery.retainedOf(origin)).toBe(good);
+    expect(await draw()).not.toContain("VALID-PLUGIN");
+    expect(brokenOf(entry().state)).toBe(broken);
 
     await edit(
       "{ segments: { s: { template: 'AFTER-REMOVAL' } }, root: { h: ['s'] } }",
@@ -642,7 +643,7 @@ describe("a statusline request", () => {
     expect(discovery.retainedOf(origin)).toBe("current");
   });
 
-  test("withdrawing project approval replaces the live last-good build even while config is invalid", async () => {
+  test("withdrawing project approval drops the repo's plugin while the user's file is broken", async () => {
     const context = checked(undefined, "config.json5", {}, dir);
     const origin = context.requested;
     const file = path.join(dir, "config.json5");
@@ -670,30 +671,20 @@ describe("a statusline request", () => {
     expect(published.at(-1)?.managedFolders).toContain(folder);
     fs.writeFileSync(file, "{ invalid syntax");
     await reload(file);
-    expect(await draw()).toContain("APPROVED-PLUGIN");
-    const error = entry().lastError;
-    expect(error).not.toBeNull();
+    expect(entry().lastError).toBeNull();
+    const broken = brokenOf(entry().state);
+    expect(broken).toContain(file);
 
-    {
-      using drawing = reference();
-      writeStatePlan(book.plan(() => ({})));
-      await reload(repoConfigsPath(state));
-      expect(discovery.snapshotOf(origin)?.repo).toMatchObject({
-        dir,
-        standing: "awaiting",
-      });
-      expect(published.at(-1)?.managedFolders).toContain(folder);
-      expect(drawing.state.config.segments["repo.p.marker"]).toBeDefined();
-    }
-    const live = await draw();
-    const liveFolders = published.at(-1)?.managedFolders;
-    expect(entry().lastError).toBe(error);
-
+    writeStatePlan(book.plan(() => ({})));
+    await reload(repoConfigsPath(state));
+    expect(discovery.snapshotOf(origin)?.repo).toMatchObject({
+      dir,
+      standing: "awaiting",
+    });
     await replace();
     expect(await draw()).not.toContain("APPROVED-PLUGIN");
-    expect(entry().lastError).toBe(error);
-    expect(live).not.toContain("APPROVED-PLUGIN");
-    expect(liveFolders).not.toContain(folder);
+    expect(published.at(-1)?.managedFolders).not.toContain(folder);
+    expect(brokenOf(entry().state)).toBe(broken);
 
     fs.writeFileSync(
       file,
@@ -721,15 +712,13 @@ describe("a statusline request", () => {
     const { discovery, published, draw, reload, replace, entry } =
       await restartableRendererHost(context);
     const folders = () => published.at(-1)?.managedFolders;
-    const fallback = entry().state;
-    const error = entry().lastError;
-    expect(error).not.toBeNull();
+    const error = brokenOf(entry().state);
+    expect(error).toContain(file);
     expect(folders()).not.toContain(folder);
 
     fs.writeFileSync(file, "\n\n{ another invalid edit");
     await reload(file);
-    expect(entry().lastError).not.toBe(error);
-    expect(entry().state).toBe(fallback);
+    expect(brokenOf(entry().state)).not.toBe(error);
 
     const state = stateDir({ env: {}, home: dir, tmp: dir });
     const book = repoConfigs(state);
@@ -741,17 +730,17 @@ describe("a statusline request", () => {
       standing: "approved",
     });
     const liveFolders = folders();
-    const latestError = entry().lastError;
+    const latestError = brokenOf(entry().state);
     await draw();
     await replace();
     expect(folders()).toContain(folder);
-    expect(entry().lastError).toBe(latestError);
+    expect(brokenOf(entry().state)).toBe(latestError);
     expect(liveFolders).toEqual(folders());
 
     fs.rmSync(plugin, { recursive: true });
     await reload(definition);
     expect(folders()).not.toContain(folder);
-    expect(entry().lastError).toBe(latestError);
+    expect(brokenOf(entry().state)).toBe(latestError);
     expect(book.read()).toEqual(recorded);
     const remaining = folders();
     await replace();

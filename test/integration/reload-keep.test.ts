@@ -24,6 +24,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { heldClock } from "../helpers/held-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { messagesOf } from "../helpers/diagnostic-messages";
+import { brokenOf } from "../helpers/discovered-load";
 
 // [LAW:behavior-not-structure] A reload keeps the state it serves exactly when
 // what it read from disk is what that state was built from, read through
@@ -179,17 +180,18 @@ test("a kept state still carries the warning its build earned", () => {
   );
 });
 
-test("a reload whose actions conflict is refused at load, and the old state stays", () => {
+test("a reload whose actions conflict draws without that file and names it", () => {
   const r = rig();
   r.write(CONFIG);
   const state = r.entry().state;
   r.write(`{
   actions: { a: { set: "k", to: "x" }, b: { set: "k", int: true } },
 }`);
-  expect(r.reload()).toBe("failed");
+  expect(r.reload()).toBe("built");
   const entry = r.entry();
-  expect(entry.lastError).toContain(`key "k"`);
-  expect(entry.state).toBe(state);
+  expect(entry.lastError).toBeNull();
+  expect(entry.state).not.toBe(state);
+  expect(brokenOf(entry.state)).toContain(`key "k"`);
 });
 
 test("a change only to a warning keeps the state and updates the warning", () => {

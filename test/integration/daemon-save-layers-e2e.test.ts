@@ -22,10 +22,7 @@ import { textOf } from "../../src/render/frame";
 import { HANDOFF_BUTTON } from "../../src/renderer/lane-handoff";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { click, linkTo, render, renderUntil } from "../helpers/daemon-e2e";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { answerRepo } from "../helpers/repo-approval";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually } from "../helpers/test-end";
@@ -131,7 +128,10 @@ const ASKING = `{
 `;
 
 describe("save writes the layer it is asked for", () => {
-  test("settings offers no save or durable reset when the config has no writable layer", async () => {
+  // The user's file cannot be read: the bar names it, never writes over it,
+  // and offers no durable reset of it, while a save to the layers that load
+  // (the project's and the local, which a save creates) stays offered.
+  test("settings offers save to the layers that load, and no reset of a file it cannot read", async () => {
     await withProject(ASKING, async ({ daemon, project, userFile }) => {
       fs.rmSync(userFile);
       fs.mkdirSync(userFile);
@@ -140,14 +140,13 @@ describe("save writes the layer it is asked for", () => {
       const drafted = await render(daemon, SID, project);
       expect(textOf(drafted)).toContain("☐ wrap");
       const labels = linksOf(drafted).map(({ text }) => text);
-      for (const label of ["💾 save 1", "↺", "⟲"]) {
-        expect(labels).not.toContain(label);
-      }
+      expect(labels).toContain("💾 save 1");
+      for (const label of ["↺", "⟲"]) expect(labels).not.toContain(label);
       expect(fs.statSync(userFile).isDirectory()).toBe(true);
     });
   });
 
-  test("a failed reload keeps the draft but withdraws save until a layer loads", async () => {
+  test("a reload that breaks the user's file keeps the draft, names the file, and keeps save to the other layers", async () => {
     await withProject(ASKING, async ({ daemon, project, userFile }) => {
       await draftWrap(daemon, project);
       expect(textOf(await render(daemon, SID, project))).toContain("💾 save 1");
@@ -158,18 +157,18 @@ describe("save writes the layer it is asked for", () => {
         SID,
         project,
         (frame) => textOf(frame).includes("⚠"),
-        "a config load failure over the current draft",
+        "the unreadable file named over the current draft",
       );
       expect(textOf(retained)).toContain("☐ wrap");
-      expect(textOf(retained)).not.toContain("💾 save 1");
+      expect(textOf(retained)).toContain("💾 save 1");
       fs.rmSync(userFile, { recursive: true });
       fs.writeFileSync(userFile, ASKING);
       await renderUntil(
         daemon,
         SID,
         project,
-        (frame) => textOf(frame).includes("💾 save 1"),
-        "save to return with the readable file",
+        (frame) => !textOf(frame).includes("⚠"),
+        "the file named no more once it is readable",
       );
     });
   });

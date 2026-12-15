@@ -17,9 +17,12 @@ import {
   mergeWithDefault,
   validateRenderable,
   loadSnapshot,
+  type LoadedChain,
 } from "../../src/config/dsl-loader";
+import type { LayerRole } from "../../src/config/layer-role";
+import { writeRefusal } from "../../src/config/write-rule";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
-import { loadFile } from "../helpers/discovered-load";
+import { brokenError, loadFile } from "../helpers/discovered-load";
 import { hostOf } from "../../scripts/lib/host";
 import { worldOf } from "../helpers/host";
 import { discoverFixture } from "../helpers/config-fixture";
@@ -2706,16 +2709,12 @@ describe("a snapshot's listed definitions", () => {
       notices: [],
       watch: null,
     };
-    let caught: unknown;
-    try {
+    const caught = brokenError(
       loadSnapshot(snapshot, "/home/u", DEFAULT_DSL_CONFIG, {
         warned: () => {},
-      });
-    } catch (e) {
-      caught = e;
-    }
-    if (!(caught instanceof ConfigError))
-      throw new Error("expected ConfigError");
+      }),
+      file,
+    );
     expect(caught.file).toBe(file);
     expect(caught.message).toContain(`"./p/plugin.json5"`);
     expect(caught.message).toContain(file);
@@ -2795,5 +2794,133 @@ describe("loadDslConfig — an action table that cannot gate", () => {
       value: "a",
     });
     expect(config.gates.state.validate("mode", "c").ok).toBe(false);
+  });
+});
+
+// [LAW:no-silent-failure] One broken file never takes the others down: the
+// load takes the largest set of files that loads and names every file it
+// left out, with why.
+describe("loadSnapshot — the largest set that loads", () => {
+  const USER = "/home/u/.config/cc-candybar/config.json5";
+  const PROJECT = "/repo/.cc-candybar.json5";
+  const LOCAL = "/repo/.cc-candybar.local.json5";
+  const chainOf = (
+    files: ReadonlyArray<readonly [LayerRole, string, string]>,
+  ): LoadedChain =>
+    loadSnapshot(
+      {
+        chain: files.map(([role, path, text]) => ({
+          role,
+          path,
+          content: { kind: "text", text },
+          listed: {},
+        })),
+        plugins: [],
+        strays: [],
+      },
+      "/home/u",
+      DEFAULT_DSL_CONFIG,
+      { warned: () => {} },
+    );
+  const seg = (name: string) =>
+    `{ segments: { ${name}: { template: "${name.toUpperCase()}" } }, root: { h: ["${name}"] } }`;
+
+  test("a broken file is left out, naming it, and every other file draws", () => {
+    const loaded = chainOf([
+      ["user", USER, seg("mine")],
+      ["project", PROJECT, "{ globals: { padding: 'wide' } }"],
+      ["local", LOCAL, `{ globals: { menuGlyph: "L" } }`],
+    ]);
+    expect(loaded.broken.map((b) => b.path)).toEqual([PROJECT]);
+    expect(loaded.broken[0]!.error.message).toContain("padding");
+    expect(loaded.config.segments.mine).toBeDefined();
+    expect(loaded.config.globals.menuGlyph).toBe("L");
+  });
+
+  test("a file that is not JSON5 is left out without a try", () => {
+    const loaded = chainOf([
+      ["user", USER, seg("mine")],
+      ["project", PROJECT, "{ nope"],
+    ]);
+    expect(loaded.broken.map((b) => b.path)).toEqual([PROJECT]);
+    expect(loaded.broken[0]!.error.message).toContain("JSON5 syntax error");
+    expect(loaded.config.segments.mine).toBeDefined();
+  });
+
+  // Each file loads alone; the user's declares `k` as a cursor, the other two
+  // as a list. Of the sets of two only the project and local files load
+  // together, so the user's is left out, and since it loads beneath them it
+  // carries the error the whole chain says.
+  test("a file that loads alone but conflicts with the taken files carries the error the chain says with it", () => {
+    const loaded = chainOf([
+      ["user", USER, `{ actions: { a: { set: "k", int: true } } }`],
+      ["project", PROJECT, `{ actions: { b: { set: "k", to: "x" } } }`],
+      ["local", LOCAL, `{ actions: { c: { set: "k", to: "y" } } }`],
+    ]);
+    expect(loaded.broken.map((b) => b.path)).toEqual([USER]);
+    expect(loaded.broken[0]!.error.message).toMatch(/key "k"/);
+  });
+
+  test("of one size the set that keeps lower files is taken", () => {
+    const loaded = chainOf([
+      ["user", USER, `{ actions: { a: { set: "k", to: "x" } } }`],
+      ["project", PROJECT, `{ actions: { b: { set: "k", int: true } } }`],
+    ]);
+    expect(loaded.broken.map((b) => b.path)).toEqual([PROJECT]);
+    expect(loaded.broken[0]!.error.message).toMatch(/key "k"/);
+  });
+
+  // [LAW:single-enforcer] The one write rule, judged from the chain before a
+  // write and the chain after it.
+  describe("the write rule", () => {
+    const user = (spec: string) => `{ actions: { a: { set: "k", ${spec} } } }`;
+    const project = `{ actions: { b: { set: "k", to: "y" } } }`;
+    const written = new Set([USER]);
+
+    test("a write that leaves the written file out is refused, naming it", () => {
+      const before = chainOf([["user", USER, user('to: "x"')]]);
+      const after = chainOf([["user", USER, "{ nope"]]);
+      expect(writeRefusal(before, after, written)).toMatch(
+        new RegExp(`${USER} would not load after this write`),
+      );
+    });
+
+    test("a write that leaves another file out is refused, naming that file", () => {
+      const before = chainOf([
+        ["user", USER, user('to: "x"')],
+        ["project", PROJECT, project],
+      ]);
+      expect(before.broken).toEqual([]);
+      const after = chainOf([
+        ["user", USER, user("int: true")],
+        ["project", PROJECT, project],
+      ]);
+      expect(writeRefusal(before, after, written)).toMatch(
+        new RegExp(`this write would leave ${PROJECT} out of the bar`),
+      );
+    });
+
+    test("a write beside a file already left out lands", () => {
+      const broken = "{ globals: { padding: 'wide' } }";
+      const before = chainOf([
+        ["user", USER, user('to: "x"')],
+        ["project", PROJECT, broken],
+      ]);
+      const after = chainOf([
+        ["user", USER, user('to: "z"')],
+        ["project", PROJECT, broken],
+      ]);
+      expect(after.broken.map((b) => b.path)).toEqual([PROJECT]);
+      expect(writeRefusal(before, after, written)).toBeNull();
+    });
+  });
+
+  test("a good chain leaves nothing out", () => {
+    expect(
+      chainOf([
+        ["user", USER, seg("mine")],
+        ["project", PROJECT, `{ globals: { menuGlyph: "P" } }`],
+      ]).broken,
+    ).toEqual([]);
   });
 });

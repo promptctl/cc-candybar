@@ -24,7 +24,7 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { deriveActionValidators } from "../../src/config/gates/state-validators";
 import { ConfigError } from "../../src/config/dsl-loader";
-import { loadChain } from "../helpers/discovered-load";
+import { brokenError, loadChain } from "../helpers/discovered-load";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { LayerRole } from "../../src/config/layer-role";
 import { effectsOf, landsAt } from "../helpers/click";
@@ -461,10 +461,10 @@ describe("level groups", () => {
             levelGroup("").replace("level: 'user'", `level: '${level}'`),
         },
       );
-    expect(() => load("project", "user")).toThrow(
+    expect(brokenError(load("project", "user")).message).toMatch(
       /asks for the "user" level, which leaves out this project file/,
     );
-    expect(() => load("local", "project")).toThrow(
+    expect(brokenError(load("local", "project")).message).toMatch(
       /asks for the "project" level, which leaves out this local file/,
     );
     for (const [role, level] of [
@@ -473,7 +473,7 @@ describe("level groups", () => {
       ["project", "local"],
       ["local", "local"],
     ] as const)
-      expect(() => load(role, level)).not.toThrow();
+      expect(load(role, level).broken).toEqual([]);
   });
 
   test("a level that is no saved level is refused", () => {

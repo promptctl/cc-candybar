@@ -75,6 +75,7 @@ import { SourceRuns } from "../../src/daemon/source-runs";
 import { shellEnvOf } from "../../src/config/shell-env";
 import { messagesOf } from "../helpers/diagnostic-messages";
 import { advisory } from "../../src/config/loader/diagnostics";
+import { brokenOf } from "../helpers/discovered-load";
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
 
@@ -220,9 +221,9 @@ describe("RenderCache", () => {
     try {
       const entry = cache.getOrCreate(originAt(dir, dir, cfg));
       expect(entry.configLayers).toEqual([]);
-      expect(entry.lastError).toContain(cfg);
-      expect(entry.lastError).toContain("could not be read");
-      expect(entry.lastError).toContain("EACCES");
+      expect(brokenOf(entry.state)).toContain(cfg);
+      expect(brokenOf(entry.state)).toContain("could not be read");
+      expect(brokenOf(entry.state)).toContain("EACCES");
       expect(messagesOf(entry.lastWarnings).join("\n")).not.toContain(
         "Config file not found",
       );
@@ -395,10 +396,12 @@ describe("RenderCache", () => {
       );
       const entry = cache.getOrCreate(originAt(dir, dir, cfg));
       // The error is loud AND names the file...
-      expect(entry.lastError).toMatch(/trigger needs a display/);
+      expect(brokenOf(entry.state)).toMatch(/trigger needs a display/);
       expect(entry.configLayers).toEqual([cfg]);
-      expect(entry.state.configPath).toBeNull();
-      expect(entry.state.writable).toEqual([]);
+      // ...and stays the file a save goes to: a save that repairs it lands,
+      // and the write rule refuses one that leaves it broken.
+      expect(entry.state.configPath).toBe(cfg);
+      expect(entry.state.writable.length).toBeGreaterThan(0);
       // ...while the state is the bundled default's: the same tree a
       // no-file entry builds, settings menu included — one synthesis, not a
       // second "safe mode" config.
@@ -436,7 +439,7 @@ describe("RenderCache", () => {
     }
   });
 
-  test("last-known-good preserved when a hot reload introduces a broken config", async () => {
+  test("a hot reload that breaks the config file draws without it and names it", async () => {
     const { dir, cleanup } = mkConfigDir();
     const { cache, originAt, cleanups, reloads } = makeCache();
     try {
@@ -460,16 +463,19 @@ describe("RenderCache", () => {
       // failed reload must not touch this object reference.
       const goodConfigRef = goodState.config;
 
-      // Step 2: overwrite the file with garbage. The watcher fires, the
-      // cache reloads, buildState throws (JSON5 parse error), and the
-      // entry's `state` should be the SAME object as before.
+      // Step 2: overwrite the file with garbage. The watcher fires and the
+      // cache reloads: the bar draws the chain without the file, as a
+      // restart or a directory first opened now would, and names it.
       await reloads.after(entry, () =>
         writeFileSync(cfg, "this is not JSON5 {{{ broken"),
       );
 
-      expect(entry.lastError).not.toBeNull();
-      expect(entry.state).toBe(goodState); // identity preserved
-      expect(entry.state.config).toBe(goodConfigRef);
+      expect(entry.lastError).toBeNull();
+      expect(entry.state).not.toBe(goodState);
+      expect(entry.state.config).not.toBe(goodConfigRef);
+      expect(entry.state.config.segments.s).toBeUndefined();
+      expect(brokenOf(entry.state)).toContain(cfg);
+      expect(brokenOf(entry.state)).toContain("JSON5 syntax error");
     } finally {
       for (const fn of cleanups) fn();
       cleanup();
@@ -969,7 +975,7 @@ describe("RenderCache", () => {
         DUPLICATE_KEY_CONFIG.replace("{{ .x }}", "{{ .nope }}"),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain("nope");
+      expect(brokenOf(entry.state)).toContain("nope");
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
         `${cfg}:8: duplicate key "padding"`,
       );
@@ -991,7 +997,7 @@ describe("RenderCache", () => {
         DUPLICATE_KEY_CONFIG.replace(`root: { h: ["s"] },`, `bogus: true,`),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain('Unknown top-level key "bogus"');
+      expect(brokenOf(entry.state)).toContain('Unknown top-level key "bogus"');
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
         `${cfg}:8: duplicate key "padding"`,
       );

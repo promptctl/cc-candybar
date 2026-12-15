@@ -27,7 +27,12 @@
 // re-exports below keep the import surface stable for every consumer.
 
 import nodePath from "path-browserify";
-import type { LoadSource, PluginFile, Stray } from "./config-snapshot.js";
+import type {
+  Layer,
+  LoadSource,
+  PluginFile,
+  Stray,
+} from "./config-snapshot.js";
 import type { LayerRole } from "./layer-role.js";
 import {
   type DslConfig,
@@ -346,22 +351,25 @@ function strayDrop({ path: file, scope }: Stray): DroppedPlugin {
  * the config the layers below it built (the bundled default and the installed
  * plugins at the bottom), through the very merge the bundled default takes —
  * so a layer may declare only what differs, a segment the user declared
- * included (brandon-plugins-ktag.8th). The top layer's validation is the
- * config that renders, and the only one a good chain pays for; when it fails,
- * the layers below are validated over the layers they join, lowest first, and
- * the first that fails is the error — so a broken file fails naming ITS path
- * and line, never the file above it.
+ * included (brandon-plugins-ktag.8th).
+ *
+ * A broken file never takes the others down. A file that cannot be read, or
+ * is not JSON5, is broken without a try. Of the rest the load takes the
+ * largest set that loads, trying the whole chain first (a good chain pays one
+ * judgement), and of one size the set that keeps lower files. Each file left
+ * out is `broken`, with the error it says over the taken files beneath it, or,
+ * when it loads there, the error the taken chain says with it added.
  *
  * [LAW:effects-at-boundaries] Every text and every fact about the disk is the
  * snapshot's: the load opens no file, so a writer proves the text it is about
  * to write by handing in a snapshot that holds it. `home` is what a `~` in a
- * plugin's data path expands to. `trace` hears each layer's advisories before
- * its validation runs, so a caller still holds them when a layer throws; the
- * throw itself names the file it is blamed on. The snapshot's own notices are
- * the caller's to show: the load reads none.
+ * plugin's data path expands to. `trace` hears the advisories of the chain
+ * taken. The snapshot's own notices are the caller's to show: the load reads
+ * none.
  *
- * [LAW:dataflow-not-control-flow] One fold; an empty chain validates the
- * bundled default through the same no-file load.
+ * [LAW:dataflow-not-control-flow] One fold over the sets; an empty chain, and
+ * a chain whose every file is broken, load the bundled default through the
+ * same no-file load.
  */
 export function loadSnapshot(
   snapshot: LoadSource,
@@ -370,33 +378,134 @@ export function loadSnapshot(
   trace: ChainTrace,
   allowedPalettes?: ReadonlySet<string>,
 ): LoadedChain {
-  const { plugins, base, layers } = mergeChain(
-    snapshot,
-    home,
-    dflt,
-    trace,
-    allowedPalettes,
-  );
-  return validateChain(plugins, base, layers, trace, allowedPalettes);
+  const unloadable: BrokenFile[] = [];
+  const candidates: Layer[] = [];
+  for (const layer of snapshot.chain) {
+    const { content } = layer;
+    if (content.kind === "absent") continue;
+    const syntax =
+      content.kind === "unreadable"
+        ? ({
+            kind: "invalid",
+            issue: { path: "", message: `could not be read: ${content.error}` },
+          } as const)
+        : parseJson5Syntax(content.text);
+    if (syntax.kind === "invalid")
+      unloadable.push({
+        path: layer.path,
+        error: new ConfigError(layer.path, [syntax.issue]),
+      });
+    else candidates.push(layer);
+  }
+  const attempt = (taken: readonly Layer[]) => {
+    const heard: Advisory[] = [];
+    const quiet: ChainTrace = { warned: (w) => heard.push(...w) };
+    const { plugins, base, layers } = mergeChain(
+      { ...snapshot, chain: taken },
+      home,
+      dflt,
+      quiet,
+      allowedPalettes,
+    );
+    return {
+      loaded: validateChain(plugins, base, layers, quiet, allowedPalettes),
+      heard,
+    };
+  };
+  // [LAW:no-silent-failure] A ConfigError is a judgement of the files tried,
+  // with the advisories their texts earned before it; anything else is a
+  // defect and propagates.
+  const judged = (taken: readonly Layer[]) => {
+    const heard: Advisory[] = [];
+    try {
+      const { plugins, base, layers } = mergeChain(
+        { ...snapshot, chain: taken },
+        home,
+        dflt,
+        { warned: (w) => heard.push(...w) },
+        allowedPalettes,
+      );
+      validateChain(plugins, base, layers, quietTrace, allowedPalettes);
+      return { error: null, heard };
+    } catch (e) {
+      if (!(e instanceof ConfigError)) throw e;
+      return { error: e, heard: [...heard, ...e.warnings] };
+    }
+  };
+  const inChainOrder = (files: readonly Layer[]) =>
+    candidates.filter((c) => files.includes(c));
+  for (const kept of setsLargestFirst(candidates)) {
+    let won: ReturnType<typeof attempt>;
+    try {
+      won = attempt(kept);
+    } catch (e) {
+      if (e instanceof ConfigError) continue;
+      throw e;
+    }
+    const below = (file: Layer) =>
+      kept.filter((k) => candidates.indexOf(k) < candidates.indexOf(file));
+    const blamed = candidates
+      .filter((c) => !kept.includes(c))
+      .map((file) => {
+        const own = judged([...below(file), file]);
+        // A larger set holding `file` was tried first, so it fails.
+        const verdict =
+          own.error === null ? judged(inChainOrder([...kept, file])) : own;
+        return { path: file.path, error: verdict.error!, heard: verdict.heard };
+      });
+    // [LAW:no-silent-failure] A file left out still says what its text
+    // earned, once, beside its error.
+    const said = new Set(won.heard.map((a) => JSON.stringify(a)));
+    trace.warned([
+      ...won.heard,
+      ...unloadable.flatMap((b) => b.error.warnings),
+      ...blamed.flatMap(({ heard }) =>
+        heard.filter((a) => {
+          const key = JSON.stringify(a);
+          if (said.has(key)) return false;
+          said.add(key);
+          return true;
+        }),
+      ),
+    ]);
+    const leftOut: BrokenFile[] = blamed.map(({ path, error }) => ({
+      path,
+      error,
+    }));
+    const order = snapshot.chain.map((l) => l.path);
+    return {
+      ...won.loaded,
+      broken: [...unloadable, ...leftOut].sort(
+        (a, b) => order.indexOf(a.path) - order.indexOf(b.path),
+      ),
+    };
+  }
+  // [LAW:no-silent-failure] The empty set is the bundled default with the
+  // installed plugins, each of which drops itself rather than failing it.
+  throw new Error("the bundled default did not load");
 }
 
-/**
- * What a file over `snapshot`'s chain inherits: the bundled default, the
- * installed plugins and every layer of the chain merged in order — the config
- * the next layer up merges over. [LAW:one-source-of-truth] The very merge the
- * chain load runs, stopped before its validation: a lower layer merges to the
- * same config whatever sits above it, so a prefix of a real chain is never
- * judged as if it were the chain that renders.
- */
-export function inheritedConfig(
-  snapshot: LoadSource,
-  home: string,
-  dflt: DslConfig,
-): DslConfig {
-  const { base, layers } = mergeChain(snapshot, home, dflt, {
-    warned: () => {},
-  });
-  return layers.at(-1)?.config ?? base;
+const quietTrace: ChainTrace = { warned: () => {} };
+
+// Every subset of `files`, largest first, and of one size in the order that
+// keeps lower files: each set in chain order.
+function* setsLargestFirst<T>(files: readonly T[]): Generator<readonly T[]> {
+  for (let size = files.length; size >= 0; size--)
+    yield* combinations(files, size);
+}
+
+function* combinations<T>(
+  files: readonly T[],
+  size: number,
+  from = 0,
+): Generator<readonly T[]> {
+  if (size === 0) {
+    yield [];
+    return;
+  }
+  for (let i = from; i <= files.length - size; i++)
+    for (const rest of combinations(files, size - 1, i + 1))
+      yield [files[i]!, ...rest];
 }
 
 type MergedLayers = Array<LoadedFile & { path: string; config: DslConfig }>;
@@ -465,7 +574,7 @@ function validateChain(
   layers: MergedLayers,
   trace: ChainTrace,
   allowedPalettes?: ReadonlySet<string>,
-): LoadedChain {
+): Omit<LoadedChain, "broken"> {
   // [LAW:no-silent-failure] An installed plugin is on only where a config
   // places it, so its drop is the config's problem only where the config
   // reaches it (a stand-in carries it); one nothing reaches is said in the
@@ -513,37 +622,20 @@ function validateChain(
       ),
     };
   }
-  try {
-    return {
-      layers,
-      base,
-      installed,
-      ...renderable(
-        validateRenderable(
-          top,
-          rendering,
-          top.path,
-          allowedPalettes,
-          layers.slice(0, -1).reverse(),
-        ),
-      ),
-    };
-  } catch (e) {
-    // [LAW:single-enforcer] Blame goes to the lowest layer that fails on its
-    // own, judged by the same tolerant validation the merged chain failed
-    // under: a placement a lower layer leaves undeclared only drops its cell
-    // there too, so it cannot stand in for the error that actually refused
-    // the chain. Each is judged over the layers it joins, as it loads.
-    for (const [i, layer] of layers.slice(0, -1).entries())
+  return {
+    layers,
+    base,
+    installed,
+    ...renderable(
       validateRenderable(
-        layer,
-        layer.plugins.rendering,
-        layer.path,
+        top,
+        rendering,
+        top.path,
         allowedPalettes,
-        layers.slice(0, i).reverse(),
-      );
-    throw e;
-  }
+        layers.slice(0, -1).reverse(),
+      ),
+    ),
+  };
 }
 
 export interface ChainTrace {
@@ -572,6 +664,15 @@ export interface LoadedChain {
   // The merged config with every layer's insert cells placed
   // (validateRenderable's `placed`).
   readonly placed: DslConfig;
+  // [LAW:no-silent-failure] Each file of the chain the load left out, with
+  // why, in chain order; empty when every file loads.
+  readonly broken: readonly BrokenFile[];
+}
+
+// A file of the chain the load left out, and the error that left it out.
+export interface BrokenFile {
+  readonly path: string;
+  readonly error: ConfigError;
 }
 
 export interface LoadedFile {

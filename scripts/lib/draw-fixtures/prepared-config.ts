@@ -58,6 +58,8 @@ export interface PreparedConfig {
   // Plugins the config lists that did not load.
   readonly droppedPlugins: readonly DroppedPlugin[];
   readonly droppedPlacements: readonly string[];
+  // Each file the load left out, as the bar names it.
+  readonly brokenFiles: readonly string[];
   readonly config: ValidatedConfig;
   // [LAW:one-source-of-truth] The globals a session with these picks (none by
   // default) resolves over this load, its user file's authored preset roots
@@ -173,6 +175,7 @@ export function prepareSnapshot(
     return {
       layers,
       droppedPlacements: loaded.dropped.map((issue) => issue.message),
+      brokenFiles: loaded.broken.map(({ error }) => error.message),
       droppedPlugins: [
         ...loaded.installed.dropped,
         ...loaded.layers.flatMap((l) => l.plugins.dropped),

@@ -18,7 +18,10 @@ import { textOf, type Frame } from "../../src/render/frame";
 import { instantOf } from "../../src/utils/instant";
 import { explicitConfigPath } from "../../src/utils/user-path";
 import { WORLD } from "./host";
-import { prepareSnapshot, renderEffective } from "../../scripts/lib/draw-fixtures/prepared-config";
+import {
+  prepareSnapshot,
+  renderEffective,
+} from "../../scripts/lib/draw-fixtures/prepared-config";
 
 // [LAW:types-are-the-program] A draw supplies its frame or the diagnostic that prevented it.
 export type ConfigDraw = {
@@ -83,7 +86,11 @@ export async function renderConfig(
       instantOf(new Date(world.clock.now())),
     );
     warnings.push(...pending.map((name) => `source still pending: ${name}`));
-    const errors = [...failures, ...prepared.droppedPlugins.map(droppedPluginNotice)];
+    const errors = [
+      ...prepared.brokenFiles,
+      ...failures,
+      ...prepared.droppedPlugins.map(droppedPluginNotice),
+    ];
     if (errors.length > 0)
       return { kind: "fatal", message: errors.join("\n"), warnings, layers };
     return { kind: "clean", rendered, layers, warnings };

@@ -24,11 +24,7 @@
 
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
-import {
-  inheritedConfig,
-  loadSnapshot,
-  type LoadedChain,
-} from "../config/dsl-loader.js";
+import { loadSnapshot, type LoadedChain } from "../config/dsl-loader.js";
 import {
   chainAt,
   layerForRole,
@@ -44,7 +40,8 @@ import {
   type ViewLevel,
   type WholeBar,
 } from "../config/view-level.js";
-import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
+import { ConfigError } from "../config/loader/diagnostics.js";
+import { writeRefusal } from "../config/write-rule.js";
 import type {
   DslConfig,
   ValidatedConfig,
@@ -480,21 +477,32 @@ export function writeLayerOf(
 interface Seen extends WriteLayer {
   readonly below: readonly HeldLayer[];
   readonly above: readonly HeldLayer[];
+  // [LAW:one-source-of-truth] The chain as the click found it, loaded once
+  // when first asked: what the written file inherits, and the side of the
+  // write rule the click is judged against.
+  readonly before: () => LoadedChain;
 }
-type HeldLayer = Layer & { readonly text: string };
+// A neighbour of the written file as it is now, read or not: a file the
+// loader cannot read is one it leaves out, and the write rule judges.
+type HeldLayer = Layer;
 
 function seenBy(layer: WriteLayer, read: (file: string) => LayerContent): Seen {
   const held = (layers: readonly Layer[]): HeldLayer[] =>
     layers.flatMap((l) => {
-      const text = requireLayerText(l.path, read(l.path));
-      return text === null ? [] : [heldLayer(l, text)];
+      const content = read(l.path);
+      return content.kind === "absent" ? [] : [{ ...l, content }];
     });
   const { chain } = layer.snapshot;
-  return {
+  const own = read(layer.path);
+  let before: LoadedChain | undefined;
+  const seen: Seen = {
     ...layer,
     below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
     above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
+    before: () =>
+      (before ??= chainOver(seen, own.kind === "text" ? own.text : null)),
   };
+  return seen;
 }
 
 function heldLayer(layer: Layer, text: string): HeldLayer {
@@ -503,7 +511,6 @@ function heldLayer(layer: Layer, text: string): HeldLayer {
     path: layer.path,
     content: { kind: "text", text },
     listed: layer.listed,
-    text,
   };
 }
 
@@ -529,21 +536,19 @@ function commit<Bar>(
   after: string,
   promise: ClickPromise<Bar>,
 ): Bar {
-  const will = loadOrRefuse(into, after);
-  // [LAW:one-source-of-truth] The file before the click is loaded at most
-  // once, and only by a refusal that reads it; every refusal judges against
-  // that one load.
-  let held: { readonly chain: LoadedChain | null } | undefined;
-  const was: Was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
+  const will = chainOver(into, after);
+  // [LAW:one-source-of-truth] Every refusal judges against the one load of
+  // the chain before the click.
+  const was: Was = into.before;
+  refuseBreaking(into, was, will);
   refuseNewDrops(into, was, will);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
 }
 
-// The chain the file before a click loads to, loaded when first asked; null
-// when that file does not load.
-type Was = () => LoadedChain | null;
+// The chain the file before a click loads to, loaded when first asked.
+type Was = () => LoadedChain;
 
 // [LAW:one-type-per-behavior] What a click promises beside the file loading,
 // as a value its verb hands the one gate: it refuses a write that would break
@@ -621,15 +626,10 @@ function writtenOnly<T>(into: Seen, read: () => T): T {
 }
 
 // What the written layer's change would say that the chain above it would not draw.
-// [LAW:types-are-the-program] A written layer that does not load now drew nothing a
-// click could hide — the bar runs on its last good load — so a click that
-// repairs it compares against no prior chain and hides nothing.
-function hiddenBy(
-  into: Seen,
-  was: LoadedChain | null,
-  will: LoadedChain,
-): string[] {
-  if (was === null) return [];
+// [LAW:types-are-the-program] A written layer the bar leaves out now drew
+// nothing a click could hide, so a click that repairs it hides nothing.
+function hiddenBy(into: Seen, was: LoadedChain, will: LoadedChain): string[] {
+  if (leftOut(was, into.path)) return [];
   const drawn = new Set(changedPaths(topConfig(was), topConfig(will)));
   return changedPaths(
     writtenConfig(into, was),
@@ -637,32 +637,17 @@ function hiddenBy(
   ).filter((p) => !drawn.has(p));
 }
 
-function loadedOrNull(into: Seen, text: string | null): LoadedChain | null {
-  try {
-    return chainOver(into, text);
-  } catch (e) {
-    if (e instanceof ConfigError) return null;
-    throw e;
-  }
-}
-
-// What the written file inherits: the merge of every layer beneath it, which
-// each of its by-name reads looks through when the file itself is silent.
-// [LAW:no-silent-failure] A layer beneath that does not load refuses the
-// click, naming why, as the written file's own failure to load does.
+// What the written file inherits: the merge of the files beneath it that the
+// chain before the click takes, which each of its by-name reads looks
+// through when the file itself is silent. A file beneath that the bar leaves
+// out holds nothing the bar draws, so a read never finds a name in it.
 function inheritedOf(into: Seen): DslConfig {
-  try {
-    return inheritedConfig(
-      heldSnapshot(into, into.below),
-      into.home,
-      DEFAULT_DSL_CONFIG,
-    );
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: a layer beneath ${into.path} does not load — ${e.message}`,
-    );
-  }
+  const before = into.before();
+  const beneath = new Set(into.below.map((l) => l.path));
+  return (
+    before.layers.filter((l) => beneath.has(l.path)).at(-1)?.config ??
+    before.base
+  );
 }
 
 // The chain the written layer's text — or its absence — loads to, between
@@ -740,20 +725,22 @@ export function proveLoads(
   text: string | null,
   read: (file: string) => LayerContent,
 ): DslConfig {
-  return topConfig(loadOrRefuse(seenBy(layer, read), text));
+  const into = seenBy(layer, read);
+  const will = chainOver(into, text);
+  refuseBreaking(into, into.before, will);
+  return topConfig(will);
 }
 
-// The config `text` loads to as the written layer, or the click's refusal naming why
-// it does not load.
-function loadOrRefuse(into: Seen, text: string | null): LoadedChain {
-  try {
-    return chainOver(into, text);
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: the config file would not load after this click — ${e.message}`,
-    );
-  }
+// Whether the load left `file` out.
+const leftOut = (chain: LoadedChain, file: string): boolean =>
+  chain.broken.some((b) => b.path === file);
+
+// [LAW:single-enforcer] A write the loader says breaks a file is refused by
+// the one write rule (write-rule.ts), before the file changes.
+function refuseBreaking(into: Seen, was: Was, will: LoadedChain): void {
+  if (will.broken.length === 0) return;
+  const refusal = writeRefusal(was(), will, new Set([into.path]));
+  if (refusal !== null) throw new BadVerbArgs(refusal);
 }
 
 // [LAW:no-silent-failure] The bar draws past a placement of a segment nothing
@@ -766,7 +753,7 @@ function loadOrRefuse(into: Seen, text: string | null): LoadedChain {
 function refuseNewDrops(into: Seen, was: Was, will: LoadedChain): void {
   if (will.dropped.length === 0) return;
   const prior = was();
-  if (prior === null) return;
+  if (leftOut(prior, into.path)) return;
   const issuesOf = (chain: LoadedChain) =>
     chain.dropped.flatMap((e) =>
       e.issues.map((issue) => ({ file: e.file, issue })),
@@ -871,21 +858,12 @@ export function barAt(
 
 // [LAW:one-source-of-truth] The chain the click holds, cut at `at` by the
 // view's own cut and loaded: the bar the view of that level draws.
-// [LAW:no-silent-failure] Files the bar at `at` draws that do not load refuse
-// the save, naming why, as that bar shows the same error.
 function barOver(
   into: Seen,
   text: string | null,
   at: ViewLevel,
 ): ValidatedConfig {
-  try {
-    return loadLayers(into, chainAt(layersOver(into, text), at)).config;
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: the files up to ${levelName(at)} do not load — ${e.message}`,
-    );
-  }
+  return loadLayers(into, chainAt(layersOver(into, text), at)).config;
 }
 
 const levelName = (at: ViewLevel): string =>
@@ -1058,6 +1036,7 @@ export function deleteValues(
 }
 
 const SAVED_PRESET_PREFIX = "custom-";
+const MINTED_NAME = new RegExp(`${SAVED_PRESET_PREFIX}\\d+`, "g");
 
 function presetKeys(doc: Node): string[] {
   const declared = nodeAt(doc, ["presets"]);
@@ -1073,18 +1052,15 @@ function freePresetName(doc: Node, under: DslConfig, into: Seen): string {
   const taken = new Set([
     ...Object.keys(under.presets),
     ...presetKeys(doc),
-    // Each layer above as the loader reads it (duplicate keys and all): the
-    // editor refuses files the loader renders.
-    ...into.above.flatMap((l) => {
-      const syntax = parseJson5Syntax(l.text);
-      if (syntax.kind === "invalid")
+    // [LAW:single-enforcer] Every name a neighbour could declare, read off
+    // its text whether or not it loads: a minted name is never one a file
+    // holds, so fixing a broken file never merges two presets.
+    ...[...into.below, ...into.above].flatMap((l) => {
+      if (l.content.kind !== "text")
         throw new BadVerbArgs(
-          `refused: ${l.path}, above ${into.path}, does not load — ${new ConfigError(l.path, [syntax.issue]).message}`,
+          `refused: ${l.path} could not be read, so a new preset's name could clash with one it holds`,
         );
-      const presets = isPlainObject(syntax.value)
-        ? syntax.value.presets
-        : undefined;
-      return isPlainObject(presets) ? Object.keys(presets) : [];
+      return [...l.content.text.matchAll(MINTED_NAME)].map(([name]) => name);
     }),
   ]);
   // One more candidate than there are names, so one is always free.
@@ -1163,7 +1139,7 @@ export function writePreset(
   const own: ConfigPath = ["presets", name];
   // [LAW:one-source-of-truth] A copy reads its layout and permanent cells
   // from the same visible chain. The write target decides only their address.
-  const source = loadOrRefuse(into, before);
+  const source = chainOver(into, before);
   const visible = topConfig(source);
   const preset = visible.presets[from];
   requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
@@ -1308,7 +1284,7 @@ export function applyLayoutOp(
       // [LAW:no-ambient-temporal-coupling] Minted over the text this click
       // splices, never a cached render of it: a hand edit, or a click an
       // instant earlier, is in the text before any watcher reloads it.
-      const config = loadOrRefuse(into, authored).config;
+      const config = chainOver(into, authored).config;
       return presetNames(config.presets).map(
         (preset) => presetRoot(config, preset).node,
       );

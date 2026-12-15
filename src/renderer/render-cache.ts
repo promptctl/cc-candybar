@@ -42,6 +42,7 @@ import {
   ConfigError,
   type Advisory,
   type DroppedFileError,
+  type BrokenFile,
 } from "../config/dsl-loader.js";
 import type { LayerRole } from "../config/layer-role.js";
 import {
@@ -294,6 +295,9 @@ export interface DslRenderState {
   // [LAW:no-silent-failure] The placements of undeclared segments the load
   // dropped to draw the rest of the bar, one error per file that wrote one.
   readonly dropped: readonly DroppedFileError[];
+  // [LAW:no-silent-failure] Each file of the chain the load left out, with
+  // why: the bar draws the others and names it.
+  readonly broken: readonly BrokenFile[];
   // The load it was built from, shared with every state built from the same
   // files, and the place it was built in. `compiled` is the compile of
   // `load.compile`: states carrying one compile key carry one compile.
@@ -655,6 +659,7 @@ type LoadFacts = Pick<
   DslRenderState,
   | "config"
   | "dropped"
+  | "broken"
   | "authoredRoots"
   | "fileHeldSettings"
   | "configPath"
@@ -742,6 +747,8 @@ function loadKey({ loaded, files, sources }: LoadOutput): string {
       // diagnostics the drops ride the state, positions and all, so a state
       // kept across an edit that moved a drop would name the old line.
       dropped: loaded.dropped.map((e) => e.message),
+      // Keyed by message, as the drops are: they ride the state.
+      broken: loaded.broken.map((b) => b.error.message),
       // Not keyed: placed from the layers' own configs and inserts, keyed
       // above.
       placed: null,
@@ -905,12 +912,13 @@ export class LoadTable {
 // renderer accepts only `ValidatedConfig`, so the compiler enforces the
 // chain — there is no "skip validate" path that typechecks downstream.
 function loadFacts({ loaded, files, sources }: LoadOutput): LoadFacts {
-  const { layers, config, installed, dropped } = loaded;
+  const { layers, config, installed, dropped, broken } = loaded;
   const userRaw = layers.find(({ path }) => path === files.user)?.raw ?? {};
   const projectRaw = layers.find(({ path }) => path === files.project)?.raw;
   return {
     config,
     dropped,
+    broken,
     // What the menu's resets clear is the user layer's: they name no other.
     authoredRoots: userAuthoredRoots(layers, files.user),
     fileHeldSettings: fileHeldSettings(userRaw),
@@ -1129,11 +1137,34 @@ const NO_WRITABLE_LAYERS: readonly LayerRole[] = [];
 // [LAW:types-are-the-program] A view can offer writes or show why its
 // current config blocks them, even while it draws an older preview.
 export type ConfigAccess =
-  | { readonly kind: "available"; readonly roles: readonly LayerRole[] }
+  | {
+      readonly kind: "available";
+      readonly roles: readonly LayerRole[];
+      // Each file of the chain the host cannot read now, which the bar
+      // names whatever the view draws from.
+      readonly unreadable: readonly UnreadFile[];
+    }
   | { readonly kind: "unavailable"; readonly error: string };
 
 export function writableRoles(access: ConfigAccess): readonly LayerRole[] {
   return access.kind === "available" ? access.roles : NO_WRITABLE_LAYERS;
+}
+
+// A file of the chain the host cannot read now.
+export interface UnreadFile {
+  readonly path: string;
+  readonly message: string;
+}
+
+// Why a new preset cannot be saved, "" where it can: its name must avoid
+// every name a neighbour file could hold, so a file that cannot be read
+// withholds it at every level.
+export function presetSaveIssue(access: ConfigAccess): string {
+  if (access.kind === "unavailable") return access.error;
+  const [unread] = access.unreadable;
+  return unread === undefined
+    ? ""
+    : `${unread.path} could not be read, so a new preset's name could clash with one it holds`;
 }
 
 // [LAW:one-source-of-truth] A session's view of one entry's state: the
@@ -1257,7 +1288,11 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     source: sourceOf,
     changed,
     log,
-    configAccess = () => ({ kind: "available", roles: state.writable }),
+    configAccess = () => ({
+      kind: "available",
+      roles: state.writable,
+      unreadable: [],
+    }),
     whole,
   }: ViewDeclaring<S>,
   currentRequest?: () => F,
@@ -2095,13 +2130,21 @@ export class RenderCache<
         .map((entry) => entry.fault ?? entry.lastError)
         .find((thrown) => thrown !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
-    for (const { role, path, content } of held.snapshot.chain)
-      if (content.kind === "unreadable")
-        return {
-          kind: "unavailable",
-          error: `The ${role} config layer at ${path} could not be read: ${content.error}`,
-        };
-    return { kind: "available", roles: whole.state.writable };
+    // [LAW:no-silent-failure] A file that cannot be read is one the load left
+    // out and the bar names; every other file still takes its saves, judged
+    // by what the host reads now, never by the files a draft was built from.
+    const { chain } = held.snapshot;
+    return {
+      kind: "available",
+      roles: chain
+        .filter(({ content }) => writable(content))
+        .map(({ role }) => role),
+      unreadable: chain.flatMap(({ path, content }) =>
+        content.kind === "unreadable"
+          ? [{ path, message: `${path} could not be read: ${content.error}` }]
+          : [],
+      ),
+    };
   }
 
   private leaseOf(view: SessionView<S, F>): ViewReferences {

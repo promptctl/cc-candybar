@@ -45,6 +45,7 @@ import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { DiscoveringCache, originOf } from "../helpers/config-host";
 import { messagesOf } from "../helpers/diagnostic-messages";
+import { brokenOf } from "../helpers/discovered-load";
 const S_A = sessionIdOf("s-a");
 const S_COPY = sessionIdOf("s-copy");
 
@@ -375,8 +376,8 @@ test("a source keyed on the instant is refused at load, naming the period that r
   );
   const { cache } = makeCache();
   const entry = cache.getOrCreate(originOf(dir, dir, undefined));
-  expect(entry.lastError).toContain('cache.key calls "now"');
-  expect(entry.lastError).toContain('cache: { ttl: "<duration>" }');
+  expect(brokenOf(entry.state)).toContain('cache.key calls "now"');
+  expect(brokenOf(entry.state)).toContain('cache: { ttl: "<duration>" }');
 });
 
 // A key over the depth reads a session's setting, which only its view holds:

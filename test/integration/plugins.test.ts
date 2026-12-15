@@ -54,6 +54,7 @@ import {
   originOf,
 } from "../helpers/config-host";
 import { ReloadSignal } from "../helpers/reload-signal";
+import { brokenOf } from "../helpers/discovered-load";
 
 let dir: string;
 // The machine a test runs on: this worker's own unless its describe states another.
@@ -997,12 +998,14 @@ describe("an installed plugin", () => {
       locations: locations(host),
       sessionState: new SessionState(),
     };
-    const { snapshot } = loadDiscovered(
+    const discovered = loadDiscovered(
       main,
       main,
       placing("plugins.lit.ticket"),
       { ...deps, stateDir: stateDir(host) },
     );
+    discovered.state?.registry.dispose();
+    const { snapshot } = discovered;
     const unread = loadOrigin(
       main,
       revisionOf({ ...snapshot, checkout: null }),
@@ -1461,15 +1464,14 @@ describe("an installed plugin", () => {
       `{ plugins: ["./deploy/plugin.json5"] }`,
     );
     const warnings: string[] = [];
-    await expect(
-      prepareConfig(
-        world,
-        [user, project].map(homeLayer),
-        dir,
-        warnings,
-        instantOf(new Date()),
-      ),
-    ).rejects.toThrow("Dependency cycle");
+    using prepared = await prepareConfig(
+      world,
+      [user, project].map(homeLayer),
+      dir,
+      warnings,
+      instantOf(new Date()),
+    );
+    expect(prepared.brokenFiles.join("\n")).toContain("Dependency cycle");
     expect(warnings.join("\n")).not.toContain("was not loaded");
   });
 
@@ -1728,7 +1730,7 @@ describe("an installed plugin", () => {
 
   // A config that fails its first load still renders the seeded default; the
   // seed searches the entry's repo, so the plugin that would fix it reloads.
-  test("a failed first load still watches the repo's plugin root", async () => {
+  test("a first load that leaves its file out still watches the repo's plugin root", async () => {
     const reloads = new ReloadSignal();
     const watchers = new WatcherRegistry({
       watchDirectory: manualDirectoryWatches().open,
@@ -1768,7 +1770,7 @@ describe("an installed plugin", () => {
         `{ segments: { s: { template: "{{ .plugins.lit.nope }}" } }, root: { h: ["s"] } }`,
       );
       const entry = cache.getOrCreate(originOf(repo, repo, p));
-      expect(entry.lastError).not.toBeNull();
+      expect(brokenOf(entry.state)).toContain("plugins.lit.nope");
       // A plugin dropped in the repo's root moves the origin's config.
       const dropped = path.join(repo, ".cc-candybar/plugins/lit/plugin.json5");
       await reloads.after(entry, () => {

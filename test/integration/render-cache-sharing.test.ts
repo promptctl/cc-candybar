@@ -54,6 +54,7 @@ import { stateDir } from "../../src/daemon/paths";
 import { configHost, originOf } from "../helpers/config-host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
+import { brokenOf } from "../helpers/discovered-load";
 
 // brandon-unfiled-3248.8yp: the render cache held one 9.3 MB state per
 // directory a session rendered from, and released one only past 256 of them,
@@ -317,9 +318,9 @@ describe("entries share a compile exactly when their configs compile alike", () 
     expect(cache.stats).toMatchObject({ size: 4, compiles: 1, loads: 1 });
   });
 
-  // A config that fails to load fails alike in every directory, so a restart
-  // with many sessions open over it refuses it once, not once per directory.
-  test("a config that fails to load is resolved once across its entries", () => {
+  // A broken file is left out alike in every directory, so a restart with
+  // many sessions open over it resolves it once, not once per directory.
+  test("a chain with a broken file is resolved once across its entries", () => {
     const { cache, originAt, lines } = makeCache(64 * COMPILE_BYTES);
     const broken = file(
       "broken.json5",
@@ -330,10 +331,12 @@ describe("entries share a compile exactly when their configs compile alike", () 
       fs.mkdirSync(cwd);
       return cache.getOrCreate(originAt(cwd, cwd, broken));
     });
-    for (const e of entries) expect(e.lastError).not.toBeNull();
-    expect(
-      lines.filter((l) => l.startsWith("render-cache load failed ")),
-    ).toHaveLength(1);
+    for (const e of entries) {
+      expect(e.lastError).toBeNull();
+      expect(brokenOf(e.state)).toContain(broken);
+      expect(e.state.load).toBe(entries[0]!.state.load);
+    }
+    expect(cache.stats).toMatchObject({ loads: 1 });
   });
 
   // [LAW:types-are-the-program] The one per-entry fact a compile reads is
@@ -362,7 +365,7 @@ test("a config whose actions conflict leaves no compile behind", () => {
     `{ actions: { step: { set: "k", min: 0, max: 3, by: 1 }, flip: { set: "k", cycle: ["x", "y"] } } }`,
   );
   const entry = cache.getOrCreate(originAt(dir, dir, clash));
-  expect(entry.lastError).toMatch(/key "k" is an integer spec/);
+  expect(brokenOf(entry.state)).toMatch(/key "k" is an integer spec/);
   // The entry draws the bundled default: its load and compile are the only
   // ones held, since the refused config never loaded.
   expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 1 });
