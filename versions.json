@@ -4,15 +4,22 @@
     {
       "version": "pr-1126",
       "ref": "refs/pull/1126/merge",
-      "sha": "a449d6d79d2cf7231e949d0560641fb1c93fea85",
-      "timestamp": "2026-12-15T11:05:45.326Z",
+      "sha": "6fd7608a96222c119fd49e15c72081655d6a09f2",
+      "timestamp": "2026-12-15T11:11:34.337Z",
       "commits": [
         {
-          "sha": "a449d6d79d2cf7231e949d0560641fb1c93fea85",
+          "sha": "6fd7608a96222c119fd49e15c72081655d6a09f2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T11:04:13Z",
-          "message": "Merge a6d2ed7f261ff146c4a7258d354d6b8d9d01e18d into 709450cb67488df1554ef532ad627ac782f0331d\n"
+          "timestamp": "2026-12-15T11:10:09Z",
+          "message": "Merge 3f3374a3128f77f7e823172ce152fd9fdd80d1d6 into 709450cb67488df1554ef532ad627ac782f0331d\n"
+        },
+        {
+          "sha": "3f3374a3128f77f7e823172ce152fd9fdd80d1d6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T04:09:57-07:00",
+          "message": "fix(config): keep the judge's live-dependent counts off the replayed config-loaded line\n"
         },
         {
           "sha": "a6d2ed7f261ff146c4a7258d354d6b8d9d01e18d",
