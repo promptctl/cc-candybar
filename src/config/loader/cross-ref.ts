@@ -89,7 +89,6 @@ import {
 } from "./plugin-scope.js";
 import { SYNTAX_ENGINE } from "./syntax-engine.js";
 import { reportable } from "./unplaced.js";
-import { addressScope } from "../placement-identity.js";
 import { type ValidateCtx } from "./validate-core.js";
 import { authoredRules, instantReadOf, projectionsOf } from "./projections.js";
 import {
@@ -462,13 +461,19 @@ export function validateCrossReferences(
           line,
         });
       }
+      // The relations between its settings are judged once, on the
+      // placement as it renders, where every address has settled over it.
       if (ownValue(cfg.segments, node.name) !== undefined)
-        checkPlacementSettings(
-          ctx,
+        settingDomainProblems(
           settingsOf(cfg.segments[node.name]!, cfg.styles),
-          node,
-          path,
-          line,
+          node.name,
+          node.settings ?? {},
+        ).forEach((m) =>
+          ctx.issues.push({
+            path,
+            message: `${path}: placement "${placementId(node)}" of segment "${node.name}" ${m}`,
+            line,
+          }),
         );
     }
   };
@@ -503,7 +508,8 @@ export function validateCrossReferences(
   for (const [key, tree] of rendered) {
     checkPlacementCounts(tree, key, findKeyLine(ctx.source, key.split(".")));
   }
-  checkAddressedSettings(ctx, cfg, authored, presence, rendered);
+  checkAddressedSettings(ctx, cfg, authored, presence);
+  checkSettledRelations(ctx, cfg, rendered);
   // [LAW:no-silent-failure] Every placement the bar drops (loader/unplaced.ts)
   // is reported: one this file wrote above, at its own line; one a layer below
   // wrote, here, for the loader to report against the file that wrote it
@@ -778,28 +784,14 @@ function settingRelationProblems(
 }
 
 // [LAW:single-enforcer] The settings a file holds by address are checked as a
-// node's are: against the segment's declaration, its domains, and, once
-// settled into each placement the trees render at the address, the relations
-// between them. An address naming a segment under a plugin absent here is
+// node's are: against the segment's declaration and its domains. An address naming a segment under a plugin absent here is
 // data, as a placement of one is; one nothing declares is broken.
 function checkAddressedSettings(
   ctx: ValidateCtx,
   cfg: DslConfig,
   authored: RawDslConfig,
   presence: (name: string) => SegmentPresence,
-  rendered: ReadonlyMap<string, LayoutNode>,
 ): void {
-  // Each tree is walked once; an address looks up the placements it reaches.
-  const placedAt = new Map<string, Array<[string, SegmentNode]>>();
-  for (const [key, tree] of rendered)
-    for (const node of walkNodes(tree))
-      if (node.kind === "segment") {
-        const address = addressScope({
-          id: placementId(node),
-          segment: node.name,
-        });
-        placedAt.set(address, [...(placedAt.get(address) ?? []), [key, node]]);
-      }
   for (const [id, segments] of Object.entries(authored.placements ?? {})) {
     for (const [segment, settings] of Object.entries(segments)) {
       const path = ["placements", id, segment];
@@ -824,14 +816,35 @@ function checkAddressedSettings(
       settingDomainProblems(declared, segment, settings).forEach((m) =>
         report(`${where} ${m}`),
       );
-      // Relations are judged on each placement the address settles into.
-      for (const [key, node] of placedAt.get(addressScope({ id, segment })) ??
-        [])
-        settingRelationProblems(declared, node).forEach((m) =>
-          report(`${where}, as placed in ${key}${m}`),
-        );
     }
   }
+}
+
+// [LAW:single-enforcer] The relations between a placement's settings, judged
+// once per placement, on the trees that render: there every level and form
+// has settled into the node, so a node and an address that together hold a
+// valid placement are one valid placement. A placement several trees share is
+// one placement.
+function checkSettledRelations(
+  ctx: ValidateCtx,
+  cfg: DslConfig,
+  rendered: ReadonlyMap<string, LayoutNode>,
+): void {
+  const judged = new Set<SegmentNode>();
+  for (const [key, tree] of rendered)
+    for (const node of walkNodes(tree)) {
+      if (node.kind !== "segment" || judged.has(node)) continue;
+      judged.add(node);
+      const decl = ownValue(cfg.segments, node.name);
+      if (decl === undefined) continue;
+      settingRelationProblems(settingsOf(decl, cfg.styles), node).forEach((m) =>
+        ctx.issues.push({
+          path: key,
+          message: `${key}: placement "${placementId(node)}" of segment "${node.name}"${m}`,
+          line: findKeyLine(ctx.source, key.split(".")),
+        }),
+      );
+    }
 }
 
 function checkVarRefs(

@@ -128,21 +128,42 @@ function settingAt(scope: string, setting: string): string {
 export function placementSettingOfKey(
   key: string,
 ): PlacementSetting | undefined {
+  const read = settingOf(key, addressOfScope);
+  return read && { address: read.scope, setting: read.setting };
+}
+
+// [LAW:parse-dont-validate] The placement and setting a session file written
+// by a release that filed per-segment picks under their preset holds at
+// `placements.<key>`: the spelling `placementSettingVariable` makes, which is
+// those releases' key. Undefined for any other spelling.
+export function presetSettingOfKey(
+  key: string,
+):
+  | { readonly identity: PlacementIdentity; readonly setting: string }
+  | undefined {
+  const read = settingOf(key, placementOfKeyScope);
+  return read && { identity: read.scope, setting: read.setting };
+}
+
+// The inverse of `settingAt`, with the scope read by `scopeOf`.
+function settingOf<S>(
+  key: string,
+  scopeOf: (scope: string) => S | undefined,
+): { readonly scope: S; readonly setting: string } | undefined {
   if (!key.startsWith(PLACEMENT_DRAFT_NS)) return undefined;
   const end = key.lastIndexOf(".");
   const scope = key.slice(PLACEMENT_DRAFT_NS.length, end);
   const name = key.slice(end + 1);
-  if (scope.startsWith("look.")) {
-    const setting = qualifiedLook(name);
-    const address = addressOfScope(scope.slice("look.".length));
-    return setting === undefined || address === undefined
-      ? undefined
-      : { address, setting };
-  }
-  const address = addressOfScope(scope);
-  return IDENTIFIER.test(name) && address !== undefined
-    ? { address, setting: name }
-    : undefined;
+  const look = scope.startsWith("look.");
+  const parsed = scopeOf(look ? scope.slice("look.".length) : scope);
+  const setting = look
+    ? qualifiedLook(name)
+    : IDENTIFIER.test(name)
+      ? name
+      : undefined;
+  return parsed === undefined || setting === undefined
+    ? undefined
+    : { scope: parsed, setting };
 }
 
 export const isPlacementSetting = (key: string): boolean =>

@@ -11,9 +11,11 @@
 // The merge settles it into each node's own `settings` as each
 // file is laid over the files beneath it, so every reader of a placement's
 // value (the load's checks, configure mode's slot, the render, save) reads
-// the settled value and knows nothing of addresses. A writer only ever adds a
-// value at an address, so nothing a save writes needs to know which form, or
-// which level, any other value came from.
+// the settled value and knows nothing of addresses. A save adds a value at an
+// address, so it needs to know no other value's form or level. Save as preset
+// writes on its copy's nodes, to reach that preset alone, and refuses a value
+// an address would override there. An insert cell is placed after the merge,
+// so it takes what the chain holds at its address as it is placed.
 
 import {
   placementId,
@@ -25,6 +27,7 @@ import {
   type LayoutNode,
   type PresetDecl,
   type SettingValue,
+  settingsAt,
 } from "../dsl-types.js";
 import { FIXED_PLACEMENTS } from "../door.js";
 import { isRowsFragment } from "../root.js";
@@ -43,17 +46,6 @@ const blank = <T>(): Record<string, T> =>
 
 export const NO_ADDRESSED: AddressedSettings =
   Object.freeze(blank<Readonly<Record<string, SettingsAt>>>());
-
-// The settings a map holds at one address; none for an address it lacks.
-export function settingsAt(
-  held: AddressedSettings,
-  { id, segment }: PlacementAddress,
-): SettingsAt | undefined {
-  const segments = Object.hasOwn(held, id) ? held[id]! : undefined;
-  return segments !== undefined && Object.hasOwn(segments, segment)
-    ? segments[segment]
-    : undefined;
-}
 
 // [LAW:one-type-per-behavior] Laid by address, then by setting: `over`'s
 // value for one setting replaces `under`'s for that setting alone.

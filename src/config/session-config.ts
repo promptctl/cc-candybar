@@ -13,6 +13,7 @@ import {
   isPlacementSetting,
   placementSettingKey,
   placementSettingOfKey,
+  presetSettingOfKey,
 } from "./placement-identity.js";
 import {
   CONTROLLED_FIELDS,
@@ -122,6 +123,11 @@ export type SessionConfig =
       readonly text: string | null;
       readonly picks: SettingPicks;
       readonly problems: readonly string[];
+      // The flat `placements.<key>` entries a release that filed a pick under
+      // its preset wrote, and the picks read from them alone: the layer's
+      // next write moves each to its address.
+      readonly legacy: readonly string[];
+      readonly migrated: ReadonlySet<string>;
     }
   | {
       readonly kind: "unreadable";
@@ -134,6 +140,8 @@ export const NO_SESSION_CONFIG: SessionConfig = {
   text: null,
   picks: NO_SETTINGS,
   problems: [],
+  legacy: [],
+  migrated: new Set(),
 };
 
 const unreadable = (text: string, problem: string): SessionConfig => ({
@@ -200,9 +208,38 @@ export function readSessionConfig(text: string | null): SessionConfig {
     if ("pick" in read) picks.set(key, read.pick);
     else problems.push(`\`globals.${field}\` ${read.problem}`);
   }
+  // [LAW:no-silent-failure] A session file a release that filed per-segment
+  // picks under their preset wrote holds each at `placements.<key>`. Each is
+  // read as the pick at its address, which every preset now draws, so two
+  // presets' differing picks of one address are one pick, and the bar says
+  // which it kept. A pick held at the address itself outranks them.
+  const legacy: string[] = [];
+  const migrated = new Set<string>();
+  for (const [old, value] of Object.entries(placements)) {
+    const read = presetSettingOfKey(old);
+    if (read === undefined || isPlainObject(value)) continue;
+    legacy.push(old);
+    if (
+      typeof value !== "string" &&
+      typeof value !== "number" &&
+      typeof value !== "boolean"
+    ) {
+      problems.push(`placements.${old} must hold a string, number or boolean`);
+      continue;
+    }
+    const key = placementSettingKey(read.identity, read.setting);
+    const was = picks.get(key);
+    if (was !== undefined && was !== String(value))
+      problems.push(
+        `placements.${old}: preset "${read.identity.preset}" picked ${JSON.stringify(String(value))} for "${read.setting}" of placement "${read.identity.id}", another preset ${JSON.stringify(was)}; a pick now reaches every preset placing it, so this session keeps ${JSON.stringify(String(value))}`,
+      );
+    picks.set(key, String(value));
+    migrated.add(key);
+  }
   // [LAW:one-source-of-truth] A per-segment setting sits at its address, as
   // in every other config file: `placements.<id>.<segment>.<setting>`.
   for (const [id, segments] of Object.entries(placements)) {
+    if (legacy.includes(id)) continue;
     if (!isPlainObject(segments)) {
       problems.push(`placements.${id} must map segments to their settings`);
       continue;
@@ -221,16 +258,24 @@ export function readSessionConfig(text: string | null): SessionConfig {
           (typeof value === "string" ||
             typeof value === "number" ||
             typeof value === "boolean")
-        )
+        ) {
           picks.set(key, String(value));
-        else
+          migrated.delete(key);
+        } else
           problems.push(
             `placements.${id}.${segment}.${setting} must name a setting and hold a string, number or boolean`,
           );
       }
     }
   }
-  return { kind: "layer", text, picks: settingPicksOf(picks), problems };
+  return {
+    kind: "layer",
+    text,
+    picks: settingPicksOf(picks),
+    problems,
+    legacy,
+    migrated,
+  };
 }
 
 const sameValue = (key: string, a: string, b: string): boolean =>
@@ -271,11 +316,18 @@ export function sessionConfigWith(
     return json5Text(document) + "\n";
   }
   let text = config.text;
+  for (const old of config.legacy)
+    text = deleteValue(text, ["placements", old], 1);
+  // A migrated pick is on no path of the file's: it is written at its
+  // address, never deleted from one.
+  const onFile = (key: string) =>
+    config.migrated.has(key) ? undefined : config.picks.get(key);
   for (const key of config.picks.keys()) {
-    if (!settings.has(key)) text = deleteValue(text, pathOf(key), 1);
+    if (!settings.has(key) && onFile(key) !== undefined)
+      text = deleteValue(text, pathOf(key), 1);
   }
   for (const [key, pick] of settings) {
-    const was = config.picks.get(key);
+    const was = onFile(key);
     if (was === undefined || !sameValue(key, was, pick))
       text = setValue(
         text,

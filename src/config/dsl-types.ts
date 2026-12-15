@@ -463,6 +463,17 @@ export type AddressedSettings = Readonly<
   Record<string, Readonly<Record<string, SettingsAt>>>
 >;
 
+// The settings a map holds at one address; none for an address it lacks.
+export function settingsAt(
+  held: AddressedSettings,
+  { id, segment }: { readonly id: string; readonly segment: string },
+): SettingsAt | undefined {
+  const segments = Object.hasOwn(held, id) ? held[id]! : undefined;
+  return segments !== undefined && Object.hasOwn(segments, segment)
+    ? segments[segment]
+    : undefined;
+}
+
 export interface RawDslConfig {
   readonly globals?: Partial<Globals>;
   readonly variables?: Readonly<Record<string, VariableDecl>>;
@@ -555,7 +566,8 @@ export interface DslConfig {
   // [LAW:one-source-of-truth] Every per-segment setting the merged files hold
   // by address, the most specific level's winning setting by setting. The
   // trees already carry each one their placements take (loader/addressed.ts);
-  // this is what the next file laid over settles its own nodes against.
+  // this is what the next file laid over settles its own nodes against, and
+  // what an insert cell takes when it is placed.
   readonly placements: AddressedSettings;
 }
 

@@ -131,6 +131,28 @@ test("an address reaches a placement inside a group's body", async () => {
   expect(await drawn()).toContain("W=b");
 });
 
+test("an address reaches a cell a file inserts", async () => {
+  fs.writeFileSync(
+    userFile,
+    `{ segments: { ${TAG} }, root: { h: [{ seg: "tag", id: "t" }] } }`,
+  );
+  fs.writeFileSync(
+    projectFile,
+    `{ insert: [{ seg: "tag", id: "halo", after: "t" }], placements: { halo: { tag: { word: "b" } } } }`,
+  );
+  const text = await drawn();
+  expect(text).toContain("W=a");
+  expect(text).toContain("W=b");
+});
+
+test("a node and an address that together hold a valid placement load and draw", async () => {
+  fs.writeFileSync(
+    userFile,
+    `{ segments: { rng: { template: "L={{ .settings.low }} H={{ .settings.high }}", settings: { low: { label: "low", domain: { min: 0, max: 9 }, default: 5 }, high: { label: "high", domain: { min: 0, max: 9, atLeast: "low" }, default: 9 } } } }, root: { h: [{ seg: "rng", id: "r", settings: { high: 3 } }] }, placements: { r: { rng: { low: 1 } } } }`,
+  );
+  expect(await drawn()).toContain("L=1 H=3");
+});
+
 test("an address no layout places changes nothing and breaks nothing", async () => {
   fs.writeFileSync(
     userFile,

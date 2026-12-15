@@ -11,7 +11,10 @@ import {
   sessionConfigWith,
   settingPicksOf,
 } from "../../src/config/session-config";
-import { placementSettingKey } from "../../src/config/placement-identity";
+import {
+  placementSettingKey,
+  placementSettingVariable,
+} from "../../src/config/placement-identity";
 import JSON5 from "json5";
 
 const read = (text: string) =>
@@ -195,4 +198,30 @@ test("a session's file holds a per-segment setting at its address", () => {
   expect(
     sessionConfigWith(readSessionConfig(written), settingPicksOf([])),
   ).toBeNull();
+});
+
+// A release that filed per-segment picks under their preset wrote each at
+// `placements.<key>`, spelled as the per-preset variable is today.
+test("a session file an earlier release wrote reads as picks at their address, and its next write moves them there", () => {
+  const old = (preset: string) =>
+    placementSettingVariable({ preset, id: "t", segment: "tag" }, "word");
+  const key = placementSettingKey({ id: "t", segment: "tag" }, "word");
+  const text = JSON5.stringify({
+    globals: { palette: "nord" },
+    placements: { [old("default")]: "b", [old("work")]: "c" },
+  });
+  const config = readSessionConfig(text);
+  expect(Object.fromEntries(picksOf(config))).toEqual({
+    theme: "nord",
+    [key]: "c",
+  });
+  // Two presets' picks of one address are one pick now, and the bar says so.
+  expect(problemsOf(config)).toHaveLength(1);
+  expect(problemsOf(config)[0]).toContain('"work"');
+  const written = sessionConfigWith(config, settingPicksOf(picksOf(config)))!;
+  expect(JSON5.parse(written)).toEqual({
+    globals: { palette: "nord" },
+    placements: { t: { tag: { word: "c" } } },
+  });
+  expect(problemsOf(readSessionConfig(written))).toEqual([]);
 });
