@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1123",
+      "ref": "refs/pull/1123/merge",
+      "sha": "9947afeeb682734fab3fb17480959d65f88e317f",
+      "timestamp": "2026-12-15T11:17:32.984Z",
+      "commits": [
+        {
+          "sha": "9947afeeb682734fab3fb17480959d65f88e317f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T11:15:41Z",
+          "message": "Merge 08a6e44fc7469aeb67a826dd0795ccbd26ecf5e6 into 52a7e624d44e0b58de1b3a1863280f11bd697f6c\n"
+        },
+        {
+          "sha": "08a6e44fc7469aeb67a826dd0795ccbd26ecf5e6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:31:52-07:00",
+          "message": "fix(settings): an inserted cell takes its address, relations are judged once on settled trees, and an earlier release's session picks migrate\n\nLaw-review pass 3 on #1123: insert cells take the chain's addresses as they\nare placed; a placement's setting relations are judged once, on the trees\nthat render, so a node and an address that together hold a valid placement\nload; a session file holding per-preset flat keys reads as picks at their\naddress and its next write moves them there.\n"
+        },
+        {
+          "sha": "25773d1c739e853b0534f06d7bb473069f757fe1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:04:50-07:00",
+          "message": "fix(settings): warn on a settings write's unscoped preset and read a key's value beneath from the drawn preset\n\nLaw-review pass 2 on #1123: a settings write that still names `preset`\nraises an advisory; the by-key setting rows carry only the declaration, so\na seed reads the value beneath from the session's own preset; drafts are\nbuilt once per address; save-as-preset takes the address and checks the\nnew preset by the one key spelling.\n"
+        },
+        {
+          "sha": "a9d14c94799d7b2493d695446bc6c7394deb4bf9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T01:47:34-07:00",
+          "message": "fix(settings): settle addresses inside group bodies and refuse a preset pick an address overrides\n\nLaw-review pass 1 on #1123: settling reaches disclosure bodies through\nmapOpens; save-as-preset promises the new preset draws each pick; the\nvisible snapshot reads the drawn preset; the settings write tells key from\naddress by field, keeping the legacy preset field documented as unscoped;\nkey and variable spellings come from placement-identity; setting branches\nin config-changes are data; the dead cross-preset clash check is gone.\n"
+        },
+        {
+          "sha": "ad0827ba647a8920c7d35d01a4fc4c6ae1dbbbff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T01:20:06-07:00",
+          "message": "feat(settings): a per-segment setting is held by address at every level\n\nA file sets one segment's setting at `placements.<id>.<segment>.<setting>`,\nbeside its layout rather than in it, so a repository or a session can set a\nsegment's setting without holding any part of the arrangement.\n\n- The merge settles every address into the trees as each file is laid over\n  the ones beneath: a more specific level wins whichever form each level\n  used, and within one file the address outranks the layout node.\n- The session key spells the address with no preset, so every preset placing\n  it draws the pick; the session's own file holds it at the same address.\n- Save writes each unsaved per-segment setting at its address and never edits\n  a layout node; save-as-preset keeps writing on the copy it makes.\n- The bar's own cells answer the same declaration lookup, and\n  `presets.<p>.fixedPlacements` keeps loading.\n- Schema and authoring docs describe the addressed form.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1125",
       "ref": "refs/pull/1125/merge",
       "sha": "1a0293686f6907d49506c8a506cf4999d4f96c17",
@@ -135,49 +178,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-15T03:05:39-07:00",
           "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1123",
-      "ref": "refs/pull/1123/merge",
-      "sha": "12a10c5e9a5b1f0190cb2a18525bbe74c632b4e9",
-      "timestamp": "2026-12-15T10:07:32.114Z",
-      "commits": [
-        {
-          "sha": "12a10c5e9a5b1f0190cb2a18525bbe74c632b4e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T10:05:04Z",
-          "message": "Merge 61c2d5507d94491eb003cbf86531ab041c90d58f into 709450cb67488df1554ef532ad627ac782f0331d\n"
-        },
-        {
-          "sha": "61c2d5507d94491eb003cbf86531ab041c90d58f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:31:52-07:00",
-          "message": "fix(settings): an inserted cell takes its address, relations are judged once on settled trees, and an earlier release's session picks migrate\n\nLaw-review pass 3 on #1123: insert cells take the chain's addresses as they\nare placed; a placement's setting relations are judged once, on the trees\nthat render, so a node and an address that together hold a valid placement\nload; a session file holding per-preset flat keys reads as picks at their\naddress and its next write moves them there.\n"
-        },
-        {
-          "sha": "ad4574cac55325f6a05ac488cd745426cdd581a0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:04:50-07:00",
-          "message": "fix(settings): warn on a settings write's unscoped preset and read a key's value beneath from the drawn preset\n\nLaw-review pass 2 on #1123: a settings write that still names `preset`\nraises an advisory; the by-key setting rows carry only the declaration, so\na seed reads the value beneath from the session's own preset; drafts are\nbuilt once per address; save-as-preset takes the address and checks the\nnew preset by the one key spelling.\n"
-        },
-        {
-          "sha": "1f4d512baff7ef13d15c9eb9b398aa9a8cf79d81",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T01:47:34-07:00",
-          "message": "fix(settings): settle addresses inside group bodies and refuse a preset pick an address overrides\n\nLaw-review pass 1 on #1123: settling reaches disclosure bodies through\nmapOpens; save-as-preset promises the new preset draws each pick; the\nvisible snapshot reads the drawn preset; the settings write tells key from\naddress by field, keeping the legacy preset field documented as unscoped;\nkey and variable spellings come from placement-identity; setting branches\nin config-changes are data; the dead cross-preset clash check is gone.\n"
-        },
-        {
-          "sha": "fd265fc2382ca6471e2de96ce8f406c5e97e8031",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T01:20:06-07:00",
-          "message": "feat(settings): a per-segment setting is held by address at every level\n\nA file sets one segment's setting at `placements.<id>.<segment>.<setting>`,\nbeside its layout rather than in it, so a repository or a session can set a\nsegment's setting without holding any part of the arrangement.\n\n- The merge settles every address into the trees as each file is laid over\n  the ones beneath: a more specific level wins whichever form each level\n  used, and within one file the address outranks the layout node.\n- The session key spells the address with no preset, so every preset placing\n  it draws the pick; the session's own file holds it at the same address.\n- Save writes each unsaved per-segment setting at its address and never edits\n  a layout node; save-as-preset keeps writing on the copy it makes.\n- The bar's own cells answer the same declaration lookup, and\n  `presets.<p>.fixedPlacements` keeps loading.\n- Schema and authoring docs describe the addressed form.\n"
         }
       ]
     },
