@@ -85,8 +85,8 @@ section{scroll-margin-top:22px}
 .titlebar svg{width:14px;height:14px}
 .canvas{padding:22px 26px 18px;font:15px/1.55 var(--mono);font-variant-ligatures:none}
 .conversation{display:grid;gap:7px;padding-bottom:17px;border-bottom:1px dashed #454252;margin-bottom:18px}
-.conversation div{display:flex;align-items:baseline;gap:10px}
-.conversation div+div{color:#bcb9cc}
+.conversation>div>div{display:flex;align-items:baseline;gap:10px}
+.conversation>div>div+div{color:#bcb9cc}
 .conversation b{color:#bfa0ff}
 .conversation div+div b{color:#ffa279}
 .bounds{min-height:72px;overflow:auto;scrollbar-color:#66647d transparent}
@@ -369,3 +369,23 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
   .bar-caption{margin:8px 0 2px}
   .lab-tools{gap:4px;margin-bottom:8px}
 }
+
+/* Pick over the same terminal cells, including wrapped continuations. */
+[data-area]{position:relative}
+.terminal .pick-area{position:absolute;inset:0;z-index:3;width:100%;height:100%;border:none;padding:0;background:transparent;cursor:crosshair}
+.terminal .pick-area:is(:hover,:focus-visible){outline-offset:-3px;outline:3px solid #80ead8;background:#71e5e623}
+.pick-help{background:#c7f5ed;color:#172b32;padding:10px 23px;font:600 14px/1.4 var(--font)}
+.picking .line button{cursor:crosshair}
+.picking .line button.highlight{outline:2px solid #83ffe1;outline-offset:1px;filter:brightness(1.2)}
+.close-inspect{float:right;margin-left:12px}
+.inspection{padding:3px 0 18px;border-bottom:1px solid #554e67;margin-bottom:19px;overflow-wrap:anywhere;scroll-margin:18px}
+.reading-heading{display:flex;align-items:baseline;gap:5px 15px;flex-wrap:wrap;color:#c1b8dc}
+.reading-heading strong{font:600 20px var(--mono);color:#96f2dc}
+.reading-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px}
+.reading-facts dt{color:#c1b8dc}
+.reading-facts dd{margin:0;font:14px/1.55 var(--mono);color:#fff}
+.inspection pre{background:#191923;color:#e2d8ff;border:1px solid #453f5e;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;padding:13px;font:14px/1.6 var(--mono)}
+.inspection h3{margin-top:14px;color:#fff;font:600 18px var(--font)}
+.inspection a{color:#cbb7ff}
+.inspection details{margin-top:8px}
+@media(max-width:580px){#inspect{padding:14px}.reading-facts{grid-template-columns:1fr;gap:4px}.reading-heading strong{font-size:16px}}

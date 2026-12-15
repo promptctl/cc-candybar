@@ -14,7 +14,30 @@ export interface Cell {
   readonly link?: { url: string; description: string; label: string; internal: boolean };
   readonly runs: PanelFrame["rows"][number]["runs"];
 }
+export interface Reading {
+  key: string;
+  name: string;
+  id: string;
+  preset: string;
+  value: string;
+  links: string[];
+  explain(): {
+    origin: string;
+    purpose: string;
+    inputs: string[];
+    code: string;
+    details: string;
+    config: string;
+    isolated: boolean;
+    files: Partial<Record<Plugin, { data: string; source: string }>>;
+  };
+}
+export interface Fragment {
+  reading?: Reading;
+  runs: Cell["runs"];
+}
 export interface Display {
+  readonly fragments: readonly (readonly Fragment[])[];
   ansi(): string;
   readonly lines: readonly (readonly Cell[])[];
   readonly source: string;
@@ -44,7 +67,7 @@ export interface Download {
   bytes: ArrayBuffer;
 }
 export interface Guide {
-  download(): Download;
+  download(support?: readonly Plugin[]): Download;
   describe(source: string): { row: Row | null; plugins: Plugin[] };
   changeRow(source: string, change: RowChange): string;
   readonly landscape: string | null;

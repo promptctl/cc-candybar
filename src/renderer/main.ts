@@ -748,11 +748,12 @@ export function mainRendererOf(
   boot: RendererBoot,
   attached?: (read: WindowReader) => void,
   settingsChanged?: DaemonVerbContext["settingsChanged"],
+  traceRuns?: RendererParts["traceRuns"],
 ): RendererConstruction {
   try {
     return {
       kind: "built",
-      renderer: build(bootedOf(boot), attached, settingsChanged),
+      renderer: build(bootedOf(boot), attached, settingsChanged, traceRuns),
     };
   } catch (thrown) {
     return { kind: "refused", failure: rendererFailureOf(thrown) };
@@ -800,6 +801,7 @@ function build(
   booted: Booted,
   attached?: (read: WindowReader) => void,
   settingsChanged?: DaemonVerbContext["settingsChanged"],
+  traceRuns?: RendererParts["traceRuns"],
 ): Renderer {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
@@ -919,6 +921,7 @@ function build(
     periods: FEED_PERIODS,
   });
   const parts: RendererParts = {
+    traceRuns,
     time,
     sessionState: edits.view,
     renderCache,

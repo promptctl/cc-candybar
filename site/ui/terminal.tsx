@@ -3,6 +3,7 @@ import type { Cell, Guide } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { styleOf, useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
+import { Picker, PickingBar, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
 
@@ -59,6 +60,7 @@ const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) %
 
 interface Props {
   children?: ReactNode;
+  copy: (s: string) => Promise<void>;
   title?: string;
   player: Player;
   guide: Guide;
@@ -66,8 +68,29 @@ interface Props {
   columns: number;
   setColumns: (width: number) => void;
 }
-export function Terminal({ player, guide, screen, columns, setColumns, children, title }: Props) {
+export function Terminal({ player, guide, screen, columns, setColumns, children, title, copy }: Props) {
   const [inspect, inspectBar] = useState(() => new URLSearchParams(location.search).has("inspect"));
+  const [picking, pick] = useState(false);
+  const [selected, select] = useState<Selection>();
+  const button = useRef<HTMLButtonElement>(null);
+  function close() {
+    pick(false);
+    inspectBar(false);
+    select(undefined);
+    button.current?.focus({ preventScroll: true });
+  }
+  useLayoutEffect(() => {
+    if (!inspect) return;
+    function exit(event: KeyboardEvent) {
+      if (event.key === "Escape") close();
+    }
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [inspect]);
+  function choose(target: Selection) {
+    pick(false);
+    select(target);
+  }
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
   const bounds = useRef<HTMLDivElement>(null);
@@ -100,31 +123,49 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
         </span>
         <button
           type="button"
+          ref={button}
+          data-inspect
           aria-controls="inspect"
           aria-expanded={inspect}
-          onClick={() => inspectBar(!inspect)}
+          onClick={() => {
+            if (picking) close();
+            else {
+              inspectBar(true);
+              pick(true);
+              select(undefined);
+            }
+          }}
         >
-          <Icon name="builder" /> Inspect bar
+          <Icon name="builder" /> {picking ? "Cancel" : "Inspect"}
         </button>
       </div>
-      <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
-        {children ?? (
-          <div className="conversation">
-            <div>
-              <b>❯</b> {time?.prompt || "Waiting for a task…"}
-            </div>
-            <div>
-              <b>✻</b> {time?.caption ?? "Preparing the sample project…"}
-            </div>
-          </div>
-        )}
-        <div className="bounds" ref={bounds}>
-          <span className="measure" aria-hidden="true">
-            0000000000
-          </span>
-          {screen && <Bar screen={screen} player={player} />}
+      {picking && (
+        <div className="pick-help" role="status">
+          Pick a reading or workspace pane. Tab to focus, Enter to inspect, Esc to exit.
         </div>
-      </div>
+      )}
+      <Picker.Provider value={picking ? choose : null}>
+        <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
+          {children ? (
+            <>{children}</>
+          ) : (
+            <Target area="replay" className="conversation">
+              <div>
+                <b>❯</b> {time?.prompt || "Waiting for a task…"}
+              </div>
+              <div>
+                <b>✻</b> {time?.caption ?? "Preparing the sample project…"}
+              </div>
+            </Target>
+          )}
+          <div className="bounds" ref={bounds}>
+            <span className="measure" aria-hidden="true">
+              0000000000
+            </span>
+            {screen && (picking ? <PickingBar screen={screen} /> : <Bar screen={screen} player={player} />)}
+          </div>
+        </div>
+      </Picker.Provider>
       <div className={children ? "controls live-controls" : "controls"}>
         {!children && (
           <>
@@ -186,6 +227,12 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
         </select>
       </div>
       <section hidden={!inspect} id="inspect" aria-label="Bar inspector">
+        {inspect && (
+          <button className="close-inspect" onClick={close}>
+            Close
+          </button>
+        )}
+        {selected && <Inspection {...{ selected, guide, copy, screen }} />}
         {inspect && <Inspector {...{ player, screen, light, setLight, font, setFont }} />}
       </section>
     </div>

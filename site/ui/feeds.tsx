@@ -3,7 +3,7 @@ import catalog from "../catalog.json";
 import { Icon } from "./icons";
 
 type Sample = Record<string, string | number>;
-const examples: Record<
+export const examples: Record<
   Plugin,
   {
     initial: string;

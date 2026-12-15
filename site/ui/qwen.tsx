@@ -6,6 +6,7 @@ import { route } from "../../examples/plugins/service/app.mjs";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Files, Guide } from "../guide-api";
 import { openSession, type Page, type View } from "./session";
+import { Target } from "./inspect";
 import { Engine } from "./engine";
 
 hljs.registerLanguage("xml", xml);
@@ -33,7 +34,7 @@ function Editor({ source, draft, previous }: Pick<View, "draft" | "source" | "pr
     else pane.scrollTop = Math.max(0, (pane.querySelector<HTMLElement>(".line-edit")?.offsetTop ?? 0) - 50);
   }, [draft, lines]);
   return (
-    <section className="source-file" aria-label="Source editor">
+    <Target area="editor" className="source-file">
       <div className="pane-heading">
         <b>index.html</b>
         <span>{draft !== undefined ? "Qwen writing…" : "Read only"}</span>
@@ -55,7 +56,7 @@ function Editor({ source, draft, previous }: Pick<View, "draft" | "source" | "pr
           />
         ))}
       </pre>
-    </section>
+    </Target>
   );
 }
 
@@ -78,7 +79,7 @@ function Preview({ page, styles, navigate }: { page: Page | null; styles: string
     return "<!doctype html>" + parsed.documentElement.outerHTML;
   }, [page, styles]);
   return (
-    <section className="site-preview" aria-label="Running site">
+    <Target area="preview" className="site-preview">
       <div className="pane-heading">
         <button onClick={() => navigate("/")} aria-label="Homepage" disabled={!page}>
           ⌂
@@ -106,7 +107,7 @@ function Preview({ page, styles, navigate }: { page: Page | null; styles: string
       ) : (
         <div className="offline">No response from the server</div>
       )}
-    </section>
+    </Target>
   );
 }
 
@@ -163,13 +164,15 @@ export function Qwen({ guide, files, reset }: Props) {
         {view?.progress ? (
           <button onClick={() => session.current?.interrupt()}>Stop Qwen</button>
         ) : (
-          <button onClick={reset} disabled={!view}>
-            Reset
-          </button>
+          <Target area="reset">
+            <button onClick={reset} disabled={!view}>
+              Reset
+            </button>
+          </Target>
         )}
       </div>
       <div className="studio">
-        <div className="agent-shell">
+        <Target area="prompt" className="agent-shell">
           <div className="pane-heading">
             <b>Terminal</b>
             <span>Qwen2.5 Coder · local</span>
@@ -180,7 +183,7 @@ export function Qwen({ guide, files, reset }: Props) {
               {error}
             </p>
           )}
-        </div>
+        </Target>
         {view && (
           <>
             <Preview

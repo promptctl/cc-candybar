@@ -195,7 +195,7 @@ function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
   };
 }
 
-function runOf({ text, style }: Segment, depth: ColorDepth | null): Run {
+export function runOf({ text, style }: Segment, depth: ColorDepth | null): Run {
   const link = style === undefined ? undefined : linkFromStyle(style);
   return {
     text,
@@ -211,10 +211,11 @@ function runOf({ text, style }: Segment, depth: ColorDepth | null): Run {
 export function runLines(
   segments: readonly Segment[],
   depth: ColorDepth | null,
+  convert = runOf,
 ): Run[][] {
   const written = segments.filter((s) => !s.isControl && s.text.length > 0);
   return Segment.splitLines(written).map((line) =>
-    line.map((segment) => runOf(segment, depth)),
+    line.map((segment) => convert(segment, depth)),
   );
 }
 

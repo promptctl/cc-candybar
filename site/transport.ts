@@ -22,7 +22,7 @@ import {
 import { createDaemon } from "../src/daemon/daemon";
 import { memoryLimitBytes } from "../src/daemon/limits";
 import { DaemonLog } from "../src/daemon/log";
-import { daemonPaths } from "../src/daemon/paths";
+import { daemonPaths, locations } from "../src/daemon/paths";
 import { productionAdapters } from "../src/daemon/production-adapters";
 import { ephemeralSessionFile } from "../src/daemon/session-state-file";
 import { ephemeralSessionStorage } from "../src/daemon/session-stores";
@@ -61,6 +61,7 @@ import {
 import type { Guide, Meter, Playback } from "./guide-api";
 import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
 import { TAKEN } from "../src/daemon/foundations/delivery";
+import { traceRuns, fragments } from "./inspect";
 import { LiveSession } from "./live-session";
 import type { LiveSource } from "./activity";
 
@@ -136,7 +137,7 @@ function preview(configDir = CLAUDE_DIR) {
   const pageDaemon = createDaemon({
     region: systemRegion(),
     ...adapters,
-    renderer: inProcessRenderer(),
+    renderer: inProcessRenderer(undefined, undefined, undefined, traceRuns),
     transcriptParser: () => inProcessParser(),
     paths,
     host,
@@ -388,8 +389,11 @@ async function activate(url: string): Promise<string | null> {
 
 async function display(size: Size) {
   const owner = live?.id ?? sessionId;
+  const source = currentConfig();
+  const dirs = locations(current.world.host);
   const drawn = await frame(size);
-  return { lines: cells(drawn, owner), ansi: () => composeBar(drawn), source: currentConfig() };
+  const lines = cells(drawn, owner);
+  return { lines, fragments: fragments(drawn, lines, source, dirs), ansi: () => composeBar(drawn), source };
 }
 
 // ── The player ──

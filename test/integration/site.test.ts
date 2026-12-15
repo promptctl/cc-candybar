@@ -477,6 +477,41 @@ test("plugin files update the bar and travel with the applied configuration", ()
   `);
 });
 
+test("Inspect traces plain, wrapped and live readings to portable placements independently of links", () => {
+  probeGuide(`
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
+    const readings = frame => [...new Set(frame.fragments.flat().map(part=>part.reading).filter(Boolean))];
+    const raw = {segments:{sample:{template:"one identical long value across wrapped lines"}},
+      root:{h:[{seg:"sample",id:"left"},{seg:"sample",id:"right"}]}};
+    guide.apply(JSON.stringify(raw),0);
+    const narrow = await guide.render({...size,width:20});
+    const parts = narrow.fragments.flat().filter(part=>part.reading?.name==="sample");
+    assert.ok(parts.length>2);
+    const visible = readings(narrow).filter(r=>r.name==="sample");
+    assert.deepEqual(visible.map(r=>r.id),["left","right"]);
+    assert.notEqual(visible[0].key, visible[1].key);
+    for(const reading of visible)
+      assert.equal(reading.value.trim().replace(/ +/g," "), raw.segments.sample.template);
+    const picked = visible[1].explain();
+    assert.equal(picked.origin,"config.json5");
+    assert.match(picked.code,/identical/);
+    guide.apply(picked.config);
+    assert.deepEqual(readings(await draw()).filter(r=>r.name==="sample").map(r=>r.id),["right"]);
+    guide.apply(examples.recipes.rollout,27);
+    const first = readings(await draw());
+    assert.match(first.find(r=>r.name==="model").explain().origin,/Built into/);
+    const verify=first.find(r=>r.name==="verify");
+    assert.deepEqual(Object.keys(verify.explain().files).sort(),["deploy","health"]);
+    const status=first.find(r=>r.name==="plugins.deploy.status");
+    assert.match(status.explain().origin,/deploy.*plugin.json5/);
+    guide.setData("deploy",JSON.stringify({env:"production",state:"live",release:"r105"}));
+    const updated=readings(await until("r105")).find(r=>r.key===status.key);
+    assert.match(updated.value,/r105/);
+    guide.apply(examples.recipes.context);
+    assert.ok(!readings(await draw()).some(r=>r.key===status.key));
+  `);
+});
+
 test("the project serves the saved editor, probes before xterm loads and exports the last complete edit", () => {
   probeGuide(`
     import { tsImport } from "tsx/esm/api";

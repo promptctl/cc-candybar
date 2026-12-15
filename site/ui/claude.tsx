@@ -1,3 +1,4 @@
+import { Target } from "./inspect";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Guide } from "../guide-api";
 import type { Observation, Packet } from "../activity";
@@ -70,7 +71,7 @@ export function Claude({ guide, local, restart }: Props) {
   }
   if (!local)
     return (
-      <div className="agent">
+      <Target area="claude" className="agent">
         <h3>Follow your Claude Code session</h3>
         <p>Download one file. Run it in a terminal with Node.js 20.19+ and select a session.</p>
         <pre>node candybar-connect.cjs</pre>
@@ -80,10 +81,10 @@ export function Claude({ guide, local, restart }: Props) {
         <a className="agent-action" download href="./candybar-connect.cjs">
           ↓ Download connector
         </a>
-      </div>
+      </Target>
     );
   return (
-    <div className="agent">
+    <Target area="claude" className="agent">
       <div className="agent-heading">
         <strong role="status">{state.label}</strong>
         {state.connected ? (
@@ -107,6 +108,6 @@ export function Claude({ guide, local, restart }: Props) {
         <p>Tool names and completions from the selected transcript will appear here.</p>
       )}
       {skipped > 0 && <p role="alert">Skipped {skipped} unreadable transcript lines.</p>}
-    </div>
+    </Target>
   );
 }

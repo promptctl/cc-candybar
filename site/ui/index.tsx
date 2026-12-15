@@ -250,7 +250,7 @@ function App({ guide, files, library, local }: Props) {
             ))}
           </select>
         </div>
-        <Terminal {...{ player, guide, screen, columns, setColumns }} title={live ? recipe.label : undefined}>
+        <Terminal key={key} {...{ player, guide, screen, columns, setColumns, copy }} title={live ? recipe.label : undefined}>
           {key === "qwen" ? (
             <Qwen
               key={revision}

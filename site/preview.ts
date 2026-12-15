@@ -42,9 +42,9 @@ export function describe(source: string) {
 
 // [LAW:one-source-of-truth] The applied file decides what travels with it.
 // Pasting a plugin recipe into any editor must yield the same working kit.
-export function download(): Download {
+export function download(support: readonly Plugin[] = []): Download {
   const source = currentConfig();
-  const { plugins } = describe(source);
+  const plugins = [...new Set([...describe(source).plugins, ...support])];
   if (!plugins.length)
     return {
       filename: "config.json5",
@@ -99,11 +99,15 @@ export function changeRow(source: string, change: RowChange): string {
 
 // [LAW:single-enforcer] A normal reload keeps drawing the last working bar on
 // error. Ask the renderer about the candidate *before* publishing it for export.
-export function inspectConfig(text: string, world: World): readonly string[] {
-  const dirs = locations(world.host);
-  const snapshot = snapshotOf(sessionPlugins(installedRoots(dirs), diskFiles.checkout(REPO)), [
+export function guideSnapshot(text: string, dirs: ReturnType<typeof locations>) {
+  return snapshotOf(sessionPlugins(installedRoots(dirs), diskFiles.checkout(REPO)), [
     layerOf("user", CONFIG_FILE, { kind: "text", text }, HOME),
   ]);
+}
+
+export function inspectConfig(text: string, world: World): readonly string[] {
+  const dirs = locations(world.host);
+  const snapshot = guideSnapshot(text, dirs);
   const deps = {
     locations: dirs,
     clock: world.clock,

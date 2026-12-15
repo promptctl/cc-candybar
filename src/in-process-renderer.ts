@@ -19,6 +19,7 @@ export function inProcessRenderer(
   decorate: (renderer: Renderer) => Renderer = (renderer) => renderer,
   settingsChanged?: Parameters<typeof mainRendererOf>[2],
   attached?: Parameters<typeof mainRendererOf>[1],
+  traceRuns?: Parameters<typeof mainRendererOf>[3],
 ): RendererPort {
   return ({ name, boot, recording }) => ({
     start: ({ clock, log, start, wrote }) =>
@@ -27,7 +28,12 @@ export function inProcessRenderer(
         () => {
           const input = boot();
           const capture = recording?.();
-          const result = mainRendererOf(input, attached, settingsChanged);
+          const result = mainRendererOf(
+            input,
+            attached,
+            settingsChanged,
+            traceRuns,
+          );
           if (capture !== undefined) {
             if (result.kind === "refused") capture.constructed(input, result);
             else {

@@ -70,12 +70,13 @@ import {
   stripSeamCols,
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
-import type { Frame } from "../render/frame.js";
+import type { Frame, runOf } from "../render/frame.js";
 import {
   wornBy,
   type MenuFlash,
   type MotionLeft,
   type MotionSource,
+  type RowItem,
   type RowKind,
 } from "../render/effect.js";
 import {
@@ -1254,6 +1255,12 @@ export type DrawSelection = Pick<
   // The renderer drawing the session (`drawingRenderer`,
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
+  // [LAW:locality-or-seam] An in-process surface can retain provenance
+  // while fitted owners and rich-js anchors are both still available.
+  readonly traceRuns?: (
+    config: ValidatedConfig,
+    nodes: readonly CompiledSegmentNode[],
+  ) => (items: readonly RowItem[]) => typeof runOf;
   readonly settingsAnimation?: boolean;
   readonly settingsHold?: ClockReads;
   readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
@@ -1586,6 +1593,7 @@ export function drawDsl(
     );
   }
   const lines = renderNode(root, SHOWN, barRoot(decor));
+  const trace = selection.traceRuns?.(config, segmentsUnder(root));
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
@@ -1620,6 +1628,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
+        trace?.(items),
       );
       return {
         ...drawn,
