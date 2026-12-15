@@ -40231,31 +40231,36 @@ var QUALIFIED_LOOK = {
 function qualifiedLook(name) {
   return Object.hasOwn(QUALIFIED_LOOK, name) ? QUALIFIED_LOOK[name] : void 0;
 }
+var PRESET = "p";
+var ID = "d";
+var SEGMENT = "s";
+var spellScope = (parts) => parts.map(([letter, part]) => `${letter}${escapedIdent(part)}`).join(".");
+function readScope(scope, letters) {
+  const parts = scope.split(".");
+  if (parts.length !== letters.length) return void 0;
+  const read3 = parts.map(
+    (part, i) => part.startsWith(letters[i]) ? unescapedIdent(part.slice(1)) : void 0
+  );
+  return read3.includes(void 0) ? void 0 : read3;
+}
 function placementKeyScope(identity4) {
-  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
+  return spellScope([
+    [PRESET, identity4.preset],
+    [ID, identity4.id],
+    [SEGMENT, identity4.segment]
+  ]);
 }
 function placementOfKeyScope(scope) {
-  const [preset, id3, segment, ...more] = scope.split(".");
-  if (preset === void 0 || id3 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id3.startsWith("d") || !segment.startsWith("s"))
-    return void 0;
-  const parts = [preset, id3, segment].map(
-    (part) => unescapedIdent(part.slice(1))
-  );
-  return parts.includes(void 0) ? void 0 : {
-    preset: parts[0],
-    id: parts[1],
-    segment: parts[2]
-  };
+  const read3 = readScope(scope, [PRESET, ID, SEGMENT]);
+  return read3 && { preset: read3[0], id: read3[1], segment: read3[2] };
 }
-function addressScope(address) {
-  return `d${escapedIdent(address.id)}.s${escapedIdent(address.segment)}`;
-}
+var addressScope = (address) => spellScope([
+  [ID, address.id],
+  [SEGMENT, address.segment]
+]);
 function addressOfScope(scope) {
-  const [id3, segment, ...more] = scope.split(".");
-  if (id3 === void 0 || segment === void 0 || more.length > 0 || !id3.startsWith("d") || !segment.startsWith("s"))
-    return void 0;
-  const parts = [id3, segment].map((part) => unescapedIdent(part.slice(1)));
-  return parts.includes(void 0) ? void 0 : { id: parts[0], segment: parts[1] };
+  const read3 = readScope(scope, [ID, SEGMENT]);
+  return read3 && { id: read3[0], segment: read3[1] };
 }
 var LOOK_BRANCH = "look.";
 function settingName(ns, scope, setting) {
@@ -61485,6 +61490,14 @@ function restages(fragment) {
   const { rows, ...own } = fragment;
   return Object.values(own).some((v) => v !== void 0) || Object.keys(rows).length > 0;
 }
+function authoredRoots(config) {
+  return [
+    ...config.root === void 0 ? [] : [[config.root, "root"]],
+    ...Object.entries(config.presets ?? {}).flatMap(
+      ([name, preset]) => preset.root === void 0 ? [] : [[preset.root, `presets.${name}.root`]]
+    )
+  ];
+}
 
 // src/config/presets.ts
 var PRESET_FLOOR = "default";
@@ -62273,6 +62286,7 @@ var FIXED_PLACEMENTS = [
   CLICK_MODE_KEY
 ];
 var isFixedPlacement = (id3) => FIXED_PLACEMENTS.some((name) => name === id3);
+var BAR_CELL_DECLARATIONS = Object.fromEntries(FIXED_PLACEMENTS.map((name) => [name, {}]));
 var SETTINGS_OPEN = DISCLOSURE_OPEN;
 var SETTINGS_REF = {
   variable: SETTINGS_ANCHOR,
@@ -84119,7 +84133,7 @@ function validatePlacements(ctx, raw) {
     );
     return {};
   }
-  const out = {};
+  const out = /* @__PURE__ */ Object.create(null);
   for (const [id3, entry] of Object.entries(raw)) {
     const path42 = `placements.${id3}`;
     const problem = idProblem(id3);
@@ -84146,10 +84160,30 @@ function validatePlacements(ctx, raw) {
         continue;
       }
       const settings = settingsSpec.parse(ctx, path42, segment, entry);
-      if (settings !== void 0) (out[id3] ??= {})[segment] = settings;
+      if (settings !== void 0)
+        (out[id3] ??= /* @__PURE__ */ Object.create(null))[segment] = settings;
     }
   }
   return out;
+}
+function readPlacementsBlock(source2, raw) {
+  const issues = [];
+  const decl = validatePlacements(
+    {
+      source: source2,
+      issues,
+      allowedPalettes: new Set(listResolvablePaletteNames()),
+      groups: [],
+      unplaced: [],
+      inherited: []
+    },
+    raw
+  );
+  return { decl, issues };
+}
+function settingsAt(decl, id3, segment) {
+  const segments = Object.hasOwn(decl, id3) ? decl[id3] : void 0;
+  return segments !== void 0 && Object.hasOwn(segments, segment) ? segments[segment] : void 0;
 }
 var addressesOf = (decl) => Object.entries(decl).flatMap(
   ([id3, segments]) => Object.entries(segments).map(([segment, settings]) => ({
@@ -84176,18 +84210,12 @@ function arrangedBy(config, level) {
   return level === null ? config : mapEverySegment(config, (node) => ({ ...node, arrangedAt: level }));
 }
 function refuseDoubleHolds(ctx, out) {
-  const placements = out.placements?.byId ?? {};
-  const fragments = [
-    ...out.root === void 0 ? [] : [[out.root, "root"]],
-    ...Object.entries(out.presets ?? {}).flatMap(
-      ([name, preset]) => preset.root === void 0 ? [] : [[preset.root, `presets.${name}.root`]]
-    )
-  ];
-  for (const [fragment, key] of fragments)
+  const placements = out.placements?.byId ?? /* @__PURE__ */ Object.create(null);
+  for (const [fragment, key] of authoredRoots(out))
     for (const [node, path42] of fragmentNodePaths(fragment, key)) {
       if (node.kind !== "segment") continue;
       const id3 = placementId(node);
-      const addressed = placements[id3]?.[node.name] ?? {};
+      const addressed = settingsAt(placements, id3, node.name) ?? {};
       for (const name of Object.keys(node.settings ?? {}))
         if (Object.hasOwn(addressed, name))
           issue(
@@ -84202,7 +84230,7 @@ function resolvedSettingsOf(levels, node) {
   const own = rankOf2(node.arrangedAt);
   const id3 = placementId(node);
   const addressed = levels.flatMap(({ level, byId }) => {
-    const settings = byId[id3]?.[node.name];
+    const settings = settingsAt(byId, id3, node.name);
     return settings === void 0 ? [] : [{ rank: rankOf2(level), settings }];
   });
   if (addressed.length === 0) return node.settings;
@@ -85714,7 +85742,7 @@ var settingsWrites = required(
         objectJson({ key: text3, value: text3 }),
         objectJson({
           placement: text3,
-          segment: { json: text3.json, required: false },
+          segment: text3,
           setting: text3,
           value: text3
         })
@@ -85727,7 +85755,7 @@ var settingsWrites = required(
     const writes2 = [];
     for (const [index, item2] of raw.entries()) {
       const invalid = {
-        error: `settings[${index}] needs a key, or a placement, a setting and optionally the placement's segment, and a string value${isPlainObject(item2) && "preset" in item2 ? ` (a placement's setting no longer names a preset: it reaches the placement on every preset, as \`placements\` does)` : ""}`
+        error: `settings[${index}] needs a key, or a placement, its segment and a setting, and a string value${isPlainObject(item2) && "preset" in item2 ? ` (a placement's setting no longer names a preset: it reaches the placement on every preset, as \`placements\` does)` : ""}`
       };
       if (!isPlainObject(item2) || typeof item2.value !== "string")
         return invalid;
@@ -85735,12 +85763,9 @@ var settingsWrites = required(
       const named3 = (v) => typeof v === "string" && v.length > 0;
       if (Object.keys(item2).length === 2 && named3(key)) {
         writes2.push({ key, value });
-      } else if (Object.keys(rest3).length === 0 && key === void 0 && named3(placement) && named3(setting) && (segment === void 0 || named3(segment))) {
+      } else if (Object.keys(rest3).length === 0 && key === void 0 && named3(placement) && named3(setting) && named3(segment)) {
         writes2.push({
-          key: placementSettingKey(
-            { id: placement, segment: segment ?? placement },
-            setting
-          ),
+          key: placementSettingKey({ id: placement, segment }, setting),
           value
         });
       } else return invalid;
@@ -89477,11 +89502,8 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
         );
     }
   };
-  if (authored.root !== void 0) checkLayoutTree(authored.root, "root");
-  for (const [name, preset] of Object.entries(authored.presets ?? {})) {
-    if (preset.root !== void 0)
-      checkLayoutTree(preset.root, `presets.${name}.root`);
-  }
+  for (const [fragment, key] of authoredRoots(authored))
+    checkLayoutTree(fragment, key);
   const rendered = /* @__PURE__ */ new Map([["root", rootNode(cfg.root)]]);
   for (const name of presetNames(cfg.presets)) {
     const { node, path: path42 } = presetRoot(cfg, name);
@@ -90817,10 +90839,10 @@ function layerAddresses(top, beneath, presence2) {
         )
       };
     });
-    const byId = {};
+    const byId = /* @__PURE__ */ Object.create(null);
     for (const { at, declared } of entries2)
       if (declared !== void 0)
-        (byId[at.id] ??= {})[at.segment] = at.settings;
+        (byId[at.id] ??= /* @__PURE__ */ Object.create(null))[at.segment] = at.settings;
     return {
       level: { level: placements.level, byId },
       dropped: entries2.flatMap(({ dropped: dropped2 }) => dropped2),
@@ -90834,10 +90856,14 @@ function layerAddresses(top, beneath, presence2) {
   };
 }
 function declarationOf(segments, name) {
-  return isFixedPlacement(name) ? {} : segments[name];
+  const declared = {
+    ...BAR_CELL_DECLARATIONS,
+    ...segments
+  };
+  return Object.hasOwn(declared, name) ? declared[name] : void 0;
 }
 function addressedRelationIssues(config, levels) {
-  const addressed = (id3, seg2) => levels.some(({ byId }) => byId[id3]?.[seg2] !== void 0);
+  const addressed = (id3, seg2) => levels.some(({ byId }) => settingsAt(byId, id3, seg2) !== void 0);
   const messages = new Set(
     presetNames(config.presets).flatMap(
       (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap((node) => {
@@ -99046,7 +99072,7 @@ function configLoadedLine(entry, cause, settled) {
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
 }
-function authoredRoots(config, raw) {
+function authoredRoots2(config, raw) {
   return new Set(
     presetNames(config.presets).filter(
       (name) => presetRoot(config, name).path === "root" ? raw.root !== void 0 : raw.presets?.[name]?.root !== void 0
@@ -99054,7 +99080,7 @@ function authoredRoots(config, raw) {
   );
 }
 function userAuthoredRoots(layers, userPath) {
-  return authoredRoots(
+  return authoredRoots2(
     layers.at(-1)?.config ?? DEFAULT_DSL_CONFIG,
     layers.find(({ path: path42 }) => path42 === userPath)?.raw ?? {}
   );
@@ -102414,12 +102440,12 @@ function viewLanes(parts, sessionId2, committed) {
     if (reference === null) return null;
     if (committed === null)
       return declaredLane(reference.view.source.wholeEffective());
-    const { config, authoredRoots: authoredRoots2 } = committed.state;
+    const { config, authoredRoots: authoredRoots3 } = committed.state;
     return declaredLane(
       resolveEffectiveGlobals(
         config,
         (key) => committed.settings.get(sessionId2, key),
-        (preset) => authoredRoots2.has(preset)
+        (preset) => authoredRoots3.has(preset)
       )
     );
   } catch (_) {
@@ -104536,16 +104562,8 @@ function readSessionConfig(text7) {
   const earlier = Object.keys(block).filter(
     (key) => typeof block[key] === "string"
   );
-  const issues = [];
-  const placements = validatePlacements(
-    {
-      source: text7,
-      issues,
-      allowedPalettes: new Set(listResolvablePaletteNames()),
-      groups: [],
-      unplaced: [],
-      inherited: []
-    },
+  const { decl: placements, issues } = readPlacementsBlock(
+    text7,
     Object.fromEntries(
       Object.entries(block).filter(([key]) => !earlier.includes(key))
     )
@@ -106511,30 +106529,59 @@ function writeSettings(store, layer, pairs3, placements, promise) {
       // written to holds it: on the node, when that level's own layout
       // placed the node the bar wears, else by its address, never in a row
       // copied down from another level.
-      placement.arrangedAt === into.role ? onNode(text8, under2, into.path, placement.preset, placement, inPlace) : byAddress(text8, placement)
+      placement.arrangedAt === into.role ? onNode(
+        // [LAW:one-source-of-truth] A file holds one value for one
+        // placement's setting: the address it held goes with the write
+        // on the node.
+        deleteValue(text8, addressPath(placement)),
+        under2,
+        into.path,
+        placement.preset,
+        placement,
+        inPlace
+      ) : byAddress(text8, placement)
     ),
     valued
   );
   return commit2(store, into, before, after, promise);
 }
-function byAddress(text7, { id: id3, segment, setting, value }) {
+function byAddress(text7, placement) {
   return setValue(
     text7,
-    ["placements", id3, segment, setting],
-    json5Text(value),
+    addressPath(placement),
+    json5Text(placement.value),
     JSON5_DIALECT
   );
 }
+var addressPath = ({
+  id: id3,
+  segment,
+  setting
+}) => [
+  "placements",
+  id3,
+  segment,
+  setting
+];
 var inPlace = (text7) => text7;
 function onNode(text7, under2, file, preset, { id: id3, setting, value }, own) {
   const acc = own(text7, under2, preset, id3);
   const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
-  const set2 = placement.unit === null ? setPlacementSetting(acc, placement.path, id3, setting, json5Text(value)) : null;
-  if (set2 === null) {
+  if (placement.unit !== null)
     throw new BadVerbArgs(
-      `${placement.path.join(".")} in ${file} has no placement "${id3}" in a row of its own, so a value written there would land in a row another file supplies`
+      `placement "${id3}" in ${file} sits in ${placement.path.join(".")}, a row another file supplies, so a value written there would land in that file's row`
     );
-  }
+  const set2 = setPlacementSetting(
+    acc,
+    placement.path,
+    id3,
+    setting,
+    json5Text(value)
+  );
+  if (set2 === null)
+    throw new BadVerbArgs(
+      `${placement.path.join(".")} in ${file} has no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render)`
+    );
   return set2;
 }
 function ownRow(text7, under2, preset, id3) {
@@ -108487,11 +108534,11 @@ function sessionSource(deps) {
       "session.wholeEffective",
       "computed",
       () => {
-        const { config, authoredRoots: authoredRoots2 } = whole2();
+        const { config, authoredRoots: authoredRoots3 } = whole2();
         return resolveEffectiveGlobals(
           config,
           pick2,
-          (preset) => authoredRoots2.has(preset)
+          (preset) => authoredRoots3.has(preset)
         );
       }
     );

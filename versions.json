@@ -4,15 +4,22 @@
     {
       "version": "pr-1119",
       "ref": "refs/pull/1119/merge",
-      "sha": "dc52be8811e69946ee28c529852ca83e6a959e8c",
-      "timestamp": "2026-12-15T06:55:29.903Z",
+      "sha": "6e57632c5320d6abe990a50318187dfab29d8822",
+      "timestamp": "2026-12-15T07:18:41.952Z",
       "commits": [
         {
-          "sha": "dc52be8811e69946ee28c529852ca83e6a959e8c",
+          "sha": "6e57632c5320d6abe990a50318187dfab29d8822",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T06:54:17Z",
-          "message": "Merge ceea00d3f659f26d0d23e4ce8c71eb3ce9fbdc2b into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+          "timestamp": "2026-12-15T07:17:26Z",
+          "message": "Merge 9c70dee2c7f3fea7968ffeaa240b217395934443 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "9c70dee2c7f3fea7968ffeaa240b217395934443",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T00:16:06-07:00",
+          "message": "fix(settings): prototype-free addresses, explicit segments, one scope spelling\n\nLaw-review pass 2 on the per-segment settings levels.\n\n- Addresses are held in prototype-free maps and read through one own-key\n  read, so an id or segment named `__proto__`, `constructor` or `valueOf` is\n  an ordinary name. It is dropped and reported like any other, and never\n  writes onto Object.prototype.\n- An action's placement write names its segment. A layout derives an id from\n  a segment, never a segment from an id, so a default could have named a\n  segment nothing places.\n- The bar's own cells have a declaration table that the one declaration\n  lookup reads beside the config's segments.\n- A save that writes a setting on the node removes the same file's address\n  for that setting, so the file never holds one setting both ways and still\n  loads.\n- onNode's two refusals now each say their own cause.\n- One scope spelling and parse serves both the placement identity and the\n  address. One authored-roots walk serves both loader checks. The session\n  read goes through a narrow placements seam.\n- A WebKit process-tier fixture no longer names a removed `preset` member.\n  The host-and-renderer design note and a memory line are updated.\n"
         },
         {
           "sha": "ceea00d3f659f26d0d23e4ce8c71eb3ce9fbdc2b",
