@@ -2610,14 +2610,14 @@ var require_dist = __commonJS({
         var target = IS_GLOBAL ? _global : IS_STATIC ? _global[name] || (_global[name] = {}) : (_global[name] || {})[PROTOTYPE];
         var exports2 = IS_GLOBAL ? _core : _core[name] || (_core[name] = {});
         var expProto = exports2[PROTOTYPE] || (exports2[PROTOTYPE] = {});
-        var key2, own2, out, exp;
+        var key2, own, out, exp;
         if (IS_GLOBAL) {
           source3 = name;
         }
         for (key2 in source3) {
-          own2 = !IS_FORCED && target && target[key2] !== void 0;
-          out = (own2 ? target : source3)[key2];
-          exp = IS_BIND && own2 ? _ctx(out, _global) : IS_PROTO && typeof out == "function" ? _ctx(Function.call, out) : out;
+          own = !IS_FORCED && target && target[key2] !== void 0;
+          out = (own ? target : source3)[key2];
+          exp = IS_BIND && own ? _ctx(out, _global) : IS_PROTO && typeof out == "function" ? _ctx(Function.call, out) : out;
           if (target) {
             _redefine(target, key2, out, type3 & $export.U);
           }
@@ -11394,14 +11394,14 @@ function __esDecorate(ctor, descriptorIn, decorators, contextIn, initializers, e
   var descriptor = descriptorIn || (target ? Object.getOwnPropertyDescriptor(target, contextIn.name) : {});
   var _, done = false;
   for (var i = decorators.length - 1; i >= 0; i--) {
-    var context = {};
-    for (var p2 in contextIn) context[p2] = p2 === "access" ? {} : contextIn[p2];
-    for (var p2 in contextIn.access) context.access[p2] = contextIn.access[p2];
-    context.addInitializer = function(f) {
+    var context2 = {};
+    for (var p2 in contextIn) context2[p2] = p2 === "access" ? {} : contextIn[p2];
+    for (var p2 in contextIn.access) context2.access[p2] = contextIn.access[p2];
+    context2.addInitializer = function(f) {
       if (done) throw new TypeError("Cannot add initializers after decoration has completed");
       extraInitializers.push(accept(f || null));
     };
-    var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context);
+    var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context2);
     if (kind === "accessor") {
       if (result === void 0) continue;
       if (result === null || typeof result !== "object") throw new TypeError("Object expected");
@@ -28863,9 +28863,9 @@ function variadic(fn, cache2, serializer) {
   }
   return computedValue;
 }
-function assemble(fn, context, strategy, cache2, serialize) {
+function assemble(fn, context2, strategy, cache2, serialize) {
   return apply(bind, strategy, [
-    context,
+    context2,
     fn,
     cache2,
     serialize
@@ -32567,9 +32567,9 @@ function variadic2(fn, cache2, serializer) {
   }
   return computedValue;
 }
-function assemble2(fn, context, strategy, cache2, serialize) {
+function assemble2(fn, context2, strategy, cache2, serialize) {
   return apply$22(bind2, strategy, [
-    context,
+    context2,
     fn,
     cache2,
     serialize
@@ -35083,7 +35083,7 @@ var DateTimeFormat = new Proxy(function DateTimeFormat2(locales = void 0, option
     return formatter;
   }
 });
-function initialize(dtf, locales, options, context) {
+function initialize(dtf, locales, options, context2) {
   InitializeDateTimeFormat(dtf, locales, options, {
     tzData: DateTimeFormat.tzData,
     uppercaseLinks: UPPERCASED_LINKS,
@@ -35094,7 +35094,7 @@ function initialize(dtf, locales, options, context) {
     getDefaultTimeZone,
     getInternalSlots: (dtf2) => getInternalSlots(dtf2, true),
     localeData: DateTimeFormat.localeData
-  }, context);
+  }, context2);
 }
 Object.defineProperty(DateTimeFormat, "prototype", { writable: false });
 defineProperty3(DateTimeFormat.prototype, "constructor", { value: DateTimeFormat });
@@ -39502,8 +39502,8 @@ var ZonedCalendar = class {
 };
 var calendars = /* @__PURE__ */ new Map();
 function calendarIn(timeZone) {
-  const known = calendars.get(timeZone);
-  if (known !== void 0) return known;
+  const known2 = calendars.get(timeZone);
+  if (known2 !== void 0) return known2;
   const calendar = new ZonedCalendar(timeZone);
   calendars.set(timeZone, calendar);
   return calendar;
@@ -40325,8 +40325,8 @@ function memberDomain(options) {
   const compound = new RegExp(
     `^(?!${repeated2})${word}(?:\\+${word})+(?![\\s\\S])`
   );
-  const known = new Set(members);
-  const isMember = (name) => known.has(name);
+  const known2 = new Set(members);
+  const isMember = (name) => known2.has(name);
   const membersOf2 = (selection2) => selection2 === empty3 ? [] : selection2.split("+");
   const parseSelection = (raw) => raw === empty3 || isMember(raw) || compound.test(raw) ? raw : null;
   const choices = `${JSON.stringify(empty3)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
@@ -43364,30 +43364,30 @@ function ladder(palette, root, ground) {
   const [near, far] = contrastFor(ground).red === 255 ? ["lighten", "darken"] : ["darken", "lighten"];
   return [palette.get(root), ...RUNGS.flatMap((n) => [palette.get(`${root}-${near}-${n}`), palette.get(`${root}-${far}-${n}`)])];
 }
-var neutralShades = (palette, ground, own2) => [
-  ...own2.map((role) => palette.get(role)),
+var neutralShades = (palette, ground, own) => [
+  ...own.map((role) => palette.get(role)),
   ...ladder(palette, "foreground", ground),
   ...ladder(palette, "background", ground)
 ];
-var disabled = (own2) => ({
+var disabled = (own) => ({
   floor: RELATIVE["text-disabled"].floor,
   on: (palette, ground) => ({
     candidate: disabledInk(palette.get("foreground")),
-    miss: () => ({ tint: palette.get("foreground"), shades: neutralShades(palette, ground, own2) })
+    miss: () => ({ tint: palette.get("foreground"), shades: neutralShades(palette, ground, own) })
   })
 });
-var fixed = (role, floor3, own2) => ({
+var fixed = (role, floor3, own) => ({
   floor: floor3,
   on: (palette, ground) => ({
     candidate: palette.get(role),
-    miss: () => ({ tint: palette.get(role), shades: neutralShades(palette, ground, own2) })
+    miss: () => ({ tint: palette.get(role), shades: neutralShades(palette, ground, own) })
   })
 });
-var relative = (intent, own2) => ({
+var relative = (intent, own) => ({
   floor: RELATIVE[intent].floor,
   on: (palette, ground) => ({
     candidate: withAlpha(contrastFor(ground), RELATIVE[intent].alpha),
-    miss: () => ({ tint: contrastFor(ground), shades: neutralShades(palette, ground, own2) })
+    miss: () => ({ tint: contrastFor(ground), shades: neutralShades(palette, ground, own) })
   })
 });
 var accent = (role) => ({
@@ -43720,8 +43720,8 @@ var heldOnGround = (role, color, at) => {
   const ground = groundOf(role, at);
   const floor3 = componentFloor(COMPONENT_TEXT[role]);
   const drawn = color.compositeOver(ground);
-  const own2 = relativeLuminance(drawn) >= relativeLuminance(ground) ? WHITE : BLACK;
-  return ensureContrastToward(drawn, ground, floor3, contrastRatio(own2, ground) >= floor3 ? own2 : contrastFor(ground));
+  const own = relativeLuminance(drawn) >= relativeLuminance(ground) ? WHITE : BLACK;
+  return ensureContrastToward(drawn, ground, floor3, contrastRatio(own, ground) >= floor3 ? own : contrastFor(ground));
 };
 var componentRule = (role) => (at) => {
   const text7 = COMPONENT_TEXT[role];
@@ -43791,19 +43791,19 @@ var PALETTE_ROLES = [...BASE_KEYS, ...Object.keys(RULES)];
 var ROLE_NAMES = new Set(PALETTE_ROLES);
 function buildPalette(name, dark, given) {
   const stated = statedRoles(name, given);
-  const known = /* @__PURE__ */ new Map();
+  const known2 = /* @__PURE__ */ new Map();
   const drawn = drawnOn(name, given.background);
   for (const key of BASE_KEYS)
-    known.set(key, drawn(given[key]));
+    known2.set(key, drawn(given[key]));
   const at = (role) => {
-    const color = known.get(role) ?? drawnOnGround(role, stated.get(role), at) ?? RULES[role](at, dark);
-    known.set(role, color);
+    const color = known2.get(role) ?? drawnOnGround(role, stated.get(role), at) ?? RULES[role](at, dark);
+    known2.set(role, color);
     return color;
   };
   for (const key of ACCENT_KEYS)
-    known.set(`text-${key}`, heldAccentText(at, key));
+    known2.set(`text-${key}`, heldAccentText(at, key));
   const mutedFloor = (ground) => floorOn("foreground-muted", at("foreground"), ground);
-  known.set("foreground-muted", heldOn(at("foreground-muted"), textGrounds(at), mutedFloor, contrastFor(at("background"))));
+  known2.set("foreground-muted", heldOn(at("foreground-muted"), textGrounds(at), mutedFloor, contrastFor(at("background"))));
   return new Palette(name, dark, Object.fromEntries(PALETTE_ROLES.map((role) => [role, at(role)])));
 }
 var GROUND = {
@@ -48216,9 +48216,9 @@ function stepSequence(lengths) {
     starts.push(elapsed);
     elapsed += seconds;
   }
-  const own2 = [...lengths];
+  const own = [...lengths];
   const index = (into) => {
-    let i = own2.length - 1;
+    let i = own.length - 1;
     while (starts[i] > into)
       i--;
     return i;
@@ -48226,9 +48226,9 @@ function stepSequence(lengths) {
   const boundary = (what, p2, i, t2) => walkUp(p2 * period + starts[i], (began) => {
     const { pass, into } = passAt(what, began, period);
     return index(into) === i && pass === p2;
-  }, () => `${what}: step ${i} (${own2[i]} s) is finer than time resolves near t = ${t2}`);
+  }, () => `${what}: step ${i} (${own[i]} s) is finer than time resolves near t = ${t2}`);
   return {
-    steps: own2,
+    steps: own,
     period,
     at(t2) {
       return index(wrapSeconds("StepSequence.at", t2, period));
@@ -48241,7 +48241,7 @@ function stepSequence(lengths) {
     validUntil(t2) {
       const { pass, into } = passAt("StepSequence.validUntil", t2, period);
       const i = index(into);
-      const last2 = i === own2.length - 1;
+      const last2 = i === own.length - 1;
       return boundary("StepSequence.validUntil", pass + (last2 ? 1 : 0), last2 ? 0 : i + 1, t2);
     },
     reduced: () => STILL
@@ -49183,10 +49183,10 @@ var ITERATOR_PROTOTYPE = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.i
 function render(renderable, options) {
   const opens = active === void 0;
   const visibility = drawsNothing(options) ? "hidden" : "visible";
-  const { phase, drawing: drawing2 } = visibility === "visible" ? { phase: phaseHere(), drawing: options } : hiding(options);
+  const { phase, drawing } = visibility === "visible" ? { phase: phaseHere(), drawing: options } : hiding(options);
   const drawn = runIn(phase, () => {
     options.onVisibility?.(renderable, visibility);
-    return renderable.render(drawing2);
+    return renderable.render(drawing);
   });
   if (visibility === "hidden") {
     runIn(phase, () => {
@@ -49903,8 +49903,8 @@ function shownAt(animation3, t2, motion) {
   const drawn = reduced ? animation3.reduced() : animation3;
   return { value: drawn.at(t2), drawn, reduced };
 }
-function validityOf(shown, t2, moves) {
-  return { validFrom: shown.drawn.validFrom(t2, moves), validUntil: shown.drawn.validUntil(t2, moves) };
+function validityOf(shown, t2, moves2) {
+  return { validFrom: shown.drawn.validFrom(t2, moves2), validUntil: shown.drawn.validUntil(t2, moves2) };
 }
 function stampValidity(validity) {
   return new Style({ validity });
@@ -49927,8 +49927,8 @@ function* placed(animation3, options, draw3) {
   const onReads = (at, key, validity) => {
     const atTime = said3.get(at) ?? /* @__PURE__ */ new Map();
     said3.set(at, atTime);
-    const known = atTime.get(key);
-    atTime.set(key, known === void 0 ? validity : intersection(known, validity));
+    const known2 = atTime.get(key);
+    atTime.set(key, known2 === void 0 ? validity : intersection(known2, validity));
     options.onReads?.(at, key, validity);
   };
   const segments = [...draw3(shown.value, { ...options, onReads })];
@@ -49936,7 +49936,7 @@ function* placed(animation3, options, draw3) {
   yield* stampValidityFrame(segments, validityOf(shown, t2, (at, key) => said3.get(at)?.get(key)));
 }
 function placedRender(animation3, options) {
-  return placed(animation3, options, (value, drawing2) => render(drawable2(value), drawing2));
+  return placed(animation3, options, (value, drawing) => render(drawable2(value), drawing));
 }
 function placedMeasure(animation3, options) {
   const t2 = frameTimeOf(options);
@@ -50030,8 +50030,8 @@ var Animation = {
   map(animation3, f) {
     return Animation.of({
       at: (t2) => f(animation3.at(t2)),
-      validUntil: (t2, moves) => animation3.validUntil(t2, moves),
-      validFrom: (t2, moves) => animation3.validFrom(t2, moves),
+      validUntil: (t2, moves2) => animation3.validUntil(t2, moves2),
+      validFrom: (t2, moves2) => animation3.validFrom(t2, moves2),
       reduced: () => Animation.map(animation3.reduced(), f)
     });
   },
@@ -50050,8 +50050,8 @@ var Animation = {
   paintOnly(animation3) {
     return Animation.of({
       at: (t2) => animation3.at(t2),
-      validUntil: (t2, moves) => moves?.(t2, PAINT)?.validUntil ?? animation3.validUntil(t2, moves),
-      validFrom: (t2, moves) => moves?.(t2, PAINT)?.validFrom ?? animation3.validFrom(t2, moves),
+      validUntil: (t2, moves2) => moves2?.(t2, PAINT)?.validUntil ?? animation3.validUntil(t2, moves2),
+      validFrom: (t2, moves2) => moves2?.(t2, PAINT)?.validFrom ?? animation3.validFrom(t2, moves2),
       reduced: () => Animation.paintOnly(animation3.reduced())
     });
   },
@@ -50068,8 +50068,8 @@ var Animation = {
       at: (t2) => animations.map((animation3) => animation3.at(t2)),
       // A fold, not a spread: a stagger over a table's rows is a list as long
       // as the table, past what an engine takes as arguments.
-      validUntil: (t2, moves) => animations.reduce((soonest, animation3) => Math.min(soonest, animation3.validUntil(t2, moves)), Number.POSITIVE_INFINITY),
-      validFrom: (t2, moves) => animations.reduce((latest, animation3) => Math.max(latest, animation3.validFrom(t2, moves)), Number.NEGATIVE_INFINITY),
+      validUntil: (t2, moves2) => animations.reduce((soonest, animation3) => Math.min(soonest, animation3.validUntil(t2, moves2)), Number.POSITIVE_INFINITY),
+      validFrom: (t2, moves2) => animations.reduce((latest, animation3) => Math.max(latest, animation3.validFrom(t2, moves2)), Number.NEGATIVE_INFINITY),
       reduced: () => Animation.all(animations.map((animation3) => animation3.reduced()))
     });
   },
@@ -50088,8 +50088,8 @@ var Animation = {
   sampleAndHold(animation3, stepSequence2) {
     return Animation.of({
       at: (t2) => animation3.at(stepSequence2.validFrom(t2)),
-      validUntil(t2, moves) {
-        const moved2 = animation3.validUntil(stepSequence2.validFrom(t2), moves);
+      validUntil(t2, moves2) {
+        const moved2 = animation3.validUntil(stepSequence2.validFrom(t2), moves2);
         if (moved2 === Number.POSITIVE_INFINITY)
           return moved2;
         const end = stepSequence2.validUntil(t2);
@@ -50098,9 +50098,9 @@ var Animation = {
       // The value held now began at this step's start at the latest: an early
       // answer where the animation had not moved by it, which the contract
       // allows. One that always was never turned on any step.
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const began = stepSequence2.validFrom(t2);
-        const moved2 = animation3.validFrom(began, moves);
+        const moved2 = animation3.validFrom(began, moves2);
         return moved2 === Number.NEGATIVE_INFINITY ? moved2 : began;
       },
       // Reduced, nothing moves between steps, so there is nothing to sample on them.
@@ -50121,19 +50121,19 @@ var Animation = {
     const carried = (local) => Number.isFinite(local) ? firstReaching(local + seconds, (x) => x - seconds >= local) : local;
     return Animation.of({
       at: (t2) => t2 - seconds >= 0 ? then.at(t2 - seconds) : first2.at(t2),
-      validUntil(t2, moves) {
+      validUntil(t2, moves2) {
         const into = t2 - seconds;
         if (into < 0)
-          return Math.min(first2.validUntil(t2, moves), seconds);
-        return Math.max(t2, carried(then.validUntil(into, moves)));
+          return Math.min(first2.validUntil(t2, moves2), seconds);
+        return Math.max(t2, carried(then.validUntil(into, moves2)));
       },
       // After the switch the value became what it is at the switch or when
       // `then`'s did since, whichever is later; before it, when `first`'s did.
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const into = t2 - seconds;
         if (into < 0)
-          return first2.validFrom(t2, moves);
-        return Math.min(t2, Math.max(seconds, carried(then.validFrom(into, moves))));
+          return first2.validFrom(t2, moves2);
+        return Math.min(t2, Math.max(seconds, carried(then.validFrom(into, moves2))));
       },
       reduced: () => Animation.sequence(first2.reduced(), seconds, then.reduced())
     });
@@ -50162,14 +50162,14 @@ var Animation = {
         const { pass, into } = passAt("Animation.repeat", t2, period);
         return nth(pass).at(into);
       },
-      validUntil(t2, moves) {
+      validUntil(t2, moves2) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
-        return Math.max(t2, Math.min(turns2.validUntil(t2), carried(pass, turns2.validFrom(t2), nth(pass).validUntil(into, moves))));
+        return Math.max(t2, Math.min(turns2.validUntil(t2), carried(pass, turns2.validFrom(t2), nth(pass).validUntil(into, moves2))));
       },
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
         const began = turns2.validFrom(t2);
-        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves))));
+        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves2))));
       },
       reduced: () => Animation.repeat(period, (n) => nth(n).reduced())
     });
@@ -50257,10 +50257,10 @@ var ColorRamp = class _ColorRamp {
     }
     const first2 = this.stops[0].at;
     const last2 = this.stops[this.stops.length - 1].at;
-    const span = last2 - first2;
+    const span2 = last2 - first2;
     const inside = first2 <= value && value <= last2;
-    const moved2 = inside ? value - this.scroll * span : value;
-    const read3 = this.unmoved(inside && moved2 < first2 ? moved2 + span : moved2);
+    const moved2 = inside ? value - this.scroll * span2 : value;
+    const read3 = this.unmoved(inside && moved2 < first2 ? moved2 + span2 : moved2);
     return this.hue === 0 ? read3 : Oklch.fromRgba(read3).applyKey({ ...IDENTITY, hueShift: 360 * this.hue }).toRgba();
   }
   /** The color at `value` with the ramp unmoved: the stops and the ease alone. */
@@ -50341,8 +50341,8 @@ function anchored(timeline, host, time, rate) {
 function played(animation3, { origin, time, rate }) {
   const mapped = (host) => time + rate * (host - origin);
   const forward2 = rate > 0;
-  const ahead = forward2 ? (t2, moves) => animation3.validUntil(t2, moves) : (t2, moves) => animation3.validFrom(t2, moves);
-  const behind2 = forward2 ? (t2, moves) => animation3.validFrom(t2, moves) : (t2, moves) => animation3.validUntil(t2, moves);
+  const ahead = forward2 ? (t2, moves2) => animation3.validUntil(t2, moves2) : (t2, moves2) => animation3.validFrom(t2, moves2);
+  const behind2 = forward2 ? (t2, moves2) => animation3.validFrom(t2, moves2) : (t2, moves2) => animation3.validUntil(t2, moves2);
   const past = forward2 ? (t2, edge) => t2 >= edge : (t2, edge) => t2 < edge;
   const hostOf = (edge) => {
     const sum = origin + (edge - time) / rate;
@@ -50350,16 +50350,16 @@ function played(animation3, { origin, time, rate }) {
   };
   return Animation.of({
     at: (host) => animation3.at(mapped(hostTime(host))),
-    validUntil(host, moves) {
+    validUntil(host, moves2) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = ahead(t2, moves);
+      const edge = ahead(t2, moves2);
       return edge === t2 ? h : Math.max(h, hostOf(edge));
     },
-    validFrom(host, moves) {
+    validFrom(host, moves2) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = behind2(t2, moves);
+      const edge = behind2(t2, moves2);
       return edge === t2 ? h : Math.min(h, hostOf(edge));
     },
     reduced: () => played(animation3.reduced(), { playing: true, origin, time, rate })
@@ -50423,8 +50423,8 @@ var Timeline = {
    */
   stagger(animations, delay) {
     finiteSeconds("Timeline.stagger delay", delay);
-    const span = finiteSeconds("Timeline.stagger delay times the last index", Math.max(0, animations.length - 1) * delay);
-    const earliest = Math.min(0, span);
+    const span2 = finiteSeconds("Timeline.stagger delay times the last index", Math.max(0, animations.length - 1) * delay);
+    const earliest = Math.min(0, span2);
     const cascade = Animation.all(animations.map((animation3, i) => Timeline.run(Timeline.play(i * delay - earliest), animation3)));
     return Animation.of({ ...cascade, reduced: () => Animation.all(animations.map((animation3) => animation3.reduced())) });
   }
@@ -52812,12 +52812,12 @@ function shaped(clusters) {
     return joinings[next3] ?? UNJOINED;
   };
   return clusters.map((text7, at) => {
-    const own2 = joinings[at];
-    if (!own2.letter)
+    const own = joinings[at];
+    if (!own.letter)
       return text7;
     const before = neighbour(at, -1);
-    const joinsBefore = own2.toPrevious && (before.toNext || before.separator);
-    const joinsAfter = own2.toNext && (own2.separator || neighbour(at, 1).toPrevious);
+    const joinsBefore = own.toPrevious && (before.toNext || before.separator);
+    const joinsAfter = own.toNext && (own.separator || neighbour(at, 1).toPrevious);
     const forms = FORMS_OF.get(text7.codePointAt(0));
     const wanted = joinsBefore ? joinsAfter ? MEDIAL : FINAL : joinsAfter ? INITIAL : ISOLATED;
     const form = forms[wanted] || text7.codePointAt(0);
@@ -52964,8 +52964,8 @@ function reorder(line, order3, direction) {
     oriented: true,
     orient: (shown, start, source2) => {
       const row = rowOf2(shown, start + source2.length === kept2.length);
-      const own2 = keptLevels.slice(start, start + source2.length);
-      return withStamp(displayed(row, alignedLevels(Segment.plainOf(row), source2, own2, level), level), VISUAL_STAMP);
+      const own = keptLevels.slice(start, start + source2.length);
+      return withStamp(displayed(row, alignedLevels(Segment.plainOf(row), source2, own, level), level), VISUAL_STAMP);
     }
   };
 }
@@ -53401,9 +53401,9 @@ var TextContent = class {
     const shown = edges(text7, options.textOrder ?? "plain", this._level());
     const pos = clusterStart(text7, asCodeUnit(side === "left" ? shown.left : shown.right));
     let result = base;
-    for (const span of this._spans.get()) {
-      if (span.start <= pos && pos < span.end) {
-        result = result.add(resolveStyle(options, span.style));
+    for (const span2 of this._spans.get()) {
+      if (span2.start <= pos && pos < span2.end) {
+        result = result.add(resolveStyle(options, span2.style));
       }
     }
     return result;
@@ -53414,13 +53414,13 @@ var TextContent = class {
       if (style2 !== void 0) {
         throw new Error("Style argument must not be provided when appending RichText");
       }
-      const own2 = this._text.get() + closing(this._unclosed());
-      const offset = own2.length;
-      const moved2 = content._spans.get().map((span) => span.move(offset));
-      this._replaceText(own2 + closed(content._text.get()), "");
+      const own = this._text.get() + closing(this._unclosed());
+      const offset = own.length;
+      const moved2 = content._spans.get().map((span2) => span2.move(offset));
+      this._replaceText(own + closed(content._text.get()), "");
       this._addSpan(offset, this._text.get().length, content._format.get().style);
-      for (const span of moved2)
-        this._spans.push(span);
+      for (const span2 of moved2)
+        this._spans.push(span2);
       return this;
     }
     const clean2 = sanitized(content);
@@ -53453,11 +53453,11 @@ var TextContent = class {
     }
     const slicedText = text7.slice(resolvedStart, resolvedEnd);
     const result = this.blankCopy(slicedText);
-    for (const span of this._spans.get()) {
-      const spanStart = Math.max(span.start, resolvedStart) - resolvedStart;
-      const spanEnd = Math.min(span.end, resolvedEnd) - resolvedStart;
+    for (const span2 of this._spans.get()) {
+      const spanStart = Math.max(span2.start, resolvedStart) - resolvedStart;
+      const spanEnd = Math.min(span2.end, resolvedEnd) - resolvedStart;
       if (spanStart < spanEnd) {
-        result._spans.push(new Span(spanStart, spanEnd, span.style));
+        result._spans.push(new Span(spanStart, spanEnd, span2.style));
       }
     }
     return result;
@@ -53871,7 +53871,7 @@ var RichText = class _RichText extends TextContent {
     const format = this._format.get();
     const { text: text7, offsetOf } = expandTabs(this._text.get(), this._tabSize);
     const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text7.length));
-    const whole2 = { text: text7, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
+    const whole2 = { text: text7, spans: this._spans.get().map((span2) => new Span(clamp(span2.start), clamp(span2.end), span2.style)) };
     const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
     const overflow = format.overflow ?? options.overflow ?? "fold";
     const noWrap = format.noWrap || (options.noWrap ?? false);
@@ -53906,7 +53906,7 @@ var RichText = class _RichText extends TextContent {
         const source2 = line.text.slice(start, end);
         rows.push({
           // [LAW:single-enforcer] A span that adds nothing is no span, as `_addSpan` admits them.
-          draft: { text: opened2.text, spans: opened2.spans.filter((span) => !isEmptyStyle(span.style)) },
+          draft: { text: opened2.text, spans: opened2.spans.filter((span2) => !isEmptyStyle(span2.style)) },
           direction,
           startLevel,
           orient: ordered3 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered3.orient(segments, start, source2) })
@@ -54142,22 +54142,22 @@ function rowRanges(text7, breaks) {
 }
 function divided(draft, ranges) {
   const spans = ranges.map(() => []);
-  for (const span of draft.spans) {
+  for (const span2 of draft.spans) {
     let low = 0;
     let high = ranges.length;
     while (low < high) {
       const mid = low + high >> 1;
-      if (ranges[mid][1] <= span.start)
+      if (ranges[mid][1] <= span2.start)
         low = mid + 1;
       else
         high = mid;
     }
-    for (let piece = low; piece < ranges.length && ranges[piece][0] < span.end; piece += 1) {
+    for (let piece = low; piece < ranges.length && ranges[piece][0] < span2.end; piece += 1) {
       const [start, end] = ranges[piece];
-      const from = Math.max(span.start, start);
-      const to2 = Math.min(span.end, end);
+      const from = Math.max(span2.start, start);
+      const to2 = Math.min(span2.end, end);
       if (from < to2)
-        spans[piece].push(new Span(from - start, to2 - start, span.style));
+        spans[piece].push(new Span(from - start, to2 - start, span2.style));
     }
   }
   return ranges.map(([start, end], piece) => ({ text: draft.text.slice(start, end), spans: spans[piece] }));
@@ -54172,7 +54172,7 @@ function without(draft, drops) {
     for (let unit = 0; unit < character.length; unit += 1)
       gone.push(gone.at(-1) + (dropped2 ? 1 : 0));
   }
-  const spans = draft.spans.map((span) => new Span(span.start - gone[span.start], span.end - gone[span.end], span.style)).filter((span) => span.hasLength);
+  const spans = draft.spans.map((span2) => new Span(span2.start - gone[span2.start], span2.end - gone[span2.end], span2.style)).filter((span2) => span2.hasLength);
   return { text: text7, spans };
 }
 function spliced(draft, start, end, insert, cover) {
@@ -54180,14 +54180,14 @@ function spliced(draft, start, end, insert, cover) {
   const written2 = start + insert.length;
   const opening2 = (at) => at < start ? at : at >= end ? at + delta : start;
   const closing2 = (at) => at <= start ? at : at >= end ? at + delta : written2;
-  const moved2 = draft.spans.map((span) => new Span(opening2(span.start), closing2(span.end), span.style));
+  const moved2 = draft.spans.map((span2) => new Span(opening2(span2.start), closing2(span2.end), span2.style));
   const spans = cover === INHERIT ? moved2 : [
-    ...moved2.flatMap((span) => [new Span(span.start, Math.min(span.end, start), span.style), new Span(Math.max(span.start, written2), span.end, span.style)]),
+    ...moved2.flatMap((span2) => [new Span(span2.start, Math.min(span2.end, start), span2.style), new Span(Math.max(span2.start, written2), span2.end, span2.style)]),
     new Span(start, written2, cover)
   ];
   return {
     text: draft.text.slice(0, start) + insert + draft.text.slice(end),
-    spans: spans.filter((span) => span.hasLength)
+    spans: spans.filter((span2) => span2.hasLength)
   };
 }
 function cropped(draft, width) {
@@ -54207,7 +54207,7 @@ function fitted(draft, maxWidth, overflow, ellipsis) {
 }
 function trimmed(draft, kept2, tail) {
   const text7 = draft.text.slice(0, kept2) + tail;
-  const spans = draft.spans.filter((span) => span.start < text7.length).map((span) => new Span(span.start, Math.min(span.end, text7.length), span.style));
+  const spans = draft.spans.filter((span2) => span2.start < text7.length).map((span2) => new Span(span2.start, Math.min(span2.end, text7.length), span2.style));
   return { text: text7, spans };
 }
 function filled(draft, maxWidth, base, options) {
@@ -54231,7 +54231,7 @@ function filled(draft, maxWidth, base, options) {
   });
   const styleAt = (offset) => {
     const at = clusterStart(draft.text, asCodeUnit(offset));
-    return draft.spans.reduce((style2, span) => span.start <= at && at < span.end ? style2.add(resolveStyle(options, span.style)) : style2, base);
+    return draft.spans.reduce((style2, span2) => span2.start <= at && at < span2.end ? style2.add(resolveStyle(options, span2.style)) : style2, base);
   };
   let result = spliced(draft, end, draft.text.length, "", INHERIT);
   for (let gap = gaps - 1; gap >= 0; gap -= 1) {
@@ -54245,9 +54245,9 @@ function filled(draft, maxWidth, base, options) {
 function drawnSegments(draft, base, options) {
   const { text: text7, spans } = clustered(draft);
   const inner = /* @__PURE__ */ new Set();
-  for (const span of spans) {
-    inner.add(span.start);
-    inner.add(span.end);
+  for (const span2 of spans) {
+    inner.add(span2.start);
+    inner.add(span2.end);
   }
   inner.delete(0);
   inner.delete(text7.length);
@@ -54255,9 +54255,9 @@ function drawnSegments(draft, base, options) {
   const pieceAt = new Map(boundaries.map((position, piece) => [position, piece]).reverse());
   const styles = boundaries.slice(0, -1).map(() => base);
   const covered = styles.map(() => false);
-  for (const span of spans) {
-    const style2 = resolveStyle(options, span.style);
-    for (let piece = pieceAt.get(span.start); boundaries[piece] < span.end; piece++) {
+  for (const span2 of spans) {
+    const style2 = resolveStyle(options, span2.style);
+    for (let piece = pieceAt.get(span2.start); boundaries[piece] < span2.end; piece++) {
       styles[piece] = styles[piece].add(style2);
       covered[piece] = true;
     }
@@ -54271,16 +54271,16 @@ function clustered(draft) {
     return draft;
   const boundary = graphemeBoundaries(text7);
   const edge = (offset) => boundary(asCodeUnit(offset));
-  if (spans.every((span) => edge(span.start) === span.start && edge(span.end) === span.end))
+  if (spans.every((span2) => edge(span2.start) === span2.start && edge(span2.end) === span2.end))
     return draft;
-  return { text: text7, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
+  return { text: text7, spans: spans.map((span2) => new Span(edge(span2.start), edge(span2.end), span2.style)) };
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
-function drawJoin(separator, left, right, context) {
-  const join4 = separator.join(left, right, context);
+function drawJoin(separator, left, right, context2) {
+  const join4 = separator.join(left, right, context2);
   return { render: (options) => Segment.anchorLines([[...render(join4, options)]], JOIN)[0] };
 }
 function drawItem(item2) {
@@ -54548,12 +54548,12 @@ var JoinedCell = class _JoinedCell {
    * while an effect moves only the lettering beside it, and its lift is not
    * walked again for a frame that cannot change it.
    */
-  rederived(moves, style2, depth) {
-    const reaches = (side) => moves[side]?.color !== void 0 && this.parts[side].has("fg") || moves[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
+  rederived(moves2, style2, depth) {
+    const reaches = (side) => moves2[side]?.color !== void 0 && this.parts[side].has("fg") || moves2[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
     if (!reaches("left") && !reaches("right"))
       return void 0;
     const moved2 = (edge, move) => move === void 0 ? edge : new Style({ color: move.color ?? edge?.color, bgcolor: move.bgcolor ?? edge?.bgcolor });
-    const edges2 = { left: moved2(this.edges.left, moves.left), right: moved2(this.edges.right, moves.right) };
+    const edges2 = { left: moved2(this.edges.left, moves2.left), right: moved2(this.edges.right, moves2.right) };
     const next3 = new _JoinedCell(this.cell, this.parts, this.neighbours, edges2, { ...this.options, colorSystem: depth });
     const restamp2 = (level) => ({ ...level, owner: level.owner === this ? next3 : level.owner, inner: level.inner && restamp2(level.inner) });
     return { colors: next3.style, style: style2.withAnchor(style2.anchor && restamp2(style2.anchor)) };
@@ -54898,11 +54898,11 @@ function* contained(segments, order3) {
   for (const raw of segments) {
     const drawn = wireText(raw.text);
     const segment = drawn === raw.text ? raw : new Segment(drawn, raw.style, raw.control);
-    const own2 = order3 === "logical" && !segment.isControl ? segment.style?.bidi : void 0;
-    if (own2?.order === "logical") {
-      if (own2 !== stamp)
+    const own = order3 === "logical" && !segment.isControl ? segment.style?.bidi : void 0;
+    if (own?.order === "logical") {
+      if (own !== stamp)
         yield* flush();
-      stamp = own2;
+      stamp = own;
       run2.push(segment);
       continue;
     }
@@ -55600,7 +55600,7 @@ function retainedLayout(element, options) {
   const inputs = fields2.map((name) => options[name]);
   inputs.push(options.frame?.host, !!options.onVisibility, !!options.onStyleError, !!options.declare);
   let hit = true;
-  const drawing2 = layouts.get(element, () => {
+  const drawing = layouts.get(element, () => {
     hit = false;
     const current = element.layoutSnapshot();
     if (!current)
@@ -55648,9 +55648,9 @@ function retainedLayout(element, options) {
     return previous2 instanceof WeakRef ? value !== void 0 && previous2.deref() === value : previous2 === value;
   }) && (time === old.time || time >= old.validity.validFrom && time < old.validity.validUntil) && old.current());
   if (hit)
-    for (const report2 of drawing2.reports)
+    for (const report2 of drawing.reports)
       replay(report2, options);
-  return drawing2.segments;
+  return drawing.segments;
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
@@ -55714,21 +55714,21 @@ var Recolored = class {
       return { painted: handedCells[i].map((cell3) => cell3 === void 0 ? from : returned(frame2(from, cell3))) };
     });
     const painted = ({ look, segment, glyph }) => {
-      const drawing2 = drawings[segment];
-      if (drawing2 === void 0 || !("painted" in drawing2))
+      const drawing = drawings[segment];
+      if (drawing === void 0 || !("painted" in drawing))
         throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
-      return onScreen(drawing2.painted[glyph], look.pair.reverse);
+      return onScreen(drawing.painted[glyph], look.pair.reverse);
     };
     for (const [i, { look, glyphs: glyphs2 }] of walked.entries()) {
       const segment = current[i];
-      const drawing2 = drawings[i];
+      const drawing = drawings[i];
       const sides = neighbours.get(i);
-      if (look === void 0 || drawing2 === void 0)
+      if (look === void 0 || drawing === void 0)
         yield segment;
-      else if ("joined" in drawing2)
-        yield sides === void 0 ? segment : this._rejoined(segment, look, drawing2.joined, sides, painted, frame2, drawn);
+      else if ("joined" in drawing)
+        yield sides === void 0 ? segment : this._rejoined(segment, look, drawing.joined, sides, painted, frame2, drawn);
       else
-        yield* this._repainted(segment, look, glyphs2, drawing2.painted, drawn);
+        yield* this._repainted(segment, look, glyphs2, drawing.painted, drawn);
     }
   }
   /** `segment`'s cells drawn in the looks the effect painted them. */
@@ -55774,9 +55774,9 @@ var Recolored = class {
     const edgeOf2 = (spec, foreground) => {
       if (!spec?.isDefault)
         return spec;
-      const own2 = ColorSpec.fromRgba(spec.getTruecolor(terminal, foreground));
-      terminals.add(own2);
-      return own2;
+      const own = ColorSpec.fromRgba(spec.getTruecolor(terminal, foreground));
+      terminals.add(own);
+      return own;
     };
     const moved2 = (from, to2) => {
       const specs = movedSpecs(from, to2, depth, terminal);
@@ -55839,11 +55839,11 @@ var Effected = class _Effected {
   at(t2) {
     return new Recolored(this.renderable, this.effect, { t: t2, key: this.key });
   }
-  validUntil(t2, moves) {
-    return moves?.(t2, this.key)?.validUntil ?? t2;
+  validUntil(t2, moves2) {
+    return moves2?.(t2, this.key)?.validUntil ?? t2;
   }
-  validFrom(t2, moves) {
-    return moves?.(t2, this.key)?.validFrom ?? t2;
+  validFrom(t2, moves2) {
+    return moves2?.(t2, this.key)?.validFrom ?? t2;
   }
   /** The element under the effect with its motion taken out. */
   reduced() {
@@ -55895,8 +55895,8 @@ function looks(segments, depth, terminal) {
     const wire = style2.drawnColors(depth);
     const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
     const reverse3 = style2.reverse === true;
-    const own2 = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse3);
-    return { segment, look: { style: style2, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own2, reverse: reverse3 }, attributes: cellAttributes(style2), seam: drawnBy(style2.anchor, JOIN) } };
+    const own = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse3);
+    return { segment, look: { style: style2, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own, reverse: reverse3 }, attributes: cellAttributes(style2), seam: drawnBy(style2.anchor, JOIN) } };
   });
 }
 function walkGlyphs(segments) {
@@ -55990,10 +55990,10 @@ function measured2(looked, frame2, depth, terminal, key) {
       if (look === void 0)
         return [];
       const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
-      const own3 = glyphs2.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
+      const own2 = glyphs2.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
       const sides = neighbours.get(segment);
       const unseen = sides === void 0 ? [] : [sides.left, sides.right].flatMap((side) => side !== null && "unseen" in side ? [{ cell: side.unseen.cell, shows: false }] : []);
-      return [...own3, ...unseen];
+      return [...own2, ...unseen];
     });
   };
   const listed = () => everything ??= list4();
@@ -56001,13 +56001,13 @@ function measured2(looked, frame2, depth, terminal, key) {
   let shown;
   const words3 = looked.flatMap(({ segment, look }) => look !== void 0 && inked(segment.text) && !look.seam ? [look.pair] : []);
   const pairs3 = [...new Map(words3.map((pair) => [`${pair.fg.hex}/${pair.bg.hex}/${pair.terminal.fg}/${pair.terminal.bg}/${pair.reverse}`, pair])).values()];
-  const own2 = (slot) => pairs3.flatMap((pair) => pair.terminal[slot] ? [] : [pair[slot].hex]);
+  const own = (slot) => pairs3.flatMap((pair) => pair.terminal[slot] ? [] : [pair[slot].hex]);
   return {
     all: () => all2 ??= listed().map(({ cell: cell3 }) => cell3),
     cells: () => shown ??= listed().flatMap(({ cell: cell3, shows: shows2 }) => shows2 ? [cell3] : []),
     pairs: pairs3,
-    colors: /* @__PURE__ */ new Set([...own2("fg"), ...own2("bg")]),
-    fills: new Set(own2("bg")),
+    colors: /* @__PURE__ */ new Set([...own("fg"), ...own("bg")]),
+    fills: new Set(own("bg")),
     depth,
     terminal,
     seed: (name) => seedOf(key, [name])
@@ -56421,19 +56421,19 @@ function floorOf(pair, depth) {
 }
 var SIDES = ["fg", "bg"];
 function shares({ pairs: pairs3, depth, terminal }, colors, touch) {
-  const own2 = (pair, side) => pair.terminal[side] ? void 0 : pair[side].hex;
+  const own = (pair, side) => pair.terminal[side] ? void 0 : pair[side].hex;
   const rgba = new Map(pairs3.flatMap((pair) => SIDES.flatMap((side) => {
-    const hex3 = own2(pair, side);
+    const hex3 = own(pair, side);
     return hex3 === void 0 ? [] : [[hex3, pair[side]]];
   })));
   const settled = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
   const lightness2 = (hex3) => Oklch.fromRgba(rgba.get(hex3)).l;
   for (const hex3 of [...colors].filter((hex4) => rgba.has(hex4)).sort((a, b) => lightness2(b) - lightness2(a))) {
     const facing2 = pairs3.flatMap((pair) => {
-      const mine = SIDES.find((side) => own2(pair, side) === hex3);
+      const mine = SIDES.find((side) => own(pair, side) === hex3);
       if (mine === void 0)
         return [];
-      const partner = own2(pair, mine === "fg" ? "bg" : "fg");
+      const partner = own(pair, mine === "fg" ? "bg" : "fg");
       return [[pair, mine, partner === void 0 ? 0 : settled.get(partner) ?? 0]];
     });
     const holds3 = (share) => facing2.every(([pair, mine, theirs]) => {
@@ -56618,8 +56618,8 @@ function lightLoop(what, curve, glow, z, level) {
   return { touch: light(glow), field: field2 };
 }
 function bounds(drawn) {
-  return extents.get(drawn, (drawing2) => {
-    const cells = drawing2.cells();
+  return extents.get(drawn, (drawing) => {
+    const cells = drawing.cells();
     const [left, right] = extent(cells.map((cell3) => cell3.col));
     const [top, bottom] = extent(cells.map((cell3) => cell3.row));
     return { left, top, width: right - left + 1, height: bottom - top + 1 };
@@ -56856,11 +56856,11 @@ function transition(seconds, effect) {
     const moving = effect(drawn);
     return Animation.of({
       at: (t2) => moving.at(t2),
-      validUntil: (t2, moves) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2, moves),
+      validUntil: (t2, moves2) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2, moves2),
       // Done, the frame settled when the transition did, a switch of the transition's own and no part's, so
       // `moves` has no part to read; until then it is the effect's. A transition whose settling is a paint
       // change says so around it (`Animation.paintOnly`, `./change.ts`).
-      validFrom: (t2, moves) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2, moves),
+      validFrom: (t2, moves2) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2, moves2),
       // A one-shot, reduced, cuts from its start to its end, whatever the effect it runs would hold as a loop.
       reduced: () => Animation.cut(moving.at(0), moving.at(seconds))
     });
@@ -56997,11 +56997,11 @@ function wheel(curve, z) {
   const palette = new Memo();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
-    const own2 = (pair, side) => ownColor(colors, pair, side) !== void 0;
+    const own = (pair, side) => ownColor(colors, pair, side) !== void 0;
     const boundWith = (color, other, theirs) => fills.has(color.hex) || !theirs ? color.hex : other.hex;
     const boundsKey = (pair, side) => {
       const other = side === "fg" ? "bg" : "fg";
-      return own2(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own2(pair, other))}` : void 0;
+      return own(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own(pair, other))}` : void 0;
     };
     const bounds2 = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, boundsKey));
     const keys3 = new WeakMemo();
@@ -57264,8 +57264,8 @@ function rewritten2(text7, glyphs2, shown) {
     return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
   };
   const result = text7.blankCopy(plain).toBuilder();
-  for (const span of text7.spans)
-    result.stylize(span.style, moved2(span.start), moved2(span.end));
+  for (const span2 of text7.spans)
+    result.stylize(span2.style, moved2(span2.start), moved2(span2.end));
   return result.finish();
 }
 var BREAKS = pattern(/[\n\t]/);
@@ -57409,10 +57409,10 @@ function caseWave({ step: step4, width }, z) {
   const steps2 = stepped(step4);
   return ({ cells }) => {
     const columns = cells.reduce((most, cell3) => Math.max(most, cell3.col + cellLen(cell3.glyph)), 0);
-    const span = columns + width;
-    const start = Math.floor(hash(z, 2.3) * span);
+    const span2 = columns + width;
+    const start = Math.floor(hash(z, 2.3) * span2);
     return steps2((s) => {
-      const lead = wrapped(s + start, span);
+      const lead = wrapped(s + start, span2);
       return (cell3) => cell3.col < lead && cell3.col + cellLen(cell3.glyph) > lead - width ? swapCase(cell3.glyph) : cell3.glyph;
     }, AS_WRITTEN);
   };
@@ -57525,12 +57525,12 @@ var FrameSequence = class _FrameSequence {
     return this._shown[this._turns.at(t2)];
   }
   /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
-  validUntil(t2, moves) {
-    return this._turns.validUntil(t2, moves);
+  validUntil(t2, moves2) {
+    return this._turns.validUntil(t2, moves2);
   }
   /** When the frame in progress at `t` began: the step sequence's answer. */
-  validFrom(t2, moves) {
-    return this._turns.validFrom(t2, moves);
+  validFrom(t2, moves2) {
+    return this._turns.validFrom(t2, moves2);
   }
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced() {
@@ -58293,7 +58293,7 @@ function turnsHeld(palette, decor, dealt, drawnAt) {
     const tone = window2.find((t2) => !taken2.includes(drawnIn2(palette, hue, drawnAt)(t2))) ?? widen(palette, hue, window2, taken2, drawnAt);
     return tone === void 0 ? void 0 : { hue, shade: tone };
   };
-  const moves = (at) => [
+  const moves2 = (at) => [
     ...[[pressed], []].flatMap(
       (off) => [at, at - 1].map((place) => ({
         place,
@@ -58306,7 +58306,7 @@ function turnsHeld(palette, decor, dealt, drawnAt) {
   for (let at = 1; at < line.length; at++) {
     const held = line[at - 1].hue !== line[at].hue || line[at - 1].shade !== dealt[at - 1].shade;
     if (!held || drawn(at - 1) !== drawn(at)) continue;
-    for (const { place, beside: beside2, off } of moves(at)) {
+    for (const { place, beside: beside2, off } of moves2(at)) {
       const entry = apart(place, beside2, off);
       if (entry === void 0) continue;
       line[place] = entry;
@@ -58737,19 +58737,16 @@ function parseArm(parse3) {
   if (parse3 === void 0 || "text" in parse3) return "text";
   return "regex" in parse3 ? "regex" : "json";
 }
-var CACHE_KEYS = [
-  "ttl",
-  "watch_file",
-  "depends_on",
-  "key",
-  "never"
-];
+var authoredCache = ({
+  kind: _kind,
+  ...authored
+}) => authored;
 function hasCacheField(v) {
   return v.kind === "file" || v.kind === "shell";
 }
 function mapVariableTemplates(v, f) {
   const body = v.kind === "template" ? { ...v, template: f(v.template, "template") } : v;
-  return hasCacheField(body) && "key" in body.cache ? {
+  return hasCacheField(body) && body.cache.kind === "key" ? {
     ...body,
     cache: { ...body.cache, key: f(body.cache.key, "cache.key") }
   } : body;
@@ -58813,52 +58810,51 @@ function settingsOf(seg2, styles) {
     ...seg2.settings,
     [THEME_SETTING]: {
       label: THEME_SETTING,
-      domain: "theme",
+      domain: { kind: "theme" },
       default: seg2.palette ?? FOLLOW_BAR
     },
     // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
     // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
-      domain: "effects",
+      domain: { kind: "implied", name: "effects" },
       default: FOLLOW_BAR
     },
     [VARIATION_SETTING]: {
       label: VARIATION_SETTING,
-      domain: PLACEMENT_VARIATIONS,
+      domain: { kind: "words", words: PLACEMENT_VARIATIONS },
       default: FOLLOW_BAR
     },
     [SHADE_SETTING]: {
       label: SHADE_SETTING,
-      domain: PLACEMENT_SHADES,
+      domain: { kind: "words", words: PLACEMENT_SHADES },
       default: FOLLOW_BAR
     },
     [impliedSettingAddress(seg2, PALETTE_STYLE_SETTING)]: {
       label: "palette style",
-      domain: placementStyleNames(styles),
+      domain: { kind: "words", words: placementStyleNames(styles) },
       default: FOLLOW_BAR
     },
     leftEndcap: {
       label: "left endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR
     },
     rightEndcap: {
       label: "right endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR
     },
     [impliedSettingAddress(seg2, "seam")]: {
       label: "outgoing seam",
-      domain: PLACEMENT_SEAMS,
+      domain: { kind: "words", words: PLACEMENT_SEAMS },
       default: FACING_ENDS
     }
   };
 }
-function rangeOf(decl) {
-  const domain2 = decl?.domain;
-  return typeof domain2 === "object" && "min" in domain2 ? domain2 : void 0;
-}
+var rangeOf = ({ domain: domain2 }) => domain2.kind === "range" ? domain2 : void 0;
+var DESCRIBE_BOOL = BOOLEAN_MEMBERS.join(" or ");
+var describeRange = (range) => `an integer from ${range.min} to ${range.max}`;
 function settingOrderProblems(decls, values2) {
   return Object.entries(decls).flatMap(([name, decl]) => {
     const floor3 = rangeOf(decl)?.atLeast;
@@ -58874,17 +58870,19 @@ function settingOrderProblems(decls, values2) {
   });
 }
 function inSettingDomain(decl, value) {
-  const { domain: domain2 } = decl;
-  if (domain2 === "bool") return typeof value === "boolean";
-  if (domain2 === "theme") {
-    return typeof value === "string" && isPlacementThemeName(value);
+  const arm3 = decl.domain;
+  switch (arm3.kind) {
+    case "bool":
+      return typeof value === "boolean";
+    case "theme":
+      return typeof value === "string" && isPlacementThemeName(value);
+    case "implied":
+      return typeof value === "string" && IMPLIED_MEMBER_DOMAINS[arm3.name].parse(value) !== null;
+    case "range":
+      return typeof value === "number" && Number.isInteger(value) && value >= arm3.min && value <= arm3.max;
+    case "words":
+      return typeof value === "string" && arm3.words.includes(value);
   }
-  if (typeof domain2 === "string")
-    return typeof value === "string" && IMPLIED_MEMBER_DOMAINS[domain2].parse(value) !== null;
-  if ("min" in domain2) {
-    return typeof value === "number" && Number.isInteger(value) && value >= domain2.min && value <= domain2.max;
-  }
-  return typeof value === "string" && domain2.includes(value);
 }
 function settingSpelling(value) {
   return String(value);
@@ -58895,25 +58893,35 @@ function settingOfSpelling(spelling) {
   return /^-?(?:0|[1-9][0-9]{0,14})$/.test(spelling) ? Number(spelling) : spelling;
 }
 function parseSettingSpelling(decl, raw) {
-  const { domain: domain2 } = decl;
-  if (typeof domain2 === "object" && "min" in domain2) {
-    return parseSessionInt(raw, domain2) ?? void 0;
+  const arm3 = decl.domain;
+  switch (arm3.kind) {
+    case "range":
+      return parseSessionInt(raw, arm3) ?? void 0;
+    // [LAW:one-source-of-truth] A boolean is spelled in the session store as
+    // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
+    case "bool":
+      return parseSessionBoolean(raw) ?? void 0;
+    case "implied":
+      return IMPLIED_MEMBER_DOMAINS[arm3.name].parse(raw) ?? void 0;
+    case "theme":
+    case "words":
+      return inSettingDomain(decl, raw) ? raw : void 0;
   }
-  if (domain2 === "bool") return parseSessionBoolean(raw) ?? void 0;
-  if (typeof domain2 === "string" && domain2 !== "theme")
-    return IMPLIED_MEMBER_DOMAINS[domain2].parse(raw) ?? void 0;
-  return inSettingDomain(decl, raw) ? raw : void 0;
 }
 function describeSettingDomain(decl) {
-  const { domain: domain2 } = decl;
-  if (domain2 === "bool") return "true or false";
-  if (domain2 === "theme") {
-    return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
+  const arm3 = decl.domain;
+  switch (arm3.kind) {
+    case "bool":
+      return DESCRIBE_BOOL;
+    case "theme":
+      return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
+    case "implied":
+      return IMPLIED_MEMBER_DOMAINS[arm3.name].description;
+    case "range":
+      return describeRange(arm3);
+    case "words":
+      return oneOf(arm3.words);
   }
-  if (typeof domain2 === "string")
-    return IMPLIED_MEMBER_DOMAINS[domain2].description;
-  if ("min" in domain2) return `an integer from ${domain2.min} to ${domain2.max}`;
-  return oneOf(domain2);
 }
 var JUSTIFY_MODES = [
   "left",
@@ -58925,6 +58933,64 @@ var TRUNCATE_MODES = [
   "left",
   "middle"
 ];
+var resolveSegment = (seg2) => ({
+  ...seg2,
+  width: seg2.width ?? "auto",
+  justify: seg2.justify ?? "left",
+  truncate: seg2.truncate ?? "right",
+  vars: seg2.vars ?? {},
+  partials: seg2.partials ?? {}
+});
+var resolveSegments = (segments) => Object.fromEntries(
+  Object.entries(segments).map(([name, seg2]) => [name, resolveSegment(seg2)])
+);
+var authoredVars = (vars) => Object.fromEntries(
+  Object.entries(vars).map(([name, v]) => [
+    name,
+    hasCacheField(v) ? { ...v, cache: authoredCache(v.cache) } : v
+  ])
+);
+var hasArm = (kind) => (decl) => decl.domain.kind === kind;
+function authoredSetting(decl) {
+  if (hasArm("bool")(decl)) return { ...decl, domain: "bool" };
+  if (hasArm("words")(decl)) return { ...decl, domain: decl.domain.words };
+  if (hasArm("range")(decl)) {
+    const { kind: _kind, ...range } = decl.domain;
+    return { ...decl, domain: range };
+  }
+  const { domain: domain2 } = decl;
+  switch (domain2.kind) {
+    case "theme":
+      return { ...decl, domain: "theme" };
+    case "implied":
+      return { ...decl, domain: domain2.name };
+  }
+}
+function authoredConfig(config) {
+  return {
+    ...config,
+    variables: authoredVars(config.variables),
+    segments: Object.fromEntries(
+      Object.entries(config.segments).map(
+        ([name, { vars, settings, ...seg2 }]) => [
+          name,
+          {
+            ...seg2,
+            vars: authoredVars(vars),
+            ...settings && {
+              settings: Object.fromEntries(
+                Object.entries(settings).map(([n, d]) => [
+                  n,
+                  authoredSetting(d)
+                ])
+              )
+            }
+          }
+        ]
+      )
+    )
+  };
+}
 
 // src/config/loader/diagnostics.ts
 init_globals();
@@ -59002,8 +59068,8 @@ var Scanner = class {
     if (c === "{") return this.object();
     if (c === "[") return this.array();
     if (c === '"' || c === "'") {
-      const span2 = this.stringSpan();
-      return { kind: "string", span: span2, value: this.decode(span2) };
+      const span3 = this.stringSpan();
+      return { kind: "string", span: span3, value: this.decode(span3) };
     }
     if (c === "") this.fail("unexpected end of input");
     const start = this.pos;
@@ -59011,23 +59077,23 @@ var Scanner = class {
       this.pos++;
     }
     if (this.pos === start) this.fail(`unexpected character "${c}"`);
-    const span = { start, end: this.pos };
-    const decoded = this.decode(span);
-    if (decoded === null) return { kind: "null", span };
+    const span2 = { start, end: this.pos };
+    const decoded = this.decode(span2);
+    if (decoded === null) return { kind: "null", span: span2 };
     if (typeof decoded === "boolean") {
-      return { kind: "boolean", span, value: decoded };
+      return { kind: "boolean", span: span2, value: decoded };
     }
     if (typeof decoded === "number") {
-      return { kind: "number", span, value: decoded };
+      return { kind: "number", span: span2, value: decoded };
     }
     return this.fail(`unexpected word "${this.text.slice(start, this.pos)}"`);
   }
   // [LAW:single-enforcer] JSON5 itself decodes every leaf slice.
-  decode(span) {
+  decode(span2) {
     try {
-      return import_json5.default.parse(this.text.slice(span.start, span.end));
+      return import_json5.default.parse(this.text.slice(span2.start, span2.end));
     } catch (e) {
-      throw new Json5EditError(e.message, span.start);
+      throw new Json5EditError(e.message, span2.start);
     }
   }
   stringSpan() {
@@ -59050,8 +59116,8 @@ var Scanner = class {
   key() {
     const c = this.peek();
     if (c === '"' || c === "'") {
-      const span = this.stringSpan();
-      return { key: this.decode(span), span };
+      const span2 = this.stringSpan();
+      return { key: this.decode(span2), span: span2 };
     }
     const start = this.pos;
     if (!IDENT_START.test(c)) this.fail("expected an object key");
@@ -59144,9 +59210,15 @@ function followingKey(node, key) {
 function nodeAt(root, path42) {
   let node = root;
   for (const key of path42) {
-    node = node === void 0 ? void 0 : entryOf3(node, key)?.value;
+    const entry = entryOf3(node, key);
+    if (entry === void 0) return void 0;
+    node = entry.value;
   }
   return node;
+}
+function objectAt(root, path42) {
+  const node = nodeAt(root, path42);
+  return node?.kind === "object" ? node : void 0;
 }
 function textOf2(text7, node) {
   return text7.slice(node.span.start, node.span.end);
@@ -59159,8 +59231,8 @@ function movableTextOf(text7, node) {
   return textOf2(text7, node).split("\n").map((line, i) => {
     const at = lineStart;
     lineStart += line.length + 1;
-    const own2 = i > 0 && !inLiteral(at - 1) && line.startsWith(indent2);
-    return (own2 ? line.slice(indent2.length) : line).replace(/\r$/, "");
+    const own = i > 0 && !inLiteral(at - 1) && line.startsWith(indent2);
+    return (own ? line.slice(indent2.length) : line).replace(/\r$/, "");
   }).join("\n");
 }
 function literalSpans(node) {
@@ -59171,7 +59243,9 @@ function literalSpans(node) {
       return node.elements.flatMap(literalSpans);
     case "string":
       return [node.span];
-    default:
+    case "number":
+    case "boolean":
+    case "null":
       return [];
   }
 }
@@ -59218,9 +59292,9 @@ function reindent(valueText, indent2, eol) {
   return valueText.split("\n").join(`${eol}${indent2}`);
 }
 function entryText(path42, valueText, dialect) {
-  const [head2, ...rest3] = path42;
-  const inner = rest3.length === 0 ? valueText : `{
-  ${reindent(entryText(rest3, valueText, dialect), "  ", "\n")}${dialect.trailingComma}
+  const [head2, next3, ...rest3] = path42;
+  const inner = next3 === void 0 ? valueText : `{
+  ${reindent(entryText([next3, ...rest3], valueText, dialect), "  ", "\n")}${dialect.trailingComma}
 }`;
   return `${dialect.key(head2)}: ${inner}`;
 }
@@ -59243,41 +59317,51 @@ function startsLine(text7, offset) {
   return isBlank(text7.slice(lineStartOf(text7, offset), offset));
 }
 var LINE_TRAILER = /(?:\/\/[^\r\n\u2028\u2029]*)?(\r\n|[\r\n\u2028\u2029]|$)/y;
+var ADDED = { ",": "", "": "," };
+var REMOVE = {
+  ",": (text7, span2, afterComma) => {
+    let end = afterComma;
+    while (end < text7.length && text7[end] === " ") end++;
+    return splice(text7, span2.start, end, "");
+  },
+  "": (text7, span2, afterComma) => {
+    let start = span2.start;
+    while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	"))
+      start--;
+    return splice(
+      text7,
+      text7[start - 1] === "," ? start - 1 : span2.start,
+      afterComma,
+      ""
+    );
+  }
+};
 function trailerAfter(text7, end) {
   let i = end;
   while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
-  const commaEnd = text7[i] === "," ? i + 1 : -1;
-  if (commaEnd !== -1) i = commaEnd;
+  const comma = text7[i] === "," ? "," : "";
+  i += comma.length;
+  const afterComma = comma === "" ? end : i;
   while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
   LINE_TRAILER.lastIndex = i;
   const m = LINE_TRAILER.exec(text7);
-  if (m === null) return { commaEnd, line: null };
+  if (m === null) return { comma, afterComma, line: null };
   const next3 = i + m[0].length;
-  return { commaEnd, line: { at: next3 - m[1].length, next: next3 } };
+  return { comma, afterComma, line: { at: next3 - m[1].length, next: next3 } };
 }
-function removeMember(text7, span) {
-  const { commaEnd, line } = trailerAfter(text7, span.end);
-  if (startsLine(text7, span.start) && line !== null) {
-    return splice(text7, lineStartOf(text7, span.start), line.next, "");
+function removeMember(text7, span2) {
+  const { comma, afterComma, line } = trailerAfter(text7, span2.end);
+  if (startsLine(text7, span2.start) && line !== null) {
+    return splice(text7, lineStartOf(text7, span2.start), line.next, "");
   }
-  if (commaEnd !== -1) {
-    let end = commaEnd;
-    while (end < text7.length && text7[end] === " ") end++;
-    return splice(text7, span.start, end, "");
-  }
-  let start = span.start;
-  while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	")) {
-    start--;
-  }
-  if (text7[start - 1] === ",") return splice(text7, start - 1, span.end, "");
-  return splice(text7, span.start, span.end, "");
+  return REMOVE[comma](text7, span2, afterComma);
 }
-function insertLineAfter(text7, span, trailer, memberText, indent2) {
-  const hasComma = trailer.commaEnd !== -1;
-  const withComma = hasComma ? text7 : splice(text7, span.end, span.end, ",");
-  const at = trailer.line.at + (hasComma ? 0 : 1);
+function insertLineAfter(text7, span2, trailer, memberText, indent2) {
+  const added = ADDED[trailer.comma];
+  const withComma = splice(text7, span2.end, span2.end, added);
+  const at = trailer.line.at + added.length;
   const eol = eolOf(text7);
-  const line = `${eol}${indent2}${reindent(memberText, indent2, eol)}${hasComma ? "," : ""}`;
+  const line = `${eol}${indent2}${reindent(memberText, indent2, eol)}${trailer.comma}`;
   return splice(withComma, at, at, line);
 }
 function commentsEnd(text7, from) {
@@ -59299,7 +59383,7 @@ function appendMember(text7, container, memberText, dialect) {
       `${eol}${inner}${reindent(memberText, inner, eol)}${dialect.trailingComma}${eol}${baseIndent}`
     );
   }
-  const { commaEnd, line } = trailerAfter(text7, last2.span.end);
+  const { comma, afterComma, line } = trailerAfter(text7, last2.span.end);
   if (startsLine(text7, last2.span.start) && line !== null) {
     const indent2 = text7.slice(
       lineStartOf(text7, last2.span.start),
@@ -59308,30 +59392,36 @@ function appendMember(text7, container, memberText, dialect) {
     return insertLineAfter(
       text7,
       last2.span,
-      { commaEnd, line },
+      { comma, line },
       memberText,
       indent2
     );
   }
-  const at = commaEnd === -1 ? last2.span.end : commaEnd;
-  const sep = commaEnd === -1 ? ", " : " ";
-  const tail = commaEnd === -1 ? "" : ",";
-  return splice(text7, at, at, `${sep}${memberText}${tail}`);
+  return splice(
+    text7,
+    afterComma,
+    afterComma,
+    `${ADDED[comma]} ${memberText}${comma}`
+  );
 }
 function setValue(text7, path42, valueText, dialect) {
-  if (path42.length === 0) {
-    throw new Json5EditError("setValue needs a non-empty path", 0);
-  }
-  return setBelow(text7, parseDocument(text7), path42, valueText, dialect);
+  const doc = parseDocument(text7);
+  if (doc.kind !== "object")
+    throw new Json5EditError(
+      `cannot set ${path42.join(".")}: the document is not an object`,
+      doc.span.start
+    );
+  return setBelow(text7, doc, path42, valueText, dialect);
 }
 function insertValue(text7, path42, valueText, dialect, precedes) {
-  const parentPath = path42.slice(0, -1);
-  const leaf2 = path42[path42.length - 1];
-  const parent = nodeAt(parseDocument(text7), parentPath);
-  if (leaf2 === void 0 || parent?.kind !== "object")
+  const doc = parseDocument(text7);
+  const { parentPath, leaf: leaf2 } = splitLeaf(path42);
+  const reached = nodeAt(doc, parentPath);
+  const parent = reached?.kind === "object" ? reached : void 0;
+  if (parent === void 0)
     throw new Json5EditError(
       `cannot insert ${path42.join(".")}: its parent is not an object`,
-      parent?.span.start ?? 0
+      (reached ?? doc).span.start
     );
   if (entryOf3(parent, leaf2) !== void 0)
     throw new Json5EditError(
@@ -59353,47 +59443,47 @@ function insertValue(text7, path42, valueText, dialect, precedes) {
     `${indent2}${reindent(member, indent2, eol)},${eol}`
   );
 }
-function setBelow(text7, start, path42, valueText, dialect) {
-  let node = start;
-  for (let i = 0; i < path42.length; i++) {
-    if (node.kind !== "object") {
-      throw new Json5EditError(
-        `cannot set ${path42.join(".")}: ${path42.slice(0, i).join(".") || "the document"} is not an object`,
-        node.span.start
-      );
-    }
-    const entry = entryOf3(node, path42[i]);
-    if (entry === void 0) {
-      return appendMember(
-        text7,
-        node,
-        entryText(path42.slice(i), valueText, dialect),
-        dialect
-      );
-    }
-    if (i === path42.length - 1) {
-      const indent2 = indentOfLine(text7, entry.keySpan.start);
-      return splice(
-        text7,
-        entry.value.span.start,
-        entry.value.span.end,
-        reindent(valueText, indent2, eolOf(text7))
-      );
-    }
-    node = entry.value;
+function setBelow(text7, node, path42, valueText, dialect) {
+  const [head2, next3, ...rest3] = path42;
+  const entry = entryOf3(node, head2);
+  if (entry === void 0) {
+    return appendMember(
+      text7,
+      node,
+      entryText(path42, valueText, dialect),
+      dialect
+    );
   }
-  throw new Json5EditError("unreachable: path exhausted", 0);
+  if (next3 === void 0) {
+    const indent2 = indentOfLine(text7, entry.keySpan.start);
+    return splice(
+      text7,
+      entry.value.span.start,
+      entry.value.span.end,
+      reindent(valueText, indent2, eolOf(text7))
+    );
+  }
+  if (entry.value.kind !== "object")
+    throw new Json5EditError(
+      `cannot set ${path42.join(".")}: ${head2} is not an object`,
+      entry.value.span.start
+    );
+  return setBelow(text7, entry.value, [next3, ...rest3], valueText, dialect);
 }
 function deleteValue(text7, path42, keep3 = 0) {
-  if (path42.length === 0) {
-    throw new Json5EditError("deleteValue needs a non-empty path", 0);
-  }
-  const parentPath = path42.slice(0, -1);
-  const parent = nodeAt(parseDocument(text7), parentPath);
-  const entry = parent === void 0 ? void 0 : entryOf3(parent, path42[path42.length - 1]);
-  if (entry === void 0 || parent?.kind !== "object") return text7;
+  const { parentPath, leaf: leaf2 } = splitLeaf(path42);
+  const parent = objectAt(parseDocument(text7), parentPath);
+  const entry = parent && entryOf3(parent, leaf2);
+  if (parent === void 0 || entry === void 0) return text7;
   const pruned = removeMember(text7, entry.span);
-  return parentPath.length > keep3 && parent.entries.length === 1 ? deleteValue(pruned, parentPath, keep3) : pruned;
+  const [above, ...aboveRest] = parentPath;
+  return above !== void 0 && parentPath.length > keep3 && parent.entries.length === 1 ? deleteValue(pruned, [above, ...aboveRest], keep3) : pruned;
+}
+function splitLeaf([head2, ...rest3]) {
+  const [next3, ...more] = rest3;
+  if (next3 === void 0) return { parentPath: [], leaf: head2 };
+  const inner = splitLeaf([next3, ...more]);
+  return { parentPath: [head2, ...inner.parentPath], leaf: inner.leaf };
 }
 var CHILD_KEYS = ["h", "v", "children"];
 function placementIdOf(node) {
@@ -59457,6 +59547,7 @@ function refAt(text7, rootPath, id3) {
   const root = nodeAt(parseDocument(text7), rootPath);
   if (root === void 0) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
+    if (node.kind !== "string" && node.kind !== "object") continue;
     if (placementIdOf(node) !== id3) continue;
     if (bareAt === null) return { text: text7, ref: node };
     const wrapped2 = setValue(
@@ -59478,10 +59569,10 @@ function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
   if (hit === null) return null;
   const { text: src, ref: ref2 } = hit;
   const newText = `{ seg: ${JSON.stringify(placement.seg)}, id: ${JSON.stringify(placement.id)} }`;
-  const { commaEnd, line } = trailerAfter(src, ref2.span.end);
+  const { comma, line } = trailerAfter(src, ref2.span.end);
   if (startsLine(src, ref2.span.start) && line !== null) {
     const indent2 = src.slice(lineStartOf(src, ref2.span.start), ref2.span.start);
-    return relation === "after" ? insertLineAfter(src, ref2.span, { commaEnd, line }, newText, indent2) : splice(
+    return relation === "after" ? insertLineAfter(src, ref2.span, { comma, line }, newText, indent2) : splice(
       src,
       ref2.span.start,
       ref2.span.start,
@@ -59653,6 +59744,387 @@ function formatIssues(file, issues) {
   return lines2.join("\n");
 }
 
+// src/utils/plain.ts
+init_globals();
+
+// src/utils/sha256.ts
+init_globals();
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/sha2.js
+init_globals();
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
+init_globals();
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/utils.js
+init_globals();
+function isBytes(a) {
+  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
+}
+function abytes(value, length, title2 = "") {
+  const bytes = isBytes(value);
+  const len2 = value?.length;
+  const needsLen = length !== void 0;
+  if (!bytes || needsLen && len2 !== length) {
+    const prefix2 = title2 && `"${title2}" `;
+    const ofLen = needsLen ? ` of length ${length}` : "";
+    const got = bytes ? `length=${len2}` : `type=${typeof value}`;
+    const message = prefix2 + "expected Uint8Array" + ofLen + ", got " + got;
+    if (!bytes)
+      throw new TypeError(message);
+    throw new RangeError(message);
+  }
+  return value;
+}
+function aexists(instance, checkFinished = true) {
+  if (instance.destroyed)
+    throw new Error("Hash instance has been destroyed");
+  if (checkFinished && instance.finished)
+    throw new Error("Hash#digest() has already been called");
+}
+function aoutput(out, instance) {
+  abytes(out, void 0, "digestInto() output");
+  const min2 = instance.outputLen;
+  if (out.length < min2) {
+    throw new RangeError('"digestInto() output" expected to be of length >=' + min2);
+  }
+}
+function clean(...arrays) {
+  for (let i = 0; i < arrays.length; i++) {
+    arrays[i].fill(0);
+  }
+}
+function createView(arr) {
+  return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
+}
+function rotr(word, shift) {
+  return word << 32 - shift | word >>> shift;
+}
+var hasHexBuiltin = /* @__PURE__ */ (() => (
+  // @ts-ignore
+  typeof Uint8Array.from([]).toHex === "function" && typeof Uint8Array.fromHex === "function"
+))();
+var hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+function bytesToHex(bytes) {
+  abytes(bytes);
+  if (hasHexBuiltin)
+    return bytes.toHex();
+  let hex3 = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex3 += hexes[bytes[i]];
+  }
+  return hex3;
+}
+function utf8ToBytes(str) {
+  if (typeof str !== "string")
+    throw new TypeError("string expected");
+  return new Uint8Array(new TextEncoder().encode(str));
+}
+function createHasher(hashCons, info = {}) {
+  const hashC = (msg, opts) => hashCons(opts).update(msg).digest();
+  const tmp = hashCons(void 0);
+  hashC.outputLen = tmp.outputLen;
+  hashC.blockLen = tmp.blockLen;
+  hashC.canXOF = tmp.canXOF;
+  hashC.create = (opts) => hashCons(opts);
+  Object.assign(hashC, info);
+  return Object.freeze(hashC);
+}
+var oidNist = (suffix) => ({
+  // Current NIST hashAlgs suffixes used here fit in one DER subidentifier octet.
+  // Larger suffix values would need base-128 OID encoding and a different length byte.
+  oid: Uint8Array.from([6, 9, 96, 134, 72, 1, 101, 3, 4, 2, suffix])
+});
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
+function Chi(a, b, c) {
+  return a & b ^ ~a & c;
+}
+function Maj(a, b, c) {
+  return a & b ^ a & c ^ b & c;
+}
+var HashMD = class {
+  blockLen;
+  outputLen;
+  canXOF = false;
+  padOffset;
+  isLE;
+  // For partial updates less than block size
+  buffer;
+  view;
+  finished = false;
+  length = 0;
+  pos = 0;
+  destroyed = false;
+  constructor(blockLen, outputLen, padOffset, isLE) {
+    this.blockLen = blockLen;
+    this.outputLen = outputLen;
+    this.padOffset = padOffset;
+    this.isLE = isLE;
+    this.buffer = new Uint8Array(blockLen);
+    this.view = createView(this.buffer);
+  }
+  update(data) {
+    aexists(this);
+    abytes(data);
+    const { view, buffer, blockLen } = this;
+    const len2 = data.length;
+    for (let pos = 0; pos < len2; ) {
+      const take = Math.min(blockLen - this.pos, len2 - pos);
+      if (take === blockLen) {
+        const dataView = createView(data);
+        for (; blockLen <= len2 - pos; pos += blockLen)
+          this.process(dataView, pos);
+        continue;
+      }
+      buffer.set(data.subarray(pos, pos + take), this.pos);
+      this.pos += take;
+      pos += take;
+      if (this.pos === blockLen) {
+        this.process(view, 0);
+        this.pos = 0;
+      }
+    }
+    this.length += data.length;
+    this.roundClean();
+    return this;
+  }
+  digestInto(out) {
+    aexists(this);
+    aoutput(out, this);
+    this.finished = true;
+    const { buffer, view, blockLen, isLE } = this;
+    let { pos } = this;
+    buffer[pos++] = 128;
+    clean(this.buffer.subarray(pos));
+    if (this.padOffset > blockLen - pos) {
+      this.process(view, 0);
+      pos = 0;
+    }
+    for (let i = pos; i < blockLen; i++)
+      buffer[i] = 0;
+    view.setBigUint64(blockLen - 8, BigInt(this.length * 8), isLE);
+    this.process(view, 0);
+    const oview = createView(out);
+    const len2 = this.outputLen;
+    if (len2 % 4)
+      throw new Error("_sha2: outputLen must be aligned to 32bit");
+    const outLen = len2 / 4;
+    const state = this.get();
+    if (outLen > state.length)
+      throw new Error("_sha2: outputLen bigger than state");
+    for (let i = 0; i < outLen; i++)
+      oview.setUint32(4 * i, state[i], isLE);
+  }
+  digest() {
+    const { buffer, outputLen } = this;
+    this.digestInto(buffer);
+    const res = buffer.slice(0, outputLen);
+    this.destroy();
+    return res;
+  }
+  _cloneInto(to2) {
+    to2 ||= new this.constructor();
+    to2.set(...this.get());
+    const { blockLen, buffer, length, finished, destroyed, pos } = this;
+    to2.destroyed = destroyed;
+    to2.finished = finished;
+    to2.length = length;
+    to2.pos = pos;
+    if (length % blockLen)
+      to2.buffer.set(buffer);
+    return to2;
+  }
+  clone() {
+    return this._cloneInto();
+  }
+};
+var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
+  1779033703,
+  3144134277,
+  1013904242,
+  2773480762,
+  1359893119,
+  2600822924,
+  528734635,
+  1541459225
+]);
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/sha2.js
+var SHA256_K = /* @__PURE__ */ Uint32Array.from([
+  1116352408,
+  1899447441,
+  3049323471,
+  3921009573,
+  961987163,
+  1508970993,
+  2453635748,
+  2870763221,
+  3624381080,
+  310598401,
+  607225278,
+  1426881987,
+  1925078388,
+  2162078206,
+  2614888103,
+  3248222580,
+  3835390401,
+  4022224774,
+  264347078,
+  604807628,
+  770255983,
+  1249150122,
+  1555081692,
+  1996064986,
+  2554220882,
+  2821834349,
+  2952996808,
+  3210313671,
+  3336571891,
+  3584528711,
+  113926993,
+  338241895,
+  666307205,
+  773529912,
+  1294757372,
+  1396182291,
+  1695183700,
+  1986661051,
+  2177026350,
+  2456956037,
+  2730485921,
+  2820302411,
+  3259730800,
+  3345764771,
+  3516065817,
+  3600352804,
+  4094571909,
+  275423344,
+  430227734,
+  506948616,
+  659060556,
+  883997877,
+  958139571,
+  1322822218,
+  1537002063,
+  1747873779,
+  1955562222,
+  2024104815,
+  2227730452,
+  2361852424,
+  2428436474,
+  2756734187,
+  3204031479,
+  3329325298
+]);
+var SHA256_W = /* @__PURE__ */ new Uint32Array(64);
+var SHA2_32B = class extends HashMD {
+  constructor(outputLen) {
+    super(64, outputLen, 8, false);
+  }
+  get() {
+    const { A, B, C, D, E, F, G, H } = this;
+    return [A, B, C, D, E, F, G, H];
+  }
+  // prettier-ignore
+  set(A, B, C, D, E, F, G, H) {
+    this.A = A | 0;
+    this.B = B | 0;
+    this.C = C | 0;
+    this.D = D | 0;
+    this.E = E | 0;
+    this.F = F | 0;
+    this.G = G | 0;
+    this.H = H | 0;
+  }
+  process(view, offset) {
+    for (let i = 0; i < 16; i++, offset += 4)
+      SHA256_W[i] = view.getUint32(offset, false);
+    for (let i = 16; i < 64; i++) {
+      const W15 = SHA256_W[i - 15];
+      const W2 = SHA256_W[i - 2];
+      const s0 = rotr(W15, 7) ^ rotr(W15, 18) ^ W15 >>> 3;
+      const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
+      SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
+    }
+    let { A, B, C, D, E, F, G, H } = this;
+    for (let i = 0; i < 64; i++) {
+      const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
+      const T12 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
+      const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
+      const T22 = sigma0 + Maj(A, B, C) | 0;
+      H = G;
+      G = F;
+      F = E;
+      E = D + T12 | 0;
+      D = C;
+      C = B;
+      B = A;
+      A = T12 + T22 | 0;
+    }
+    A = A + this.A | 0;
+    B = B + this.B | 0;
+    C = C + this.C | 0;
+    D = D + this.D | 0;
+    E = E + this.E | 0;
+    F = F + this.F | 0;
+    G = G + this.G | 0;
+    H = H + this.H | 0;
+    this.set(A, B, C, D, E, F, G, H);
+  }
+  roundClean() {
+    clean(SHA256_W);
+  }
+  destroy() {
+    this.destroyed = true;
+    this.set(0, 0, 0, 0, 0, 0, 0, 0);
+    clean(this.buffer);
+  }
+};
+var _SHA256 = class extends SHA2_32B {
+  // We cannot use array here since array allows indexing by variable
+  // which means optimizer/compiler cannot use registers.
+  A = SHA256_IV[0] | 0;
+  B = SHA256_IV[1] | 0;
+  C = SHA256_IV[2] | 0;
+  D = SHA256_IV[3] | 0;
+  E = SHA256_IV[4] | 0;
+  F = SHA256_IV[5] | 0;
+  G = SHA256_IV[6] | 0;
+  H = SHA256_IV[7] | 0;
+  constructor() {
+    super(32);
+  }
+};
+var sha256 = /* @__PURE__ */ createHasher(
+  () => new _SHA256(),
+  /* @__PURE__ */ oidNist(1)
+);
+
+// src/utils/sha256.ts
+var sha256Text = (value) => bytesToHex(sha256(utf8ToBytes(value)));
+
+// src/utils/plain.ts
+function ownValue(record3, key) {
+  return Object.hasOwn(record3, key) ? record3[key] : void 0;
+}
+function byTag(tag2, table, value) {
+  const arm3 = value[tag2];
+  return table[arm3](value);
+}
+function digestOf(value) {
+  return sha256Text(JSON.stringify(canonical(value)));
+}
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => [k, canonical(v)])
+    );
+  }
+  return value;
+}
+
 // src/config/loader/validate-core.ts
 function requireString(ctx, path42, raw, field2) {
   const v = raw[field2];
@@ -59796,8 +60268,12 @@ function oneOfPresent(ctx, schema, path42, raw) {
   }
   const arms = schema.arms;
   const keys3 = Object.keys(arms);
-  const present = Object.keys(raw).filter((k) => k in arms);
-  const unknown2 = Object.keys(raw).filter((k) => !(k in arms));
+  const present = Object.keys(raw).filter(
+    (k) => ownValue(arms, k) !== void 0
+  );
+  const unknown2 = Object.keys(raw).filter(
+    (k) => ownValue(arms, k) === void 0
+  );
   for (const k of unknown2) {
     ctx.issues.push({
       path: `${path42}.${k}`,
@@ -60321,7 +60797,7 @@ var declaredRenderer = ({ lane }) => lane === null ? LANELESS : rendererOf(lane)
 var drawingRenderer = ({ lane }, following) => lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
 var MOVING_FPS = 30;
-var runsEffects = (drawing2, drawnBy2) => drawing2.by === "feed" || DRAWS_BAR_ITSELF[drawing2.client] || RENDERERS[drawnBy2].lane === null;
+var runsEffects = (drawing, drawnBy2) => drawing.by === "feed" || DRAWS_BAR_ITSELF[drawing.client] || RENDERERS[drawnBy2].lane === null;
 var DRAWING_VAR = "drawing";
 var drawingVar = (field2) => `${DRAWING_VAR}.${field2}`;
 var UNFOLLOWED = { subscribers: 0, fps: 0, shown: true };
@@ -60394,7 +60870,7 @@ var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
   };
   return {
     spec: optionalEnumSpec(members),
-    domain: { from: members },
+    domain: { kind: "from", from: members },
     parse: parse3,
     ...optionDomain !== void 0 && {
       optionDomain: {
@@ -60416,12 +60892,12 @@ var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
 var markTrials = (trials) => (option) => trials.includes(option) ? `\u{1F9EA} ${option}` : option;
 var boolValues = {
   spec: optionalBooleanSpec(),
-  domain: "bool",
+  domain: { kind: "bool" },
   parse: parseSessionBoolean
 };
 var intValues = (range) => ({
   spec: optionalIntSpec(range),
-  domain: range,
+  domain: { ...range, kind: "range" },
   parse: (raw) => parseSessionInt(raw, range)
 });
 function enumSetting(members, floor3, shown, extra = {}) {
@@ -60570,7 +61046,7 @@ var GLOBAL_FIELDS = {
   palette: selection(
     "theme",
     verbatimSelection(paletteOrRuleSpec),
-    { themes: "themes" },
+    { kind: "themes", themes: "themes" },
     control("\u{1F3A8} theme", "look")
   ),
   // The config default for the PRESET — a named fragment from `presets:`
@@ -60582,7 +61058,7 @@ var GLOBAL_FIELDS = {
   preset: selection(
     "preset",
     verbatimSelection(optionalStringSpec()),
-    { from: "presets" },
+    { kind: "from", from: "presets" },
     control("\u25A6 preset", "presets", { previews: ["layout", "presetDelete"] })
   ),
   // The config default for the STYLE (a named theme adaptation from
@@ -60591,7 +61067,7 @@ var GLOBAL_FIELDS = {
   style: selection(
     "style",
     verbatimSelection(optionalStringSpec()),
-    { from: "styles" },
+    { kind: "from", from: "styles" },
     control("\u25D0 style", "gear", { previews: ["palette"] }),
     { themeDefault: true }
   ),
@@ -60609,7 +61085,7 @@ var GLOBAL_FIELDS = {
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { multiple: EFFECT_DOMAIN.global },
+    { kind: "multiple", multiple: EFFECT_DOMAIN.global },
     control("\u2728 effect", "look")
   ),
   // Which theme role each ROW of the closed bar wears, in order — a named
@@ -60737,18 +61213,24 @@ function valuedRow(field2) {
   return GLOBAL_FIELDS[field2];
 }
 var floorOf2 = (field2) => valuedRow(field2).floor;
+var WIRE_KINDS = {
+  bool: "boolean",
+  range: "number",
+  from: "string",
+  themes: "string",
+  multiple: "string"
+};
 function wireKindOf(field2) {
   const row = GLOBAL_FIELDS[field2];
   if (row.kind === "text") return "string";
-  const { domain: domain2 } = row;
-  return domain2 === "bool" ? "boolean" : typeof domain2 === "object" && "min" in domain2 ? "number" : "string";
+  return WIRE_KINDS[row.domain.kind];
 }
 function optionDomainOf(key) {
   if (!Object.hasOwn(GLOBAL_FIELDS, key)) return null;
   const row = GLOBAL_FIELDS[key];
   if (row.kind === "text") return null;
   const { domain: domain2 } = row;
-  return typeof domain2 === "object" && "from" in domain2 && typeof domain2.from === "string" ? domain2.from : null;
+  return domain2.kind === "from" && typeof domain2.from === "string" ? domain2.from : null;
 }
 var BOOLEAN_TRUTHY = /* @__PURE__ */ new Set(["1", "true"]);
 var BOOLEAN_FALSY = /* @__PURE__ */ new Set(["0", "false", ""]);
@@ -60769,13 +61251,13 @@ function liftToFile(field2, raw) {
 }
 function globalsControlDomain(field2) {
   const row = GLOBAL_FIELDS[field2];
-  return row.kind === "text" ? "text" : rangedDomain(row);
+  return row.kind === "text" ? { kind: "text" } : rangedDomain(row);
 }
 function settingControlDomain(field2) {
   return rangedDomain(GLOBAL_FIELDS[field2]);
 }
 function rangedDomain(row) {
-  return "optionDomain" in row && row.optionDomain !== void 0 ? { from: row.optionDomain.name } : row.domain;
+  return "optionDomain" in row && row.optionDomain !== void 0 ? { kind: "from", from: row.optionDomain.name } : row.domain;
 }
 
 // src/config/setting-projections.ts
@@ -60857,8 +61339,8 @@ function positionalRows(rows) {
 }
 function rootOf2(node) {
   if (node.kind === "container" && node.direction === "vertical") {
-    const { kind, direction, children: children2, ...own2 } = node;
-    return { ...own2, rows: positionalRows(children2) };
+    const { kind, direction, children: children2, ...own } = node;
+    return { ...own, rows: positionalRows(children2) };
   }
   const { when, ...rest3 } = node;
   return {
@@ -60867,12 +61349,12 @@ function rootOf2(node) {
   };
 }
 function rootNode(root) {
-  const { rows, ...own2 } = root;
+  const { rows, ...own } = root;
   return {
     kind: "container",
     direction: "vertical",
     children: Object.values(rows),
-    ...own2
+    ...own
   };
 }
 function fragmentNode(fragment) {
@@ -60998,12 +61480,13 @@ function besideInBody(node, anchor, cell3, relation) {
 }
 function restages(fragment) {
   if (!isRowsFragment(fragment)) return true;
-  const { rows, ...own2 } = fragment;
-  return Object.values(own2).some((v) => v !== void 0) || Object.keys(rows).length > 0;
+  const { rows, ...own } = fragment;
+  return Object.values(own).some((v) => v !== void 0) || Object.keys(rows).length > 0;
 }
 
 // src/config/presets.ts
 var PRESET_FLOOR = "default";
+var unreadNeighbourWithholds = (path42) => `${path42} could not be read, so a new preset's name could clash with one it holds`;
 var FLOOR_FRAGMENT = {};
 function presetNames(presets) {
   return [.../* @__PURE__ */ new Set([PRESET_FLOOR, ...Object.keys(presets)])];
@@ -61035,7 +61518,7 @@ function presetRoot(config, name) {
 }
 function placeInserts(config, cells, authored) {
   if (cells.length === 0) return { config, notices: [] };
-  const own2 = insertCells2(config.root, cells);
+  const own = insertCells2(config.root, cells);
   const restaged = Object.entries(config.presets).filter(([, preset]) => restages(preset.root ?? EMPTY_ROWS)).map(([name, preset]) => ({
     name,
     preset,
@@ -61051,7 +61534,7 @@ function placeInserts(config, cells, authored) {
     );
     missed.set(cell3, kinds);
   };
-  (authored.root ? own2.unplaced : []).forEach(miss("the root"));
+  (authored.root ? own.unplaced : []).forEach(miss("the root"));
   for (const { name, unplaced: unplaced2 } of restaged.filter(
     ({ name: name2 }) => authored.presets.has(name2)
   ))
@@ -61059,7 +61542,7 @@ function placeInserts(config, cells, authored) {
   return {
     config: {
       ...config,
-      root: own2.root,
+      root: own.root,
       presets: {
         ...config.presets,
         ...Object.fromEntries(
@@ -61433,14 +61916,14 @@ function unknownOptionDomain(from, perConfigDomains) {
 // src/config/setting-control.ts
 var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
 function stepDeltaIssue(domain2, by) {
-  const step4 = typeof domain2 === "object" && "min" in domain2 ? domain2.multipleOf : void 0;
+  const step4 = domain2?.kind === "range" ? domain2.multipleOf : void 0;
   return step4 !== void 0 && by % step4 !== 0 ? `step delta must be a multiple of ${step4}, got ${by}` : null;
 }
-var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
+var optionsOf = (domain2) => domain2.kind === "from" ? domain2.from : domain2.themes;
 function controlOptions(domain2, perConfigDomains) {
-  if (domain2 === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain2) return [];
-  if ("min" in domain2) {
+  if (domain2.kind === "bool") return BOOLEAN_MEMBERS;
+  if (domain2.kind === "multiple") return [];
+  if (domain2.kind === "range") {
     const { min: min2, max: max2, multipleOf } = domain2;
     if (multipleOf === void 0) return [];
     return Array.from(
@@ -61451,32 +61934,41 @@ function controlOptions(domain2, perConfigDomains) {
   return resolveOptionDomain(optionsOf(domain2), perConfigDomains).members;
 }
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
-  if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("multiple" in domain2) return domain2.multiple.description;
-  if (!("min" in domain2)) {
+  if (domain2.kind === "bool") return DESCRIBE_BOOL;
+  if (domain2.kind === "multiple") return domain2.multiple.description;
+  if (domain2.kind !== "range") {
     const { members } = resolveOptionDomain(
       optionsOf(domain2),
       perConfigDomains
     );
     return listing(members);
   }
-  return `an integer from ${domain2.min} to ${domain2.max}`;
+  return describeRange(domain2);
 }
 function controlDeclOf(decl) {
   return { label: decl.label, domain: controlDomainOf(decl.domain) };
 }
 function controlDomainOf(domain2) {
-  if (domain2 === "theme") return { themes: PLACEMENT_THEMES };
-  if (domain2 === "bool") return domain2;
-  if (typeof domain2 === "string")
-    return { multiple: IMPLIED_MEMBER_DOMAINS[domain2] };
-  return "min" in domain2 ? domain2 : { from: domain2 };
+  switch (domain2.kind) {
+    case "bool":
+    case "range":
+      return domain2;
+    case "theme":
+      return { kind: "themes", themes: PLACEMENT_THEMES };
+    case "implied":
+      return {
+        kind: "multiple",
+        multiple: IMPLIED_MEMBER_DOMAINS[domain2.name]
+      };
+    case "words":
+      return { kind: "from", from: domain2.words };
+  }
 }
 function settingControl(decl, key, readVar2, name, listKey, projections) {
   const label3 = escapeTemplateLiteral(decl.label);
   const { domain: domain2 } = decl;
   const writes2 = (action2) => decl.unavailable === void 0 ? action2 : { ...action2, unavailable: decl.unavailable };
-  if (domain2 === "bool") {
+  if (domain2.kind === "bool") {
     return {
       kind: "inline",
       template: `{{ action "${name}" "\u2611 ${label3}" "\u2610 ${label3}" }}`,
@@ -61484,7 +61976,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       variables: {}
     };
   }
-  if ("multiple" in domain2) {
+  if (domain2.kind === "multiple") {
     const { empty: empty3, inherit } = domain2.multiple;
     const ref2 = {
       variable: listKey,
@@ -61519,7 +62011,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       }
     };
   }
-  if ("from" in domain2) {
+  if (domain2.kind === "from") {
     return optionPicker(
       writes2({ set: key, from: domain2.from }),
       name,
@@ -61530,7 +62022,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       })
     );
   }
-  if ("themes" in domain2) {
+  if (domain2.kind === "themes") {
     return optionPicker(
       writes2({ set: key, from: domain2.themes }),
       name,
@@ -61589,7 +62081,7 @@ function dealOptions(row, domains) {
 }
 function memberDomainOf(row) {
   const domain2 = row?.domain;
-  return domain2 && domain2 !== "bool" && "multiple" in domain2 ? domain2.multiple : void 0;
+  return domain2?.kind === "multiple" ? domain2.multiple : void 0;
 }
 function globalParse(config, field2) {
   const row = GLOBAL_FIELDS[field2];
@@ -61629,8 +62121,8 @@ function placementRows(drafts) {
 }
 var TABLES = /* @__PURE__ */ new WeakMap();
 function settingTable(config) {
-  const known = TABLES.get(config);
-  if (known !== void 0) return known;
+  const known2 = TABLES.get(config);
+  if (known2 !== void 0) return known2;
   const globals = Object.fromEntries(
     CONTROLLED_FIELDS.map((field2) => {
       const name = settingNameOf(field2);
@@ -62089,7 +62581,7 @@ function requireCache(ctx, path42, raw, kind) {
   if (raw.cache === void 0) {
     ctx.issues.push({
       path: `${path42}.cache`,
-      message: `${kind} variables must declare a cache policy (one of: ${CACHE_KEYS.join(", ")})`,
+      message: `${kind} variables must declare a cache policy (one of: ${Object.keys(CACHE_SCHEMA.arms).join(", ")})`,
       line: findKeyLine(ctx.source, path42.split("."))
     });
     return null;
@@ -62108,7 +62600,7 @@ var CACHE_SCHEMA = {
   arms: {
     ttl: {
       json: { type: "string" },
-      parse: (ctx, path42, value) => typeof value === "string" && isValidDuration(value) ? { ttl: value } : reject(
+      parse: (ctx, path42, value) => typeof value === "string" && isValidDuration(value) ? { kind: "ttl", ttl: value } : reject(
         ctx,
         path42,
         `cache.ttl must be a duration string like "5s", "100ms", "2m", "1h"; got ${describeValue2(value)}`
@@ -62118,12 +62610,12 @@ var CACHE_SCHEMA = {
       json: SOURCE_PATH_JSON,
       parse: (ctx, path42, value) => {
         const watched = parseSourcePath(ctx, path42, "cache.watch_file", value);
-        return watched === null ? null : { watch_file: watched };
+        return watched === null ? null : { kind: "watch_file", watch_file: watched };
       }
     },
     depends_on: {
       json: { type: "array", items: { type: "string" } },
-      parse: (ctx, path42, value) => Array.isArray(value) && value.every((v) => typeof v === "string") ? { depends_on: value } : reject(
+      parse: (ctx, path42, value) => Array.isArray(value) && value.every((v) => typeof v === "string") ? { kind: "depends_on", depends_on: value } : reject(
         ctx,
         path42,
         `cache.depends_on must be an array of variable-name strings, got ${describeValue2(value)}`
@@ -62131,7 +62623,7 @@ var CACHE_SCHEMA = {
     },
     key: {
       json: { type: "string" },
-      parse: (ctx, path42, value) => typeof value === "string" && value !== "" ? { key: value } : reject(
+      parse: (ctx, path42, value) => typeof value === "string" && value !== "" ? { kind: "key", key: value } : reject(
         ctx,
         path42,
         `cache.key must be a non-empty template string, got ${describeValue2(value)}`
@@ -62139,7 +62631,7 @@ var CACHE_SCHEMA = {
     },
     never: {
       json: { const: true },
-      parse: (ctx, path42, value) => value === true ? { never: true } : reject(
+      parse: (ctx, path42, value) => value === true ? { kind: "never", never: true } : reject(
         ctx,
         path42,
         `cache.never must be the literal boolean true, got ${describeValue2(value)}`
@@ -62233,7 +62725,7 @@ function usesResolvedLocals(segment, locals) {
   return segment.vars === locals;
 }
 function resolveSegmentTypes(segment) {
-  const locals = segment.vars === void 0 ? void 0 : resolveTypes(segment.vars);
+  const locals = resolveTypes(segment.vars);
   return usesResolvedLocals(segment, locals) ? segment : { ...segment, vars: locals };
 }
 function resolveVariableTypes(config) {
@@ -62429,7 +62921,7 @@ var SETTING_DECL_JSON = {
 var DECL_KEYS = ["label", "domain", "default"];
 var RANGE_KEYS = ["min", "max", "step", "atLeast"];
 function parseDomain(ctx, path42, raw) {
-  if (raw === "bool") return "bool";
+  if (raw === "bool") return { kind: "bool" };
   if (Array.isArray(raw)) {
     const words3 = raw.filter((m) => typeof m === "string");
     if (raw.length === 0 || words3.length !== raw.length) {
@@ -62454,13 +62946,14 @@ function parseDomain(ctx, path42, raw) {
         `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable)}`
       );
     }
-    return words3;
+    return { kind: "words", words: words3 };
   }
   if (isPlainObject(raw)) {
     const { min: min2, max: max2, step: step4 = 1, atLeast } = raw;
     const extra = Object.keys(raw).filter((k) => !RANGE_KEYS.includes(k));
     if (extra.length === 0 && Number.isInteger(min2) && Number.isInteger(max2) && min2 <= max2 && Number.isInteger(step4) && step4 >= 1 && (atLeast === void 0 || typeof atLeast === "string")) {
       return {
+        kind: "range",
         min: min2,
         max: max2,
         step: step4,
@@ -62913,7 +63406,7 @@ function actionValueSpelling(write, key) {
   const target = write === "persist" ? parsePersistTarget(key) : void 0;
   const field2 = session !== void 0 ? SETTINGS[session].configKey : target && "field" in target ? target.field : void 0;
   const domain2 = field2 === void 0 ? void 0 : globalsControlDomain(field2);
-  return typeof domain2 === "object" && "multiple" in domain2 ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
+  return domain2?.kind === "multiple" ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
 }
 function holdsInteger(target) {
   return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
@@ -62944,357 +63437,6 @@ init_globals();
 
 // node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938/node_modules/@promptctl/go-template-js/dist/index.js
 init_globals();
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
-init_globals();
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/utils.js
-init_globals();
-function isBytes(a) {
-  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
-}
-function abytes(value, length, title2 = "") {
-  const bytes = isBytes(value);
-  const len2 = value?.length;
-  const needsLen = length !== void 0;
-  if (!bytes || needsLen && len2 !== length) {
-    const prefix2 = title2 && `"${title2}" `;
-    const ofLen = needsLen ? ` of length ${length}` : "";
-    const got = bytes ? `length=${len2}` : `type=${typeof value}`;
-    const message = prefix2 + "expected Uint8Array" + ofLen + ", got " + got;
-    if (!bytes)
-      throw new TypeError(message);
-    throw new RangeError(message);
-  }
-  return value;
-}
-function aexists(instance, checkFinished = true) {
-  if (instance.destroyed)
-    throw new Error("Hash instance has been destroyed");
-  if (checkFinished && instance.finished)
-    throw new Error("Hash#digest() has already been called");
-}
-function aoutput(out, instance) {
-  abytes(out, void 0, "digestInto() output");
-  const min2 = instance.outputLen;
-  if (out.length < min2) {
-    throw new RangeError('"digestInto() output" expected to be of length >=' + min2);
-  }
-}
-function clean(...arrays) {
-  for (let i = 0; i < arrays.length; i++) {
-    arrays[i].fill(0);
-  }
-}
-function createView(arr) {
-  return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
-}
-function rotr(word, shift) {
-  return word << 32 - shift | word >>> shift;
-}
-var hasHexBuiltin = /* @__PURE__ */ (() => (
-  // @ts-ignore
-  typeof Uint8Array.from([]).toHex === "function" && typeof Uint8Array.fromHex === "function"
-))();
-var hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-function bytesToHex(bytes) {
-  abytes(bytes);
-  if (hasHexBuiltin)
-    return bytes.toHex();
-  let hex3 = "";
-  for (let i = 0; i < bytes.length; i++) {
-    hex3 += hexes[bytes[i]];
-  }
-  return hex3;
-}
-function utf8ToBytes(str) {
-  if (typeof str !== "string")
-    throw new TypeError("string expected");
-  return new Uint8Array(new TextEncoder().encode(str));
-}
-function createHasher(hashCons, info = {}) {
-  const hashC = (msg, opts) => hashCons(opts).update(msg).digest();
-  const tmp = hashCons(void 0);
-  hashC.outputLen = tmp.outputLen;
-  hashC.blockLen = tmp.blockLen;
-  hashC.canXOF = tmp.canXOF;
-  hashC.create = (opts) => hashCons(opts);
-  Object.assign(hashC, info);
-  return Object.freeze(hashC);
-}
-var oidNist = (suffix) => ({
-  // Current NIST hashAlgs suffixes used here fit in one DER subidentifier octet.
-  // Larger suffix values would need base-128 OID encoding and a different length byte.
-  oid: Uint8Array.from([6, 9, 96, 134, 72, 1, 101, 3, 4, 2, suffix])
-});
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
-function Chi(a, b, c) {
-  return a & b ^ ~a & c;
-}
-function Maj(a, b, c) {
-  return a & b ^ a & c ^ b & c;
-}
-var HashMD = class {
-  blockLen;
-  outputLen;
-  canXOF = false;
-  padOffset;
-  isLE;
-  // For partial updates less than block size
-  buffer;
-  view;
-  finished = false;
-  length = 0;
-  pos = 0;
-  destroyed = false;
-  constructor(blockLen, outputLen, padOffset, isLE) {
-    this.blockLen = blockLen;
-    this.outputLen = outputLen;
-    this.padOffset = padOffset;
-    this.isLE = isLE;
-    this.buffer = new Uint8Array(blockLen);
-    this.view = createView(this.buffer);
-  }
-  update(data) {
-    aexists(this);
-    abytes(data);
-    const { view, buffer, blockLen } = this;
-    const len2 = data.length;
-    for (let pos = 0; pos < len2; ) {
-      const take = Math.min(blockLen - this.pos, len2 - pos);
-      if (take === blockLen) {
-        const dataView = createView(data);
-        for (; blockLen <= len2 - pos; pos += blockLen)
-          this.process(dataView, pos);
-        continue;
-      }
-      buffer.set(data.subarray(pos, pos + take), this.pos);
-      this.pos += take;
-      pos += take;
-      if (this.pos === blockLen) {
-        this.process(view, 0);
-        this.pos = 0;
-      }
-    }
-    this.length += data.length;
-    this.roundClean();
-    return this;
-  }
-  digestInto(out) {
-    aexists(this);
-    aoutput(out, this);
-    this.finished = true;
-    const { buffer, view, blockLen, isLE } = this;
-    let { pos } = this;
-    buffer[pos++] = 128;
-    clean(this.buffer.subarray(pos));
-    if (this.padOffset > blockLen - pos) {
-      this.process(view, 0);
-      pos = 0;
-    }
-    for (let i = pos; i < blockLen; i++)
-      buffer[i] = 0;
-    view.setBigUint64(blockLen - 8, BigInt(this.length * 8), isLE);
-    this.process(view, 0);
-    const oview = createView(out);
-    const len2 = this.outputLen;
-    if (len2 % 4)
-      throw new Error("_sha2: outputLen must be aligned to 32bit");
-    const outLen = len2 / 4;
-    const state = this.get();
-    if (outLen > state.length)
-      throw new Error("_sha2: outputLen bigger than state");
-    for (let i = 0; i < outLen; i++)
-      oview.setUint32(4 * i, state[i], isLE);
-  }
-  digest() {
-    const { buffer, outputLen } = this;
-    this.digestInto(buffer);
-    const res = buffer.slice(0, outputLen);
-    this.destroy();
-    return res;
-  }
-  _cloneInto(to2) {
-    to2 ||= new this.constructor();
-    to2.set(...this.get());
-    const { blockLen, buffer, length, finished, destroyed, pos } = this;
-    to2.destroyed = destroyed;
-    to2.finished = finished;
-    to2.length = length;
-    to2.pos = pos;
-    if (length % blockLen)
-      to2.buffer.set(buffer);
-    return to2;
-  }
-  clone() {
-    return this._cloneInto();
-  }
-};
-var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
-  1779033703,
-  3144134277,
-  1013904242,
-  2773480762,
-  1359893119,
-  2600822924,
-  528734635,
-  1541459225
-]);
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/sha2.js
-init_globals();
-var SHA256_K = /* @__PURE__ */ Uint32Array.from([
-  1116352408,
-  1899447441,
-  3049323471,
-  3921009573,
-  961987163,
-  1508970993,
-  2453635748,
-  2870763221,
-  3624381080,
-  310598401,
-  607225278,
-  1426881987,
-  1925078388,
-  2162078206,
-  2614888103,
-  3248222580,
-  3835390401,
-  4022224774,
-  264347078,
-  604807628,
-  770255983,
-  1249150122,
-  1555081692,
-  1996064986,
-  2554220882,
-  2821834349,
-  2952996808,
-  3210313671,
-  3336571891,
-  3584528711,
-  113926993,
-  338241895,
-  666307205,
-  773529912,
-  1294757372,
-  1396182291,
-  1695183700,
-  1986661051,
-  2177026350,
-  2456956037,
-  2730485921,
-  2820302411,
-  3259730800,
-  3345764771,
-  3516065817,
-  3600352804,
-  4094571909,
-  275423344,
-  430227734,
-  506948616,
-  659060556,
-  883997877,
-  958139571,
-  1322822218,
-  1537002063,
-  1747873779,
-  1955562222,
-  2024104815,
-  2227730452,
-  2361852424,
-  2428436474,
-  2756734187,
-  3204031479,
-  3329325298
-]);
-var SHA256_W = /* @__PURE__ */ new Uint32Array(64);
-var SHA2_32B = class extends HashMD {
-  constructor(outputLen) {
-    super(64, outputLen, 8, false);
-  }
-  get() {
-    const { A, B, C, D, E, F, G, H } = this;
-    return [A, B, C, D, E, F, G, H];
-  }
-  // prettier-ignore
-  set(A, B, C, D, E, F, G, H) {
-    this.A = A | 0;
-    this.B = B | 0;
-    this.C = C | 0;
-    this.D = D | 0;
-    this.E = E | 0;
-    this.F = F | 0;
-    this.G = G | 0;
-    this.H = H | 0;
-  }
-  process(view, offset) {
-    for (let i = 0; i < 16; i++, offset += 4)
-      SHA256_W[i] = view.getUint32(offset, false);
-    for (let i = 16; i < 64; i++) {
-      const W15 = SHA256_W[i - 15];
-      const W2 = SHA256_W[i - 2];
-      const s0 = rotr(W15, 7) ^ rotr(W15, 18) ^ W15 >>> 3;
-      const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
-      SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
-    }
-    let { A, B, C, D, E, F, G, H } = this;
-    for (let i = 0; i < 64; i++) {
-      const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
-      const T12 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
-      const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
-      const T22 = sigma0 + Maj(A, B, C) | 0;
-      H = G;
-      G = F;
-      F = E;
-      E = D + T12 | 0;
-      D = C;
-      C = B;
-      B = A;
-      A = T12 + T22 | 0;
-    }
-    A = A + this.A | 0;
-    B = B + this.B | 0;
-    C = C + this.C | 0;
-    D = D + this.D | 0;
-    E = E + this.E | 0;
-    F = F + this.F | 0;
-    G = G + this.G | 0;
-    H = H + this.H | 0;
-    this.set(A, B, C, D, E, F, G, H);
-  }
-  roundClean() {
-    clean(SHA256_W);
-  }
-  destroy() {
-    this.destroyed = true;
-    this.set(0, 0, 0, 0, 0, 0, 0, 0);
-    clean(this.buffer);
-  }
-};
-var _SHA256 = class extends SHA2_32B {
-  // We cannot use array here since array allows indexing by variable
-  // which means optimizer/compiler cannot use registers.
-  A = SHA256_IV[0] | 0;
-  B = SHA256_IV[1] | 0;
-  C = SHA256_IV[2] | 0;
-  D = SHA256_IV[3] | 0;
-  E = SHA256_IV[4] | 0;
-  F = SHA256_IV[5] | 0;
-  G = SHA256_IV[6] | 0;
-  H = SHA256_IV[7] | 0;
-  constructor() {
-    super(32);
-  }
-};
-var sha256 = /* @__PURE__ */ createHasher(
-  () => new _SHA256(),
-  /* @__PURE__ */ oidNist(1)
-);
-
-// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938/node_modules/@promptctl/go-template-js/dist/index.js
 var TemplateError = class extends Error {
   name = "TemplateError";
   kind = "EvalError";
@@ -63854,12 +63996,12 @@ var Defines = class Defines2 {
   static EMPTY = new Defines2(/* @__PURE__ */ new Map(), void 0);
   #own;
   #parent;
-  constructor(own2, parent) {
-    this.#own = own2;
+  constructor(own, parent) {
+    this.#own = own;
     this.#parent = parent;
   }
   static {
-    chainDefines = (own2, parent) => new Defines2(own2, parent);
+    chainDefines = (own, parent) => new Defines2(own, parent);
     readDefine = (d, name) => d.#own.get(name) ?? (d.#parent && readDefine(d.#parent, name));
   }
   has(name) {
@@ -64188,11 +64330,11 @@ var Parser = class {
     });
     return decodeStringLiteral(t2.value, t2.pos, this.source);
   }
-  parsePipeline(context) {
+  parsePipeline(context2) {
     const startPos = this.peek().pos;
-    const decls = this.tryParseDecls(context);
+    const decls = this.tryParseDecls(context2);
     const end = this.peek();
-    if (end.type === "RightDelim" || end.type === "RightParen") throw this.errAt(end, `missing value for ${context}`, { expected: "command" });
+    if (end.type === "RightDelim" || end.type === "RightParen") throw this.errAt(end, `missing value for ${context2}`, { expected: "command" });
     const cmds = [this.parseCommand()];
     while (this.peek().type === "Pipe") {
       this.next();
@@ -64211,7 +64353,7 @@ var Parser = class {
       cmds
     };
   }
-  tryParseDecls(context) {
+  tryParseDecls(context2) {
     if (!isDeclTarget(this.peek())) return void 0;
     let n = 1;
     while (this.peek(n).type === "Comma") {
@@ -64223,7 +64365,7 @@ var Parser = class {
     const vars = [varFromToken(this.next())];
     while (this.peek().type === "Comma") {
       const comma = this.next();
-      if (vars.length === (context === "range" ? 2 : 1)) throw this.errAt(comma, `too many declarations in ${context}`);
+      if (vars.length === (context2 === "range" ? 2 : 1)) throw this.errAt(comma, `too many declarations in ${context2}`);
       vars.push(varFromToken(this.expect("Variable", "$variable")));
     }
     return {
@@ -65053,8 +65195,8 @@ function stringerText(value) {
 function hasOwnString(value) {
   let root = value;
   for (let p2 = Object.getPrototypeOf(root); p2 !== null; p2 = Object.getPrototypeOf(p2)) root = p2;
-  const own2 = value.toString;
-  return typeof own2 === "function" && own2 !== root.toString;
+  const own = value.toString;
+  return typeof own === "function" && own !== root.toString;
 }
 var UnprintableError = class extends Error {
   name = "UnprintableError";
@@ -69281,6 +69423,7 @@ var tabRef = (tab) => ({
 });
 var SAVE_SEG = `${SETTINGS_NS}save`;
 var PRESET_SAVE = `${SETTINGS_NS}preset.save`;
+var PRESET_SAVE_UNAVAILABLE = `${SETTINGS_NS}preset.saveUnavailable`;
 var PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
 var PRESET_DELETE_GLYPH = "\u{1F6AE}";
 var controlSeg = (name) => `${SETTINGS_NS}${name}`;
@@ -69408,7 +69551,7 @@ var menuControl = (name) => {
         ...row.unavailable === void 0 ? {} : { unavailable: controlUnavailable(name) }
       },
       row.sessionKey,
-      domain2 !== "bool" && "themes" in domain2 ? shownVarOf(name) : row.effectiveVar,
+      domain2.kind === "themes" ? shownVarOf(name) : row.effectiveVar,
       controlApply(name),
       accordionOf(place)
     ),
@@ -69741,7 +69884,7 @@ function settingsArtifacts(doorGlyph) {
       [BACK_STEP]: { back: true },
       [BACK_ACTION]: { do: [BACK_STEP, ...DOOR_DISARMS] },
       [REDO_ACTION]: { redo: true },
-      [PRESET_SAVE]: { preset: "save" },
+      [PRESET_SAVE]: { preset: "save", unavailable: PRESET_SAVE_UNAVAILABLE },
       [THEME_DEFAULT_SEG]: { themeDefault: "save" },
       [PRESET_DELETE]: {
         preset: "delete",
@@ -69822,6 +69965,11 @@ function settingsArtifacts(doorGlyph) {
     path: "navigation.back",
     type: "number",
     default: 0
+  };
+  artifacts.variables[PRESET_SAVE_UNAVAILABLE] = {
+    kind: "input",
+    path: "presetSave",
+    default: ""
   };
   for (const role of LAYER_ROLES) {
     artifacts.variables[layerVar(role)] = {
@@ -69915,7 +70063,9 @@ function declareSettingControls(artifacts) {
     };
     if (c.control.kind === "picker") {
       [
-        ...c.control.list.rows.map((template) => ({ template })),
+        ...c.control.list.rows.map(
+          (template) => ({ template })
+        ),
         ...c.beneath
       ].forEach((row, i) => {
         artifacts.segments[controlRow(c.name, i)] = row;
@@ -69957,7 +70107,7 @@ function synthesizeSettingsMenu(config) {
     ...config,
     variables: { ...config.variables, ...artifacts.variables },
     actions: { ...config.actions, ...artifacts.actions },
-    segments: { ...config.segments, ...artifacts.segments },
+    segments: { ...config.segments, ...resolveSegments(artifacts.segments) },
     presets
   };
 }
@@ -70453,7 +70603,7 @@ function synthesizeEditChrome(config) {
     ...config,
     variables: { ...config.variables, ...artifacts.variables },
     actions: { ...config.actions, ...artifacts.actions },
-    segments: { ...config.segments, ...artifacts.segments },
+    segments: { ...config.segments, ...resolveSegments(artifacts.segments) },
     presets
   };
 }
@@ -70646,8 +70796,8 @@ var wallClock = (track2) => ({
 var clockOf = (track2) => track2.clock === "wall" ? wallClock(track2) : sessionClock(track2);
 function reelFor(config, track2) {
   const catalogue = catalogueFor(config);
-  const known = catalogue.reels.get(track2);
-  if (known !== void 0) return known;
+  const known2 = catalogue.reels.get(track2);
+  if (known2 !== void 0) return known2;
   const row = settingTable(config).rows.get(track2.key);
   const clock = clockOf(track2);
   const strip2 = row === void 0 ? null : clock.strip(row, catalogue.domains);
@@ -70747,8 +70897,8 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     ...previous2?.tracks ?? [],
     ...oldDeal?.origin === scope ? oldDeal.tracks : []
   ].filter((track2) => {
-    const own2 = clockOf(track2);
-    return own2.now(start, received) - own2.start < own2.seconds();
+    const own = clockOf(track2);
+    return own.now(start, received) - own.start < own.seconds();
   });
   const config = configFor();
   const sessionHold = clock.playing ? clock.rate / frames.drawingFps(session) : 0;
@@ -70805,32 +70955,6 @@ function observeTransition(store, frames, session, origin, configFor, received, 
 
 // src/config/config-snapshot.ts
 init_globals();
-
-// src/utils/plain.ts
-init_globals();
-
-// src/utils/sha256.ts
-init_globals();
-var sha256Text = (value) => bytesToHex(sha256(utf8ToBytes(value)));
-
-// src/utils/plain.ts
-function ownValue(record3, key) {
-  return Object.hasOwn(record3, key) ? record3[key] : void 0;
-}
-function digestOf(value) {
-  return sha256Text(JSON.stringify(canonical(value)));
-}
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => [k, canonical(v)])
-    );
-  }
-  return value;
-}
-
-// src/config/config-snapshot.ts
 var identities = /* @__PURE__ */ new WeakMap();
 function layerIdentities(chain) {
   const existing = identities.get(chain);
@@ -70866,8 +70990,8 @@ function chainAt(chain, level) {
 function cutAt(revision, level) {
   const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
   cuts.set(revision, held);
-  const known = held.get(level);
-  if (known !== void 0) return known;
+  const known2 = held.get(level);
+  if (known2 !== void 0) return known2;
   const { snapshot } = revision;
   const cut = snapshot.chain.some(
     (layer) => !draws2(level, layer.role) && layer.content.kind !== "absent"
@@ -71115,12 +71239,12 @@ var within2 = (thrown2, step4) => {
     throw new WireUnread([step4, ...thrown2.path], thrown2.reason);
   throw thrown2;
 };
-var readOr = (read3, value, refused2) => {
+var readOr = (read3, value, refused3) => {
   try {
     return read3(value);
   } catch (thrown2) {
     if (!(thrown2 instanceof WireUnread)) throw thrown2;
-    return refused2(thrown2);
+    return refused3(thrown2);
   }
 };
 var jsonOf = (text7) => {
@@ -72022,6 +72146,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "windowShown",
   "windowSize",
   "within",
+  "words",
   "workingTree",
   "workspace",
   "worktree",
@@ -72606,14 +72731,14 @@ var C288 = /* @__PURE__ */ new Set(["id", "lastRender"]);
 var C289 = /* @__PURE__ */ new Set(["what", "config"]);
 var C290 = /* @__PURE__ */ new Set([
   "globals",
-  "variables",
-  "segments",
   "root",
   "actions",
   "styles",
   "presets",
   "themeDefaults",
-  "helpers"
+  "helpers",
+  "variables",
+  "segments"
 ]);
 var C291 = /* @__PURE__ */ new Set([
   "nativeEngine",
@@ -72701,79 +72826,8 @@ var C297 = oneOf2(
   "brightest"
 );
 var C298 = oneOf2("native", "tmux", "juiced", "web");
-var C299 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
-var C300 = literal("literal");
-var C301 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
-var C302 = oneOf2("string", "number", "boolean");
-var C303 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
-var C304 = literal("env");
-var C305 = /* @__PURE__ */ new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
-var C306 = /* @__PURE__ */ new Set(["checkout"]);
-var C307 = oneOf2("whole", "first-line");
-var C308 = /* @__PURE__ */ new Set(["regex"]);
-var C309 = /* @__PURE__ */ new Set(["json"]);
-var C310 = /* @__PURE__ */ new Set(["ttl"]);
-var C311 = /* @__PURE__ */ new Set(["watch_file"]);
-var C312 = /* @__PURE__ */ new Set(["depends_on"]);
-var C313 = /* @__PURE__ */ new Set(["key"]);
-var C314 = /* @__PURE__ */ new Set(["never"]);
-var C315 = /* @__PURE__ */ new Set(["kind", "command", "env", "parse", "cache", "default"]);
-var C316 = literal("shell");
-var C317 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
-var C318 = literal("template");
-var C319 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
-var C320 = literal("time");
-var C321 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
-var C322 = literal("state");
-var C323 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
-var C324 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
-var C325 = literal("dropped");
-var C326 = /* @__PURE__ */ new Set(["kind", "storage"]);
-var C327 = literal("source");
-var C328 = /* @__PURE__ */ new Set(["kind", "slot"]);
-var C329 = literal("setting");
-var C330 = /* @__PURE__ */ new Set([
-  "setting",
-  "decl",
-  "key",
-  "beneath",
-  "arrangedAt",
-  "preset",
-  "id",
-  "segment"
-]);
-var C331 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
-var C332 = literal("bool");
-var C333 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
-var C334 = oneOf2("effects", "theme");
-var C335 = /* @__PURE__ */ new Set([
-  "template",
-  "description",
-  "group",
-  "width",
-  "justify",
-  "truncate",
-  "bg",
-  "fg",
-  "when",
-  "palette",
-  "vars",
-  "settings",
-  "partials"
-]);
-var C336 = oneOf2(
-  "location",
-  "git",
-  "model-context",
-  "cost-limits",
-  "activity",
-  "session-tools"
-);
-var C337 = oneOf2("fill", "auto");
-var C338 = oneOf2("left", "center", "right");
-var C339 = oneOf2("middle", "left", "right");
-var C340 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
-var C341 = /* @__PURE__ */ new Set([
+var C299 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
+var C300 = /* @__PURE__ */ new Set([
   "kind",
   "direction",
   "children",
@@ -72781,16 +72835,16 @@ var C341 = /* @__PURE__ */ new Set([
   "distribution",
   "unit"
 ]);
-var C342 = literal("container");
-var C343 = oneOf2("vertical", "horizontal");
-var C344 = oneOf2(
+var C301 = literal("container");
+var C302 = oneOf2("vertical", "horizontal");
+var C303 = oneOf2(
   "van-der-corput",
   "golden-angle",
   "ends-interleaved",
   "monotonic",
   "uniform"
 );
-var C345 = /* @__PURE__ */ new Set([
+var C304 = /* @__PURE__ */ new Set([
   "kind",
   "name",
   "id",
@@ -72803,10 +72857,11 @@ var C345 = /* @__PURE__ */ new Set([
   "arrangedAt",
   "insertedBy"
 ]);
-var C346 = literal("segment");
-var C347 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
-var C348 = oneOf2("drop", "above");
-var C349 = /* @__PURE__ */ new Set([
+var C305 = literal("segment");
+var C306 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
+var C307 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
+var C308 = oneOf2("drop", "above");
+var C309 = /* @__PURE__ */ new Set([
   "variable",
   "setting",
   "decl",
@@ -72817,13 +72872,23 @@ var C349 = /* @__PURE__ */ new Set([
   "id",
   "segment"
 ]);
-var C350 = /* @__PURE__ */ new Set(["file", "entry"]);
-var C351 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
-var C352 = /* @__PURE__ */ new Set(["globals", "placements"]);
-var C353 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
-var C354 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
-var C355 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
-var C356 = /* @__PURE__ */ new Set([
+var C310 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
+var C311 = literal("bool");
+var C312 = /* @__PURE__ */ new Set(["kind", "words"]);
+var C313 = literal("words");
+var C314 = /* @__PURE__ */ new Set(["kind", "min", "max", "step", "atLeast"]);
+var C315 = literal("range");
+var C316 = literal("theme");
+var C317 = /* @__PURE__ */ new Set(["kind", "name"]);
+var C318 = literal("implied");
+var C319 = literal("effects");
+var C320 = /* @__PURE__ */ new Set(["file", "entry"]);
+var C321 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
+var C322 = /* @__PURE__ */ new Set(["globals", "placements"]);
+var C323 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
+var C324 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
+var C325 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
+var C326 = /* @__PURE__ */ new Set([
   "set",
   "min",
   "max",
@@ -72832,10 +72897,10 @@ var C356 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C357 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
-var C358 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
-var C359 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
-var C360 = /* @__PURE__ */ new Set([
+var C327 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
+var C328 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
+var C329 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
+var C330 = /* @__PURE__ */ new Set([
   "persist",
   "to",
   "layer",
@@ -72843,7 +72908,7 @@ var C360 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C361 = /* @__PURE__ */ new Set([
+var C331 = /* @__PURE__ */ new Set([
   "persist",
   "from",
   "layer",
@@ -72851,7 +72916,7 @@ var C361 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C362 = /* @__PURE__ */ new Set([
+var C332 = /* @__PURE__ */ new Set([
   "persist",
   "min",
   "max",
@@ -72861,7 +72926,7 @@ var C362 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C363 = /* @__PURE__ */ new Set([
+var C333 = /* @__PURE__ */ new Set([
   "persist",
   "cycle",
   "layer",
@@ -72869,7 +72934,7 @@ var C363 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C364 = /* @__PURE__ */ new Set([
+var C334 = /* @__PURE__ */ new Set([
   "persist",
   "removeSegment",
   "layer",
@@ -72877,7 +72942,7 @@ var C364 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C365 = /* @__PURE__ */ new Set([
+var C335 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegment",
   "anchor",
@@ -72887,7 +72952,7 @@ var C365 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C366 = /* @__PURE__ */ new Set([
+var C336 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegmentFrom",
   "anchor",
@@ -72897,19 +72962,19 @@ var C366 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C367 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
-var C368 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
-var C369 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
-var C370 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
-var C371 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
-var C372 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
-var C373 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
-var C374 = /* @__PURE__ */ new Set(["revert", "on", "unavailable", "animate"]);
-var C375 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
-var C376 = oneOf2("user", "project", "local", "ask");
-var C377 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
-var C378 = literal("save");
-var C379 = /* @__PURE__ */ new Set([
+var C337 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
+var C338 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
+var C339 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
+var C340 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
+var C341 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
+var C342 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
+var C343 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
+var C344 = /* @__PURE__ */ new Set(["revert", "on", "unavailable", "animate"]);
+var C345 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
+var C346 = oneOf2("user", "project", "local", "ask");
+var C347 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
+var C348 = literal("save");
+var C349 = /* @__PURE__ */ new Set([
   "preset",
   "name",
   "layer",
@@ -72917,10 +72982,10 @@ var C379 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C380 = literal("delete");
-var C381 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
-var C382 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
-var C383 = /* @__PURE__ */ new Set([
+var C350 = literal("delete");
+var C351 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
+var C352 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
+var C353 = /* @__PURE__ */ new Set([
   "run",
   "env",
   "refreshes",
@@ -72929,57 +72994,125 @@ var C383 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C384 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
-var C385 = /* @__PURE__ */ new Set(["none"]);
-var C386 = /* @__PURE__ */ new Set([
+var C354 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
+var C355 = /* @__PURE__ */ new Set(["none"]);
+var C356 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift"
 ]);
-var C387 = /* @__PURE__ */ new Set(["root", "globals"]);
-var C388 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C389 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C390 = literal("put");
-var C391 = literal("session-state");
-var C392 = literal("settings-history");
-var C393 = literal("navigation");
-var C394 = literal("edit");
-var C395 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C396 = /* @__PURE__ */ new Set(["level", "line"]);
-var C397 = oneOf2("info", "warn", "error");
-var C398 = /* @__PURE__ */ new Set([
+var C357 = /* @__PURE__ */ new Set(["root", "globals"]);
+var C358 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C359 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
+var C360 = literal("literal");
+var C361 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
+var C362 = oneOf2("string", "number", "boolean");
+var C363 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
+var C364 = literal("env");
+var C365 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
+var C366 = literal("template");
+var C367 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
+var C368 = literal("time");
+var C369 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
+var C370 = literal("state");
+var C371 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
+var C372 = literal("dropped");
+var C373 = /* @__PURE__ */ new Set(["kind", "storage"]);
+var C374 = literal("source");
+var C375 = /* @__PURE__ */ new Set(["kind", "slot"]);
+var C376 = literal("setting");
+var C377 = /* @__PURE__ */ new Set([
+  "setting",
+  "decl",
+  "key",
+  "beneath",
+  "arrangedAt",
+  "preset",
+  "id",
+  "segment"
+]);
+var C378 = /* @__PURE__ */ new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
+var C379 = /* @__PURE__ */ new Set(["regex"]);
+var C380 = /* @__PURE__ */ new Set(["json"]);
+var C381 = /* @__PURE__ */ new Set(["checkout"]);
+var C382 = oneOf2("whole", "first-line");
+var C383 = /* @__PURE__ */ new Set(["ttl"]);
+var C384 = /* @__PURE__ */ new Set(["watch_file"]);
+var C385 = /* @__PURE__ */ new Set(["depends_on"]);
+var C386 = /* @__PURE__ */ new Set(["key"]);
+var C387 = /* @__PURE__ */ new Set(["never"]);
+var C388 = /* @__PURE__ */ new Set(["default", "parse", "kind", "env", "command", "cache"]);
+var C389 = literal("shell");
+var C390 = /* @__PURE__ */ new Set([
+  "template",
+  "palette",
+  "description",
+  "group",
+  "bg",
+  "fg",
+  "when",
+  "width",
+  "justify",
+  "truncate",
+  "partials",
+  "vars",
+  "settings"
+]);
+var C391 = oneOf2(
+  "location",
+  "git",
+  "model-context",
+  "cost-limits",
+  "activity",
+  "session-tools"
+);
+var C392 = oneOf2("fill", "auto");
+var C393 = oneOf2("left", "center", "right");
+var C394 = oneOf2("middle", "left", "right");
+var C395 = /* @__PURE__ */ new Set(["default", "label", "domain"]);
+var C396 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
+var C397 = oneOf2("effects", "theme");
+var C398 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C399 = literal("put");
+var C400 = literal("session-state");
+var C401 = literal("settings-history");
+var C402 = literal("navigation");
+var C403 = literal("edit");
+var C404 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C405 = /* @__PURE__ */ new Set(["level", "line"]);
+var C406 = oneOf2("info", "warn", "error");
+var C407 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C399 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C400 = literal("plugin");
-var C401 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C402 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C403 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C404 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C405 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C406 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C407 = literal("regex");
-var C408 = literal("json");
-var C409 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C410 = literal("ttl");
-var C411 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C412 = literal("watch_file");
-var C413 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C414 = literal("key");
-var C415 = literal("never");
-var C416 = /* @__PURE__ */ new Set(["kind", "name"]);
-var C417 = /* @__PURE__ */ new Set(["lane", "engine"]);
-var C418 = oneOf2("statusline", "pane");
-var C419 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
-var C420 = literal("window");
-var C421 = oneOf2("inset", "docked");
-var C422 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C423 = /* @__PURE__ */ new Set([
+var C408 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C409 = literal("plugin");
+var C410 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C411 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C412 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C413 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C414 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C415 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C416 = literal("regex");
+var C417 = literal("json");
+var C418 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C419 = literal("ttl");
+var C420 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C421 = literal("watch_file");
+var C422 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C423 = literal("key");
+var C424 = literal("never");
+var C425 = /* @__PURE__ */ new Set(["lane", "engine"]);
+var C426 = oneOf2("statusline", "pane");
+var C427 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
+var C428 = literal("window");
+var C429 = oneOf2("inset", "docked");
+var C430 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C431 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -72992,9 +73125,9 @@ var C423 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C424 = literal("threw");
-var C425 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C426 = oneOf2(
+var C432 = literal("threw");
+var C433 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C434 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -73004,16 +73137,16 @@ var C426 = oneOf2(
   "edit",
   "release-subscriptions"
 );
-var C427 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C428 = literal("rejected");
-var C429 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C430 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C431 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C432 = literal("heap-chunk");
-var C433 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C435 = literal("built");
-var C437 = literal("turn");
-var C441 = literal("end");
+var C435 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C436 = literal("rejected");
+var C437 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C438 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C439 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C440 = literal("heap-chunk");
+var C441 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C443 = literal("built");
+var C445 = literal("turn");
+var C449 = literal("end");
 function read_SessionId(v) {
   return BRANDS.SessionId(v);
 }
@@ -75308,7 +75441,7 @@ function read_readonly_kind_failed_readonly_message_st(v) {
     message: field(o, "message", string)
   };
 }
-function read_readonly_Attribute(v) {
+function read_readonly_reverse_frame_bold_dim_italic_b(v) {
   return list2(v, C244);
 }
 function read_DrawnLink_undefined(v) {
@@ -75339,7 +75472,7 @@ function read_Run_DrawnLink(v) {
     text: field(o, "text", string),
     ...optional(o, "fg", string),
     ...optional(o, "bg", string),
-    ...optional(o, "attrs", read_readonly_Attribute),
+    ...optional(o, "attrs", read_readonly_reverse_frame_bold_dim_italic_b),
     ...optional(o, "underline", C245),
     ...optional(o, "underlineColor", string),
     ...optional(o, "link", read_DrawnLink_undefined),
@@ -75781,253 +75914,19 @@ function read_GlobalsOf_readonly_nativeEngine_ConfigRo(v) {
     ...optional(o, "renderer", C298)
   };
 }
-function read_string_number_boolean(v) {
-  if (typeof v === "string") return string(v);
-  if (typeof v === "number") return number(v);
-  if (typeof v === "boolean") return boolean(v);
-  return unread(
-    `expected string | number | boolean, found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
+function read_readonly_LayoutNode(v) {
+  return list2(v, read_LayoutNode);
 }
-function read_LiteralVarDecl(v) {
-  const o = closedFields(v, C299);
+function read_ContainerNode(v) {
+  const o = closedFields(v, C300);
   return {
-    kind: field(o, "kind", C300),
-    value: field(o, "value", read_string_number_boolean),
-    ...optional(o, "default", string)
+    kind: field(o, "kind", C301),
+    direction: field(o, "direction", C302),
+    children: field(o, "children", read_readonly_LayoutNode),
+    ...optional(o, "when", string),
+    ...optional(o, "distribution", C303),
+    ...optional(o, "unit", C20)
   };
-}
-function read_string_number_boolean_undefined(v) {
-  if (typeof v === "string") return string(v);
-  if (typeof v === "number") return number(v);
-  if (typeof v === "boolean") return boolean(v);
-  return unread(
-    `expected string | number | boolean | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
-}
-function read_InputVarDecl(v) {
-  const o = closedFields(v, C301);
-  return {
-    kind: field(o, "kind", C25),
-    path: field(o, "path", string),
-    ...optional(o, "type", C302),
-    ...optional(o, "default", read_string_number_boolean_undefined)
-  };
-}
-function read_EnvVarDecl(v) {
-  const o = closedFields(v, C303);
-  return {
-    kind: field(o, "kind", C304),
-    name: field(o, "name", string),
-    ...optional(o, "default", string)
-  };
-}
-function read_CheckoutPath(v) {
-  return BRANDS.CheckoutPath(v);
-}
-function read_readonly_checkout_CheckoutPath(v) {
-  const o = closedFields(v, C306);
-  return {
-    checkout: field(o, "checkout", read_CheckoutPath)
-  };
-}
-function read_SourcePath(v) {
-  if (typeof v === "string") return string(v);
-  return read_readonly_checkout_CheckoutPath(v);
-}
-function read_readonly_text_true(v) {
-  const o = closedFields(v, C175);
-  return {
-    text: field(o, "text", C20)
-  };
-}
-function read_readonly_regex_string(v) {
-  const o = closedFields(v, C308);
-  return {
-    regex: field(o, "regex", string)
-  };
-}
-function read_readonly_json_true(v) {
-  const o = closedFields(v, C309);
-  return {
-    json: field(o, "json", C20)
-  };
-}
-function read_ParseDecl_undefined(v) {
-  return firstOf(
-    read_readonly_text_true,
-    read_readonly_regex_string,
-    read_readonly_json_true
-  )(v);
-}
-function read_TtlCacheDecl(v) {
-  const o = closedFields(v, C310);
-  return {
-    ttl: field(o, "ttl", string)
-  };
-}
-function read_readonly_watch_file_SourcePath(v) {
-  const o = closedFields(v, C311);
-  return {
-    watch_file: field(o, "watch_file", read_SourcePath)
-  };
-}
-function read_readonly_depends_on_readonly_string(v) {
-  const o = closedFields(v, C312);
-  return {
-    depends_on: field(o, "depends_on", read_readonly_string)
-  };
-}
-function read_readonly_key_string(v) {
-  const o = closedFields(v, C313);
-  return {
-    key: field(o, "key", string)
-  };
-}
-function read_readonly_never_true(v) {
-  const o = closedFields(v, C314);
-  return {
-    never: field(o, "never", C20)
-  };
-}
-function read_CacheDecl(v) {
-  return firstOf(
-    read_TtlCacheDecl,
-    read_readonly_watch_file_SourcePath,
-    read_readonly_depends_on_readonly_string,
-    read_readonly_key_string,
-    read_readonly_never_true
-  )(v);
-}
-function read_SourceDefault_undefined(v) {
-  if (typeof v === "string") return string(v);
-  if (typeof v === "number") return number(v);
-  if (typeof v === "boolean") return boolean(v);
-  if (Array.isArray(v)) return read_readonly_JsonValue(v);
-  return read_readonly_key_string_JsonValue(v);
-}
-function read_FileVarDecl(v) {
-  const o = closedFields(v, C305);
-  return {
-    kind: field(o, "kind", C180),
-    path: field(o, "path", read_SourcePath),
-    ...optional(o, "readMode", C307),
-    ...optional(o, "parse", read_ParseDecl_undefined),
-    cache: field(o, "cache", read_CacheDecl),
-    ...optional(o, "default", read_SourceDefault_undefined)
-  };
-}
-function read_ShellVarDecl(v) {
-  const o = closedFields(v, C315);
-  return {
-    kind: field(o, "kind", C316),
-    command: field(o, "command", string),
-    ...optional(o, "env", read_readonly_string),
-    ...optional(o, "parse", read_ParseDecl_undefined),
-    cache: field(o, "cache", read_CacheDecl),
-    ...optional(o, "default", read_SourceDefault_undefined)
-  };
-}
-function read_TemplateVarDecl(v) {
-  const o = closedFields(v, C317);
-  return {
-    kind: field(o, "kind", C318),
-    template: field(o, "template", string),
-    ...optional(o, "type", C302),
-    ...optional(o, "default", read_string_number_boolean_undefined)
-  };
-}
-function read_TimeVarDecl(v) {
-  const o = closedFields(v, C319);
-  return {
-    kind: field(o, "kind", C320),
-    layout: field(o, "layout", string),
-    ...optional(o, "default", string)
-  };
-}
-function read_DisclosureRef(v) {
-  const o = closedFields(v, C323);
-  return {
-    variable: field(o, "variable", string),
-    key: field(o, "key", string),
-    member: field(o, "member", string)
-  };
-}
-function read_readonly_DisclosureRef(v) {
-  return list2(v, read_DisclosureRef);
-}
-function read_StateVarDecl(v) {
-  const o = closedFields(v, C321);
-  return {
-    kind: field(o, "kind", C322),
-    key: field(o, "key", string),
-    ...optional(o, "default", string),
-    ...optional(o, "within", read_readonly_DisclosureRef)
-  };
-}
-function read_DroppedVarDecl(v) {
-  const o = closedFields(v, C324);
-  return {
-    kind: field(o, "kind", C325),
-    reason: field(o, "reason", string),
-    definition: field(o, "definition", string)
-  };
-}
-function read_SourceVarDecl(v) {
-  const o = closedFields(v, C326);
-  return {
-    kind: field(o, "kind", C327),
-    storage: field(o, "storage", string)
-  };
-}
-function read_readonly_label_string_readonly_domain_bo(v) {
-  const o = closedFields(v, C331);
-  return {
-    label: field(o, "label", string),
-    domain: field(o, "domain", C332),
-    default: field(o, "default", boolean)
-  };
-}
-function read_readonly_label_string_readonly_domain_re(v) {
-  const o = closedFields(v, C331);
-  return {
-    label: field(o, "label", string),
-    domain: field(o, "domain", read_readonly_string),
-    default: field(o, "default", string)
-  };
-}
-function read_SettingRange(v) {
-  const o = closedFields(v, C333);
-  return {
-    min: field(o, "min", number),
-    max: field(o, "max", number),
-    step: field(o, "step", number),
-    ...optional(o, "atLeast", string)
-  };
-}
-function read_readonly_label_string_readonly_domain_Se(v) {
-  const o = closedFields(v, C331);
-  return {
-    label: field(o, "label", string),
-    domain: field(o, "domain", read_SettingRange),
-    default: field(o, "default", number)
-  };
-}
-function read_readonly_label_string_readonly_domain_ef(v) {
-  const o = closedFields(v, C331);
-  return {
-    label: field(o, "label", string),
-    domain: field(o, "domain", C334),
-    default: field(o, "default", string)
-  };
-}
-function read_SettingDecl(v) {
-  return firstOf(
-    read_readonly_label_string_readonly_domain_bo,
-    read_readonly_label_string_readonly_domain_re,
-    read_readonly_label_string_readonly_domain_Se,
-    read_readonly_label_string_readonly_domain_ef
-  )(v);
 }
 function read_SettingValue(v) {
   if (typeof v === "string") return string(v);
@@ -76037,6 +75936,114 @@ function read_SettingValue(v) {
     `expected SettingValue, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
+function read_Readonly_Record_string_SettingValue(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(o, C5, (k) => k, read_SettingValue)
+  };
+}
+function read_DisclosureRef(v) {
+  const o = closedFields(v, C307);
+  return {
+    variable: field(o, "variable", string),
+    key: field(o, "key", string),
+    member: field(o, "member", string)
+  };
+}
+function read_Opens(v) {
+  const o = closedFields(v, C306);
+  return {
+    ref: field(o, "ref", read_DisclosureRef),
+    body: field(o, "body", read_ContainerNode),
+    placement: field(o, "placement", C308)
+  };
+}
+function read_readonly_kind_bool_Readonly_Record_never(v) {
+  const o = closedFields(v, C28);
+  return {
+    kind: field(o, "kind", C311)
+  };
+}
+function read_readonly_label_string_readonly_domain_re(v) {
+  const o = closedFields(v, C310);
+  return {
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_readonly_kind_bool_Readonly_Record_never),
+    default: field(o, "default", boolean)
+  };
+}
+function read_readonly_kind_words_readonly_words_reado(v) {
+  const o = closedFields(v, C312);
+  return {
+    kind: field(o, "kind", C313),
+    words: field(o, "words", read_readonly_string)
+  };
+}
+function read_readonly_label_string_readonly_domain_re_2(v) {
+  const o = closedFields(v, C310);
+  return {
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_readonly_kind_words_readonly_words_reado),
+    default: field(o, "default", string)
+  };
+}
+function read_readonly_kind_range_SettingRange(v) {
+  const o = closedFields(v, C314);
+  return {
+    kind: field(o, "kind", C315),
+    min: field(o, "min", number),
+    max: field(o, "max", number),
+    step: field(o, "step", number),
+    ...optional(o, "atLeast", string)
+  };
+}
+function read_readonly_label_string_readonly_domain_re_3(v) {
+  const o = closedFields(v, C310);
+  return {
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_readonly_kind_range_SettingRange),
+    default: field(o, "default", number)
+  };
+}
+function read_readonly_kind_theme_Readonly_Record_neve(v) {
+  const o = closedFields(v, C28);
+  return {
+    kind: field(o, "kind", C316)
+  };
+}
+function read_readonly_kind_implied_readonly_name_effe(v) {
+  const o = closedFields(v, C317);
+  return {
+    kind: field(o, "kind", C318),
+    name: field(o, "name", C319)
+  };
+}
+function read_SettingDomainOf_theme_implied(v) {
+  switch (tag(v, "kind")) {
+    case "theme":
+      return read_readonly_kind_theme_Readonly_Record_neve(v);
+    case "implied":
+      return read_readonly_kind_implied_readonly_name_effe(v);
+    default:
+      return unknownTag(v, "kind");
+  }
+}
+function read_readonly_label_string_readonly_domain_Se(v) {
+  const o = closedFields(v, C310);
+  return {
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_SettingDomainOf_theme_implied),
+    default: field(o, "default", string)
+  };
+}
+function read_SettingDecl(v) {
+  return firstOf(
+    read_readonly_label_string_readonly_domain_re,
+    read_readonly_label_string_readonly_domain_re_2,
+    read_readonly_label_string_readonly_domain_re_3,
+    read_readonly_label_string_readonly_domain_Se
+  )(v);
+}
 function read_user_project_local_null(v) {
   if (v === null) return null;
   if (typeof v === "string") return C133(v);
@@ -76044,127 +76051,8 @@ function read_user_project_local_null(v) {
     `expected "user" | "project" | "local" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
-function read_PlacementSlot(v) {
-  const o = closedFields(v, C330);
-  return {
-    setting: field(o, "setting", string),
-    decl: field(o, "decl", read_SettingDecl),
-    key: field(o, "key", string),
-    beneath: field(o, "beneath", read_SettingValue),
-    arrangedAt: field(o, "arrangedAt", read_user_project_local_null),
-    preset: field(o, "preset", string),
-    id: field(o, "id", string),
-    segment: field(o, "segment", string)
-  };
-}
-function read_SettingVarDecl(v) {
-  const o = closedFields(v, C328);
-  return {
-    kind: field(o, "kind", C329),
-    slot: field(o, "slot", read_PlacementSlot)
-  };
-}
-function read_VariableDecl(v) {
-  switch (tag(v, "kind")) {
-    case "literal":
-      return read_LiteralVarDecl(v);
-    case "input":
-      return read_InputVarDecl(v);
-    case "env":
-      return read_EnvVarDecl(v);
-    case "file":
-      return read_FileVarDecl(v);
-    case "shell":
-      return read_ShellVarDecl(v);
-    case "template":
-      return read_TemplateVarDecl(v);
-    case "time":
-      return read_TimeVarDecl(v);
-    case "state":
-      return read_StateVarDecl(v);
-    case "dropped":
-      return read_DroppedVarDecl(v);
-    case "source":
-      return read_SourceVarDecl(v);
-    case "setting":
-      return read_SettingVarDecl(v);
-    default:
-      return unknownTag(v, "kind");
-  }
-}
-function read_Readonly_Record_string_VariableDecl(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_VariableDecl)
-  };
-}
-function read_number_fill_auto_undefined(v) {
-  if (typeof v === "string") return C337(v);
-  if (typeof v === "number") return number(v);
-  return unread(
-    `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
-}
-function read_Readonly_Record_string_SettingDecl(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SettingDecl)
-  };
-}
-function read_SegmentDecl(v) {
-  const o = closedFields(v, C335);
-  return {
-    template: field(o, "template", string),
-    ...optional(o, "description", string),
-    ...optional(o, "group", C336),
-    ...optional(o, "width", read_number_fill_auto_undefined),
-    ...optional(o, "justify", C338),
-    ...optional(o, "truncate", C339),
-    ...optional(o, "bg", string),
-    ...optional(o, "fg", string),
-    ...optional(o, "when", string),
-    ...optional(o, "palette", string),
-    ...optional(o, "vars", read_Readonly_Record_string_VariableDecl),
-    ...optional(o, "settings", read_Readonly_Record_string_SettingDecl),
-    ...optional(o, "partials", read_Readonly_Record_string_string)
-  };
-}
-function read_Readonly_Record_string_SegmentDecl(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SegmentDecl)
-  };
-}
-function read_readonly_LayoutNode(v) {
-  return list2(v, read_LayoutNode);
-}
-function read_ContainerNode(v) {
-  const o = closedFields(v, C341);
-  return {
-    kind: field(o, "kind", C342),
-    direction: field(o, "direction", C343),
-    children: field(o, "children", read_readonly_LayoutNode),
-    ...optional(o, "when", string),
-    ...optional(o, "distribution", C344),
-    ...optional(o, "unit", C20)
-  };
-}
-function read_Readonly_Record_string_SettingValue(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SettingValue)
-  };
-}
-function read_Opens(v) {
-  const o = closedFields(v, C347);
-  return {
-    ref: field(o, "ref", read_DisclosureRef),
-    body: field(o, "body", read_ContainerNode),
-    placement: field(o, "placement", C348)
-  };
-}
 function read_DraftSlot(v) {
-  const o = closedFields(v, C349);
+  const o = closedFields(v, C309);
   return {
     variable: field(o, "variable", string),
     setting: field(o, "setting", string),
@@ -76184,16 +76072,16 @@ function read_Readonly_Record_string_DraftSlot(v) {
   };
 }
 function read_InsertedBy(v) {
-  const o = closedFields(v, C350);
+  const o = closedFields(v, C320);
   return {
     file: field(o, "file", string),
     entry: field(o, "entry", string)
   };
 }
 function read_SegmentNode(v) {
-  const o = closedFields(v, C345);
+  const o = closedFields(v, C304);
   return {
-    kind: field(o, "kind", C346),
+    kind: field(o, "kind", C305),
     name: field(o, "name", string),
     ...optional(o, "id", string),
     ...optional(o, "settings", read_Readonly_Record_string_SettingValue),
@@ -76223,22 +76111,22 @@ function read_Readonly_Record_string_LayoutNode(v) {
   };
 }
 function read_Root(v) {
-  const o = closedFields(v, C340);
+  const o = closedFields(v, C299);
   return {
     rows: field(o, "rows", read_Readonly_Record_string_LayoutNode),
     ...optional(o, "when", string),
-    ...optional(o, "distribution", C344)
+    ...optional(o, "distribution", C303)
   };
 }
 function read_DealScope(v) {
-  const o = closedFields(v, C352);
+  const o = closedFields(v, C322);
   return {
     ...optional(o, "globals", read_readonly_string),
     ...optional(o, "placements", read_readonly_string)
   };
 }
 function read_readonly_deal_DealScope_Gestures_Availab(v) {
-  const o = closedFields(v, C351);
+  const o = closedFields(v, C321);
   return {
     deal: field(o, "deal", read_DealScope),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76257,7 +76145,7 @@ function read_readonly_SettingWrite(v) {
   return list2(v, read_SettingWrite);
 }
 function read_readonly_settings_readonly_SettingWrite_(v) {
-  const o = closedFields(v, C353);
+  const o = closedFields(v, C323);
   return {
     settings: field(o, "settings", read_readonly_SettingWrite),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76266,7 +76154,7 @@ function read_readonly_settings_readonly_SettingWrite_(v) {
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v) {
-  const o = closedFields(v, C354);
+  const o = closedFields(v, C324);
   return {
     set: field(o, "set", string),
     to: field(o, "to", string),
@@ -76283,7 +76171,7 @@ function read_OptionDomain(v) {
   );
 }
 function read_readonly_set_string_readonly_from_Option(v) {
-  const o = closedFields(v, C355);
+  const o = closedFields(v, C325);
   return {
     set: field(o, "set", string),
     from: field(o, "from", read_OptionDomain),
@@ -76293,7 +76181,7 @@ function read_readonly_set_string_readonly_from_Option(v) {
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
-  const o = closedFields(v, C356);
+  const o = closedFields(v, C326);
   return {
     set: field(o, "set", string),
     min: field(o, "min", number),
@@ -76305,7 +76193,7 @@ function read_readonly_set_string_readonly_min_number_(v) {
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
-  const o = closedFields(v, C357);
+  const o = closedFields(v, C327);
   return {
     set: field(o, "set", string),
     int: field(o, "int", C20),
@@ -76315,7 +76203,7 @@ function read_readonly_set_string_readonly_int_true_Ge(v) {
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
-  const o = closedFields(v, C358);
+  const o = closedFields(v, C328);
   return {
     set: field(o, "set", string),
     toggleMember: field(o, "toggleMember", C20),
@@ -76325,7 +76213,7 @@ function read_readonly_set_string_readonly_toggleMembe(v) {
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C329);
   return {
     set: field(o, "set", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -76335,7 +76223,7 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
-  const o = closedFields(v, C360);
+  const o = closedFields(v, C330);
   return {
     persist: field(o, "persist", string),
     to: field(o, "to", string),
@@ -76346,7 +76234,7 @@ function read_readonly_persist_string_readonly_to_stri(v) {
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C331);
   return {
     persist: field(o, "persist", string),
     from: field(o, "from", read_OptionDomain),
@@ -76357,7 +76245,7 @@ function read_readonly_persist_string_readonly_from_Op(v) {
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
-  const o = closedFields(v, C362);
+  const o = closedFields(v, C332);
   return {
     persist: field(o, "persist", string),
     min: field(o, "min", number),
@@ -76370,7 +76258,7 @@ function read_readonly_persist_string_readonly_min_num(v) {
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
-  const o = closedFields(v, C363);
+  const o = closedFields(v, C333);
   return {
     persist: field(o, "persist", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -76381,7 +76269,7 @@ function read_readonly_persist_string_readonly_cycle_r(v) {
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
-  const o = closedFields(v, C364);
+  const o = closedFields(v, C334);
   return {
     persist: field(o, "persist", string),
     removeSegment: field(o, "removeSegment", string),
@@ -76392,7 +76280,7 @@ function read_readonly_persist_string_readonly_removeS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
-  const o = closedFields(v, C365);
+  const o = closedFields(v, C335);
   return {
     persist: field(o, "persist", string),
     insertSegment: field(o, "insertSegment", string),
@@ -76405,7 +76293,7 @@ function read_readonly_persist_string_readonly_insertS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
-  const o = closedFields(v, C366);
+  const o = closedFields(v, C336);
   return {
     persist: field(o, "persist", string),
     insertSegmentFrom: field(o, "insertSegmentFrom", read_OptionDomain),
@@ -76418,7 +76306,7 @@ function read_readonly_persist_string_readonly_insertS_2(v) {
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C367);
+  const o = closedFields(v, C337);
   return {
     copy: field(o, "copy", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76427,7 +76315,7 @@ function read_readonly_copy_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C368);
+  const o = closedFields(v, C338);
   return {
     open: field(o, "open", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76436,7 +76324,7 @@ function read_readonly_open_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C339);
   return {
     reset: field(o, "reset", string),
     ...optional(o, "layer", C133),
@@ -76446,7 +76334,7 @@ function read_readonly_reset_string_Writes_Gestures_Av(v) {
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C370);
+  const o = closedFields(v, C340);
   return {
     undo: field(o, "undo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76455,7 +76343,7 @@ function read_readonly_undo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C371);
+  const o = closedFields(v, C341);
   return {
     redo: field(o, "redo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76464,7 +76352,7 @@ function read_readonly_redo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_back_true_Gestures_Availability(v) {
-  const o = closedFields(v, C372);
+  const o = closedFields(v, C342);
   return {
     back: field(o, "back", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76473,7 +76361,7 @@ function read_readonly_back_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C373);
+  const o = closedFields(v, C343);
   return {
     rewind: field(o, "rewind", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76482,7 +76370,7 @@ function read_readonly_rewind_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_revert_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C374);
+  const o = closedFields(v, C344);
   return {
     revert: field(o, "revert", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76491,19 +76379,19 @@ function read_readonly_revert_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C345);
   return {
     save: field(o, "save", C20),
-    ...optional(o, "layer", C376),
+    ...optional(o, "layer", C346),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
     ...optional(o, "animate", C6)
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v) {
-  const o = closedFields(v, C377);
+  const o = closedFields(v, C347);
   return {
-    preset: field(o, "preset", C378),
+    preset: field(o, "preset", C348),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -76511,9 +76399,9 @@ function read_readonly_preset_save_Writes_Gestures_Ava(v) {
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
-  const o = closedFields(v, C379);
+  const o = closedFields(v, C349);
   return {
-    preset: field(o, "preset", C380),
+    preset: field(o, "preset", C350),
     name: field(o, "name", string),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76522,9 +76410,9 @@ function read_readonly_preset_delete_readonly_name_str(v) {
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
-  const o = closedFields(v, C381);
+  const o = closedFields(v, C351);
   return {
-    themeDefault: field(o, "themeDefault", C378),
+    themeDefault: field(o, "themeDefault", C348),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -76532,7 +76420,7 @@ function read_readonly_themeDefault_save_Writes_Gestur(v) {
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v) {
-  const o = closedFields(v, C382);
+  const o = closedFields(v, C352);
   return {
     slash: field(o, "slash", read_SlashLine),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76545,7 +76433,7 @@ function read_readonly_string_string(v) {
   return tupleOf(item(t2, 0, string), ...itemsFrom(t2, 1, string));
 }
 function read_RunAction_Gestures_Availability_readonly(v) {
-  const o = closedFields(v, C383);
+  const o = closedFields(v, C353);
   return {
     run: field(o, "run", read_readonly_string_string),
     env: field(o, "env", read_Readonly_Record_string_string),
@@ -76557,7 +76445,7 @@ function read_RunAction_Gestures_Availability_readonly(v) {
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
-  const o = closedFields(v, C384);
+  const o = closedFields(v, C354);
   return {
     do: field(o, "do", read_readonly_string_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76606,7 +76494,7 @@ function read_Readonly_Record_string_ActionDecl(v) {
   };
 }
 function read_ColorAdjustment(v) {
-  const o = closedFields(v, C386);
+  const o = closedFields(v, C356);
   return {
     hueShift: field(o, "hueShift", number),
     chromaScale: field(o, "chromaScale", number),
@@ -76617,7 +76505,7 @@ function read_ColorAdjustment(v) {
 function read_StyleSet(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C385, (k) => k, read_ColorAdjustment),
+    ...rest2(o, C355, (k) => k, read_ColorAdjustment),
     none: field(o, "none", read_ColorAdjustment)
   };
 }
@@ -76625,7 +76513,7 @@ function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
-  const o = closedFields(v, C387);
+  const o = closedFields(v, C357);
   return {
     ...optional(o, "root", read_RootFragment_undefined),
     ...optional(o, "globals", read_GlobalsOf_readonly_nativeEngine_ConfigRo)
@@ -76638,7 +76526,7 @@ function read_Readonly_Record_string_PresetDecl(v) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
-  const o = closedFields(v, C388);
+  const o = closedFields(v, C358);
   return {
     ...optional(o, "style", string),
     ...optional(o, "variation", C296),
@@ -76656,7 +76544,348 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
     )
   };
 }
-function read_DslConfig(v) {
+function read_string_number_boolean(v) {
+  if (typeof v === "string") return string(v);
+  if (typeof v === "number") return number(v);
+  if (typeof v === "boolean") return boolean(v);
+  return unread(
+    `expected string | number | boolean, found ${JSON.stringify(v)?.slice(0, 80)}`
+  );
+}
+function read_LiteralVarDecl(v) {
+  const o = closedFields(v, C359);
+  return {
+    kind: field(o, "kind", C360),
+    value: field(o, "value", read_string_number_boolean),
+    ...optional(o, "default", string)
+  };
+}
+function read_string_number_boolean_undefined(v) {
+  if (typeof v === "string") return string(v);
+  if (typeof v === "number") return number(v);
+  if (typeof v === "boolean") return boolean(v);
+  return unread(
+    `expected string | number | boolean | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
+  );
+}
+function read_InputVarDecl(v) {
+  const o = closedFields(v, C361);
+  return {
+    kind: field(o, "kind", C25),
+    path: field(o, "path", string),
+    ...optional(o, "type", C362),
+    ...optional(o, "default", read_string_number_boolean_undefined)
+  };
+}
+function read_EnvVarDecl(v) {
+  const o = closedFields(v, C363);
+  return {
+    kind: field(o, "kind", C364),
+    name: field(o, "name", string),
+    ...optional(o, "default", string)
+  };
+}
+function read_TemplateVarDecl(v) {
+  const o = closedFields(v, C365);
+  return {
+    kind: field(o, "kind", C366),
+    template: field(o, "template", string),
+    ...optional(o, "type", C362),
+    ...optional(o, "default", read_string_number_boolean_undefined)
+  };
+}
+function read_TimeVarDecl(v) {
+  const o = closedFields(v, C367);
+  return {
+    kind: field(o, "kind", C368),
+    layout: field(o, "layout", string),
+    ...optional(o, "default", string)
+  };
+}
+function read_readonly_DisclosureRef(v) {
+  return list2(v, read_DisclosureRef);
+}
+function read_StateVarDecl(v) {
+  const o = closedFields(v, C369);
+  return {
+    kind: field(o, "kind", C370),
+    key: field(o, "key", string),
+    ...optional(o, "default", string),
+    ...optional(o, "within", read_readonly_DisclosureRef)
+  };
+}
+function read_DroppedVarDecl(v) {
+  const o = closedFields(v, C371);
+  return {
+    kind: field(o, "kind", C372),
+    reason: field(o, "reason", string),
+    definition: field(o, "definition", string)
+  };
+}
+function read_SourceVarDecl(v) {
+  const o = closedFields(v, C373);
+  return {
+    kind: field(o, "kind", C374),
+    storage: field(o, "storage", string)
+  };
+}
+function read_PlacementSlot(v) {
+  const o = closedFields(v, C377);
+  return {
+    setting: field(o, "setting", string),
+    decl: field(o, "decl", read_SettingDecl),
+    key: field(o, "key", string),
+    beneath: field(o, "beneath", read_SettingValue),
+    arrangedAt: field(o, "arrangedAt", read_user_project_local_null),
+    preset: field(o, "preset", string),
+    id: field(o, "id", string),
+    segment: field(o, "segment", string)
+  };
+}
+function read_SettingVarDecl(v) {
+  const o = closedFields(v, C375);
+  return {
+    kind: field(o, "kind", C376),
+    slot: field(o, "slot", read_PlacementSlot)
+  };
+}
+function read_SourceDefault_undefined(v) {
+  if (typeof v === "string") return string(v);
+  if (typeof v === "number") return number(v);
+  if (typeof v === "boolean") return boolean(v);
+  if (Array.isArray(v)) return read_readonly_JsonValue(v);
+  return read_readonly_key_string_JsonValue(v);
+}
+function read_readonly_text_true(v) {
+  const o = closedFields(v, C175);
+  return {
+    text: field(o, "text", C20)
+  };
+}
+function read_readonly_regex_string(v) {
+  const o = closedFields(v, C379);
+  return {
+    regex: field(o, "regex", string)
+  };
+}
+function read_readonly_json_true(v) {
+  const o = closedFields(v, C380);
+  return {
+    json: field(o, "json", C20)
+  };
+}
+function read_ParseDecl_undefined(v) {
+  return firstOf(
+    read_readonly_text_true,
+    read_readonly_regex_string,
+    read_readonly_json_true
+  )(v);
+}
+function read_CheckoutPath(v) {
+  return BRANDS.CheckoutPath(v);
+}
+function read_readonly_checkout_CheckoutPath(v) {
+  const o = closedFields(v, C381);
+  return {
+    checkout: field(o, "checkout", read_CheckoutPath)
+  };
+}
+function read_SourcePath(v) {
+  if (typeof v === "string") return string(v);
+  return read_readonly_checkout_CheckoutPath(v);
+}
+function read_readonly_ttl_string(v) {
+  const o = closedFields(v, C383);
+  return {
+    ttl: field(o, "ttl", string)
+  };
+}
+function read_readonly_watch_file_SourcePath(v) {
+  const o = closedFields(v, C384);
+  return {
+    watch_file: field(o, "watch_file", read_SourcePath)
+  };
+}
+function read_readonly_depends_on_readonly_string(v) {
+  const o = closedFields(v, C385);
+  return {
+    depends_on: field(o, "depends_on", read_readonly_string)
+  };
+}
+function read_readonly_key_string(v) {
+  const o = closedFields(v, C386);
+  return {
+    key: field(o, "key", string)
+  };
+}
+function read_readonly_never_true(v) {
+  const o = closedFields(v, C387);
+  return {
+    never: field(o, "never", C20)
+  };
+}
+function read_AuthoredCacheDecl(v) {
+  return firstOf(
+    read_readonly_ttl_string,
+    read_readonly_watch_file_SourcePath,
+    read_readonly_depends_on_readonly_string,
+    read_readonly_key_string,
+    read_readonly_never_true
+  )(v);
+}
+function read_Omit_FileVarDecl_cache_readonly_cache_Au(v) {
+  const o = closedFields(v, C378);
+  return {
+    ...optional(o, "default", read_SourceDefault_undefined),
+    ...optional(o, "parse", read_ParseDecl_undefined),
+    kind: field(o, "kind", C180),
+    path: field(o, "path", read_SourcePath),
+    ...optional(o, "readMode", C382),
+    cache: field(o, "cache", read_AuthoredCacheDecl)
+  };
+}
+function read_Omit_ShellVarDecl_cache_readonly_cache_A(v) {
+  const o = closedFields(v, C388);
+  return {
+    ...optional(o, "default", read_SourceDefault_undefined),
+    ...optional(o, "parse", read_ParseDecl_undefined),
+    kind: field(o, "kind", C389),
+    ...optional(o, "env", read_readonly_string),
+    command: field(o, "command", string),
+    cache: field(o, "cache", read_AuthoredCacheDecl)
+  };
+}
+function read_LiteralVarDecl_InputVarDecl_EnvVarDecl_T(v) {
+  switch (tag(v, "kind")) {
+    case "literal":
+      return read_LiteralVarDecl(v);
+    case "input":
+      return read_InputVarDecl(v);
+    case "env":
+      return read_EnvVarDecl(v);
+    case "template":
+      return read_TemplateVarDecl(v);
+    case "time":
+      return read_TimeVarDecl(v);
+    case "state":
+      return read_StateVarDecl(v);
+    case "dropped":
+      return read_DroppedVarDecl(v);
+    case "source":
+      return read_SourceVarDecl(v);
+    case "setting":
+      return read_SettingVarDecl(v);
+    case "file":
+      return read_Omit_FileVarDecl_cache_readonly_cache_Au(v);
+    case "shell":
+      return read_Omit_ShellVarDecl_cache_readonly_cache_A(v);
+    default:
+      return unknownTag(v, "kind");
+  }
+}
+function read_Readonly_Record_string_LiteralVarDecl_In(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(
+      o,
+      C5,
+      (k) => k,
+      read_LiteralVarDecl_InputVarDecl_EnvVarDecl_T
+    )
+  };
+}
+function read_number_fill_auto_undefined(v) {
+  if (typeof v === "string") return C392(v);
+  if (typeof v === "number") return number(v);
+  return unread(
+    `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
+  );
+}
+function read_Omit_readonly_label_string_readonly_doma_2(v) {
+  const o = closedFields(v, C395);
+  return {
+    default: field(o, "default", boolean),
+    label: field(o, "label", string),
+    domain: field(o, "domain", C311)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma_3(v) {
+  const o = closedFields(v, C395);
+  return {
+    default: field(o, "default", string),
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_readonly_string)
+  };
+}
+function read_SettingRange(v) {
+  const o = closedFields(v, C396);
+  return {
+    min: field(o, "min", number),
+    max: field(o, "max", number),
+    step: field(o, "step", number),
+    ...optional(o, "atLeast", string)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma_4(v) {
+  const o = closedFields(v, C395);
+  return {
+    default: field(o, "default", number),
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_SettingRange)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma_5(v) {
+  const o = closedFields(v, C395);
+  return {
+    default: field(o, "default", string),
+    label: field(o, "label", string),
+    domain: field(o, "domain", C397)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma(v) {
+  return firstOf(
+    read_Omit_readonly_label_string_readonly_doma_2,
+    read_Omit_readonly_label_string_readonly_doma_3,
+    read_Omit_readonly_label_string_readonly_doma_4,
+    read_Omit_readonly_label_string_readonly_doma_5
+  )(v);
+}
+function read_Readonly_Record_string_Omit_readonly_lab(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(
+      o,
+      C5,
+      (k) => k,
+      read_Omit_readonly_label_string_readonly_doma
+    )
+  };
+}
+function read_AuthoredSegmentDecl(v) {
+  const o = closedFields(v, C390);
+  return {
+    template: field(o, "template", string),
+    ...optional(o, "palette", string),
+    ...optional(o, "description", string),
+    ...optional(o, "group", C391),
+    ...optional(o, "bg", string),
+    ...optional(o, "fg", string),
+    ...optional(o, "when", string),
+    ...optional(o, "width", read_number_fill_auto_undefined),
+    ...optional(o, "justify", C393),
+    ...optional(o, "truncate", C394),
+    ...optional(o, "partials", read_Readonly_Record_string_string),
+    ...optional(o, "vars", read_Readonly_Record_string_LiteralVarDecl_In),
+    ...optional(o, "settings", read_Readonly_Record_string_Omit_readonly_lab)
+  };
+}
+function read_Readonly_Record_string_AuthoredSegmentDe(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(o, C5, (k) => k, read_AuthoredSegmentDecl)
+  };
+}
+function read_AuthoredDslConfig(v) {
   const o = closedFields(v, C290);
   return {
     globals: field(
@@ -76664,12 +76893,6 @@ function read_DslConfig(v) {
       "globals",
       read_GlobalsOf_readonly_nativeEngine_ConfigRo
     ),
-    variables: field(
-      o,
-      "variables",
-      read_Readonly_Record_string_VariableDecl
-    ),
-    segments: field(o, "segments", read_Readonly_Record_string_SegmentDecl),
     root: field(o, "root", read_Root),
     actions: field(o, "actions", read_Readonly_Record_string_ActionDecl),
     styles: field(o, "styles", read_StyleSet),
@@ -76679,18 +76902,28 @@ function read_DslConfig(v) {
       "themeDefaults",
       read_Readonly_Record_string_Partial_Pick_Glob
     ),
-    helpers: field(o, "helpers", read_Readonly_Record_string_string)
+    helpers: field(o, "helpers", read_Readonly_Record_string_string),
+    variables: field(
+      o,
+      "variables",
+      read_Readonly_Record_string_LiteralVarDecl_In
+    ),
+    segments: field(
+      o,
+      "segments",
+      read_Readonly_Record_string_AuthoredSegmentDe
+    )
   };
 }
-function read_DslConfig_null(v) {
+function read_AuthoredDslConfig_null(v) {
   if (v === null) return null;
-  return read_DslConfig(v);
+  return read_AuthoredDslConfig(v);
 }
-function read_readonly_what_config_readonly_config_Dsl(v) {
+function read_readonly_what_config_readonly_config_Aut(v) {
   const o = closedFields(v, C289);
   return {
     what: field(o, "what", C162),
-    config: field(o, "config", read_DslConfig_null)
+    config: field(o, "config", read_AuthoredDslConfig_null)
   };
 }
 function read_DebugSnapshot(v) {
@@ -76700,7 +76933,7 @@ function read_DebugSnapshot(v) {
     case "segments":
       return read_readonly_what_segments_readonly_segments(v);
     case "config":
-      return read_readonly_what_config_readonly_config_Dsl(v);
+      return read_readonly_what_config_readonly_config_Aut(v);
     default:
       return unknownTag(v, "what");
   }
@@ -76746,45 +76979,45 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C398);
   return {
-    kind: field(o, "kind", C390),
-    store: field(o, "store", C391),
+    kind: field(o, "kind", C399),
+    store: field(o, "store", C400),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C398);
   return {
-    kind: field(o, "kind", C390),
-    store: field(o, "store", C392),
+    kind: field(o, "kind", C399),
+    store: field(o, "store", C401),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_navigat(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C398);
   return {
-    kind: field(o, "kind", C390),
-    store: field(o, "store", C393),
+    kind: field(o, "kind", C399),
+    store: field(o, "store", C402),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredNavigation_null)
   };
 }
 function read_readonly_kind_put_readonly_store_edit_re(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C398);
   return {
-    kind: field(o, "kind", C390),
-    store: field(o, "store", C394),
+    kind: field(o, "kind", C399),
+    store: field(o, "store", C403),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredEdit_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C404);
   return {
-    kind: field(o, "kind", C390),
+    kind: field(o, "kind", C399),
     store: field(o, "store", C168),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
@@ -76819,8 +77052,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C396),
-    level: field(o, "level", C397),
+    ...unknownFields(o, C405),
+    level: field(o, "level", C406),
     line: field(o, "line", string)
   };
 }
@@ -76851,28 +77084,28 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C399);
+  const o = closedFields(v, C408);
   return {
-    kind: field(o, "kind", C400),
+    kind: field(o, "kind", C409),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C404);
+  const o = closedFields(v, C413);
   return {
-    kind: field(o, "kind", C316),
+    kind: field(o, "kind", C389),
     command: field(o, "command", string),
     cwd: field(o, "cwd", string),
     env: field(o, "env", read_readonly_string)
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C405);
+  const o = closedFields(v, C414);
   return {
     kind: field(o, "kind", C180),
     path: field(o, "path", string),
-    readMode: field(o, "readMode", C307)
+    readMode: field(o, "readMode", C382)
   };
 }
 function read_SourceRead(v) {
@@ -76892,16 +77125,16 @@ function read_readonly_kind_text(v) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C406);
+  const o = closedFields(v, C415);
   return {
-    kind: field(o, "kind", C407),
+    kind: field(o, "kind", C416),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C408)
+    kind: field(o, "kind", C417)
   };
 }
 function read_ParserId(v) {
@@ -76917,30 +77150,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C409);
+  const o = closedFields(v, C418);
   return {
-    kind: field(o, "kind", C410),
+    kind: field(o, "kind", C419),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C411);
+  const o = closedFields(v, C420);
   return {
-    kind: field(o, "kind", C412),
+    kind: field(o, "kind", C421),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C413);
+  const o = closedFields(v, C422);
   return {
-    kind: field(o, "kind", C414),
+    kind: field(o, "kind", C423),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C415)
+    kind: field(o, "kind", C424)
   };
 }
 function read_RunRefresh_2(v) {
@@ -76958,7 +77191,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C403);
+  const o = closedFields(v, C412);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -76966,7 +77199,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C402);
+  const o = closedFields(v, C411);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -76976,16 +77209,16 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C401);
+  const o = closedFields(v, C410);
   return {
     kind: field(o, "kind", C9),
     run: field(o, "run", read_Run)
   };
 }
 function read_readonly_kind_env_readonly_name_string(v) {
-  const o = closedFields(v, C416);
+  const o = closedFields(v, C317);
   return {
-    kind: field(o, "kind", C304),
+    kind: field(o, "kind", C364),
     name: field(o, "name", string)
   };
 }
@@ -77017,23 +77250,23 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C418(v);
+  if (typeof v === "string") return C426(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_lane_statusline_pane_null_reado(v) {
-  const o = closedFields(v, C417);
+  const o = closedFields(v, C425);
   return {
     lane: field(o, "lane", read_statusline_pane_null),
     ...optional(o, "engine", C292)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C419);
+  const o = closedFields(v, C427);
   return {
-    lane: field(o, "lane", C420),
-    ...optional(o, "windowPlacement", C421),
+    lane: field(o, "lane", C428),
+    ...optional(o, "windowPlacement", C429),
     ...optional(o, "engine", C293)
   };
 }
@@ -77053,7 +77286,7 @@ function read_readonly_RenderOrigin(v) {
   return list2(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C422);
+  const o = closedFields(v, C430);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -77063,7 +77296,7 @@ function read_readonly_ConfigSelection(v) {
   return list2(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C398);
+  const o = closedFields(v, C407);
   return {
     sources: field(
       o,
@@ -77096,9 +77329,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C425);
+  const o = closedFields(v, C433);
   return {
-    stage: field(o, "stage", C426),
+    stage: field(o, "stage", C434),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -77110,10 +77343,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C423);
+  const o = closedFields(v, C431);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C424),
+    kind: field(o, "kind", C432),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -77148,15 +77381,15 @@ function read_readonly_kind_output_readonly_n_number_r(v) {
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C427);
+  const o = closedFields(v, C435);
   return {
-    kind: field(o, "kind", C428),
+    kind: field(o, "kind", C436),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C430);
+  const o = closedFields(v, C438);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
@@ -77167,7 +77400,7 @@ function read_MemorySizes_null(v) {
   return read_MemorySizes(v);
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C429);
+  const o = closedFields(v, C437);
   return {
     kind: field(o, "kind", C226),
     n: field(o, "n", number),
@@ -77175,9 +77408,9 @@ function read_readonly_kind_ping_readonly_n_number_rea(v) {
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C431);
+  const o = closedFields(v, C439);
   return {
-    kind: field(o, "kind", C432),
+    kind: field(o, "kind", C440),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
@@ -77206,7 +77439,7 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C433);
+  const o = closedFields(v, C441);
   return {
     kind: field(o, "kind", C227),
     n: field(o, "n", number),
@@ -77382,8 +77615,8 @@ function refusedHints(req, hints) {
     ] : []
   ];
 }
-function refusedHintsError(refused2) {
-  const unaccepted = refused2.flatMap(
+function refusedHintsError(refused3) {
+  const unaccepted = refused3.flatMap(
     (r) => r.why === "unaccepted" ? [r] : []
   );
   const lines2 = [
@@ -77392,7 +77625,7 @@ function refusedHintsError(refused2) {
         ", "
       )} \u2014 the statusline client sent values the daemon does not accept, so the bar is drawn without them.`
     ],
-    ...refused2.flatMap(
+    ...refused3.flatMap(
       (r) => r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : []
     )
   ];
@@ -77405,9 +77638,9 @@ var REFUSAL_LINES = {
   "no-value": (arg) => `${arg} names no file \u2014 the bar renders with no ${arg}`,
   positional: (args) => `Unexpected arguments: ${args}`
 };
-function refusedArgsError(refused2) {
+function refusedArgsError(refused3) {
   const lines2 = Object.keys(REFUSAL_LINES).flatMap((why) => {
-    const args = refused2.filter((r) => r.why === why).map((r) => r.arg);
+    const args = refused3.filter((r) => r.why === why).map((r) => r.arg);
     return args.length === 0 ? [] : [REFUSAL_LINES[why](args.join(", "))];
   });
   return lines2.length === 0 ? null : lines2.join("\n");
@@ -77630,8 +77863,8 @@ function projectAccess(answers, project) {
     unreadIdentity: project.link.kind === "unreadable" ? { dir: project.dir, reason: project.link.reason } : null
   };
 }
-function withAnswer(book, dir, answer3) {
-  return book[dir] === answer3 ? book : { ...book, [dir]: answer3 };
+function withAnswer(book, dir, answer4) {
+  return book[dir] === answer4 ? book : { ...book, [dir]: answer4 };
 }
 function repoUnreadNotice(gate2) {
   return gate2.unread === null ? null : advisory(
@@ -77645,17 +77878,22 @@ init_globals();
 
 // src/click/wire.ts
 init_globals();
+
+// src/config/write-verbs.ts
+init_globals();
+var VERB_SET_STATE = "set-state";
+var VERB_SET_CONFIG = "set-config";
+
+// src/click/wire.ts
 var URL_SCHEME = "cc-candybar";
 var isBarLink = (url) => url.startsWith(`${URL_SCHEME}://`);
 var VERB_DISPATCH = "dispatch";
-var VERB_SET_STATE = "set-state";
 var VERB_STEP_STATE = "step-state";
 var VERB_TOGGLE_MEMBER = "toggle-member";
 var VERB_RING_STATE = "ring-state";
 var VERB_TURN_PAGE = "turn-page";
 var VERB_COPY = "copy";
 var VERB_OPEN_VSCODE = "open-vscode";
-var VERB_SET_CONFIG = "set-config";
 var VERB_STEP_CONFIG = "step-config";
 var VERB_RING_CONFIG = "ring-config";
 var VERB_SAVE = "save";
@@ -77681,12 +77919,12 @@ function attachRendererFields(sessionId2, pid2) {
     evaluated: pid2
   };
 }
-function repoAnswerFields(sessionId2, dir, answer3) {
+function repoAnswerFields(sessionId2, dir, answer4) {
   return {
     sessionId: sessionId2,
     action: VERB_REPO_CONFIG,
     declaration: dir,
-    evaluated: answer3
+    evaluated: answer4
   };
 }
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
@@ -77792,15 +78030,22 @@ var SAYS = {
   [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
   [VERB_RUN]: ([, action2]) => [said(`run ${action2}`)],
-  [VERB_REPO_CONFIG]: ([, dir, answer3]) => [
-    said(`mark config in ${dir} ${answer3}`, dir)
+  [VERB_REPO_CONFIG]: ([, dir, answer4]) => [
+    said(`mark config in ${dir} ${answer4}`, dir)
   ],
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
 };
 var spell = (text7) => encodeURIComponent(text7).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
+var SESSION_WRITES = /* @__PURE__ */ new Set([
+  VERB_SET_STATE,
+  VERB_STEP_STATE,
+  VERB_TOGGLE_MEMBER,
+  VERB_RING_STATE,
+  VERB_TURN_PAGE
+]);
 function saysOf(effects) {
-  const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_MEMBER || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
+  const writesSession = (e) => SESSION_WRITES.has(e.verb);
   return [
     ...effects.filter((e) => !writesSession(e)),
     ...effects.filter(writesSession)
@@ -77894,11 +78139,7 @@ function parseHandlerUrl(rawUrl) {
 }
 var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
   VERB_ATTACH_RENDERER,
-  VERB_SET_STATE,
-  VERB_STEP_STATE,
-  VERB_TOGGLE_MEMBER,
-  VERB_RING_STATE,
-  VERB_TURN_PAGE,
+  ...SESSION_WRITES,
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_RING_CONFIG,
@@ -77926,16 +78167,16 @@ function isEffectVerb(verb) {
 function admitClick(verb, value, signer) {
   if (verb !== VERB_DISPATCH && !isEffectVerb(verb))
     throw new BadVerbArgs(`unknown click verb: ${verb}`);
-  const params = verb === VERB_DISPATCH ? new URLSearchParams(value) : void 0;
-  const raw = params ? parseEffects(params) : [{ verb, value }];
-  const global2 = [];
+  const dispatch = verb === VERB_DISPATCH;
+  const params = new URLSearchParams(dispatch ? value : "");
+  const raw = dispatch ? parseEffects(params) : [{ verb, value }];
   const runEvidence = [];
   let relaunchPid;
-  let scoped;
+  let scope = { steps: [] };
   for (const step4 of batchAdjacentWrites(raw)) {
     const name = step4.verb;
     if (!isEffectVerb(name)) {
-      (scoped?.steps ?? global2).push({
+      scope.steps.push({
         kind: "invalid",
         reason: `unknown effect verb "${name}"`
       });
@@ -77943,17 +78184,14 @@ function admitClick(verb, value, signer) {
     }
     if (name === VERB_COPY || name === VERB_OPEN_VSCODE) {
       try {
-        (scoped?.steps ?? global2).push({
+        scope.steps.push({
           kind: "global",
           verb: name,
           value: decodeWire(() => decodeURIComponent(step4.value))
         });
       } catch (e) {
         if (!(e instanceof BadVerbArgs)) throw e;
-        (scoped?.steps ?? global2).push({
-          kind: "invalid",
-          reason: `${name}: ${e.message}`
-        });
+        scope.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
       }
       continue;
     }
@@ -77961,13 +78199,14 @@ function admitClick(verb, value, signer) {
     const claimed = decodeWire(
       () => segmented ? decodeFirstSegment(step4.value) : decodeURIComponent(step4.value)
     );
-    if (scoped === void 0) {
+    if (scope.id === void 0) {
       const parsed2 = parseSessionId(claimed);
       if (!parsed2.ok) throw new BadVerbArgs(`session id ${parsed2.problem}`);
-      scoped = { id: parsed2.id, steps: [...global2] };
-    } else if (scoped.id !== claimed) {
+      scope = { id: parsed2.id, steps: [...scope.steps] };
+    } else if (scope.id !== claimed) {
       throw new BadVerbArgs("a click cannot name more than one session");
     }
+    const scoped = scope;
     const separator = segmented ? step4.value.indexOf("/") : -1;
     try {
       const args = separator === -1 ? [] : decodeWire(
@@ -78014,13 +78253,13 @@ function admitClick(verb, value, signer) {
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
-  const reel = params?.get("animate") === "reel";
-  const seeds = reel && params ? [...params].filter(([key]) => key.startsWith("from.")).map(([key, value2]) => [key.slice(5), value2]) : [];
-  const click2 = scoped === void 0 ? { scope: "global", verb, steps: global2 } : {
+  const reel = params.get("animate") === "reel";
+  const seeds = reel ? [...params].filter(([key]) => key.startsWith("from.")).map(([key, value2]) => [key.slice(5), value2]) : [];
+  const click2 = scope.id === void 0 ? { scope: "global", verb, steps: scope.steps } : {
     scope: "session",
     verb,
-    session: scoped.id,
-    steps: scoped.steps,
+    session: scope.id,
+    steps: scope.steps,
     ...reel && { animate: "reel" },
     ...seeds.length > 0 && { ruleSeeds: Object.fromEntries(seeds) }
   };
@@ -78040,13 +78279,13 @@ function joinStateWrite(steps2, write) {
   else steps2.push({ kind: "state-writes", writes: [write] });
 }
 function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
-  const answer3 = REPO_ANSWERS.find((known) => known === value);
-  if (answer3 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer3), mac)) {
+  const answer4 = REPO_ANSWERS.find((known2) => known2 === value);
+  if (answer4 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer4), mac)) {
     throw new BadVerbArgs(
       "the answer's signature does not match what it carries: it was not drawn by this daemon"
     );
   }
-  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer3 };
+  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer4 };
 }
 
 // src/render/text-panel.ts
@@ -78366,15 +78605,15 @@ function drawnHref(link, proof) {
     case "href":
       return link.url;
     case "repo-answer": {
-      const { session, dir, answer: answer3 } = link;
+      const { session, dir, answer: answer4 } = link;
       return effectsUrl([
         {
           verb: VERB_REPO_CONFIG,
           args: [
             session,
             dir,
-            answer3,
-            proof(repoAnswerFields(session, dir, answer3))
+            answer4,
+            proof(repoAnswerFields(session, dir, answer4))
           ]
         }
       ]);
@@ -78521,7 +78760,7 @@ var SpinnerStrip = class _SpinnerStrip {
   content;
   static place(strip2, cells) {
     const present = cells.some(
-      (cell3) => cell3.plain.includes(glyphs[0]) && (marked2(cell3.style) || cell3.spans.some((span) => marked2(span.style)))
+      (cell3) => cell3.plain.includes(glyphs[0]) && (marked2(cell3.style) || cell3.spans.some((span2) => marked2(span2.style)))
     );
     return present ? new _SpinnerStrip(strip2) : strip2;
   }
@@ -78755,9 +78994,9 @@ var SessionEffects = class {
     const bar = { scope: BAR_SCOPE, selection: inForce };
     const knownPlacements = kept2.placements;
     const placements = /* @__PURE__ */ new Map();
-    const known = kept2.made;
+    const known2 = kept2.made;
     const made = /* @__PURE__ */ new Map();
-    const own2 = [];
+    const own = [];
     const { last: last2 } = given;
     const inFlight = last2?.passages ?? null;
     const basis = !given.transitions ? "off" : inFlight !== null && last2 !== null ? "compared" : "fresh";
@@ -78777,7 +79016,7 @@ var SessionEffects = class {
       speed: clock.timeline.rate,
       made: 0,
       reused: 0,
-      own: own2,
+      own,
       basis,
       revision: given.source.revision,
       fades: fading,
@@ -78795,9 +79034,9 @@ var SessionEffects = class {
       };
     };
     const over3 = ({ since, done }) => done(at - since);
-    const shown = (id3, drawing2, last3) => ({
-      drawing: drawing2,
-      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id3, drawing2) : last3.passage !== null && !over3(last3.passage) ? last3.passage : null
+    const shown = (id3, drawing, last3) => ({
+      drawing,
+      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id3, drawing) : last3.passage !== null && !over3(last3.passage) ? last3.passage : null
     });
     const gone = (id3, last3) => {
       if (last3 === void 0 || last3.drawing.opened || last3.drawing.own.length === 0)
@@ -78812,8 +79051,8 @@ var SessionEffects = class {
         throw new Error(`placement "${id3}" was reached twice in one frame`);
       reachedIds.add(id3);
       const last3 = before?.(id3);
-      const { drawing: drawing2, deeper } = given.returned(id3, lines2);
-      const now3 = drawing2 === null ? gone(id3, last3) : shown(id3, drawing2, last3);
+      const { drawing, deeper } = given.returned(id3, lines2);
+      const now3 = drawing === null ? gone(id3, last3) : shown(id3, drawing, last3);
       if (now3 === void 0) return lines2;
       if (now3.passage !== null) {
         passages.set(id3, now3.passage);
@@ -78822,7 +79061,7 @@ var SessionEffects = class {
           t: at - now3.passage.since
         });
       }
-      return drawing2 === null ? [...now3.drawing.own, ...deeper] : lines2;
+      return drawing === null ? [...now3.drawing.own, ...deeper] : lines2;
     };
     const ownPart = (placement, name2) => {
       let selection2 = placements.get(placement);
@@ -78834,7 +79073,7 @@ var SessionEffects = class {
           knownPlacements.get(placement)
         );
         placements.set(placement, selection2);
-        own2.push({ placement, ...selectionFrame(selection2, at) });
+        own.push({ placement, ...selectionFrame(selection2, at) });
       }
       return { scope: placement, selection: selection2 };
     };
@@ -78844,7 +79083,7 @@ var SessionEffects = class {
       const key = paintKey(scope, light2);
       const current = row2.get(key);
       if (current !== void 0) return current.effect;
-      const last3 = known.get(rowKey)?.get(key);
+      const last3 = known2.get(rowKey)?.get(key);
       if (last3?.selection === selection2) {
         frame2.reused++;
         row2.set(key, last3);
@@ -78852,7 +79091,7 @@ var SessionEffects = class {
       }
       const layers = /* @__PURE__ */ new Map();
       const paint = (start) => {
-        const inherited = known.get(rowKey)?.get(paintKey(start.origin, light2));
+        const inherited = known2.get(rowKey)?.get(paintKey(start.origin, light2));
         let layer = last3?.layers.get(start) ?? inherited?.layers.get(start);
         if (layer === void 0) {
           const element = start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
@@ -79207,9 +79446,9 @@ function setFlag(flags, mask2, newValue) {
   }
   return flags;
 }
-function assert20223DecoratorType(context, types2) {
-  if (__MOBX_DEV__ && !types2.includes(context.kind)) {
-    die(`The decorator applied to '${String(context.name)}' cannot be used on a ${context.kind} element`);
+function assert20223DecoratorType(context2, types2) {
+  if (__MOBX_DEV__ && !types2.includes(context2.kind)) {
+    die(`The decorator applied to '${String(context2.name)}' cannot be used on a ${context2.kind} element`);
   }
 }
 var $mobx = /* @__PURE__ */ Symbol("mobx administration");
@@ -79376,15 +79615,15 @@ function extend_$4(adm, key, descriptor, proxyTrap) {
   const actionDescriptor = createActionDescriptor(adm, this, key, descriptor);
   return adm.defineProperty_(key, actionDescriptor, proxyTrap);
 }
-function decorateAction20223_(annotation, mthd, context) {
+function decorateAction20223_(annotation, mthd, context2) {
   if (__MOBX_DEV__) {
-    assert20223DecoratorType(context, ["method", "field"]);
+    assert20223DecoratorType(context2, ["method", "field"]);
   }
   const {
     kind,
     name,
     addInitializer
-  } = context;
+  } = context2;
   const ann = annotation;
   const _createAction = (m) => {
     var _ann$options_$name, _ann$options_, _ann$options_$autoAct, _ann$options_2;
@@ -79489,15 +79728,15 @@ function extend_$3(adm, key, descriptor, proxyTrap) {
   const flowDescriptor = createFlowDescriptor(adm, this, key, descriptor, (_this$options_2 = this.options_) == null ? void 0 : _this$options_2.bound);
   return adm.defineProperty_(key, flowDescriptor, proxyTrap);
 }
-function decorateFlow20223_(annotation, mthd, context) {
+function decorateFlow20223_(annotation, mthd, context2) {
   var _annotation$options_;
   if (__MOBX_DEV__) {
-    assert20223DecoratorType(context, ["method"]);
+    assert20223DecoratorType(context2, ["method"]);
   }
   const {
     name,
     addInitializer
-  } = context;
+  } = context2;
   if (!isFlow(mthd)) {
     mthd = flow(mthd);
   }
@@ -79564,15 +79803,15 @@ function extend_$2(adm, key, descriptor, proxyTrap) {
     set: descriptor.set
   }), proxyTrap);
 }
-function decorateComputed20223_(annotation, get3, context) {
+function decorateComputed20223_(annotation, get3, context2) {
   if (__MOBX_DEV__) {
-    assert20223DecoratorType(context, ["getter"]);
+    assert20223DecoratorType(context2, ["getter"]);
   }
   const ann = annotation;
   const {
     name: key,
     addInitializer
-  } = context;
+  } = context2;
   let computedValues;
   function createComputedValue(target, adm) {
     const options = assign({}, ann.options_, {
@@ -79634,18 +79873,18 @@ function extend_$1(adm, key, descriptor, proxyTrap) {
   assertObservableDescriptor(adm, this, key, descriptor);
   return adm.defineObservableProperty_(key, descriptor.value, (_this$options_$enhanc = (_this$options_ = this.options_) == null ? void 0 : _this$options_.enhancer_) != null ? _this$options_$enhanc : deepEnhancer, proxyTrap);
 }
-function decorateObservable20223_(annotation, desc, context) {
+function decorateObservable20223_(annotation, desc, context2) {
   if (__MOBX_DEV__) {
-    if (context.kind === "field") {
-      throw die(`Please use \`@observable accessor ${String(context.name)}\` instead of \`@observable ${String(context.name)}\``);
+    if (context2.kind === "field") {
+      throw die(`Please use \`@observable accessor ${String(context2.name)}\` instead of \`@observable ${String(context2.name)}\``);
     }
-    assert20223DecoratorType(context, ["accessor"]);
+    assert20223DecoratorType(context2, ["accessor"]);
   }
   const ann = annotation;
   const {
     kind,
     name
-  } = context;
+  } = context2;
   if (kind !== "accessor") {
     return;
   }
@@ -79759,9 +79998,9 @@ function extend_(adm, key, descriptor, proxyTrap) {
   return observableAnnotation2.extend_(adm, key, descriptor, proxyTrap);
 }
 function createDecoratorAnnotation(annotation, decorate) {
-  return assign(function decoratorAnnotation(value, context) {
-    if (context && typeof context.kind === "string") {
-      return decorate(annotation, value, context);
+  return assign(function decoratorAnnotation(value, context2) {
+    if (context2 && typeof context2.kind === "string") {
+      return decorate(annotation, value, context2);
     }
     if (__MOBX_DEV__) {
       die(`Invalid arguments for \`${annotation.annotationType_}\``);
@@ -80396,7 +80635,7 @@ function checkIfStateReadsAreAllowed(observable2) {
     console.warn(`[mobx] Observable '${observable2.name_}' being read outside a reactive context.`);
   }
 }
-function trackDerivedFunction(derivation, f, context) {
+function trackDerivedFunction(derivation, f, context2) {
   const prevAllowStateReads = __MOBX_DEV__ ? allowStateReadsStart(true) : true;
   changeDependenciesStateTo0(derivation);
   derivation.newObserving_ = new Array(
@@ -80411,10 +80650,10 @@ function trackDerivedFunction(derivation, f, context) {
   globalState.inBatch++;
   let result;
   if (globalState.disableErrorBoundaries === true) {
-    result = f.call(context);
+    result = f.call(context2);
   } else {
     try {
-      result = f.call(context);
+      result = f.call(context2);
     } catch (e) {
       result = new CaughtException(e);
     }
@@ -82452,7 +82691,7 @@ function makeIterableForSet(iterator) {
   return makeIterable(iterator);
 }
 var descriptorCache = /* @__PURE__ */ Object.create(null);
-var REMOVE = "remove";
+var REMOVE2 = "remove";
 var ObservableObjectAdministration = class {
   constructor(target_, values_ = /* @__PURE__ */ new Map(), name_, defaultAnnotation_ = autoAnnotation) {
     this.target_ = void 0;
@@ -82772,7 +83011,7 @@ var ObservableObjectAdministration = class {
       const change = interceptChange(this, {
         object: this.proxy_ || this.target_,
         name: key,
-        type: REMOVE
+        type: REMOVE2
       });
       if (!change) {
         return null;
@@ -82810,7 +83049,7 @@ var ObservableObjectAdministration = class {
       (_this$pendingKeys_ = this.pendingKeys_) == null || (_this$pendingKeys_ = _this$pendingKeys_.get(key)) == null || _this$pendingKeys_.set(key in this.target_);
       if (notify2 || notifySpy) {
         const change = {
-          type: REMOVE,
+          type: REMOVE2,
           observableKind: "object",
           object: this.proxy_ || this.target_,
           debugObjectName: this.name_,
@@ -83160,6 +83399,22 @@ if (__MOBX_DEV__ && typeof __MOBX_DEVTOOLS_GLOBAL_HOOK__ === "object") {
 init_globals();
 var OPEN = `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}`;
 
+// src/render/attribute-names.ts
+init_globals();
+var ATTRIBUTE_NAMES2 = [
+  "reverse",
+  "frame",
+  "bold",
+  "dim",
+  "italic",
+  "blink",
+  "rapidBlink",
+  "conceal",
+  "strike",
+  "encircle",
+  "overline"
+];
+
 // src/render/frame.ts
 function parseFrame(wire) {
   return { ...wire, nextChange: wire.nextChange ?? Infinity };
@@ -83177,12 +83432,9 @@ function drawnColor2(spec) {
   if (spec.type === ColorDepth.TRUECOLOR) return spec.value.hex;
   return spec.number === void 0 ? spec.name : `color(${spec.number})`;
 }
-var ATTRIBUTES = Object.keys(new Style().attributes).filter(
-  (name) => name !== "underline"
-);
 function lookOf(style2, depth) {
   const { color, bgcolor, underlineColor } = style2.drawnColors(depth);
-  const attrs = ATTRIBUTES.filter((name) => style2[name] === true);
+  const attrs = ATTRIBUTE_NAMES2.filter((name) => style2[name] === true);
   return {
     ...color !== void 0 && { fg: drawnColor2(color) },
     ...bgcolor !== void 0 && { bg: drawnColor2(bgcolor) },
@@ -83304,8 +83556,8 @@ function draw2(renderable, options) {
 var DEFAULT_TERMINAL_WIDTH = 120;
 var separatorJoiners = /* @__PURE__ */ new Map();
 function plainWith(separator) {
-  const known = separatorJoiners.get(separator);
-  if (known !== void 0) return known;
+  const known2 = separatorJoiners.get(separator);
+  if (known2 !== void 0) return known2;
   const withGlyph = (form) => {
     const seam2 = form.seam.map(
       (cell3) => "cap" in cell3 ? cell3 : { ...cell3, glyph: separator }
@@ -83382,8 +83634,8 @@ function rowJoiner(items2, options) {
 }
 var geometryMemo = /* @__PURE__ */ new WeakMap();
 function geometryOf(joiner) {
-  const known = geometryMemo.get(joiner);
-  if (known) return known;
+  const known2 = geometryMemo.get(joiner);
+  if (known2) return known2;
   const cell3 = (bgcolor) => new RichText("x", {
     end: "",
     overflow: "ignore",
@@ -83583,9 +83835,9 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   );
   return minted2;
 }
-function plainMessage({ about, text: message, copy: copy2 }, severity) {
-  const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span) => span.text !== "").map((span) => [span]);
-  return first2 === void 0 ? [] : [{ severity, about, message, copy: copy2, lines: [first2, ...rest3] }];
+function plainMessage({ about: about2, text: message, copy: copy2 }, severity) {
+  const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span2) => span2.text !== "").map((span2) => [span2]);
+  return first2 === void 0 ? [] : [{ severity, about: about2, message, copy: copy2, lines: [first2, ...rest3] }];
 }
 function diagnosticCopies(list4) {
   return new Map(
@@ -83700,9 +83952,9 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   );
   const content = shown.lines.map((line) => {
     const row = text7("").toBuilder();
-    line.forEach((span, j) => {
+    line.forEach((span2, j) => {
       if (j) row.append(" ");
-      row.append(text7(span.text, span.link));
+      row.append(text7(span2.text, span2.link));
     });
     return row.finish();
   });
@@ -83798,7 +84050,7 @@ function channelRows(message, opts, trailing) {
   return message.lines.flatMap((line, i) => {
     const prefix2 = cell(i === 0 ? message.severity.glyph : ISSUE_INDENT, base);
     const cells = line.flatMap(
-      (span) => span.text.split(" ").flatMap((w) => chopCells(w, fold)).map((w) => cell(w, styled(span.link)))
+      (span2) => span2.text.split(" ").flatMap((w) => chopCells(w, fold)).map((w) => cell(w, styled(span2.link)))
     );
     const after = i === 0 ? trailing : [];
     return drawnRows([prefix2, ...cells, ...after], opts);
@@ -83811,11 +84063,11 @@ function repoQuestions(question, sessionId2) {
   return awaiting.map((dir) => {
     const message = `a cc-candybar config for ${dir} \u2014 run it?`;
     const answers = REPO_ANSWERS.map(
-      (answer3) => diagnosticSpan(`[${answer3 === "approved" ? "approve" : "decline"}]`, {
+      (answer4) => diagnosticSpan(`[${answer4 === "approved" ? "approve" : "decline"}]`, {
         kind: "repo-answer",
         session: sessionId2,
         dir,
-        answer: answer3
+        answer: answer4
       })
     );
     const line = [diagnosticSpan(message, null), ...answers];
@@ -83945,14 +84197,14 @@ function refuseDoubleHolds(ctx, out) {
 }
 var rankOf2 = (level) => level == null ? -1 : layerRank(level);
 function resolvedSettingsOf(levels, node) {
-  const own2 = rankOf2(node.arrangedAt);
+  const own = rankOf2(node.arrangedAt);
   const id3 = placementId(node);
   const addressed = levels.flatMap(({ level, byId }) => {
     const at = byId[id3];
     return at !== void 0 && at.seg === node.name ? [{ rank: rankOf2(level), settings: at.settings }] : [];
   });
   if (addressed.length === 0) return node.settings;
-  const held = (below2) => addressed.filter(({ rank }) => rank < own2 === below2).map(({ settings }) => settings);
+  const held = (below2) => addressed.filter(({ rank }) => rank < own === below2).map(({ settings }) => settings);
   return Object.assign({}, ...held(true), node.settings, ...held(false));
 }
 function resolvePlacementSettings(config, levels) {
@@ -83973,6 +84225,1177 @@ function resolvePlacementSettings(config, levels) {
   };
 }
 
+// src/config/gates/action-gates.ts
+init_globals();
+
+// src/config/gates/config-validators.ts
+init_globals();
+
+// src/config/gates/validator-registry.ts
+init_globals();
+var ActionTableConflict = class extends Error {
+  name = "ActionTableConflict";
+};
+var INT_RE = /^-?\d+$/;
+function makeAllowListValidator(allowed, label3, wire = "set-state") {
+  const refused3 = allowed.filter((option) => clickValue.parse(option) === null);
+  if (refused3.length)
+    throw new ActionTableConflict(
+      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused3.map((option) => JSON.stringify(option)).join(", ")}`
+    );
+  const allowedSet = new Set(allowed);
+  const allowedList = [...allowed];
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
+    if (!allowedSet.has(raw)) {
+      return {
+        ok: false,
+        reason: `unknown ${label3} "${raw}" (have: ${allowedList.join(", ")})`
+      };
+    }
+    return { ok: true, value: raw };
+  };
+}
+function makeIntValidator(label3) {
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
+    if (!INT_RE.test(raw)) {
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
+    }
+    const neg = raw[0] === "-";
+    const digits = (neg ? raw.slice(1) : raw).replace(/^0+/, "");
+    if (digits === "") return { ok: true, value: "0" };
+    return { ok: true, value: neg ? `-${digits}` : digits };
+  };
+}
+function makeRangeValidator(min2, max2, label3) {
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
+    if (!INT_RE.test(raw)) {
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
+    }
+    const clamped = Math.max(min2, Math.min(max2, parseInt(raw, 10)));
+    return { ok: true, value: String(clamped) };
+  };
+}
+function mergeKeySpecs(key, specs, space) {
+  const ranges = specs.filter((s) => s.kind === "range");
+  const hasInt = specs.some((s) => s.kind === "int");
+  const allowed = specs.flatMap(
+    (s) => s.kind === "allow-list" ? s.allowed : []
+  );
+  const parsed2 = specs.find((s) => s.kind === "domain");
+  if (parsed2 !== void 0) {
+    const { domain: domain2 } = parsed2;
+    if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" is declared with incompatible value domains`
+      );
+    }
+    const outside = allowed.find(
+      (value) => clickValue.parse(value) === null || domain2.parse(value) === null
+    );
+    if (outside !== void 0) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
+      );
+    }
+    return parsed2;
+  }
+  if (ranges.length === 0 && !hasInt) {
+    return { kind: "allow-list", allowed: [...new Set(allowed)] };
+  }
+  const nonInt = allowed.filter((v) => !INT_RE.test(v));
+  if (nonInt.length > 0) {
+    throw new ActionTableConflict(
+      `${space.noun} action table: key "${key}" is an integer spec (a paged cursor or a bounded value) but a click writes non-integer value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key shape \u2014 point that click at a distinct key, or write an integer.`
+    );
+  }
+  if (hasInt && ranges.length > 0) {
+    throw new ActionTableConflict(
+      `${space.noun} action table: key "${key}" is declared as both a paged cursor (int) and a bounded value (range) \u2014 a ${space.noun} key has one key shape. Use distinct keys.`
+    );
+  }
+  if (ranges.length > 0) {
+    const min2 = Math.min(...ranges.map((r) => r.min));
+    const max2 = Math.max(...ranges.map((r) => r.max));
+    const outOfRange = allowed.filter((v) => {
+      const n = parseInt(v, 10);
+      return n < min2 || n > max2;
+    });
+    if (outOfRange.length > 0) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" is a bounded range [${min2},${max2}] but a click writes out-of-range value(s) to it (${outOfRange.join(", ")}). The range gate would clamp them, storing a different value than the click renders \u2014 write an in-range integer, or point that click at a distinct key.`
+      );
+    }
+    return { kind: "range", min: min2, max: max2 };
+  }
+  return { kind: "int" };
+}
+var STATE_KEYS = { noun: "state", wire: VERB_SET_STATE };
+var CONFIG_KEYS = { noun: "config", wire: VERB_SET_CONFIG };
+function validatorForSpec(key, spec, space) {
+  switch (spec.kind) {
+    case "domain":
+      return (raw) => {
+        const value = spec.domain.parse(raw);
+        return value === null ? {
+          ok: false,
+          reason: `${space.noun} "${key}" expects ${spec.domain.description}, got ${JSON.stringify(raw)}`
+        } : { ok: true, value };
+      };
+    case "int":
+      return makeIntValidator(`menu page "${key}"`);
+    case "range":
+      return makeRangeValidator(
+        spec.min,
+        spec.max,
+        `${space.noun} stepper "${key}"`
+      );
+    case "allow-list":
+      return makeAllowListValidator(
+        spec.allowed,
+        `${space.noun} "${key}"`,
+        space.wire
+      );
+  }
+}
+function mergeContributions(contributions, space) {
+  const byKey = /* @__PURE__ */ new Map();
+  for (const { key, spec } of contributions) {
+    const specs = byKey.get(key);
+    if (specs) specs.push(spec);
+    else byKey.set(key, [spec]);
+  }
+  return [...byKey].map(([key, specs]) => ({
+    key,
+    spec: mergeKeySpecs(key, specs, space)
+  }));
+}
+function createGate(baseline, derived3, space) {
+  const validators = new Map(Object.entries(baseline));
+  const ranges = /* @__PURE__ */ new Map();
+  for (const { key, spec } of mergeContributions(derived3, space)) {
+    if (clickValue.parse(key) === null)
+      throw new ActionTableConflict(
+        `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`
+      );
+    if (Object.hasOwn(baseline, key)) {
+      throw new ActionTableConflict(
+        `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`
+      );
+    }
+    validators.set(key, validatorForSpec(key, spec, space));
+    if (spec.kind === "range") {
+      ranges.set(key, { min: spec.min, max: spec.max });
+    }
+  }
+  return {
+    validate(key, rawValue) {
+      const validator = validators.get(key);
+      if (!validator) {
+        return {
+          ok: false,
+          reason: `unknown ${space.noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`
+        };
+      }
+      if (clickValue.parse(rawValue) === null)
+        return {
+          ok: false,
+          reason: `${space.noun} value is required and ${clickValue.rule}`
+        };
+      return validator(rawValue);
+    },
+    listKeys: () => [...validators.keys()],
+    rangeParamsFor: (key) => ranges.get(key) ?? null
+  };
+}
+
+// src/config/gates/config-validators.ts
+function configGateOf(config) {
+  return createGate({}, deriveConfigActionValidators(config), CONFIG_KEYS);
+}
+function actionKeySpecs(a, perConfigDomains) {
+  if (!("persist" in a)) return [];
+  if ("to" in a) {
+    return [{ key: a.persist, spec: { kind: "allow-list", allowed: [a.to] } }];
+  }
+  if ("from" in a) {
+    return [
+      {
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: resolveOptionDomain(a.from, perConfigDomains).members
+        }
+      }
+    ];
+  }
+  if ("cycle" in a) {
+    return [{ key: a.persist, spec: { kind: "allow-list", allowed: a.cycle } }];
+  }
+  if ("removeSegment" in a) {
+    return [
+      {
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: [encodeLayoutOp({ op: "remove", target: a.removeSegment })]
+        }
+      }
+    ];
+  }
+  if ("insertSegment" in a) {
+    return [
+      {
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: [
+            encodeLayoutOp({
+              op: "insert",
+              segment: a.insertSegment,
+              anchor: a.anchor,
+              relation: a.relation
+            })
+          ]
+        }
+      }
+    ];
+  }
+  if ("insertSegmentFrom" in a) {
+    return [
+      {
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: resolveOptionDomain(
+            a.insertSegmentFrom,
+            perConfigDomains
+          ).members.map(
+            (segment) => encodeLayoutOp({
+              op: "insert",
+              segment,
+              anchor: a.anchor,
+              relation: a.relation
+            })
+          )
+        }
+      }
+    ];
+  }
+  return [
+    {
+      key: a.persist,
+      spec: { kind: "range", min: a.min, max: a.max }
+    }
+  ];
+}
+function clearableContributions(config) {
+  const keys3 = /* @__PURE__ */ new Set();
+  for (const a of Object.values(config.actions)) {
+    if ("reset" in a) keys3.add(a.reset);
+    const target = "persist" in a ? parsePersistTarget(a.persist) : null;
+    if (target?.scope === "preset-root") keys3.add(presetRootKey(target.preset));
+  }
+  return [...keys3].map((key) => ({
+    key,
+    spec: { kind: "allow-list", allowed: [] }
+  }));
+}
+function actionContributions(config) {
+  const perConfigDomains = configOptionDomains(config);
+  return [
+    ...clearableContributions(config),
+    ...Object.values(config.actions).flatMap(
+      (a) => actionKeySpecs(a, perConfigDomains)
+    )
+  ];
+}
+function deriveConfigActionValidators(config) {
+  return mergeContributions(actionContributions(config), CONFIG_KEYS);
+}
+
+// src/config/gates/state-validators.ts
+init_globals();
+var RESOLVABLE_ENDCAPS = new Set(ENDCAPS_SHAPES);
+var validateTheme = (raw) => {
+  if (!raw) return { ok: false, reason: "theme name is required" };
+  if (installedTheme(raw) === null) {
+    return {
+      ok: false,
+      reason: `unknown theme "${raw}" (have ${installedThemesNote()})`
+    };
+  }
+  return { ok: true, value: raw };
+};
+var validateEndcaps = (raw) => {
+  if (!raw) return { ok: false, reason: "endcaps name is required" };
+  if (!RESOLVABLE_ENDCAPS.has(raw)) {
+    return {
+      ok: false,
+      reason: `unknown endcaps "${raw}" (have: ${ENDCAPS_SHAPES.join(", ")})`
+    };
+  }
+  return { ok: true, value: raw };
+};
+var BASELINE = {
+  endcaps: validateEndcaps,
+  theme: validateTheme
+};
+function stateGateOf(config) {
+  return createGate(BASELINE, deriveActionValidators(config), STATE_KEYS);
+}
+function actionKeySpecs2(a, perConfigDomains, config) {
+  if (!("set" in a)) return [];
+  if ("to" in a) {
+    return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];
+  }
+  if ("from" in a) {
+    return [
+      {
+        key: a.set,
+        spec: {
+          kind: "allow-list",
+          allowed: resolveOptionDomain(a.from, perConfigDomains).members
+        }
+      }
+    ];
+  }
+  if ("toggleMember" in a) {
+    const domain2 = memberDomainOf(settingTable(config).rows.get(a.set));
+    if (domain2 === void 0)
+      throw new ActionTableConflict(`no multi-select setting at "${a.set}"`);
+    return [{ key: a.set, spec: { kind: "domain", domain: domain2 } }];
+  }
+  if ("int" in a) {
+    return [{ key: a.set, spec: { kind: "int" } }];
+  }
+  if ("cycle" in a) {
+    return [{ key: a.set, spec: { kind: "allow-list", allowed: a.cycle } }];
+  }
+  return [
+    {
+      key: a.set,
+      spec: { kind: "range", min: a.min, max: a.max }
+    }
+  ];
+}
+function dropBaselineAllowLists(contributions) {
+  return contributions.filter(
+    (c) => c.spec.kind !== "allow-list" || !Object.hasOwn(BASELINE, c.key)
+  );
+}
+function actionContributions2(config) {
+  const perConfigDomains = configOptionDomains(config);
+  return dropBaselineAllowLists(
+    Object.values(config.actions).flatMap(
+      (a) => actionKeySpecs2(a, perConfigDomains, config)
+    )
+  );
+}
+function deriveActionValidators(config) {
+  return mergeContributions(actionContributions2(config), STATE_KEYS);
+}
+
+// src/config/gates/action-gates.ts
+function deriveActionGates(config) {
+  try {
+    return {
+      kind: "derived",
+      gates: { state: stateGateOf(config), config: configGateOf(config) }
+    };
+  } catch (e) {
+    if (!(e instanceof ActionTableConflict)) throw e;
+    return {
+      kind: "conflict",
+      issues: [{ path: "actions", message: e.message }]
+    };
+  }
+}
+
+// src/config/loader/largest-set.ts
+init_globals();
+function largestLoadingSet(files, judge2) {
+  const verdicts = /* @__PURE__ */ new Map();
+  const judged = (set2) => {
+    const inOrder = files.filter((f) => set2.includes(f));
+    const key = inOrder.map((f) => files.indexOf(f)).join(",");
+    const known2 = verdicts.get(key);
+    if (known2 !== void 0) return known2;
+    const verdict = judge2(inOrder);
+    verdicts.set(key, verdict);
+    return verdict;
+  };
+  for (const kept2 of setsLargestFirst(files)) {
+    const won = judged(kept2);
+    if (won.kind === "refused") continue;
+    const left = files.filter((f) => !kept2.includes(f)).map((file) => {
+      const below2 = kept2.filter(
+        (k) => files.indexOf(k) < files.indexOf(file)
+      );
+      const own = judged([...below2, file]);
+      const verdict = own.kind === "refused" ? own : judged([...kept2, file]);
+      if (verdict.kind === "loaded")
+        throw new Error(
+          "the search left out a file that loads with the set it kept"
+        );
+      return { file, refused: verdict.value };
+    });
+    return { kind: "chosen", loaded: won.value, left };
+  }
+  const bottom = judged([]);
+  if (bottom.kind === "loaded")
+    throw new Error("the search passed over the empty set, which loads");
+  return { kind: "none", refused: bottom.value };
+}
+function* setsLargestFirst(files) {
+  for (let size = files.length; size >= 0; size--)
+    yield* combinations(files, size);
+}
+function* combinations(files, size, from = 0) {
+  if (size === 0) {
+    yield [];
+    return;
+  }
+  for (let i = from; i <= files.length - size; i++)
+    for (const rest3 of combinations(files, size - 1, i + 1))
+      yield [files[i], ...rest3];
+}
+
+// src/config/loader/compile-templates.ts
+init_globals();
+
+// src/config/loader/plugins.ts
+init_globals();
+var import_path_browserify8 = __toESM(require_path_browserify(), 1);
+var import_json53 = __toESM(require_dist(), 1);
+
+// src/config/loader/authored-keys.ts
+init_globals();
+
+// src/config/loader/refs.ts
+init_globals();
+var STRING_LITERAL_RE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g;
+function* templateBlocks(template) {
+  let open2 = template.indexOf("{{");
+  while (open2 !== -1) {
+    let block = "";
+    let i = open2 + 2;
+    const spans = [[0, i]];
+    while (i < template.length && !template.startsWith("}}", i)) {
+      if (template.startsWith("/*", i)) {
+        const close = template.indexOf("*/", i + 2);
+        i = close === -1 ? template.length : close + 2;
+        spans.push([block.length, i]);
+        continue;
+      }
+      const start = i;
+      const quote2 = template[i];
+      i += 1;
+      if (quote2 === '"' || quote2 === "'" || quote2 === "`") {
+        while (i < template.length && template[i] !== quote2) {
+          i += template[i] === "\\" && quote2 !== "`" ? 2 : 1;
+        }
+        i += 1;
+      }
+      block += template.slice(start, i);
+    }
+    if (i >= template.length) return;
+    yield {
+      open: open2,
+      after: i + 2,
+      text: block,
+      at: (index) => {
+        let [from, to2] = spans[0];
+        for (const [b, t2] of spans) if (b <= index) [from, to2] = [b, t2];
+        return to2 + index - from;
+      }
+    };
+    open2 = template.indexOf("{{", i + 2);
+  }
+}
+var PATH = `${IDENTIFIER_TOKEN}(?:\\.${IDENTIFIER_TOKEN})*`;
+var OPERAND_RE = new RegExp(
+  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)|]|$)`
+);
+function operandAt(text7, dot, root) {
+  const input = text7.trimStart();
+  const wrapped2 = /^(\(\s*)+([^() |]+)(?:\s*\))+(?=[\s)|]|$)/.exec(input);
+  const path42 = wrapped2 ? wrapped2[2] : input;
+  const m = OPERAND_RE.exec(path42);
+  if (m === null) return null;
+  const [base, field2] = m[1] !== void 0 ? [root, m[2]] : [dot, m[3]];
+  if (base === null) return null;
+  return field2 === void 0 ? base : `${base}${field2}.`;
+}
+var KEYWORD_RE = /^(\w+)\b\s*([\s\S]*)$/;
+var codeOf = (block) => block.text.replace(/^-(?=\s)|(?<=\s)-$/g, "").trim();
+var PROJECTED_SCOPE_RE = new RegExp(`\\(${PLUGIN_CONTEXT} ([.$][\\w.$]*) $`);
+function analysisCode(code, dot, root) {
+  if (!code.includes(PLUGIN_CONTEXT)) return code;
+  let end = 0;
+  let result = "";
+  for (const literal2 of code.matchAll(STRING_LITERAL_RE)) {
+    const prefix2 = code.slice(end, literal2.index);
+    const match = PROJECTED_SCOPE_RE.exec(prefix2);
+    const after = literal2.index + literal2[0].length;
+    if (match && code.startsWith(").self", after)) {
+      const receiver = match[1];
+      const base = operandAt(receiver, dot, root);
+      const field2 = base === "" ? literalName(literal2[0]) : "self";
+      result += prefix2.slice(0, match.index) + (receiver === "." ? "." : receiver + ".") + field2;
+      end = after + ").self".length;
+    } else {
+      result += prefix2 + literal2[0];
+      end = after;
+    }
+  }
+  return result + code.slice(end);
+}
+var VARIABLE_OR_LITERAL = new RegExp(
+  `${STRING_LITERAL_RE.source}|\\$${IDENTIFIER_TOKEN}`,
+  "g"
+);
+function expandAliases(code, aliases, root) {
+  if (aliases.size === 0 || root === null) return code;
+  return code.replace(VARIABLE_OR_LITERAL, (token) => {
+    const at = aliases.get(token);
+    if (at == null || !at.startsWith(root)) return token;
+    const field2 = at.slice(root.length).replace(/\.$/, "");
+    return field2 ? `$.${field2}` : "$";
+  });
+}
+function* scopedBlocks(template, root, named3 = false) {
+  const stack = [{ dot: root, named: named3, aliases: /* @__PURE__ */ new Map() }];
+  for (const block of templateBlocks(template)) {
+    const top = stack[stack.length - 1];
+    const raw = codeOf(block);
+    const [, keyword = ""] = KEYWORD_RE.exec(raw) ?? [];
+    if (keyword === "end") {
+      if (stack.length > 1) stack.pop();
+      continue;
+    }
+    const outer = stack[stack.length - 2] ?? top;
+    const frame2 = keyword === "else" ? outer : top;
+    const dot = frame2.dot;
+    const expand = (code2) => expandAliases(code2, frame2.aliases, root);
+    const code = analysisCode(expand(raw), dot, root);
+    const rest3 = KEYWORD_RE.exec(code)?.[2] ?? "";
+    const withValue = rest3.replace(/^\$\w+\s*(?::=|=)\s*/, "");
+    yield { code, dot, block, named: frame2.named };
+    if (keyword === "else") {
+      const chained = /^with\b([\s\S]*)$/.exec(rest3);
+      top.dot = chained === null ? dot : operandAt(chained[1], dot, root);
+      top.aliases = new Map(outer.aliases);
+      continue;
+    }
+    if (["if", "with", "range", "define", "block"].includes(keyword)) {
+      const definition = keyword === "define" || keyword === "block";
+      stack.push({
+        dot: keyword === "with" ? operandAt(withValue, dot, root) : keyword === "if" ? dot : null,
+        named: frame2.named || definition,
+        aliases: definition ? /* @__PURE__ */ new Map() : new Map(frame2.aliases)
+      });
+    }
+    const binding = /^(?:if\s+|with\s+|range\s+)?(\$\w+)\s*(:=|=)\s*([\s\S]+)$/.exec(raw);
+    if (binding) {
+      const [, name, op, value] = binding;
+      const target = stack[stack.length - 1];
+      if (op === "=") for (const scope of stack) scope.aliases.delete(name);
+      const path42 = expand(value).trim();
+      const single = /^[()\s]*[.$][.\w$]*[()\s]*$/.test(path42);
+      target.aliases.set(
+        name,
+        keyword !== "range" && single ? operandAt(path42, dot, root) : null
+      );
+    }
+  }
+}
+function literalName(spelling) {
+  if (spelling[0] === "`" || !spelling.includes("\\"))
+    return spelling.slice(1, -1);
+  return SYNTAX_ENGINE.parse(
+    `{{ include ${spelling} . }}`
+  ).referencedCalls()[0].args[0];
+}
+var HELPER_KEYWORD_RE = /(?<![.$])\b(template|include)\s+$/;
+var PIPED_PATH_RE = new RegExp(
+  `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*(?:\\(\\s*)*((?:\\$?\\.(?:${PATH})?|\\$))(?:\\s*\\))*\\s*\\|\\s*$`
+);
+function* helperCalls(code, dot, root) {
+  let cursor = 0;
+  for (const s of code.matchAll(STRING_LITERAL_RE)) {
+    const prefix2 = code.slice(cursor, s.index);
+    const keyword = HELPER_KEYWORD_RE.exec(prefix2);
+    if (keyword !== null) {
+      const after = code.slice(s.index + s[0].length).trimStart();
+      const fromPipe = keyword[1] === "include" && /^(?:$|[)|])/.test(after);
+      const data = fromPipe ? PIPED_PATH_RE.exec(code.slice(0, cursor + keyword.index))?.[1] ?? "" : after;
+      yield {
+        capture: keyword[1] === "include",
+        name: literalName(s[0]),
+        spelling: s[0],
+        at: operandAt(data, dot, root),
+        index: s.index
+      };
+    }
+    cursor = s.index + s[0].length;
+  }
+}
+function declaredBodies(template) {
+  const bodies = /* @__PURE__ */ new Map();
+  if (!template.includes("define")) return { entry: template, bodies };
+  let current = { entry: "", start: 0 };
+  const stack = [];
+  for (const block of templateBlocks(template)) {
+    const [, keyword, rest3] = KEYWORD_RE.exec(codeOf(block)) ?? [];
+    if (keyword === "end") {
+      const closed2 = stack.pop();
+      if (closed2) {
+        bodies.set(
+          closed2.name,
+          current.entry + template.slice(current.start, block.open)
+        );
+        current = closed2.parent;
+        current.start = block.after;
+      }
+    } else if (keyword === "define") {
+      const literal2 = rest3?.match(STRING_LITERAL_RE)?.[0];
+      if (!literal2) continue;
+      current.entry += template.slice(current.start, block.open);
+      stack.push({ name: literalName(literal2), parent: current });
+      current = { entry: "", start: block.after };
+    } else if (keyword === "range" || keyword === "if" || keyword === "with" || keyword === "block") {
+      stack.push(null);
+    }
+  }
+  return { entry: current.entry + template.slice(current.start), bodies };
+}
+var inheritedBodies = /* @__PURE__ */ new WeakMap();
+function bodiesOf(helpers) {
+  const known2 = inheritedBodies.get(helpers);
+  if (known2) return known2;
+  const bodies = /* @__PURE__ */ new Map();
+  for (const [name, source2] of Object.entries(helpers)) {
+    const split4 = declaredBodies(source2);
+    bodies.set(name, split4.entry);
+    for (const [nested, body] of split4.bodies) bodies.set(nested, body);
+  }
+  inheritedBodies.set(helpers, bodies);
+  return bodies;
+}
+function* callGraphBlocks(template, helpers, possibleEntries = []) {
+  const walked = /* @__PURE__ */ new Set();
+  const local = declaredBodies(template);
+  const shared = bodiesOf(helpers);
+  function* walk3(src, root, via, chain, unknownCapture = false) {
+    for (const { code, dot } of [...scopedBlocks(src, root)]) {
+      yield { code, dot, root, via, unknownCapture };
+      for (const call of [...helperCalls(code, dot, root)]) {
+        const body = local.bodies.get(call.name) ?? shared.get(call.name);
+        const uncertain = unknownCapture || call.capture && call.at === null;
+        const key = `${call.name}\0${call.at ?? "\0"}\0${uncertain}`;
+        if (body === void 0 || chain.has(call.name) || walked.has(key))
+          continue;
+        walked.add(key);
+        yield* walk3(
+          body,
+          call.at,
+          call.name,
+          /* @__PURE__ */ new Set([...chain, call.name]),
+          uncertain
+        );
+      }
+    }
+  }
+  yield* walk3(local.entry, "", null, /* @__PURE__ */ new Set());
+  for (const name of possibleEntries) {
+    const body = local.bodies.get(name) ?? shared.get(name);
+    if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
+  }
+}
+function perTemplate(answer4) {
+  const answers = /* @__PURE__ */ new Map();
+  return (template) => {
+    if (!answers.has(template)) answers.set(template, answer4(template));
+    return answers.get(template);
+  };
+}
+var WALKS = /* @__PURE__ */ new WeakMap();
+function callGraph(template, helpers) {
+  let walks = WALKS.get(helpers);
+  if (walks === void 0) {
+    walks = perTemplate((t2) => [...callGraphBlocks(t2, helpers)]);
+    WALKS.set(helpers, walks);
+  }
+  return walks(template);
+}
+var REF_RE = new RegExp(`(?<![A-Za-z0-9_)$])(\\$?)\\.(${PATH})`, "g");
+function* dotRefs({ code, dot, root }) {
+  const text7 = code.replace(STRING_LITERAL_RE, "");
+  for (const r of [...text7.matchAll(REF_RE)]) {
+    const base = r[1] === "$" ? root : dot;
+    if (base !== null) yield `${base}${r[2]}`;
+  }
+}
+function templateReads(template, helpers) {
+  const reads = /* @__PURE__ */ new Map();
+  for (const block of callGraph(template, helpers)) {
+    for (const ref2 of dotRefs(block)) {
+      if (!reads.has(ref2)) reads.set(ref2, block.via);
+    }
+  }
+  return reads;
+}
+var BINDING_KEYWORD_RE = /(?<![.$])\b(action|unavailable|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
+var NAME_ARGS = {
+  action: 1,
+  unavailable: 1,
+  picker: 2,
+  menu: 1,
+  carousel: 2,
+  swatch: 1,
+  swatches: 2,
+  themePreview: 1,
+  memberChecks: 1
+};
+function* actionBindings(code) {
+  let cursor = 0;
+  let pending = 0;
+  let site = "action";
+  for (const s of [...code.matchAll(STRING_LITERAL_RE)]) {
+    const between = code.slice(cursor, s.index);
+    const kw = BINDING_KEYWORD_RE.exec(between);
+    if (kw !== null) {
+      pending = NAME_ARGS[kw[1]];
+      site = kw[1] === "action" || kw[1] === "unavailable" || kw[1] === "memberChecks" ? "action" : "options";
+    } else if (between.trim() !== "") {
+      pending = 0;
+    }
+    if (pending > 0) {
+      yield { name: s[0].slice(1, -1), site, index: s.index };
+      pending--;
+    }
+    cursor = s.index + s[0].length;
+  }
+}
+function templateActionRefs(template, helpers) {
+  const refs = /* @__PURE__ */ new Map();
+  for (const { code, via } of callGraph(template, helpers)) {
+    for (const { name, site } of actionBindings(code)) {
+      const key = `${name}\0${via ?? "\0"}`;
+      if (!refs.has(key)) refs.set(key, { name, site, via });
+    }
+  }
+  return [...refs.values()];
+}
+var namesTaking = (min2) => Object.keys(NAME_ARGS).filter((keyword) => NAME_ARGS[keyword] >= min2).join("|");
+var COMPUTED_BINDING_RE = new RegExp(
+  `(?<![\\w.$])(?:(?:${namesTaking(1)})\\s+|(?:${namesTaking(2)})\\s+""\\s+)(?=[^\\s"\`)|}])`
+);
+function bindsComputedAction(template, helpers) {
+  for (const { code } of callGraph(template, helpers)) {
+    if (COMPUTED_BINDING_RE.test(code.replace(STRING_LITERAL_RE, '""'))) {
+      return true;
+    }
+  }
+  return false;
+}
+var BARE_NAME_RE = new RegExp(`(?<![\\w.$])${IDENTIFIER_TOKEN}`, "g");
+function templateFunctions(template, helpers) {
+  const called = /* @__PURE__ */ new Set();
+  for (const { code } of callGraph(template, helpers)) {
+    for (const [name] of code.replace(STRING_LITERAL_RE, "").matchAll(BARE_NAME_RE)) {
+      called.add(name);
+    }
+  }
+  return called;
+}
+function includesComputedName(template, helpers) {
+  return callGraph(template, helpers).some(
+    ({ code }) => /(?<![\w.$])include\b(?!\s*"")/.test(code.replace(STRING_LITERAL_RE, '""'))
+  );
+}
+function possibleCaptureReads(template, helpers) {
+  return callGraph(template, helpers).flatMap(
+    (block) => block.unknownCapture && (block.dot === null || block.root === null) ? [
+      ...dotRefs({
+        ...block,
+        dot: block.dot === null ? "" : null,
+        root: block.root === null ? "" : null
+      })
+    ] : []
+  );
+}
+function templateHelperCalls(template, helpers, possibleEntries = []) {
+  const called = new Set(possibleEntries);
+  const blocks = possibleEntries.length ? callGraphBlocks(template, helpers, possibleEntries) : callGraph(template, helpers);
+  for (const { code, dot, root } of blocks) {
+    for (const { name } of helperCalls(code, dot, root)) called.add(name);
+  }
+  return called;
+}
+var SELF_REF_RE = (self2) => new RegExp(
+  `(?<![A-Za-z0-9_)$])(\\$(?:${IDENTIFIER_TOKEN})?)?\\.${self2}(?![A-Za-z0-9_])`,
+  "g"
+);
+function bindSelf(template, self2, ns, namedBody = false) {
+  const refRe = SELF_REF_RE(self2);
+  const named3 = ownedBy(self2);
+  const edits = /* @__PURE__ */ new Map();
+  for (const { dot, block, named: inDefinition } of scopedBlocks(
+    template,
+    "",
+    namedBody
+  )) {
+    const code = block.text.replace(
+      STRING_LITERAL_RE,
+      (s) => " ".repeat(s.length)
+    );
+    for (const r of code.matchAll(refRe)) {
+      const base = r[1] === "$" ? "" : dot;
+      if (inDefinition || r[1] && r[1] !== "$") {
+        const receiver = r[1] || ".";
+        edits.set(block.at(r.index), {
+          length: r[0].length,
+          value: `(${PLUGIN_CONTEXT} ${receiver} ${JSON.stringify(ns)}).self`
+        });
+      } else if (base === "")
+        edits.set(block.at(r.index + (r[1]?.length ?? 0) + 1), {
+          length: self2.length,
+          value: ns
+        });
+    }
+    for (const { name, index, spelling } of helperCalls(block.text, dot, "")) {
+      if (named3(name))
+        edits.set(block.at(index), {
+          length: spelling.length,
+          value: JSON.stringify(ns + name.slice(self2.length))
+        });
+    }
+    for (const { name, index } of actionBindings(block.text)) {
+      if (named3(name))
+        edits.set(block.at(index + 1), { length: self2.length, value: ns });
+    }
+  }
+  return [...edits].sort(([a], [b]) => b - a).reduce(
+    (text7, [at, edit]) => text7.slice(0, at) + edit.value + text7.slice(at + edit.length),
+    template
+  );
+}
+function* declarationsAt(config) {
+  for (const [name, decl] of Object.entries(config.variables)) {
+    yield [name, decl, ["variables", name]];
+  }
+  for (const [segName, seg2] of Object.entries(config.segments)) {
+    for (const [varName, decl] of Object.entries(seg2.vars ?? {})) {
+      yield [
+        `${segName}.${varName}`,
+        decl,
+        ["segments", segName, "vars", varName]
+      ];
+    }
+  }
+}
+function* declaredVariables(config) {
+  for (const [name, decl] of declarationsAt(config)) yield [name, decl];
+}
+function variableRead(path42, names) {
+  const parts = path42.split(".");
+  for (let n = parts.length; n > 0; n--) {
+    const name = parts.slice(0, n).join(".");
+    if (names.has(name)) return [name];
+  }
+  const namespace = `${path42}.`;
+  return [...names].filter((name) => name.startsWith(namespace));
+}
+function refResolves(ref2, scope) {
+  return variableRead(ref2, scope.names).some(
+    (name) => !ref2.startsWith(`${name}.`) || scope.documents.has(name)
+  );
+}
+function templateScopeOf(cfg) {
+  const names = /* @__PURE__ */ new Set();
+  const documents = /* @__PURE__ */ new Set();
+  const declare = (name, v) => {
+    names.add(name);
+    if (isDocumentDecl(v)) documents.add(name);
+  };
+  for (const [name, v] of declaredVariables(cfg)) declare(name, v);
+  return { names, documents, helpers: cfg.helpers };
+}
+function isDocumentDecl(v) {
+  return v.kind === "dropped" || v.kind === "source" || (v.kind === "shell" || v.kind === "file") && parseArm(v.parse) === "json";
+}
+
+// src/config/loader/authored-keys.ts
+function refuseMintedKeys(ctx, out, accordions) {
+  const declared = declarationsAt({
+    variables: out.variables ?? {},
+    segments: out.segments ?? {}
+  });
+  const raw = [
+    ...[...declared].flatMap(
+      ([, decl, at]) => decl.kind === "state" ? [{ path: [...at, "key"].join("."), key: decl.key }] : []
+    ),
+    ...Object.entries(out.actions ?? {}).flatMap(
+      ([name, action2]) => "set" in action2 ? [{ path: `actions.${name}.set`, key: action2.set }] : []
+    ),
+    ...ctx.groups.flatMap(
+      (g) => g.key === void 0 ? [] : [{ path: `${g.path}.key`, key: g.key }]
+    )
+  ];
+  const refuse5 = ({ path: path42, key }, why) => {
+    ctx.issues.push({
+      path: path42,
+      message: `session key "${key}" ${why} \u2014 rename it`,
+      line: findKeyLine(ctx.source, path42.split("."))
+    });
+  };
+  for (const authored of raw) {
+    const ns = reservedNamespaceOf(authored.key);
+    if (ns !== void 0)
+      refuse5(
+        authored,
+        `is in the "${ns}" namespace, where the bar mints its own keys, so it could read or overwrite one of them`
+      );
+  }
+  for (const authored of accordions) {
+    const ns = reservedNamespaceOf(authored.key);
+    if (isEditNamespaced(authored.key))
+      refuse5(
+        authored,
+        `names an accordion in the "${ns}" namespace, edit mode's, whose state ends with every edit`
+      );
+    else if (SETTINGS_ACCORDIONS.has(sharedMenuStateKey(authored.key)))
+      refuse5(
+        authored,
+        `names the settings menu's own accordion, in the "${ns}" namespace`
+      );
+  }
+}
+
+// src/config/loader/menu-synth.ts
+init_globals();
+var MENU_FUNC = "menu";
+var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key)`;
+var isDictCall = (e) => e.kind === "call" && e.name === "dict";
+var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
+var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
+function analyzeMenuCall(call) {
+  const issue2 = (message) => ({ kind: "issue", message });
+  const [applyArg, ...tail] = call.argExprs;
+  if (applyArg === void 0) {
+    return issue2(
+      `with no arguments \u2014 it takes an apply-action name and its trigger text (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
+    );
+  }
+  if (applyArg.kind !== "literal" || typeof applyArg.value !== "string") {
+    return issue2(
+      `whose apply action is not a string literal \u2014 a menu's identity is its apply-action name, which must be a literal so it can be gated at load (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
+    );
+  }
+  const last2 = tail[tail.length - 1];
+  const optsArg = last2 !== void 0 && isDictCall(last2) ? last2 : void 0;
+  const displays = optsArg === void 0 ? tail : tail.slice(0, -1);
+  if (displays.some(isDictCall)) {
+    return issue2(
+      `whose options (dict \u2026) is not its last argument \u2014 ${MIGRATION}`
+    );
+  }
+  if (last2 !== void 0 && optsArg === void 0 && !isNonObjectLiteral(last2) && legalDisplayCount(displays.length - 1)) {
+    return issue2(
+      `whose last argument is neither a literal nor a literal (dict \u2026) \u2014 the renderer tells a display from the options dict by the value it evaluates to, so this call could be read as ${displays.length} displays or as ${displays.length - 1} plus options, and both are legal. Make the options explicit as a trailing (dict \u2026) \u2014 {{ menu "${applyArg.value}" (printf "\u2026") (printf "\u2026") (dict) }} binds dynamic displays unambiguously \u2014 or bind the trigger text as literals`
+    );
+  }
+  const arity = cycleDisplayIssue("whose trigger", displays.length, 2);
+  if (arity !== void 0) return issue2(`${arity} \u2014 ${MIGRATION}`);
+  const entries2 = optsArg === void 0 ? {} : staticDictEntries(optsArg);
+  if (entries2 === null) {
+    return issue2(
+      `whose options (dict \u2026) is not fully literal \u2014 every option value must be a literal so the menu can be gated at load (a dynamic entry like (dict "key" .x) cannot)`
+    );
+  }
+  let options;
+  try {
+    options = parseMenuOptions(entries2);
+  } catch (e) {
+    return issue2(`with invalid options \u2014 ${e.message}`);
+  }
+  return { kind: "ok", apply: applyArg.value, options };
+}
+function parseCalls(template) {
+  const engine = createEngine({ fromString: (s) => s });
+  try {
+    return engine.parse(template).referencedCalls().filter((c) => c.name === MENU_FUNC).map(analyzeMenuCall);
+  } catch {
+    return "parse-failed";
+  }
+}
+function hostedMenus(calls, placement) {
+  return calls === "parse-failed" ? [] : calls.flatMap(
+    (call) => call.kind === "ok" ? [
+      {
+        key: menuStateKey(placement, call.apply, call.options.key),
+        member: menuMember(call.apply)
+      }
+    ] : []
+  );
+}
+function segmentReferencesMenu(template) {
+  const engine = createEngine({ fromString: (s) => s });
+  try {
+    return engine.parse(template).referencedFunctions().has(MENU_FUNC);
+  } catch {
+    return false;
+  }
+}
+function menuIssue(ctx, path42, message) {
+  ctx.issues.push({ path: path42, message, line: findKeyLine(ctx.source, ["root"]) });
+}
+function checkMenuDecls(ctx, out) {
+  reservedNamespaceCollisions(ctx, out, MENU_NS, "{{ menu }} helpers");
+  reservedNamespaceCollisions(ctx, out, MENU_PAGE_NS, "{{ menu }} helpers");
+  for (const [name, body] of Object.entries(out.helpers ?? {})) {
+    if (segmentReferencesMenu(body)) {
+      ctx.issues.push({
+        path: `helpers.${name}`,
+        message: `helper "${name}" uses {{ menu }}, but a menu must live directly in a segment template \u2014 its identity is derived from the segment it sits in, which a shared helper does not have. Inline the {{ menu }} call into each segment that needs it.`,
+        line: findKeyLine(ctx.source, ["helpers", name])
+      });
+    }
+  }
+  const segments = out.segments ?? {};
+  for (const [segName, seg2] of Object.entries(segments)) {
+    for (const field2 of ["bg", "fg", "when"]) {
+      const tpl = seg2[field2];
+      if (typeof tpl === "string" && segmentReferencesMenu(tpl)) {
+        menuIssue(
+          ctx,
+          `segments.${segName}.${field2}`,
+          `segment "${segName}" uses {{ menu }} in its "${field2}" \u2014 a menu is only valid in a segment's "template" (its placement is published only there; "${field2}" needs a ${field2 === "when" ? "predicate" : "color"}). Move the {{ menu }} into the template.`
+        );
+      }
+    }
+    for (const [name, body] of Object.entries(seg2.partials ?? {})) {
+      if (segmentReferencesMenu(body)) {
+        ctx.issues.push({
+          path: `segments.${segName}.partials.${name}`,
+          message: `segments.${segName}.partials.${name} uses {{ menu }}, but a menu must live directly in a segment's "template" string \u2014 the synthesis pass that wires its state never follows a {{ template }} call into a partial. Inline the {{ menu }} call into the template itself.`,
+          line: findKeyLine(ctx.source, [
+            "segments",
+            segName,
+            "partials",
+            name
+          ])
+        });
+      }
+    }
+  }
+  if (out.root !== void 0) {
+    for (const node of walkNodes(fragmentNode(out.root))) {
+      if (typeof node.when === "string" && segmentReferencesMenu(node.when)) {
+        menuIssue(
+          ctx,
+          "root",
+          `a layout node's "when" predicate uses {{ menu }} \u2014 a menu is only valid in a segment's "template", not a node predicate. Move it into a segment.`
+        );
+      }
+    }
+  }
+  const keys3 = [];
+  for (const [segName, { template }] of Object.entries(segments)) {
+    if (template === void 0 || !segmentReferencesMenu(template)) continue;
+    const calls = parseCalls(template);
+    if (calls === "parse-failed") continue;
+    for (const call of calls) {
+      if (call.kind === "ok" && call.options.key !== void 0)
+        keys3.push({
+          path: `segments.${segName}.template`,
+          key: call.options.key
+        });
+      const message = call.kind === "issue" ? call.message : identityIssue(call.apply);
+      if (message !== void 0) {
+        menuIssue(
+          ctx,
+          `segments.${segName}`,
+          `segment "${segName}" has a {{ menu }} ${message}.`
+        );
+      }
+    }
+  }
+  return keys3;
+}
+function identityIssue(apply5) {
+  if (apply5 === "") {
+    return `with an empty apply-action name \u2014 an empty member aliases the absent-state sentinel ("") so the menu would render open before any click. Name the apply action`;
+  }
+  if (menuMember(apply5) === DISCLOSURE_CLOSED) {
+    return `whose apply action is named "${DISCLOSURE_CLOSED}", which collides with the menu's closed-state sentinel and leaves it unopenable. Rename the action`;
+  }
+  return void 0;
+}
+function synthesizePlacementMenus(config, issues) {
+  const variables = {};
+  const actions = {};
+  const callsOf = /* @__PURE__ */ new Map();
+  const reported2 = /* @__PURE__ */ new Set();
+  const issue2 = (segName, message) => {
+    const path42 = `segments.${segName}`;
+    if (reported2.has(`${path42}\0${message}`)) return;
+    reported2.add(`${path42}\0${message}`);
+    issues.push({ path: path42, message });
+  };
+  for (const preset of presetNames(config.presets)) {
+    const claimed = /* @__PURE__ */ new Map();
+    for (const node of walkNodes(presetRoot(config, preset).node)) {
+      if (node.kind !== "segment") continue;
+      const seg2 = config.segments[node.name];
+      if (seg2 === void 0) continue;
+      if (!callsOf.has(node.name)) {
+        callsOf.set(node.name, parseCalls(seg2.template));
+      }
+      const calls = callsOf.get(node.name);
+      if (calls === "parse-failed") continue;
+      const placement = placementIdentityOf(preset, node);
+      for (const [index, call] of calls.entries()) {
+        if (call.kind === "issue" || identityIssue(call.apply) !== void 0) {
+          continue;
+        }
+        const { apply: apply5, options } = call;
+        const member = menuMember(apply5);
+        const stateKey = menuStateKey(placement, apply5, options.key);
+        const pageKey = menuPageKey(stateKey);
+        const identity4 = menuActionName(stateKey, member);
+        const claimant = `${node.name}\0${index}`;
+        const prior = claimed.get(identity4);
+        if (prior !== void 0 && prior !== claimant) {
+          issue2(
+            node.name,
+            `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
+          );
+          continue;
+        }
+        claimed.set(identity4, claimant);
+        actions[identity4] = disclosureCycleAction(stateKey, member);
+        variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
+        variables[pageKey] = {
+          kind: "state",
+          key: pageKey,
+          default: FIRST_PAGE
+        };
+        actions[pageKey] = { set: pageKey, int: true };
+      }
+    }
+  }
+  return {
+    ...config,
+    variables: { ...config.variables, ...variables },
+    actions: { ...config.actions, ...actions }
+  };
+}
+
 // src/config/loader/merge.ts
 init_globals();
 function mergeWithDefault(raw, dflt) {
@@ -83985,9 +85408,11 @@ function mergeWithDefault(raw, dflt) {
       ...raw.variables ?? {},
       ...PAYLOAD_INPUTS
     },
-    segments: overlayByName(
-      dflt.segments,
-      segmentDeltas(dflt.segments, raw.segments ?? {})
+    segments: resolveSegments(
+      overlayByName(
+        dflt.segments,
+        segmentDeltas(dflt.segments, raw.segments ?? {})
+      )
     ),
     root: mergeRoot(raw.root ?? EMPTY_ROWS, dflt.root),
     // [LAW:one-source-of-truth] actions merge by name, same cascade — a user
@@ -84048,6 +85473,3110 @@ function overlayByName(base, over3) {
         { ...base[name], ...delta }
       ])
     )
+  };
+}
+
+// src/config/loader/helpers.ts
+init_globals();
+function validateHelpers(ctx, raw) {
+  if (raw === void 0) return {};
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: "helpers",
+      message: `helpers must be an object, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["helpers"])
+    });
+    return {};
+  }
+  const out = /* @__PURE__ */ Object.create(null);
+  for (const [name, body] of Object.entries(raw)) {
+    if (typeof body !== "string") {
+      ctx.issues.push({
+        path: `helpers.${name}`,
+        message: `helpers.${name} must be a string template body, got ${describeValue2(body)}`,
+        line: findKeyLine(ctx.source, ["helpers", name])
+      });
+      continue;
+    }
+    out[name] = body;
+  }
+  return out;
+}
+
+// src/config/loader/actions.ts
+init_globals();
+var import_path_browserify7 = __toESM(require_path_browserify(), 1);
+function validateActions(ctx, raw, home) {
+  if (raw === void 0) return {};
+  if (!isPlainObject(raw)) {
+    issue(
+      ctx,
+      "actions",
+      `actions must be an object, got ${describeType(raw)}`
+    );
+    return {};
+  }
+  const out = /* @__PURE__ */ Object.create(null);
+  for (const [name, decl] of Object.entries(raw)) {
+    const parsed2 = validateActionDecl(ctx, `actions.${name}`, decl, home);
+    if (parsed2 !== null) out[name] = parsed2;
+  }
+  return out;
+}
+function validateGestures(ctx, path42, raw) {
+  if (!isPlainObject(raw)) {
+    issue(
+      ctx,
+      `${path42}.on`,
+      `${path42}.on must map gestures to action names, got ${describeType(raw)}`
+    );
+    return null;
+  }
+  const out = /* @__PURE__ */ Object.create(null);
+  let valid = true;
+  for (const [spelling, target] of Object.entries(raw)) {
+    const at = `${path42}.on.${spelling}`;
+    const gesture = parseOneDelivered(spelling);
+    if (gesture.kind === "failed") {
+      issue(ctx, at, gesture.reason);
+      valid = false;
+      continue;
+    }
+    const name = gesture.value;
+    if (name === PLAIN_CLICK) {
+      issue(
+        ctx,
+        at,
+        `"${spelling}" is the plain click, which is the action's own effects: declare them on the action`
+      );
+      valid = false;
+    } else if (name in out) {
+      issue(ctx, at, `"${spelling}" is the gesture ${name}, bound twice`);
+      valid = false;
+    } else if (typeof target !== "string" || target === "") {
+      issue(
+        ctx,
+        at,
+        `${at} must name a declared action, got ${describeValue2(target)}`
+      );
+      valid = false;
+    } else out[name] = target;
+  }
+  return valid ? out : null;
+}
+function actionHomeOf(filePath2) {
+  if (filePath2 === "<default>") return { dir: null };
+  return import_path_browserify7.default.isAbsolute(filePath2) ? { dir: import_path_browserify7.default.dirname(filePath2) } : { text: filePath2 };
+}
+function required(json2, read3) {
+  return {
+    required: true,
+    json: json2,
+    parse(ctx, path42, name, raw) {
+      const parsed2 = read3(raw[name], name);
+      if ("value" in parsed2) return parsed2.value;
+      issue(ctx, path42 + "." + name, parsed2.error);
+      return void 0;
+    }
+  };
+}
+function defaulted(spec, fallback) {
+  return { ...spec, required: false, fallback };
+}
+var text3 = required(
+  { type: "string" },
+  (raw, name) => typeof raw === "string" ? { value: raw } : { error: `${name} must be a string, got ${describeValue2(raw)}` }
+);
+function choice(values2, requirement) {
+  return required(
+    { enum: values2 },
+    (raw, name) => values2.some((value) => value === raw) ? { value: raw } : { error: `${name} ${requirement}, got ${describeValue2(raw)}` }
+  );
+}
+function wireField(shape, subject) {
+  return required(shape.json, (raw, name) => {
+    const value = shape.parse(raw);
+    return value === null ? { error: `${subject ?? name} ${shape.rule}, got ${describeValue2(raw)}` } : { value };
+  });
+}
+function words2(minItems, shape, end) {
+  return required(
+    { type: "array", items: shape.json, minItems, uniqueItems: true },
+    (raw, name) => {
+      if (!Array.isArray(raw) || !raw.every((word) => typeof word === "string"))
+        return {
+          error: `${name} must be an array of strings, got ${describeValue2(raw)}`
+        };
+      if (raw.length < minItems)
+        return {
+          error: minItems === 2 ? `${name} needs at least two members` : `${name} must declare a non-empty array of values`
+        };
+      const refused3 = raw.find((word) => shape.parse(word) === null);
+      if (refused3 !== void 0)
+        return {
+          error: `${name} members ${shape.rule} on the ${end} wire, got ${describeValue2(refused3)}`
+        };
+      if (new Set(raw).size !== raw.length)
+        return { error: `${name} array members must be unique` };
+      return { value: raw };
+    }
+  );
+}
+function domain(shape, end) {
+  const list4 = words2(1, shape, end);
+  return {
+    required: true,
+    json: { anyOf: [{ type: "string", minLength: 1 }, list4.json] },
+    parse(ctx, path42, name, raw, home) {
+      const v = raw[name];
+      if (typeof v !== "string") return list4.parse(ctx, path42, name, raw, home);
+      if (v !== "") return v;
+      issue(ctx, path42 + "." + name, `${name} must be a non-empty domain name`);
+      return void 0;
+    }
+  };
+}
+var integer = required(
+  { type: "integer" },
+  (v, name) => typeof v === "number" && Number.isInteger(v) ? { value: v } : { error: `${name} must be an integer, got ${describeValue2(v)}` }
+);
+var increment = required(
+  { type: "integer", not: { const: 0 } },
+  (v, name) => typeof v === "number" && Number.isInteger(v) && v !== 0 ? { value: v } : { error: `${name} must be a non-zero integer` }
+);
+var gestures = {
+  required: false,
+  json: { $ref: "#/definitions/GestureBindings" },
+  parse: (ctx, path42, name, raw) => validateGestures(ctx, path42, raw[name]) ?? void 0
+};
+var availability = {
+  required: false,
+  json: { type: "string", minLength: 1 },
+  parse(ctx, path42, name, raw) {
+    const v = raw[name];
+    if (typeof v === "string" && v !== "") return v;
+    issue(
+      ctx,
+      `${path42}.${name}`,
+      `${path42}.${name} must name a declared variable, got ${describeValue2(v)}`
+    );
+    return void 0;
+  }
+};
+var program = required(
+  {
+    type: "array",
+    minItems: 1,
+    items: [{ type: "string", minLength: 1 }],
+    additionalItems: { type: "string" }
+  },
+  (v) => Array.isArray(v) && typeof v[0] === "string" && v[0] !== "" && v.every((x) => typeof x === "string") ? { value: [v[0], ...v.slice(1)] } : {
+    error: `run must list the program and its arguments, each a template string, the program first and not empty, got ${describeValue2(v)}`
+  }
+);
+var programInFile = {
+  ...program,
+  parse(ctx, path42, name, raw, home) {
+    const run2 = program.parse(ctx, path42, name, raw, home);
+    if ("text" in home) {
+      issue(
+        ctx,
+        path42 + "." + name,
+        `a run action runs in the directory of the file that declares it, and ${home.text} is no file`
+      );
+      return void 0;
+    }
+    return run2 && { run: run2, cwd: home.dir };
+  }
+};
+var environment = required(
+  {
+    type: "object",
+    propertyNames: { pattern: ENV_NAME.source },
+    additionalProperties: { type: "string" }
+  },
+  (v) => isPlainObject(v) && Object.entries(v).every(
+    ([k, val]) => ENV_NAME.test(k) && typeof val === "string"
+  ) ? { value: v } : {
+    error: `env must map variable names to template strings, got ${describeValue2(v)}`
+  }
+);
+var refresh = required(
+  { type: "array", items: { type: "string", minLength: 1 } },
+  (v) => Array.isArray(v) && v.every((item2) => typeof item2 === "string" && item2 !== "") ? { value: v } : {
+    error: `refreshes must list the names of the sources the program writes, got ${describeValue2(v)}`
+  }
+);
+var settingsWrites = required(
+  {
+    type: "array",
+    minItems: 1,
+    items: {
+      oneOf: [
+        objectJson({ key: text3, value: text3 }),
+        objectJson({
+          placement: text3,
+          segment: { json: text3.json, required: false },
+          setting: text3,
+          value: text3
+        })
+      ]
+    }
+  },
+  (raw) => {
+    if (!Array.isArray(raw) || raw.length === 0)
+      return { error: "settings needs at least one write" };
+    const writes2 = [];
+    for (const [index, item2] of raw.entries()) {
+      const invalid = {
+        error: `settings[${index}] needs a key, or a placement, a setting and optionally the placement's segment, and a string value`
+      };
+      if (!isPlainObject(item2) || typeof item2.value !== "string")
+        return invalid;
+      const { key, placement, segment, setting, value, ...rest3 } = item2;
+      const named3 = (v) => typeof v === "string" && v.length > 0;
+      if (Object.keys(item2).length === 2 && named3(key)) {
+        writes2.push({ key, value });
+      } else if (Object.keys(rest3).length === 0 && key === void 0 && named3(placement) && named3(setting) && (segment === void 0 || named3(segment))) {
+        writes2.push({
+          key: placementSettingKey(
+            { id: placement, segment: segment ?? placement },
+            setting
+          ),
+          value
+        });
+      } else return invalid;
+    }
+    return { value: writes2 };
+  }
+);
+var settingNames = {
+  type: "array",
+  items: { type: "string", minLength: 1 },
+  minItems: 1,
+  uniqueItems: true
+};
+var dealScope = required(
+  {
+    type: "object",
+    minProperties: 1,
+    additionalProperties: false,
+    properties: { globals: settingNames, placements: settingNames }
+  },
+  (raw) => {
+    if (!isPlainObject(raw) || Object.keys(raw).length === 0)
+      return { error: "deal needs globals or placements" };
+    const scope = {};
+    for (const [key, names] of Object.entries(raw)) {
+      if (key !== "globals" && key !== "placements")
+        return { error: `unknown deal scope "${key}"` };
+      if (!Array.isArray(names) || !names.length || !names.every(
+        (n) => typeof n === "string" && n.length > 0
+      ) || new Set(names).size !== names.length)
+        return {
+          error: `deal.${key} needs a nonempty list of distinct setting names`
+        };
+      scope[key] = names;
+    }
+    return { value: scope };
+  }
+);
+var composition = required(
+  { type: "array", minItems: 2, items: { type: "string", minLength: 1 } },
+  (v) => Array.isArray(v) && v.length >= 2 && v.every((item2) => typeof item2 === "string" && item2 !== "") ? { value: [v[0], ...v.slice(1)] } : {
+    error: `do must list at least two action names, got ${describeValue2(v)}`
+  }
+);
+var slash = required(
+  { type: "string", pattern: SLASH_LINE_PATTERN },
+  (v) => {
+    const parsed2 = parseSlashLine(v);
+    return parsed2.kind === "refused" ? { error: parsed2.reason } : { value: parsed2.line };
+  }
+);
+function readMembers(ctx, path42, raw, home, specs, refine) {
+  const out = {};
+  let valid = true;
+  for (const [name, spec] of Object.entries(specs)) {
+    if (!Object.hasOwn(raw, name) && !spec.required) {
+      if ("fallback" in spec) out[name] = spec.fallback();
+      continue;
+    }
+    const value = spec.parse(ctx, path42, name, raw, home);
+    if (value === void 0) valid = false;
+    else out[name] = value;
+  }
+  refine?.(out);
+  return valid ? out : null;
+}
+var animation = {
+  ...choice(["reel"], 'must be "reel"'),
+  required: false
+};
+function sharedFields(key) {
+  const layers = LAYER_CHOICES[key];
+  return layers ? {
+    animate: animation,
+    on: gestures,
+    unavailable: availability,
+    layer: defaulted(
+      choice(layers, "must be one of " + layers.join(", ")),
+      () => DEFAULT_WRITE_LAYER
+    )
+  } : { animate: animation, on: gestures, unavailable: availability };
+}
+function unknownKeys(ctx, path42, raw, key, keys3) {
+  for (const name of Object.keys(raw)) {
+    if (keys3.includes(name)) continue;
+    issue(
+      ctx,
+      path42 + "." + name,
+      name === "layer" && !LAYER_CHOICES[key] ? `a ${key} action writes no config, so it names no layer. Expected only: ${keys3.join(", ")}` : `Unknown key "${name}" on a ${key} action. Expected only: ${keys3.join(", ")}`
+    );
+  }
+}
+function arm2(key, members, project, description, refine) {
+  const shared = sharedFields(key);
+  const declared = { ...members, ...shared };
+  const keys3 = Object.keys(declared);
+  return {
+    keys: keys3,
+    json: {
+      ...objectJson(declared),
+      ...description === void 0 ? {} : { description }
+    },
+    parse(ctx, path42, raw, home) {
+      const before = ctx.issues.length;
+      unknownKeys(ctx, path42, raw, key, keys3);
+      const extras = readMembers(ctx, path42, raw, home, shared);
+      const body = readMembers(
+        ctx,
+        path42,
+        raw,
+        home,
+        members,
+        (available) => refine?.(available, ctx, path42)
+      );
+      if (body === null || !extras || ctx.issues.length !== before) return null;
+      const { on: on2, unavailable: unavailable3, ...layer } = extras;
+      return Object.assign(
+        {},
+        project(body),
+        layer,
+        on2 && Object.keys(on2).length ? { on: on2 } : {},
+        unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
+      );
+    }
+  };
+}
+function sole(a) {
+  return { arms: [a], select: () => a };
+}
+function marker(member) {
+  const key = Object.keys(member)[0];
+  return sole(
+    arm2(
+      key,
+      { [key]: choice([true], "must be the literal true") },
+      () => member
+    )
+  );
+}
+function writes(key) {
+  const end = key === "set" ? "set-state" : "set-config";
+  const destination = wireField(clickValue, key + " key");
+  const address = (value) => key === "set" ? { set: value } : { persist: value };
+  function source2(name, specs, project, check, description) {
+    return {
+      name,
+      arm: arm2(
+        key,
+        { [key]: destination, ...specs },
+        (p2) => {
+          const declared = p2;
+          return project(p2, declared[key]);
+        },
+        description,
+        (available, ctx, path42) => {
+          const reason = check?.(available);
+          if (reason) issue(ctx, path42 + "." + name, reason);
+        }
+      )
+    };
+  }
+  const position = {
+    anchor: wireField(layoutComponent),
+    relation: choice(["before", "after"], 'must be "before" or "after"')
+  };
+  const entries2 = [
+    source2("to", { to: wireField(clickValue, key + " value") }, (p2, v) => ({
+      ...address(v),
+      to: p2.to
+    })),
+    source2("from", { from: domain(clickValue, end) }, (p2, v) => ({
+      ...address(v),
+      from: p2.from
+    })),
+    source2(
+      "min",
+      { min: integer, max: integer, by: increment },
+      (p2, v) => ({ ...address(v), min: p2.min, max: p2.max, by: p2.by }),
+      (v) => v.min === void 0 || v.max === void 0 || v.min < v.max ? null : `min (${v.min}) must be less than max (${v.max})`,
+      "The loader requires min to be less than max."
+    ),
+    source2("cycle", { cycle: words2(2, clickValue, end) }, (p2, v) => ({
+      ...address(v),
+      cycle: p2.cycle
+    })),
+    ...key === "set" ? [
+      source2(
+        "toggleMember",
+        { toggleMember: choice([true], "must be the literal true") },
+        (p2, set2) => ({ set: set2, toggleMember: p2.toggleMember })
+      ),
+      source2(
+        "int",
+        { int: choice([true], "must be the literal true") },
+        (p2, set2) => ({ set: set2, int: p2.int })
+      )
+    ] : [
+      source2(
+        "removeSegment",
+        { removeSegment: wireField(layoutComponent) },
+        (p2, persist) => ({ persist, ...p2 })
+      ),
+      source2(
+        "insertSegment",
+        { insertSegment: wireField(layoutComponent), ...position },
+        (p2, persist) => ({ persist, ...p2 })
+      ),
+      source2(
+        "insertSegmentFrom",
+        { insertSegmentFrom: domain(layoutComponent, end), ...position },
+        (p2, persist) => ({ persist, ...p2 })
+      )
+    ]
+  ];
+  return {
+    arms: entries2.map((e) => e.arm),
+    select(raw, ctx, path42, home) {
+      const found3 = entries2.filter((e) => Object.hasOwn(raw, e.name));
+      if (found3.length === 1) return found3[0].arm;
+      destination.parse(ctx, path42, key, raw, home);
+      return {
+        error: `a ${key} action declares exactly one value source: ${entries2.map((e) => e.name).join(", ")}${found3.length ? " \u2014 found: " + found3.map((e) => e.name).join(", ") : ""}`
+      };
+    }
+  };
+}
+var presetVerbs = {
+  save: arm2("preset", { preset: choice(["save"], 'must be "save"') }, (p2) => p2),
+  delete: arm2(
+    "preset",
+    { preset: choice(["delete"], 'must be "delete"'), name: text3 },
+    (p2) => p2
+  )
+};
+var registry = {
+  deal: sole(arm2("deal", { deal: dealScope }, (p2) => p2)),
+  settings: sole(arm2("settings", { settings: settingsWrites }, (p2) => p2)),
+  set: writes("set"),
+  persist: writes("persist"),
+  copy: sole(arm2("copy", { copy: text3 }, (p2) => p2)),
+  open: sole(arm2("open", { open: text3 }, (p2) => p2)),
+  reset: sole(
+    arm2("reset", { reset: wireField(clickValue, "reset key") }, (p2) => p2)
+  ),
+  undo: marker({ undo: true }),
+  redo: marker({ redo: true }),
+  back: marker({ back: true }),
+  rewind: marker({ rewind: true }),
+  revert: marker({ revert: true }),
+  save: marker({ save: true }),
+  preset: {
+    arms: Object.values(presetVerbs),
+    select(raw) {
+      const verb = raw.preset;
+      return typeof verb === "string" && Object.hasOwn(presetVerbs, verb) ? presetVerbs[verb] : {
+        error: `preset must be ${Object.keys(presetVerbs).map((name) => JSON.stringify(name)).join(" or ")}, got ${describeValue2(verb)}`
+      };
+    }
+  },
+  themeDefault: sole(
+    arm2(
+      "themeDefault",
+      { themeDefault: choice(["save"], 'must be "save"') },
+      (p2) => p2
+    )
+  ),
+  slash: sole(arm2("slash", { slash }, (p2) => p2)),
+  run: sole(
+    arm2(
+      "run",
+      {
+        run: programInFile,
+        env: defaulted(environment, () => ({})),
+        refreshes: defaulted(refresh, () => [])
+      },
+      ({ run: run2, env: env2, refreshes }) => ({ ...run2, env: env2, refreshes })
+    )
+  ),
+  do: sole(arm2("do", { do: composition }, (p2) => p2))
+};
+var keys2 = Object.keys(registry);
+function actionSource(write, raw) {
+  const key = raw[write];
+  if (typeof key !== "string") return raw;
+  const spell2 = actionValueSpelling(write, key);
+  if (spell2 === void 0) return raw;
+  if (typeof raw.to === "string") return { ...raw, to: spell2(raw.to) };
+  const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
+  const members = raw[memberField];
+  return Array.isArray(members) ? {
+    ...raw,
+    [memberField]: members.map(
+      (m) => typeof m === "string" ? spell2(m) : m
+    )
+  } : raw;
+}
+function validateActionDecl(ctx, path42, raw, home) {
+  if (!isPlainObject(raw)) {
+    issue(
+      ctx,
+      path42,
+      `${path42} must be an action object, got ${describeType(raw)}`
+    );
+    return null;
+  }
+  const present = keys2.filter((k) => Object.hasOwn(raw, k));
+  if (present.length !== 1) {
+    issue(
+      ctx,
+      path42,
+      `action must declare exactly one of: ${keys2.join(", ")}${present.length > 1 ? " (found: " + present.join(", ") + ")" : ""}`
+    );
+    return null;
+  }
+  const key = present[0];
+  const family = registry[key];
+  const selected2 = family.select(raw, ctx, path42, home);
+  if ("error" in selected2) {
+    readMembers(ctx, path42, raw, home, sharedFields(key));
+    unknownKeys(ctx, path42, raw, key, [
+      ...new Set(family.arms.flatMap((a) => a.keys))
+    ]);
+    issue(ctx, path42, selected2.error);
+    return null;
+  }
+  const source2 = key === "set" || key === "persist" ? actionSource(key, raw) : raw;
+  return selected2.parse(ctx, path42, source2, home);
+}
+
+// src/config/loader/plugins.ts
+function droppedPluginNotice(d) {
+  return `plugin ${d.path} was not loaded: ${d.reason}`;
+}
+function droppedPluginAdvisory(d) {
+  return advisory(["dropped-plugin", d.path], droppedPluginNotice(d));
+}
+var DEFINITION_KEYS = /* @__PURE__ */ new Set([
+  "data",
+  "sources",
+  "variables",
+  "segments",
+  "helpers",
+  "actions"
+]);
+var DEFINITION_FILE = "plugin.json5";
+function pluginDefinitionProblem(file) {
+  return import_path_browserify8.default.basename(file) === DEFINITION_FILE ? null : `a plugin is a folder holding its ${DEFINITION_FILE}, and the folder's name is the plugin's: move this file to <dir>/<name>/${DEFINITION_FILE} and list that`;
+}
+var PLUGIN_NAME = /^[a-z][a-z0-9_]*$/;
+function pluginDefinition(definition, scope) {
+  const name = import_path_browserify8.default.basename(import_path_browserify8.default.dirname(definition));
+  return PLUGIN_NAME.test(name) ? { path: definition, scope, name } : { path: definition, scope, name: void 0 };
+}
+function pluginDataVar(ns) {
+  return `${ns}.data`;
+}
+var STORAGE_FOLDER = "session";
+function sessionFileName(sessionId2) {
+  return `${sessionId2}.json`;
+}
+function attempt(run2) {
+  try {
+    return { ok: true, value: run2() };
+  } catch (err) {
+    return { ok: false, reason: reasonOf(err) };
+  }
+}
+function reasonOf(err) {
+  if (err instanceof ConfigError) {
+    return err.issues.map(
+      (i) => i.path === "" || i.message.includes(i.path) ? i.message : `${i.path}: ${i.message}`
+    ).join("; ");
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+function pluginList(raw) {
+  return Array.isArray(raw) && raw.every((p2) => typeof p2 === "string" && p2 !== "") ? raw : void 0;
+}
+function listedPath(ref2, from, home) {
+  return resolveUserPath(import_path_browserify8.default.dirname(from), ref2, home);
+}
+function listedPlugins(refs, from, listed) {
+  const unread3 = refs.filter((ref2) => !Object.hasOwn(listed, ref2));
+  if (unread3.length > 0) {
+    throw new ConfigError(
+      from,
+      unread3.map((ref2) => ({
+        path: "plugins",
+        message: `${JSON.stringify(ref2)} is listed, and its definition was not read with ${from}: the list changed since the config was discovered`
+      }))
+    );
+  }
+  return refs.map((ref2) => listed[ref2]);
+}
+function applyPlugins(files, ctx, base, validate) {
+  const taken2 = /* @__PURE__ */ new Map();
+  return files.reduce(
+    (layer, found3) => {
+      const definition = pluginDefinition(found3.path, found3.scope);
+      const file = definition.path;
+      const ns = definition.name === void 0 ? void 0 : pluginNs(definition);
+      const drop2 = (reason2, config) => {
+        const rendering = new Map(layer.rendering);
+        if (ns !== void 0 && config !== layer.config) rendering.delete(ns);
+        return {
+          ...layer,
+          config,
+          rendering,
+          dropped: [...layer.dropped, { ...definition, reason: reason2 }]
+        };
+      };
+      const reason = pluginDefinitionProblem(file);
+      if (reason !== null) {
+        return drop2(
+          reason,
+          ns === void 0 ? layer.config : tombstone(withoutPlugin(layer.config, ns), ns, {
+            ...definition,
+            reason
+          })
+        );
+      }
+      if (definition.name === void 0 || ns === void 0) {
+        return drop2(
+          `its folder "${import_path_browserify8.default.basename(import_path_browserify8.default.dirname(file))}" is not a plugin name (one matching ${PLUGIN_NAME}: it prefixes every name the plugin declares)`,
+          layer.config
+        );
+      }
+      const first2 = taken2.get(ns);
+      if (first2 !== void 0) {
+        return drop2(
+          `plugin "${definition.name}" is already listed, from ${first2}`,
+          layer.config
+        );
+      }
+      taken2.set(ns, file);
+      const under2 = withoutPlugin(layer.config, ns);
+      const read3 = found3.definition;
+      const merged = read3.kind === "unreadable" ? { ok: false, reason: read3.error } : attempt(() => {
+        const source2 = read3.text;
+        const config = mergeWithDefault(
+          fragmentOf(
+            file,
+            read3,
+            definition,
+            { source: source2, json: import_json53.default.parse(source2) },
+            ctx
+          ),
+          under2
+        );
+        requireOneSourcePerFile(file, ns, config);
+        validate(config, ns, under2 !== layer.config);
+        return config;
+      });
+      if (merged.ok) {
+        return {
+          ...layer,
+          config: merged.value,
+          loaded: [...layer.loaded, definition],
+          rendering: new Map([...layer.rendering, [ns, definition]])
+        };
+      }
+      const dropped2 = { ...definition, reason: merged.reason };
+      return drop2(merged.reason, tombstone(under2, ns, dropped2));
+    },
+    { config: base.config, rendering: base.rendering, loaded: [], dropped: [] }
+  );
+}
+function withoutPlugin(config, plugin) {
+  const owned = ownedBy(plugin);
+  const keep3 = (r) => Object.fromEntries(Object.entries(r).filter(([name]) => !owned(name)));
+  const held = [
+    config.variables,
+    config.segments,
+    config.helpers,
+    config.actions
+  ].some((r) => Object.keys(r).some(owned));
+  if (!held) return config;
+  return {
+    ...config,
+    variables: keep3(config.variables),
+    segments: keep3(config.segments),
+    helpers: keep3(config.helpers),
+    actions: keep3(config.actions)
+  };
+}
+function tombstone(config, ns, dropped2) {
+  return {
+    ...config,
+    variables: {
+      ...config.variables,
+      [ns]: {
+        kind: "dropped",
+        reason: droppedPluginNotice(dropped2),
+        definition: dropped2.path
+      }
+    }
+  };
+}
+function tombstonesOf(config) {
+  const tombstones = Object.entries(config.variables).flatMap(
+    ([ns, v]) => v.kind === "dropped" ? [{ ns, definition: v.definition, notice: v.reason }] : []
+  );
+  return (name) => tombstones.find(({ ns }) => ownedBy(ns)(name));
+}
+function dropsOwning(layer, beneath) {
+  const tombstoned = tombstonesOf(layer.config);
+  const rendering = [...layer.rendering.keys()].map(ownedBy);
+  const unnamed = [...beneath, ...layer.dropped].filter(
+    (d) => d.name === void 0
+  );
+  return (name) => {
+    const scope = scopeOf(name);
+    if (scope === void 0) return [];
+    const cause = tombstoned(name);
+    if (cause !== void 0)
+      return [{ definition: cause.definition, notice: cause.notice }];
+    if (rendering.some((owns) => owns(name))) return [];
+    return unnamed.filter((d) => d.scope === scope).map((d) => ({ definition: d.path, notice: droppedPluginNotice(d) }));
+  };
+}
+function withDroppedPlacements(config, owning, inserted) {
+  const placements = presetNames(config.presets).flatMap((preset) => [...walkNodes(presetRoot(config, preset).node)]).flatMap((node) => node.kind === "segment" ? [node] : []);
+  const names = /* @__PURE__ */ new Set([
+    ...placements.map((n) => n.name),
+    ...inserted,
+    ...Object.keys(config.segments)
+  ]);
+  const caused = [...names].map((name) => ({ name, cause: owning(name) })).filter(({ cause }) => cause.length > 0);
+  const standIns = Object.fromEntries(
+    caused.map(({ name, cause }) => [
+      name,
+      standIn3(
+        name,
+        cause.map((c) => c.notice),
+        placements.filter((n) => n.name === name)
+      )
+    ])
+  );
+  const tombstoned = tombstonesOf(config);
+  const anyTombstone = Object.values(config.variables).some(
+    (v) => v.kind === "dropped"
+  );
+  const templates = anyTombstone ? Object.values(config.segments).flatMap((seg2) => [
+    ...SEGMENT_TEMPLATE_FIELDS.flatMap(
+      (f) => seg2[f] === void 0 ? [] : [seg2[f]]
+    ),
+    // A partial can bind an action exactly as template/bg/fg/when can —
+    // its own calls must stand in for a dropped plugin's action too
+    // (candybar-templates-zh8b.53s).
+    ...Object.values(seg2.partials)
+  ]) : [];
+  const doMembers = anyTombstone ? Object.values(config.actions).flatMap(actionMembers) : [];
+  const missing = (names2, declared) => [...new Set(names2)].flatMap((name) => {
+    const cause = name in declared ? void 0 : tombstoned(name);
+    return cause === void 0 ? [] : [[name, cause]];
+  });
+  const actionStandIns = missing(
+    [
+      ...templates.flatMap(
+        (t2) => templateActionRefs(t2, config.helpers).map((r) => r.name)
+      ),
+      ...doMembers
+    ],
+    config.actions
+  );
+  const helperStandIns = missing(
+    templates.flatMap((t2) => [...templateHelperCalls(t2, config.helpers)]),
+    config.helpers
+  );
+  const lowered = Object.entries(config.actions).flatMap(([name, a]) => {
+    if (!("run" in a)) return [];
+    const gone = new Map(missing(a.refreshes, config.variables));
+    return gone.size === 0 ? [] : [
+      {
+        name,
+        action: {
+          ...a,
+          refreshes: a.refreshes.filter((r) => !gone.has(r))
+        },
+        causes: [...gone.values()]
+      }
+    ];
+  });
+  const reached = /* @__PURE__ */ new Set([
+    ...caused.flatMap(({ cause }) => cause.map((c) => c.definition)),
+    ...[...actionStandIns, ...helperStandIns].map(([, c]) => c.definition),
+    ...lowered.flatMap(({ causes }) => causes.map((c) => c.definition))
+  ]);
+  return {
+    config: {
+      ...config,
+      segments: { ...config.segments, ...resolveSegments(standIns) },
+      // An action's copy reads the tombstone: the cell binding it renders ⚠
+      // with the drop.
+      actions: {
+        ...config.actions,
+        ...Object.fromEntries(
+          lowered.map(({ name, action: action2 }) => [name, action2])
+        ),
+        ...Object.fromEntries(
+          actionStandIns.map(([name, { ns }]) => [
+            name,
+            { copy: `{{ .${ns} }}` }
+          ])
+        )
+      },
+      // A helper is called with the caller's dot, so its stand-in cannot
+      // read the tombstone by path: the drop's notice is baked in.
+      helpers: {
+        ...config.helpers,
+        ...Object.fromEntries(
+          helperStandIns.map(([name, c]) => [
+            name,
+            `{{ fail ${JSON.stringify(c.notice)} }}`
+          ])
+        )
+      }
+    },
+    reached
+  };
+}
+function standIn3(name, cause, placements) {
+  const text7 = `\u26A0 ${name}: ${cause.join("; ")}`;
+  const values2 = /* @__PURE__ */ new Map();
+  for (const n of placements) {
+    for (const [key, value] of Object.entries(n.settings ?? {})) {
+      const prev = values2.get(key);
+      values2.set(key, prev === void 0 ? [value] : [...prev, value]);
+    }
+  }
+  const settings = Object.fromEntries(
+    [...values2].map(([key, vs]) => [key, settingFor(key, vs)])
+  );
+  return {
+    template: `{{ ${JSON.stringify(text7)} }}`,
+    bg: "error",
+    description: "stands in for a segment whose plugin did not load",
+    settings
+  };
+}
+function settingFor(label3, values2) {
+  const [first2] = values2;
+  const numbers = values2.filter((v) => typeof v === "number");
+  return typeof first2 === "boolean" ? { label: label3, domain: { kind: "bool" }, default: first2 } : typeof first2 === "number" ? {
+    label: label3,
+    domain: {
+      kind: "range",
+      min: Math.min(...numbers),
+      max: Math.max(...numbers),
+      step: 1
+    },
+    default: first2
+  } : {
+    label: label3,
+    domain: { kind: "words", words: [...new Set(values2.map(String))] },
+    default: first2
+  };
+}
+function fragmentOf(file, { dir, storage }, id3, { source: source2, json: json2 }, { home }) {
+  const ns = pluginNs(id3);
+  const issues = [];
+  const fail2 = () => {
+    throw new ConfigError(file, issues);
+  };
+  if (!isPlainObject(json2)) {
+    issues.push({
+      path: "",
+      message: `a plugin definition must be an object, got ${describeType(json2)}`
+    });
+    return fail2();
+  }
+  for (const key of Object.keys(json2)) {
+    if (!DEFINITION_KEYS.has(key)) {
+      issues.push({
+        path: key,
+        message: key === "plugin" ? `a plugin definition does not name itself: its name is its folder's ("${import_path_browserify8.default.basename(import_path_browserify8.default.dirname(file))}") \u2014 remove "plugin"` : `a plugin definition may not declare "${key}". Expected only: ${[...DEFINITION_KEYS].join(", ")}`
+      });
+    }
+  }
+  const dataPath = json2.data === void 0 ? void 0 : dataPathOf(json2.data, file, home, issues);
+  const sources = json2.sources === void 0 ? {} : sourcesOf(json2.sources, storage, issues);
+  if (issues.length > 0) return fail2();
+  const ctx = {
+    source: source2,
+    issues,
+    allowedPalettes: new Set(listResolvablePaletteNames()),
+    groups: [],
+    unplaced: [],
+    inherited: []
+  };
+  const data = dataPath === void 0 ? {} : validateVariables(ctx, "data", {
+    [pluginDataVar(ns)]: {
+      kind: "file",
+      path: dataPath,
+      parse: { json: true },
+      cache: { watch_file: dataPath },
+      default: {}
+    }
+  });
+  const variables = validateVariables(ctx, "variables", json2.variables);
+  for (const [table, names] of [
+    ["variables", Object.keys(variables)],
+    ["sources", Object.keys(sources)]
+  ]) {
+    if (names.includes("data")) {
+      issues.push({
+        path: `${table}.data`,
+        message: `"data" names the plugin's data file (.${pluginDataVar(ns)}), declared by the definition's own "data" key: give this ${table === "sources" ? "source" : "variable"} another name`
+      });
+    }
+  }
+  for (const name of Object.keys(sources)) {
+    if (Object.hasOwn(variables, name)) {
+      issues.push({
+        path: `sources.${name}`,
+        message: `source "${name}" and variable "${name}" are one name (.${ns}.${name}): give one of them another name`
+      });
+    }
+  }
+  const authored = {
+    variables: {
+      ...data,
+      ...prefixed(ns, sources),
+      ...prefixed(
+        ns,
+        Object.fromEntries(
+          Object.entries(variables).map(([name, decl]) => [
+            name,
+            stateKeyUnder(ns, decl)
+          ])
+        )
+      )
+    },
+    segments: prefixed(
+      ns,
+      stateKeysUnder(ns, validateSegments(ctx, json2.segments, /* @__PURE__ */ new Set()))
+    ),
+    helpers: prefixed(ns, validateHelpers(ctx, json2.helpers)),
+    // [LAW:one-source-of-truth] A plugin's `run` runs in its folder, the
+    // real path its storage is resolved under.
+    actions: prefixed(
+      ns,
+      setKeysUnder(ns, validateActions(ctx, json2.actions, { dir }))
+    )
+  };
+  issues.push(...wrongScopeRefs(authored, id3));
+  const fragment = boundToSelf(ns, authored);
+  refuseMintedKeys(ctx, fragment, checkMenuDecls(ctx, fragment));
+  for (const [where, template] of fragmentTemplates(fragment)) {
+    try {
+      SYNTAX_ENGINE.parse(template);
+    } catch (e) {
+      issues.push({
+        path: where,
+        message: `Template parse error in ${where}: ${e.message}`
+      });
+    }
+  }
+  if (issues.length > 0) fail2();
+  return fragment;
+}
+function boundToSelf(ns, fragment) {
+  const bind3 = (template) => bindSelf(template, SELF, ns);
+  const bindBody = (body) => bindSelf(body, SELF, ns, true);
+  const named3 = (name) => ownedBy(SELF)(name) ? `${ns}${name.slice(SELF.length)}` : name;
+  const each = (table, f) => Object.fromEntries(
+    Object.entries(table ?? {}).map(([name, value]) => [name, f(value)])
+  );
+  return {
+    ...fragment,
+    variables: each(
+      fragment.variables,
+      (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
+    ),
+    segments: each(fragment.segments, (seg2) => ({
+      ...seg2,
+      ...Object.fromEntries(
+        SEGMENT_TEMPLATE_FIELDS.flatMap(
+          (f) => seg2[f] === void 0 ? [] : [[f, bind3(seg2[f])]]
+        )
+      ),
+      // A partial is a template surface of its segment, same as
+      // template/bg/fg/when — `self` binds inside one exactly as it does
+      // there (candybar-templates-zh8b.53s).
+      ...seg2.partials !== void 0 && {
+        partials: each(seg2.partials, bindBody)
+      },
+      ...seg2.vars !== void 0 && {
+        vars: each(
+          seg2.vars,
+          (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
+        )
+      }
+    })),
+    helpers: each(fragment.helpers, bindBody),
+    actions: each(
+      fragment.actions,
+      (a) => mapActionNames(mapActionTemplates(a, bind3), named3)
+    )
+  };
+}
+function selfDepends(v, named3) {
+  return hasCacheField(v) && v.cache.kind === "depends_on" ? {
+    ...v,
+    cache: {
+      kind: "depends_on",
+      depends_on: v.cache.depends_on.map(named3)
+    }
+  } : v;
+}
+function mapActionNames(a, f) {
+  const seg2 = "segments.";
+  const out = { ...a };
+  if ("do" in out)
+    out.do = out.do.map((m) => f(m, "do"));
+  if (out.on !== void 0)
+    out.on = Object.fromEntries(
+      Object.entries(out.on).map(([gesture, target]) => [
+        gesture,
+        f(target, "on")
+      ])
+    );
+  if (out.unavailable !== void 0)
+    out.unavailable = f(out.unavailable, "unavailable");
+  if ("removeSegment" in out)
+    out.removeSegment = f(out.removeSegment, "removeSegment");
+  if ("insertSegment" in out)
+    out.insertSegment = f(out.insertSegment, "insertSegment");
+  if ("anchor" in out) out.anchor = f(out.anchor, "anchor");
+  if ("persist" in out && out.persist.startsWith(seg2))
+    out.persist = seg2 + f(out.persist.slice(seg2.length), "persist");
+  return out;
+}
+var SEGMENT_TEMPLATE_FIELDS = [
+  "template",
+  "bg",
+  "fg",
+  "when"
+];
+function wrongScopeRefs(fragment, id3) {
+  const helpers = fragment.helpers ?? {};
+  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id3.scope).map(
+    (scope) => ({ scope, ns: pluginNs({ scope, name: id3.name }) })
+  );
+  const issues = /* @__PURE__ */ new Map();
+  const check = (where, ref2, read3) => {
+    const other = elsewhere.find(({ ns }) => ownedBy(ns)(ref2));
+    if (other === void 0) return;
+    const dot = read3 ? "." : "";
+    issues.set(`${where}\0${ref2}`, {
+      path: where,
+      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id3)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
+    });
+  };
+  const templates = [
+    ...[...fragmentTemplates(fragment)].filter(
+      ([where]) => !where.startsWith("helpers.")
+    ),
+    ...Object.entries(helpers).map(
+      ([name, body]) => [`helpers.${name}`, body]
+    )
+  ];
+  for (const [where, template] of templates) {
+    for (const [ref2, via] of templateReads(template, helpers))
+      if (via === null) check(where, ref2, true);
+    for (const { name, via } of templateActionRefs(template, helpers))
+      if (via === null) check(where, name, false);
+    for (const name of templateHelperCalls(template, {}))
+      check(where, name, false);
+  }
+  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
+    mapActionNames(a, (ref2, field2) => {
+      check(`actions.${name}.${field2}`, ref2, false);
+      return ref2;
+    });
+  }
+  const variables = [
+    ...Object.entries(fragment.variables ?? {}).map(
+      ([name, v]) => [`variables.${name}`, v]
+    ),
+    ...Object.entries(fragment.segments ?? {}).flatMap(
+      ([seg2, decl]) => Object.entries(decl.vars ?? {}).map(
+        ([name, v]) => [`segments.${seg2}.vars.${name}`, v]
+      )
+    )
+  ];
+  for (const [where, v] of variables) {
+    if (hasCacheField(v) && v.cache.kind === "depends_on")
+      for (const d of v.cache.depends_on)
+        check(`${where}.cache.depends_on`, d, false);
+  }
+  return [...issues.values()];
+}
+function* fragmentTemplates(fragment) {
+  for (const [name, v] of Object.entries(fragment.variables ?? {})) {
+    for (const [field2, t2] of variableTemplates(v)) {
+      yield [`variables.${name}.${field2}`, t2];
+    }
+  }
+  for (const [name, seg2] of Object.entries(fragment.segments ?? {})) {
+    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
+      const t2 = seg2[field2];
+      if (t2 !== void 0) yield [`segments.${name}.${field2}`, t2];
+    }
+    for (const [partialName, body] of Object.entries(seg2.partials ?? {})) {
+      yield [`segments.${name}.partials.${partialName}`, body];
+    }
+    for (const [varName, v] of Object.entries(seg2.vars ?? {})) {
+      for (const [field2, t2] of variableTemplates(v)) {
+        yield [`segments.${name}.vars.${varName}.${field2}`, t2];
+      }
+    }
+  }
+  for (const [name, body] of Object.entries(fragment.helpers ?? {})) {
+    yield [`helpers.${name}`, `{{ define "${name}" }}${body}{{ end }}`];
+  }
+  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
+    for (const [field2, source2] of actionTemplates(a)) {
+      yield [`actions.${name}.${field2}`, source2];
+    }
+  }
+}
+function prefixed(ns, decls) {
+  return Object.fromEntries(
+    Object.entries(decls).map(([name, d]) => [`${ns}.${name}`, d])
+  );
+}
+function keyUnder(ns, key) {
+  return `${ns}.${key}`;
+}
+function stateKeyUnder(ns, decl) {
+  return decl.kind === "state" ? { ...decl, key: keyUnder(ns, decl.key) } : decl;
+}
+function stateKeysUnder(ns, segments) {
+  return Object.fromEntries(
+    Object.entries(segments).map(([name, seg2]) => [
+      name,
+      seg2.vars === void 0 ? seg2 : {
+        ...seg2,
+        vars: Object.fromEntries(
+          Object.entries(seg2.vars).map(([v, decl]) => [
+            v,
+            stateKeyUnder(ns, decl)
+          ])
+        )
+      }
+    ])
+  );
+}
+function setKeysUnder(ns, actions) {
+  return Object.fromEntries(
+    Object.entries(actions).map(([name, a]) => [
+      name,
+      "set" in a ? { ...a, set: keyUnder(ns, a.set) } : "run" in a ? { ...a, refreshes: a.refreshes.map((r) => keyUnder(ns, r)) } : a
+    ])
+  );
+}
+var SOURCE_NAME = PLUGIN_NAME;
+var BUILT_SOURCE = {
+  scope: "session",
+  refresh: { watch: true },
+  read: { file: { json: true } }
+};
+function sourcesOf(sources, storage, issues) {
+  if (!isPlainObject(sources)) {
+    issues.push({
+      path: "sources",
+      message: `"sources" must be an object of named sources, got ${describeType(sources)}`
+    });
+    return {};
+  }
+  const built = JSON.stringify(BUILT_SOURCE);
+  const lowered = {};
+  for (const [name, source2] of Object.entries(sources)) {
+    const at = `sources.${name}`;
+    if (!SOURCE_NAME.test(name)) {
+      issues.push({
+        path: at,
+        message: `source name "${name}" is not one identifier (one matching ${SOURCE_NAME}: it is the last segment of .<scope>.<plugin>.${name})`
+      });
+      continue;
+    }
+    const wrong = unbuilt(source2, BUILT_SOURCE, at);
+    for (const { field: field2, is: is2 } of wrong) {
+      issues.push({
+        path: field2,
+        message: `${field2} ${is2}: what is built is a source ${built} \u2014 a session's JSON file in the plugin's managed storage, re-read when it changes`
+      });
+    }
+    if (wrong.length === 0) lowered[name] = { kind: "source", storage };
+  }
+  return lowered;
+}
+function requireOneSourcePerFile(file, plugin, config) {
+  const readers2 = Object.entries(config.variables).reduce(
+    (byFile, [name, v]) => {
+      if (v.kind !== "source") return byFile;
+      const read3 = sourceFileOf(v);
+      return byFile.set(read3, [...byFile.get(read3) ?? [], name]);
+    },
+    /* @__PURE__ */ new Map()
+  );
+  const owned = ownedBy(plugin);
+  const issues = [...readers2].filter(([, names]) => names.length > 1 && names.some(owned)).map(([read3, names]) => ({
+    path: `sources.${names.find(owned).slice(`${plugin}.`.length)}`,
+    message: `sources ${names.map((n) => `.${n}`).join(" and ")} read the same file, ${read3}: a session's file is one document, read by one source`
+  }));
+  if (issues.length > 0) throw new ConfigError(file, issues);
+}
+function sourceFileOf(source2) {
+  return import_path_browserify8.default.join(source2.storage, sessionFileName("<session id>"));
+}
+function unbuilt(authored, built, at) {
+  if (!isPlainObject(built) || !isPlainObject(authored)) {
+    return JSON.stringify(authored) === JSON.stringify(built) ? [] : [{ field: at, is: `is ${JSON.stringify(authored)}` }];
+  }
+  return [
+    .../* @__PURE__ */ new Set([...Object.keys(built), ...Object.keys(authored)])
+  ].flatMap((key) => {
+    const field2 = `${at}.${key}`;
+    if (!Object.hasOwn(built, key)) return [{ field: field2, is: "is not built" }];
+    if (!Object.hasOwn(authored, key)) return [{ field: field2, is: "is missing" }];
+    return unbuilt(authored[key], built[key], field2);
+  });
+}
+function dataPathOf(data, file, home, issues) {
+  if (typeof data === "string" && data !== "") {
+    return resolveUserPath(import_path_browserify8.default.dirname(file), data, home);
+  }
+  if (isCheckoutForm(data)) {
+    const rel = data.checkout;
+    const checkout = checkoutPathOf(rel);
+    if (checkout === null) {
+      issues.push({
+        path: "data.checkout",
+        message: `data.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
+      });
+      return void 0;
+    }
+    return { checkout };
+  }
+  if (isPlainObject(data) && "project" in data) {
+    issues.push({
+      path: "data.project",
+      message: `data: { project } is now data: { checkout }: the same path, relative to the root of the git checkout the session works in (a linked worktree is its own checkout)`
+    });
+    return void 0;
+  }
+  issues.push({
+    path: "data",
+    message: `"data" must be the path of the plugin's JSON data file relative to this definition, or { checkout: "<path>" } relative to the root of the session's checkout`
+  });
+  return void 0;
+}
+
+// src/config/loader/projections.ts
+init_globals();
+
+// src/template-engine/engine.ts
+init_globals();
+
+// src/template-engine/scope.ts
+init_globals();
+function buildScope(store) {
+  return makeProxy(store, store.scopeShape(), "");
+}
+var BAR_ROOT = /* @__PURE__ */ Symbol("Candybar template root");
+function isBarRoot(data) {
+  return typeof data === "object" && data !== null && BAR_ROOT in data;
+}
+function pluginContext(data, namespace) {
+  if (!isBarRoot(data)) return data;
+  const [scope, plugin] = namespace.split(".");
+  const plugins2 = Reflect.get(data, scope);
+  return typeof plugins2 === "object" && plugins2 !== null && plugin in plugins2 ? { self: Reflect.get(plugins2, plugin) } : {};
+}
+function makeProxy(store, shape, path42) {
+  return new Proxy(/* @__PURE__ */ Object.create(null), {
+    has(_, key) {
+      if (key === BAR_ROOT) return path42 === "";
+      if (typeof key !== "string") return false;
+      const fullKey = path42 + key;
+      if (shape.names.has(fullKey)) return !absentDocument(store, fullKey);
+      return shape.namespaces.has(fullKey);
+    },
+    get(_, key) {
+      if (typeof key !== "string") return void 0;
+      const fullKey = path42 + key;
+      if (shape.names.has(fullKey)) {
+        if (store.getKind(fullKey) !== "document") return store.read(fullKey);
+        const doc = store.readDocument(fullKey);
+        return doc.kind === "absent" ? void 0 : unwrapDocument(fullKey, doc);
+      }
+      return shape.namespaces.has(fullKey) ? makeProxy(store, shape, `${fullKey}.`) : void 0;
+    }
+  });
+}
+function placementScope(scope, settings, shownSettings = settings) {
+  return Object.create(scope, {
+    settings: { value: settings },
+    shownSettings: { value: shownSettings }
+  });
+}
+function absentDocument(store, name) {
+  return store.getKind(name) === "document" && store.readDocument(name).kind === "absent";
+}
+function unwrapDocument(name, doc) {
+  switch (doc.kind) {
+    case "ok":
+      return doc.value;
+    case "pending":
+      throw new PendingValueError(
+        name,
+        `variable "${name}" has no value yet: its source has not completed a scan`
+      );
+    case "failed":
+      throw new Error(`variable "${name}": ${doc.reason}`);
+  }
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+init_globals();
+function applyStyleToFragment(child, style2) {
+  return styleOver(asFragment(child), style2);
+}
+function styleOver(fragment, style2) {
+  return fragment.withFormat({ style: layerStyle(fragment.style, style2) });
+}
+function asFragment(child) {
+  if (!(child instanceof RichText)) {
+    throw new TypeError(`template function expected a RichText fragment, got ${typeof child === "object" ? Object.prototype.toString.call(child) : typeof child}`);
+  }
+  return child;
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+function attrFunc(style2) {
+  return {
+    fn: ((child) => applyStyleToFragment(child, style2)),
+    argTypes: ["liftable"],
+    arity: { kind: "exact" },
+    returnType: "T"
+  };
+}
+function colorSinkFunc(slot) {
+  return {
+    fn: ((spec, child) => applyStyleToFragment(child, new Style({ [slot]: ColorSpec.parse(spec) }))),
+    argTypes: ["string", "liftable"],
+    arity: { kind: "exact" },
+    returnType: "T"
+  };
+}
+function attrStyle(name, value) {
+  return new Style({ [name]: value });
+}
+function attributeFuncs() {
+  const out = {};
+  for (const name of ATTRIBUTE_NAMES) {
+    out[name] = attrFunc(attrStyle(name, true));
+    out[`not_${name}`] = attrFunc(attrStyle(name, false));
+  }
+  for (const [alias, canonical2] of Object.entries(ATTRIBUTE_SHORT_ALIASES)) {
+    out[alias] = attrFunc(attrStyle(canonical2, true));
+  }
+  for (const [spelling, kind] of UNDERLINE_SPELLINGS) {
+    out[spelling] = attrFunc(new Style({ underline: kind }));
+  }
+  for (const kind of UNDERLINE_KINDS) {
+    out[`not_${UNDERLINE[kind].spelling}`] = attrFunc(new Style({ underline: false }));
+  }
+  return out;
+}
+var styleSpecFunc = {
+  fn: ((spec, child) => {
+    return applyStyleToFragment(child, Style.parse(spec));
+  }),
+  argTypes: ["string", "liftable"],
+  arity: { kind: "exact" },
+  returnType: "T"
+};
+var linkFunc = {
+  fn: ((url, child) => {
+    return applyStyleToFragment(child, new Style({ link: url }));
+  }),
+  argTypes: ["string", "liftable"],
+  arity: { kind: "exact" },
+  returnType: "T"
+};
+function richTextStyleFuncs() {
+  return {
+    fg: colorSinkFunc("color"),
+    bg: colorSinkFunc("bgcolor"),
+    underlineColor: colorSinkFunc("underlineColor"),
+    ...attributeFuncs(),
+    link: linkFunc,
+    style: styleSpecFunc
+  };
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+init_globals();
+function asColor(value, func) {
+  let color;
+  try {
+    color = parseHexColor(value.trim());
+  } catch (cause) {
+    if (!(cause instanceof ColorParseError))
+      throw cause;
+    throw new TypeError(`${func} expected a color (#RRGGBB or #RRGGBBAA), got ${JSON.stringify(value)} \u2014 to use a palette name here, wrap it: ${func} (color ${JSON.stringify(value)}) \u2026`, { cause });
+  }
+  return computable(color, func, JSON.stringify(value));
+}
+function computable(color, func, written2) {
+  if (color.alpha === 0) {
+    throw new RangeError(`${func} got ${written2}, which is fully transparent: it draws no color of its own, so there is nothing to compute with \u2014 use the color of the surface it sits on, e.g. (color "background")`);
+  }
+  return color;
+}
+function colorFunc(argTypes, fn) {
+  return { fn, argTypes, arity: { kind: "exact" }, returnType: "string" };
+}
+function asAmount(value, func, param, range) {
+  const inRange = range === void 0 || value >= range.min && value <= range.max;
+  if (!Number.isFinite(value) || !inRange) {
+    const bound = range === void 0 ? "a finite number" : `within ${range.min}..${range.max} (${range.note})`;
+    throw new RangeError(`${func}'s ${param} must be ${bound}, got ${value}`);
+  }
+  return value;
+}
+var darkenFunc = colorFunc(["string", "int"], ((hex3, levels) => darken(asColor(hex3, "darken"), levels).hex));
+var lightenFunc = colorFunc(["string", "int"], ((hex3, levels) => darken(asColor(hex3, "lighten"), -levels).hex));
+var MIX_PCT_MAX = 100;
+var MIX_RANGE = { min: 0, max: MIX_PCT_MAX, note: "0 = from, 100 = toward" };
+var mixFunc = colorFunc(["string", "string", "float"], ((fromHex, towardHex, pct) => blendRgb(asColor(fromHex, "mix"), asColor(towardHex, "mix"), asAmount(pct, "mix", "percentage", MIX_RANGE) / MIX_PCT_MAX).hex));
+var RATIO_RANGE = {
+  min: 1,
+  max: 21,
+  note: "4.5 = AA body text, 3 = AA large text"
+};
+var contrastOnFunc = colorFunc(["string"], ((bgHex) => contrastFor(asColor(bgHex, "contrastOn")).hex));
+var ensureContrastFunc = (drawnAt) => colorFunc(["string", "string", "float"], ((fgHex, bgHex, ratio) => {
+  const { depth, terminal } = drawnAt();
+  return ensureContrast(asColor(fgHex, "ensureContrast"), asColor(bgHex, "ensureContrast"), asAmount(ratio, "ensureContrast", "ratio", RATIO_RANGE), depth, void 0, terminal).hex;
+}));
+var OKLCH_AXIS_FUNCS = {
+  hueShift: "shiftHue",
+  chromaScale: "scaleChroma",
+  lightnessScale: "scaleLightness",
+  lightnessShift: "shiftLightness"
+};
+function oklchAxisFuncs() {
+  const out = {};
+  for (const [axis, funcName] of Object.entries(OKLCH_AXIS_FUNCS)) {
+    const key = axis;
+    out[funcName] = colorFunc(["string", "float"], ((hex3, amount) => {
+      const themeKey = {
+        ...IDENTITY,
+        [key]: asAmount(amount, funcName, "amount")
+      };
+      return Oklch.fromRgba(asColor(hex3, funcName)).applyKey(themeKey).toRgba().hex;
+    }));
+  }
+  return out;
+}
+function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
+  return {
+    darken: darkenFunc,
+    lighten: lightenFunc,
+    mix: mixFunc,
+    contrastOn: contrastOnFunc,
+    ensureContrast: ensureContrastFunc(drawnAt),
+    ...oklchAxisFuncs()
+  };
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+init_globals();
+function colorStops(tail, palette) {
+  if (tail.length % 2 !== 0) {
+    throw new RangeError(`ramp's last stop (position ${String(tail[tail.length - 1])}) has no color \u2014 stops are <position> <color> pairs`);
+  }
+  const stops = [];
+  for (let i = 0; i < tail.length; i += 2) {
+    stops.push({
+      at: tail[i],
+      color: computable(resolveColorRef(palette, tail[i + 1]), "ramp", JSON.stringify(tail[i + 1]))
+    });
+  }
+  return stops;
+}
+function paletteFuncs(getPalette, place = {}) {
+  const { fit = () => slide, drawnAt = () => DRAWN_AT_TRUECOLOR } = place;
+  const colorFunc2 = {
+    fn: ((ref2) => resolveColorRef(getPalette(), ref2).hex),
+    argTypes: ["string"],
+    arity: { kind: "exact" },
+    returnType: "string"
+  };
+  const rampFunc = {
+    fn: ((value, ease, ...tail) => new ColorRamp(parseEasing(ease), colorStops(tail, getPalette())).at(value).hex),
+    argTypes: ["float", "string"],
+    arity: { kind: "alternating", minimum: 4 },
+    returnType: "string"
+  };
+  const textOnFunc = {
+    fn: ((intent, groundHex) => {
+      if (!isTextIntent(intent)) {
+        throw new RangeError(`textOn: ${JSON.stringify(intent)} is not a text intent \u2014 one of ${TEXT_INTENTS.map((i) => JSON.stringify(i)).join(", ")}`);
+      }
+      return textOn(getPalette(), intent, asColor(groundHex, "textOn"), { fit: fit(), drawnAt: drawnAt() }).hex;
+    }),
+    argTypes: ["string", "string"],
+    arity: { kind: "exact" },
+    returnType: "string"
+  };
+  return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+init_globals();
+var ValidityMark = class {
+  validity;
+  frame;
+  constructor(validity, frame2) {
+    this.validity = validity;
+    this.frame = frame2;
+  }
+};
+var HOST_CLOCK = Timeline.play(0);
+function pairs2(what, tail, value) {
+  if (tail.length % 2 !== 0) {
+    throw new RangeError(`last step (${String(tail[tail.length - 1])} s) has no ${what} \u2014 the arguments are <seconds> <${what}> pairs`);
+  }
+  const paired = [];
+  for (let i = 0; i < tail.length; i += 2) {
+    const seconds = tail[i];
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      throw new RangeError(`step ${i / 2} must be a positive number of seconds, got ${seconds}`);
+    }
+    paired.push({ seconds, value: value(tail[i + 1]) });
+  }
+  return paired;
+}
+var GLYPH_EFFECTS = {
+  ...GLYPH_EFFECT_CATALOGUE.loops,
+  typewriter: (element) => GLYPH_EFFECT_CATALOGUE.transitions.typewriter(element).effect,
+  scramble: (element) => GLYPH_EFFECT_CATALOGUE.transitions.scramble(element).effect,
+  backspace: (element) => GLYPH_EFFECT_CATALOGUE.transitions.backspace(element).effect,
+  scrambleOut: (element) => GLYPH_EFFECT_CATALOGUE.transitions.scrambleOut(element).effect
+};
+function glyphEffect(name) {
+  if (!Object.hasOwn(GLYPH_EFFECTS, name)) {
+    throw new RangeError(`unknown glyph effect ${JSON.stringify(name)}; expected one of ${Object.keys(GLYPH_EFFECTS).map((n) => JSON.stringify(n)).join(", ")}`);
+  }
+  return GLYPH_EFFECTS[name];
+}
+function withAnimation(config, frame2, options = {}) {
+  const timeline = options.timeline ?? (() => HOST_CLOCK);
+  const drawn = (what, animation3, at) => {
+    const t2 = finiteTime(what, at.time);
+    const shown = shownAt(Timeline.run(timeline(), animation3), t2, at);
+    return marked(shown.value, new ValidityMark(validityOf(shown, t2), at));
+  };
+  const startedAt = (start, animation3) => Timeline.run(Timeline.play(start), animation3);
+  const framesFunc = {
+    fn: ((...tail) => {
+      const frames = pairs2("frame", tail, asFragment).map(({ seconds, value }) => ({ seconds, text: value }));
+      return drawn("frames", new FrameSequence(frames), frame2());
+    }),
+    argTypes: ["float", "liftable"],
+    arity: { kind: "alternating", minimum: 2 },
+    returnType: "T"
+  };
+  const steppedFunc = {
+    fn: ((...tail) => {
+      const steps2 = pairs2("color", tail, (v) => asColor(v, "stepped"));
+      return drawn("stepped", Animation.map(stepSequence(steps2.map((s) => s.seconds)), (step4) => steps2[step4].value.hex), frame2());
+    }),
+    argTypes: ["float", "string"],
+    arity: { kind: "alternating", minimum: 2 },
+    returnType: "string"
+  };
+  const tweenFunc = {
+    fn: ((seconds, ease, start, from, to2) => drawn("tween", startedAt(start, tween(from, to2, { seconds, ease: parseEasing(ease) })), frame2())),
+    argTypes: ["float", "string", "float", "float", "float"],
+    arity: { kind: "exact" },
+    returnType: "float"
+  };
+  const loopFunc = {
+    fn: ((seconds, start) => drawn("loop", startedAt(start, Animation.continuous(WrapMode.loop(seconds))), frame2())),
+    argTypes: ["float", "float"],
+    arity: { kind: "exact" },
+    returnType: "float"
+  };
+  const glyphsFunc = {
+    fn: ((name, start, child) => {
+      const make = glyphEffect(name);
+      const fragment = asFragment(child);
+      const key = fragment.plain;
+      const at = frame2();
+      const reglyphed = reglyphText(fragment, make({ z: cellSeed(key, 0, 0) }), { key, asciiOnly: at.asciiOnly === true });
+      return drawn("glyphs", startedAt(start, reglyphed), at);
+    }),
+    argTypes: ["string", "float", "liftable"],
+    arity: { kind: "exact" },
+    returnType: "T"
+  };
+  const funcs = { frames: framesFunc, stepped: steppedFunc, tween: tweenFunc, loop: loopFunc, glyphs: glyphsFunc };
+  const taken2 = Object.keys(funcs).filter((name) => Object.hasOwn(config.funcs ?? {}, name));
+  if (taken2.length > 0) {
+    throw new RangeError(`withAnimation registers ${taken2.join(", ")}, already in config.funcs`);
+  }
+  const validityMarks = (marks) => [...marks].filter((mark3) => mark3 instanceof ValidityMark);
+  const stamped = (fragment, marks) => validityMarks(marks).reduce((stamp, mark3) => styleOver(stamp, stampValidity(mark3.validity)), fragment);
+  const told = (marks) => {
+    for (const mark3 of validityMarks(marks))
+      mark3.frame.onValidity?.(mark3.validity);
+  };
+  const emitted2 = config.emitted ?? ((fragment) => fragment);
+  const decided = config.decided ?? (() => {
+  });
+  return {
+    ...config,
+    funcs: { ...config.funcs, ...funcs },
+    emitted: (fragment, marks) => {
+      told(marks);
+      return stamped(emitted2(fragment, marks), marks);
+    },
+    // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
+    decided: (marks) => {
+      try {
+        decided(marks);
+      } finally {
+        told(marks);
+      }
+    }
+  };
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+function richTextFuncs(drawnAt) {
+  return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
+}
+var FALLBACK_ERROR_STYLE = new Style({ color: "red", dim: true });
+
+// src/template-engine/funcs.ts
+init_globals();
+var import_path_browserify9 = __toESM(require_path_browserify(), 1);
+
+// src/config/commit-age.ts
+init_globals();
+var units = [
+  { seconds: 1, suffix: "s" },
+  { seconds: 60, suffix: "m" },
+  { seconds: 3600, suffix: "h" },
+  { seconds: 86400, suffix: "d" },
+  { seconds: 604800, suffix: "w" }
+];
+var ageUnitSeconds = (age) => units.findLast((unit) => unit.seconds <= age)?.seconds ?? 1;
+var formatCommitAge = units.map(({ seconds, suffix }, i) => {
+  const next3 = units[i + 1];
+  const condition = next3 ? (i ? "{{ else if lt . " : "{{ if lt . ") + next3.seconds + " }}" : "{{ else }}";
+  return condition + (i ? "{{ div . " + seconds + " }}" : "{{ . }}") + suffix;
+}).join("") + "{{ end }}";
+var commitSeconds = "{{ if gt .git.committedAt 0 }}{{ elapsedSeconds .git.committedAt }}{{ else }}0{{ end }}";
+var label = (age) => "{{ if .settings.age }}{{ $age := " + age + ' }}{{ if gt $age 0 }} \u25F7 {{ template "formatTimeSince" $age }}{{ end }}{{ end }}';
+var commitAgeLabel = label(".git.timeSinceCommit");
+var compiled = /* @__PURE__ */ new WeakMap();
+function commitAgeHelpers(config) {
+  const seconds = config.variables["git.timeSinceCommit"];
+  if (seconds?.kind !== "template" || seconds.template !== commitSeconds || seconds.type !== "number" || seconds.default !== void 0 || config.helpers.gitAge !== commitAgeLabel || config.helpers.formatTimeSince !== formatCommitAge)
+    return config.helpers;
+  let helpers = compiled.get(config.helpers);
+  if (helpers === void 0) {
+    helpers = {
+      ...config.helpers,
+      gitAge: "{{ if isBarRoot . }}" + label("displayElapsedSeconds .git.committedAt") + "{{ else }}" + commitAgeLabel + "{{ end }}"
+    };
+    compiled.set(config.helpers, helpers);
+  }
+  return helpers;
+}
+
+// src/utils/instant.ts
+init_globals();
+var instantOf = (date) => date.getTime() / 1e3;
+function clippedMilliseconds(at) {
+  const milliseconds = at * 1e3;
+  const rounded = Math.round(milliseconds);
+  const epoch = rounded / 1e3 === at ? rounded : milliseconds;
+  return Math.trunc(epoch);
+}
+var dateOf = (at) => /* @__PURE__ */ new Date(+clippedMilliseconds(at));
+var isDateInstant = (at) => Math.abs(clippedMilliseconds(at)) <= 864e13;
+function dateBoundary(milliseconds) {
+  if (!Number.isFinite(milliseconds)) return milliseconds;
+  const first2 = Math.ceil(milliseconds);
+  let seconds = (first2 <= 0 ? first2 - 1 : first2) / 1e3;
+  const bits = new DataView(new ArrayBuffer(8));
+  const adjacent = (value, direction) => {
+    if (value === 0) return direction * Number.MIN_VALUE;
+    bits.setFloat64(0, value);
+    const ascending = value > 0 === direction > 0;
+    bits.setBigUint64(0, bits.getBigUint64(0) + (ascending ? 1n : -1n));
+    return bits.getFloat64(0);
+  };
+  while (clippedMilliseconds(seconds) < first2) seconds = adjacent(seconds, 1);
+  for (; ; ) {
+    const prior = adjacent(seconds, -1);
+    if (clippedMilliseconds(prior) < first2) return seconds;
+    seconds = prior;
+  }
+}
+var instantAt = (clock) => instantOf(new Date(clock.now()));
+var tickFromMilliseconds = (ms) => ms / 1e3;
+var tickAt = (clock) => tickFromMilliseconds(clock.monotonic());
+var earliestOf = (ticks) => {
+  let earliest = null;
+  for (const tick of ticks)
+    if (tick !== null && (earliest === null || tick < earliest))
+      earliest = tick;
+  return earliest;
+};
+var readingsAt = (clock) => ({ at: instantAt(clock), tick: tickAt(clock) });
+
+// src/utils/formatters.ts
+init_globals();
+var CLAUDE_MODEL_PATTERN = /^(?:(?:global|apac|au|eu|us|us-east-\d|us-west-\d|eu-west-\d|eu-central-\d)\.)?(?:anthropic\.|azure_ai\/|bedrock\/|vertex_ai\/)?claude-(?:(?<family>opus|sonnet|haiku)-(?<newMajor>\d+)(?:-(?<newMinor>\d))?|(?<oldMajor>\d+)(?:-(?<oldMinor>\d))?-(?<oldFamily>opus|sonnet|haiku))(?:[-@]\d{8})?(?:-v\d+:\d+)?(?:-latest)?$/i;
+var FRIENDLY_MODEL_PATTERN = /^(?<family>opus|sonnet|haiku)\s+(?<major>\d+)(?:\.(?<minor>\d))?$/i;
+function versionOf(family, major, minor) {
+  return family === void 0 || major === void 0 ? void 0 : { family, major, minor };
+}
+function idVersion(name) {
+  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups ?? {};
+  return versionOf(g.family, g.newMajor, g.newMinor) ?? versionOf(g.oldFamily, g.oldMajor, g.oldMinor);
+}
+function friendlyVersion(name) {
+  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups ?? {};
+  return versionOf(g.family, g.major, g.minor);
+}
+var versionText = ({ major, minor }) => [major, minor].filter((part) => part !== void 0).join(".");
+function formatModelName(rawName) {
+  if (!rawName) {
+    return "Claude";
+  }
+  const stripped = rawName.trim().replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*\[[^\]]*\]\s*$/, "").trim();
+  const version = idVersion(stripped) ?? friendlyVersion(stripped);
+  if (version === void 0) return stripped || rawName;
+  const { family } = version;
+  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${versionText(version)}`;
+}
+function shortenModelName(formatted) {
+  const version = friendlyVersion(formatted);
+  return version === void 0 ? formatted : `${version.family.charAt(0).toUpperCase()}${versionText(version)}`;
+}
+function abbreviatePath(path42) {
+  const segments = path42.split("/");
+  const abbreviated = segments.slice(0, -1).map((seg2) => seg2.replace(/^(\.*.)[^]*$/, "$1"));
+  return [...abbreviated, segments.at(-1)].join("/");
+}
+
+// src/template-engine/cascade.ts
+init_globals();
+function parseCascadeStops(specs) {
+  if (specs.length === 0) {
+    throw new Error('a cascade needs at least one stop, e.g. "0:calm"');
+  }
+  const stops = [];
+  for (const [i, spec] of specs.entries()) {
+    const cut = spec.indexOf(":");
+    const at = cut < 0 ? Number.NaN : Number(spec.slice(0, cut));
+    if (!Number.isFinite(at)) {
+      throw new Error(
+        `cascade stop ${i} ("${spec}") must be "<position>:<result>", e.g. "80:hot" \u2014 the position must be a number`
+      );
+    }
+    const prev = stops[i - 1];
+    if (prev !== void 0 && at < prev.at) {
+      throw new Error(
+        `cascade stops must be in ascending position order; stop ${i} at ${at} follows stop ${i - 1} at ${prev.at}`
+      );
+    }
+    stops.push({ at, text: spec.slice(cut + 1) });
+  }
+  return stops;
+}
+function cascadeAt(value, stops) {
+  if (!Number.isFinite(value)) {
+    throw new Error(`a cascade needs a finite value, got ${value}`);
+  }
+  let lower2 = -1;
+  while (lower2 + 1 < stops.length && stops[lower2 + 1].at <= value) lower2++;
+  return (lower2 < 0 ? stops[0] : stops[lower2]).text;
+}
+
+// src/template-engine/sparkline.ts
+init_globals();
+var SPARK_LEVELS = [
+  "\u2581",
+  // ▁
+  "\u2582",
+  // ▂
+  "\u2583",
+  // ▃
+  "\u2584",
+  // ▄
+  "\u2585",
+  // ▅
+  "\u2586",
+  // ▆
+  "\u2587",
+  // ▇
+  "\u2588"
+  // █
+];
+var LEVELS2 = SPARK_LEVELS.length;
+function renderSparkline(values2, width) {
+  const window2 = width === void 0 ? values2 : width <= 0 ? [] : values2.slice(-width);
+  if (window2.length === 0) return "";
+  let min2 = window2[0];
+  let max2 = window2[0];
+  for (const v of window2) {
+    if (v < min2) min2 = v;
+    if (v > max2) max2 = v;
+  }
+  const range = max2 - min2;
+  let out = "";
+  for (const v of window2) {
+    const idx = range === 0 ? 0 : Math.round((v - min2) / range * (LEVELS2 - 1));
+    out += SPARK_LEVELS[idx];
+  }
+  return out;
+}
+function parseSeries(s) {
+  const out = [];
+  for (const tok of s.split(",")) {
+    const t2 = tok.trim();
+    if (t2 === "") continue;
+    const n = Number(t2);
+    if (!Number.isFinite(n)) {
+      throw new TypeError(
+        `sparkline: non-numeric series element ${JSON.stringify(tok)}`
+      );
+    }
+    out.push(n);
+  }
+  return out;
+}
+
+// src/template-engine/optional-tail.ts
+init_globals();
+function refuseSurplus(call, optional2, surplus) {
+  if (surplus.length === 0) return;
+  throw new Error(
+    `${call}: takes at most ${optional2.length} optional argument${optional2.length === 1 ? "" : "s"} (${optional2.join(", ")}), got ${optional2.length + surplus.length}`
+  );
+}
+
+// src/template-engine/funcs.ts
+function stringFunctions() {
+  const strings = sprigStrings();
+  function trim2(name) {
+    const original = strings[name];
+    return {
+      argTypes: ["string", "value"],
+      arity: original.arity,
+      fn: (affix, value) => {
+        if (typeof value !== "string" && !(value instanceof RichText))
+          throw new TypeError(`${name} expects a string or RichText`);
+        const label3 = typeof value === "string" ? value : value.plain;
+        const kept2 = Reflect.apply(original.fn, void 0, [
+          affix,
+          label3
+        ]);
+        if (typeof value === "string") return kept2;
+        if (kept2.length === label3.length) return value;
+        return name === "trimPrefix" ? value.slice(label3.length - kept2.length) : value.slice(0, kept2.length);
+      }
+    };
+  }
+  return {
+    ...strings,
+    trimPrefix: trim2("trimPrefix"),
+    trimSuffix: trim2("trimSuffix")
+  };
+}
+var THEMES_LIST = listResolvablePaletteNames();
+var ENDCAPS_LIST = [...ENDCAPS_SHAPES];
+function ccCandybarFuncs() {
+  return {
+    isBarRoot: { fn: isBarRoot, argTypes: ["value"], arity: { kind: "exact" } },
+    rendererSpinner: {
+      fn: spinnerText,
+      argTypes: [],
+      arity: { kind: "exact" }
+    },
+    // Path operations absent from sprig in this package.
+    basename: {
+      fn: (s) => import_path_browserify9.default.basename(s),
+      argTypes: ["string"],
+      arity: { kind: "exact" }
+    },
+    dirname: {
+      fn: (s) => import_path_browserify9.default.dirname(s),
+      argTypes: ["string"],
+      arity: { kind: "exact" }
+    },
+    // [LAW:decomposition] Fish-style path abbreviation — one thing: shorten
+    // every segment but the leaf. Composes over the directory template's
+    // already-collapsed output (`~`/project-relative), never duplicating that
+    // logic. Impl in utils/formatters.ts, mirroring formatModelName's split.
+    abbreviatePath: {
+      fn: (s) => abbreviatePath(s),
+      argTypes: ["string"],
+      arity: { kind: "exact" }
+    },
+    // [LAW:single-enforcer] Type casts delegate to var-system/types.ts.
+    // "value" argType: these funcs enforce their own constraints and emit
+    // a useful TypeError on ambiguous input — no need for the engine gate
+    // to pre-filter (it can't describe the partial-cast semantics anyway).
+    // `int` truncates toward zero, as sprig's does: an `int` parameter refuses
+    // a fractional at the gate, so this cast is how an author says "drop it".
+    int: {
+      fn: (v) => Math.trunc(toNumber(v)),
+      argTypes: ["value"],
+      arity: { kind: "exact" }
+    },
+    string: {
+      fn: (v) => toString(v),
+      argTypes: ["value"],
+      arity: { kind: "exact" }
+    },
+    bool: {
+      fn: (v) => toBool(v),
+      argTypes: ["value"],
+      arity: { kind: "exact" }
+    },
+    // [LAW:single-enforcer] One URL-encoding function for click-verb URL
+    // construction in templates. encodeURIComponent matches the legacy
+    // src/segments/renderer.ts toolbar/tray renderers, so DSL-emitted
+    // cc-candybar://verb/<value> URLs are byte-identical to legacy ones.
+    // [LAW:types-are-the-program] Domain primitive surfaced by chunk-7/8
+    // migration (vhi.3) — the proposal explicitly budgets "may add one or
+    // two filters during migration." This is one of those.
+    urlEncode: {
+      fn: (s) => encodeURIComponent(s),
+      argTypes: ["string"],
+      arity: { kind: "exact" }
+    },
+    // [LAW:one-source-of-truth] themes() and styles() are zero-arg
+    // projections of the daemon's canonical domain lists. A picker (or a
+    // hand-authored `range`) expresses "options come from list Y" by
+    // iterating these bindings; the same lists feed the set-state
+    // validator's allow-list checks, so the rendered options are exactly
+    // the values the next click will be allowed to write. No second
+    // enumeration in user config.
+    // [LAW:dataflow-not-control-flow] A range loop over a list IS the
+    // option primitive — `{{ range themes }}…{{ end }}` produces one
+    // rendered cell per allowed value. Adding a theme adds a cell;
+    // removing a theme removes a cell; no template branch on "how many
+    // themes are there."
+    themes: {
+      fn: () => THEMES_LIST,
+      argTypes: [],
+      arity: { kind: "exact" }
+    },
+    endcaps: {
+      fn: () => ENDCAPS_LIST,
+      argTypes: [],
+      arity: { kind: "exact" }
+    },
+    // [LAW:effects-at-boundaries] Pure trend renderer: a numeric series (the
+    // daemon-owned ring, projected through the payload as a delimited string)
+    // becomes a unicode mini-graph. The series crosses the scalar var-system
+    // seam as a string, so the FuncMap slot is "string"; `parseSeries` decodes
+    // it and `renderSparkline` draws it — neither accumulates state. The
+    // optional trailing "int" slot caps the glyph count to fit a cell: Go spells
+    // an optional parameter as a variadic one, so the gate owns the minimum and
+    // the body refuses a second cap. Returns a bare string;
+    // the engine lifts it to RichText so the segment's fg/bg palette colors the
+    // whole graph — no per-glyph color math here.
+    sparkline: {
+      fn: (series, width, ...extra) => {
+        refuseSurplus("sparkline", ["width"], extra);
+        return renderSparkline(parseSeries(series), width);
+      },
+      argTypes: ["string", "int"],
+      arity: { kind: "variadic" }
+    },
+    // A threshold cascade whose result is TEXT (brandon-template-funcs-jku): the
+    // same `<value> <stops…>` shape `{{ ramp }}` takes, minus the easing, because
+    // interpolating between two words is meaningless. It needs no palette — the
+    // results are the author's own strings — so unlike `{{ gauge }}` it lives here
+    // beside the sparkline rather than in render/segment-color.ts.
+    //
+    // Returns a bare string, which the engine lifts, so a cascade composes inside
+    // any template position a word can occupy — including a `fg:`, where it
+    // replaces the nested `if` chain that could not be read as a cascade at all.
+    cascade: {
+      fn: (value, ...stops) => cascadeAt(value, parseCascadeStops(stops)),
+      argTypes: ["float", "string"],
+      arity: { kind: "variadic" }
+    }
+  };
+}
+var MIN_PROJECTABLE_ELAPSED_MS = 5 * 60 * 1e3;
+function etaMinutes(usedPercentage, resetsAtSec, windowMinutes, nowMs) {
+  const elapsedMs2 = windowMinutes * 6e4 - (resetsAtSec * 1e3 - nowMs);
+  if (elapsedMs2 < MIN_PROJECTABLE_ELAPSED_MS || usedPercentage <= 0) return -1;
+  const pctPerMs = usedPercentage / elapsedMs2;
+  return Math.max(0, Math.round((100 - usedPercentage) / pctPerMs / 6e4));
+}
+function clockValue(clock, read3) {
+  const frame2 = clock.frame();
+  const { value, untilMs } = read3(clippedMilliseconds(frame2.time));
+  frame2.onValidity?.({
+    validFrom: frame2.time,
+    validUntil: dateBoundary(untilMs)
+  });
+  return value;
+}
+var relativeTimeFuncs = (clock) => ({
+  // Epoch-seconds → whole minutes until that instant, clamped at 0 for a past
+  // expiry: round(max(0, epoch*1000 − now)/60000). Consumed by the
+  // `formatResetCountdown` helper (block/weekly, which adds the minute in
+  // progress) and the cacheTimer warmth countdown (numeric `le` thresholds,
+  // 0 = cold).
+  displayElapsedSeconds: {
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      if (epochSeconds <= 0) return { value: 0, untilMs: Infinity };
+      const age = Math.floor(nowMs / 1e3) - epochSeconds;
+      if (age <= 0) return { value: 0, untilMs: (epochSeconds + 1) * 1e3 };
+      const unit = ageUnitSeconds(age);
+      const displayed2 = Math.floor(age / unit) * unit;
+      return {
+        value: displayed2,
+        untilMs: (epochSeconds + displayed2 + unit) * 1e3
+      };
+    }),
+    argTypes: ["int"],
+    arity: { kind: "exact" }
+  },
+  elapsedSeconds: {
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      const second = Math.floor(nowMs / 1e3);
+      return { value: second - epochSeconds, untilMs: (second + 1) * 1e3 };
+    }),
+    argTypes: ["int"],
+    arity: { kind: "exact" }
+  },
+  minutesUntilReset: {
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      const reset = epochSeconds * 1e3;
+      const value = Math.round(Math.max(0, reset - nowMs) / 6e4);
+      return {
+        value,
+        untilMs: value === 0 ? Infinity : reset - (value - 0.5) * 6e4 + 1
+      };
+    }),
+    // [LAW:types-are-the-program] An epoch is integer-valued; `int` rejects a
+    // fractional or precision-losing carrier at the gate.
+    argTypes: ["int"],
+    arity: { kind: "exact" }
+  },
+  // `etaMinutes <used %> <resets at, epoch s> <window minutes>` — the bundled
+  // `block.etaMinutes`/`weekly.etaMinutes` variables.
+  etaMinutes: {
+    fn: (used, resetsAt, windowMinutes) => clockValue(clock, (nowMs) => {
+      const value = etaMinutes(used, resetsAt, windowMinutes, nowMs);
+      if (used <= 0) return { value, untilMs: Infinity };
+      const start = resetsAt * 1e3 - windowMinutes * 6e4;
+      if (value < 0)
+        return { value, untilMs: start + MIN_PROJECTABLE_ELAPSED_MS };
+      if (used >= 100) return { value, untilMs: Infinity };
+      const crossing2 = Math.max(
+        nowMs + 1,
+        Math.ceil(start + (value + 0.5) * 6e4 * used / (100 - used))
+      );
+      const changed = (ms) => etaMinutes(used, resetsAt, windowMinutes, ms) !== value;
+      const untilMs = crossing2 - 1 > nowMs && changed(crossing2 - 1) ? crossing2 - 1 : changed(crossing2) ? crossing2 : crossing2 + 1;
+      return { value, untilMs };
+    }),
+    argTypes: ["float", "int", "int"],
+    arity: { kind: "exact" }
+  }
+});
+function formatterFuncs(numbers) {
+  return {
+    // ─── Locale-grouped integer (context's "50,000") ──────────────────
+    // [LAW:one-source-of-truth] Group numbers using the host's locale. The
+    // engine shares its formatter between all the templates it evaluates.
+    formatInteger: {
+      fn: (n) => formatInteger(n, numbers),
+      // [LAW:types-are-the-program] Integer grouping is meaningful only for an
+      // integer; `int` rejects a fractional/precision-losing carrier at the gate.
+      argTypes: ["int"],
+      arity: { kind: "exact" }
+    },
+    // ─── Numeric helper (block/weekly's Math.round of pct) ────────────
+    // [LAW:one-source-of-truth] Math.round is a JS built-in shared between
+    // legacy and DSL — no wrapper indirection makes sense for it. The
+    // formatters.ts module documents domain-meaningful rules; rounding is
+    // not domain-meaningful, so it stays here.
+    round: {
+      fn: (n) => Math.round(n),
+      // [LAW:types-are-the-program] round takes a fractional value (e.g. a
+      // percentage) → `float` admits any finite number.
+      argTypes: ["float"],
+      arity: { kind: "exact" }
+    },
+    // ─── Model-name normalizers (chunk-7 model dsl-pending → dsl-parity) ─
+    // [LAW:one-source-of-truth] formatModelName / shortenModelName are regex-
+    // based normalizers; the DSL function set has no regex primitive, so the
+    // only honest way to express them is to wrap the canonical impls. The
+    // model binding can then move from "echo display_name verbatim" (only
+    // byte-parity for friendly names) to "echo normalized model name" (full
+    // behavioral parity, including raw IDs like "claude-sonnet-4-6").
+    formatModelName: {
+      fn: (raw) => formatModelName(raw),
+      argTypes: ["string"],
+      arity: { kind: "exact" }
+    },
+    shortenModelName: {
+      fn: (formatted) => shortenModelName(formatted),
+      argTypes: ["string"],
+      arity: { kind: "exact" }
+    }
+  };
+}
+
+// src/template-engine/datetime.ts
+init_globals();
+
+// src/template-engine/input-text.ts
+init_globals();
+var formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
+var withoutInputFormatting = (source2, separator = "") => source2.replace(formatting, separator);
+function inputText(source2) {
+  if (!source2.includes("\x1B") && !source2.includes("\x9D"))
+    return new RichText(source2);
+  const text7 = new RichTextBuilder();
+  const decoder = new AnsiDecoder();
+  let style2;
+  let start = 0;
+  for (const match of source2.matchAll(formatting)) {
+    text7.append(source2.slice(start, match.index), style2);
+    const sample = decoder.decodeLine(match[0] + "x");
+    style2 = sample.spans[0]?.style ?? sample.style;
+    start = match.index + match[0].length;
+  }
+  text7.append(source2.slice(start), style2);
+  const [span2] = text7.spans;
+  if (text7.spans.length === 1 && span2?.start === 0 && span2.end === text7.plain.length)
+    return new RichText(text7.plain, { style: span2.style });
+  return text7.finish();
+}
+
+// src/template-engine/datetime.ts
+var DATE_CLOCK_FUNCTIONS = ["now", "ago"];
+var ISO = /^((?!-000000)[+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?)?$/i;
+var ZONES = {
+  Z: 0,
+  UT: 0,
+  UTC: 0,
+  GMT: 0,
+  EST: -300,
+  EDT: -240,
+  CST: -360,
+  CDT: -300,
+  MST: -420,
+  MDT: -360,
+  PST: -480,
+  PDT: -420
+};
+var MONTHS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec"
+];
+function zoneMinutes(zone) {
+  const named3 = ZONES[zone.toUpperCase()];
+  if (typeof named3 === "number") return named3;
+  const offset = /^(?:GMT)?([+-])(\d{1,2})(?::?(\d{2}))?$/i.exec(zone);
+  if (!offset) return NaN;
+  const hours = Number(offset[2]), minutes = Number(offset[3] ?? 0);
+  return hours <= 23 && minutes <= 59 ? (offset[1] === "-" ? -1 : 1) * (hours * 60 + minutes) : NaN;
+}
+function calendarStamp(year, month, day, hour = 0, minute = 0, second = 0, millis = 0) {
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 24 || minute > 59 || second > 59 || hour === 24 && minute + second + millis !== 0)
+    return NaN;
+  const date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.setUTCHours(hour, minute, second, millis);
+}
+function legacyFields(source2) {
+  const words3 = source2.trim().replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+/i, "").split(/[\s,./-]+/);
+  const named3 = words3.findIndex((word) => /^[a-z]{3,}$/i.test(word));
+  const digits = words3.filter((_, index) => index !== named3);
+  if (!digits.length || !digits.every((word) => /^\d{1,6}$/.test(word)))
+    return void 0;
+  const [first2 = 1, second = 1, third = 2001] = digits.map(Number);
+  const yearOf = (n) => n < 50 ? n + 2e3 : n < 100 ? n + 1900 : n;
+  const yearFirst = first2 === 0 || first2 > 31;
+  if (named3 >= 0) {
+    const month = MONTHS.indexOf(words3[named3].slice(0, 3).toLowerCase()) + 1;
+    if (digits.length > 2 || !month) return void 0;
+    return yearFirst ? [yearOf(first2), month, second] : [digits.length === 1 ? 2001 : yearOf(second), month, first2];
+  }
+  if (digits.length > 3) return void 0;
+  return yearFirst ? [yearOf(first2), second, digits.length === 3 ? third : 1] : [yearOf(third), first2, second];
+}
+function withoutDateComments(source2) {
+  let depth = 0;
+  let text7 = "";
+  for (const char of source2) {
+    if (char === "(") {
+      if (depth === 0 && text7 && !/\s$/.test(text7) && !/(?:GMT[+-]\d{1,2}(?::?\d{2})?|\b(?:UTC|GMT|[ECMP][SD]T)|\dZ)$/i.test(
+        text7
+      ))
+        return void 0;
+      depth++;
+    } else if (depth) {
+      if (char === ")") depth--;
+    } else {
+      text7 += char;
+    }
+  }
+  return text7.trim();
+}
+function legacyInstant(source2, calendar) {
+  const uncommented = withoutDateComments(source2);
+  if (!uncommented) return NaN;
+  let text7 = uncommented.replace(/^-000000-(?=\d{2}-\d{2}(?:\s|$))/, "");
+  const zone = (text7.includes(":") || /GMT\s*[+-]/i.test(text7) ? /(?:\s*(?:GMT\s*)?([+-]\d{1,2}(?::?\d{2})?)|\s*(UTC|GMT|UT|[ECMP][SD]T|Z))$/i : /(?:\s+(UTC|GMT|UT|[ECMP][SD]T)|(?<=\d)\s*(Z))$/i).exec(text7);
+  if (zone) text7 = text7.slice(0, zone.index).trimEnd();
+  const clock = /[,\s]+(\d{1,2}):(\d{0,2})(?::(\d{1,2})(?:\.(\d+))?)?(?:\s*([AP]M))?$/i.exec(
+    text7
+  );
+  const fields4 = legacyFields(clock ? text7.slice(0, clock.index) : text7);
+  if (!fields4) return NaN;
+  let hour = Number(clock?.[1] ?? 0);
+  if (clock?.[5]) {
+    if (hour < 1 || hour > 12) return NaN;
+    hour = hour % 12 + (clock[5].toUpperCase() === "PM" ? 12 : 0);
+  }
+  const wall = calendarStamp(
+    ...fields4,
+    hour,
+    Number(clock?.[2] ?? 0),
+    Number(clock?.[3] ?? 0),
+    Number((clock?.[4] ?? "").padEnd(3, "0").slice(0, 3))
+  );
+  if (!Number.isFinite(wall)) return NaN;
+  return zone ? wall - zoneMinutes(zone[1] ?? zone[2]) * 6e4 : calendar.instantOfWallTime(wall);
+}
+function dateInput(value, calendar) {
+  const iso2 = ISO.exec(value);
+  let instant;
+  if (iso2) {
+    const [, year, month, day, hour, minute, second, fraction, zone] = iso2;
+    if (hour === "24" && /[1-9]/.test(fraction ?? ""))
+      throw new Error(
+        `sprig: cannot parse date value ${JSON.stringify(value)}`
+      );
+    const wall = calendarStamp(
+      Number(year),
+      Number(month ?? 1),
+      Number(day ?? 1),
+      Number(hour ?? 0),
+      Number(minute ?? 0),
+      Number(second ?? 0),
+      Number((fraction ?? "").padEnd(3, "0").slice(0, 3))
+    );
+    instant = zone ? wall - zoneMinutes(zone) * 6e4 : hour === void 0 || !Number.isFinite(wall) ? wall : calendar.instantOfWallTime(wall);
+  } else {
+    instant = legacyInstant(value, calendar);
+  }
+  const date = /* @__PURE__ */ new Date(+instant);
+  if (Number.isNaN(date.getTime()))
+    throw new Error(`sprig: cannot parse date value ${JSON.stringify(value)}`);
+  return date;
+}
+var DisplayDate = class extends Date {
+  #describe;
+  constructor(instant, describe2) {
+    super(instant);
+    this.#describe = describe2;
+  }
+  toString() {
+    return Number.isNaN(this.getTime()) ? "Invalid Date" : this.#describe(this);
+  }
+};
+function apply4(spec, name, ...args) {
+  const func = spec[name];
+  if (func === void 0)
+    throw new Error(`Sprig date function unavailable: ${name}`);
+  return Reflect.apply(func.fn, void 0, args);
+}
+var SECOND2 = 1e3;
+var MINUTE2 = 60 * SECOND2;
+var HOUR2 = 60 * MINUTE2;
+var DAY2 = 24 * HOUR2;
+var MONTH2 = 31 * DAY2;
+var YEAR2 = 366 * DAY2;
+var TOKEN_UNITS = [
+  // The clock reads milliseconds, so every fraction changes each one.
+  [1, [".000", ".999", ".000000", ".999999", ".000000000", ".999999999"]],
+  [SECOND2, ["5", "05"]],
+  [MINUTE2, ["4", "04"]],
+  [HOUR2, ["3", "03", "15"]],
+  [12 * HOUR2, ["PM", "pm"]],
+  [DAY2, ["2", "02", "_2", "Mon", "Monday"]],
+  [MONTH2, ["1", "01", "Jan", "January"]],
+  [YEAR2, ["06", "2006"]],
+  [Infinity, ["MST", "Z07", "-07", "Z0700", "-0700", "Z07:00", "-07:00"]]
+];
+var TOKEN_UNIT = new Map(
+  TOKEN_UNITS.flatMap(([unit, tokens]) => tokens.map((t2) => [t2, unit]))
+);
+function tokenUnit(token) {
+  const unit = TOKEN_UNIT.get(token);
+  if (unit === void 0)
+    throw new Error(`Go layout token "${token}" has no civil unit`);
+  return unit;
+}
+function nextCivil(at, fields4, unit) {
+  const offset = fields4.offsetSeconds * SECOND2;
+  const local = at + offset;
+  if (unit < MONTH2) return (Math.floor(local / unit) + 1) * unit - offset;
+  const date = /* @__PURE__ */ new Date(0);
+  const next3 = (unit === MONTH2 ? date.setUTCFullYear(fields4.year, fields4.month, 1) : date.setUTCFullYear(fields4.year + 1, 0, 1)) - offset;
+  return Number.isFinite(next3) ? next3 : Infinity;
+}
+function clockText(layout, timeZone, clock) {
+  const calendar = calendarIn(timeZone);
+  const frame2 = clock.frame();
+  const start = clock.civilDate().getTime();
+  let at = start;
+  let fields4 = calendar.partsAt(/* @__PURE__ */ new Date(+at));
+  let unit = Infinity;
+  let zoning = false;
+  let usesZoneName = false;
+  const tokens = withoutInputFormatting(layout, "\0");
+  const projected = (parts) => inputText(formatGoLayout(layout, parts)).plain;
+  const measured4 = formatGoLayout(tokens, fields4, (token) => {
+    const step4 = tokenUnit(token);
+    unit = Math.min(unit, step4);
+    zoning ||= step4 === Infinity;
+    usesZoneName ||= token === "MST";
+  });
+  const text7 = tokens === layout ? inputText(measured4).plain : projected(fields4);
+  const differs = (boundary) => projected(calendar.partsAt(/* @__PURE__ */ new Date(+boundary))) !== text7;
+  let until2 = Infinity;
+  if (unit === Infinity) {
+    if (zoning) until2 = calendar.nextTransition(at, differs);
+  } else {
+    for (let probe2 = 0; probe2 < 2; probe2++) {
+      until2 = Math.min(
+        nextCivil(at, fields4, unit),
+        calendar.nextTransition(at, usesZoneName ? () => true : void 0)
+      );
+      if (until2 > 864e13) {
+        until2 = Infinity;
+        break;
+      }
+      if (probe2 === 1 || differs(until2)) break;
+      at = until2;
+      fields4 = calendar.partsAt(/* @__PURE__ */ new Date(+at));
+    }
+  }
+  frame2.onValidity?.({
+    validFrom: frame2.time,
+    validUntil: dateBoundary(until2)
+  });
+  return text7;
+}
+function dateFunctions(timeZone, clock) {
+  const calendar = calendarIn(timeZone);
+  let previous2;
+  const destination = (zone) => {
+    try {
+      return calendarIn(zone);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return calendarIn("UTC");
+    }
+  };
+  const forZone = (zone) => {
+    if (previous2?.zone !== zone)
+      previous2 = { zone, calendar: destination(zone) };
+    return previous2.calendar;
+  };
+  const sprig = sprigDatetimeIn(
+    () => clock.civilDate(),
+    () => timeZone,
+    (date, zone) => forZone(zone).partsAt(date),
+    (text7) => dateInput(text7, calendar),
+    (from, until2) => clock.frame().onValidity?.({
+      validFrom: dateBoundary(from),
+      validUntil: dateBoundary(until2)
+    })
+  );
+  const describe2 = (date) => {
+    const zone = calendar.nameAt(date, "long");
+    const local = apply4(
+      sprig,
+      "dateInZone",
+      "Mon Jan 02 2006 15:04:05 GMT-0700",
+      date,
+      timeZone
+    );
+    return `${String(local)} (${zone})`;
+  };
+  const display = (value) => {
+    if (!(value instanceof Date))
+      throw new Error("Sprig date function did not return a Date");
+    return new DisplayDate(value.getTime(), describe2);
+  };
+  const bind3 = (name, fn) => {
+    const spec = sprig[name];
+    if (spec === void 0)
+      throw new Error(`Sprig date function unavailable: ${name}`);
+    return { ...spec, fn };
+  };
+  const [now3] = DATE_CLOCK_FUNCTIONS;
+  return {
+    ...sprig,
+    dateModify: bind3(
+      "dateModify",
+      (duration2, value) => display(apply4(sprig, "dateModify", duration2, value))
+    ),
+    toDate: bind3(
+      "toDate",
+      (layout, value) => display(apply4(sprig, "toDate", layout, value))
+    ),
+    [now3]: bind3(now3, () => display(clock.now()))
+  };
+}
+
+// src/template-engine/engine.ts
+var forever = () => ({
+  validFrom: -Infinity,
+  validUntil: Infinity
+});
+var context = null;
+var tracking = () => getGlobalState().trackingDerivation;
+function timedAnswer(evaluate) {
+  const outer = context;
+  const reads = forever();
+  context = {
+    drawing: outer === null ? null : outer.drawing,
+    collector: { reads, derivation: tracking() }
+  };
+  try {
+    return { value: evaluate(), reads };
+  } finally {
+    context = outer;
+  }
+}
+function hear(into, mark3) {
+  into.validFrom = Math.max(into.validFrom, mark3.validFrom);
+  into.validUntil = Math.min(into.validUntil, mark3.validUntil);
+}
+function hearClockReads(reads) {
+  if (context === null) return;
+  const into = context.collector.reads;
+  hear(into, reads);
+  if (reads.instant !== void 0) into.instant = reads.instant;
+  if (reads.requiresDate) into.requiresDate = true;
+  if (reads.timeline) into.timeline = reads.timeline;
+}
+function validClockReads(reads, at, timeline) {
+  const old = reads.timeline;
+  return (reads.instant === void 0 || reads.instant === at) && (!reads.requiresDate || isDateInstant(at)) && at >= reads.validFrom && at < reads.validUntil && (!old || timeline.playing === old.playing && timeline.time === old.time && timeline.rate === old.rate && (!old.playing || timeline.playing && timeline.origin === old.origin));
+}
+function bindClock(at, timeline) {
+  if (context !== null) {
+    throw new Error("a draw is already in progress: draws do not nest");
+  }
+  const bound = {
+    at,
+    timeline,
+    frame: {
+      time: at,
+      onValidity: (interval) => {
+        hear(drawInProgress("validity").collector.reads, interval);
+      }
+    }
+  };
+  const reads = forever();
+  const own = {
+    drawing: bound,
+    collector: { reads, derivation: null }
+  };
+  context = own;
+  return {
+    heard: () => reads.instant ?? reads.validUntil,
+    validAt: (next3) => validClockReads(reads, next3, timeline),
+    // [LAW:no-silent-failure] A draw ends only from its own scope, with no
+    // timed answer open inside it.
+    [disposeSymbol]: () => {
+      if (context !== own)
+        throw new Error("a draw ended inside a timed answer or another draw");
+      context = null;
+    }
+  };
+}
+var drawInputReader;
+function withDrawInputs(read3) {
+  const previous2 = drawInputReader;
+  drawInputReader = tracking();
+  try {
+    return read3();
+  } finally {
+    drawInputReader = previous2;
+  }
+}
+function requireDrawInput(path42) {
+  const derivation = tracking();
+  if (derivation && derivation !== context?.collector.derivation && derivation !== drawInputReader)
+    throw new Error(
+      `draw input ${path42} was read by a value that keeps its answer; a source cache key must read stored inputs`
+    );
+}
+function drawInProgress(read3) {
+  if (context === null || context.drawing === null) {
+    throw new Error(`the clock was read outside a draw (${read3})`);
+  }
+  return { drawing: context.drawing, collector: context.collector };
+}
+function clockRead(read3) {
+  const derivation = tracking();
+  if (derivation && derivation !== context?.collector.derivation) {
+    throw new Error(
+      `the clock was read by a value that keeps its answer (${read3}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant \u2014 name it: {{ .clock }}`
+    );
+  }
+  return drawInProgress(read3);
+}
+var CLOCK = {
+  civilDate: () => {
+    const { drawing: bound, collector } = clockRead("civil date");
+    const { reads } = collector;
+    const date = dateOf(bound.at);
+    if (Number.isNaN(date.getTime())) reads.instant = bound.at;
+    else reads.requiresDate = true;
+    return date;
+  },
+  now: () => {
+    const { drawing: bound, collector } = clockRead("now");
+    collector.reads.instant = bound.at;
+    return dateOf(bound.at);
+  },
+  frame: () => clockRead("frame").drawing.frame,
+  timeline: () => {
+    const { drawing: bound, collector } = clockRead("timeline");
+    collector.reads.timeline = bound.timeline;
+    return bound.timeline;
+  }
+};
+function drawTimeVariable(layout, region) {
+  return clockText(layout, region.timeZone, CLOCK);
+}
+var textConfig = {
+  // [LAW:one-source-of-truth] Capture composes the same styled ranges that
+  // layout receives. String formatting and emptiness use their visible label.
+  concat: (parts) => RichText.fromFragments(parts),
+  fromString: inputText,
+  toString: (rt) => rt instanceof Date ? rt.toString() : rt.plain,
+  // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
+  // prints as Go prints a map, instead of leaking the object into the
+  // fragments as if it were text.
+  isT: (v) => v instanceof RichText
+};
+var animation2 = withAnimation(textConfig, CLOCK.frame, {
+  timeline: CLOCK.timeline
+});
+var realtime = withAnimation(textConfig, CLOCK.frame);
+function animationPair(config) {
+  const { frames, stepped: stepped2 } = config.funcs ?? {};
+  if (frames === void 0 || stepped2 === void 0) {
+    throw new Error("rich-js did not register frames and stepped");
+  }
+  return { frames, stepped: stepped2 };
+}
+var sessionPair = animationPair(animation2);
+var realtimePair = animationPair(realtime);
+var clockFunctions = {
+  ...sessionPair,
+  realtimeFrames: realtimePair.frames,
+  realtimeStepped: realtimePair.stepped,
+  ...relativeTimeFuncs(CLOCK)
+};
+var CLOCK_FUNCTIONS = /* @__PURE__ */ new Set([
+  ...DATE_CLOCK_FUNCTIONS,
+  ...Object.keys(clockFunctions)
+]);
+var DEPTH_BINDINGS = { readableOn: ensureContrastFunc };
+function createCcCandybarEngine(opts) {
+  const { drawnAt, extraFuncs, region } = opts;
+  const depth = () => ({ depth: drawnAt() });
+  return createEngine({
+    ...textConfig,
+    emitted: animation2.emitted,
+    decided: animation2.decided,
+    // [LAW:no-defensive-null-guards] missing fields must throw at the boundary,
+    // not silently produce "<no value>". Callers (SourceRegistry, segments)
+    // depend on MissingFieldError to drive varDefault / defaultEmptyValue.
+    missingKey: "error",
+    funcs: {
+      include,
+      [PLUGIN_CONTEXT]: {
+        fn: pluginContext,
+        argTypes: ["value", "string"],
+        arity: { kind: "exact" }
+      },
+      ...sprigDefaults(),
+      ...stringFunctions(),
+      ...sprigLists(),
+      ...sprigMath(),
+      ...sprigConversions(),
+      // `fail` is how a stand-in for a dropped plugin's helper says why.
+      ...sprigFlow(),
+      // [LAW:types-are-the-program] `dict` is the substrate primitive a helper
+      // uses to receive more than one input through its single dot arg:
+      // `{{ template "budgetStatus" (dict "cost" .x "budget" .y "warn" .z) }}`.
+      // It makes a multi-input formatter's domain exactly {named scalars},
+      // decoupled from any payload's nesting — no per-payload helper variant.
+      ...sprigDicts(),
+      ...dateFunctions(region.timeZone, CLOCK),
+      ...authoredLinks(richTextFuncs(depth)),
+      ...Object.fromEntries(
+        Object.entries(DEPTH_BINDINGS).map(([name, bind3]) => [
+          name,
+          bind3(depth)
+        ])
+      ),
+      // [LAW:single-enforcer] Every function that reads the time, built over
+      // the one Clock.
+      ...clockFunctions,
+      // Domain-specific overrides last (wins on collision with sprig aliases).
+      // [LAW:one-source-of-truth] ccCandybarFuncs' `int` is the var-system cast
+      // (toNumber over VarValue); it intentionally shadows sprigConversions' `int`
+      // so a template's `int` keeps one meaning. Position is the override policy.
+      ...ccCandybarFuncs(),
+      // [LAW:one-source-of-truth] formatter funcs delegate to
+      // src/utils/formatters.ts. The only sprig collision is `round`:
+      // formatterFuncs' Math.round shadows sprigMath's precision-aware round,
+      // registered last so the domain meaning wins (revisited by the bdi
+      // cleanup ticket).
+      ...formatterFuncs(region.integers),
+      // [LAW:locality-or-seam] Injected feature funcs (the daemon's per-config
+      // engine supplies the `action` + `picker` funcs; resolver-less compile-only
+      // paths do not). Last so a feature can override on collision.
+      ...extraFuncs ?? {}
+    }
+  });
+}
+
+// src/config/loader/value-reads.ts
+init_globals();
+function valueReads({ names, helpers, actions }) {
+  const actionTexts = (name, seen) => {
+    const decl = Object.hasOwn(actions, name) ? actions[name] : void 0;
+    if (decl === void 0 || seen.has(name)) return [];
+    seen.add(name);
+    return [
+      ...[...actionTemplates(decl)].map(([, source2]) => source2),
+      ...actionMembers(decl).flatMap((m) => actionTexts(m, seen))
+    ];
+  };
+  const texts = perTemplate((template) => {
+    const bound = bindsComputedAction(template, helpers) ? Object.keys(actions) : templateActionRefs(template, helpers).map((ref2) => ref2.name);
+    const seen = /* @__PURE__ */ new Set();
+    return [template, ...bound.flatMap((name) => actionTexts(name, seen))];
+  });
+  const ofTemplate = perTemplate(
+    (template) => texts(template).flatMap(
+      (text7) => [...templateReads(text7, helpers).keys()].map((path42) => ({
+        path: path42,
+        reaches: variableRead(path42, names)
+      }))
+    )
+  );
+  const calls = perTemplate(
+    (template) => new Set(
+      texts(template).flatMap((text7) => [
+        ...templateFunctions(text7, helpers)
+      ])
+    )
+  );
+  const ofVariable = (decl) => [
+    ...variableTemplates(decl).flatMap(
+      ([field2, template]) => ofTemplate(template).map((read3) => ({ ...read3, field: field2 }))
+    ),
+    ...hasCacheField(decl) && decl.cache.kind === "depends_on" ? decl.cache.depends_on.map((name) => ({
+      path: name,
+      reaches: names.has(name) ? [name] : [],
+      field: "cache.depends_on"
+    })) : []
+  ];
+  return {
+    ofTemplate,
+    calls,
+    ofVariable,
+    possibleCaptureReads: perTemplate(
+      (template) => texts(template).flatMap((text7) => possibleCaptureReads(text7, helpers))
+    ),
+    includesComputedName: perTemplate(
+      (template) => texts(template).some((text7) => includesComputedName(text7, helpers))
+    )
+  };
+}
+function payloadPathOf(name, decl) {
+  switch (decl.kind) {
+    case "input":
+      return decl.path;
+    case "source":
+      return name;
+    default:
+      return void 0;
+  }
+}
+var FOLDS = /* @__PURE__ */ new WeakMap();
+function valueReadsOf(config) {
+  let fold = FOLDS.get(config);
+  if (fold === void 0) {
+    fold = valueReads({
+      names: new Set([...declaredVariables(config)].map(([name]) => name)),
+      helpers: config.helpers,
+      actions: config.actions
+    });
+    FOLDS.set(config, fold);
+  }
+  return fold;
+}
+
+// src/config/loader/projections.ts
+function instantRead(template, basis) {
+  if (basis.reads.includesComputedName(template))
+    return "includes a computed template name";
+  for (const read3 of basis.reads.possibleCaptureReads(template)) {
+    for (const name of basis.projections.keys()) {
+      if (name === read3 || name.endsWith(`.${read3}`) || read3.startsWith(`${name}.`))
+        return `includes a computed scope that may read "${name}"`;
+    }
+  }
+  for (const name of basis.reads.calls(template)) {
+    if (basis.clock.has(name)) return `calls "${name}"`;
+  }
+  for (const { reaches } of basis.reads.ofTemplate(template)) {
+    for (const name of reaches) {
+      const why = basis.projections.get(name);
+      if (why !== void 0) return `reads "${name}", which ${why}`;
+    }
+  }
+  return null;
+}
+var FOLDS2 = /* @__PURE__ */ new WeakMap();
+function foldOf(config) {
+  let fold = FOLDS2.get(config);
+  if (fold === void 0) {
+    fold = foldProjections(config);
+    FOLDS2.set(config, fold);
+  }
+  return fold;
+}
+function projectionsOf(config) {
+  return foldOf(config).projections;
+}
+function foldProjections(config) {
+  const declared = new Map(declaredVariables(config));
+  const projections = /* @__PURE__ */ new Map();
+  const basis = {
+    reads: valueReadsOf(config),
+    projections,
+    clock: CLOCK_FUNCTIONS
+  };
+  for (const [name, decl] of declared) {
+    if (decl.kind === "time") projections.set(name, "is a time variable");
+    const at = payloadPathOf(name, decl);
+    if (at !== void 0 && SHOWN_INPUTS.has(at))
+      projections.set(name, 'reads the displayed setting "' + at + '"');
+    const drawn = at === void 0 ? null : drawProjectionAt(at);
+    if (drawn)
+      projections.set(
+        name,
+        `reads the draw's "${drawn}" (${DRAW_PROJECTIONS[drawn]})`
+      );
+  }
+  const rules = rulesOf(config);
+  const slotReads = /* @__PURE__ */ new Map();
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [name, decl] of declared) {
+      if (decl.kind !== "template" || projections.has(name)) continue;
+      const why = instantRead(decl.template, basis);
+      if (why !== null) {
+        projections.set(name, why);
+        grew = true;
+      }
+    }
+    for (const slot of EXPRESSION_SLOTS) {
+      if (slotReads.has(slot)) continue;
+      for (const rule of rules[slot]) {
+        const why = instantRead(rule, basis);
+        if (why === null) continue;
+        slotReads.set(slot, why);
+        grew = true;
+        break;
+      }
+    }
+    for (const [name, decl] of declared) {
+      const at = payloadPathOf(name, decl);
+      if (at === void 0 || projections.has(name)) continue;
+      const slot = slotAt(at);
+      const why = slot === void 0 ? void 0 : slotReads.get(slot);
+      if (why === void 0) continue;
+      projections.set(name, `reads the ${slot} rule, which ${why}`);
+      grew = true;
+    }
+  }
+  return basis;
+}
+function authoredRules(config) {
+  const fragments = [
+    [["globals"], config.globals],
+    ...Object.entries(config.presets ?? {}).map(
+      ([name, preset]) => [["presets", name, "globals"], preset.globals ?? {}]
+    )
+  ];
+  return fragments.flatMap(
+    ([at, globals]) => EXPRESSION_SLOTS.flatMap((slot) => {
+      const rule = globals[slot];
+      return isExpression(rule) ? [{ at: [...at, slot], slot, rule }] : [];
+    })
+  );
+}
+function rulesOf(config) {
+  const rules = authoredRules(config);
+  const rulesIn = (slot) => rules.flatMap((r) => r.slot === slot ? [r.rule] : []);
+  return {
+    style: rulesIn("style"),
+    palette: rulesIn("palette"),
+    effect: rulesIn("effect")
+  };
+}
+function instantReadOf(template, config) {
+  return instantRead(template, foldOf(config));
+}
+function templateInstants(basis) {
+  return (template) => instantRead(template, basis) !== null;
+}
+
+// src/config/loader/template-scope.ts
+init_globals();
+function literalIncludes(template) {
+  return template.referencedCalls().flatMap(
+    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
+  );
+}
+function compileHelpers(bodies, errorPath, inherit) {
+  let defines = inherit?.defines ?? Defines.EMPTY;
+  const includes3 = new Map(inherit?.literalIncludes);
+  for (const [name, body] of Object.entries(bodies)) {
+    try {
+      const parsed2 = SYNTAX_ENGINE.parse(
+        `{{ define "${name}" }}${body}{{ end }}`,
+        defines
+      );
+      defines = parsed2.defines();
+      const names = literalIncludes(parsed2);
+      if (names.length)
+        includes3.set(name, { path: `${errorPath}.${name}`, names });
+    } catch (e) {
+      throw new Error(
+        `Template parse error in ${errorPath}.${name}: ${e.message}`,
+        { cause: e }
+      );
+    }
+  }
+  return {
+    defines,
+    localNames: inherit ? Object.keys(bodies) : [],
+    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
+    literalIncludes: includes3
+  };
+}
+var sharedScopes = /* @__PURE__ */ new WeakMap();
+function sharedHelpers(bodies) {
+  const known2 = sharedScopes.get(bodies);
+  if (known2) return known2;
+  const scope = compileHelpers(bodies, "helpers");
+  sharedScopes.set(bodies, scope);
+  return scope;
+}
+function parseInScope(engine, src, scope) {
+  const parsed2 = engine.parse(src, scope?.defines);
+  const defines = parsed2.defines();
+  const check = (names, via) => {
+    for (const name of names) {
+      if (!defines.has(name))
+        throw new Error(`include: template "${name}" is not defined${via}`);
+    }
+  };
+  check(literalIncludes(parsed2), "");
+  if (scope?.literalIncludes.size) {
+    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
+    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
+      const called = scope.literalIncludes.get(name);
+      if (called) check(called.names, ` in ${called.path}`);
+    }
+  }
+  return parsed2;
+}
+
+// src/config/loader/compile-templates.ts
+function templateInputOf(config) {
+  return {
+    config: { ...config, helpers: { ...config.helpers } },
+    rules: authoredRules(config)
+  };
+}
+var ownsPartials = (seg2) => Object.keys(seg2.partials).length > 0;
+function nodeTemplates(node) {
+  const own = node.when === void 0 ? [] : [["when", node.when]];
+  if (node.kind === "container") return own;
+  return [
+    ...own,
+    ...node.opens === void 0 ? [] : [["opens", disclosureGate(node.opens.ref)]],
+    ...node.lead === void 0 ? [] : [["lead", node.lead]],
+    ...node.trail === void 0 ? [] : [["trail", node.trail]]
+  ];
+}
+var messageOf = (e) => e instanceof Error ? e.message : String(e);
+function compileTemplates(engine, { config, rules }) {
+  const issues = [];
+  const sources = /* @__PURE__ */ new Map();
+  let helpers;
+  try {
+    helpers = compileHelpers(config.helpers, "helpers");
+  } catch (e) {
+    return {
+      kind: "failed",
+      issues: [{ at: ["helpers"], message: messageOf(e) }]
+    };
+  }
+  const scoped = (scope) => {
+    const parsed2 = /* @__PURE__ */ new Map();
+    return {
+      parsed: parsed2,
+      parse(source2, at) {
+        if (parsed2.has(source2)) return;
+        try {
+          const template = parseInScope(engine, source2, scope);
+          parsed2.set(source2, template);
+          sources.set(template, source2);
+        } catch (e) {
+          issues.push({
+            at,
+            message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`
+          });
+        }
+      }
+    };
+  };
+  const shared = scoped(helpers);
+  const segments = /* @__PURE__ */ new Map();
+  for (const [name, seg2] of Object.entries(config.segments)) {
+    const at = ["segments", name];
+    let scope = shared;
+    if (ownsPartials(seg2)) {
+      try {
+        scope = scoped(
+          compileHelpers(seg2.partials, [...at, "partials"].join("."), helpers)
+        );
+      } catch (e) {
+        issues.push({ at: [...at, "partials"], message: messageOf(e) });
+        continue;
+      }
+    }
+    segments.set(name, scope.parsed);
+    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
+      const source2 = seg2[field2];
+      if (source2 !== void 0) scope.parse(source2, [...at, field2]);
+    }
+  }
+  for (const name of presetNames(config.presets)) {
+    const { node: root, path: rootPath } = presetRoot(config, name);
+    for (const [node, path42] of walkNodePaths(root, rootPath))
+      for (const [field2, source2] of nodeTemplates(node))
+        shared.parse(source2, [...path42.split("."), field2]);
+  }
+  for (const [name, action2] of Object.entries(config.actions))
+    for (const [field2, source2] of actionTemplates(action2))
+      shared.parse(source2, ["actions", name, ...field2.split(".")]);
+  for (const { at, rule } of rules) shared.parse(rule, at);
+  if (issues.length > 0) return { kind: "failed", issues };
+  const lookup = (parsed2, source2) => {
+    const template = parsed2.get(source2);
+    if (template === void 0)
+      throw new Error(
+        `the compile stage parsed no template ${JSON.stringify(source2)}`
+      );
+    return template;
+  };
+  return {
+    kind: "compiled",
+    table: {
+      helpers,
+      shared: (source2) => lookup(shared.parsed, source2),
+      segment: (name, source2) => {
+        const parsed2 = segments.get(name);
+        if (parsed2 === void 0)
+          throw new Error(`the compile stage parsed no segment "${name}"`);
+        return lookup(parsed2, source2);
+      },
+      sources
+    }
   };
 }
 
@@ -84592,1300 +89121,6 @@ function synthesizeGroupDecls(ctx, out, file) {
   out.segments = { ...out.segments ?? {}, ...segments };
 }
 
-// src/config/loader/menu-synth.ts
-init_globals();
-var MENU_FUNC = "menu";
-var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key)`;
-var isDictCall = (e) => e.kind === "call" && e.name === "dict";
-var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
-var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
-function analyzeMenuCall(call) {
-  const issue2 = (message) => ({ kind: "issue", message });
-  const [applyArg, ...tail] = call.argExprs;
-  if (applyArg === void 0) {
-    return issue2(
-      `with no arguments \u2014 it takes an apply-action name and its trigger text (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
-    );
-  }
-  if (applyArg.kind !== "literal" || typeof applyArg.value !== "string") {
-    return issue2(
-      `whose apply action is not a string literal \u2014 a menu's identity is its apply-action name, which must be a literal so it can be gated at load (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
-    );
-  }
-  const last2 = tail[tail.length - 1];
-  const optsArg = last2 !== void 0 && isDictCall(last2) ? last2 : void 0;
-  const displays = optsArg === void 0 ? tail : tail.slice(0, -1);
-  if (displays.some(isDictCall)) {
-    return issue2(
-      `whose options (dict \u2026) is not its last argument \u2014 ${MIGRATION}`
-    );
-  }
-  if (last2 !== void 0 && optsArg === void 0 && !isNonObjectLiteral(last2) && legalDisplayCount(displays.length - 1)) {
-    return issue2(
-      `whose last argument is neither a literal nor a literal (dict \u2026) \u2014 the renderer tells a display from the options dict by the value it evaluates to, so this call could be read as ${displays.length} displays or as ${displays.length - 1} plus options, and both are legal. Make the options explicit as a trailing (dict \u2026) \u2014 {{ menu "${applyArg.value}" (printf "\u2026") (printf "\u2026") (dict) }} binds dynamic displays unambiguously \u2014 or bind the trigger text as literals`
-    );
-  }
-  const arity = cycleDisplayIssue("whose trigger", displays.length, 2);
-  if (arity !== void 0) return issue2(`${arity} \u2014 ${MIGRATION}`);
-  const entries2 = optsArg === void 0 ? {} : staticDictEntries(optsArg);
-  if (entries2 === null) {
-    return issue2(
-      `whose options (dict \u2026) is not fully literal \u2014 every option value must be a literal so the menu can be gated at load (a dynamic entry like (dict "key" .x) cannot)`
-    );
-  }
-  let options;
-  try {
-    options = parseMenuOptions(entries2);
-  } catch (e) {
-    return issue2(`with invalid options \u2014 ${e.message}`);
-  }
-  return { kind: "ok", apply: applyArg.value, options };
-}
-function parseCalls(template) {
-  const engine = createEngine({ fromString: (s) => s });
-  try {
-    return engine.parse(template).referencedCalls().filter((c) => c.name === MENU_FUNC).map(analyzeMenuCall);
-  } catch {
-    return "parse-failed";
-  }
-}
-function hostedMenus(calls, placement) {
-  return calls === "parse-failed" ? [] : calls.flatMap(
-    (call) => call.kind === "ok" ? [
-      {
-        key: menuStateKey(placement, call.apply, call.options.key),
-        member: menuMember(call.apply)
-      }
-    ] : []
-  );
-}
-function segmentReferencesMenu(template) {
-  const engine = createEngine({ fromString: (s) => s });
-  try {
-    return engine.parse(template).referencedFunctions().has(MENU_FUNC);
-  } catch {
-    return false;
-  }
-}
-function menuIssue(ctx, path42, message) {
-  ctx.issues.push({ path: path42, message, line: findKeyLine(ctx.source, ["root"]) });
-}
-function checkMenuDecls(ctx, out) {
-  reservedNamespaceCollisions(ctx, out, MENU_NS, "{{ menu }} helpers");
-  reservedNamespaceCollisions(ctx, out, MENU_PAGE_NS, "{{ menu }} helpers");
-  for (const [name, body] of Object.entries(out.helpers ?? {})) {
-    if (segmentReferencesMenu(body)) {
-      ctx.issues.push({
-        path: `helpers.${name}`,
-        message: `helper "${name}" uses {{ menu }}, but a menu must live directly in a segment template \u2014 its identity is derived from the segment it sits in, which a shared helper does not have. Inline the {{ menu }} call into each segment that needs it.`,
-        line: findKeyLine(ctx.source, ["helpers", name])
-      });
-    }
-  }
-  const segments = out.segments ?? {};
-  for (const [segName, seg2] of Object.entries(segments)) {
-    for (const field2 of ["bg", "fg", "when"]) {
-      const tpl = seg2[field2];
-      if (typeof tpl === "string" && segmentReferencesMenu(tpl)) {
-        menuIssue(
-          ctx,
-          `segments.${segName}.${field2}`,
-          `segment "${segName}" uses {{ menu }} in its "${field2}" \u2014 a menu is only valid in a segment's "template" (its placement is published only there; "${field2}" needs a ${field2 === "when" ? "predicate" : "color"}). Move the {{ menu }} into the template.`
-        );
-      }
-    }
-    for (const [name, body] of Object.entries(seg2.partials ?? {})) {
-      if (segmentReferencesMenu(body)) {
-        ctx.issues.push({
-          path: `segments.${segName}.partials.${name}`,
-          message: `segments.${segName}.partials.${name} uses {{ menu }}, but a menu must live directly in a segment's "template" string \u2014 the synthesis pass that wires its state never follows a {{ template }} call into a partial. Inline the {{ menu }} call into the template itself.`,
-          line: findKeyLine(ctx.source, [
-            "segments",
-            segName,
-            "partials",
-            name
-          ])
-        });
-      }
-    }
-  }
-  if (out.root !== void 0) {
-    for (const node of walkNodes(fragmentNode(out.root))) {
-      if (typeof node.when === "string" && segmentReferencesMenu(node.when)) {
-        menuIssue(
-          ctx,
-          "root",
-          `a layout node's "when" predicate uses {{ menu }} \u2014 a menu is only valid in a segment's "template", not a node predicate. Move it into a segment.`
-        );
-      }
-    }
-  }
-  const keys3 = [];
-  for (const [segName, { template }] of Object.entries(segments)) {
-    if (template === void 0 || !segmentReferencesMenu(template)) continue;
-    const calls = parseCalls(template);
-    if (calls === "parse-failed") continue;
-    for (const call of calls) {
-      if (call.kind === "ok" && call.options.key !== void 0)
-        keys3.push({
-          path: `segments.${segName}.template`,
-          key: call.options.key
-        });
-      const message = call.kind === "issue" ? call.message : identityIssue(call.apply);
-      if (message !== void 0) {
-        menuIssue(
-          ctx,
-          `segments.${segName}`,
-          `segment "${segName}" has a {{ menu }} ${message}.`
-        );
-      }
-    }
-  }
-  return keys3;
-}
-function identityIssue(apply5) {
-  if (apply5 === "") {
-    return `with an empty apply-action name \u2014 an empty member aliases the absent-state sentinel ("") so the menu would render open before any click. Name the apply action`;
-  }
-  if (menuMember(apply5) === DISCLOSURE_CLOSED) {
-    return `whose apply action is named "${DISCLOSURE_CLOSED}", which collides with the menu's closed-state sentinel and leaves it unopenable. Rename the action`;
-  }
-  return void 0;
-}
-function synthesizePlacementMenus(config, issues) {
-  const variables = {};
-  const actions = {};
-  const callsOf = /* @__PURE__ */ new Map();
-  const reported2 = /* @__PURE__ */ new Set();
-  const issue2 = (segName, message) => {
-    const path42 = `segments.${segName}`;
-    if (reported2.has(`${path42}\0${message}`)) return;
-    reported2.add(`${path42}\0${message}`);
-    issues.push({ path: path42, message });
-  };
-  for (const preset of presetNames(config.presets)) {
-    const claimed = /* @__PURE__ */ new Map();
-    for (const node of walkNodes(presetRoot(config, preset).node)) {
-      if (node.kind !== "segment") continue;
-      const seg2 = config.segments[node.name];
-      if (seg2 === void 0) continue;
-      if (!callsOf.has(node.name)) {
-        callsOf.set(node.name, parseCalls(seg2.template));
-      }
-      const calls = callsOf.get(node.name);
-      if (calls === "parse-failed") continue;
-      const placement = placementIdentityOf(preset, node);
-      for (const [index, call] of calls.entries()) {
-        if (call.kind === "issue" || identityIssue(call.apply) !== void 0) {
-          continue;
-        }
-        const { apply: apply5, options } = call;
-        const member = menuMember(apply5);
-        const stateKey = menuStateKey(placement, apply5, options.key);
-        const pageKey = menuPageKey(stateKey);
-        const identity4 = menuActionName(stateKey, member);
-        const claimant = `${node.name}\0${index}`;
-        const prior = claimed.get(identity4);
-        if (prior !== void 0 && prior !== claimant) {
-          issue2(
-            node.name,
-            `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
-          );
-          continue;
-        }
-        claimed.set(identity4, claimant);
-        actions[identity4] = disclosureCycleAction(stateKey, member);
-        variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
-        variables[pageKey] = {
-          kind: "state",
-          key: pageKey,
-          default: FIRST_PAGE
-        };
-        actions[pageKey] = { set: pageKey, int: true };
-      }
-    }
-  }
-  return {
-    ...config,
-    variables: { ...config.variables, ...variables },
-    actions: { ...config.actions, ...actions }
-  };
-}
-
-// src/config/loader/authored-keys.ts
-init_globals();
-
-// src/config/loader/refs.ts
-init_globals();
-var STRING_LITERAL_RE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g;
-function* templateBlocks(template) {
-  let open2 = template.indexOf("{{");
-  while (open2 !== -1) {
-    let block = "";
-    let i = open2 + 2;
-    const spans = [[0, i]];
-    while (i < template.length && !template.startsWith("}}", i)) {
-      if (template.startsWith("/*", i)) {
-        const close = template.indexOf("*/", i + 2);
-        i = close === -1 ? template.length : close + 2;
-        spans.push([block.length, i]);
-        continue;
-      }
-      const start = i;
-      const quote2 = template[i];
-      i += 1;
-      if (quote2 === '"' || quote2 === "'" || quote2 === "`") {
-        while (i < template.length && template[i] !== quote2) {
-          i += template[i] === "\\" && quote2 !== "`" ? 2 : 1;
-        }
-        i += 1;
-      }
-      block += template.slice(start, i);
-    }
-    if (i >= template.length) return;
-    yield {
-      open: open2,
-      after: i + 2,
-      text: block,
-      at: (index) => {
-        let [from, to2] = spans[0];
-        for (const [b, t2] of spans) if (b <= index) [from, to2] = [b, t2];
-        return to2 + index - from;
-      }
-    };
-    open2 = template.indexOf("{{", i + 2);
-  }
-}
-var PATH = `${IDENTIFIER_TOKEN}(?:\\.${IDENTIFIER_TOKEN})*`;
-var OPERAND_RE = new RegExp(
-  `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)|]|$)`
-);
-function operandAt(text7, dot, root) {
-  const input = text7.trimStart();
-  const wrapped2 = /^(\(\s*)+([^() |]+)(?:\s*\))+(?=[\s)|]|$)/.exec(input);
-  const path42 = wrapped2 ? wrapped2[2] : input;
-  const m = OPERAND_RE.exec(path42);
-  if (m === null) return null;
-  const [base, field2] = m[1] !== void 0 ? [root, m[2]] : [dot, m[3]];
-  if (base === null) return null;
-  return field2 === void 0 ? base : `${base}${field2}.`;
-}
-var KEYWORD_RE = /^(\w+)\b\s*([\s\S]*)$/;
-var codeOf = (block) => block.text.replace(/^-(?=\s)|(?<=\s)-$/g, "").trim();
-var PROJECTED_SCOPE_RE = new RegExp(`\\(${PLUGIN_CONTEXT} ([.$][\\w.$]*) $`);
-function analysisCode(code, dot, root) {
-  if (!code.includes(PLUGIN_CONTEXT)) return code;
-  let end = 0;
-  let result = "";
-  for (const literal2 of code.matchAll(STRING_LITERAL_RE)) {
-    const prefix2 = code.slice(end, literal2.index);
-    const match = PROJECTED_SCOPE_RE.exec(prefix2);
-    const after = literal2.index + literal2[0].length;
-    if (match && code.startsWith(").self", after)) {
-      const receiver = match[1];
-      const base = operandAt(receiver, dot, root);
-      const field2 = base === "" ? literalName(literal2[0]) : "self";
-      result += prefix2.slice(0, match.index) + (receiver === "." ? "." : receiver + ".") + field2;
-      end = after + ").self".length;
-    } else {
-      result += prefix2 + literal2[0];
-      end = after;
-    }
-  }
-  return result + code.slice(end);
-}
-var VARIABLE_OR_LITERAL = new RegExp(
-  `${STRING_LITERAL_RE.source}|\\$${IDENTIFIER_TOKEN}`,
-  "g"
-);
-function expandAliases(code, aliases, root) {
-  if (aliases.size === 0 || root === null) return code;
-  return code.replace(VARIABLE_OR_LITERAL, (token) => {
-    const at = aliases.get(token);
-    if (at == null || !at.startsWith(root)) return token;
-    const field2 = at.slice(root.length).replace(/\.$/, "");
-    return field2 ? `$.${field2}` : "$";
-  });
-}
-function* scopedBlocks(template, root, named3 = false) {
-  const stack = [{ dot: root, named: named3, aliases: /* @__PURE__ */ new Map() }];
-  for (const block of templateBlocks(template)) {
-    const top = stack[stack.length - 1];
-    const raw = codeOf(block);
-    const [, keyword = ""] = KEYWORD_RE.exec(raw) ?? [];
-    if (keyword === "end") {
-      if (stack.length > 1) stack.pop();
-      continue;
-    }
-    const outer = stack[stack.length - 2] ?? top;
-    const frame2 = keyword === "else" ? outer : top;
-    const dot = frame2.dot;
-    const expand = (code2) => expandAliases(code2, frame2.aliases, root);
-    const code = analysisCode(expand(raw), dot, root);
-    const rest3 = KEYWORD_RE.exec(code)?.[2] ?? "";
-    const withValue = rest3.replace(/^\$\w+\s*(?::=|=)\s*/, "");
-    yield { code, dot, block, named: frame2.named };
-    if (keyword === "else") {
-      const chained = /^with\b([\s\S]*)$/.exec(rest3);
-      top.dot = chained === null ? dot : operandAt(chained[1], dot, root);
-      top.aliases = new Map(outer.aliases);
-      continue;
-    }
-    if (["if", "with", "range", "define", "block"].includes(keyword)) {
-      const definition = keyword === "define" || keyword === "block";
-      stack.push({
-        dot: keyword === "with" ? operandAt(withValue, dot, root) : keyword === "if" ? dot : null,
-        named: frame2.named || definition,
-        aliases: definition ? /* @__PURE__ */ new Map() : new Map(frame2.aliases)
-      });
-    }
-    const binding = /^(?:if\s+|with\s+|range\s+)?(\$\w+)\s*(:=|=)\s*([\s\S]+)$/.exec(raw);
-    if (binding) {
-      const [, name, op, value] = binding;
-      const target = stack[stack.length - 1];
-      if (op === "=") for (const scope of stack) scope.aliases.delete(name);
-      const path42 = expand(value).trim();
-      const single = /^[()\s]*[.$][.\w$]*[()\s]*$/.test(path42);
-      target.aliases.set(
-        name,
-        keyword !== "range" && single ? operandAt(path42, dot, root) : null
-      );
-    }
-  }
-}
-function literalName(spelling) {
-  if (spelling[0] === "`" || !spelling.includes("\\"))
-    return spelling.slice(1, -1);
-  return SYNTAX_ENGINE.parse(
-    `{{ include ${spelling} . }}`
-  ).referencedCalls()[0].args[0];
-}
-var HELPER_KEYWORD_RE = /(?<![.$])\b(template|include)\s+$/;
-var PIPED_PATH_RE = new RegExp(
-  `(?:^|\\(|:=|=|\\b(?:if|with|range)\\s+)\\s*(?:\\(\\s*)*((?:\\$?\\.(?:${PATH})?|\\$))(?:\\s*\\))*\\s*\\|\\s*$`
-);
-function* helperCalls(code, dot, root) {
-  let cursor = 0;
-  for (const s of code.matchAll(STRING_LITERAL_RE)) {
-    const prefix2 = code.slice(cursor, s.index);
-    const keyword = HELPER_KEYWORD_RE.exec(prefix2);
-    if (keyword !== null) {
-      const after = code.slice(s.index + s[0].length).trimStart();
-      const fromPipe = keyword[1] === "include" && /^(?:$|[)|])/.test(after);
-      const data = fromPipe ? PIPED_PATH_RE.exec(code.slice(0, cursor + keyword.index))?.[1] ?? "" : after;
-      yield {
-        capture: keyword[1] === "include",
-        name: literalName(s[0]),
-        spelling: s[0],
-        at: operandAt(data, dot, root),
-        index: s.index
-      };
-    }
-    cursor = s.index + s[0].length;
-  }
-}
-function declaredBodies(template) {
-  const bodies = /* @__PURE__ */ new Map();
-  if (!template.includes("define")) return { entry: template, bodies };
-  let current = { entry: "", start: 0 };
-  const stack = [];
-  for (const block of templateBlocks(template)) {
-    const [, keyword, rest3] = KEYWORD_RE.exec(codeOf(block)) ?? [];
-    if (keyword === "end") {
-      const closed2 = stack.pop();
-      if (closed2) {
-        bodies.set(
-          closed2.name,
-          current.entry + template.slice(current.start, block.open)
-        );
-        current = closed2.parent;
-        current.start = block.after;
-      }
-    } else if (keyword === "define") {
-      const literal2 = rest3?.match(STRING_LITERAL_RE)?.[0];
-      if (!literal2) continue;
-      current.entry += template.slice(current.start, block.open);
-      stack.push({ name: literalName(literal2), parent: current });
-      current = { entry: "", start: block.after };
-    } else if (keyword === "range" || keyword === "if" || keyword === "with" || keyword === "block") {
-      stack.push(null);
-    }
-  }
-  return { entry: current.entry + template.slice(current.start), bodies };
-}
-var inheritedBodies = /* @__PURE__ */ new WeakMap();
-function bodiesOf(helpers) {
-  const known = inheritedBodies.get(helpers);
-  if (known) return known;
-  const bodies = /* @__PURE__ */ new Map();
-  for (const [name, source2] of Object.entries(helpers)) {
-    const split4 = declaredBodies(source2);
-    bodies.set(name, split4.entry);
-    for (const [nested, body] of split4.bodies) bodies.set(nested, body);
-  }
-  inheritedBodies.set(helpers, bodies);
-  return bodies;
-}
-function* callGraphBlocks(template, helpers, possibleEntries = []) {
-  const walked = /* @__PURE__ */ new Set();
-  const local = declaredBodies(template);
-  const shared = bodiesOf(helpers);
-  function* walk3(src, root, via, chain, unknownCapture = false) {
-    for (const { code, dot } of [...scopedBlocks(src, root)]) {
-      yield { code, dot, root, via, unknownCapture };
-      for (const call of [...helperCalls(code, dot, root)]) {
-        const body = local.bodies.get(call.name) ?? shared.get(call.name);
-        const uncertain = unknownCapture || call.capture && call.at === null;
-        const key = `${call.name}\0${call.at ?? "\0"}\0${uncertain}`;
-        if (body === void 0 || chain.has(call.name) || walked.has(key))
-          continue;
-        walked.add(key);
-        yield* walk3(
-          body,
-          call.at,
-          call.name,
-          /* @__PURE__ */ new Set([...chain, call.name]),
-          uncertain
-        );
-      }
-    }
-  }
-  yield* walk3(local.entry, "", null, /* @__PURE__ */ new Set());
-  for (const name of possibleEntries) {
-    const body = local.bodies.get(name) ?? shared.get(name);
-    if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
-  }
-}
-function perTemplate(answer3) {
-  const answers = /* @__PURE__ */ new Map();
-  return (template) => {
-    if (!answers.has(template)) answers.set(template, answer3(template));
-    return answers.get(template);
-  };
-}
-var WALKS = /* @__PURE__ */ new WeakMap();
-function callGraph(template, helpers) {
-  let walks = WALKS.get(helpers);
-  if (walks === void 0) {
-    walks = perTemplate((t2) => [...callGraphBlocks(t2, helpers)]);
-    WALKS.set(helpers, walks);
-  }
-  return walks(template);
-}
-var REF_RE = new RegExp(`(?<![A-Za-z0-9_)$])(\\$?)\\.(${PATH})`, "g");
-function* dotRefs({ code, dot, root }) {
-  const text7 = code.replace(STRING_LITERAL_RE, "");
-  for (const r of [...text7.matchAll(REF_RE)]) {
-    const base = r[1] === "$" ? root : dot;
-    if (base !== null) yield `${base}${r[2]}`;
-  }
-}
-function templateReads(template, helpers) {
-  const reads = /* @__PURE__ */ new Map();
-  for (const block of callGraph(template, helpers)) {
-    for (const ref2 of dotRefs(block)) {
-      if (!reads.has(ref2)) reads.set(ref2, block.via);
-    }
-  }
-  return reads;
-}
-var BINDING_KEYWORD_RE = /(?<![.$])\b(action|unavailable|picker|menu|carousel|swatches|swatch|themePreview|memberChecks)\s+$/;
-var NAME_ARGS = {
-  action: 1,
-  unavailable: 1,
-  picker: 2,
-  menu: 1,
-  carousel: 2,
-  swatch: 1,
-  swatches: 2,
-  themePreview: 1,
-  memberChecks: 1
-};
-function* actionBindings(code) {
-  let cursor = 0;
-  let pending = 0;
-  let site = "action";
-  for (const s of [...code.matchAll(STRING_LITERAL_RE)]) {
-    const between = code.slice(cursor, s.index);
-    const kw = BINDING_KEYWORD_RE.exec(between);
-    if (kw !== null) {
-      pending = NAME_ARGS[kw[1]];
-      site = kw[1] === "action" || kw[1] === "unavailable" || kw[1] === "memberChecks" ? "action" : "options";
-    } else if (between.trim() !== "") {
-      pending = 0;
-    }
-    if (pending > 0) {
-      yield { name: s[0].slice(1, -1), site, index: s.index };
-      pending--;
-    }
-    cursor = s.index + s[0].length;
-  }
-}
-function templateActionRefs(template, helpers) {
-  const refs = /* @__PURE__ */ new Map();
-  for (const { code, via } of callGraph(template, helpers)) {
-    for (const { name, site } of actionBindings(code)) {
-      const key = `${name}\0${via ?? "\0"}`;
-      if (!refs.has(key)) refs.set(key, { name, site, via });
-    }
-  }
-  return [...refs.values()];
-}
-var namesTaking = (min2) => Object.keys(NAME_ARGS).filter((keyword) => NAME_ARGS[keyword] >= min2).join("|");
-var COMPUTED_BINDING_RE = new RegExp(
-  `(?<![\\w.$])(?:(?:${namesTaking(1)})\\s+|(?:${namesTaking(2)})\\s+""\\s+)(?=[^\\s"\`)|}])`
-);
-function bindsComputedAction(template, helpers) {
-  for (const { code } of callGraph(template, helpers)) {
-    if (COMPUTED_BINDING_RE.test(code.replace(STRING_LITERAL_RE, '""'))) {
-      return true;
-    }
-  }
-  return false;
-}
-var BARE_NAME_RE = new RegExp(`(?<![\\w.$])${IDENTIFIER_TOKEN}`, "g");
-function templateFunctions(template, helpers) {
-  const called = /* @__PURE__ */ new Set();
-  for (const { code } of callGraph(template, helpers)) {
-    for (const [name] of code.replace(STRING_LITERAL_RE, "").matchAll(BARE_NAME_RE)) {
-      called.add(name);
-    }
-  }
-  return called;
-}
-function includesComputedName(template, helpers) {
-  return callGraph(template, helpers).some(
-    ({ code }) => /(?<![\w.$])include\b(?!\s*"")/.test(code.replace(STRING_LITERAL_RE, '""'))
-  );
-}
-function possibleCaptureReads(template, helpers) {
-  return callGraph(template, helpers).flatMap(
-    (block) => block.unknownCapture && (block.dot === null || block.root === null) ? [
-      ...dotRefs({
-        ...block,
-        dot: block.dot === null ? "" : null,
-        root: block.root === null ? "" : null
-      })
-    ] : []
-  );
-}
-function templateHelperCalls(template, helpers, possibleEntries = []) {
-  const called = new Set(possibleEntries);
-  const blocks = possibleEntries.length ? callGraphBlocks(template, helpers, possibleEntries) : callGraph(template, helpers);
-  for (const { code, dot, root } of blocks) {
-    for (const { name } of helperCalls(code, dot, root)) called.add(name);
-  }
-  return called;
-}
-var SELF_REF_RE = (self2) => new RegExp(
-  `(?<![A-Za-z0-9_)$])(\\$(?:${IDENTIFIER_TOKEN})?)?\\.${self2}(?![A-Za-z0-9_])`,
-  "g"
-);
-function bindSelf(template, self2, ns, namedBody = false) {
-  const refRe = SELF_REF_RE(self2);
-  const named3 = ownedBy(self2);
-  const edits = /* @__PURE__ */ new Map();
-  for (const { dot, block, named: inDefinition } of scopedBlocks(
-    template,
-    "",
-    namedBody
-  )) {
-    const code = block.text.replace(
-      STRING_LITERAL_RE,
-      (s) => " ".repeat(s.length)
-    );
-    for (const r of code.matchAll(refRe)) {
-      const base = r[1] === "$" ? "" : dot;
-      if (inDefinition || r[1] && r[1] !== "$") {
-        const receiver = r[1] || ".";
-        edits.set(block.at(r.index), {
-          length: r[0].length,
-          value: `(${PLUGIN_CONTEXT} ${receiver} ${JSON.stringify(ns)}).self`
-        });
-      } else if (base === "")
-        edits.set(block.at(r.index + (r[1]?.length ?? 0) + 1), {
-          length: self2.length,
-          value: ns
-        });
-    }
-    for (const { name, index, spelling } of helperCalls(block.text, dot, "")) {
-      if (named3(name))
-        edits.set(block.at(index), {
-          length: spelling.length,
-          value: JSON.stringify(ns + name.slice(self2.length))
-        });
-    }
-    for (const { name, index } of actionBindings(block.text)) {
-      if (named3(name))
-        edits.set(block.at(index + 1), { length: self2.length, value: ns });
-    }
-  }
-  return [...edits].sort(([a], [b]) => b - a).reduce(
-    (text7, [at, edit]) => text7.slice(0, at) + edit.value + text7.slice(at + edit.length),
-    template
-  );
-}
-function* declarationsAt(config) {
-  for (const [name, decl] of Object.entries(config.variables)) {
-    yield [name, decl, ["variables", name]];
-  }
-  for (const [segName, seg2] of Object.entries(config.segments)) {
-    for (const [varName, decl] of Object.entries(seg2.vars ?? {})) {
-      yield [
-        `${segName}.${varName}`,
-        decl,
-        ["segments", segName, "vars", varName]
-      ];
-    }
-  }
-}
-function* declaredVariables(config) {
-  for (const [name, decl] of declarationsAt(config)) yield [name, decl];
-}
-function variableRead(path42, names) {
-  const parts = path42.split(".");
-  for (let n = parts.length; n > 0; n--) {
-    const name = parts.slice(0, n).join(".");
-    if (names.has(name)) return [name];
-  }
-  const namespace = `${path42}.`;
-  return [...names].filter((name) => name.startsWith(namespace));
-}
-function refResolves(ref2, scope) {
-  return variableRead(ref2, scope.names).some(
-    (name) => !ref2.startsWith(`${name}.`) || scope.documents.has(name)
-  );
-}
-function templateScopeOf(cfg) {
-  const names = /* @__PURE__ */ new Set();
-  const documents = /* @__PURE__ */ new Set();
-  const declare = (name, v) => {
-    names.add(name);
-    if (isDocumentDecl(v)) documents.add(name);
-  };
-  for (const [name, v] of declaredVariables(cfg)) declare(name, v);
-  return { names, documents, helpers: cfg.helpers };
-}
-function isDocumentDecl(v) {
-  return v.kind === "dropped" || v.kind === "source" || (v.kind === "shell" || v.kind === "file") && parseArm(v.parse) === "json";
-}
-
-// src/config/loader/authored-keys.ts
-function refuseMintedKeys(ctx, out, accordions) {
-  const declared = declarationsAt({
-    variables: out.variables ?? {},
-    segments: out.segments ?? {}
-  });
-  const raw = [
-    ...[...declared].flatMap(
-      ([, decl, at]) => decl.kind === "state" ? [{ path: [...at, "key"].join("."), key: decl.key }] : []
-    ),
-    ...Object.entries(out.actions ?? {}).flatMap(
-      ([name, action2]) => "set" in action2 ? [{ path: `actions.${name}.set`, key: action2.set }] : []
-    ),
-    ...ctx.groups.flatMap(
-      (g) => g.key === void 0 ? [] : [{ path: `${g.path}.key`, key: g.key }]
-    )
-  ];
-  const refuse5 = ({ path: path42, key }, why) => {
-    ctx.issues.push({
-      path: path42,
-      message: `session key "${key}" ${why} \u2014 rename it`,
-      line: findKeyLine(ctx.source, path42.split("."))
-    });
-  };
-  for (const authored of raw) {
-    const ns = reservedNamespaceOf(authored.key);
-    if (ns !== void 0)
-      refuse5(
-        authored,
-        `is in the "${ns}" namespace, where the bar mints its own keys, so it could read or overwrite one of them`
-      );
-  }
-  for (const authored of accordions) {
-    const ns = reservedNamespaceOf(authored.key);
-    if (isEditNamespaced(authored.key))
-      refuse5(
-        authored,
-        `names an accordion in the "${ns}" namespace, edit mode's, whose state ends with every edit`
-      );
-    else if (SETTINGS_ACCORDIONS.has(sharedMenuStateKey(authored.key)))
-      refuse5(
-        authored,
-        `names the settings menu's own accordion, in the "${ns}" namespace`
-      );
-  }
-}
-
-// src/config/loader/actions.ts
-init_globals();
-var import_path_browserify7 = __toESM(require_path_browserify(), 1);
-function validateActions(ctx, raw, home) {
-  if (raw === void 0) return {};
-  if (!isPlainObject(raw)) {
-    issue(
-      ctx,
-      "actions",
-      `actions must be an object, got ${describeType(raw)}`
-    );
-    return {};
-  }
-  const out = /* @__PURE__ */ Object.create(null);
-  for (const [name, decl] of Object.entries(raw)) {
-    const parsed2 = validateActionDecl(ctx, `actions.${name}`, decl, home);
-    if (parsed2 !== null) out[name] = parsed2;
-  }
-  return out;
-}
-function validateGestures(ctx, path42, raw) {
-  if (!isPlainObject(raw)) {
-    issue(
-      ctx,
-      `${path42}.on`,
-      `${path42}.on must map gestures to action names, got ${describeType(raw)}`
-    );
-    return null;
-  }
-  const out = /* @__PURE__ */ Object.create(null);
-  let valid = true;
-  for (const [spelling, target] of Object.entries(raw)) {
-    const at = `${path42}.on.${spelling}`;
-    const gesture = parseOneDelivered(spelling);
-    if (gesture.kind === "failed") {
-      issue(ctx, at, gesture.reason);
-      valid = false;
-      continue;
-    }
-    const name = gesture.value;
-    if (name === PLAIN_CLICK) {
-      issue(
-        ctx,
-        at,
-        `"${spelling}" is the plain click, which is the action's own effects: declare them on the action`
-      );
-      valid = false;
-    } else if (name in out) {
-      issue(ctx, at, `"${spelling}" is the gesture ${name}, bound twice`);
-      valid = false;
-    } else if (typeof target !== "string" || target === "") {
-      issue(
-        ctx,
-        at,
-        `${at} must name a declared action, got ${describeValue2(target)}`
-      );
-      valid = false;
-    } else out[name] = target;
-  }
-  return valid ? out : null;
-}
-function actionHomeOf(filePath2) {
-  if (filePath2 === "<default>") return { dir: null };
-  return import_path_browserify7.default.isAbsolute(filePath2) ? { dir: import_path_browserify7.default.dirname(filePath2) } : { text: filePath2 };
-}
-function required(json2, read3) {
-  return {
-    required: true,
-    json: json2,
-    parse(ctx, path42, name, raw) {
-      const parsed2 = read3(raw[name], name);
-      if ("value" in parsed2) return parsed2.value;
-      issue(ctx, path42 + "." + name, parsed2.error);
-      return void 0;
-    }
-  };
-}
-function defaulted(spec, fallback) {
-  return { ...spec, required: false, fallback };
-}
-var text3 = required(
-  { type: "string" },
-  (raw, name) => typeof raw === "string" ? { value: raw } : { error: `${name} must be a string, got ${describeValue2(raw)}` }
-);
-function choice(values2, requirement) {
-  return required(
-    { enum: values2 },
-    (raw, name) => values2.some((value) => value === raw) ? { value: raw } : { error: `${name} ${requirement}, got ${describeValue2(raw)}` }
-  );
-}
-function wireField(shape, subject) {
-  return required(shape.json, (raw, name) => {
-    const value = shape.parse(raw);
-    return value === null ? { error: `${subject ?? name} ${shape.rule}, got ${describeValue2(raw)}` } : { value };
-  });
-}
-function words2(minItems, shape, end) {
-  return required(
-    { type: "array", items: shape.json, minItems, uniqueItems: true },
-    (raw, name) => {
-      if (!Array.isArray(raw) || !raw.every((word) => typeof word === "string"))
-        return {
-          error: `${name} must be an array of strings, got ${describeValue2(raw)}`
-        };
-      if (raw.length < minItems)
-        return {
-          error: minItems === 2 ? `${name} needs at least two members` : `${name} must declare a non-empty array of values`
-        };
-      const refused2 = raw.find((word) => shape.parse(word) === null);
-      if (refused2 !== void 0)
-        return {
-          error: `${name} members ${shape.rule} on the ${end} wire, got ${describeValue2(refused2)}`
-        };
-      if (new Set(raw).size !== raw.length)
-        return { error: `${name} array members must be unique` };
-      return { value: raw };
-    }
-  );
-}
-function domain(shape, end) {
-  const list4 = words2(1, shape, end);
-  return {
-    required: true,
-    json: { anyOf: [{ type: "string", minLength: 1 }, list4.json] },
-    parse(ctx, path42, name, raw, home) {
-      const v = raw[name];
-      if (typeof v !== "string") return list4.parse(ctx, path42, name, raw, home);
-      if (v !== "") return v;
-      issue(ctx, path42 + "." + name, `${name} must be a non-empty domain name`);
-      return void 0;
-    }
-  };
-}
-var integer = required(
-  { type: "integer" },
-  (v, name) => typeof v === "number" && Number.isInteger(v) ? { value: v } : { error: `${name} must be an integer, got ${describeValue2(v)}` }
-);
-var increment = required(
-  { type: "integer", not: { const: 0 } },
-  (v, name) => typeof v === "number" && Number.isInteger(v) && v !== 0 ? { value: v } : { error: `${name} must be a non-zero integer` }
-);
-var gestures = {
-  required: false,
-  json: { $ref: "#/definitions/GestureBindings" },
-  parse: (ctx, path42, name, raw) => validateGestures(ctx, path42, raw[name]) ?? void 0
-};
-var availability = {
-  required: false,
-  json: { type: "string", minLength: 1 },
-  parse(ctx, path42, name, raw) {
-    const v = raw[name];
-    if (typeof v === "string" && v !== "") return v;
-    issue(
-      ctx,
-      `${path42}.${name}`,
-      `${path42}.${name} must name a declared variable, got ${describeValue2(v)}`
-    );
-    return void 0;
-  }
-};
-var program = required(
-  {
-    type: "array",
-    minItems: 1,
-    items: [{ type: "string", minLength: 1 }],
-    additionalItems: { type: "string" }
-  },
-  (v) => Array.isArray(v) && typeof v[0] === "string" && v[0] !== "" && v.every((x) => typeof x === "string") ? { value: [v[0], ...v.slice(1)] } : {
-    error: `run must list the program and its arguments, each a template string, the program first and not empty, got ${describeValue2(v)}`
-  }
-);
-var programInFile = {
-  ...program,
-  parse(ctx, path42, name, raw, home) {
-    const run2 = program.parse(ctx, path42, name, raw, home);
-    if ("text" in home) {
-      issue(
-        ctx,
-        path42 + "." + name,
-        `a run action runs in the directory of the file that declares it, and ${home.text} is no file`
-      );
-      return void 0;
-    }
-    return run2 && { run: run2, cwd: home.dir };
-  }
-};
-var environment = required(
-  {
-    type: "object",
-    propertyNames: { pattern: ENV_NAME.source },
-    additionalProperties: { type: "string" }
-  },
-  (v) => isPlainObject(v) && Object.entries(v).every(
-    ([k, val]) => ENV_NAME.test(k) && typeof val === "string"
-  ) ? { value: v } : {
-    error: `env must map variable names to template strings, got ${describeValue2(v)}`
-  }
-);
-var refresh = required(
-  { type: "array", items: { type: "string", minLength: 1 } },
-  (v) => Array.isArray(v) && v.every((item2) => typeof item2 === "string" && item2 !== "") ? { value: v } : {
-    error: `refreshes must list the names of the sources the program writes, got ${describeValue2(v)}`
-  }
-);
-var settingsWrites = required(
-  {
-    type: "array",
-    minItems: 1,
-    items: {
-      oneOf: [
-        objectJson({ key: text3, value: text3 }),
-        objectJson({
-          placement: text3,
-          segment: { json: text3.json, required: false },
-          setting: text3,
-          value: text3
-        })
-      ]
-    }
-  },
-  (raw) => {
-    if (!Array.isArray(raw) || raw.length === 0)
-      return { error: "settings needs at least one write" };
-    const writes2 = [];
-    for (const [index, item2] of raw.entries()) {
-      const invalid = {
-        error: `settings[${index}] needs a key, or a placement, a setting and optionally the placement's segment, and a string value`
-      };
-      if (!isPlainObject(item2) || typeof item2.value !== "string")
-        return invalid;
-      const { key, placement, segment, setting, value, ...rest3 } = item2;
-      const named3 = (v) => typeof v === "string" && v.length > 0;
-      if (Object.keys(item2).length === 2 && named3(key)) {
-        writes2.push({ key, value });
-      } else if (Object.keys(rest3).length === 0 && key === void 0 && named3(placement) && named3(setting) && (segment === void 0 || named3(segment))) {
-        writes2.push({
-          key: placementSettingKey(
-            { id: placement, segment: segment ?? placement },
-            setting
-          ),
-          value
-        });
-      } else return invalid;
-    }
-    return { value: writes2 };
-  }
-);
-var settingNames = {
-  type: "array",
-  items: { type: "string", minLength: 1 },
-  minItems: 1,
-  uniqueItems: true
-};
-var dealScope = required(
-  {
-    type: "object",
-    minProperties: 1,
-    additionalProperties: false,
-    properties: { globals: settingNames, placements: settingNames }
-  },
-  (raw) => {
-    if (!isPlainObject(raw) || Object.keys(raw).length === 0)
-      return { error: "deal needs globals or placements" };
-    const scope = {};
-    for (const [key, names] of Object.entries(raw)) {
-      if (key !== "globals" && key !== "placements")
-        return { error: `unknown deal scope "${key}"` };
-      if (!Array.isArray(names) || !names.length || !names.every(
-        (n) => typeof n === "string" && n.length > 0
-      ) || new Set(names).size !== names.length)
-        return {
-          error: `deal.${key} needs a nonempty list of distinct setting names`
-        };
-      scope[key] = names;
-    }
-    return { value: scope };
-  }
-);
-var composition = required(
-  { type: "array", minItems: 2, items: { type: "string", minLength: 1 } },
-  (v) => Array.isArray(v) && v.length >= 2 && v.every((item2) => typeof item2 === "string" && item2 !== "") ? { value: [v[0], ...v.slice(1)] } : {
-    error: `do must list at least two action names, got ${describeValue2(v)}`
-  }
-);
-var slash = required(
-  { type: "string", pattern: SLASH_LINE_PATTERN },
-  (v) => {
-    const parsed2 = parseSlashLine(v);
-    return parsed2.kind === "refused" ? { error: parsed2.reason } : { value: parsed2.line };
-  }
-);
-function readMembers(ctx, path42, raw, home, specs, refine) {
-  const out = {};
-  let valid = true;
-  for (const [name, spec] of Object.entries(specs)) {
-    if (!Object.hasOwn(raw, name) && !spec.required) {
-      if ("fallback" in spec) out[name] = spec.fallback();
-      continue;
-    }
-    const value = spec.parse(ctx, path42, name, raw, home);
-    if (value === void 0) valid = false;
-    else out[name] = value;
-  }
-  refine?.(out);
-  return valid ? out : null;
-}
-var animation = {
-  ...choice(["reel"], 'must be "reel"'),
-  required: false
-};
-function sharedFields(key) {
-  const layers = LAYER_CHOICES[key];
-  return layers ? {
-    animate: animation,
-    on: gestures,
-    unavailable: availability,
-    layer: defaulted(
-      choice(layers, "must be one of " + layers.join(", ")),
-      () => DEFAULT_WRITE_LAYER
-    )
-  } : { animate: animation, on: gestures, unavailable: availability };
-}
-function unknownKeys(ctx, path42, raw, key, keys3) {
-  for (const name of Object.keys(raw)) {
-    if (keys3.includes(name)) continue;
-    issue(
-      ctx,
-      path42 + "." + name,
-      name === "layer" && !LAYER_CHOICES[key] ? `a ${key} action writes no config, so it names no layer. Expected only: ${keys3.join(", ")}` : `Unknown key "${name}" on a ${key} action. Expected only: ${keys3.join(", ")}`
-    );
-  }
-}
-function arm2(key, members, project, description, refine) {
-  const shared = sharedFields(key);
-  const declared = { ...members, ...shared };
-  const keys3 = Object.keys(declared);
-  return {
-    keys: keys3,
-    json: {
-      ...objectJson(declared),
-      ...description === void 0 ? {} : { description }
-    },
-    parse(ctx, path42, raw, home) {
-      const before = ctx.issues.length;
-      unknownKeys(ctx, path42, raw, key, keys3);
-      const extras = readMembers(ctx, path42, raw, home, shared);
-      const body = readMembers(
-        ctx,
-        path42,
-        raw,
-        home,
-        members,
-        (available) => refine?.(available, ctx, path42)
-      );
-      if (body === null || !extras || ctx.issues.length !== before) return null;
-      const { on: on2, unavailable: unavailable3, ...layer } = extras;
-      return Object.assign(
-        {},
-        project(body),
-        layer,
-        on2 && Object.keys(on2).length ? { on: on2 } : {},
-        unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
-      );
-    }
-  };
-}
-function sole(a) {
-  return { arms: [a], select: () => a };
-}
-function marker(member) {
-  const key = Object.keys(member)[0];
-  return sole(
-    arm2(
-      key,
-      { [key]: choice([true], "must be the literal true") },
-      () => member
-    )
-  );
-}
-function writes(key) {
-  const end = key === "set" ? "set-state" : "set-config";
-  const destination = wireField(clickValue, key + " key");
-  const address = (value) => key === "set" ? { set: value } : { persist: value };
-  function source2(name, specs, project, check, description) {
-    return {
-      name,
-      arm: arm2(
-        key,
-        { [key]: destination, ...specs },
-        (p2) => {
-          const declared = p2;
-          return project(p2, declared[key]);
-        },
-        description,
-        (available, ctx, path42) => {
-          const reason = check?.(available);
-          if (reason) issue(ctx, path42 + "." + name, reason);
-        }
-      )
-    };
-  }
-  const position = {
-    anchor: wireField(layoutComponent),
-    relation: choice(["before", "after"], 'must be "before" or "after"')
-  };
-  const entries2 = [
-    source2("to", { to: wireField(clickValue, key + " value") }, (p2, v) => ({
-      ...address(v),
-      to: p2.to
-    })),
-    source2("from", { from: domain(clickValue, end) }, (p2, v) => ({
-      ...address(v),
-      from: p2.from
-    })),
-    source2(
-      "min",
-      { min: integer, max: integer, by: increment },
-      (p2, v) => ({ ...address(v), min: p2.min, max: p2.max, by: p2.by }),
-      (v) => v.min === void 0 || v.max === void 0 || v.min < v.max ? null : `min (${v.min}) must be less than max (${v.max})`,
-      "The loader requires min to be less than max."
-    ),
-    source2("cycle", { cycle: words2(2, clickValue, end) }, (p2, v) => ({
-      ...address(v),
-      cycle: p2.cycle
-    })),
-    ...key === "set" ? [
-      source2(
-        "toggleMember",
-        { toggleMember: choice([true], "must be the literal true") },
-        (p2, set2) => ({ set: set2, toggleMember: p2.toggleMember })
-      ),
-      source2(
-        "int",
-        { int: choice([true], "must be the literal true") },
-        (p2, set2) => ({ set: set2, int: p2.int })
-      )
-    ] : [
-      source2(
-        "removeSegment",
-        { removeSegment: wireField(layoutComponent) },
-        (p2, persist) => ({ persist, ...p2 })
-      ),
-      source2(
-        "insertSegment",
-        { insertSegment: wireField(layoutComponent), ...position },
-        (p2, persist) => ({ persist, ...p2 })
-      ),
-      source2(
-        "insertSegmentFrom",
-        { insertSegmentFrom: domain(layoutComponent, end), ...position },
-        (p2, persist) => ({ persist, ...p2 })
-      )
-    ]
-  ];
-  return {
-    arms: entries2.map((e) => e.arm),
-    select(raw, ctx, path42, home) {
-      const found3 = entries2.filter((e) => Object.hasOwn(raw, e.name));
-      if (found3.length === 1) return found3[0].arm;
-      destination.parse(ctx, path42, key, raw, home);
-      return {
-        error: `a ${key} action declares exactly one value source: ${entries2.map((e) => e.name).join(", ")}${found3.length ? " \u2014 found: " + found3.map((e) => e.name).join(", ") : ""}`
-      };
-    }
-  };
-}
-var presetVerbs = {
-  save: arm2("preset", { preset: choice(["save"], 'must be "save"') }, (p2) => p2),
-  delete: arm2(
-    "preset",
-    { preset: choice(["delete"], 'must be "delete"'), name: text3 },
-    (p2) => p2
-  )
-};
-var registry = {
-  deal: sole(arm2("deal", { deal: dealScope }, (p2) => p2)),
-  settings: sole(arm2("settings", { settings: settingsWrites }, (p2) => p2)),
-  set: writes("set"),
-  persist: writes("persist"),
-  copy: sole(arm2("copy", { copy: text3 }, (p2) => p2)),
-  open: sole(arm2("open", { open: text3 }, (p2) => p2)),
-  reset: sole(
-    arm2("reset", { reset: wireField(clickValue, "reset key") }, (p2) => p2)
-  ),
-  undo: marker({ undo: true }),
-  redo: marker({ redo: true }),
-  back: marker({ back: true }),
-  rewind: marker({ rewind: true }),
-  revert: marker({ revert: true }),
-  save: marker({ save: true }),
-  preset: {
-    arms: Object.values(presetVerbs),
-    select(raw) {
-      const verb = raw.preset;
-      return typeof verb === "string" && Object.hasOwn(presetVerbs, verb) ? presetVerbs[verb] : {
-        error: `preset must be ${Object.keys(presetVerbs).map((name) => JSON.stringify(name)).join(" or ")}, got ${describeValue2(verb)}`
-      };
-    }
-  },
-  themeDefault: sole(
-    arm2(
-      "themeDefault",
-      { themeDefault: choice(["save"], 'must be "save"') },
-      (p2) => p2
-    )
-  ),
-  slash: sole(arm2("slash", { slash }, (p2) => p2)),
-  run: sole(
-    arm2(
-      "run",
-      {
-        run: programInFile,
-        env: defaulted(environment, () => ({})),
-        refreshes: defaulted(refresh, () => [])
-      },
-      ({ run: run2, env: env2, refreshes }) => ({ ...run2, env: env2, refreshes })
-    )
-  ),
-  do: sole(arm2("do", { do: composition }, (p2) => p2))
-};
-var keys2 = Object.keys(registry);
-function actionSource(write, raw) {
-  const key = raw[write];
-  if (typeof key !== "string") return raw;
-  const spell2 = actionValueSpelling(write, key);
-  if (spell2 === void 0) return raw;
-  if (typeof raw.to === "string") return { ...raw, to: spell2(raw.to) };
-  const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
-  const members = raw[memberField];
-  return Array.isArray(members) ? {
-    ...raw,
-    [memberField]: members.map(
-      (m) => typeof m === "string" ? spell2(m) : m
-    )
-  } : raw;
-}
-function validateActionDecl(ctx, path42, raw, home) {
-  if (!isPlainObject(raw)) {
-    issue(
-      ctx,
-      path42,
-      `${path42} must be an action object, got ${describeType(raw)}`
-    );
-    return null;
-  }
-  const present = keys2.filter((k) => Object.hasOwn(raw, k));
-  if (present.length !== 1) {
-    issue(
-      ctx,
-      path42,
-      `action must declare exactly one of: ${keys2.join(", ")}${present.length > 1 ? " (found: " + present.join(", ") + ")" : ""}`
-    );
-    return null;
-  }
-  const key = present[0];
-  const family = registry[key];
-  const selected2 = family.select(raw, ctx, path42, home);
-  if ("error" in selected2) {
-    readMembers(ctx, path42, raw, home, sharedFields(key));
-    unknownKeys(ctx, path42, raw, key, [
-      ...new Set(family.arms.flatMap((a) => a.keys))
-    ]);
-    issue(ctx, path42, selected2.error);
-    return null;
-  }
-  const source2 = key === "set" || key === "persist" ? actionSource(key, raw) : raw;
-  return selected2.parse(ctx, path42, source2, home);
-}
-
 // src/config/loader/styles.ts
 init_globals();
 var STYLE_SCHEMA = {
@@ -85962,33 +89197,6 @@ function validatePresets(ctx, raw) {
     }
     const parsed2 = record(ctx, PRESET_SCHEMA, `presets.${name}`, value);
     if (parsed2 !== null) out[name] = parsed2;
-  }
-  return out;
-}
-
-// src/config/loader/helpers.ts
-init_globals();
-function validateHelpers(ctx, raw) {
-  if (raw === void 0) return {};
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: "helpers",
-      message: `helpers must be an object, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["helpers"])
-    });
-    return {};
-  }
-  const out = /* @__PURE__ */ Object.create(null);
-  for (const [name, body] of Object.entries(raw)) {
-    if (typeof body !== "string") {
-      ctx.issues.push({
-        path: `helpers.${name}`,
-        message: `helpers.${name} must be a string template body, got ${describeValue2(body)}`,
-        line: findKeyLine(ctx.source, ["helpers", name])
-      });
-      continue;
-    }
-    out[name] = body;
   }
   return out;
 }
@@ -86080,2364 +89288,6 @@ var EMPTY_ROW = {
   children: []
 };
 
-// src/config/loader/projections.ts
-init_globals();
-
-// src/template-engine/engine.ts
-init_globals();
-
-// src/template-engine/scope.ts
-init_globals();
-function buildScope(store) {
-  const names = new Set(store.names());
-  return makeProxy(store, names, "");
-}
-var BAR_ROOT = /* @__PURE__ */ Symbol("Candybar template root");
-function isBarRoot(data) {
-  return typeof data === "object" && data !== null && BAR_ROOT in data;
-}
-function pluginContext(data, namespace) {
-  if (!isBarRoot(data)) return data;
-  const [scope, plugin] = namespace.split(".");
-  const plugins2 = Reflect.get(data, scope);
-  return typeof plugins2 === "object" && plugins2 !== null && plugin in plugins2 ? { self: Reflect.get(plugins2, plugin) } : {};
-}
-function makeProxy(store, names, prefix2) {
-  return new Proxy(/* @__PURE__ */ Object.create(null), {
-    has(_, key) {
-      if (key === BAR_ROOT) return prefix2 === "";
-      if (typeof key !== "string") return false;
-      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
-      if (names.has(fullKey)) return !absentDocument(store, fullKey);
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) return true;
-      }
-      return false;
-    },
-    get(_, key) {
-      if (typeof key !== "string") return void 0;
-      const fullKey = prefix2 ? `${prefix2}.${key}` : key;
-      if (names.has(fullKey)) {
-        if (store.getKind(fullKey) !== "document") return store.read(fullKey);
-        const doc = store.readDocument(fullKey);
-        return doc.kind === "absent" ? void 0 : unwrapDocument(fullKey, doc);
-      }
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) {
-          return makeProxy(store, names, fullKey);
-        }
-      }
-      return void 0;
-    }
-  });
-}
-function placementScope(scope, settings, shownSettings = settings) {
-  return new Proxy(scope, {
-    has: (target, key) => key === "settings" || key === "shownSettings" || Reflect.has(target, key),
-    get: (target, key) => key === "settings" ? settings : key === "shownSettings" ? shownSettings : Reflect.get(target, key)
-  });
-}
-function absentDocument(store, name) {
-  return store.getKind(name) === "document" && store.readDocument(name).kind === "absent";
-}
-function unwrapDocument(name, doc) {
-  switch (doc.kind) {
-    case "ok":
-      return doc.value;
-    case "pending":
-      throw new PendingValueError(
-        name,
-        `variable "${name}" has no value yet: its source has not completed a scan`
-      );
-    case "failed":
-      throw new Error(`variable "${name}": ${doc.reason}`);
-  }
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
-init_globals();
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
-init_globals();
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
-init_globals();
-function applyStyleToFragment(child, style2) {
-  return styleOver(asFragment(child), style2);
-}
-function styleOver(fragment, style2) {
-  return fragment.withFormat({ style: layerStyle(fragment.style, style2) });
-}
-function asFragment(child) {
-  if (!(child instanceof RichText)) {
-    throw new TypeError(`template function expected a RichText fragment, got ${typeof child === "object" ? Object.prototype.toString.call(child) : typeof child}`);
-  }
-  return child;
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
-function attrFunc(style2) {
-  return {
-    fn: ((child) => applyStyleToFragment(child, style2)),
-    argTypes: ["liftable"],
-    arity: { kind: "exact" },
-    returnType: "T"
-  };
-}
-function colorSinkFunc(slot) {
-  return {
-    fn: ((spec, child) => applyStyleToFragment(child, new Style({ [slot]: ColorSpec.parse(spec) }))),
-    argTypes: ["string", "liftable"],
-    arity: { kind: "exact" },
-    returnType: "T"
-  };
-}
-function attrStyle(name, value) {
-  return new Style({ [name]: value });
-}
-function attributeFuncs() {
-  const out = {};
-  for (const name of ATTRIBUTE_NAMES) {
-    out[name] = attrFunc(attrStyle(name, true));
-    out[`not_${name}`] = attrFunc(attrStyle(name, false));
-  }
-  for (const [alias, canonical2] of Object.entries(ATTRIBUTE_SHORT_ALIASES)) {
-    out[alias] = attrFunc(attrStyle(canonical2, true));
-  }
-  for (const [spelling, kind] of UNDERLINE_SPELLINGS) {
-    out[spelling] = attrFunc(new Style({ underline: kind }));
-  }
-  for (const kind of UNDERLINE_KINDS) {
-    out[`not_${UNDERLINE[kind].spelling}`] = attrFunc(new Style({ underline: false }));
-  }
-  return out;
-}
-var styleSpecFunc = {
-  fn: ((spec, child) => {
-    return applyStyleToFragment(child, Style.parse(spec));
-  }),
-  argTypes: ["string", "liftable"],
-  arity: { kind: "exact" },
-  returnType: "T"
-};
-var linkFunc = {
-  fn: ((url, child) => {
-    return applyStyleToFragment(child, new Style({ link: url }));
-  }),
-  argTypes: ["string", "liftable"],
-  arity: { kind: "exact" },
-  returnType: "T"
-};
-function richTextStyleFuncs() {
-  return {
-    fg: colorSinkFunc("color"),
-    bg: colorSinkFunc("bgcolor"),
-    underlineColor: colorSinkFunc("underlineColor"),
-    ...attributeFuncs(),
-    link: linkFunc,
-    style: styleSpecFunc
-  };
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
-init_globals();
-function asColor(value, func) {
-  let color;
-  try {
-    color = parseHexColor(value.trim());
-  } catch (cause) {
-    if (!(cause instanceof ColorParseError))
-      throw cause;
-    throw new TypeError(`${func} expected a color (#RRGGBB or #RRGGBBAA), got ${JSON.stringify(value)} \u2014 to use a palette name here, wrap it: ${func} (color ${JSON.stringify(value)}) \u2026`, { cause });
-  }
-  return computable(color, func, JSON.stringify(value));
-}
-function computable(color, func, written2) {
-  if (color.alpha === 0) {
-    throw new RangeError(`${func} got ${written2}, which is fully transparent: it draws no color of its own, so there is nothing to compute with \u2014 use the color of the surface it sits on, e.g. (color "background")`);
-  }
-  return color;
-}
-function colorFunc(argTypes, fn) {
-  return { fn, argTypes, arity: { kind: "exact" }, returnType: "string" };
-}
-function asAmount(value, func, param, range) {
-  const inRange = range === void 0 || value >= range.min && value <= range.max;
-  if (!Number.isFinite(value) || !inRange) {
-    const bound = range === void 0 ? "a finite number" : `within ${range.min}..${range.max} (${range.note})`;
-    throw new RangeError(`${func}'s ${param} must be ${bound}, got ${value}`);
-  }
-  return value;
-}
-var darkenFunc = colorFunc(["string", "int"], ((hex3, levels) => darken(asColor(hex3, "darken"), levels).hex));
-var lightenFunc = colorFunc(["string", "int"], ((hex3, levels) => darken(asColor(hex3, "lighten"), -levels).hex));
-var MIX_PCT_MAX = 100;
-var MIX_RANGE = { min: 0, max: MIX_PCT_MAX, note: "0 = from, 100 = toward" };
-var mixFunc = colorFunc(["string", "string", "float"], ((fromHex, towardHex, pct) => blendRgb(asColor(fromHex, "mix"), asColor(towardHex, "mix"), asAmount(pct, "mix", "percentage", MIX_RANGE) / MIX_PCT_MAX).hex));
-var RATIO_RANGE = {
-  min: 1,
-  max: 21,
-  note: "4.5 = AA body text, 3 = AA large text"
-};
-var contrastOnFunc = colorFunc(["string"], ((bgHex) => contrastFor(asColor(bgHex, "contrastOn")).hex));
-var ensureContrastFunc = (drawnAt) => colorFunc(["string", "string", "float"], ((fgHex, bgHex, ratio) => {
-  const { depth, terminal } = drawnAt();
-  return ensureContrast(asColor(fgHex, "ensureContrast"), asColor(bgHex, "ensureContrast"), asAmount(ratio, "ensureContrast", "ratio", RATIO_RANGE), depth, void 0, terminal).hex;
-}));
-var OKLCH_AXIS_FUNCS = {
-  hueShift: "shiftHue",
-  chromaScale: "scaleChroma",
-  lightnessScale: "scaleLightness",
-  lightnessShift: "shiftLightness"
-};
-function oklchAxisFuncs() {
-  const out = {};
-  for (const [axis, funcName] of Object.entries(OKLCH_AXIS_FUNCS)) {
-    const key = axis;
-    out[funcName] = colorFunc(["string", "float"], ((hex3, amount) => {
-      const themeKey = {
-        ...IDENTITY,
-        [key]: asAmount(amount, funcName, "amount")
-      };
-      return Oklch.fromRgba(asColor(hex3, funcName)).applyKey(themeKey).toRgba().hex;
-    }));
-  }
-  return out;
-}
-function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
-  return {
-    darken: darkenFunc,
-    lighten: lightenFunc,
-    mix: mixFunc,
-    contrastOn: contrastOnFunc,
-    ensureContrast: ensureContrastFunc(drawnAt),
-    ...oklchAxisFuncs()
-  };
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
-init_globals();
-function colorStops(tail, palette) {
-  if (tail.length % 2 !== 0) {
-    throw new RangeError(`ramp's last stop (position ${String(tail[tail.length - 1])}) has no color \u2014 stops are <position> <color> pairs`);
-  }
-  const stops = [];
-  for (let i = 0; i < tail.length; i += 2) {
-    stops.push({
-      at: tail[i],
-      color: computable(resolveColorRef(palette, tail[i + 1]), "ramp", JSON.stringify(tail[i + 1]))
-    });
-  }
-  return stops;
-}
-function paletteFuncs(getPalette, place = {}) {
-  const { fit = () => slide, drawnAt = () => DRAWN_AT_TRUECOLOR } = place;
-  const colorFunc2 = {
-    fn: ((ref2) => resolveColorRef(getPalette(), ref2).hex),
-    argTypes: ["string"],
-    arity: { kind: "exact" },
-    returnType: "string"
-  };
-  const rampFunc = {
-    fn: ((value, ease, ...tail) => new ColorRamp(parseEasing(ease), colorStops(tail, getPalette())).at(value).hex),
-    argTypes: ["float", "string"],
-    arity: { kind: "alternating", minimum: 4 },
-    returnType: "string"
-  };
-  const textOnFunc = {
-    fn: ((intent, groundHex) => {
-      if (!isTextIntent(intent)) {
-        throw new RangeError(`textOn: ${JSON.stringify(intent)} is not a text intent \u2014 one of ${TEXT_INTENTS.map((i) => JSON.stringify(i)).join(", ")}`);
-      }
-      return textOn(getPalette(), intent, asColor(groundHex, "textOn"), { fit: fit(), drawnAt: drawnAt() }).hex;
-    }),
-    argTypes: ["string", "string"],
-    arity: { kind: "exact" },
-    returnType: "string"
-  };
-  return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
-init_globals();
-var ValidityMark = class {
-  validity;
-  frame;
-  constructor(validity, frame2) {
-    this.validity = validity;
-    this.frame = frame2;
-  }
-};
-var HOST_CLOCK = Timeline.play(0);
-function pairs2(what, tail, value) {
-  if (tail.length % 2 !== 0) {
-    throw new RangeError(`last step (${String(tail[tail.length - 1])} s) has no ${what} \u2014 the arguments are <seconds> <${what}> pairs`);
-  }
-  const paired = [];
-  for (let i = 0; i < tail.length; i += 2) {
-    const seconds = tail[i];
-    if (!Number.isFinite(seconds) || seconds <= 0) {
-      throw new RangeError(`step ${i / 2} must be a positive number of seconds, got ${seconds}`);
-    }
-    paired.push({ seconds, value: value(tail[i + 1]) });
-  }
-  return paired;
-}
-var GLYPH_EFFECTS = {
-  ...GLYPH_EFFECT_CATALOGUE.loops,
-  typewriter: (element) => GLYPH_EFFECT_CATALOGUE.transitions.typewriter(element).effect,
-  scramble: (element) => GLYPH_EFFECT_CATALOGUE.transitions.scramble(element).effect,
-  backspace: (element) => GLYPH_EFFECT_CATALOGUE.transitions.backspace(element).effect,
-  scrambleOut: (element) => GLYPH_EFFECT_CATALOGUE.transitions.scrambleOut(element).effect
-};
-function glyphEffect(name) {
-  if (!Object.hasOwn(GLYPH_EFFECTS, name)) {
-    throw new RangeError(`unknown glyph effect ${JSON.stringify(name)}; expected one of ${Object.keys(GLYPH_EFFECTS).map((n) => JSON.stringify(n)).join(", ")}`);
-  }
-  return GLYPH_EFFECTS[name];
-}
-function withAnimation(config, frame2, options = {}) {
-  const timeline = options.timeline ?? (() => HOST_CLOCK);
-  const drawn = (what, animation3, at) => {
-    const t2 = finiteTime(what, at.time);
-    const shown = shownAt(Timeline.run(timeline(), animation3), t2, at);
-    return marked(shown.value, new ValidityMark(validityOf(shown, t2), at));
-  };
-  const startedAt = (start, animation3) => Timeline.run(Timeline.play(start), animation3);
-  const framesFunc = {
-    fn: ((...tail) => {
-      const frames = pairs2("frame", tail, asFragment).map(({ seconds, value }) => ({ seconds, text: value }));
-      return drawn("frames", new FrameSequence(frames), frame2());
-    }),
-    argTypes: ["float", "liftable"],
-    arity: { kind: "alternating", minimum: 2 },
-    returnType: "T"
-  };
-  const steppedFunc = {
-    fn: ((...tail) => {
-      const steps2 = pairs2("color", tail, (v) => asColor(v, "stepped"));
-      return drawn("stepped", Animation.map(stepSequence(steps2.map((s) => s.seconds)), (step4) => steps2[step4].value.hex), frame2());
-    }),
-    argTypes: ["float", "string"],
-    arity: { kind: "alternating", minimum: 2 },
-    returnType: "string"
-  };
-  const tweenFunc = {
-    fn: ((seconds, ease, start, from, to2) => drawn("tween", startedAt(start, tween(from, to2, { seconds, ease: parseEasing(ease) })), frame2())),
-    argTypes: ["float", "string", "float", "float", "float"],
-    arity: { kind: "exact" },
-    returnType: "float"
-  };
-  const loopFunc = {
-    fn: ((seconds, start) => drawn("loop", startedAt(start, Animation.continuous(WrapMode.loop(seconds))), frame2())),
-    argTypes: ["float", "float"],
-    arity: { kind: "exact" },
-    returnType: "float"
-  };
-  const glyphsFunc = {
-    fn: ((name, start, child) => {
-      const make = glyphEffect(name);
-      const fragment = asFragment(child);
-      const key = fragment.plain;
-      const at = frame2();
-      const reglyphed = reglyphText(fragment, make({ z: cellSeed(key, 0, 0) }), { key, asciiOnly: at.asciiOnly === true });
-      return drawn("glyphs", startedAt(start, reglyphed), at);
-    }),
-    argTypes: ["string", "float", "liftable"],
-    arity: { kind: "exact" },
-    returnType: "T"
-  };
-  const funcs = { frames: framesFunc, stepped: steppedFunc, tween: tweenFunc, loop: loopFunc, glyphs: glyphsFunc };
-  const taken2 = Object.keys(funcs).filter((name) => Object.hasOwn(config.funcs ?? {}, name));
-  if (taken2.length > 0) {
-    throw new RangeError(`withAnimation registers ${taken2.join(", ")}, already in config.funcs`);
-  }
-  const validityMarks = (marks) => [...marks].filter((mark3) => mark3 instanceof ValidityMark);
-  const stamped = (fragment, marks) => validityMarks(marks).reduce((stamp, mark3) => styleOver(stamp, stampValidity(mark3.validity)), fragment);
-  const told = (marks) => {
-    for (const mark3 of validityMarks(marks))
-      mark3.frame.onValidity?.(mark3.validity);
-  };
-  const emitted2 = config.emitted ?? ((fragment) => fragment);
-  const decided = config.decided ?? (() => {
-  });
-  return {
-    ...config,
-    funcs: { ...config.funcs, ...funcs },
-    emitted: (fragment, marks) => {
-      told(marks);
-      return stamped(emitted2(fragment, marks), marks);
-    },
-    // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
-    decided: (marks) => {
-      try {
-        decided(marks);
-      } finally {
-        told(marks);
-      }
-    }
-  };
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
-function richTextFuncs(drawnAt) {
-  return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
-}
-var FALLBACK_ERROR_STYLE = new Style({ color: "red", dim: true });
-
-// src/template-engine/funcs.ts
-init_globals();
-var import_path_browserify8 = __toESM(require_path_browserify(), 1);
-
-// src/config/commit-age.ts
-init_globals();
-var units = [
-  { seconds: 1, suffix: "s" },
-  { seconds: 60, suffix: "m" },
-  { seconds: 3600, suffix: "h" },
-  { seconds: 86400, suffix: "d" },
-  { seconds: 604800, suffix: "w" }
-];
-var ageUnitSeconds = (age) => units.findLast((unit) => unit.seconds <= age)?.seconds ?? 1;
-var formatCommitAge = units.map(({ seconds, suffix }, i) => {
-  const next3 = units[i + 1];
-  const condition = next3 ? (i ? "{{ else if lt . " : "{{ if lt . ") + next3.seconds + " }}" : "{{ else }}";
-  return condition + (i ? "{{ div . " + seconds + " }}" : "{{ . }}") + suffix;
-}).join("") + "{{ end }}";
-var commitSeconds = "{{ if gt .git.committedAt 0 }}{{ elapsedSeconds .git.committedAt }}{{ else }}0{{ end }}";
-var label = (age) => "{{ if .settings.age }}{{ $age := " + age + ' }}{{ if gt $age 0 }} \u25F7 {{ template "formatTimeSince" $age }}{{ end }}{{ end }}';
-var commitAgeLabel = label(".git.timeSinceCommit");
-var compiled = /* @__PURE__ */ new WeakMap();
-function commitAgeHelpers(config) {
-  const seconds = config.variables["git.timeSinceCommit"];
-  if (seconds?.kind !== "template" || seconds.template !== commitSeconds || seconds.type !== "number" || seconds.default !== void 0 || config.helpers.gitAge !== commitAgeLabel || config.helpers.formatTimeSince !== formatCommitAge)
-    return config.helpers;
-  let helpers = compiled.get(config.helpers);
-  if (helpers === void 0) {
-    helpers = {
-      ...config.helpers,
-      gitAge: "{{ if isBarRoot . }}" + label("displayElapsedSeconds .git.committedAt") + "{{ else }}" + commitAgeLabel + "{{ end }}"
-    };
-    compiled.set(config.helpers, helpers);
-  }
-  return helpers;
-}
-
-// src/utils/instant.ts
-init_globals();
-var instantOf = (date) => date.getTime() / 1e3;
-function clippedMilliseconds(at) {
-  const milliseconds = at * 1e3;
-  const rounded = Math.round(milliseconds);
-  const epoch = rounded / 1e3 === at ? rounded : milliseconds;
-  return Math.trunc(epoch);
-}
-var dateOf = (at) => /* @__PURE__ */ new Date(+clippedMilliseconds(at));
-var isDateInstant = (at) => Math.abs(clippedMilliseconds(at)) <= 864e13;
-function dateBoundary(milliseconds) {
-  if (!Number.isFinite(milliseconds)) return milliseconds;
-  const first2 = Math.ceil(milliseconds);
-  let seconds = (first2 <= 0 ? first2 - 1 : first2) / 1e3;
-  const bits = new DataView(new ArrayBuffer(8));
-  const adjacent = (value, direction) => {
-    if (value === 0) return direction * Number.MIN_VALUE;
-    bits.setFloat64(0, value);
-    const ascending = value > 0 === direction > 0;
-    bits.setBigUint64(0, bits.getBigUint64(0) + (ascending ? 1n : -1n));
-    return bits.getFloat64(0);
-  };
-  while (clippedMilliseconds(seconds) < first2) seconds = adjacent(seconds, 1);
-  for (; ; ) {
-    const prior = adjacent(seconds, -1);
-    if (clippedMilliseconds(prior) < first2) return seconds;
-    seconds = prior;
-  }
-}
-var instantAt = (clock) => instantOf(new Date(clock.now()));
-var tickFromMilliseconds = (ms) => ms / 1e3;
-var tickAt = (clock) => tickFromMilliseconds(clock.monotonic());
-var earliestOf = (ticks) => {
-  let earliest = null;
-  for (const tick of ticks)
-    if (tick !== null && (earliest === null || tick < earliest))
-      earliest = tick;
-  return earliest;
-};
-var readingsAt = (clock) => ({ at: instantAt(clock), tick: tickAt(clock) });
-
-// src/utils/formatters.ts
-init_globals();
-var CLAUDE_MODEL_PATTERN = /^(?:(?:global|apac|au|eu|us|us-east-\d|us-west-\d|eu-west-\d|eu-central-\d)\.)?(?:anthropic\.|azure_ai\/|bedrock\/|vertex_ai\/)?claude-(?:(?<family>opus|sonnet|haiku)-(?<newMajor>\d+)(?:-(?<newMinor>\d))?|(?<oldMajor>\d+)(?:-(?<oldMinor>\d))?-(?<oldFamily>opus|sonnet|haiku))(?:[-@]\d{8})?(?:-v\d+:\d+)?(?:-latest)?$/i;
-var FRIENDLY_MODEL_PATTERN = /^(?<family>opus|sonnet|haiku)\s+(?<major>\d+)(?:\.(?<minor>\d))?$/i;
-function versionOf(family, major, minor) {
-  return family === void 0 || major === void 0 ? void 0 : { family, major, minor };
-}
-function idVersion(name) {
-  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups ?? {};
-  return versionOf(g.family, g.newMajor, g.newMinor) ?? versionOf(g.oldFamily, g.oldMajor, g.oldMinor);
-}
-function friendlyVersion(name) {
-  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups ?? {};
-  return versionOf(g.family, g.major, g.minor);
-}
-var versionText = ({ major, minor }) => [major, minor].filter((part) => part !== void 0).join(".");
-function formatModelName(rawName) {
-  if (!rawName) {
-    return "Claude";
-  }
-  const stripped = rawName.trim().replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*\[[^\]]*\]\s*$/, "").trim();
-  const version = idVersion(stripped) ?? friendlyVersion(stripped);
-  if (version === void 0) return stripped || rawName;
-  const { family } = version;
-  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${versionText(version)}`;
-}
-function shortenModelName(formatted) {
-  const version = friendlyVersion(formatted);
-  return version === void 0 ? formatted : `${version.family.charAt(0).toUpperCase()}${versionText(version)}`;
-}
-function abbreviatePath(path42) {
-  const segments = path42.split("/");
-  const abbreviated = segments.slice(0, -1).map((seg2) => seg2.replace(/^(\.*.)[^]*$/, "$1"));
-  return [...abbreviated, segments.at(-1)].join("/");
-}
-
-// src/template-engine/cascade.ts
-init_globals();
-function parseCascadeStops(specs) {
-  if (specs.length === 0) {
-    throw new Error('a cascade needs at least one stop, e.g. "0:calm"');
-  }
-  const stops = [];
-  for (const [i, spec] of specs.entries()) {
-    const cut = spec.indexOf(":");
-    const at = cut < 0 ? Number.NaN : Number(spec.slice(0, cut));
-    if (!Number.isFinite(at)) {
-      throw new Error(
-        `cascade stop ${i} ("${spec}") must be "<position>:<result>", e.g. "80:hot" \u2014 the position must be a number`
-      );
-    }
-    const prev = stops[i - 1];
-    if (prev !== void 0 && at < prev.at) {
-      throw new Error(
-        `cascade stops must be in ascending position order; stop ${i} at ${at} follows stop ${i - 1} at ${prev.at}`
-      );
-    }
-    stops.push({ at, text: spec.slice(cut + 1) });
-  }
-  return stops;
-}
-function cascadeAt(value, stops) {
-  if (!Number.isFinite(value)) {
-    throw new Error(`a cascade needs a finite value, got ${value}`);
-  }
-  let lower2 = -1;
-  while (lower2 + 1 < stops.length && stops[lower2 + 1].at <= value) lower2++;
-  return (lower2 < 0 ? stops[0] : stops[lower2]).text;
-}
-
-// src/template-engine/sparkline.ts
-init_globals();
-var SPARK_LEVELS = [
-  "\u2581",
-  // ▁
-  "\u2582",
-  // ▂
-  "\u2583",
-  // ▃
-  "\u2584",
-  // ▄
-  "\u2585",
-  // ▅
-  "\u2586",
-  // ▆
-  "\u2587",
-  // ▇
-  "\u2588"
-  // █
-];
-var LEVELS2 = SPARK_LEVELS.length;
-function renderSparkline(values2, width) {
-  const window2 = width === void 0 ? values2 : width <= 0 ? [] : values2.slice(-width);
-  if (window2.length === 0) return "";
-  let min2 = window2[0];
-  let max2 = window2[0];
-  for (const v of window2) {
-    if (v < min2) min2 = v;
-    if (v > max2) max2 = v;
-  }
-  const range = max2 - min2;
-  let out = "";
-  for (const v of window2) {
-    const idx = range === 0 ? 0 : Math.round((v - min2) / range * (LEVELS2 - 1));
-    out += SPARK_LEVELS[idx];
-  }
-  return out;
-}
-function parseSeries(s) {
-  const out = [];
-  for (const tok of s.split(",")) {
-    const t2 = tok.trim();
-    if (t2 === "") continue;
-    const n = Number(t2);
-    if (!Number.isFinite(n)) {
-      throw new TypeError(
-        `sparkline: non-numeric series element ${JSON.stringify(tok)}`
-      );
-    }
-    out.push(n);
-  }
-  return out;
-}
-
-// src/template-engine/optional-tail.ts
-init_globals();
-function refuseSurplus(call, optional2, surplus) {
-  if (surplus.length === 0) return;
-  throw new Error(
-    `${call}: takes at most ${optional2.length} optional argument${optional2.length === 1 ? "" : "s"} (${optional2.join(", ")}), got ${optional2.length + surplus.length}`
-  );
-}
-
-// src/template-engine/funcs.ts
-function stringFunctions() {
-  const strings = sprigStrings();
-  function trim2(name) {
-    const original = strings[name];
-    return {
-      argTypes: ["string", "value"],
-      arity: original.arity,
-      fn: (affix, value) => {
-        if (typeof value !== "string" && !(value instanceof RichText))
-          throw new TypeError(`${name} expects a string or RichText`);
-        const label3 = typeof value === "string" ? value : value.plain;
-        const kept2 = Reflect.apply(original.fn, void 0, [
-          affix,
-          label3
-        ]);
-        if (typeof value === "string") return kept2;
-        if (kept2.length === label3.length) return value;
-        return name === "trimPrefix" ? value.slice(label3.length - kept2.length) : value.slice(0, kept2.length);
-      }
-    };
-  }
-  return {
-    ...strings,
-    trimPrefix: trim2("trimPrefix"),
-    trimSuffix: trim2("trimSuffix")
-  };
-}
-var THEMES_LIST = listResolvablePaletteNames();
-var ENDCAPS_LIST = [...ENDCAPS_SHAPES];
-function ccCandybarFuncs() {
-  return {
-    isBarRoot: { fn: isBarRoot, argTypes: ["value"], arity: { kind: "exact" } },
-    rendererSpinner: {
-      fn: spinnerText,
-      argTypes: [],
-      arity: { kind: "exact" }
-    },
-    // Path operations absent from sprig in this package.
-    basename: {
-      fn: (s) => import_path_browserify8.default.basename(s),
-      argTypes: ["string"],
-      arity: { kind: "exact" }
-    },
-    dirname: {
-      fn: (s) => import_path_browserify8.default.dirname(s),
-      argTypes: ["string"],
-      arity: { kind: "exact" }
-    },
-    // [LAW:decomposition] Fish-style path abbreviation — one thing: shorten
-    // every segment but the leaf. Composes over the directory template's
-    // already-collapsed output (`~`/project-relative), never duplicating that
-    // logic. Impl in utils/formatters.ts, mirroring formatModelName's split.
-    abbreviatePath: {
-      fn: (s) => abbreviatePath(s),
-      argTypes: ["string"],
-      arity: { kind: "exact" }
-    },
-    // [LAW:single-enforcer] Type casts delegate to var-system/types.ts.
-    // "value" argType: these funcs enforce their own constraints and emit
-    // a useful TypeError on ambiguous input — no need for the engine gate
-    // to pre-filter (it can't describe the partial-cast semantics anyway).
-    // `int` truncates toward zero, as sprig's does: an `int` parameter refuses
-    // a fractional at the gate, so this cast is how an author says "drop it".
-    int: {
-      fn: (v) => Math.trunc(toNumber(v)),
-      argTypes: ["value"],
-      arity: { kind: "exact" }
-    },
-    string: {
-      fn: (v) => toString(v),
-      argTypes: ["value"],
-      arity: { kind: "exact" }
-    },
-    bool: {
-      fn: (v) => toBool(v),
-      argTypes: ["value"],
-      arity: { kind: "exact" }
-    },
-    // [LAW:single-enforcer] One URL-encoding function for click-verb URL
-    // construction in templates. encodeURIComponent matches the legacy
-    // src/segments/renderer.ts toolbar/tray renderers, so DSL-emitted
-    // cc-candybar://verb/<value> URLs are byte-identical to legacy ones.
-    // [LAW:types-are-the-program] Domain primitive surfaced by chunk-7/8
-    // migration (vhi.3) — the proposal explicitly budgets "may add one or
-    // two filters during migration." This is one of those.
-    urlEncode: {
-      fn: (s) => encodeURIComponent(s),
-      argTypes: ["string"],
-      arity: { kind: "exact" }
-    },
-    // [LAW:one-source-of-truth] themes() and styles() are zero-arg
-    // projections of the daemon's canonical domain lists. A picker (or a
-    // hand-authored `range`) expresses "options come from list Y" by
-    // iterating these bindings; the same lists feed the set-state
-    // validator's allow-list checks, so the rendered options are exactly
-    // the values the next click will be allowed to write. No second
-    // enumeration in user config.
-    // [LAW:dataflow-not-control-flow] A range loop over a list IS the
-    // option primitive — `{{ range themes }}…{{ end }}` produces one
-    // rendered cell per allowed value. Adding a theme adds a cell;
-    // removing a theme removes a cell; no template branch on "how many
-    // themes are there."
-    themes: {
-      fn: () => THEMES_LIST,
-      argTypes: [],
-      arity: { kind: "exact" }
-    },
-    endcaps: {
-      fn: () => ENDCAPS_LIST,
-      argTypes: [],
-      arity: { kind: "exact" }
-    },
-    // [LAW:effects-at-boundaries] Pure trend renderer: a numeric series (the
-    // daemon-owned ring, projected through the payload as a delimited string)
-    // becomes a unicode mini-graph. The series crosses the scalar var-system
-    // seam as a string, so the FuncMap slot is "string"; `parseSeries` decodes
-    // it and `renderSparkline` draws it — neither accumulates state. The
-    // optional trailing "int" slot caps the glyph count to fit a cell: Go spells
-    // an optional parameter as a variadic one, so the gate owns the minimum and
-    // the body refuses a second cap. Returns a bare string;
-    // the engine lifts it to RichText so the segment's fg/bg palette colors the
-    // whole graph — no per-glyph color math here.
-    sparkline: {
-      fn: (series, width, ...extra) => {
-        refuseSurplus("sparkline", ["width"], extra);
-        return renderSparkline(parseSeries(series), width);
-      },
-      argTypes: ["string", "int"],
-      arity: { kind: "variadic" }
-    },
-    // A threshold cascade whose result is TEXT (brandon-template-funcs-jku): the
-    // same `<value> <stops…>` shape `{{ ramp }}` takes, minus the easing, because
-    // interpolating between two words is meaningless. It needs no palette — the
-    // results are the author's own strings — so unlike `{{ gauge }}` it lives here
-    // beside the sparkline rather than in render/segment-color.ts.
-    //
-    // Returns a bare string, which the engine lifts, so a cascade composes inside
-    // any template position a word can occupy — including a `fg:`, where it
-    // replaces the nested `if` chain that could not be read as a cascade at all.
-    cascade: {
-      fn: (value, ...stops) => cascadeAt(value, parseCascadeStops(stops)),
-      argTypes: ["float", "string"],
-      arity: { kind: "variadic" }
-    }
-  };
-}
-var MIN_PROJECTABLE_ELAPSED_MS = 5 * 60 * 1e3;
-function etaMinutes(usedPercentage, resetsAtSec, windowMinutes, nowMs) {
-  const elapsedMs2 = windowMinutes * 6e4 - (resetsAtSec * 1e3 - nowMs);
-  if (elapsedMs2 < MIN_PROJECTABLE_ELAPSED_MS || usedPercentage <= 0) return -1;
-  const pctPerMs = usedPercentage / elapsedMs2;
-  return Math.max(0, Math.round((100 - usedPercentage) / pctPerMs / 6e4));
-}
-function clockValue(clock, read3) {
-  const frame2 = clock.frame();
-  const { value, untilMs } = read3(clippedMilliseconds(frame2.time));
-  frame2.onValidity?.({
-    validFrom: frame2.time,
-    validUntil: dateBoundary(untilMs)
-  });
-  return value;
-}
-var relativeTimeFuncs = (clock) => ({
-  // Epoch-seconds → whole minutes until that instant, clamped at 0 for a past
-  // expiry: round(max(0, epoch*1000 − now)/60000). Consumed by the
-  // `formatResetCountdown` helper (block/weekly, which adds the minute in
-  // progress) and the cacheTimer warmth countdown (numeric `le` thresholds,
-  // 0 = cold).
-  displayElapsedSeconds: {
-    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
-      if (epochSeconds <= 0) return { value: 0, untilMs: Infinity };
-      const age = Math.floor(nowMs / 1e3) - epochSeconds;
-      if (age <= 0) return { value: 0, untilMs: (epochSeconds + 1) * 1e3 };
-      const unit = ageUnitSeconds(age);
-      const displayed2 = Math.floor(age / unit) * unit;
-      return {
-        value: displayed2,
-        untilMs: (epochSeconds + displayed2 + unit) * 1e3
-      };
-    }),
-    argTypes: ["int"],
-    arity: { kind: "exact" }
-  },
-  elapsedSeconds: {
-    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
-      const second = Math.floor(nowMs / 1e3);
-      return { value: second - epochSeconds, untilMs: (second + 1) * 1e3 };
-    }),
-    argTypes: ["int"],
-    arity: { kind: "exact" }
-  },
-  minutesUntilReset: {
-    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
-      const reset = epochSeconds * 1e3;
-      const value = Math.round(Math.max(0, reset - nowMs) / 6e4);
-      return {
-        value,
-        untilMs: value === 0 ? Infinity : reset - (value - 0.5) * 6e4 + 1
-      };
-    }),
-    // [LAW:types-are-the-program] An epoch is integer-valued; `int` rejects a
-    // fractional or precision-losing carrier at the gate.
-    argTypes: ["int"],
-    arity: { kind: "exact" }
-  },
-  // `etaMinutes <used %> <resets at, epoch s> <window minutes>` — the bundled
-  // `block.etaMinutes`/`weekly.etaMinutes` variables.
-  etaMinutes: {
-    fn: (used, resetsAt, windowMinutes) => clockValue(clock, (nowMs) => {
-      const value = etaMinutes(used, resetsAt, windowMinutes, nowMs);
-      if (used <= 0) return { value, untilMs: Infinity };
-      const start = resetsAt * 1e3 - windowMinutes * 6e4;
-      if (value < 0)
-        return { value, untilMs: start + MIN_PROJECTABLE_ELAPSED_MS };
-      if (used >= 100) return { value, untilMs: Infinity };
-      const crossing2 = Math.max(
-        nowMs + 1,
-        Math.ceil(start + (value + 0.5) * 6e4 * used / (100 - used))
-      );
-      const changed = (ms) => etaMinutes(used, resetsAt, windowMinutes, ms) !== value;
-      const untilMs = crossing2 - 1 > nowMs && changed(crossing2 - 1) ? crossing2 - 1 : changed(crossing2) ? crossing2 : crossing2 + 1;
-      return { value, untilMs };
-    }),
-    argTypes: ["float", "int", "int"],
-    arity: { kind: "exact" }
-  }
-});
-function formatterFuncs(numbers) {
-  return {
-    // ─── Locale-grouped integer (context's "50,000") ──────────────────
-    // [LAW:one-source-of-truth] Group numbers using the host's locale. The
-    // engine shares its formatter between all the templates it evaluates.
-    formatInteger: {
-      fn: (n) => formatInteger(n, numbers),
-      // [LAW:types-are-the-program] Integer grouping is meaningful only for an
-      // integer; `int` rejects a fractional/precision-losing carrier at the gate.
-      argTypes: ["int"],
-      arity: { kind: "exact" }
-    },
-    // ─── Numeric helper (block/weekly's Math.round of pct) ────────────
-    // [LAW:one-source-of-truth] Math.round is a JS built-in shared between
-    // legacy and DSL — no wrapper indirection makes sense for it. The
-    // formatters.ts module documents domain-meaningful rules; rounding is
-    // not domain-meaningful, so it stays here.
-    round: {
-      fn: (n) => Math.round(n),
-      // [LAW:types-are-the-program] round takes a fractional value (e.g. a
-      // percentage) → `float` admits any finite number.
-      argTypes: ["float"],
-      arity: { kind: "exact" }
-    },
-    // ─── Model-name normalizers (chunk-7 model dsl-pending → dsl-parity) ─
-    // [LAW:one-source-of-truth] formatModelName / shortenModelName are regex-
-    // based normalizers; the DSL function set has no regex primitive, so the
-    // only honest way to express them is to wrap the canonical impls. The
-    // model binding can then move from "echo display_name verbatim" (only
-    // byte-parity for friendly names) to "echo normalized model name" (full
-    // behavioral parity, including raw IDs like "claude-sonnet-4-6").
-    formatModelName: {
-      fn: (raw) => formatModelName(raw),
-      argTypes: ["string"],
-      arity: { kind: "exact" }
-    },
-    shortenModelName: {
-      fn: (formatted) => shortenModelName(formatted),
-      argTypes: ["string"],
-      arity: { kind: "exact" }
-    }
-  };
-}
-
-// src/template-engine/datetime.ts
-init_globals();
-
-// src/template-engine/input-text.ts
-init_globals();
-var formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
-var withoutInputFormatting = (source2, separator = "") => source2.replace(formatting, separator);
-function inputText(source2) {
-  if (!source2.includes("\x1B") && !source2.includes("\x9D"))
-    return new RichText(source2);
-  const text7 = new RichTextBuilder();
-  const decoder = new AnsiDecoder();
-  let style2;
-  let start = 0;
-  for (const match of source2.matchAll(formatting)) {
-    text7.append(source2.slice(start, match.index), style2);
-    const sample = decoder.decodeLine(match[0] + "x");
-    style2 = sample.spans[0]?.style ?? sample.style;
-    start = match.index + match[0].length;
-  }
-  text7.append(source2.slice(start), style2);
-  const [span] = text7.spans;
-  if (text7.spans.length === 1 && span?.start === 0 && span.end === text7.plain.length)
-    return new RichText(text7.plain, { style: span.style });
-  return text7.finish();
-}
-
-// src/template-engine/datetime.ts
-var DATE_CLOCK_FUNCTIONS = ["now", "ago"];
-var ISO = /^((?!-000000)[+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?)?$/i;
-var ZONES = {
-  Z: 0,
-  UT: 0,
-  UTC: 0,
-  GMT: 0,
-  EST: -300,
-  EDT: -240,
-  CST: -360,
-  CDT: -300,
-  MST: -420,
-  MDT: -360,
-  PST: -480,
-  PDT: -420
-};
-var MONTHS = [
-  "jan",
-  "feb",
-  "mar",
-  "apr",
-  "may",
-  "jun",
-  "jul",
-  "aug",
-  "sep",
-  "oct",
-  "nov",
-  "dec"
-];
-function zoneMinutes(zone) {
-  const named3 = ZONES[zone.toUpperCase()];
-  if (typeof named3 === "number") return named3;
-  const offset = /^(?:GMT)?([+-])(\d{1,2})(?::?(\d{2}))?$/i.exec(zone);
-  if (!offset) return NaN;
-  const hours = Number(offset[2]), minutes = Number(offset[3] ?? 0);
-  return hours <= 23 && minutes <= 59 ? (offset[1] === "-" ? -1 : 1) * (hours * 60 + minutes) : NaN;
-}
-function calendarStamp(year, month, day, hour = 0, minute = 0, second = 0, millis = 0) {
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 24 || minute > 59 || second > 59 || hour === 24 && minute + second + millis !== 0)
-    return NaN;
-  const date = /* @__PURE__ */ new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  return date.setUTCHours(hour, minute, second, millis);
-}
-function legacyFields(source2) {
-  const words3 = source2.trim().replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+/i, "").split(/[\s,./-]+/);
-  const named3 = words3.findIndex((word) => /^[a-z]{3,}$/i.test(word));
-  const digits = words3.filter((_, index) => index !== named3);
-  if (!digits.length || !digits.every((word) => /^\d{1,6}$/.test(word)))
-    return void 0;
-  const [first2 = 1, second = 1, third = 2001] = digits.map(Number);
-  const yearOf = (n) => n < 50 ? n + 2e3 : n < 100 ? n + 1900 : n;
-  const yearFirst = first2 === 0 || first2 > 31;
-  if (named3 >= 0) {
-    const month = MONTHS.indexOf(words3[named3].slice(0, 3).toLowerCase()) + 1;
-    if (digits.length > 2 || !month) return void 0;
-    return yearFirst ? [yearOf(first2), month, second] : [digits.length === 1 ? 2001 : yearOf(second), month, first2];
-  }
-  if (digits.length > 3) return void 0;
-  return yearFirst ? [yearOf(first2), second, digits.length === 3 ? third : 1] : [yearOf(third), first2, second];
-}
-function withoutDateComments(source2) {
-  let depth = 0;
-  let text7 = "";
-  for (const char of source2) {
-    if (char === "(") {
-      if (depth === 0 && text7 && !/\s$/.test(text7) && !/(?:GMT[+-]\d{1,2}(?::?\d{2})?|\b(?:UTC|GMT|[ECMP][SD]T)|\dZ)$/i.test(
-        text7
-      ))
-        return void 0;
-      depth++;
-    } else if (depth) {
-      if (char === ")") depth--;
-    } else {
-      text7 += char;
-    }
-  }
-  return text7.trim();
-}
-function legacyInstant(source2, calendar) {
-  const uncommented = withoutDateComments(source2);
-  if (!uncommented) return NaN;
-  let text7 = uncommented.replace(/^-000000-(?=\d{2}-\d{2}(?:\s|$))/, "");
-  const zone = (text7.includes(":") || /GMT\s*[+-]/i.test(text7) ? /(?:\s*(?:GMT\s*)?([+-]\d{1,2}(?::?\d{2})?)|\s*(UTC|GMT|UT|[ECMP][SD]T|Z))$/i : /(?:\s+(UTC|GMT|UT|[ECMP][SD]T)|(?<=\d)\s*(Z))$/i).exec(text7);
-  if (zone) text7 = text7.slice(0, zone.index).trimEnd();
-  const clock = /[,\s]+(\d{1,2}):(\d{0,2})(?::(\d{1,2})(?:\.(\d+))?)?(?:\s*([AP]M))?$/i.exec(
-    text7
-  );
-  const fields4 = legacyFields(clock ? text7.slice(0, clock.index) : text7);
-  if (!fields4) return NaN;
-  let hour = Number(clock?.[1] ?? 0);
-  if (clock?.[5]) {
-    if (hour < 1 || hour > 12) return NaN;
-    hour = hour % 12 + (clock[5].toUpperCase() === "PM" ? 12 : 0);
-  }
-  const wall = calendarStamp(
-    ...fields4,
-    hour,
-    Number(clock?.[2] ?? 0),
-    Number(clock?.[3] ?? 0),
-    Number((clock?.[4] ?? "").padEnd(3, "0").slice(0, 3))
-  );
-  if (!Number.isFinite(wall)) return NaN;
-  return zone ? wall - zoneMinutes(zone[1] ?? zone[2]) * 6e4 : calendar.instantOfWallTime(wall);
-}
-function dateInput(value, calendar) {
-  const iso2 = ISO.exec(value);
-  let instant;
-  if (iso2) {
-    const [, year, month, day, hour, minute, second, fraction, zone] = iso2;
-    if (hour === "24" && /[1-9]/.test(fraction ?? ""))
-      throw new Error(
-        `sprig: cannot parse date value ${JSON.stringify(value)}`
-      );
-    const wall = calendarStamp(
-      Number(year),
-      Number(month ?? 1),
-      Number(day ?? 1),
-      Number(hour ?? 0),
-      Number(minute ?? 0),
-      Number(second ?? 0),
-      Number((fraction ?? "").padEnd(3, "0").slice(0, 3))
-    );
-    instant = zone ? wall - zoneMinutes(zone) * 6e4 : hour === void 0 || !Number.isFinite(wall) ? wall : calendar.instantOfWallTime(wall);
-  } else {
-    instant = legacyInstant(value, calendar);
-  }
-  const date = /* @__PURE__ */ new Date(+instant);
-  if (Number.isNaN(date.getTime()))
-    throw new Error(`sprig: cannot parse date value ${JSON.stringify(value)}`);
-  return date;
-}
-var DisplayDate = class extends Date {
-  #describe;
-  constructor(instant, describe2) {
-    super(instant);
-    this.#describe = describe2;
-  }
-  toString() {
-    return Number.isNaN(this.getTime()) ? "Invalid Date" : this.#describe(this);
-  }
-};
-function apply4(spec, name, ...args) {
-  const func = spec[name];
-  if (func === void 0)
-    throw new Error(`Sprig date function unavailable: ${name}`);
-  return Reflect.apply(func.fn, void 0, args);
-}
-var SECOND2 = 1e3;
-var MINUTE2 = 60 * SECOND2;
-var HOUR2 = 60 * MINUTE2;
-var DAY2 = 24 * HOUR2;
-var MONTH2 = 31 * DAY2;
-var YEAR2 = 366 * DAY2;
-function tokenUnit(token) {
-  if (token.startsWith(".")) return 1;
-  switch (token) {
-    case "5":
-    case "05":
-      return SECOND2;
-    case "4":
-    case "04":
-      return MINUTE2;
-    case "3":
-    case "03":
-    case "15":
-      return HOUR2;
-    case "PM":
-    case "pm":
-      return 12 * HOUR2;
-    case "2":
-    case "02":
-    case "_2":
-    case "Mon":
-    case "Monday":
-      return DAY2;
-    case "1":
-    case "01":
-    case "Jan":
-    case "January":
-      return MONTH2;
-    case "06":
-    case "2006":
-      return YEAR2;
-    case "MST":
-    case "Z07":
-    case "-07":
-    case "Z0700":
-    case "-0700":
-    case "Z07:00":
-    case "-07:00":
-      return Infinity;
-    default:
-      return 1;
-  }
-}
-function nextCivil(at, fields4, unit) {
-  const offset = fields4.offsetSeconds * SECOND2;
-  const local = at + offset;
-  if (unit < MONTH2) return (Math.floor(local / unit) + 1) * unit - offset;
-  const date = /* @__PURE__ */ new Date(0);
-  const next3 = (unit === MONTH2 ? date.setUTCFullYear(fields4.year, fields4.month, 1) : date.setUTCFullYear(fields4.year + 1, 0, 1)) - offset;
-  return Number.isFinite(next3) ? next3 : Infinity;
-}
-function clockText(layout, timeZone, clock) {
-  const calendar = calendarIn(timeZone);
-  const frame2 = clock.frame();
-  const start = clock.civilDate().getTime();
-  let at = start;
-  let fields4 = calendar.partsAt(/* @__PURE__ */ new Date(+at));
-  let unit = Infinity;
-  let zoning = false;
-  let usesZoneName = false;
-  const tokens = withoutInputFormatting(layout, "\0");
-  const projected = (parts) => inputText(formatGoLayout(layout, parts)).plain;
-  const measured4 = formatGoLayout(tokens, fields4, (token) => {
-    const step4 = tokenUnit(token);
-    unit = Math.min(unit, step4);
-    zoning ||= step4 === Infinity;
-    usesZoneName ||= token === "MST";
-  });
-  const text7 = tokens === layout ? inputText(measured4).plain : projected(fields4);
-  const differs = (boundary) => projected(calendar.partsAt(/* @__PURE__ */ new Date(+boundary))) !== text7;
-  let until2 = Infinity;
-  if (unit === Infinity) {
-    if (zoning) until2 = calendar.nextTransition(at, differs);
-  } else {
-    for (let probe2 = 0; probe2 < 2; probe2++) {
-      until2 = Math.min(
-        nextCivil(at, fields4, unit),
-        calendar.nextTransition(at, usesZoneName ? () => true : void 0)
-      );
-      if (until2 > 864e13) {
-        until2 = Infinity;
-        break;
-      }
-      if (probe2 === 1 || differs(until2)) break;
-      at = until2;
-      fields4 = calendar.partsAt(/* @__PURE__ */ new Date(+at));
-    }
-  }
-  frame2.onValidity?.({
-    validFrom: frame2.time,
-    validUntil: dateBoundary(until2)
-  });
-  return text7;
-}
-function dateFunctions(timeZone, clock) {
-  const calendar = calendarIn(timeZone);
-  let previous2;
-  const destination = (zone) => {
-    try {
-      return calendarIn(zone);
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      return calendarIn("UTC");
-    }
-  };
-  const forZone = (zone) => {
-    if (previous2?.zone !== zone)
-      previous2 = { zone, calendar: destination(zone) };
-    return previous2.calendar;
-  };
-  const sprig = sprigDatetimeIn(
-    () => clock.civilDate(),
-    () => timeZone,
-    (date, zone) => forZone(zone).partsAt(date),
-    (text7) => dateInput(text7, calendar),
-    (from, until2) => clock.frame().onValidity?.({
-      validFrom: dateBoundary(from),
-      validUntil: dateBoundary(until2)
-    })
-  );
-  const describe2 = (date) => {
-    const zone = calendar.nameAt(date, "long");
-    const local = apply4(
-      sprig,
-      "dateInZone",
-      "Mon Jan 02 2006 15:04:05 GMT-0700",
-      date,
-      timeZone
-    );
-    return `${String(local)} (${zone})`;
-  };
-  const display = (value) => {
-    if (!(value instanceof Date))
-      throw new Error("Sprig date function did not return a Date");
-    return new DisplayDate(value.getTime(), describe2);
-  };
-  const bind3 = (name, fn) => {
-    const spec = sprig[name];
-    if (spec === void 0)
-      throw new Error(`Sprig date function unavailable: ${name}`);
-    return { ...spec, fn };
-  };
-  const [now3] = DATE_CLOCK_FUNCTIONS;
-  return {
-    ...sprig,
-    dateModify: bind3(
-      "dateModify",
-      (duration2, value) => display(apply4(sprig, "dateModify", duration2, value))
-    ),
-    toDate: bind3(
-      "toDate",
-      (layout, value) => display(apply4(sprig, "toDate", layout, value))
-    ),
-    [now3]: bind3(now3, () => display(clock.now()))
-  };
-}
-
-// src/template-engine/engine.ts
-var forever = () => ({
-  validFrom: -Infinity,
-  validUntil: Infinity
-});
-var drawing = null;
-var collecting;
-var tracking = () => getGlobalState().trackingDerivation;
-function timedAnswer(evaluate) {
-  const previous2 = collecting;
-  const reads = forever();
-  collecting = { reads, derivation: tracking() };
-  try {
-    return { value: evaluate(), reads };
-  } finally {
-    collecting = previous2;
-  }
-}
-function hear(into, mark3) {
-  into.validFrom = Math.max(into.validFrom, mark3.validFrom);
-  into.validUntil = Math.min(into.validUntil, mark3.validUntil);
-}
-function hearClockReads(reads) {
-  const into = collecting?.reads ?? drawing?.reads;
-  if (!into) return;
-  hear(into, reads);
-  if (reads.instant !== void 0) into.instant = reads.instant;
-  if (reads.requiresDate) into.requiresDate = true;
-  if (reads.timeline) into.timeline = reads.timeline;
-}
-function validClockReads(reads, at, timeline) {
-  const old = reads.timeline;
-  return (reads.instant === void 0 || reads.instant === at) && (!reads.requiresDate || isDateInstant(at)) && at >= reads.validFrom && at < reads.validUntil && (!old || timeline.playing === old.playing && timeline.time === old.time && timeline.rate === old.rate && (!old.playing || timeline.playing && timeline.origin === old.origin));
-}
-function bindClock(at, timeline) {
-  if (drawing !== null) {
-    throw new Error("a draw is already in progress: draws do not nest");
-  }
-  const bound = {
-    at,
-    timeline,
-    frame: {
-      time: at,
-      onValidity: (interval) => {
-        hear(collecting?.reads ?? bound.reads, interval);
-      }
-    },
-    reads: forever()
-  };
-  drawing = bound;
-  return {
-    heard: () => bound.reads.instant ?? bound.reads.validUntil,
-    validAt: (next3) => validClockReads(bound.reads, next3, timeline),
-    [disposeSymbol]: () => {
-      drawing = null;
-    }
-  };
-}
-var drawInputReader;
-function withDrawInputs(read3) {
-  const previous2 = drawInputReader;
-  drawInputReader = tracking();
-  try {
-    return read3();
-  } finally {
-    drawInputReader = previous2;
-  }
-}
-function requireDrawInput(path42) {
-  const derivation = tracking();
-  if (derivation && derivation !== collecting?.derivation && derivation !== drawInputReader)
-    throw new Error(
-      `draw input ${path42} was read by a value that keeps its answer; a source cache key must read stored inputs`
-    );
-}
-function drawInProgress(read3) {
-  const derivation = tracking();
-  if (derivation && derivation !== collecting?.derivation) {
-    throw new Error(
-      `the clock was read by a value that keeps its answer (${read3}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant \u2014 name it: {{ .clock }}`
-    );
-  }
-  if (drawing === null) {
-    throw new Error(`the clock was read outside a draw (${read3})`);
-  }
-  return drawing;
-}
-var CLOCK = {
-  civilDate: () => {
-    const bound = drawInProgress("civil date");
-    const reads = collecting?.reads ?? bound.reads;
-    const date = dateOf(bound.at);
-    if (Number.isNaN(date.getTime())) reads.instant = bound.at;
-    else reads.requiresDate = true;
-    return date;
-  },
-  now: () => {
-    const bound = drawInProgress("now");
-    (collecting?.reads ?? bound.reads).instant = bound.at;
-    return dateOf(bound.at);
-  },
-  frame: () => drawInProgress("frame").frame,
-  timeline: () => {
-    const bound = drawInProgress("timeline");
-    (collecting?.reads ?? bound.reads).timeline = bound.timeline;
-    return bound.timeline;
-  }
-};
-function drawTimeVariable(layout, region) {
-  return clockText(layout, region.timeZone, CLOCK);
-}
-var textConfig = {
-  // [LAW:one-source-of-truth] Capture composes the same styled ranges that
-  // layout receives. String formatting and emptiness use their visible label.
-  concat: (parts) => RichText.fromFragments(parts),
-  fromString: inputText,
-  toString: (rt) => rt instanceof Date ? rt.toString() : rt.plain,
-  // A bare document in a template (`{{ .doc }}` for `{{ .doc.field }}`)
-  // prints as Go prints a map, instead of leaking the object into the
-  // fragments as if it were text.
-  isT: (v) => v instanceof RichText
-};
-var animation2 = withAnimation(textConfig, CLOCK.frame, {
-  timeline: CLOCK.timeline
-});
-var realtime = withAnimation(textConfig, CLOCK.frame);
-function animationPair(config) {
-  const { frames, stepped: stepped2 } = config.funcs ?? {};
-  if (frames === void 0 || stepped2 === void 0) {
-    throw new Error("rich-js did not register frames and stepped");
-  }
-  return { frames, stepped: stepped2 };
-}
-var sessionPair = animationPair(animation2);
-var realtimePair = animationPair(realtime);
-var clockFunctions = {
-  ...sessionPair,
-  realtimeFrames: realtimePair.frames,
-  realtimeStepped: realtimePair.stepped,
-  ...relativeTimeFuncs(CLOCK)
-};
-var CLOCK_FUNCTIONS = /* @__PURE__ */ new Set([
-  ...DATE_CLOCK_FUNCTIONS,
-  ...Object.keys(clockFunctions)
-]);
-var DEPTH_BINDINGS = { readableOn: ensureContrastFunc };
-function createCcCandybarEngine(opts) {
-  const { drawnAt, extraFuncs, region } = opts;
-  const depth = () => ({ depth: drawnAt() });
-  return createEngine({
-    ...textConfig,
-    emitted: animation2.emitted,
-    decided: animation2.decided,
-    // [LAW:no-defensive-null-guards] missing fields must throw at the boundary,
-    // not silently produce "<no value>". Callers (SourceRegistry, segments)
-    // depend on MissingFieldError to drive varDefault / defaultEmptyValue.
-    missingKey: "error",
-    funcs: {
-      include,
-      [PLUGIN_CONTEXT]: {
-        fn: pluginContext,
-        argTypes: ["value", "string"],
-        arity: { kind: "exact" }
-      },
-      ...sprigDefaults(),
-      ...stringFunctions(),
-      ...sprigLists(),
-      ...sprigMath(),
-      ...sprigConversions(),
-      // `fail` is how a stand-in for a dropped plugin's helper says why.
-      ...sprigFlow(),
-      // [LAW:types-are-the-program] `dict` is the substrate primitive a helper
-      // uses to receive more than one input through its single dot arg:
-      // `{{ template "budgetStatus" (dict "cost" .x "budget" .y "warn" .z) }}`.
-      // It makes a multi-input formatter's domain exactly {named scalars},
-      // decoupled from any payload's nesting — no per-payload helper variant.
-      ...sprigDicts(),
-      ...dateFunctions(region.timeZone, CLOCK),
-      ...authoredLinks(richTextFuncs(depth)),
-      ...Object.fromEntries(
-        Object.entries(DEPTH_BINDINGS).map(([name, bind3]) => [
-          name,
-          bind3(depth)
-        ])
-      ),
-      // [LAW:single-enforcer] Every function that reads the time, built over
-      // the one Clock.
-      ...clockFunctions,
-      // Domain-specific overrides last (wins on collision with sprig aliases).
-      // [LAW:one-source-of-truth] ccCandybarFuncs' `int` is the var-system cast
-      // (toNumber over VarValue); it intentionally shadows sprigConversions' `int`
-      // so a template's `int` keeps one meaning. Position is the override policy.
-      ...ccCandybarFuncs(),
-      // [LAW:one-source-of-truth] formatter funcs delegate to
-      // src/utils/formatters.ts. The only sprig collision is `round`:
-      // formatterFuncs' Math.round shadows sprigMath's precision-aware round,
-      // registered last so the domain meaning wins (revisited by the bdi
-      // cleanup ticket).
-      ...formatterFuncs(region.integers),
-      // [LAW:locality-or-seam] Injected feature funcs (the daemon's per-config
-      // engine supplies the `action` + `picker` funcs; resolver-less compile-only
-      // paths do not). Last so a feature can override on collision.
-      ...extraFuncs ?? {}
-    }
-  });
-}
-
-// src/config/loader/value-reads.ts
-init_globals();
-function valueReads({ names, helpers, actions }) {
-  const actionTexts = (name, seen) => {
-    const decl = Object.hasOwn(actions, name) ? actions[name] : void 0;
-    if (decl === void 0 || seen.has(name)) return [];
-    seen.add(name);
-    return [
-      ...[...actionTemplates(decl)].map(([, source2]) => source2),
-      ...actionMembers(decl).flatMap((m) => actionTexts(m, seen))
-    ];
-  };
-  const texts = perTemplate((template) => {
-    const bound = bindsComputedAction(template, helpers) ? Object.keys(actions) : templateActionRefs(template, helpers).map((ref2) => ref2.name);
-    const seen = /* @__PURE__ */ new Set();
-    return [template, ...bound.flatMap((name) => actionTexts(name, seen))];
-  });
-  const ofTemplate = perTemplate(
-    (template) => texts(template).flatMap(
-      (text7) => [...templateReads(text7, helpers).keys()].map((path42) => ({
-        path: path42,
-        reaches: variableRead(path42, names)
-      }))
-    )
-  );
-  const calls = perTemplate(
-    (template) => new Set(
-      texts(template).flatMap((text7) => [
-        ...templateFunctions(text7, helpers)
-      ])
-    )
-  );
-  const ofVariable = (decl) => [
-    ...variableTemplates(decl).flatMap(
-      ([field2, template]) => ofTemplate(template).map((read3) => ({ ...read3, field: field2 }))
-    ),
-    ...hasCacheField(decl) && "depends_on" in decl.cache ? decl.cache.depends_on.map((name) => ({
-      path: name,
-      reaches: names.has(name) ? [name] : [],
-      field: "cache.depends_on"
-    })) : []
-  ];
-  return {
-    ofTemplate,
-    calls,
-    ofVariable,
-    possibleCaptureReads: perTemplate(
-      (template) => texts(template).flatMap((text7) => possibleCaptureReads(text7, helpers))
-    ),
-    includesComputedName: perTemplate(
-      (template) => texts(template).some((text7) => includesComputedName(text7, helpers))
-    )
-  };
-}
-function payloadPathOf(name, decl) {
-  switch (decl.kind) {
-    case "input":
-      return decl.path;
-    case "source":
-      return name;
-    default:
-      return void 0;
-  }
-}
-var FOLDS = /* @__PURE__ */ new WeakMap();
-function valueReadsOf(config) {
-  let fold = FOLDS.get(config);
-  if (fold === void 0) {
-    fold = valueReads({
-      names: new Set([...declaredVariables(config)].map(([name]) => name)),
-      helpers: config.helpers,
-      actions: config.actions
-    });
-    FOLDS.set(config, fold);
-  }
-  return fold;
-}
-
-// src/config/loader/projections.ts
-function instantRead(template, basis) {
-  if (basis.reads.includesComputedName(template))
-    return "includes a computed template name";
-  for (const read3 of basis.reads.possibleCaptureReads(template)) {
-    for (const name of basis.projections.keys()) {
-      if (name === read3 || name.endsWith(`.${read3}`) || read3.startsWith(`${name}.`))
-        return `includes a computed scope that may read "${name}"`;
-    }
-  }
-  for (const name of basis.reads.calls(template)) {
-    if (basis.clock.has(name)) return `calls "${name}"`;
-  }
-  for (const { reaches } of basis.reads.ofTemplate(template)) {
-    for (const name of reaches) {
-      const why = basis.projections.get(name);
-      if (why !== void 0) return `reads "${name}", which ${why}`;
-    }
-  }
-  return null;
-}
-var FOLDS2 = /* @__PURE__ */ new WeakMap();
-function foldOf(config) {
-  let fold = FOLDS2.get(config);
-  if (fold === void 0) {
-    fold = foldProjections(config);
-    FOLDS2.set(config, fold);
-  }
-  return fold;
-}
-function projectionsOf(config) {
-  return foldOf(config).projections;
-}
-function foldProjections(config) {
-  const declared = new Map(declaredVariables(config));
-  const projections = /* @__PURE__ */ new Map();
-  const basis = {
-    reads: valueReadsOf(config),
-    projections,
-    clock: CLOCK_FUNCTIONS
-  };
-  for (const [name, decl] of declared) {
-    if (decl.kind === "time") projections.set(name, "is a time variable");
-    const at = payloadPathOf(name, decl);
-    if (at !== void 0 && SHOWN_INPUTS.has(at))
-      projections.set(name, 'reads the displayed setting "' + at + '"');
-    const drawn = at === void 0 ? null : drawProjectionAt(at);
-    if (drawn)
-      projections.set(
-        name,
-        `reads the draw's "${drawn}" (${DRAW_PROJECTIONS[drawn]})`
-      );
-  }
-  const rules = rulesOf(config);
-  const slotReads = /* @__PURE__ */ new Map();
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const [name, decl] of declared) {
-      if (decl.kind !== "template" || projections.has(name)) continue;
-      const why = instantRead(decl.template, basis);
-      if (why !== null) {
-        projections.set(name, why);
-        grew = true;
-      }
-    }
-    for (const slot of EXPRESSION_SLOTS) {
-      if (slotReads.has(slot)) continue;
-      for (const rule of rules[slot]) {
-        const why = instantRead(rule, basis);
-        if (why === null) continue;
-        slotReads.set(slot, why);
-        grew = true;
-        break;
-      }
-    }
-    for (const [name, decl] of declared) {
-      const at = payloadPathOf(name, decl);
-      if (at === void 0 || projections.has(name)) continue;
-      const slot = slotAt(at);
-      const why = slot === void 0 ? void 0 : slotReads.get(slot);
-      if (why === void 0) continue;
-      projections.set(name, `reads the ${slot} rule, which ${why}`);
-      grew = true;
-    }
-  }
-  return basis;
-}
-function authoredRules(config) {
-  const fragments = [
-    [["globals"], config.globals],
-    ...Object.entries(config.presets ?? {}).map(
-      ([name, preset]) => [["presets", name, "globals"], preset.globals ?? {}]
-    )
-  ];
-  return fragments.flatMap(
-    ([at, globals]) => EXPRESSION_SLOTS.flatMap((slot) => {
-      const rule = globals[slot];
-      return isExpression(rule) ? [{ at: [...at, slot], slot, rule }] : [];
-    })
-  );
-}
-function rulesOf(config) {
-  const rules = authoredRules(config);
-  const rulesIn = (slot) => rules.flatMap((r) => r.slot === slot ? [r.rule] : []);
-  return {
-    style: rulesIn("style"),
-    palette: rulesIn("palette"),
-    effect: rulesIn("effect")
-  };
-}
-function instantReadOf(template, config) {
-  return instantRead(template, foldOf(config));
-}
-function templateInstants(basis) {
-  return (template) => instantRead(template, basis) !== null;
-}
-
-// src/config/loader/plugins.ts
-init_globals();
-var import_path_browserify9 = __toESM(require_path_browserify(), 1);
-var import_json53 = __toESM(require_dist(), 1);
-function droppedPluginNotice(d) {
-  return `plugin ${d.path} was not loaded: ${d.reason}`;
-}
-function droppedPluginAdvisory(d) {
-  return advisory(["dropped-plugin", d.path], droppedPluginNotice(d));
-}
-var DEFINITION_KEYS = /* @__PURE__ */ new Set([
-  "data",
-  "sources",
-  "variables",
-  "segments",
-  "helpers",
-  "actions"
-]);
-var DEFINITION_FILE = "plugin.json5";
-function pluginDefinitionProblem(file) {
-  return import_path_browserify9.default.basename(file) === DEFINITION_FILE ? null : `a plugin is a folder holding its ${DEFINITION_FILE}, and the folder's name is the plugin's: move this file to <dir>/<name>/${DEFINITION_FILE} and list that`;
-}
-var PLUGIN_NAME = /^[a-z][a-z0-9_]*$/;
-function pluginDefinition(definition, scope) {
-  const name = import_path_browserify9.default.basename(import_path_browserify9.default.dirname(definition));
-  return PLUGIN_NAME.test(name) ? { path: definition, scope, name } : { path: definition, scope, name: void 0 };
-}
-function pluginDataVar(ns) {
-  return `${ns}.data`;
-}
-var STORAGE_FOLDER = "session";
-function sessionFileName(sessionId2) {
-  return `${sessionId2}.json`;
-}
-function attempt(run2) {
-  try {
-    return { ok: true, value: run2() };
-  } catch (err) {
-    return { ok: false, reason: reasonOf(err) };
-  }
-}
-function reasonOf(err) {
-  if (err instanceof ConfigError) {
-    return err.issues.map(
-      (i) => i.path === "" || i.message.includes(i.path) ? i.message : `${i.path}: ${i.message}`
-    ).join("; ");
-  }
-  return err instanceof Error ? err.message : String(err);
-}
-function pluginList(raw) {
-  return Array.isArray(raw) && raw.every((p2) => typeof p2 === "string" && p2 !== "") ? raw : void 0;
-}
-function listedPath(ref2, from, home) {
-  return resolveUserPath(import_path_browserify9.default.dirname(from), ref2, home);
-}
-function listedPlugins(refs, from, listed) {
-  const unread3 = refs.filter((ref2) => !Object.hasOwn(listed, ref2));
-  if (unread3.length > 0) {
-    throw new ConfigError(
-      from,
-      unread3.map((ref2) => ({
-        path: "plugins",
-        message: `${JSON.stringify(ref2)} is listed, and its definition was not read with ${from}: the list changed since the config was discovered`
-      }))
-    );
-  }
-  return refs.map((ref2) => listed[ref2]);
-}
-function applyPlugins(files, ctx, base, validate) {
-  const taken2 = /* @__PURE__ */ new Map();
-  return files.reduce(
-    (layer, found3) => {
-      const definition = pluginDefinition(found3.path, found3.scope);
-      const file = definition.path;
-      const ns = definition.name === void 0 ? void 0 : pluginNs(definition);
-      const drop2 = (reason2, config) => {
-        const rendering = new Map(layer.rendering);
-        if (ns !== void 0 && config !== layer.config) rendering.delete(ns);
-        return {
-          ...layer,
-          config,
-          rendering,
-          dropped: [...layer.dropped, { ...definition, reason: reason2 }]
-        };
-      };
-      const reason = pluginDefinitionProblem(file);
-      if (reason !== null) {
-        return drop2(
-          reason,
-          ns === void 0 ? layer.config : tombstone(withoutPlugin(layer.config, ns), ns, {
-            ...definition,
-            reason
-          })
-        );
-      }
-      if (definition.name === void 0 || ns === void 0) {
-        return drop2(
-          `its folder "${import_path_browserify9.default.basename(import_path_browserify9.default.dirname(file))}" is not a plugin name (one matching ${PLUGIN_NAME}: it prefixes every name the plugin declares)`,
-          layer.config
-        );
-      }
-      const first2 = taken2.get(ns);
-      if (first2 !== void 0) {
-        return drop2(
-          `plugin "${definition.name}" is already listed, from ${first2}`,
-          layer.config
-        );
-      }
-      taken2.set(ns, file);
-      const under2 = withoutPlugin(layer.config, ns);
-      const read3 = found3.definition;
-      const merged = read3.kind === "unreadable" ? { ok: false, reason: read3.error } : attempt(() => {
-        const source2 = read3.text;
-        const config = mergeWithDefault(
-          fragmentOf(
-            file,
-            read3,
-            definition,
-            { source: source2, json: import_json53.default.parse(source2) },
-            ctx
-          ),
-          under2
-        );
-        requireOneSourcePerFile(file, ns, config);
-        validate(config, ns, under2 !== layer.config);
-        return config;
-      });
-      if (merged.ok) {
-        return {
-          ...layer,
-          config: merged.value,
-          loaded: [...layer.loaded, definition],
-          rendering: new Map([...layer.rendering, [ns, definition]])
-        };
-      }
-      const dropped2 = { ...definition, reason: merged.reason };
-      return drop2(merged.reason, tombstone(under2, ns, dropped2));
-    },
-    { config: base.config, rendering: base.rendering, loaded: [], dropped: [] }
-  );
-}
-function withoutPlugin(config, plugin) {
-  const owned = ownedBy(plugin);
-  const keep3 = (r) => Object.fromEntries(Object.entries(r).filter(([name]) => !owned(name)));
-  const held = [
-    config.variables,
-    config.segments,
-    config.helpers,
-    config.actions
-  ].some((r) => Object.keys(r).some(owned));
-  if (!held) return config;
-  return {
-    ...config,
-    variables: keep3(config.variables),
-    segments: keep3(config.segments),
-    helpers: keep3(config.helpers),
-    actions: keep3(config.actions)
-  };
-}
-function tombstone(config, ns, dropped2) {
-  return {
-    ...config,
-    variables: {
-      ...config.variables,
-      [ns]: {
-        kind: "dropped",
-        reason: droppedPluginNotice(dropped2),
-        definition: dropped2.path
-      }
-    }
-  };
-}
-function tombstonesOf(config) {
-  const tombstones = Object.entries(config.variables).flatMap(
-    ([ns, v]) => v.kind === "dropped" ? [{ ns, definition: v.definition, notice: v.reason }] : []
-  );
-  return (name) => tombstones.find(({ ns }) => ownedBy(ns)(name));
-}
-function dropsOwning(layer, beneath) {
-  const tombstoned = tombstonesOf(layer.config);
-  const rendering = [...layer.rendering.keys()].map(ownedBy);
-  const unnamed = [...beneath, ...layer.dropped].filter(
-    (d) => d.name === void 0
-  );
-  return (name) => {
-    const scope = scopeOf(name);
-    if (scope === void 0) return [];
-    const cause = tombstoned(name);
-    if (cause !== void 0)
-      return [{ definition: cause.definition, notice: cause.notice }];
-    if (rendering.some((owns) => owns(name))) return [];
-    return unnamed.filter((d) => d.scope === scope).map((d) => ({ definition: d.path, notice: droppedPluginNotice(d) }));
-  };
-}
-function withDroppedPlacements(config, owning, inserted) {
-  const placements = presetNames(config.presets).flatMap((preset) => [...walkNodes(presetRoot(config, preset).node)]).flatMap((node) => node.kind === "segment" ? [node] : []);
-  const names = /* @__PURE__ */ new Set([
-    ...placements.map((n) => n.name),
-    ...inserted,
-    ...Object.keys(config.segments)
-  ]);
-  const caused = [...names].map((name) => ({ name, cause: owning(name) })).filter(({ cause }) => cause.length > 0);
-  const standIns = Object.fromEntries(
-    caused.map(({ name, cause }) => [
-      name,
-      standIn3(
-        name,
-        cause.map((c) => c.notice),
-        placements.filter((n) => n.name === name)
-      )
-    ])
-  );
-  const tombstoned = tombstonesOf(config);
-  const anyTombstone = Object.values(config.variables).some(
-    (v) => v.kind === "dropped"
-  );
-  const templates = anyTombstone ? Object.values(config.segments).flatMap((seg2) => [
-    ...SEGMENT_TEMPLATE_FIELDS.flatMap(
-      (f) => seg2[f] === void 0 ? [] : [seg2[f]]
-    ),
-    // A partial can bind an action exactly as template/bg/fg/when can —
-    // its own calls must stand in for a dropped plugin's action too
-    // (candybar-templates-zh8b.53s).
-    ...Object.values(seg2.partials ?? {})
-  ]) : [];
-  const doMembers = anyTombstone ? Object.values(config.actions).flatMap(actionMembers) : [];
-  const missing = (names2, declared) => [...new Set(names2)].flatMap((name) => {
-    const cause = name in declared ? void 0 : tombstoned(name);
-    return cause === void 0 ? [] : [[name, cause]];
-  });
-  const actionStandIns = missing(
-    [
-      ...templates.flatMap(
-        (t2) => templateActionRefs(t2, config.helpers).map((r) => r.name)
-      ),
-      ...doMembers
-    ],
-    config.actions
-  );
-  const helperStandIns = missing(
-    templates.flatMap((t2) => [...templateHelperCalls(t2, config.helpers)]),
-    config.helpers
-  );
-  const lowered = Object.entries(config.actions).flatMap(([name, a]) => {
-    if (!("run" in a)) return [];
-    const gone = new Map(missing(a.refreshes, config.variables));
-    return gone.size === 0 ? [] : [
-      {
-        name,
-        action: {
-          ...a,
-          refreshes: a.refreshes.filter((r) => !gone.has(r))
-        },
-        causes: [...gone.values()]
-      }
-    ];
-  });
-  const reached = /* @__PURE__ */ new Set([
-    ...caused.flatMap(({ cause }) => cause.map((c) => c.definition)),
-    ...[...actionStandIns, ...helperStandIns].map(([, c]) => c.definition),
-    ...lowered.flatMap(({ causes }) => causes.map((c) => c.definition))
-  ]);
-  return {
-    config: {
-      ...config,
-      segments: { ...config.segments, ...standIns },
-      // An action's copy reads the tombstone: the cell binding it renders ⚠
-      // with the drop.
-      actions: {
-        ...config.actions,
-        ...Object.fromEntries(
-          lowered.map(({ name, action: action2 }) => [name, action2])
-        ),
-        ...Object.fromEntries(
-          actionStandIns.map(([name, { ns }]) => [
-            name,
-            { copy: `{{ .${ns} }}` }
-          ])
-        )
-      },
-      // A helper is called with the caller's dot, so its stand-in cannot
-      // read the tombstone by path: the drop's notice is baked in.
-      helpers: {
-        ...config.helpers,
-        ...Object.fromEntries(
-          helperStandIns.map(([name, c]) => [
-            name,
-            `{{ fail ${JSON.stringify(c.notice)} }}`
-          ])
-        )
-      }
-    },
-    reached
-  };
-}
-function standIn3(name, cause, placements) {
-  const text7 = `\u26A0 ${name}: ${cause.join("; ")}`;
-  const values2 = /* @__PURE__ */ new Map();
-  for (const n of placements) {
-    for (const [key, value] of Object.entries(n.settings ?? {})) {
-      const prev = values2.get(key);
-      values2.set(key, prev === void 0 ? [value] : [...prev, value]);
-    }
-  }
-  const settings = Object.fromEntries(
-    [...values2].map(([key, vs]) => [key, settingFor(key, vs)])
-  );
-  return {
-    template: `{{ ${JSON.stringify(text7)} }}`,
-    bg: "error",
-    description: "stands in for a segment whose plugin did not load",
-    settings
-  };
-}
-function settingFor(label3, values2) {
-  const [first2] = values2;
-  const numbers = values2.filter((v) => typeof v === "number");
-  return typeof first2 === "boolean" ? { label: label3, domain: "bool", default: first2 } : typeof first2 === "number" ? {
-    label: label3,
-    domain: {
-      min: Math.min(...numbers),
-      max: Math.max(...numbers),
-      step: 1
-    },
-    default: first2
-  } : {
-    label: label3,
-    domain: [...new Set(values2.map(String))],
-    default: first2
-  };
-}
-function fragmentOf(file, { dir, storage }, id3, { source: source2, json: json2 }, { home }) {
-  const ns = pluginNs(id3);
-  const issues = [];
-  const fail2 = () => {
-    throw new ConfigError(file, issues);
-  };
-  if (!isPlainObject(json2)) {
-    issues.push({
-      path: "",
-      message: `a plugin definition must be an object, got ${describeType(json2)}`
-    });
-    return fail2();
-  }
-  for (const key of Object.keys(json2)) {
-    if (!DEFINITION_KEYS.has(key)) {
-      issues.push({
-        path: key,
-        message: key === "plugin" ? `a plugin definition does not name itself: its name is its folder's ("${import_path_browserify9.default.basename(import_path_browserify9.default.dirname(file))}") \u2014 remove "plugin"` : `a plugin definition may not declare "${key}". Expected only: ${[...DEFINITION_KEYS].join(", ")}`
-      });
-    }
-  }
-  const dataPath = json2.data === void 0 ? void 0 : dataPathOf(json2.data, file, home, issues);
-  const sources = json2.sources === void 0 ? {} : sourcesOf(json2.sources, storage, issues);
-  if (issues.length > 0) return fail2();
-  const ctx = {
-    source: source2,
-    issues,
-    allowedPalettes: new Set(listResolvablePaletteNames()),
-    groups: [],
-    unplaced: [],
-    inherited: []
-  };
-  const data = dataPath === void 0 ? {} : validateVariables(ctx, "data", {
-    [pluginDataVar(ns)]: {
-      kind: "file",
-      path: dataPath,
-      parse: { json: true },
-      cache: { watch_file: dataPath },
-      default: {}
-    }
-  });
-  const variables = validateVariables(ctx, "variables", json2.variables);
-  for (const [table, names] of [
-    ["variables", Object.keys(variables)],
-    ["sources", Object.keys(sources)]
-  ]) {
-    if (names.includes("data")) {
-      issues.push({
-        path: `${table}.data`,
-        message: `"data" names the plugin's data file (.${pluginDataVar(ns)}), declared by the definition's own "data" key: give this ${table === "sources" ? "source" : "variable"} another name`
-      });
-    }
-  }
-  for (const name of Object.keys(sources)) {
-    if (Object.hasOwn(variables, name)) {
-      issues.push({
-        path: `sources.${name}`,
-        message: `source "${name}" and variable "${name}" are one name (.${ns}.${name}): give one of them another name`
-      });
-    }
-  }
-  const authored = {
-    variables: {
-      ...data,
-      ...prefixed(ns, sources),
-      ...prefixed(
-        ns,
-        Object.fromEntries(
-          Object.entries(variables).map(([name, decl]) => [
-            name,
-            stateKeyUnder(ns, decl)
-          ])
-        )
-      )
-    },
-    segments: prefixed(
-      ns,
-      stateKeysUnder(ns, validateSegments(ctx, json2.segments, /* @__PURE__ */ new Set()))
-    ),
-    helpers: prefixed(ns, validateHelpers(ctx, json2.helpers)),
-    // [LAW:one-source-of-truth] A plugin's `run` runs in its folder, the
-    // real path its storage is resolved under.
-    actions: prefixed(
-      ns,
-      setKeysUnder(ns, validateActions(ctx, json2.actions, { dir }))
-    )
-  };
-  issues.push(...wrongScopeRefs(authored, id3));
-  const fragment = boundToSelf(ns, authored);
-  refuseMintedKeys(ctx, fragment, checkMenuDecls(ctx, fragment));
-  for (const [where, template] of fragmentTemplates(fragment)) {
-    try {
-      SYNTAX_ENGINE.parse(template);
-    } catch (e) {
-      issues.push({
-        path: where,
-        message: `Template parse error in ${where}: ${e.message}`
-      });
-    }
-  }
-  if (issues.length > 0) fail2();
-  return fragment;
-}
-function boundToSelf(ns, fragment) {
-  const bind3 = (template) => bindSelf(template, SELF, ns);
-  const bindBody = (body) => bindSelf(body, SELF, ns, true);
-  const named3 = (name) => ownedBy(SELF)(name) ? `${ns}${name.slice(SELF.length)}` : name;
-  const each = (table, f) => Object.fromEntries(
-    Object.entries(table ?? {}).map(([name, value]) => [name, f(value)])
-  );
-  return {
-    ...fragment,
-    variables: each(
-      fragment.variables,
-      (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
-    ),
-    segments: each(fragment.segments, (seg2) => ({
-      ...seg2,
-      ...Object.fromEntries(
-        SEGMENT_TEMPLATE_FIELDS.flatMap(
-          (f) => seg2[f] === void 0 ? [] : [[f, bind3(seg2[f])]]
-        )
-      ),
-      // A partial is a template surface of its segment, same as
-      // template/bg/fg/when — `self` binds inside one exactly as it does
-      // there (candybar-templates-zh8b.53s).
-      ...seg2.partials !== void 0 && {
-        partials: each(seg2.partials, bindBody)
-      },
-      ...seg2.vars !== void 0 && {
-        vars: each(
-          seg2.vars,
-          (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
-        )
-      }
-    })),
-    helpers: each(fragment.helpers, bindBody),
-    actions: each(
-      fragment.actions,
-      (a) => mapActionNames(mapActionTemplates(a, bind3), named3)
-    )
-  };
-}
-function selfDepends(v, named3) {
-  return hasCacheField(v) && "depends_on" in v.cache ? {
-    ...v,
-    cache: { depends_on: v.cache.depends_on.map(named3) }
-  } : v;
-}
-function mapActionNames(a, f) {
-  const seg2 = "segments.";
-  const out = { ...a };
-  if ("do" in out)
-    out.do = out.do.map((m) => f(m, "do"));
-  if (out.on !== void 0)
-    out.on = Object.fromEntries(
-      Object.entries(out.on).map(([gesture, target]) => [
-        gesture,
-        f(target, "on")
-      ])
-    );
-  if (out.unavailable !== void 0)
-    out.unavailable = f(out.unavailable, "unavailable");
-  if ("removeSegment" in out)
-    out.removeSegment = f(out.removeSegment, "removeSegment");
-  if ("insertSegment" in out)
-    out.insertSegment = f(out.insertSegment, "insertSegment");
-  if ("anchor" in out) out.anchor = f(out.anchor, "anchor");
-  if ("persist" in out && out.persist.startsWith(seg2))
-    out.persist = seg2 + f(out.persist.slice(seg2.length), "persist");
-  return out;
-}
-var SEGMENT_TEMPLATE_FIELDS = [
-  "template",
-  "bg",
-  "fg",
-  "when"
-];
-function wrongScopeRefs(fragment, id3) {
-  const helpers = fragment.helpers ?? {};
-  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id3.scope).map(
-    (scope) => ({ scope, ns: pluginNs({ scope, name: id3.name }) })
-  );
-  const issues = /* @__PURE__ */ new Map();
-  const check = (where, ref2, read3) => {
-    const other = elsewhere.find(({ ns }) => ownedBy(ns)(ref2));
-    if (other === void 0) return;
-    const dot = read3 ? "." : "";
-    issues.set(`${where}\0${ref2}`, {
-      path: where,
-      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id3)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
-    });
-  };
-  const templates = [
-    ...[...fragmentTemplates(fragment)].filter(
-      ([where]) => !where.startsWith("helpers.")
-    ),
-    ...Object.entries(helpers).map(
-      ([name, body]) => [`helpers.${name}`, body]
-    )
-  ];
-  for (const [where, template] of templates) {
-    for (const [ref2, via] of templateReads(template, helpers))
-      if (via === null) check(where, ref2, true);
-    for (const { name, via } of templateActionRefs(template, helpers))
-      if (via === null) check(where, name, false);
-    for (const name of templateHelperCalls(template, {}))
-      check(where, name, false);
-  }
-  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
-    mapActionNames(a, (ref2, field2) => {
-      check(`actions.${name}.${field2}`, ref2, false);
-      return ref2;
-    });
-  }
-  const variables = [
-    ...Object.entries(fragment.variables ?? {}).map(
-      ([name, v]) => [`variables.${name}`, v]
-    ),
-    ...Object.entries(fragment.segments ?? {}).flatMap(
-      ([seg2, decl]) => Object.entries(decl.vars ?? {}).map(
-        ([name, v]) => [`segments.${seg2}.vars.${name}`, v]
-      )
-    )
-  ];
-  for (const [where, v] of variables) {
-    if (hasCacheField(v) && "depends_on" in v.cache)
-      for (const d of v.cache.depends_on)
-        check(`${where}.cache.depends_on`, d, false);
-  }
-  return [...issues.values()];
-}
-function* fragmentTemplates(fragment) {
-  for (const [name, v] of Object.entries(fragment.variables ?? {})) {
-    for (const [field2, t2] of variableTemplates(v)) {
-      yield [`variables.${name}.${field2}`, t2];
-    }
-  }
-  for (const [name, seg2] of Object.entries(fragment.segments ?? {})) {
-    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
-      const t2 = seg2[field2];
-      if (t2 !== void 0) yield [`segments.${name}.${field2}`, t2];
-    }
-    for (const [partialName, body] of Object.entries(seg2.partials ?? {})) {
-      yield [`segments.${name}.partials.${partialName}`, body];
-    }
-    for (const [varName, v] of Object.entries(seg2.vars ?? {})) {
-      for (const [field2, t2] of variableTemplates(v)) {
-        yield [`segments.${name}.vars.${varName}.${field2}`, t2];
-      }
-    }
-  }
-  for (const [name, body] of Object.entries(fragment.helpers ?? {})) {
-    yield [`helpers.${name}`, `{{ define "${name}" }}${body}{{ end }}`];
-  }
-  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
-    for (const [field2, source2] of actionTemplates(a)) {
-      yield [`actions.${name}.${field2}`, source2];
-    }
-  }
-}
-function prefixed(ns, decls) {
-  return Object.fromEntries(
-    Object.entries(decls).map(([name, d]) => [`${ns}.${name}`, d])
-  );
-}
-function keyUnder(ns, key) {
-  return `${ns}.${key}`;
-}
-function stateKeyUnder(ns, decl) {
-  return decl.kind === "state" ? { ...decl, key: keyUnder(ns, decl.key) } : decl;
-}
-function stateKeysUnder(ns, segments) {
-  return Object.fromEntries(
-    Object.entries(segments).map(([name, seg2]) => [
-      name,
-      seg2.vars === void 0 ? seg2 : {
-        ...seg2,
-        vars: Object.fromEntries(
-          Object.entries(seg2.vars).map(([v, decl]) => [
-            v,
-            stateKeyUnder(ns, decl)
-          ])
-        )
-      }
-    ])
-  );
-}
-function setKeysUnder(ns, actions) {
-  return Object.fromEntries(
-    Object.entries(actions).map(([name, a]) => [
-      name,
-      "set" in a ? { ...a, set: keyUnder(ns, a.set) } : "run" in a ? { ...a, refreshes: a.refreshes.map((r) => keyUnder(ns, r)) } : a
-    ])
-  );
-}
-var SOURCE_NAME = PLUGIN_NAME;
-var BUILT_SOURCE = {
-  scope: "session",
-  refresh: { watch: true },
-  read: { file: { json: true } }
-};
-function sourcesOf(sources, storage, issues) {
-  if (!isPlainObject(sources)) {
-    issues.push({
-      path: "sources",
-      message: `"sources" must be an object of named sources, got ${describeType(sources)}`
-    });
-    return {};
-  }
-  const built = JSON.stringify(BUILT_SOURCE);
-  const lowered = {};
-  for (const [name, source2] of Object.entries(sources)) {
-    const at = `sources.${name}`;
-    if (!SOURCE_NAME.test(name)) {
-      issues.push({
-        path: at,
-        message: `source name "${name}" is not one identifier (one matching ${SOURCE_NAME}: it is the last segment of .<scope>.<plugin>.${name})`
-      });
-      continue;
-    }
-    const wrong = unbuilt(source2, BUILT_SOURCE, at);
-    for (const { field: field2, is: is2 } of wrong) {
-      issues.push({
-        path: field2,
-        message: `${field2} ${is2}: what is built is a source ${built} \u2014 a session's JSON file in the plugin's managed storage, re-read when it changes`
-      });
-    }
-    if (wrong.length === 0) lowered[name] = { kind: "source", storage };
-  }
-  return lowered;
-}
-function requireOneSourcePerFile(file, plugin, config) {
-  const readers2 = Object.entries(config.variables).reduce(
-    (byFile, [name, v]) => {
-      if (v.kind !== "source") return byFile;
-      const read3 = sourceFileOf(v);
-      return byFile.set(read3, [...byFile.get(read3) ?? [], name]);
-    },
-    /* @__PURE__ */ new Map()
-  );
-  const owned = ownedBy(plugin);
-  const issues = [...readers2].filter(([, names]) => names.length > 1 && names.some(owned)).map(([read3, names]) => ({
-    path: `sources.${names.find(owned).slice(`${plugin}.`.length)}`,
-    message: `sources ${names.map((n) => `.${n}`).join(" and ")} read the same file, ${read3}: a session's file is one document, read by one source`
-  }));
-  if (issues.length > 0) throw new ConfigError(file, issues);
-}
-function sourceFileOf(source2) {
-  return import_path_browserify9.default.join(source2.storage, sessionFileName("<session id>"));
-}
-function unbuilt(authored, built, at) {
-  if (!isPlainObject(built) || !isPlainObject(authored)) {
-    return JSON.stringify(authored) === JSON.stringify(built) ? [] : [{ field: at, is: `is ${JSON.stringify(authored)}` }];
-  }
-  return [
-    .../* @__PURE__ */ new Set([...Object.keys(built), ...Object.keys(authored)])
-  ].flatMap((key) => {
-    const field2 = `${at}.${key}`;
-    if (!Object.hasOwn(built, key)) return [{ field: field2, is: "is not built" }];
-    if (!Object.hasOwn(authored, key)) return [{ field: field2, is: "is missing" }];
-    return unbuilt(authored[key], built[key], field2);
-  });
-}
-function dataPathOf(data, file, home, issues) {
-  if (typeof data === "string" && data !== "") {
-    return resolveUserPath(import_path_browserify9.default.dirname(file), data, home);
-  }
-  if (isCheckoutForm(data)) {
-    const rel = data.checkout;
-    const checkout = checkoutPathOf(rel);
-    if (checkout === null) {
-      issues.push({
-        path: "data.checkout",
-        message: `data.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
-      });
-      return void 0;
-    }
-    return { checkout };
-  }
-  if (isPlainObject(data) && "project" in data) {
-    issues.push({
-      path: "data.project",
-      message: `data: { project } is now data: { checkout }: the same path, relative to the root of the git checkout the session works in (a linked worktree is its own checkout)`
-    });
-    return void 0;
-  }
-  issues.push({
-    path: "data",
-    message: `"data" must be the path of the plugin's JSON data file relative to this definition, or { checkout: "<path>" } relative to the root of the session's checkout`
-  });
-  return void 0;
-}
-
 // src/config/loader/cross-ref.ts
 var UNREAD_DISTRIBUTION = {
   nested: (nodePath3) => `${nodePath3} sets "distribution" on a container inside a row \u2014 the row's own container places every cell along it, through any { h } or { v } nested in it, so this one would place nothing. Set it on the row (the outermost horizontal container), or, on the bar, on the root, which places the rows.`,
@@ -88470,7 +89320,10 @@ function pluginDeclares(ns, segments) {
   }).join(", ");
 }
 function missingSegmentHint(name, segments) {
-  return otherScopeHint(name, (other) => Object.hasOwn(segments, other));
+  return otherScopeHint(
+    name,
+    (other) => ownValue(segments, other) !== void 0
+  );
 }
 function validateCrossReferences(ctx, cfg, authored, presence2) {
   const memberDomains = perConfigDomainsFor(cfg);
@@ -88559,8 +89412,8 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
   const childPaths = (node, path42) => node.kind === "container" ? node.children.map((child, i) => [child, childPath(path42, i)]) : node.opens === void 0 ? [] : [[node.opens.body, bodyPath(path42)]];
   function* unreadBelow(children2, where) {
     for (const [child, path42] of children2) {
-      const own2 = unreadAt(child, where);
-      if (own2 !== void 0) yield [own2, path42];
+      const own = unreadAt(child, where);
+      if (own !== void 0) yield [own, path42];
       yield* unreadBelow(childPaths(child, path42), whereBelow(child, where));
     }
   }
@@ -88580,11 +89433,18 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
     for (const [node, path42] of fragmentNodePaths(root, layoutKey)) {
       const line = findKeyLine(ctx.source, path42.split("."));
       if (node.when !== void 0) {
-        checkTemplateRefs(ctx, `${path42}.when`, node.when, templateScope, {
-          line
-        });
-        checkWhenParses(ctx, `${path42}.when`, node.when, line);
-        checkActionRefs(ctx, cfg, `${path42}.when`, node.when, line);
+        const at = `${path42}.when`;
+        checkTemplateRefs(ctx, at, node.when, templateScope, GLOBAL_SITE, line);
+        checkWhenParses(ctx, at, node.when, line);
+        checkActionRefs(
+          ctx,
+          cfg,
+          at,
+          node.when,
+          line,
+          templateScope,
+          GLOBAL_SITE
+        );
       }
       if (node.kind !== "segment") continue;
       if (isSettingsAnchor(node.name)) {
@@ -88606,7 +89466,7 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
           line
         });
       }
-      if (Object.hasOwn(cfg.segments, node.name))
+      if (ownValue(cfg.segments, node.name) !== void 0)
         checkPlacementSettings(
           ctx,
           settingsOf(cfg.segments[node.name], cfg.styles),
@@ -88655,22 +89515,10 @@ var TREE_OP_ARMS = [
   "insertSegment",
   "insertSegmentFrom"
 ];
-function checkPresetRootTarget(ctx, cfg, name, discriminator, key, presetName, a) {
-  const at = `actions.${name}.${discriminator}`;
-  const line = findKeyLine(ctx.source, ["actions", name, discriminator]);
-  if (!presetNames(cfg.presets).includes(presetName)) {
-    ctx.issues.push({
-      path: at,
-      message: `actions.${name}: "${key}" names preset "${presetName}" which is not declared (have: ${presetNames(cfg.presets).join(", ")})`,
-      line
-    });
-    return;
-  }
-  if (discriminator === "reset") return;
-  const hasRemove = "removeSegment" in a;
-  const hasInsert = "insertSegment" in a;
-  const hasInsertFrom = "insertSegmentFrom" in a;
-  if (!hasRemove && !hasInsert && !hasInsertFrom) {
+function checkTreeOp(ctx, cfg, name, key, a) {
+  const at = `actions.${name}.persist`;
+  const line = findKeyLine(ctx.source, ["actions", name, "persist"]);
+  if (!TREE_OP_ARMS.some((arm3) => arm3 in a)) {
     ctx.issues.push({
       path: at,
       message: `actions.${name}: "${key}" is a "presets.<name>.root" target and can only be paired with "removeSegment", "insertSegment", or "insertSegmentFrom" (not "to"/"from"/"cycle"/bounded \u2014 those have no meaning as a tree op)`,
@@ -88678,15 +89526,13 @@ function checkPresetRootTarget(ctx, cfg, name, discriminator, key, presetName, a
     });
     return;
   }
-  const checkDeclared = (role, segName) => {
-    if (Object.prototype.hasOwnProperty.call(cfg.segments, segName)) return;
+  if ("insertSegment" in a && ownValue(cfg.segments, a.insertSegment) === void 0) {
     ctx.issues.push({
       path: at,
-      message: `actions.${name}: ${role} "${segName}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
+      message: `actions.${name}: insertSegment "${a.insertSegment}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
       line
     });
-  };
-  if ("insertSegment" in a) checkDeclared("insertSegment", a.insertSegment);
+  }
 }
 var PLACEMENT_SCOPES = ["settings", "shownSettings"];
 function withSettingsScope(scope, settings) {
@@ -88728,36 +89574,41 @@ function defaultsOf(settings) {
   );
 }
 function floorProblems(settings) {
-  const floorOf3 = (name) => rangeOf(own(settings, name))?.atLeast;
-  return Object.keys(settings).flatMap((name) => {
-    const floor3 = floorOf3(name);
-    if (floor3 === void 0) return [];
-    if (floor3 === name || rangeOf(own(settings, floor3)) === void 0) {
-      return [
-        {
-          setting: name,
-          message: `atLeast "${floor3}" must name another range setting of this segment (its range settings: ${rangeSettingNames(settings, name).join(", ") || "none"})`
-        }
-      ];
-    }
-    const chain = [name];
-    for (let next3 = floor3; next3 !== void 0; next3 = floorOf3(next3)) {
-      if (next3 === name) {
-        return chain.every((member) => name <= member) ? [
+  const floorOf3 = (name) => {
+    const decl = ownValue(settings, name);
+    return decl && rangeOf(decl)?.atLeast;
+  };
+  return Object.entries(settings).flatMap(
+    ([name, decl]) => {
+      const floor3 = rangeOf(decl)?.atLeast;
+      if (floor3 === void 0) return [];
+      const floorDecl = ownValue(settings, floor3);
+      const ranges = rangeSettingNames(settings, name).join(", ") || "none";
+      const refused3 = floor3 === name || floorDecl === void 0 ? `atLeast "${floor3}" must name another setting of this segment` : rangeOf(floorDecl) === void 0 ? `atLeast "${floor3}" names a setting that is not a range` : null;
+      if (refused3 !== null) {
+        return [
           {
             setting: name,
-            message: `atLeast closes a cycle (${[...chain, name].join(" \u2265 ")}) \u2014 every setting on it could only ever equal the rest`
+            message: `${refused3} (its range settings: ${ranges})`
           }
-        ] : [];
+        ];
       }
-      if (chain.includes(next3)) return [];
-      chain.push(next3);
+      const chain = [name];
+      for (let next3 = floor3; next3 !== void 0; next3 = floorOf3(next3)) {
+        if (next3 === name) {
+          return chain.every((member) => name <= member) ? [
+            {
+              setting: name,
+              message: `atLeast closes a cycle (${[...chain, name].join(" \u2265 ")}) \u2014 every setting on it could only ever equal the rest`
+            }
+          ] : [];
+        }
+        if (chain.includes(next3)) return [];
+        chain.push(next3);
+      }
+      return [];
     }
-    return [];
-  });
-}
-function own(settings, name) {
-  return Object.prototype.hasOwnProperty.call(settings, name) ? settings[name] : void 0;
+  );
 }
 function rangeSettingNames(settings, except) {
   return Object.entries(settings).filter(([n, decl]) => n !== except && rangeOf(decl) !== void 0).map(([n]) => n);
@@ -88775,7 +89626,7 @@ function checkPlacementSettings(ctx, declared, node, layoutKey, line) {
 }
 function settingValueProblems(declared, segment, settings) {
   return Object.entries(settings).flatMap(([setting, value]) => {
-    const decl = Object.hasOwn(declared, setting) ? declared[setting] : void 0;
+    const decl = ownValue(declared, setting);
     return decl === void 0 ? [
       `sets "${setting}", which segment "${segment}" does not declare (it has: ${Object.keys(declared).join(", ")})`
     ] : inSettingDomain(decl, value) ? [] : [
@@ -88792,20 +89643,24 @@ function settingRelationProblems(declared, node) {
   );
   return !members || relationsReported(declared) ? [] : settingOrderProblems(declared, resolved).map(({ message }) => message);
 }
-function checkVarRefs(ctx, declPath, v, scope, segCtx) {
+function checkVarRefs(ctx, declPath, v, scope, site) {
   for (const [field2, template] of variableTemplates(v)) {
-    checkTemplateRefs(ctx, `${declPath}.${field2}`, template, scope, {
-      segCtx
-    });
+    const path42 = `${declPath}.${field2}`;
+    checkTemplateRefs(
+      ctx,
+      path42,
+      template,
+      scope,
+      site,
+      findKeyLine(ctx.source, path42.split("."))
+    );
   }
 }
-function checkDependsOn(ctx, declPath, v, scope, segCtx) {
-  if (!hasCacheField(v) || !("depends_on" in v.cache)) return;
-  for (let i = 0; i < v.cache.depends_on.length; i++) {
-    const target = v.cache.depends_on[i];
-    if (scope.names.has(target)) continue;
-    const namespaced = segCtx !== void 0 ? `${segCtx}.${target}` : void 0;
-    const hint = namespaced !== void 0 && scope.names.has(namespaced) ? ` (segment-local vars are namespaced \u2014 write "${namespaced}")` : "";
+function checkDependsOn(ctx, declPath, v, scope, site) {
+  if (!hasCacheField(v) || v.cache.kind !== "depends_on") return;
+  v.cache.depends_on.forEach((target, i) => {
+    if (scope.names.has(target)) return;
+    const hint = namespacedHint(site, target, (n) => scope.names.has(n), "");
     ctx.issues.push({
       path: `${declPath}.cache.depends_on[${i}]`,
       message: `cache.depends_on references unknown variable "${target}"${hint}`,
@@ -88815,13 +89670,13 @@ function checkDependsOn(ctx, declPath, v, scope, segCtx) {
         "depends_on"
       ])
     });
-  }
+  });
 }
 var INSTANT_POLICY = 'it reads the instant a frame is drawn at, which changes every frame, and a cache policy re-runs its source when a stored value changes \u2014 re-run it on a period instead: cache: { ttl: "<duration>" }';
 function checkPolicyInstant(ctx, declPath, v, cfg) {
   if (!hasCacheField(v)) return;
   const line = (field2) => findKeyLine(ctx.source, [...declPath.split("."), "cache", field2]);
-  if ("key" in v.cache) {
+  if (v.cache.kind === "key") {
     const why = instantReadOf(v.cache.key, cfg);
     if (why !== null) {
       ctx.issues.push({
@@ -88831,7 +89686,7 @@ function checkPolicyInstant(ctx, declPath, v, cfg) {
       });
     }
   }
-  if ("depends_on" in v.cache) {
+  if (v.cache.kind === "depends_on") {
     const projections = projectionsOf(cfg);
     v.cache.depends_on.forEach((target, i) => {
       const why = projections.get(target);
@@ -88897,20 +89752,25 @@ function checkWhenParses(ctx, path42, when, line) {
     });
   }
 }
-function checkActionRefs(ctx, cfg, path42, template, line, helpers = cfg.helpers, segment) {
+var GLOBAL_SITE = { kind: "global" };
+function namespacedHint(site, ref2, resolves, dot) {
+  if (site.kind === "global") return "";
+  const namespaced = `${site.segment}.${ref2}`;
+  return resolves(namespaced) ? ` (segment-local vars are namespaced \u2014 write "${dot}${namespaced}")` : "";
+}
+function checkActionRefs(ctx, cfg, path42, template, line, scope, site) {
   const field2 = path42.slice(path42.lastIndexOf(".") + 1);
-  for (const { name: aref, site, via } of templateActionRefs(
+  for (const { name: aref, site: at, via } of templateActionRefs(
     template,
-    helpers
+    scope.helpers
   )) {
-    if (Object.prototype.hasOwnProperty.call(cfg.actions, aref)) continue;
-    const inOptions = site === "options" ? " (in a picker, menu, carousel, swatch, swatches or themePreview)" : "";
+    if (ownValue(cfg.actions, aref) !== void 0) continue;
+    const inOptions = at === "options" ? " (in a picker, menu, carousel, swatch, swatches or themePreview)" : "";
     if (via !== null) {
       checkHelperIssue(
         ctx,
-        via,
         `Template references unknown action "${aref}"${inOptions}`,
-        helperKeyPath(via, segment)
+        helperKeyPath(via, site)
       );
       continue;
     }
@@ -88921,53 +89781,46 @@ function checkActionRefs(ctx, cfg, path42, template, line, helpers = cfg.helpers
     });
   }
 }
-function checkTemplateRefs(ctx, declPath, template, scope, opts) {
+function checkTemplateRefs(ctx, declPath, template, scope, site, line) {
   for (const [ref2, via] of templateReads(template, scope.helpers)) {
     if (refResolves(ref2, scope)) continue;
     const namespace = PLACEMENT_SCOPES.find((ns) => ref2.startsWith(ns + "."));
     if (namespace) {
       const through = via === null ? "" : ` through helper "${via}"`;
       const setting = ref2.slice(namespace.length + 1);
-      const message = opts?.segCtx === void 0 || opts.settings === void 0 ? `Template reads ".${ref2}"${through}, but only a segment's own templates have settings \u2014 call it from a segment that declares "${setting}"` : `Template reads ".${ref2}"${through}, but segment "${opts.segCtx}" has no setting "${setting}" (it has: ${Object.keys(opts.settings).join(", ")}) \u2014 declare it under segments.${opts.segCtx}.settings`;
-      ctx.issues.push({
-        path: declPath,
-        message,
-        line: opts?.line ?? findKeyLine(ctx.source, declPath.split("."))
-      });
+      const message = site.kind === "segment" ? `Template reads ".${ref2}"${through}, but segment "${site.segment}" has no setting "${setting}" (it has: ${settingNames2(scope, namespace).join(", ")}) \u2014 declare it under segments.${site.segment}.settings` : `Template reads ".${ref2}"${through}, but only a segment's own templates have settings \u2014 call it from a segment that declares "${setting}"`;
+      ctx.issues.push({ path: declPath, message, line });
       continue;
     }
     if (via !== null) {
       checkHelperIssue(
         ctx,
-        via,
         `Template references unknown variable ".${ref2}"`,
-        helperKeyPath(
-          via,
-          opts?.segCtx === void 0 ? void 0 : { name: opts.segCtx, partials: opts.partials }
-        )
+        helperKeyPath(via, site)
       );
       continue;
     }
-    const namespaced = opts?.segCtx !== void 0 ? `${opts.segCtx}.${ref2}` : void 0;
-    const hint = namespaced !== void 0 && refResolves(namespaced, scope) ? ` (segment-local vars are namespaced \u2014 write ".${namespaced}")` : "";
+    const hint = namespacedHint(site, ref2, (n) => refResolves(n, scope), ".");
     ctx.issues.push({
       path: declPath,
       message: `Template references unknown variable ".${ref2}"${hint}`,
-      line: opts?.line ?? findKeyLine(ctx.source, declPath.split("."))
+      line
     });
   }
 }
-function helperKeyPath(name, segment) {
-  return segment?.partials !== void 0 && Object.hasOwn(segment.partials, name) ? ["segments", segment.name, "partials", name] : ["helpers", name];
+function settingNames2(scope, namespace) {
+  const prefix2 = `${namespace}.`;
+  return [...scope.names].flatMap(
+    (n) => n.startsWith(prefix2) ? [n.slice(prefix2.length)] : []
+  );
 }
-function checkHelperIssue(ctx, helper, message, keyPath = ["helpers", helper]) {
+function helperKeyPath(name, site) {
+  return site.kind === "segment" && site.partials.has(name) ? ["segments", site.segment, "partials", name] : ["helpers", name];
+}
+function checkHelperIssue(ctx, message, keyPath) {
   const path42 = keyPath.join(".");
   if (ctx.issues.some((i) => i.path === path42 && i.message === message)) return;
-  ctx.issues.push({
-    path: path42,
-    message,
-    line: findKeyLine(ctx.source, keyPath)
-  });
+  ctx.issues.push({ path: path42, message, line: findKeyLine(ctx.source, keyPath) });
 }
 function undeclaredMemberMessage(domains, at, field2, name) {
   const domain2 = optionDomainOf(field2);
@@ -89010,15 +89863,15 @@ function checkPersistedValues(ctx, name, a, optionDomains) {
   const at = steps2.slice(0, -1);
   const reasonOf3 = (raw) => persistedValueIssue(ctx, target, raw) ?? undeclaredMemberMessage(optionDomains, at, steps2[steps2.length - 1], raw);
   for (const field2 of new Set(writes2.map((w) => w.field))) {
-    const refused2 = writes2.filter((w) => w.field === field2).flatMap((w) => {
+    const refused3 = writes2.filter((w) => w.field === field2).flatMap((w) => {
       const reason = reasonOf3(w.value);
       return reason === null ? [] : [{ value: w.value, reason }];
     });
-    if (refused2.length === 0) continue;
+    if (refused3.length === 0) continue;
     const where = `actions.${name}.${field2}`;
     ctx.issues.push({
       path: where,
-      message: `${where}: persisting ${shownValues(refused2.map((r) => r.value))} would write a file the loader refuses \u2014 ${refused2[0].reason}`,
+      message: `${where}: persisting ${shownValues(refused3.map((r) => r.value))} would write a file the loader refuses \u2014 ${refused3[0].reason}`,
       line: findKeyLine(ctx.source, ["actions", name, field2])
     });
   }
@@ -89027,7 +89880,7 @@ function checkSettingWrites(ctx, name, a, row, optionDomains) {
   const key = a.set;
   const { domain: domain2 } = row;
   const takes = `${key} takes ${describeControlDomain(domain2, optionDomains)}`;
-  if ("min" in a && (domain2 === "bool" || !("min" in domain2))) {
+  if ("min" in a && domain2.kind !== "range") {
     ctx.issues.push({
       path: `actions.${name}.min`,
       message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${key} is not an integer range; ${takes}`,
@@ -89083,6 +89936,50 @@ function valuesWritten(a, optionDomains) {
 function subjects(record3, subject) {
   return Object.entries(record3).filter(([name]) => subject(name));
 }
+function checkWrittenTargets(ctx, cfg, subject) {
+  const declaredPresets = presetNames(cfg.presets);
+  const presetProblem = (preset) => declaredPresets.includes(preset) ? null : `names preset "${preset}" which is not declared (have: ${declaredPresets.join(", ")})`;
+  const targetProblem = {
+    globals: () => null,
+    "preset-globals": (t2) => presetProblem(t2.preset),
+    "preset-root": (t2) => presetProblem(t2.preset),
+    "theme-default": (t2) => ctx.allowedPalettes.has(t2.theme) ? null : `names theme "${t2.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
+    "segment-palette": (t2) => ownValue(cfg.segments, t2.segment) !== void 0 ? null : `names segment "${t2.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`
+  };
+  for (const [name, a] of subjects(cfg.actions, subject)) {
+    const written2 = writtenTarget(a);
+    if (written2 === null) continue;
+    const { write: discriminator, key } = written2;
+    const push = (message) => {
+      ctx.issues.push({
+        path: `actions.${name}.${discriminator}`,
+        message: `actions.${name}: "${key}" ${message}`,
+        line: findKeyLine(ctx.source, ["actions", name, discriminator])
+      });
+    };
+    const target = parsePersistTarget(key);
+    if (target === null) {
+      push(
+        `is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`
+      );
+      continue;
+    }
+    const treeOps = TREE_OP_ARMS.filter((arm3) => arm3 in a);
+    if (target.scope !== "preset-root" && treeOps.length > 0) {
+      push(
+        `is not a "presets.<name>.root" target \u2014 ${treeOps.map((arm3) => `"${arm3}"`).join("/")} is a tree op and applies only to one`
+      );
+      continue;
+    }
+    const problem = byTag("scope", targetProblem, target);
+    if (problem !== null) {
+      push(problem);
+      continue;
+    }
+    if (target.scope === "preset-root" && written2.write === "persist")
+      checkTreeOp(ctx, cfg, name, key, written2.action);
+  }
+}
 function validateDeclarations(ctx, cfg, templateScope, subject) {
   const optionDomains = configOptionDomains(cfg);
   const knownDomains = knownOptionDomainNames(optionDomains);
@@ -89097,17 +89994,19 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
       continue;
     }
     if (field2 === "insertSegmentFrom" && typeof from === "string") {
-      const refused2 = resolveOptionDomain(from, optionDomains).members.find(
+      const refused3 = resolveOptionDomain(from, optionDomains).members.find(
         (value) => layoutComponent.parse(value) === null
       );
-      if (refused2 !== void 0)
+      if (refused3 !== void 0)
         ctx.issues.push({
           path: `actions.${name}.${field2}`,
-          message: `actions.${name}: segment name ${JSON.stringify(refused2)} from domain ${from} ${layoutComponent.rule}`,
+          message: `actions.${name}: segment name ${JSON.stringify(refused3)} from domain ${from} ${layoutComponent.rule}`,
           line: findKeyLine(ctx.source, ["actions", name, field2])
         });
     }
-    if ("persist" in a) checkPersistedValues(ctx, name, a, optionDomains);
+    const written2 = writtenTarget(a);
+    if (written2?.write === "persist")
+      checkPersistedValues(ctx, name, written2.action, optionDomains);
     if (!("set" in a)) continue;
     if (CONFIG_ONLY_KEYS.has(a.set)) {
       ctx.issues.push({
@@ -89134,7 +90033,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("do" in a)) continue;
     a.do.forEach((member, i) => {
-      const target = Object.prototype.hasOwnProperty.call(cfg.actions, member) ? cfg.actions[member] : void 0;
+      const target = ownValue(cfg.actions, member);
       const problem = target === void 0 ? `references unknown action "${member}"` : "do" in target ? `"${member}" is itself a do action \u2014 list its members here instead` : a.do.indexOf(member) !== i ? `"${member}" is listed twice \u2014 each member fires once per click` : i > 0 && actionBindsTemplateValue(target) ? `"${member}" takes its value from the template, so it can only be the first member \u2014 only the first receives the template's value` : void 0;
       if (problem !== void 0) {
         ctx.issues.push({
@@ -89147,7 +90046,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   }
   for (const [name, a] of subjects(cfg.actions, subject)) {
     for (const [gesture, member] of Object.entries(a.on ?? {})) {
-      const target = Object.prototype.hasOwnProperty.call(cfg.actions, member) ? cfg.actions[member] : void 0;
+      const target = ownValue(cfg.actions, member);
       const problem = target === void 0 ? `references unknown action "${member}"` : bindsTemplateValue(cfg.actions, target) && !bindsTemplateValue(cfg.actions, a) ? `"${member}" takes its value from the template, and ${name} binds none to give it` : void 0;
       if (problem !== void 0) {
         ctx.issues.push({
@@ -89159,7 +90058,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
     }
   }
   for (const [name, a] of subjects(cfg.actions, subject)) {
-    if (a.unavailable === void 0 || Object.hasOwn(cfg.variables, a.unavailable))
+    if (a.unavailable === void 0 || ownValue(cfg.variables, a.unavailable) !== void 0)
       continue;
     ctx.issues.push({
       path: `actions.${name}.unavailable`,
@@ -89170,7 +90069,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("run" in a)) continue;
     for (const ref2 of a.refreshes) {
-      const decl = Object.hasOwn(cfg.variables, ref2) ? cfg.variables[ref2] : void 0;
+      const decl = ownValue(cfg.variables, ref2);
       if (decl?.kind === "source") continue;
       ctx.issues.push({
         path: `actions.${name}.refreshes`,
@@ -89179,139 +90078,68 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
       });
     }
   }
-  for (const [name, a] of subjects(cfg.actions, subject)) {
-    const key = "persist" in a ? a.persist : "reset" in a ? a.reset : null;
-    if (key === null) continue;
-    const discriminator = "persist" in a ? "persist" : "reset";
-    const target = parsePersistTarget(key);
-    if (target === null) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator])
-      });
-      continue;
-    }
-    const treeOps = TREE_OP_ARMS.filter((arm3) => arm3 in a);
-    if (target.scope !== "preset-root" && treeOps.length > 0) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" is not a "presets.<name>.root" target \u2014 ${treeOps.map((arm3) => `"${arm3}"`).join("/")} is a tree op and applies only to one`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator])
-      });
-      continue;
-    }
-    if (target.scope === "preset-root") {
-      checkPresetRootTarget(
-        ctx,
-        cfg,
-        name,
-        discriminator,
-        key,
-        target.preset,
-        a
-      );
-      continue;
-    }
-    if (target.scope === "preset-globals" && !presetNames(cfg.presets).includes(target.preset)) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names preset "${target.preset}" which is not declared (have: ${presetNames(cfg.presets).join(", ")})`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator])
-      });
-      continue;
-    }
-    if (target.scope === "theme-default" && !ctx.allowedPalettes.has(target.theme)) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names theme "${target.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator])
-      });
-      continue;
-    }
-    if (target.scope !== "segment-palette") continue;
-    if (!Object.prototype.hasOwnProperty.call(cfg.segments, target.segment)) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names segment "${target.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator])
-      });
-    }
-  }
+  checkWrittenTargets(ctx, cfg, subject);
   for (const [name, v] of subjects(cfg.variables, subject)) {
-    checkVarRefs(ctx, `variables.${name}`, v, templateScope);
+    checkVarRefs(ctx, `variables.${name}`, v, templateScope, GLOBAL_SITE);
   }
   for (const [segName, seg2] of subjects(cfg.segments, subject)) {
-    if (seg2.vars) {
-      for (const [vName, vDecl] of Object.entries(seg2.vars)) {
-        checkVarRefs(
-          ctx,
-          `segments.${segName}.vars.${vName}`,
-          vDecl,
-          templateScope,
-          segName
-        );
-      }
+    const varSite = { kind: "segment-var", segment: segName };
+    for (const [vName, vDecl] of Object.entries(seg2.vars)) {
+      checkVarRefs(
+        ctx,
+        `segments.${segName}.vars.${vName}`,
+        vDecl,
+        templateScope,
+        varSite
+      );
     }
     const settings = settingsOf(seg2, cfg.styles);
     checkSettingOrder(ctx, segName, settings);
-    if (seg2.partials !== void 0) {
-      for (const name of Object.keys(seg2.partials)) {
-        if (!Object.hasOwn(templateScope.helpers, name)) continue;
-        ctx.issues.push({
-          path: `segments.${segName}.partials.${name}`,
-          message: `segments.${segName}.partials.${name} reuses the name of a global helper (helpers.${name}) \u2014 partials and helpers share one define chain, so pick a name no helper already uses`,
-          line: findKeyLine(ctx.source, [
-            "segments",
-            segName,
-            "partials",
-            name
-          ])
-        });
-      }
+    const { partials } = seg2;
+    const site = {
+      kind: "segment",
+      segment: segName,
+      partials: new Set(Object.keys(partials))
+    };
+    for (const name of site.partials) {
+      if (ownValue(templateScope.helpers, name) === void 0) continue;
+      const keyPath = helperKeyPath(name, site);
+      ctx.issues.push({
+        path: keyPath.join("."),
+        message: `${keyPath.join(".")} reuses the name of a global helper (helpers.${name}) \u2014 partials and helpers share one define chain, so pick a name no helper already uses`,
+        line: findKeyLine(ctx.source, keyPath)
+      });
     }
-    const segHelpers = seg2.partials === void 0 ? templateScope.helpers : { ...templateScope.helpers, ...seg2.partials };
     const segScope = withSettingsScope(
-      { ...templateScope, helpers: segHelpers },
+      { ...templateScope, helpers: { ...templateScope.helpers, ...partials } },
       settings
     );
     for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
       const tpl = seg2[field2];
       if (typeof tpl !== "string") continue;
-      checkTemplateRefs(ctx, `segments.${segName}.${field2}`, tpl, segScope, {
-        segCtx: segName,
-        settings,
-        partials: seg2.partials
-      });
-      checkActionRefs(
-        ctx,
-        cfg,
-        `segments.${segName}.${field2}`,
-        tpl,
-        findKeyLine(ctx.source, ["segments", segName, field2]),
-        segHelpers,
-        { name: segName, partials: seg2.partials }
-      );
+      const path42 = `segments.${segName}.${field2}`;
+      const line = findKeyLine(ctx.source, ["segments", segName, field2]);
+      checkTemplateRefs(ctx, path42, tpl, segScope, site, line);
+      checkActionRefs(ctx, cfg, path42, tpl, line, segScope, site);
     }
   }
   for (const [name, v] of subjects(cfg.variables, subject)) {
-    checkDependsOn(ctx, `variables.${name}`, v, templateScope);
+    checkDependsOn(ctx, `variables.${name}`, v, templateScope, GLOBAL_SITE);
     checkPolicyInstant(ctx, `variables.${name}`, v, cfg);
   }
   checkRuleSlotReads(ctx, cfg);
   for (const [segName, seg2] of subjects(cfg.segments, subject)) {
-    if (!seg2.vars) continue;
+    const varSite = { kind: "segment-var", segment: segName };
     for (const [vName, vDecl] of Object.entries(seg2.vars)) {
-      checkDependsOn(
-        ctx,
-        `segments.${segName}.vars.${vName}`,
-        vDecl,
-        templateScope,
-        segName
-      );
-      checkPolicyInstant(ctx, `segments.${segName}.vars.${vName}`, vDecl, cfg);
+      const declPath = `segments.${segName}.vars.${vName}`;
+      checkDependsOn(ctx, declPath, vDecl, templateScope, varSite);
+      checkPolicyInstant(ctx, declPath, vDecl, cfg);
     }
   }
+}
+function writtenTarget(a) {
+  if ("persist" in a) return { write: "persist", key: a.persist, action: a };
+  return "reset" in a ? { write: "reset", key: a.reset } : null;
 }
 
 // src/config/loader/cycles.ts
@@ -89374,7 +90202,7 @@ function buildTemplateGraph(cfg) {
     addNode(name, v, ["variables", name]);
   }
   for (const [segName, seg2] of Object.entries(cfg.segments)) {
-    for (const [vName, v] of Object.entries(seg2.vars ?? {})) {
+    for (const [vName, v] of Object.entries(seg2.vars)) {
       addNode(`${segName}.${vName}`, v, ["segments", segName, "vars", vName]);
     }
   }
@@ -89559,21 +90387,64 @@ function strayDrop({ path: file, scope }) {
   };
 }
 function loadSnapshot(snapshot, home, dflt, trace, allowedPalettes) {
-  const { plugins: plugins2, base, layers } = mergeChain(
-    snapshot,
-    home,
-    dflt,
-    trace,
-    allowedPalettes
-  );
-  return validateChain(plugins2, base, layers, trace, allowedPalettes);
-}
-function inheritedConfig(snapshot, home, dflt) {
-  const { base, layers } = mergeChain(snapshot, home, dflt, {
-    warned: () => {
+  const files = snapshot.chain.filter((l) => l.content.kind !== "absent");
+  const judge2 = (taken2) => {
+    const heard2 = [];
+    const hears = { warned: (w) => heard2.push(...w) };
+    try {
+      const { plugins: plugins2, base, layers } = mergeChain(
+        { ...snapshot, chain: taken2 },
+        home,
+        dflt,
+        hears,
+        allowedPalettes
+      );
+      const loaded2 = validateChain(
+        plugins2,
+        base,
+        layers,
+        hears,
+        allowedPalettes
+      );
+      return { kind: "loaded", value: { loaded: loaded2, heard: heard2 } };
+    } catch (e) {
+      if (!(e instanceof ConfigError)) throw e;
+      return {
+        kind: "refused",
+        value: { error: e, heard: [...heard2, ...e.warnings] }
+      };
     }
-  });
-  return layers.at(-1)?.config ?? base;
+  };
+  const chosen = largestLoadingSet(files, judge2);
+  if (chosen.kind === "none") throw chosen.refused.error;
+  const { loaded, heard } = chosen.loaded;
+  const said3 = new Set(heard.map((a) => JSON.stringify(a)));
+  trace.warned([
+    ...heard,
+    ...chosen.left.flatMap(
+      ({ refused: refused3 }) => refused3.heard.filter((a) => {
+        const key = JSON.stringify(a);
+        if (said3.has(key)) return false;
+        said3.add(key);
+        return true;
+      })
+    )
+  ]);
+  return {
+    ...loaded,
+    broken: chosen.left.map(
+      ({ file, refused: refused3 }) => about(file.path, refused3.error)
+    )
+  };
+}
+var unreadableFile = (path42, error) => new ConfigError(path42, [{ path: "", message: `could not be read: ${error}` }]);
+function about(file, error) {
+  return error.file === file ? error : new ConfigError(file, [
+    {
+      path: "",
+      message: `the chain does not load with this file \u2014 ${error.message}`
+    }
+  ]);
 }
 function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   const ctx = { home };
@@ -89587,9 +90458,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   for (const { path: path42, role, content, listed } of snapshot.chain) {
     if (content.kind === "absent") continue;
     if (content.kind === "unreadable")
-      throw new ConfigError(path42, [
-        { path: "", message: `could not be read: ${content.error}` }
-      ]);
+      throw unreadableFile(path42, content.error);
     const below2 = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path42,
@@ -89653,32 +90522,20 @@ function validateChain(plugins2, base, layers, trace, allowedPalettes) {
       )
     };
   }
-  try {
-    return {
-      layers,
-      base,
-      installed,
-      ...renderable(
-        validateRenderable(
-          top,
-          rendering,
-          top.path,
-          allowedPalettes,
-          layers.slice(0, -1).reverse()
-        )
-      )
-    };
-  } catch (e) {
-    for (const [i, layer] of layers.slice(0, -1).entries())
+  return {
+    layers,
+    base,
+    installed,
+    ...renderable(
       validateRenderable(
-        layer,
-        layer.plugins.rendering,
-        layer.path,
+        top,
+        rendering,
+        top.path,
         allowedPalettes,
-        layers.slice(0, i).reverse()
-      );
-    throw e;
-  }
+        layers.slice(0, -1).reverse()
+      )
+    )
+  };
 }
 function checkPlugin(config, ns, replaces, filePath2, allowedPalettes) {
   if (replaces) {
@@ -89723,26 +90580,26 @@ var NO_FILE = {
     rendering: /* @__PURE__ */ new Map()
   }
 };
-function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", allowedPalettes = new Set(listResolvablePaletteNames()), beneath = []) {
-  const presence2 = presenceOf(authoredConfig.config.segments, rendering);
+function validateRenderable(authoredConfig2, rendering, filePath2 = "<config>", allowedPalettes = new Set(listResolvablePaletteNames()), beneath = []) {
+  const presence2 = presenceOf(authoredConfig2.config.segments, rendering);
   const written2 = layerInserts(
-    { ...authoredConfig, path: filePath2 },
+    { ...authoredConfig2, path: filePath2 },
     beneath,
     presence2
   );
   const addresses = layerAddresses(
-    { ...authoredConfig, path: filePath2 },
+    { ...authoredConfig2, path: filePath2 },
     beneath,
     presence2
   );
-  const judge = (cells, refused2) => {
+  const judge2 = (cells, refused3) => {
     const inserted = placeInserts(
-      authoredConfig.config,
+      authoredConfig2.config,
       cells,
       written2.authored
     );
     return judgeRenderable(
-      authoredConfig,
+      authoredConfig2,
       filePath2,
       allowedPalettes,
       beneath,
@@ -89750,25 +90607,25 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
       presence2,
       addresses,
       written2.dropped,
-      [...inserted.notices, ...refused2]
+      [...inserted.notices, ...refused3]
     );
   };
   try {
-    return judge(written2.cells, []);
+    return judge2(written2.cells, []);
   } catch (e) {
     if (!(e instanceof ConfigError) || written2.cells.length === 0) throw e;
-    const bare = judge([], []);
-    const own2 = new Set(
+    const bare = judge2([], []);
+    const own = new Set(
       bare.dropped.flatMap((d) => d.issues.map((i) => i.message))
     );
-    const { taken: taken2, refused: refused2 } = written2.cells.reduce(
+    const { taken: taken2, refused: refused3 } = written2.cells.reduce(
       (acc, cell3) => {
         try {
-          judge([...acc.taken, cell3], []);
+          judge2([...acc.taken, cell3], []);
           return { ...acc, taken: [...acc.taken, cell3] };
         } catch (err) {
           if (!(err instanceof ConfigError)) throw err;
-          const why = err.issues.filter((issue2) => !own2.has(issue2.message)).map((issue2) => issue2.message).join("; ");
+          const why = err.issues.filter((issue2) => !own.has(issue2.message)).map((issue2) => issue2.message).join("; ");
           return {
             ...acc,
             refused: [
@@ -89782,7 +90639,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
       },
       { taken: [], refused: [] }
     );
-    return judge(taken2, refused2);
+    return judge2(taken2, refused3);
   }
 }
 function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, beneath, merged, presence2, addresses, filed, notices) {
@@ -89795,14 +90652,15 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
     unplaced: [],
     inherited: []
   };
+  const refuse5 = () => {
+    throw new ConfigError(
+      filePath2,
+      [...issues, ...ctx.unplaced, ...ctx.inherited],
+      notices
+    );
+  };
   const refuseIfIssues = () => {
-    if (issues.length > 0) {
-      throw new ConfigError(
-        filePath2,
-        [...issues, ...ctx.unplaced, ...ctx.inherited],
-        notices
-      );
-    }
+    if (issues.length > 0) refuse5();
   };
   validateCrossReferences(ctx, merged, raw, presence2);
   validateNoCycles(ctx, merged);
@@ -89819,13 +90677,13 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
   const config = withoutUnplaced(merged);
   const withMenus = synthesizePlacementMenus(config, issues);
   refuseIfIssues();
-  const resolved = resolvePlacementSettings(
+  const settled = resolvePlacementSettings(
     synthesizeSettingsMenu(withMenus),
     addresses.levels
   );
-  issues.push(...addressedRelationIssues(resolved, addresses.levels));
+  issues.push(...addressedRelationIssues(settled, addresses.levels));
   refuseIfIssues();
-  const withChrome = synthesizeEditChrome(resolved);
+  const withChrome = synthesizeEditChrome(settled);
   const authored = new Set(
     [
       ...declarationsAt({
@@ -89846,12 +90704,31 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
       resolveActionLayer(action2)
     ])
   );
+  const resolved = {
+    ...withChrome,
+    ...resolveVariableTypes(withChrome),
+    actions
+  };
+  const derived3 = deriveActionGates(resolved);
+  if (derived3.kind === "conflict") {
+    issues.push(...derived3.issues);
+    return refuse5();
+  }
+  const validated = { ...resolved, gates: derived3.gates };
+  const built = compileTemplates(SYNTAX_ENGINE, templateInputOf(validated));
+  if (built.kind === "failed") {
+    const lineOf4 = keyLocator(source2);
+    issues.push(
+      ...built.issues.map(({ at, message }) => ({
+        path: at.join("."),
+        message,
+        line: lineOf4(at)
+      }))
+    );
+  }
+  refuseIfIssues();
   return {
-    config: {
-      ...withChrome,
-      ...resolveVariableTypes(withChrome),
-      actions
-    },
+    config: validated,
     dropped: dropped2,
     placed: merged,
     warnings: notices
@@ -89867,9 +90744,9 @@ function layerInserts(top, beneath, presence2) {
   const anchored2 = (cell3) => !standsOnAbsent(cell3.anchor);
   const declared = (cell3) => presence2(cell3.seg).kind === "declared";
   const broken = (cell3) => reportable(presence2(cell3.seg));
-  const own2 = (layer) => (layer.raw.insert ?? []).filter(anchored2);
+  const own = (layer) => (layer.raw.insert ?? []).filter(anchored2);
   return {
-    cells: layers.flatMap((layer) => own2(layer).filter(declared)),
+    cells: layers.flatMap((layer) => own(layer).filter(declared)),
     authored: {
       root: layers.some((layer) => layer.raw.root !== void 0),
       presets: new Set(
@@ -89941,13 +90818,13 @@ function layerAddresses(top, beneath, presence2) {
         )
       },
       dropped: entries2.flatMap(({ dropped: dropped2 }) => dropped2),
-      refused: entries2.flatMap(({ refused: refused2 }) => refused2)
+      refused: entries2.flatMap(({ refused: refused3 }) => refused3)
     };
   });
   return {
     levels: judged.map(({ level }) => level),
     dropped: judged.flatMap(({ dropped: dropped2 }) => dropped2),
-    refused: judged.flatMap(({ refused: refused2 }) => refused2)
+    refused: judged.flatMap(({ refused: refused3 }) => refused3)
   };
 }
 function addressedRelationIssues(config, levels) {
@@ -91525,9 +92402,7 @@ var AUTHORED_PALETTE_NAMES = new Set(
   [
     RAW_DEFAULT_DSL_CONFIG.globals.palette,
     ...Object.keys(RAW_DEFAULT_DSL_CONFIG.themeDefaults),
-    ...Object.values(RAW_DEFAULT_DSL_CONFIG.segments).map(
-      (s) => s.palette
-    )
+    ...Object.values(RAW_DEFAULT_DSL_CONFIG.segments).map((s) => s.palette)
   ].filter((name) => name !== void 0)
 );
 var DEFAULT_DSL_CONFIG = mergeWithDefault(
@@ -91536,7 +92411,18 @@ var DEFAULT_DSL_CONFIG = mergeWithDefault(
     JSON.stringify(RAW_DEFAULT_DSL_CONFIG),
     AUTHORED_PALETTE_NAMES
   ),
-  RAW_DEFAULT_DSL_CONFIG
+  // The parse holds the whole default, so it merges over nothing.
+  {
+    globals: {},
+    variables: {},
+    segments: {},
+    root: { rows: {} },
+    actions: {},
+    styles: RAW_DEFAULT_DSL_CONFIG.styles,
+    presets: {},
+    helpers: {},
+    themeDefaults: {}
+  }
 );
 
 // src/renderer/bundled-presets.ts
@@ -91662,8 +92548,8 @@ var orders = /* @__PURE__ */ new WeakMap();
 function orderedGroups(config, preset) {
   const byPreset = orders.get(config) ?? /* @__PURE__ */ new Map();
   orders.set(config, byPreset);
-  const known = byPreset.get(preset);
-  if (known) return known;
+  const known2 = byPreset.get(preset);
+  if (known2) return known2;
   const ranges = /* @__PURE__ */ new Map();
   for (const row of slotsOf(config, preset).filter((r) => rangeOf(r.decl)))
     ranges.set(addressScope(row), [
@@ -91754,19 +92640,19 @@ function themeDefaultSave(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
   const theme24 = spelled(session, "theme");
   if (theme24 === null) return { kind: "rule" };
-  const own2 = themeOwnLook(config, theme24);
+  const own = themeOwnLook(config, theme24);
   const declared = presetGlobals(config, session.preset);
   const look = Object.fromEntries(
     THEME_DEFAULT_FIELDS.map((f) => [
       f,
-      spelled(declared[f] === void 0 ? session : own2, f)
+      spelled(declared[f] === void 0 ? session : own, f)
     ])
   );
   return {
     kind: "look",
     theme: theme24,
     look,
-    differs: THEME_DEFAULT_FIELDS.some((f) => look[f] !== spelled(own2, f))
+    differs: THEME_DEFAULT_FIELDS.some((f) => look[f] !== spelled(own, f))
   };
 }
 function resetLayers(key) {
@@ -92098,7 +92984,7 @@ var PresentedFrames = class {
     this.configs.set(config, token);
     return token;
   }
-  accept(id3, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
+  accept(id3, { session, by, target, frame: frame2, drawing, transition: transition2 }, checkpoint) {
     const prior = this.sessions.get(session) ?? { surfaces: {} };
     const previous2 = prior.surfaces[by];
     if (previous2 !== void 0 && id3 <= previous2.id) return null;
@@ -92114,7 +93000,7 @@ var PresentedFrames = class {
       }
       motion = {
         id: id3,
-        drawing: drawing2,
+        drawing,
         motion: anchor === handed2.anchor ? handed2 : { ...handed2, anchor }
       };
     }
@@ -92163,8 +93049,8 @@ var PresentedFrames = class {
     );
   }
   drawingFps(session) {
-    const drawing2 = this.sessions.get(session)?.motion?.drawing;
-    return drawing2?.by === "feed" ? drawing2.fps : 1;
+    const drawing = this.sessions.get(session)?.motion?.drawing;
+    return drawing?.by === "feed" ? drawing.fps : 1;
   }
   effects(session, fallback) {
     return new SessionEffects(
@@ -92226,68 +93112,6 @@ var PresentedFrames = class {
 
 // src/dsl/render.ts
 init_globals();
-
-// src/config/loader/template-scope.ts
-init_globals();
-function literalIncludes(template) {
-  return template.referencedCalls().flatMap(
-    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
-  );
-}
-function compileHelpers(bodies, errorPath, inherit) {
-  let defines = inherit?.defines ?? Defines.EMPTY;
-  const includes3 = new Map(inherit?.literalIncludes);
-  for (const [name, body] of Object.entries(bodies)) {
-    try {
-      const parsed2 = SYNTAX_ENGINE.parse(
-        `{{ define "${name}" }}${body}{{ end }}`,
-        defines
-      );
-      defines = parsed2.defines();
-      const names = literalIncludes(parsed2);
-      if (names.length)
-        includes3.set(name, { path: `${errorPath}.${name}`, names });
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${errorPath}.${name}: ${e.message}`,
-        { cause: e }
-      );
-    }
-  }
-  return {
-    defines,
-    localNames: inherit ? Object.keys(bodies) : [],
-    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
-    literalIncludes: includes3
-  };
-}
-var sharedScopes = /* @__PURE__ */ new WeakMap();
-function sharedHelpers(bodies) {
-  const known = sharedScopes.get(bodies);
-  if (known) return known;
-  const scope = compileHelpers(bodies, "helpers");
-  sharedScopes.set(bodies, scope);
-  return scope;
-}
-function parseInScope(engine, src, scope) {
-  const parsed2 = engine.parse(src, scope?.defines);
-  const defines = parsed2.defines();
-  const check = (names, via) => {
-    for (const name of names) {
-      if (!defines.has(name))
-        throw new Error(`include: template "${name}" is not defined${via}`);
-    }
-  };
-  check(literalIncludes(parsed2), "");
-  if (scope?.literalIncludes.size) {
-    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
-    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
-      const called = scope.literalIncludes.get(name);
-      if (called) check(called.names, ` in ${called.path}`);
-    }
-  }
-  return parsed2;
-}
 
 // src/template-engine/layout.ts
 init_globals();
@@ -92407,452 +93231,6 @@ function shellEnvOf(declared = []) {
 // src/var-system/sources.ts
 init_globals();
 
-// src/var-system/store.ts
-init_globals();
-var unwritten = (value) => isPending(value);
-var BoxNode = class {
-  constructor(name, type3, initial2, clock) {
-    this.name = name;
-    this.type = type3;
-    this.clock = clock;
-    if (!unwritten(initial2)) assertType(name, type3, initial2, "initial value");
-    this.cell = observable.box(initial2, { deep: false });
-    this.lastChangedAt = unwritten(initial2) ? null : clock.now();
-  }
-  name;
-  type;
-  clock;
-  kind = "box";
-  cell;
-  // [LAW:single-enforcer] One write path (`set`) updates both the value and
-  // the timestamp; introspection reads from the same place renderers do.
-  //
-  // It records when the value last CHANGED, which is what debug.ts calls the
-  // node's age and what anyone reading that age is asking (brandon-var-system-
-  // 1tl). Stamping every write instead reported attempts, and reported them most
-  // misleadingly in the one situation where the age is consulted: a source
-  // re-running with no effect.
-  lastChangedAt;
-  // [LAW:types-are-the-program] Not written yet is not a value: it is read as
-  // THE pending signal, which every place a template is evaluated takes as its
-  // own outcome.
-  read() {
-    const value = this.cell.get();
-    if (unwritten(value)) {
-      throw new PendingValueError(
-        this.name,
-        `variable "${this.name}" has no value yet: nothing has written it`
-      );
-    }
-    return value;
-  }
-  // A box written pending is not answered yet again: what its payload holds
-  // is a source that has not answered (src/renderer/render-payload.ts).
-  set(value) {
-    if (!unwritten(value)) assertType(this.name, this.type, value, "set value");
-    if (compareStructural(this.cell.get(), value)) return;
-    this.cell.set(value);
-    this.lastChangedAt = this.clock.now();
-  }
-  lastUpdatedMs() {
-    return this.lastChangedAt;
-  }
-  // The cell as written, pending included: what `stored` reads.
-  stored() {
-    return this.cell.get();
-  }
-};
-var Kept = class {
-  cell;
-  // `what` names the value in a refusal: `Variable "x"`, `Derived value "x"`.
-  // `equals` is what counts as a change: MobX's own comparison unless given.
-  constructor(what, deriver, equals) {
-    this.cell = computed(deriver, {
-      keepAlive: true,
-      ...equals !== void 0 && { equals }
-    });
-    if (typeof this.cell.suspend_ !== "function") {
-      throw new TypeError(
-        `${what}: this MobX's computed has no suspend_; release() cannot unsubscribe it`
-      );
-    }
-    if (typeof this.cell.keepAlive_ !== "boolean") {
-      throw new TypeError(
-        `${what}: this MobX's computed has no keepAlive_ flag; release() cannot lift it`
-      );
-    }
-  }
-  read() {
-    return this.cell.get();
-  }
-  // Unsubscribe from every dependency and drop the cached value. A keepAlive
-  // computed never does this on its own — MobX keeps it subscribed to whatever
-  // it read for as long as those observables live, which for a daemon-wide
-  // observable (the SessionState atom) is the life of the daemon, and that
-  // subscription kept every disposed config's whole store reachable
-  // (brandon-unfiled-3248.t14). MobX offers no public release for a keepAlive
-  // computed, so this lifts the guard its own teardown checks and runs that
-  // teardown. Must run inside an action: the unobservation it cascades is
-  // settled when the outermost batch ends.
-  // [LAW:single-enforcer] exception: two MobX internals (`keepAlive_`,
-  // `suspend_`) are reached here and nowhere else; the constructor refuses a
-  // MobX without them, and test/integration/var-store-dispose.test.ts pins the effect.
-  release() {
-    this.cell.keepAlive_ = false;
-    this.cell.suspend_();
-  }
-};
-var Projected = class {
-  constructor(deriver) {
-    this.deriver = deriver;
-  }
-  deriver;
-  read() {
-    return this.deriver();
-  }
-};
-var ComputedNode = class {
-  constructor(name, type3, deriver) {
-    this.name = name;
-    this.type = type3;
-    this.cell = new Kept(`Variable "${name}"`, () => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "computed result");
-      return v;
-    });
-  }
-  name;
-  type;
-  kind = "computed";
-  cell;
-  read() {
-    return this.cell.read();
-  }
-  release() {
-    this.cell.release();
-  }
-  lastUpdatedMs() {
-    return null;
-  }
-};
-var ProjectionNode = class {
-  constructor(name, type3, deriver) {
-    this.name = name;
-    this.type = type3;
-    this.cell = new Projected(() => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "projection result");
-      return v;
-    });
-  }
-  name;
-  type;
-  kind = "projection";
-  cell;
-  read() {
-    return this.cell.read();
-  }
-  lastUpdatedMs() {
-    return null;
-  }
-};
-var DocumentCell = class {
-  constructor(name, initial2, clock) {
-    this.name = name;
-    this.clock = clock;
-    this.cell = observable.box(shaped2(initial2), { deep: false });
-    this.lastChangedAt = initial2.kind === "pending" ? null : clock.now();
-  }
-  name;
-  clock;
-  kind = "document";
-  cell;
-  lastChangedAt;
-  read() {
-    return this.cell.get();
-  }
-  set(value) {
-    const next3 = shaped2(value);
-    if (sameDocument(this.cell.get(), next3)) return;
-    this.cell.set(next3);
-    this.lastChangedAt = this.clock.now();
-  }
-  lastUpdatedMs() {
-    return this.lastChangedAt;
-  }
-};
-var DerivedDocument = class {
-  constructor(name, deriver) {
-    this.name = name;
-    this.cell = new Kept(
-      `Variable "${name}"`,
-      () => shaped2(deriver()),
-      sameDocument
-    );
-  }
-  name;
-  kind = "document";
-  cell;
-  read() {
-    return this.cell.read();
-  }
-  release() {
-    this.cell.release();
-  }
-  lastUpdatedMs() {
-    return null;
-  }
-};
-function documentKey(outcome) {
-  return JSON.stringify(outcome);
-}
-function sameDocument(a, b) {
-  return documentKey(a) === documentKey(b);
-}
-function shaped2(outcome) {
-  return outcome.kind === "ok" ? { kind: "ok", value: toDocument(outcome.value) } : outcome;
-}
-function assertType(name, declared, value, context) {
-  const actual = typeOf(value);
-  if (actual !== declared) {
-    throw new TypeError(
-      `Variable "${name}": ${context} type ${actual} does not match declared type ${declared}`
-    );
-  }
-}
-var VariableStore = class {
-  // [LAW:one-source-of-truth] `clock` stamps when each box and document last
-  // changed; a child store reads the same one as its parent.
-  constructor(clock, parent = null) {
-    this.clock = clock;
-    this.parent = parent;
-  }
-  clock;
-  parent;
-  // [LAW:no-ambient-temporal-coupling] Which names are declared is itself
-  // observable: a reaction that read a name before its declaration (a cache
-  // key over a variable declared after it) re-runs when it is declared, so
-  // what it sees does not depend on the order the config lists variables in.
-  // `deep: false` keeps each node the object it was declared as.
-  nodes = observable.map(void 0, {
-    deep: false
-  });
-  defineBox(name, type3, initial2) {
-    this.declare(name, new BoxNode(name, type3, initial2, this.clock));
-  }
-  defineDocument(name, initial2) {
-    this.declare(name, new DocumentCell(name, initial2, this.clock));
-  }
-  // A document whose reading the deriver computes from what it reads.
-  defineDerivedDocument(name, deriver) {
-    this.declare(name, new DerivedDocument(name, deriver));
-  }
-  // Computed deriver receives a `read` function that returns the value
-  // of any variable in the store. Calling `read(other)` from inside the
-  // deriver is what registers the dependency with MobX — the deriver's
-  // body is the dep graph.
-  defineComputed(name, type3, deriver) {
-    this.defineDerived(name, type3, "computed", deriver);
-  }
-  defineDerived(name, type3, derivation, deriver) {
-    const reader = (other) => this.read(other);
-    const Node = derivation === "computed" ? ComputedNode : ProjectionNode;
-    this.declare(name, new Node(name, type3, () => deriver(reader)));
-  }
-  // A derived value of this store that is no variable — a template a draw
-  // evaluates (src/dsl/parts.ts) — held as a variable's would be: kept until
-  // what it read changes, or derived at every read, and released with them.
-  derive(name, derivation, deriver) {
-    this.refuseDisposed(`Derived value "${name}"`);
-    if (derivation === "projection") return new Projected(deriver);
-    const kept2 = new Kept(`Derived value "${name}"`, deriver);
-    this.kept.push(kept2);
-    return kept2;
-  }
-  kept = [];
-  read(name) {
-    return this.requireVar(name).read();
-  }
-  readDocument(name) {
-    const node = this.requireNode(name);
-    if (node.kind !== "document") {
-      throw new TypeError(
-        `Variable "${name}" is a ${node.kind}, not a document`
-      );
-    }
-    return node.read();
-  }
-  // A written node's value as stored, pending included and nothing
-  // serialized: a box's value or a document's reading. Read in a reaction, it
-  // moves exactly when the node is written, which its own compare decides.
-  stored(name) {
-    const node = this.requireNode(name);
-    if (node.kind === "document") return node.read();
-    if (node.kind !== "box") {
-      throw new TypeError(
-        `Variable "${name}" is a ${node.kind}, not a written node`
-      );
-    }
-    return node.stored();
-  }
-  setDocument(name, value) {
-    const node = this.requireOwn(name);
-    if (!(node instanceof DocumentCell)) {
-      throw new TypeError(
-        node.kind === "document" ? `Variable "${name}" is a derived document: what it reads decides it, and nothing writes it` : `Variable "${name}" is a ${node.kind}, not a document (use defineDocument to create one)`
-      );
-    }
-    runInAction(() => node.set(value));
-  }
-  setBox(name, value) {
-    const node = this.requireOwn(name);
-    if (node.kind !== "box") {
-      throw new TypeError(
-        `Variable "${name}" is a ${node.kind}, not a box (use defineBox to create a settable variable)`
-      );
-    }
-    runInAction(() => node.set(value));
-  }
-  // Wrap multi-variable updates so dependents only invalidate once per
-  // batch. Used by the render path to push a whole input payload before
-  // any computed re-evaluates.
-  runInAction(fn) {
-    runInAction(fn);
-  }
-  has(name) {
-    return this.nodes.has(name) || (this.parent?.has(name) ?? false);
-  }
-  getType(name) {
-    return this.requireVar(name).type;
-  }
-  getKind(name) {
-    return this.requireNode(name).kind;
-  }
-  // [LAW:one-source-of-truth] A dependant sees the same change a node's own
-  // observers see, with pending blocking a first run and failures counting
-  // as changes. A document key uses the store's own structural comparison.
-  //
-  // [LAW:types-are-the-program] Pending passes through: a key over a value not
-  // answered yet is not answered yet either.
-  changeKey(name) {
-    const node = this.requireNode(name);
-    if (node.kind === "document") {
-      const doc = node.read();
-      return doc.kind === "pending" ? doc : ok(["document", documentKey(doc)]);
-    }
-    try {
-      return ok(["scalar", node.type, String(node.read())]);
-    } catch (e) {
-      const pending = readPending(e);
-      return pending !== void 0 ? PENDING : ok(["failed", e instanceof Error ? e.message : String(e)]);
-    }
-  }
-  // [LAW:types-are-the-program] Introspection (src/renderer/debug.ts) needs
-  // the whole node — type, kind, lastUpdatedMs — in one lookup, but
-  // returning the BoxNode directly would leak `.set` structurally even
-  // though VarNode does not advertise it. The returned wrapper is a fresh
-  // object exposing only the VarNode surface — `.set` is unreachable at
-  // any level (no structural escape, no plain-JS reach-through). The
-  // mutation path remains gated behind `setBox`, which wraps in
-  // runInAction to satisfy MobX strict-mode.
-  //
-  // [LAW:single-enforcer] One requireNode call per consumer-row — the
-  // round-1 dedup fix in introspectVars relies on the caller getting both
-  // type/kind and a read() in one go without paying for a second
-  // requireNode. The wrapper preserves that.
-  getNode(name) {
-    const node = this.requireNode(name);
-    return node.kind === "document" ? {
-      name: node.name,
-      kind: node.kind,
-      read: () => node.read(),
-      lastUpdatedMs: () => node.lastUpdatedMs()
-    } : {
-      name: node.name,
-      type: node.type,
-      kind: node.kind,
-      read: () => node.read(),
-      lastUpdatedMs: () => node.lastUpdatedMs()
-    };
-  }
-  names() {
-    return [...this.parent?.names() ?? [], ...this.nodes.keys()];
-  }
-  // Release every computed's subscriptions, so nothing outliving this store
-  // (the daemon-wide SessionState atom) keeps it reachable. The store's own
-  // boxes and documents die with it; only the computeds hold references
-  // outward. Reads after dispose still answer — a released computed recomputes
-  // uncached, and outside a batch subscribes to nothing (inside one, MobX
-  // tracks it for the batch and unobserves again as the batch ends) — so a
-  // late reader cannot resubscribe the store to the world for good. A
-  // declaration after dispose would: it would mint a keepAlive computed with
-  // no release to come, so `declare` and `derive` refuse it. Returns how many computeds it
-  // released, the fact the caller's log line carries (0 on a second call). One action, so the
-  // cascading unobservation settles once, when it ends. [LAW:single-enforcer]
-  // called by SourceRegistry.dispose, the one teardown of everything a config
-  // holds.
-  dispose() {
-    if (this.disposed) return 0;
-    this.disposed = true;
-    let released = 0;
-    runInAction(() => {
-      for (const node of this.nodes.values()) {
-        if (node instanceof ComputedNode || node instanceof DerivedDocument) {
-          node.release();
-          released++;
-        }
-      }
-      for (const kept2 of this.kept) kept2.release();
-    });
-    return released + this.kept.length;
-  }
-  disposed = false;
-  requireNode(name) {
-    const node = this.nodes.get(name) ?? this.parent?.requireNode(name);
-    if (!node) throw new ReferenceError(`Unknown variable "${name}"`);
-    return node;
-  }
-  // [LAW:single-enforcer] The one door a write takes: a node of this store.
-  // A view writing its directory's node would write every session's value.
-  requireOwn(name) {
-    const node = this.nodes.get(name);
-    if (node !== void 0) return node;
-    if (this.parent?.has(name)) {
-      throw new Error(
-        `Variable "${name}" lives in the directory's store; a session's view cannot write it`
-      );
-    }
-    throw new ReferenceError(`Unknown variable "${name}"`);
-  }
-  // [LAW:parse-dont-validate] The scalar reads (`read`, `getType`) demand a
-  // VarNode; a document reached through them is a caller asking a namespace
-  // for a scalar, said so by name rather than coerced to text.
-  requireVar(name) {
-    const node = this.requireNode(name);
-    if (node.kind === "document") {
-      throw new TypeError(
-        `Variable "${name}" is a document; read its fields by path (.${name}.<field>)`
-      );
-    }
-    return node;
-  }
-  // [LAW:no-silent-failure] A computed declared after dispose has no release
-  // to come: it would subscribe to the world and hold this store exactly as
-  // before brandon-unfiled-3248.t14.
-  refuseDisposed(what) {
-    if (this.disposed) {
-      throw new Error(`${what}: cannot declare on a disposed store`);
-    }
-  }
-  declare(name, node) {
-    this.refuseDisposed(`Variable "${name}"`);
-    if (this.has(name)) {
-      throw new Error(`Variable "${name}" is already declared`);
-    }
-    runInAction(() => this.nodes.set(name, node));
-  }
-};
-
 // src/facts/world-state.ts
 init_globals();
 var UNREAD_ENV = PENDING;
@@ -92874,22 +93252,21 @@ var shortDigest = (digest2) => digest2.slice(0, SHORT_DIGEST_LENGTH);
 
 // src/var-system/sources.ts
 var TORN_WRITE_SETTLE_MS = 250;
+var DURATION_UNIT_MS = /* @__PURE__ */ new Map([
+  ["ms", 1],
+  ["s", 1e3],
+  ["m", 6e4],
+  ["h", 36e5]
+]);
+var DURATION = new RegExp(
+  `^(\\d+(?:\\.\\d+)?)(${[...DURATION_UNIT_MS.keys()].join("|")})$`
+);
 function parseDuration(s) {
-  const m = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(s);
-  if (!m) throw new RangeError(`Invalid duration: "${s}"`);
-  const v = parseFloat(m[1]);
-  switch (m[2]) {
-    case "ms":
-      return v;
-    case "s":
-      return v * 1e3;
-    case "m":
-      return v * 6e4;
-    case "h":
-      return v * 36e5;
-    default:
-      throw new RangeError(`Unexpected duration unit: "${m[2]}"`);
-  }
+  const [, amount, unit] = DURATION.exec(s) ?? [];
+  const ms = DURATION_UNIT_MS.get(unit ?? "");
+  if (amount === void 0 || ms === void 0)
+    throw new RangeError(`Invalid duration: "${s}"`);
+  return parseFloat(amount) * ms;
 }
 function parserIdOf(parse3) {
   switch (parse3.kind) {
@@ -92963,29 +93340,18 @@ function coerceToType(raw, type3) {
   return toBool(raw);
 }
 var EMPTY_INPUT = { string: "", number: 0, boolean: false };
-var SourceRegistry = class _SourceRegistry {
-  // defaultEmptyValue is the config's cosmetic `default_empty_value`.
-  //
-  // sessionState lets the daemon inject its singleton so state-kind variables
-  // share one MobX atom and one disk-persistence layer with the click verbs.
-  // Omitted in tests that don't exercise state vars.
-  constructor(store, region, defaultEmptyValue = EMPTY_INPUT.string, sessionState, parent = null) {
-    this.store = store;
-    this.region = region;
-    this.defaultEmptyValue = defaultEmptyValue;
-    this.parent = parent;
+var SourceRegistry = class {
+  constructor(options) {
+    this.options = options;
+    const { region } = options;
     this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
-    this.sessionState = sessionState;
     this.cleanups.push(observe(this.subscriptionsNow, () => {
     }));
     this.cleanups.push(observe(this.envNow, () => {
     }));
   }
-  store;
-  region;
-  defaultEmptyValue;
-  parent;
+  options;
   calendar;
   lastErrors = /* @__PURE__ */ new Map();
   // A cache policy that cannot fire is a STANDING fault, not a read's
@@ -93092,34 +93458,30 @@ var SourceRegistry = class _SourceRegistry {
   // show (openView).
   publishedNow = computed(
     () => ({
-      values: this.sourceNames.map((name) => this.store.stored(name)),
+      values: this.sourceNames.map((name) => this.options.store.stored(name)),
       faults: [...this.policyFaults.values(), ...this.runFaults.values()]
     })
   );
   published() {
     return this.publishedNow.get();
   }
-  // [LAW:locality-or-seam] sessionState is injected (not constructed here)
-  // so tests can substitute a fake and the daemon shares its singleton.
-  // Absent in non-daemon contexts; declareState() rejects loudly in that case
-  // rather than silently returning empty strings.
-  sessionState;
-  // [LAW:one-source-of-truth] A session's view of this directory home
-  // (brandon-unfiled-3248.8ro6, step 2): a registry of its own over a store of
-  // its own, which reads through to this one. The session's values are
-  // declared there, so its inputs, its state and its derivations are its own,
-  // and what its sources fail with is recorded there; a directory value it
-  // reads is this home's one node, and its failure this home's one record. It
-  // shares the daemon's session state, and is disposed on its
-  // own: a session leaving the directory disposes nothing of it.
+  // [LAW:one-source-of-truth] A session's view of this directory home: a
+  // registry over a store of its own that reads through to this one. Its
+  // inputs, state, derivations and failures are its own; a directory value it
+  // reads is this home's one node and one record. It shares the session state
+  // and is disposed on its own.
   view() {
-    return new _SourceRegistry(
-      new VariableStore(this.store.clock, this.store),
-      this.region,
-      this.defaultEmptyValue,
-      this.sessionState,
+    return new ViewRegistry(
+      { ...this.options, store: this.options.store.view() },
       this
     );
+  }
+  get region() {
+    return this.options.region;
+  }
+  // Whether `name` lives in `registry`'s own store.
+  static owns(registry2, name) {
+    return registry2.options.store.has(name);
   }
   // [LAW:one-source-of-truth] The registry IS the owner of its store — every
   // variable it declares lives there, and the renderer reads back through it.
@@ -93127,16 +93489,16 @@ var SourceRegistry = class _SourceRegistry {
   // the one store without threading a second reference that could diverge (the
   // action runtime reads current values from this exact store).
   get variableStore() {
-    return this.store;
+    return this.options.store;
   }
   // ─── Synchronous source kinds ─────────────────────────────────────────────
   // literal: type inferred from value; box written once at declaration and never again.
   declareLiteral(name, value) {
-    this.store.defineBox(name, typeOf(value), value);
+    this.options.store.defineBox(name, typeOf(value), value);
   }
   // A document that is a known failure for as long as it is declared.
   declareFailedDocument(name, reason) {
-    this.store.defineDocument(name, failed(reason, "parse"));
+    this.options.store.defineDocument(name, failed(reason, "parse"));
   }
   // A plugin's source: a document derived from the reading its view's payload
   // carries at the source's own name — ok, absent or failed as the storage
@@ -93145,7 +93507,7 @@ var SourceRegistry = class _SourceRegistry {
   // that did not take the source the config declares: a bug, read as a failure
   // naming the variable, never as absent.
   declareSourceDocument(name) {
-    this.store.defineDerivedDocument(
+    this.options.store.defineDerivedDocument(
       name,
       () => sourceReading(name, this.inputs.get().read(name))
     );
@@ -93163,7 +93525,7 @@ var SourceRegistry = class _SourceRegistry {
   // that lacks the path (brandon-unfiled-3248.8ro6). A path the draw's own
   // instant answers (DRAW_PROJECTIONS) is a projection, read by each draw.
   declareInput(name, path42, type3, varDefault, derivation) {
-    this.store.defineDerived(
+    this.options.store.defineDerived(
       name,
       type3,
       derivation,
@@ -93199,15 +93561,15 @@ var SourceRegistry = class _SourceRegistry {
   // it is handed in; an unset variable is the fallback, with the reason on
   // the variable. Always a string: env vars are text by nature.
   declareEnv(name, envVar, varDefault) {
-    const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", PENDING);
+    const fallback = varDefault ?? this.options.defaultEmptyValue;
+    this.options.store.defineBox(name, "string", PENDING);
     runInAction(() => this.envNames.push(envVar));
     this.cleanups.push(
       reaction(
         () => this.inputs.get().env(envVar),
         (fact) => {
           this.noteOutcome(name, fact, `env var "${envVar}" is not set`);
-          this.store.setBox(
+          this.options.store.setBox(
             name,
             fact.kind === "pending" ? fact : orElse(fact, fallback)
           );
@@ -93334,18 +93696,21 @@ var SourceRegistry = class _SourceRegistry {
   // for a run that read nothing (a missing file, a command that failed, blank
   // output) and for a key that failed before it ever answered.
   scalarPublisher(name, varDefault) {
-    const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", PENDING);
+    const fallback = varDefault ?? this.options.defaultEmptyValue;
+    this.options.store.defineBox(name, "string", PENDING);
     return {
       unanswered: (reading) => {
-        this.store.setBox(
+        this.options.store.setBox(
           name,
           reading.kind === "pending" ? reading : fallback
         );
       },
       answered: (outcome) => {
         this.noteOutcome(name, outcome);
-        this.store.setBox(name, orElse(outcome, fallback));
+        this.options.store.setBox(
+          name,
+          orElse(outcome, fallback)
+        );
       }
     };
   }
@@ -93359,8 +93724,7 @@ var SourceRegistry = class _SourceRegistry {
   // The default stands in for a run that had nothing to READ — a missing
   // file, a command that failed, blank output — never for text that was read
   // and is not a document (failed in its parse phase): that is a broken
-  // writer, and reads as its failure (⚠) whatever the default says
-  // (brandon-plugins-ktag.8fv).
+  // writer, and reads as its failure (⚠) whatever the default says.
   //
   // [LAW:no-ambient-temporal-coupling] A writer rewriting a file in place
   // (truncate, then write) is caught mid-update by any read that lands
@@ -93372,12 +93736,12 @@ var SourceRegistry = class _SourceRegistry {
   // that settle; a document that was never good shows it at once.
   documentPublisher(name, varDefault) {
     const standIn4 = (outcome) => varDefault === void 0 ? outcome : ok(varDefault);
-    this.store.defineDocument(name, PENDING);
+    this.options.store.defineDocument(name, PENDING);
     let clearSettling;
     let showingRead = false;
     this.cleanups.push(() => clearSettling?.());
     return {
-      unanswered: (reading) => this.store.setDocument(
+      unanswered: (reading) => this.options.store.setDocument(
         name,
         reading.kind === "pending" ? reading : standIn4(reading)
       ),
@@ -93390,10 +93754,10 @@ var SourceRegistry = class _SourceRegistry {
         const torn2 = showingRead && readText && outcome.kind !== "ok";
         const show = () => {
           showingRead = outcome.kind === "ok";
-          this.store.setDocument(name, next3);
+          this.options.store.setDocument(name, next3);
         };
         if (torn2) {
-          clearSettling = this.store.clock.after(
+          clearSettling = this.options.store.clock.after(
             `torn write settle ${name}`,
             TORN_WRITE_SETTLE_MS,
             show
@@ -93417,7 +93781,7 @@ var SourceRegistry = class _SourceRegistry {
       name,
       opts.type,
       opts.derivation,
-      () => parsedTpl.evaluate(buildScope(this.store)).map((f) => f.plain).join(""),
+      () => parsedTpl.evaluate(buildScope(this.options.store)).map((f) => f.plain).join(""),
       opts.varDefault
     );
   }
@@ -93439,7 +93803,7 @@ var SourceRegistry = class _SourceRegistry {
   // instant to read until a draw binds one, and cycles are the loader's to
   // refuse (validateNoCycles) [LAW:single-enforcer].
   declareDerived(name, type3, derivation, derive, fallback) {
-    this.store.defineDerived(name, type3, derivation, () => {
+    this.options.store.defineDerived(name, type3, derivation, () => {
       try {
         const result = coerceToType(derive(), type3);
         this.lastErrors.delete(name);
@@ -93463,34 +93827,21 @@ var SourceRegistry = class _SourceRegistry {
   // [LAW:dataflow-not-control-flow] Same body every evaluation; values
   // determine the result, never whether code runs.
   declareState(name, opts) {
-    if (!this.sessionState) {
-      throw new Error(
-        `declareState("${name}"): SourceRegistry was constructed without a SessionState \u2014 state-kind variables require a SessionState (the daemon provides one; tests must supply one)`
-      );
-    }
-    const sessionState = this.sessionState;
-    const empty3 = this.defaultEmptyValue;
-    this.store.defineComputed(name, "string", () => {
-      return opts.read(sessionState.get(this.session(), opts.key)) ?? empty3;
+    const empty3 = this.options.defaultEmptyValue;
+    this.options.store.defineComputed(name, "string", () => {
+      return opts.read(this.held(opts.key)) ?? empty3;
     });
   }
   // The raw spelling the bound view's session holds at `key`, before any
-  // variable's default or fold reads it. [LAW:no-silent-failure] A registry with no session state cannot
-  // be asked, as `declareState` cannot be.
+  // variable's default or fold reads it.
   held(key) {
-    if (!this.sessionState) {
-      throw new Error(
-        `held("${key}"): SourceRegistry was constructed without a SessionState`
-      );
-    }
-    return this.sessionState.get(this.session(), key);
+    return this.options.sessionState.get(this.session(), key);
   }
   // [LAW:one-source-of-truth] The revision of the session state this render's
   // `state` variables read (SessionStateReader.revision), found the way they
-  // find it: through the session id the render was handed. A registry with no
-  // session state reads none — one state that never changes.
+  // find it: through the session id the render was handed.
   stateRevision() {
-    return this.sessionState !== void 0 ? this.sessionState.revision(this.session()) : 0;
+    return this.options.sessionState.revision(this.session());
   }
   // The session the bound view draws for (InputSource.session): pending, as
   // every input is, before a view is bound.
@@ -93510,7 +93861,6 @@ var SourceRegistry = class _SourceRegistry {
   // Returns the recorded error for a variable, or undefined if the last
   // resolution succeeded (or the variable has never been resolved).
   getLastError(name) {
-    if (!this.declaredHere(name)) return this.parent?.getLastError(name);
     const read3 = this.lastErrors.get(name);
     const fault = this.standingFault(name);
     if (fault === void 0) return read3;
@@ -93529,7 +93879,6 @@ var SourceRegistry = class _SourceRegistry {
       ...this.runFaults.keys()
     ]);
     return new Map([
-      ...this.parent?.cachePolicyFaults() ?? [],
       ...[...names].map((name) => [name, this.standingFault(name)])
     ]);
   }
@@ -93543,10 +93892,6 @@ var SourceRegistry = class _SourceRegistry {
       message: `${policy.message}; ${run2.message}`
     };
   }
-  // Whether `name` lives in this registry's own store, not its directory's.
-  declaredHere(name) {
-    return this.store.has(name) && !(this.parent?.store.has(name) ?? false);
-  }
   // ─── Lifecycle ────────────────────────────────────────────────────────────
   // Tear down all TTL timers, fs watchers, MobX reactions, and in-flight
   // reads registered by async source kinds.
@@ -93556,7 +93901,7 @@ var SourceRegistry = class _SourceRegistry {
   dispose() {
     for (const cleanup of this.cleanups) cleanup();
     this.cleanups.length = 0;
-    return this.store.dispose();
+    return this.options.store.dispose();
   }
   // ─── Private helpers ──────────────────────────────────────────────────────
   // [LAW:single-enforcer] One place that maps every CachePolicy kind to the
@@ -93581,7 +93926,7 @@ var SourceRegistry = class _SourceRegistry {
         return this.answeredUnder(name, () => {
           try {
             return ok(
-              parsedKey.evaluate(buildScope(this.store)).map((f) => f.plain).join("")
+              parsedKey.evaluate(buildScope(this.options.store)).map((f) => f.plain).join("")
             );
           } catch (e) {
             const pending = readPending(e);
@@ -93594,7 +93939,9 @@ var SourceRegistry = class _SourceRegistry {
       }
       case "depends_on": {
         return this.answeredUnder(name, () => {
-          const keys3 = policy.varNames.map((n) => this.store.changeKey(n));
+          const keys3 = policy.varNames.map(
+            (n) => this.options.store.changeKey(n)
+          );
           return keys3.some((key) => key.kind === "pending") ? PENDING : ok(keys3.flatMap((key) => key.kind === "ok" ? [key.value] : []));
         });
       }
@@ -93611,10 +93958,10 @@ var SourceRegistry = class _SourceRegistry {
   // standing fault (noteFault). One that has never answered names its
   // failure, so the render event says failed rather than pending.
   answeredUnder(name, reads) {
-    const answer3 = computed(reads, { equals: compareStructural });
+    const answer4 = computed(reads, { equals: compareStructural });
     this.cleanups.push(
       reaction(
-        () => answer3.get(),
+        () => answer4.get(),
         (now3) => this.noteFault(this.policyFaults, name, now3),
         { fireImmediately: true }
       )
@@ -93622,7 +93969,7 @@ var SourceRegistry = class _SourceRegistry {
     let last2;
     const named3 = (key) => ok({ kind: "key", hash: keyHashOf(JSON.stringify(key)) });
     return () => {
-      const now3 = answer3.get();
+      const now3 = answer4.get();
       if (now3.kind === "ok") {
         last2 = now3.value;
         return named3(last2);
@@ -93641,7 +93988,7 @@ var SourceRegistry = class _SourceRegistry {
   }
   emptyInput(type3) {
     try {
-      return coerceToType(this.defaultEmptyValue, type3);
+      return coerceToType(this.options.defaultEmptyValue, type3);
     } catch (e) {
       if (!(e instanceof TypeError)) throw e;
       return EMPTY_INPUT[type3];
@@ -93649,7 +93996,7 @@ var SourceRegistry = class _SourceRegistry {
   }
   recordError(name, message) {
     this.lastErrors.set(name, {
-      timestamp: this.store.clock.now(),
+      timestamp: this.options.store.clock.now(),
       message
     });
   }
@@ -93662,7 +94009,7 @@ var SourceRegistry = class _SourceRegistry {
       if (outcome.kind !== "failed") faults.delete(name);
       else if (faults.get(name)?.message !== outcome.reason)
         faults.set(name, {
-          timestamp: this.store.clock.now(),
+          timestamp: this.options.store.clock.now(),
           message: outcome.reason
         });
     });
@@ -93677,6 +94024,23 @@ var SourceRegistry = class _SourceRegistry {
         name,
         outcome.kind === "failed" ? outcome.reason : absentReason
       );
+  }
+};
+var ViewRegistry = class extends SourceRegistry {
+  constructor(options, directory) {
+    super(options);
+    this.directory = directory;
+  }
+  directory;
+  // A directory value's record is the directory's.
+  getLastError(name) {
+    return SourceRegistry.owns(this.directory, name) ? this.directory.getLastError(name) : super.getLastError(name);
+  }
+  cachePolicyFaults() {
+    return new Map([
+      ...this.directory.cachePolicyFaults(),
+      ...super.cachePolicyFaults()
+    ]);
   }
 };
 
@@ -93856,10 +94220,10 @@ function beginRecord(source2, returned2) {
   const placements = /* @__PURE__ */ new Map();
   return {
     placed: (id3, lines2) => {
-      const { drawing: drawing2 } = returned2(id3, lines2);
+      const { drawing } = returned2(id3, lines2);
       placements.set(
         id3,
-        drawing2 === null ? HIDDEN_RECORD : { kind: "drew", drawing: drawing2 }
+        drawing === null ? HIDDEN_RECORD : { kind: "drew", drawing }
       );
       return lines2;
     },
@@ -94228,10 +94592,10 @@ function unavailable(c, member, store) {
   return member === void 0 ? ownReason(c, store) : memberReasons(c, [member], store)[0];
 }
 function memberReasons(c, members, store) {
-  const own2 = ownReason(c, store);
+  const own = ownReason(c, store);
   const catalogue = catalogueOf(c);
   return members.map(
-    (m) => own2 !== "" || catalogue === void 0 ? own2 : memberReason(catalogue, m, store)
+    (m) => own !== "" || catalogue === void 0 ? own : memberReason(catalogue, m, store)
   );
 }
 function unavailableMembers(c, members, store) {
@@ -94291,11 +94655,11 @@ function linkOver(cell3, target, current = false) {
     overflow: "ignore",
     style: Style.combine([resolvedStyle(cell3.style), link])
   });
-  for (const span of cell3.spans) {
+  for (const span2 of cell3.spans) {
     linked.stylize(
-      Style.combine([resolvedStyle(span.style), link]),
-      span.start,
-      span.end
+      Style.combine([resolvedStyle(span2.style), link]),
+      span2.start,
+      span2.end
     );
   }
   return linked.finish();
@@ -95061,12 +95425,12 @@ function libraryLayout(entries2, groups, paged) {
   })).filter((section) => section.indices.length > 0);
   const placed3 = sections.reduce((n, s) => n + s.indices.length, 0);
   if (placed3 !== entries2.length) {
-    const known = new Set(groups.map((g) => g.id));
+    const known2 = new Set(groups.map((g) => g.id));
     const stray = entries2.flatMap(
-      (entry, i) => known.has(entry.group) ? [] : [`#${i} (group "${entry.group}")`]
+      (entry, i) => known2.has(entry.group) ? [] : [`#${i} (group "${entry.group}")`]
     );
     throw new Error(
-      `library: ${stray.join(", ")} name a group the domain does not list (${[...known].join(", ")})`
+      `library: ${stray.join(", ")} name a group the domain does not list (${[...known2].join(", ")})`
     );
   }
   return paged ? sections.flatMap(
@@ -95484,12 +95848,12 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
   const {
     centre: shown,
     unavailable: unavailable3,
-    moves
+    moves: moves2
   } = ringOffer(declared, apply5, store);
   if (shown === void 0) return assemble3([]);
   const arrow2 = (glyph, by) => linkFragment(
     glyph,
-    moves ? actionTarget(
+    moves2 ? actionTarget(
       realizeRing(
         declared,
         apply5,
@@ -95636,14 +96000,14 @@ function swatchesFuncs(runtime, activeSegment) {
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
-        const { unavailable: unavailable3, moves } = ringOffer(
+        const { unavailable: unavailable3, moves: moves2 } = ringOffer(
           declared,
           apply5,
           binding.store
         );
         const ring = (glyph, step4) => ({
           glyph,
-          effects: moves ? (turn) => realizeRing(
+          effects: moves2 ? (turn) => realizeRing(
             declared,
             apply5,
             applyName,
@@ -96142,19 +96506,19 @@ function composedRowOf(container) {
   return first2 === void 0 ? void 0 : composedRow(placementId(first2));
 }
 var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
-function within3(parent, own2) {
-  return own2.kind === "shown" || own2.kind === "failed" && parent.kind === "pending" ? parent : own2;
+function within3(parent, own) {
+  return own.kind === "shown" || own.kind === "failed" && parent.kind === "pending" ? parent : own;
 }
 function returnedBy(id3, lines2) {
-  const own2 = [];
+  const own = [];
   const deeper = [];
   let ground;
   for (const line of lines2) {
-    (line.band === "own" ? own2 : deeper).push(line);
+    (line.band === "own" ? own : deeper).push(line);
     ground ??= line.cells.find((cell3) => cell3.placement.id === id3)?.placement.ground;
   }
   return {
-    drawing: ground === void 0 ? null : { own: own2, opened: deeper.length > 0, ground },
+    drawing: ground === void 0 ? null : { own, opened: deeper.length > 0, ground },
     deeper
   };
 }
@@ -96228,23 +96592,23 @@ function laidOut(node) {
   const spans = node.children.map(spanOf);
   const ownLine = (index) => node.direction === "vertical" && spans.slice(0, index).some(({ width }) => width > 0);
   if (node.direction === "vertical" || node.unit === true) {
-    return spans.map((span, i) => ({ start: 0, span, ownLine: ownLine(i) }));
+    return spans.map((span2, i) => ({ start: 0, span: span2, ownLine: ownLine(i) }));
   }
   let start = 0;
-  return spans.map((span, i) => {
+  return spans.map((span2, i) => {
     const at = start;
-    start += span.width;
-    return { start: at, span, ownLine: ownLine(i) };
+    start += span2.width;
+    return { start: at, span: span2, ownLine: ownLine(i) };
   });
 }
-var widthOf2 = (laid) => laid.reduce((sum, { span, ownLine }) => sum + (ownLine ? 0 : span.width), 0);
-var reachOf2 = (laid) => laid.reduce((most, { start, span }) => Math.max(most, start + span.reach), 0);
+var widthOf2 = (laid) => laid.reduce((sum, { span: span2, ownLine }) => sum + (ownLine ? 0 : span2.width), 0);
+var reachOf2 = (laid) => laid.reduce((most, { start, span: span2 }) => Math.max(most, start + span2.reach), 0);
 function placeChildren(node, at) {
   const laid = laidOut(node);
   if (at?.axis === "cell") {
-    return laid.map(({ start, span, ownLine }) => {
+    return laid.map(({ start, span: span2, ownLine }) => {
       const index = at.index + start;
-      return ownLine ? { ...at, index, lineStart: index, lineEnd: index + span.width - 1 } : { ...at, index };
+      return ownLine ? { ...at, index, lineStart: index, lineEnd: index + span2.width - 1 } : { ...at, index };
     });
   }
   const axis = AXIS_OF[node.direction];
@@ -96374,9 +96738,9 @@ function drawSegment(node, ctx) {
       ground: groundOf2(palette)
     };
     const layoutOf = (baseStyle, disclosure) => ({
-      width: seg2.width ?? "auto",
-      justify: seg2.justify ?? "left",
-      truncate: seg2.truncate ?? "right",
+      width: seg2.width,
+      justify: seg2.justify,
+      truncate: seg2.truncate,
       baseStyle,
       // [LAW:dataflow-not-control-flow] Padding is uniform across every
       // line a segment contributes — inline rows AND dropped menu bands —
@@ -96395,8 +96759,8 @@ function drawSegment(node, ctx) {
     });
     const bodyOpen = bodyGate.kind === "shown";
     const waits = gate2.kind === "pending" ? gate2 : bodyGate;
-    const own2 = waits.kind === "pending" ? waitingOn(waits) : ownAnswer(() => parts.evaluate(palette, ctx.region));
-    const drawn = own2.kind === "drawn" ? drawnRows2(own2.segment, layoutOf, node.placement.id) : waitingRows(node, scope, ctx, own2, palette, bodyOpen, layoutOf);
+    const own = waits.kind === "pending" ? waitingOn(waits) : ownAnswer(() => parts.evaluate(palette, ctx.region));
+    const drawn = own.kind === "drawn" ? drawnRows2(own.segment, layoutOf, node.placement.id) : waitingRows(node, scope, ctx, own, palette, bodyOpen, layoutOf);
     if (drawn === null) return [];
     const { styles, inline: inlineLines, drops: dropLines } = drawn;
     const opens = node.opens;
@@ -96612,9 +96976,9 @@ function answerOf3(deriver) {
     return { ok: false, error };
   }
 }
-function unwrap2(answer3) {
-  if (answer3.ok) return answer3.value;
-  throw answer3.error;
+function unwrap2(answer4) {
+  if (answer4.ok) return answer4.value;
+  throw answer4.error;
 }
 var always = (value) => ({ read: () => value });
 var sameLook2 = sameBy({
@@ -97065,12 +97429,12 @@ var ViewParts = class {
     const expire = () => version.set(++generation);
     const part = this.store.derive(`part ${name}`, "computed", () => {
       version.get();
-      const answer3 = timedAnswer(() => answerOf3(counted3));
-      const { reads } = answer3;
+      const answer4 = timedAnswer(() => answerOf3(counted3));
+      const { reads } = answer4;
       if (reads.instant !== void 0 || reads.requiresDate || reads.timeline || reads.validFrom > -Infinity || reads.validUntil < Infinity)
         this.timedParts.set(expire, reads);
       else this.timedParts.delete(expire);
-      return answer3;
+      return answer4;
     });
     return withPaths({
       read() {
@@ -97370,19 +97734,20 @@ function sourcePathAt(source2, at) {
     );
   return joined2;
 }
-function toCachePolicy(cache2, helpers, at) {
-  if ("ttl" in cache2)
-    return { kind: "ttl", durationMs: parseDuration(cache2.ttl) };
-  if ("watch_file" in cache2)
-    return { kind: "watch_file", path: sourcePathAt(cache2.watch_file, at) };
-  if ("depends_on" in cache2)
-    return { kind: "depends_on", varNames: cache2.depends_on };
-  if ("key" in cache2) return { kind: "key", template: cache2.key, helpers };
-  if ("never" in cache2) return { kind: "never" };
-  throw new Error(
-    `Unknown CacheDecl discriminator \u2014 loader invariant violated: ${JSON.stringify(cache2)}`
-  );
+var CACHE_POLICY = {
+  ttl: (cache2) => ({ kind: "ttl", durationMs: parseDuration(cache2.ttl) }),
+  watch_file: (cache2, _helpers, at) => ({
+    kind: "watch_file",
+    path: sourcePathAt(cache2.watch_file, at)
+  }),
+  depends_on: (cache2) => ({ kind: "depends_on", varNames: cache2.depends_on }),
+  key: (cache2, helpers) => ({ kind: "key", template: cache2.key, helpers }),
+  never: () => ({ kind: "never" })
+};
+function lowerCache(kind, cache2, helpers, at) {
+  return CACHE_POLICY[kind](cache2, helpers, at);
 }
+var toCachePolicy = (cache2, helpers, at) => lowerCache(cache2.kind, cache2, helpers, at);
 function toSourceParse(parse3, dflt) {
   switch (parseArm(parse3)) {
     case "json":
@@ -97397,78 +97762,59 @@ function toSourceParse(parse3, dflt) {
       return { kind: "text", default: dflt };
   }
 }
-function declareOne(registry2, name, decl, at, derivation, helpers) {
-  switch (decl.kind) {
-    case "literal":
-      registry2.declareLiteral(name, decl.value);
-      break;
-    case "dropped":
-      registry2.declareFailedDocument(name, decl.reason);
-      break;
-    // [LAW:single-enforcer] A plugin source's reading is read by the managed
-    // storage owner and carried by the view's payload at the source's name
-    // (src/renderer/render-payload.ts); the view derives the document from it.
-    case "source":
-      registry2.declareSourceDocument(name);
-      break;
-    case "input":
-      registry2.declareInput(
-        name,
-        decl.path,
-        decl.type,
-        decl.default,
-        derivation
-      );
-      break;
-    case "env":
-      registry2.declareEnv(name, decl.name, decl.default);
-      break;
-    case "file":
-      registry2.declareFile(name, sourcePathAt(decl.path, at), {
-        readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default)
-      });
-      break;
-    case "shell":
-      registry2.declareShell(name, decl.command, {
-        cwd: at.cwd,
-        env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default)
-      });
-      break;
-    case "template":
-      registry2.declareTemplate(name, decl.template, {
-        helpers,
-        type: decl.type,
-        varDefault: decl.default,
-        derivation
-      });
-      break;
-    case "time":
-      registry2.declareTime(name, {
-        format: decl.layout,
-        varDefault: decl.default
-      });
-      break;
-    case "state":
-      registry2.declareState(name, {
-        key: decl.key,
-        read: (raw) => raw ?? decl.default ?? null
-      });
-      break;
-    // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
-    // every reader of its key shares (src/config/setting-table.ts).
-    case "setting": {
-      const row = placementRow(decl.slot);
-      registry2.declareState(name, {
-        key: decl.slot.key,
-        read: (raw) => settingSpelling(placementFold(row, raw).value)
-      });
-      break;
-    }
+var DECLARE = {
+  literal: (decl, d) => d.registry.declareLiteral(d.name, decl.value),
+  dropped: (decl, d) => d.registry.declareFailedDocument(d.name, decl.reason),
+  // [LAW:single-enforcer] A plugin source's reading is read by the managed
+  // storage owner and carried by the view's payload at the source's name
+  // (src/renderer/render-payload.ts); the view derives the document from it.
+  source: (_decl, d) => d.registry.declareSourceDocument(d.name),
+  input: (decl, d) => d.registry.declareInput(
+    d.name,
+    decl.path,
+    decl.type,
+    decl.default,
+    d.derivation
+  ),
+  env: (decl, d) => d.registry.declareEnv(d.name, decl.name, decl.default),
+  file: (decl, d) => d.registry.declareFile(d.name, sourcePathAt(decl.path, d.at), {
+    readMode: decl.readMode,
+    cache: toCachePolicy(decl.cache, d.helpers, d.at),
+    parse: toSourceParse(decl.parse, decl.default)
+  }),
+  shell: (decl, d) => d.registry.declareShell(d.name, decl.command, {
+    cwd: d.at.cwd,
+    env: shellEnvOf(decl.env),
+    cache: toCachePolicy(decl.cache, d.helpers, d.at),
+    parse: toSourceParse(decl.parse, decl.default)
+  }),
+  template: (decl, d) => d.registry.declareTemplate(d.name, decl.template, {
+    helpers: d.helpers,
+    type: decl.type,
+    varDefault: decl.default,
+    derivation: d.derivation
+  }),
+  time: (decl, d) => d.registry.declareTime(d.name, {
+    format: decl.layout,
+    varDefault: decl.default
+  }),
+  // An unset state key reads as the declaration's default.
+  state: (decl, d) => d.registry.declareState(d.name, {
+    key: decl.key,
+    read: (raw) => raw ?? decl.default ?? null
+  }),
+  // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
+  // every reader of its key shares (src/config/setting-table.ts).
+  setting: (decl, d) => {
+    const row = placementRow(decl.slot);
+    d.registry.declareState(d.name, {
+      key: decl.slot.key,
+      read: (raw) => settingSpelling(placementFold(row, raw).value)
+    });
   }
+};
+function declareOne(kind, decl, d) {
+  DECLARE[kind](decl, d);
 }
 var compileAlone = (_key, input) => compileDslConfig(input);
 function compileIdentityOf(config, region) {
@@ -97483,16 +97829,15 @@ function registerCompiled(identity4, registry2, at, compile, scopes = EVERY_SCOP
 }
 function compileInputOf(config, region) {
   const { variables, presets } = config;
-  const stateKeyToVar = /* @__PURE__ */ new Map();
-  for (const [key, name] of SESSION_KEY_TO_EFFECTIVE_VAR) {
-    if (name in variables) stateKeyToVar.set(key, name);
-  }
-  for (const [name, decl] of Object.entries(variables)) {
-    if (decl.kind === "setting") stateKeyToVar.set(decl.slot.key, name);
-  }
-  for (const [name, decl] of stateVarDecls(config)) {
-    if (!stateKeyToVar.has(decl.key)) stateKeyToVar.set(decl.key, name);
-  }
+  const stateKeyToVar = new Map([
+    ...[...stateVarDecls(config)].reverse().map(([name, decl]) => [decl.key, name]),
+    ...[...SESSION_KEY_TO_EFFECTIVE_VAR].filter(
+      ([, name]) => name in variables
+    ),
+    ...Object.entries(variables).flatMap(
+      ([name, decl]) => decl.kind === "setting" ? [[decl.slot.key, name]] : []
+    )
+  ]);
   return {
     region,
     config: {
@@ -97523,14 +97868,13 @@ function declareDslVariables(config, registry2, at, scopes) {
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf3.get(name))) continue;
     try {
-      declareOne(
-        registry2,
+      declareOne(decl.kind, decl, {
+        registry: registry2,
         name,
-        decl,
         at,
-        projections.has(name) ? "projection" : "computed",
+        derivation: projections.has(name) ? "projection" : "computed",
         helpers
-      );
+      });
     } catch (err) {
       loadWarnings.push(
         advisory(
@@ -97605,21 +97949,14 @@ function compileDslConfig({
     },
     drawnAt
   });
-  const helpers = sharedHelpers(config.helpers);
-  const sources = /* @__PURE__ */ new Map();
-  const parse3 = (src, scope = helpers) => {
-    const parsed2 = parseInScope(engine, src, scope);
-    sources.set(parsed2, src);
-    return parsed2;
-  };
-  const sharedTemplates = /* @__PURE__ */ new Map();
-  const parseShared = (src) => {
-    const known = sharedTemplates.get(src);
-    if (known !== void 0) return known;
-    const parsed2 = parse3(src);
-    sharedTemplates.set(src, parsed2);
-    return parsed2;
-  };
+  const built = compileTemplates(engine, { config, rules });
+  if (built.kind === "failed")
+    throw new Error(
+      `a validated config failed the compile stage: ${built.issues.map((i) => i.message).join("; ")}`
+    );
+  const { table } = built;
+  const sources = table.sources;
+  const parseShared = table.shared;
   const stateKeyToVar = new Map(stateReads);
   actionRuntime.compiled = compileActions(
     parseShared,
@@ -97632,36 +97969,14 @@ function compileDslConfig({
     null
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
-    const segDefines = seg2.partials === void 0 ? helpers : compileHelpers(seg2.partials, `segments.${segName}.partials`, helpers);
-    const segParse = (src) => parse3(src, segDefines);
-    const read3 = seg2.partials === void 0 ? parseShared : segParse;
-    const parseField = (src, field2) => {
-      try {
-        return read3(src);
-      } catch (e) {
-        throw new Error(
-          `Template parse error in segments.${segName}.${field2}: ${e.message}`,
-          { cause: e }
-        );
-      }
-    };
+    const read3 = (src) => src === void 0 ? void 0 : table.segment(segName, src);
     compiled2[segName] = {
-      when: seg2.when !== void 0 ? parseField(seg2.when, "when") : void 0,
-      template: parseField(seg2.template, "template"),
-      bg: seg2.bg !== void 0 ? parseField(seg2.bg, "bg") : void 0,
-      fg: seg2.fg !== void 0 ? parseField(seg2.fg, "fg") : void 0
+      when: read3(seg2.when),
+      template: table.segment(segName, seg2.template),
+      bg: read3(seg2.bg),
+      fg: read3(seg2.fg)
     };
   }
-  const parseNodeField = (src, path42, field2) => {
-    try {
-      return parseShared(src);
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${path42}.${field2}: ${e.message}`,
-        { cause: e }
-      );
-    }
-  };
   const implied = /* @__PURE__ */ new Map();
   const resolvedSettings = (node) => {
     const segment = config.segments[node.name];
@@ -97720,8 +98035,8 @@ function compileDslConfig({
         path: path42,
         at,
         preset,
-        when: node.when === void 0 ? void 0 : parseNodeField(node.when, path42, "when"),
-        parse: (src, field2) => parseNodeField(src, path42, field2),
+        when: node.when === void 0 ? void 0 : parseShared(node.when),
+        parse: parseShared,
         compileChild: compileNode,
         placementSettings: resolvedSettings
       };
@@ -97743,7 +98058,7 @@ function compileDslConfig({
     const seen = slotRules.get(authored);
     slotRules.set(
       authored,
-      seen === void 0 ? { where, template: parseExpressionSlot(parse3, where, authored) } : { where: `${seen.where}, ${where}`, template: seen.template }
+      seen === void 0 ? { where, template: parseShared(authored) } : { where: `${seen.where}, ${where}`, template: seen.template }
     );
   }
   const instantNames = new Set(projections.map(([name]) => name));
@@ -97769,7 +98084,7 @@ function compileDslConfig({
     )
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
-    if (seg2.partials === void 0) continue;
+    if (!ownsPartials(seg2)) continue;
     const segReadsInstant = templateInstants({
       reads: valueReads({
         names: instantNames,
@@ -97816,15 +98131,6 @@ var layoutGates = (segments) => (root) => {
     ...node.kind === "segment" && segments[node.name].when !== void 0 ? [segments[node.name].when] : []
   ]);
 };
-function parseExpressionSlot(parse3, path42, source2) {
-  try {
-    return parse3(source2);
-  } catch (e) {
-    throw new Error(
-      `${path42} is not a valid template: ${e instanceof Error ? e.message : String(e)}`
-    );
-  }
-}
 function placementsUnder(node) {
   return segmentsUnder(node).filter((segment) => !isEditNamespaced(segment.name)).map((segment) => segment.placement.id);
 }
@@ -98177,433 +98483,460 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
   }
 }
 
-// src/daemon/foundations/gates.ts
-init_globals();
-
-// src/daemon/foundations/config-validators.ts
-init_globals();
-
-// src/daemon/foundations/validator-registry.ts
-init_globals();
-var INT_RE = /^-?\d+$/;
-function makeAllowListValidator(allowed, label3, wire = "set-state") {
-  const refused2 = allowed.filter((option) => clickValue.parse(option) === null);
-  if (refused2.length)
-    throw new Error(
-      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused2.map((option) => JSON.stringify(option)).join(", ")}`
-    );
-  const allowedSet = new Set(allowed);
-  const allowedList = [...allowed];
-  return (raw) => {
-    if (!raw) return { ok: false, reason: `${label3} value is required` };
-    if (!allowedSet.has(raw)) {
-      return {
-        ok: false,
-        reason: `unknown ${label3} "${raw}" (have: ${allowedList.join(", ")})`
-      };
-    }
-    return { ok: true, value: raw };
-  };
-}
-function makeIntValidator(label3) {
-  return (raw) => {
-    if (!raw) return { ok: false, reason: `${label3} value is required` };
-    if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
-    }
-    const neg = raw[0] === "-";
-    const digits = (neg ? raw.slice(1) : raw).replace(/^0+/, "");
-    if (digits === "") return { ok: true, value: "0" };
-    return { ok: true, value: neg ? `-${digits}` : digits };
-  };
-}
-function makeRangeValidator(min2, max2, label3) {
-  return (raw) => {
-    if (!raw) return { ok: false, reason: `${label3} value is required` };
-    if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
-    }
-    const clamped = Math.max(min2, Math.min(max2, parseInt(raw, 10)));
-    return { ok: true, value: String(clamped) };
-  };
-}
-function mergeKeySpecs(key, specs, noun = "state") {
-  const ranges = specs.filter((s) => s.kind === "range");
-  const hasInt = specs.some((s) => s.kind === "int");
-  const allowed = specs.flatMap(
-    (s) => s.kind === "allow-list" ? s.allowed : []
-  );
-  const parsed2 = specs.find((s) => s.kind === "domain");
-  if (parsed2 !== void 0) {
-    const { domain: domain2 } = parsed2;
-    if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
-      throw new Error(
-        `${noun} action table: key "${key}" is declared with incompatible value domains`
-      );
-    }
-    const outside = allowed.find(
-      (value) => clickValue.parse(value) === null || domain2.parse(value) === null
-    );
-    if (outside !== void 0) {
-      throw new Error(
-        `${noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
-      );
-    }
-    return parsed2;
-  }
-  if (ranges.length === 0 && !hasInt) {
-    return { kind: "allow-list", allowed: [...new Set(allowed)] };
-  }
-  const nonInt = allowed.filter((v) => !INT_RE.test(v));
-  if (nonInt.length > 0) {
-    throw new Error(
-      `${noun} action table: key "${key}" is an integer spec (a paged cursor or a bounded value) but a click writes non-integer value(s) to it (${nonInt.join(", ")}). A ${noun} key has one key shape \u2014 point that click at a distinct key, or write an integer.`
-    );
-  }
-  if (hasInt && ranges.length > 0) {
-    throw new Error(
-      `${noun} action table: key "${key}" is declared as both a paged cursor (int) and a bounded value (range) \u2014 a ${noun} key has one key shape. Use distinct keys.`
-    );
-  }
-  if (ranges.length > 0) {
-    const min2 = Math.min(...ranges.map((r) => r.min));
-    const max2 = Math.max(...ranges.map((r) => r.max));
-    const outOfRange = allowed.filter((v) => {
-      const n = parseInt(v, 10);
-      return n < min2 || n > max2;
-    });
-    if (outOfRange.length > 0) {
-      throw new Error(
-        `${noun} action table: key "${key}" is a bounded range [${min2},${max2}] but a click writes out-of-range value(s) to it (${outOfRange.join(", ")}). The range gate would clamp them, storing a different value than the click renders \u2014 write an in-range integer, or point that click at a distinct key.`
-      );
-    }
-    return { kind: "range", min: min2, max: max2 };
-  }
-  return { kind: "int" };
-}
-function wireForNoun(noun) {
-  return noun === "config" ? "set-config" : "set-state";
-}
-function validatorForSpec(key, spec, noun) {
-  if (spec.kind === "domain") {
-    const { parse: parse3, description } = spec.domain;
-    return (raw) => {
-      const value = parse3(raw);
-      return value === null ? {
-        ok: false,
-        reason: `${noun} "${key}" expects ${description}, got ${JSON.stringify(raw)}`
-      } : { ok: true, value };
-    };
-  }
-  if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
-  if (spec.kind === "range")
-    return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
-  return makeAllowListValidator(
-    spec.allowed,
-    `${noun} "${key}"`,
-    wireForNoun(noun)
-  );
-}
-function mergeContributions(contributions, noun = "state") {
-  const byKey = /* @__PURE__ */ new Map();
-  for (const { key, spec } of contributions) {
-    const specs = byKey.get(key);
-    if (specs) specs.push(spec);
-    else byKey.set(key, [spec]);
-  }
-  return [...byKey].map(([key, specs]) => ({
-    key,
-    spec: mergeKeySpecs(key, specs, noun)
-  }));
-}
-function createGate(baseline, daemonWide, derived3, noun) {
-  const validators = new Map(Object.entries(baseline));
-  const ranges = /* @__PURE__ */ new Map();
-  const daemonKeys = new Set(daemonWide.map((d) => d.key));
-  const domain2 = {
-    int: "a paged cursor (int)",
-    range: "a bounded value (range)",
-    domain: "a parsed value domain"
-  };
-  for (const { key, spec } of derived3) {
-    if (daemonKeys.has(key) && spec.kind !== "allow-list") {
-      throw new Error(
-        `${noun} gate: key "${key}" is written by the daemon's own links as one of a list of values, and cannot be declared as ${domain2[spec.kind]}. Use a distinct key.`
-      );
-    }
-  }
-  const contributions = [
-    ...daemonWide.map(({ key, allowed }) => ({
-      key,
-      spec: { kind: "allow-list", allowed }
-    })),
-    ...derived3
-  ];
-  for (const { key, spec } of mergeContributions(contributions, noun)) {
-    if (clickValue.parse(key) === null)
-      throw new Error(
-        `${noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`
-      );
-    if (Object.hasOwn(baseline, key)) {
-      throw new Error(
-        `${noun} gate: key "${key}" is a built-in ${noun} key and cannot be re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`
-      );
-    }
-    validators.set(key, validatorForSpec(key, spec, noun));
-    if (spec.kind === "range") {
-      ranges.set(key, { min: spec.min, max: spec.max });
-    }
-  }
-  return {
-    validate(key, rawValue) {
-      const validator = validators.get(key);
-      if (!validator) {
-        return {
-          ok: false,
-          reason: `unknown ${noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`
-        };
-      }
-      if (clickValue.parse(rawValue) === null)
-        return {
-          ok: false,
-          reason: `${noun} value is required and ${clickValue.rule}`
-        };
-      return validator(rawValue);
-    },
-    listKeys: () => [...validators.keys()],
-    rangeParamsFor: (key) => ranges.get(key) ?? null
-  };
-}
-function createKeyspace(baseline, noun, derive) {
-  const daemonWide = [];
-  let epoch = 0;
-  const gates = /* @__PURE__ */ new WeakMap();
-  return {
-    register(key, allowed) {
-      const contribution = { key, allowed };
-      createGate(baseline, [contribution], [], noun);
-      daemonWide.push(contribution);
-      epoch++;
-      let active2 = true;
-      return () => {
-        if (!active2) return;
-        active2 = false;
-        daemonWide.splice(daemonWide.indexOf(contribution), 1);
-        epoch++;
-      };
-    },
-    gateFor(config) {
-      const held = gates.get(config);
-      if (held?.epoch === epoch) return held.gate;
-      const gate2 = createGate(baseline, daemonWide, derive(config), noun);
-      gates.set(config, { epoch, gate: gate2 });
-      return gate2;
-    }
-  };
-}
-
-// src/daemon/foundations/config-validators.ts
-function makeConfigKeyspace() {
-  return createKeyspace({}, "config", deriveConfigActionValidators);
-}
-function actionKeySpecs(a, perConfigDomains) {
-  if (!("persist" in a)) return [];
-  if ("to" in a) {
-    return [{ key: a.persist, spec: { kind: "allow-list", allowed: [a.to] } }];
-  }
-  if ("from" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: resolveOptionDomain(a.from, perConfigDomains).members
-        }
-      }
-    ];
-  }
-  if ("cycle" in a) {
-    return [{ key: a.persist, spec: { kind: "allow-list", allowed: a.cycle } }];
-  }
-  if ("removeSegment" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: [encodeLayoutOp({ op: "remove", target: a.removeSegment })]
-        }
-      }
-    ];
-  }
-  if ("insertSegment" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: [
-            encodeLayoutOp({
-              op: "insert",
-              segment: a.insertSegment,
-              anchor: a.anchor,
-              relation: a.relation
-            })
-          ]
-        }
-      }
-    ];
-  }
-  if ("insertSegmentFrom" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: resolveOptionDomain(
-            a.insertSegmentFrom,
-            perConfigDomains
-          ).members.map(
-            (segment) => encodeLayoutOp({
-              op: "insert",
-              segment,
-              anchor: a.anchor,
-              relation: a.relation
-            })
-          )
-        }
-      }
-    ];
-  }
-  return [
-    {
-      key: a.persist,
-      spec: { kind: "range", min: a.min, max: a.max }
-    }
-  ];
-}
-function clearableContributions(config) {
-  const keys3 = /* @__PURE__ */ new Set();
-  for (const a of Object.values(config.actions)) {
-    if ("reset" in a) keys3.add(a.reset);
-    const target = "persist" in a ? parsePersistTarget(a.persist) : null;
-    if (target?.scope === "preset-root") keys3.add(presetRootKey(target.preset));
-  }
-  return [...keys3].map((key) => ({
-    key,
-    spec: { kind: "allow-list", allowed: [] }
-  }));
-}
-function actionContributions(config) {
-  const perConfigDomains = configOptionDomains(config);
-  return [
-    ...clearableContributions(config),
-    ...Object.values(config.actions).flatMap(
-      (a) => actionKeySpecs(a, perConfigDomains)
-    )
-  ];
-}
-function deriveConfigActionValidators(config) {
-  return mergeContributions(actionContributions(config), "config");
-}
-
-// src/daemon/foundations/state-validators.ts
-init_globals();
-var RESOLVABLE_ENDCAPS = new Set(ENDCAPS_SHAPES);
-var validateTheme = (raw) => {
-  if (!raw) return { ok: false, reason: "theme name is required" };
-  if (installedTheme(raw) === null) {
-    return {
-      ok: false,
-      reason: `unknown theme "${raw}" (have ${installedThemesNote()})`
-    };
-  }
-  return { ok: true, value: raw };
-};
-var validateEndcaps = (raw) => {
-  if (!raw) return { ok: false, reason: "endcaps name is required" };
-  if (!RESOLVABLE_ENDCAPS.has(raw)) {
-    return {
-      ok: false,
-      reason: `unknown endcaps "${raw}" (have: ${ENDCAPS_SHAPES.join(", ")})`
-    };
-  }
-  return { ok: true, value: raw };
-};
-var BASELINE = {
-  endcaps: validateEndcaps,
-  theme: validateTheme
-};
-function makeStateKeyspace() {
-  return createKeyspace(BASELINE, "state", deriveActionValidators);
-}
-function actionKeySpecs2(a, perConfigDomains, config) {
-  if (!("set" in a)) return [];
-  if ("to" in a) {
-    return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];
-  }
-  if ("from" in a) {
-    return [
-      {
-        key: a.set,
-        spec: {
-          kind: "allow-list",
-          allowed: resolveOptionDomain(a.from, perConfigDomains).members
-        }
-      }
-    ];
-  }
-  if ("toggleMember" in a) {
-    const domain2 = memberDomainOf(settingTable(config).rows.get(a.set));
-    if (domain2 === void 0)
-      throw new Error(`no multi-select setting at "${a.set}"`);
-    return [{ key: a.set, spec: { kind: "domain", domain: domain2 } }];
-  }
-  if ("int" in a) {
-    return [{ key: a.set, spec: { kind: "int" } }];
-  }
-  if ("cycle" in a) {
-    return [{ key: a.set, spec: { kind: "allow-list", allowed: a.cycle } }];
-  }
-  return [
-    {
-      key: a.set,
-      spec: { kind: "range", min: a.min, max: a.max }
-    }
-  ];
-}
-function dropBaselineAllowLists(contributions) {
-  return contributions.filter(
-    (c) => c.spec.kind !== "allow-list" || !Object.hasOwn(BASELINE, c.key)
-  );
-}
-function actionContributions2(config) {
-  const perConfigDomains = configOptionDomains(config);
-  return dropBaselineAllowLists(
-    Object.values(config.actions).flatMap(
-      (a) => actionKeySpecs2(a, perConfigDomains, config)
-    )
-  );
-}
-function deriveActionValidators(config) {
-  return mergeContributions(actionContributions2(config));
-}
-
-// src/daemon/foundations/gates.ts
-function deriveActionGates(gates, config) {
-  gates.state.gateFor(config);
-  gates.config.gateFor(config);
-}
-function createGates(held = { state: [], config: [] }) {
-  const state = makeStateKeyspace();
-  const config = makeConfigKeyspace();
-  for (const { key, allowed } of held.state) state.register(key, allowed);
-  for (const { key, allowed } of held.config) config.register(key, allowed);
-  return { state, config };
-}
-
 // src/dsl/view-source.ts
 init_globals();
+
+// src/var-system/store.ts
+init_globals();
+var BoxNode = class {
+  constructor(name, type3, initial2, clock) {
+    this.name = name;
+    this.type = type3;
+    this.clock = clock;
+    if (!isPending(initial2)) assertType(name, type3, initial2, "initial value");
+    this.cell = observable.box(initial2, { deep: false });
+    this.lastChangedAt = isPending(initial2) ? null : clock.now();
+  }
+  name;
+  type;
+  clock;
+  kind = "box";
+  cell;
+  // [LAW:single-enforcer] One write path (`set`) updates both the value and
+  // the timestamp; introspection reads from the same place renderers do.
+  //
+  // It records when the value last CHANGED: the node's age, which a source
+  // re-running with no effect must not move.
+  lastChangedAt;
+  // [LAW:types-are-the-program] Not written yet is not a value: it is read as
+  // THE pending signal, which every place a template is evaluated takes as its
+  // own outcome.
+  read() {
+    const value = this.cell.get();
+    if (isPending(value)) {
+      throw new PendingValueError(
+        this.name,
+        `variable "${this.name}" has no value yet: nothing has written it`
+      );
+    }
+    return value;
+  }
+  // A box written pending is not answered yet again: what its payload holds
+  // is a source that has not answered (src/renderer/render-payload.ts).
+  set(value) {
+    if (!isPending(value)) assertType(this.name, this.type, value, "set value");
+    if (compareStructural(this.cell.get(), value)) return;
+    this.cell.set(value);
+    this.lastChangedAt = this.clock.now();
+  }
+  lastUpdatedMs() {
+    return this.lastChangedAt;
+  }
+  // The cell as written, pending included: what `stored` reads.
+  stored() {
+    return this.cell.get();
+  }
+};
+var Kept = class {
+  cell;
+  // `what` names the value in a refusal: `Variable "x"`, `Derived value "x"`.
+  // `equals` is what counts as a change: MobX's own comparison unless given.
+  constructor(what, deriver, equals) {
+    this.cell = computed(deriver, {
+      keepAlive: true,
+      ...equals !== void 0 && { equals }
+    });
+    if (typeof this.cell.suspend_ !== "function") {
+      throw new TypeError(
+        `${what}: this MobX's computed has no suspend_; release() cannot unsubscribe it`
+      );
+    }
+    if (typeof this.cell.keepAlive_ !== "boolean") {
+      throw new TypeError(
+        `${what}: this MobX's computed has no keepAlive_ flag; release() cannot lift it`
+      );
+    }
+  }
+  read() {
+    return this.cell.get();
+  }
+  // Unsubscribe from every dependency and drop the cached value. A keepAlive
+  // computed never does this on its own — MobX keeps it subscribed to whatever
+  // it read for as long as those observables live, which for a daemon-wide
+  // observable (the SessionState atom) is the life of the daemon, and that
+  // subscription would keep every disposed config's whole store reachable.
+  // MobX offers no public release for a keepAlive
+  // computed, so this lifts the guard its own teardown checks and runs that
+  // teardown. Must run inside an action: the unobservation it cascades is
+  // settled when the outermost batch ends.
+  // [LAW:single-enforcer] exception: two MobX internals (`keepAlive_`,
+  // `suspend_`) are reached here and nowhere else; the constructor refuses a
+  // MobX without them, and test/integration/var-store-dispose.test.ts pins the effect.
+  release() {
+    this.cell.keepAlive_ = false;
+    this.cell.suspend_();
+  }
+};
+var Projected = class {
+  constructor(deriver) {
+    this.deriver = deriver;
+  }
+  deriver;
+  read() {
+    return this.deriver();
+  }
+};
+var DerivedNode = class {
+  constructor(name, type3, kind, cell3) {
+    this.name = name;
+    this.type = type3;
+    this.kind = kind;
+    this.cell = cell3;
+  }
+  name;
+  type;
+  kind;
+  cell;
+  read() {
+    return this.cell.read();
+  }
+  lastUpdatedMs() {
+    return null;
+  }
+};
+var DocumentCell = class {
+  constructor(name, initial2, clock) {
+    this.name = name;
+    this.clock = clock;
+    this.cell = observable.box(shaped2(initial2), { deep: false });
+    this.lastChangedAt = initial2.kind === "pending" ? null : clock.now();
+  }
+  name;
+  clock;
+  kind = "document";
+  cell;
+  lastChangedAt;
+  read() {
+    return this.cell.get();
+  }
+  set(value) {
+    const next3 = shaped2(value);
+    if (sameDocument(this.cell.get(), next3)) return;
+    this.cell.set(next3);
+    this.lastChangedAt = this.clock.now();
+  }
+  lastUpdatedMs() {
+    return this.lastChangedAt;
+  }
+};
+var DerivedDocument = class {
+  constructor(name, cell3) {
+    this.name = name;
+    this.cell = cell3;
+  }
+  name;
+  cell;
+  kind = "document";
+  read() {
+    return this.cell.read();
+  }
+  lastUpdatedMs() {
+    return null;
+  }
+};
+function documentKey(outcome) {
+  return JSON.stringify(outcome);
+}
+function sameDocument(a, b) {
+  return documentKey(a) === documentKey(b);
+}
+function shaped2(outcome) {
+  return outcome.kind === "ok" ? { kind: "ok", value: toDocument(outcome.value) } : outcome;
+}
+function assertType(name, declared, value, context2) {
+  const actual = typeOf(value);
+  if (actual !== declared) {
+    throw new TypeError(
+      `Variable "${name}": ${context2} type ${actual} does not match declared type ${declared}`
+    );
+  }
+}
+function shapeOf2(names) {
+  return {
+    names: new Set(names),
+    namespaces: new Set(
+      names.flatMap(
+        (name) => name.split(".").slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join("."))
+      )
+    )
+  };
+}
+var VariableStore = class _VariableStore {
+  // [LAW:one-source-of-truth] `clock` stamps when each box and document last
+  // changed; a view reads the same one as its directory. `beneath` is the
+  // node layers a view reads through to, nearest first; a directory has none.
+  constructor(clock, beneath = []) {
+    this.clock = clock;
+    this.beneath = beneath;
+    this.layers = [this.nodes, ...beneath];
+    this.shape = new Kept("Scope shape", () => shapeOf2(this.names()));
+  }
+  clock;
+  beneath;
+  // [LAW:no-ambient-temporal-coupling] Which names are declared is itself
+  // observable: a reaction that read a name before its declaration (a cache
+  // key over a variable declared after it) re-runs when it is declared, so
+  // what it sees does not depend on the order the config lists variables in.
+  // `deep: false` keeps each node the object it was declared as.
+  nodes = observable.map(void 0, {
+    deep: false
+  });
+  // Every layer a read searches: this store's own nodes, then beneath.
+  layers;
+  // A session's view over this store: its own nodes, reading through to these.
+  view() {
+    return new _VariableStore(this.clock, this.layers);
+  }
+  defineBox(name, type3, initial2) {
+    this.declare(name, () => new BoxNode(name, type3, initial2, this.clock));
+  }
+  defineDocument(name, initial2) {
+    this.declare(name, () => new DocumentCell(name, initial2, this.clock));
+  }
+  // A document whose reading the deriver computes from what it reads.
+  defineDerivedDocument(name, deriver) {
+    this.declare(
+      name,
+      () => new DerivedDocument(
+        name,
+        this.hold(
+          `Variable "${name}"`,
+          "computed",
+          () => shaped2(deriver()),
+          sameDocument
+        )
+      )
+    );
+  }
+  // Computed deriver receives a `read` function that returns the value
+  // of any variable in the store. Calling `read(other)` from inside the
+  // deriver is what registers the dependency with MobX — the deriver's
+  // body is the dep graph.
+  defineComputed(name, type3, deriver) {
+    this.defineDerived(name, type3, "computed", deriver);
+  }
+  defineDerived(name, type3, derivation, deriver) {
+    const reader = (other) => this.read(other);
+    const checked = () => {
+      const v = deriver(reader);
+      assertType(name, type3, v, `${derivation} result`);
+      return v;
+    };
+    this.declare(
+      name,
+      () => new DerivedNode(
+        name,
+        type3,
+        derivation,
+        this.hold(`Variable "${name}"`, derivation, checked)
+      )
+    );
+  }
+  // A derived value of this store that is no variable — a template a draw
+  // evaluates (src/dsl/parts.ts) — held as a variable's would be: kept until
+  // what it read changes, or derived at every read, and released with them.
+  derive(name, derivation, deriver) {
+    return this.hold(`Derived value "${name}"`, derivation, deriver);
+  }
+  // Every derived value the store holds: a kept one is released with it; a
+  // projection holds nothing to release.
+  hold(what, derivation, deriver, equals) {
+    this.refuseDisposed(what);
+    if (derivation === "projection") return new Projected(deriver);
+    const kept2 = new Kept(what, deriver, equals);
+    this.kept.push(kept2);
+    return kept2;
+  }
+  kept = [];
+  read(name) {
+    return this.requireVar(name).read();
+  }
+  readDocument(name) {
+    const node = this.requireNode(name);
+    if (node.kind !== "document") {
+      throw new TypeError(
+        `Variable "${name}" is a ${node.kind}, not a document`
+      );
+    }
+    return node.read();
+  }
+  // A written node's value as stored, pending included and nothing
+  // serialized: a box's value or a document's reading. Read in a reaction, it
+  // moves exactly when the node is written, which its own compare decides.
+  stored(name) {
+    const node = this.requireNode(name);
+    if (node.kind === "document") return node.read();
+    if (node.kind !== "box") {
+      throw new TypeError(
+        `Variable "${name}" is a ${node.kind}, not a written node`
+      );
+    }
+    return node.stored();
+  }
+  setDocument(name, value) {
+    const node = this.requireOwn(name);
+    if (!(node instanceof DocumentCell)) {
+      throw new TypeError(
+        node.kind === "document" ? `Variable "${name}" is a derived document: what it reads decides it, and nothing writes it` : `Variable "${name}" is a ${node.kind}, not a document (use defineDocument to create one)`
+      );
+    }
+    runInAction(() => node.set(value));
+  }
+  setBox(name, value) {
+    const node = this.requireOwn(name);
+    if (node.kind !== "box") {
+      throw new TypeError(
+        `Variable "${name}" is a ${node.kind}, not a box (use defineBox to create a settable variable)`
+      );
+    }
+    runInAction(() => node.set(value));
+  }
+  // Wrap multi-variable updates so dependents only invalidate once per
+  // batch. Used by the render path to push a whole input payload before
+  // any computed re-evaluates.
+  runInAction(fn) {
+    runInAction(fn);
+  }
+  has(name) {
+    return this.layers.some((layer) => layer.has(name));
+  }
+  getType(name) {
+    return this.requireVar(name).type;
+  }
+  getKind(name) {
+    return this.requireNode(name).kind;
+  }
+  // [LAW:one-source-of-truth] A dependant sees the same change a node's own
+  // observers see, with pending blocking a first run and failures counting
+  // as changes. A document key uses the store's own structural comparison.
+  //
+  // [LAW:types-are-the-program] Pending passes through: a key over a value not
+  // answered yet is not answered yet either.
+  changeKey(name) {
+    const node = this.requireNode(name);
+    if (node.kind === "document") {
+      const doc = node.read();
+      return doc.kind === "pending" ? doc : ok(["document", documentKey(doc)]);
+    }
+    try {
+      return ok(["scalar", node.type, String(node.read())]);
+    } catch (e) {
+      const pending = readPending(e);
+      return pending !== void 0 ? PENDING : ok(["failed", e instanceof Error ? e.message : String(e)]);
+    }
+  }
+  // [LAW:types-are-the-program] Introspection (src/renderer/debug.ts) needs
+  // the whole node — type, kind, lastUpdatedMs — in one lookup, but
+  // returning the BoxNode directly would leak `.set` structurally even
+  // though VarNode does not advertise it. The returned wrapper is a fresh
+  // object exposing only the VarNode surface — `.set` is unreachable at
+  // any level (no structural escape, no plain-JS reach-through). The
+  // mutation path remains gated behind `setBox`, which wraps in
+  // runInAction to satisfy MobX strict-mode.
+  getNode(name) {
+    const node = this.requireNode(name);
+    return node.kind === "document" ? {
+      name: node.name,
+      kind: node.kind,
+      read: () => node.read(),
+      lastUpdatedMs: () => node.lastUpdatedMs()
+    } : {
+      name: node.name,
+      type: node.type,
+      kind: node.kind,
+      read: () => node.read(),
+      lastUpdatedMs: () => node.lastUpdatedMs()
+    };
+  }
+  names() {
+    return this.layers.toReversed().flatMap((layer) => [...layer.keys()]);
+  }
+  // The names a template scope navigates, recomputed only when a declaration
+  // moves them rather than at every scope a render builds.
+  scopeShape() {
+    return this.shape.read();
+  }
+  shape;
+  // Release every computed's subscriptions, so nothing outliving this store
+  // (the daemon-wide SessionState atom) keeps it reachable. The store's own
+  // boxes and documents die with it; only the computeds hold references
+  // outward. Reads after dispose still answer — a released computed recomputes
+  // uncached, and outside a batch subscribes to nothing (inside one, MobX
+  // tracks it for the batch and unobserves again as the batch ends) — so a
+  // late reader cannot resubscribe the store to the world for good. A
+  // declaration after dispose would: it would mint a keepAlive computed with
+  // no release to come, so `declare` and `derive` refuse it. Returns how many computeds it
+  // released, the fact the caller's log line carries (0 on a second call). One action, so the
+  // cascading unobservation settles once, when it ends. [LAW:single-enforcer]
+  // called by SourceRegistry.dispose, the one teardown of everything a config
+  // holds.
+  dispose() {
+    if (this.disposed) return 0;
+    this.disposed = true;
+    runInAction(() => {
+      for (const kept2 of this.kept) kept2.release();
+      this.shape.release();
+    });
+    return this.kept.length;
+  }
+  disposed = false;
+  // The nearest layer's node for `name`.
+  requireNode(name) {
+    for (const layer of this.layers) {
+      const node = layer.get(name);
+      if (node !== void 0) return node;
+    }
+    throw new ReferenceError(`Unknown variable "${name}"`);
+  }
+  // [LAW:single-enforcer] The one door a write takes: a node of this store.
+  // A view writing its directory's node would write every session's value.
+  requireOwn(name) {
+    const node = this.nodes.get(name);
+    if (node !== void 0) return node;
+    if (this.beneath.some((layer) => layer.has(name))) {
+      throw new Error(
+        `Variable "${name}" lives in the directory's store; a session's view cannot write it`
+      );
+    }
+    throw new ReferenceError(`Unknown variable "${name}"`);
+  }
+  // [LAW:parse-dont-validate] The scalar reads (`read`, `getType`) demand a
+  // VarNode; a document reached through them is a caller asking a namespace
+  // for a scalar, said so by name rather than coerced to text.
+  requireVar(name) {
+    const node = this.requireNode(name);
+    if (node.kind === "document") {
+      throw new TypeError(
+        `Variable "${name}" is a document; read its fields by path (.${name}.<field>)`
+      );
+    }
+    return node;
+  }
+  // [LAW:no-silent-failure] A computed declared after dispose has no release
+  // to come: it would subscribe to the world and hold this store.
+  refuseDisposed(what) {
+    if (this.disposed) {
+      throw new Error(`${what}: cannot declare on a disposed store`);
+    }
+  }
+  declare(name, node) {
+    this.refuseDisposed(`Variable "${name}"`);
+    if (this.has(name)) {
+      throw new Error(`Variable "${name}" is already declared`);
+    }
+    runInAction(() => this.nodes.set(name, node()));
+  }
+};
 
 // src/utils/logger.ts
 init_globals();
@@ -98703,7 +99036,8 @@ function pluginLoadLine(layers, {
 function configLoadedLine(entry, cause, settled) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  const { broken } = entry.state;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
@@ -98752,11 +99086,14 @@ function loadKey({ loaded, files, sources }) {
         ...plugins(loaded.installed),
         unreached: loaded.installed.unreached
       },
-      config: loaded.config,
+      // Gates not keyed: derived from the rest of the config, keyed here.
+      config: { ...loaded.config, gates: null },
       // [LAW:one-source-of-truth] Keyed by message: unlike a layer's own
       // diagnostics the drops ride the state, positions and all, so a state
       // kept across an edit that moved a drop would name the old line.
       dropped: loaded.dropped.map((e) => e.message),
+      // Keyed by message, as the drops are: they ride the state.
+      broken: loaded.broken.map((b) => b.message),
       // Not keyed: placed from the layers' own configs and inserts, keyed
       // above.
       placed: null
@@ -98816,8 +99153,8 @@ var LoadTable = class {
   failures = /* @__PURE__ */ new Map();
   resolve(revision) {
     const source2 = revision.load;
-    const known = this.lookup(source2);
-    if (known !== null) return known;
+    const known2 = this.lookup(source2);
+    if (known2 !== null) return known2;
     const home = this.at.locations.home;
     const fresh = resolveLoad(revision.snapshot, home, this.at.region);
     if (fresh.kind === "failed") {
@@ -98837,8 +99174,8 @@ var LoadTable = class {
   }
   // The load the text of `source` loaded to, where it loaded.
   loadAt(source2) {
-    const known = this.lookup(source2);
-    return known?.kind === "resolved" ? known.load : null;
+    const known2 = this.lookup(source2);
+    return known2?.kind === "resolved" ? known2.load : null;
   }
   get size() {
     return this.loads.size;
@@ -98873,12 +99210,13 @@ var LoadTable = class {
   }
 };
 function loadFacts({ loaded, files, sources }) {
-  const { layers, config, installed, dropped: dropped2 } = loaded;
+  const { layers, config, installed, dropped: dropped2, broken } = loaded;
   const userRaw = layers.find(({ path: path42 }) => path42 === files.user)?.raw ?? {};
   const projectRaw = layers.find(({ path: path42 }) => path42 === files.project)?.raw;
   return {
     config,
     dropped: dropped2,
+    broken,
     // What the menu's resets clear is the user layer's: they name no other.
     authoredRoots: userAuthoredRoots(layers, files.user),
     fileHeldSettings: fileHeldSettings(userRaw),
@@ -98909,13 +99247,12 @@ function buildRenderState(load, at, deps) {
   const warnings = [];
   const store = new VariableStore(deps.clock);
   const checked = placementReader(config, deps.sessionState);
-  const registry2 = new SourceRegistry(
+  const registry2 = new SourceRegistry({
     store,
-    load.compile.input.region,
-    config.globals.default_empty_value ?? "",
-    checked,
-    null
-  );
+    region: load.compile.input.region,
+    defaultEmptyValue: config.globals.default_empty_value ?? "",
+    sessionState: checked
+  });
   let registration;
   try {
     registration = registerCompiled(
@@ -98929,7 +99266,6 @@ function buildRenderState(load, at, deps) {
     const probe2 = registry2.view();
     warnings.push(...declareDslVariables(config, probe2, at, VIEW_SCOPE));
     probe2.dispose();
-    deriveActionGates(deps.gates, config);
   } catch (err) {
     registry2.dispose();
     if (err instanceof ConfigError) warnings.push(...err.warnings);
@@ -98951,10 +99287,10 @@ function buildRenderState(load, at, deps) {
 }
 function settle(snapshot, resolveWarnings, attempt4) {
   const layers = configPaths(snapshot);
-  const warnings = (own2) => [
+  const warnings = (own) => [
     ...snapshot.notices,
     ...resolveWarnings,
-    ...own2
+    ...own
   ];
   switch (attempt4.kind) {
     case "built":
@@ -99006,6 +99342,11 @@ var NO_WRITABLE_LAYERS = [];
 function writableRoles(access2) {
   return access2.kind === "available" ? access2.roles : NO_WRITABLE_LAYERS;
 }
+function presetSaveIssue(access2) {
+  if (access2.kind === "unavailable") return access2.error;
+  const [unread3] = access2.unreadable;
+  return unread3 === void 0 ? "" : unreadNeighbourWithholds(unread3.file);
+}
 function standaloneRequest(facts) {
   const requested = observable.box(facts, { deep: false });
   return {
@@ -99019,7 +99360,11 @@ function openView(state, facts, {
   source: sourceOf,
   changed,
   log,
-  configAccess = () => ({ kind: "available", roles: state.writable }),
+  configAccess = () => ({
+    kind: "available",
+    roles: state.writable,
+    unreadable: []
+  }),
   whole: whole2
 }, currentRequest) {
   const sessionId2 = facts.sighting.sessionId;
@@ -99625,13 +99970,14 @@ var RenderCache = class {
       };
     const error = [whole2, drawn].map((entry) => entry.fault ?? entry.lastError).find((thrown2) => thrown2 !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
-    for (const { role, path: path42, content } of held.snapshot.chain)
-      if (content.kind === "unreadable")
-        return {
-          kind: "unavailable",
-          error: `The ${role} config layer at ${path42} could not be read: ${content.error}`
-        };
-    return { kind: "available", roles: whole2.state.writable };
+    const { chain } = held.snapshot;
+    return {
+      kind: "available",
+      roles: chain.filter(({ content }) => writable(content)).map(({ role }) => role),
+      unreadable: chain.flatMap(
+        ({ path: path42, content }) => content.kind === "unreadable" ? [unreadableFile(path42, content.error)] : []
+      )
+    };
   }
   leaseOf(view) {
     const lease = this.viewReferences.get(view);
@@ -101075,19 +101421,19 @@ function repoNameFromUrl(url) {
 function remoteWebUrl(raw) {
   const ref2 = parseRemoteRef(raw);
   if (!ref2) return null;
-  const web = (() => {
-    if (ref2.scheme === "https") return { scheme: "https", port: ref2.port };
-    if (ref2.scheme === "http") return { scheme: "http", port: ref2.port };
-    if (ref2.scheme === "ssh" || ref2.scheme === "git")
-      return { scheme: "https", port: "" };
-    return null;
-  })();
-  if (!web || !ref2.host) return null;
+  const web = WEB_PAGE_OF_SCHEME.get(ref2.scheme)?.(ref2.port);
+  if (web === void 0 || !ref2.host) return null;
   const repoPath = ref2.path.replace(/\.git$/, "");
   if (!repoPath) return null;
   const authority = web.port ? `${ref2.host}:${web.port}` : ref2.host;
   return `${web.scheme}://${authority}/${repoPath}`;
 }
+var WEB_PAGE_OF_SCHEME = /* @__PURE__ */ new Map([
+  ["https", (port) => ({ scheme: "https", port })],
+  ["http", (port) => ({ scheme: "http", port })],
+  ["ssh", () => ({ scheme: "https", port: "" })],
+  ["git", () => ({ scheme: "https", port: "" })]
+]);
 function repoWebUrl(remotes) {
   const url = repoRemoteUrl(remotes);
   return url === null ? null : remoteWebUrl(url);
@@ -101103,101 +101449,86 @@ function isRecord(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 function parseStatusV2(stdout2) {
-  let branch = "detached";
-  let oid = ABSENT;
-  let upstream = ABSENT;
-  let aheadBehind = ABSENT;
-  let staged = 0;
-  let unstaged = 0;
-  let untracked2 = 0;
-  let conflicts = 0;
-  for (const line of stdout2.split("\n")) {
-    if (!line) continue;
-    if (line.startsWith("# ")) {
-      const rest3 = line.slice(2);
-      if (rest3.startsWith("branch.oid ")) {
-        const v = rest3.slice("branch.oid ".length).trim();
-        oid = v === "(initial)" ? ABSENT : ok(v);
-      } else if (rest3.startsWith("branch.head ")) {
-        const v = rest3.slice("branch.head ".length).trim();
-        branch = v === "(detached)" ? "detached" : v;
-      } else if (rest3.startsWith("branch.upstream ")) {
-        upstream = ok(rest3.slice("branch.upstream ".length).trim());
-      } else if (rest3.startsWith("branch.ab ")) {
-        const m = rest3.slice("branch.ab ".length).trim().match(/^\+(\d+)\s+-(\d+)$/);
-        if (m) {
-          aheadBehind = ok({
-            ahead: parseInt(m[1], 10),
-            behind: parseInt(m[2], 10)
-          });
-        }
-      }
-      continue;
-    }
-    const kind = line[0];
-    if (kind === "1" || kind === "2") {
-      const xy = line.slice(2, 4);
-      if (xy[0] !== ".") staged++;
-      if (xy[1] !== ".") unstaged++;
-    } else if (kind === "u") {
-      conflicts++;
-    } else if (kind === "?") {
-      untracked2++;
-    }
-  }
-  let status = "clean";
-  if (conflicts > 0) status = "conflicts";
-  else if (staged || unstaged || untracked2) status = "dirty";
-  return {
-    branch,
-    status,
-    aheadBehind,
-    oid,
-    upstream,
-    workingTree: { staged, unstaged, untracked: untracked2, conflicts }
+  const read3 = {
+    branch: "detached",
+    oid: ABSENT,
+    upstream: ABSENT,
+    aheadBehind: ABSENT,
+    workingTree: { staged: 0, unstaged: 0, untracked: 0, conflicts: 0 }
   };
+  for (const line of stdout2.split("\n")) {
+    const header = /^# branch\.(\S+) ([\s\S]*)$/.exec(line);
+    if (header) BRANCH_HEADERS.get(header[1])?.(read3, header[2]);
+    else ENTRY_KINDS.get(line.charAt(0))?.(read3.workingTree, line);
+  }
+  const { staged, unstaged, untracked: untracked2, conflicts } = read3.workingTree;
+  const status = conflicts > 0 ? "conflicts" : staged + unstaged + untracked2 > 0 ? "dirty" : "clean";
+  return { ...read3, status };
 }
-function parseGithubPr(stdout2) {
+var BRANCH_HEADERS = new Map(
+  Object.entries({
+    oid: (read3, v) => {
+      read3.oid = v === "(initial)" ? ABSENT : ok(v);
+    },
+    head: (read3, v) => {
+      read3.branch = v === "(detached)" ? "detached" : v;
+    },
+    upstream: (read3, v) => {
+      read3.upstream = ok(v);
+    },
+    // Format is exactly "+<ahead> -<behind>"; a shape mismatch leaves
+    // aheadBehind absent rather than fabricating a count.
+    ab: (read3, v) => {
+      const m = /^\+(\d+)\s+-(\d+)$/.exec(v);
+      if (m)
+        read3.aheadBehind = ok({ ahead: Number(m[1]), behind: Number(m[2]) });
+    }
+  })
+);
+var countChange = (tree, line) => {
+  if (line[2] !== ".") tree.staged++;
+  if (line[3] !== ".") tree.unstaged++;
+};
+var ENTRY_KINDS = /* @__PURE__ */ new Map([
+  ["1", countChange],
+  ["2", countChange],
+  ["u", (tree) => void tree.conflicts++],
+  ["?", (tree) => void tree.untracked++]
+]);
+function parseForgePr({ cli, fields: fields4, states }, stdout2) {
   let json2;
   try {
     json2 = JSON.parse(stdout2);
   } catch (e) {
     return failed(
-      `gh pr view: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
+      `${cli}: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
       "parse"
     );
   }
-  if (!isRecord(json2))
-    return failed("gh pr view: JSON is not an object", "parse");
-  const { number: number3, state, url, headRefOid: head2 } = json2;
+  if (!isRecord(json2)) return failed(`${cli}: JSON is not an object`, "parse");
+  const number3 = json2[fields4.number];
+  const state = json2[fields4.state];
+  const url = json2[fields4.url];
+  const head2 = json2[fields4.head];
   if (typeof number3 !== "number" || typeof state !== "string" || typeof url !== "string" || typeof head2 !== "string") {
-    return failed("gh pr view: missing number/state/url/headRefOid", "parse");
+    const names = Object.values(fields4).join("/");
+    return failed(`${cli}: missing ${names}`, "parse");
   }
-  const prState = prStateOf("gh pr view", GITHUB_PR_STATES, state);
+  const prState = prStateOf(cli, states, state);
   return prState.kind === "ok" ? ok({ number: number3, state: prState.value, url, head: head2 }) : prState;
 }
-function parseGitlabMr(stdout2) {
-  let json2;
-  try {
-    json2 = JSON.parse(stdout2);
-  } catch (e) {
-    return failed(
-      `glab mr view: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
-      "parse"
-    );
-  }
-  if (!isRecord(json2))
-    return failed("glab mr view: JSON is not an object", "parse");
-  const iid = json2.iid;
-  const state = json2.state;
-  const url = json2.web_url;
-  const head2 = json2.sha;
-  if (typeof iid !== "number" || typeof state !== "string" || typeof url !== "string" || typeof head2 !== "string") {
-    return failed("glab mr view: missing iid/state/web_url/sha", "parse");
-  }
-  const mrState = prStateOf("glab mr view", GITLAB_MR_STATES, state);
-  return mrState.kind === "ok" ? ok({ number: iid, state: mrState.value, url, head: head2 }) : mrState;
-}
+var GITHUB_PR = {
+  cli: "gh pr view",
+  fields: { number: "number", state: "state", url: "url", head: "headRefOid" },
+  states: GITHUB_PR_STATES
+};
+var GITLAB_MR = {
+  cli: "glab mr view",
+  fields: { number: "iid", state: "state", url: "web_url", head: "sha" },
+  states: GITLAB_MR_STATES
+};
+var parseGithubPr = (stdout2) => parseForgePr(GITHUB_PR, stdout2);
+var parseGitlabMr = (stdout2) => parseForgePr(GITLAB_MR, stdout2);
 
 // src/daemon/foundations/today-facts.ts
 init_globals();
@@ -101220,11 +101551,11 @@ function addDay(into, d) {
 function projectToday(facts, at, calendar) {
   const today = calendar.dayKey(dateOf(at));
   const inSet = facts.sums[today];
-  const own2 = facts.own[today];
-  if (inSet === void 0 && own2 === void 0) return ABSENT;
+  const own = facts.own[today];
+  if (inSet === void 0 && own === void 0) return ABSENT;
   const total = { ...EMPTY_DAY };
   if (inSet !== void 0) addDay(total, inSet);
-  if (own2 !== void 0) addDay(total, own2);
+  if (own !== void 0) addDay(total, own);
   return ok({
     cost: total.cost,
     unpriced: total.unpriced,
@@ -101348,6 +101679,7 @@ var DAEMON_KEYS = /* @__PURE__ */ new Set([
     themeDefault: true,
     configPath: true,
     layers: true,
+    presetSave: true,
     resumeCommand: true,
     term: true,
     session: true,
@@ -101571,11 +101903,11 @@ function composePayload(facts, inputs, draw3) {
     })
   );
   const activityPayload = over(lanes.activity, projectActivity);
-  const contextPayload = over(lanes.context, (context) => ({
-    totalTokens: context.totalTokens,
-    ...context.window !== null && {
-      contextLeft: context.window.contextLeftPercentage,
-      maxTokens: context.window.maxTokens
+  const contextPayload = over(lanes.context, (context2) => ({
+    totalTokens: context2.totalTokens,
+    ...context2.window !== null && {
+      contextLeft: context2.window.contextLeftPercentage,
+      maxTokens: context2.window.maxTokens
     }
   }));
   const cachePayload = over(lanes.cache, (expiresAt) => ({
@@ -101879,8 +102211,8 @@ function runIn2(run2, mode) {
 var projectedRows = /* @__PURE__ */ new WeakMap();
 function rowInMode(row, mode) {
   const modes = projectedRows.get(row);
-  const known = modes?.[mode];
-  if (known) return known;
+  const known2 = modes?.[mode];
+  if (known2) return known2;
   const runs = row.runs.map((run2) => runIn2(run2, mode));
   const projected = runs.every((run2, i) => run2 === row.runs[i]) ? row : { ...row, runs };
   if (modes) modes[mode] = projected;
@@ -102180,7 +102512,7 @@ function setUpDraw(parts, reference, req, hintsError, readings, facts, terminal)
     throw e;
   }
 }
-function drawRender(parts, setup, drawing2, following, feeds, pointer, retainScene = false) {
+function drawRender(parts, setup, drawing, following, feeds, pointer, retainScene = false) {
   const {
     sessionState,
     renderCache: { presentations }
@@ -102195,7 +102527,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const document = view.source.facts();
   const declared = declaredLane(view.source.wholeEffective());
   const drawnBy2 = drawingRenderer(declared, following);
-  const runs = runsEffects(drawing2, drawnBy2);
+  const runs = runsEffects(drawing, drawnBy2);
   const transition2 = settled.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
   const origin = originKey(entry.origin);
   const record3 = transition2?.session?.origin === origin ? transition2.session : null;
@@ -102249,12 +102581,12 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     rows: String(rows),
     strips: String(document.displays.stripRows ?? "-")
   });
-  const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
+  const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
   const said3 = (kind, text7) => text7 == null ? [] : [{ about: aboutText(kind, text7), text: text7, copy: text7 }];
   const { daemon: daemon2 } = document;
-  const daemonEvents = daemonEventsAt(daemon2.held, at, drawing2.by);
+  const daemonEvents = daemonEventsAt(daemon2.held, at, drawing.by);
   const threw2 = daemonEvents.filter(atLevel("error"));
   const errors2 = [
     ...said3("refused-args", refusedArgsError(req.refusedArgs)),
@@ -102271,6 +102603,26 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
         copy: configAccess.error
       }
     ] : [],
+    // A file the load left out, about that file: the bar draws the others.
+    // A file the host cannot read now is named too when the state drawn
+    // predates it (an edit's draft holds the files it was opened over).
+    // [LAW:no-silent-failure] While the latest load threw before judging any
+    // file, which files are broken is unknown: the bar shows that defect
+    // (above), and no list from an earlier load stands in for it.
+    ...(configAccess.kind === "available" ? [
+      // [LAW:one-source-of-truth] What the host reads now wins over
+      // what the drawn load read, which a draft can predate.
+      ...configAccess.unreadable,
+      ...state.broken.filter(
+        ({ file }) => !configAccess.unreadable.some((u) => u.file === file)
+      )
+    ] : []).map(
+      ({ file, message }) => ({
+        about: aboutSubject("broken", file),
+        text: message,
+        copy: message
+      })
+    ),
     ...state.dropped.map(
       (e) => ({
         about: aboutSubject("dropped", e.file),
@@ -102382,21 +102734,21 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     )
   ];
   const config = presentations.configOf(state.config);
-  const target = view.presentationTargets[drawing2.by];
+  const target = view.presentationTargets[drawing.by];
   const plainTexts = [
     ...errors2.map((error) => ({ ...error, level: "error" })),
     ...unclassified.map((said4) => ({
       ...said4,
       level: "unclassified"
     })),
-    ...standing2.map(({ about, warning }) => ({
+    ...standing2.map(({ about: about2, warning }) => ({
       level: "warning",
-      about,
+      about: about2,
       text: warning.message,
       copy: warning.message
     })),
     // A render warning is about its whole description.
-    ...presentations.warnings(sessionId2, drawing2.by, config).map(({ key, warning }) => ({
+    ...presentations.warnings(sessionId2, drawing.by, config).map(({ key, warning }) => ({
       level: "warning",
       about: aboutText(warning.kind, key),
       text: warning.message,
@@ -102405,7 +102757,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   ];
   const diagnostics = collectDiagnostics(
     sessionId2,
-    drawing2.by,
+    drawing.by,
     plainTexts,
     questions
   );
@@ -102418,7 +102770,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),
-    drawing: drawing2,
+    drawing,
     feeds,
     ...pointerFacts(pointer, mode, sessionState.get(sessionId2, HOVER_KEY)),
     ...instantFacts(document.builtins, at, view.registry.calendar)
@@ -102437,7 +102789,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     feeds: feedsFact(projected.feeds)
   });
   const renderOpts = renderOptionsOf(effective, width);
-  const layout = presentations.layout(sessionId2, drawing2.by, target);
+  const layout = presentations.layout(sessionId2, drawing.by, target);
   const viewParts = partsOf(state.compiled, view.store);
   const retain = shown?.usesDealClock ? false : retainScene;
   const prior = retain ? layout?.feedScene : void 0;
@@ -102511,14 +102863,14 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     diagnostics,
     viewing,
     sessionId2,
-    drawing2.by,
+    drawing.by,
     geometry,
     readings
   );
   const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
   const fx = wornBy(memory.motion);
   const loopTimes = (times) => times.map((t2) => t2.toFixed(3)).join("+") || "-";
-  const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
+  const own = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
   const passages = (frames) => frames.map((f) => `${f.placement}@${f.t.toFixed(3)}`).join(",") || "-";
   const warnings = drawnWarnings.map(describeWarning);
   const warned = [
@@ -102528,12 +102880,12 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     ...warnings.map(({ tag: tag2 }) => tag2)
   ].join(",") || "-";
   const faults = [
-    ...errors2.map(({ about, text: text7 }) => faultAbout("error", about, text7)),
+    ...errors2.map(({ about: about2, text: text7 }) => faultAbout("error", about2, text7)),
     ...unclassified.map(
-      ({ about, text: text7 }) => faultAbout("unclassified", about, text7)
+      ({ about: about2, text: text7 }) => faultAbout("unclassified", about2, text7)
     ),
     ...standing2.map(
-      ({ about, warning }) => faultAbout("warning", about, warning.message)
+      ({ about: about2, warning }) => faultAbout("warning", about2, warning.message)
     ),
     ...warnings.map(
       ({ warning, subject }) => faultOf("warning", warning.kind, warning.message, subject)
@@ -102542,7 +102894,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const diagnosticsRecord = frameWarnings(warnings, faults);
   const warningsNew = warningsMoved(
     diagnosticsRecord,
-    presentations.diagnostics(sessionId2, drawing2.by)
+    presentations.diagnostics(sessionId2, drawing.by)
   );
   noteFacts(facts, {
     effect: fx.effect,
@@ -102550,7 +102902,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     // The rate the session's animation clock ran at for this frame.
     speed: `${fx.speed}x`,
     effectRows: `${fx.made}made/${fx.reused}reused`,
-    effectOwn: own2,
+    effectOwn: own,
     fadeBasis: fx.basis,
     stateRev: String(fx.revision),
     fades: passages(fx.fades),
@@ -102615,8 +102967,8 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     },
     candidate: {
       session: sessionId2,
-      by: drawing2.by,
-      drawing: drawing2,
+      by: drawing.by,
+      drawing,
       // [LAW:no-ambient-temporal-coupling] Only active session reels need
       // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
       transition: shown?.usesSessionClock && record3 ? record3 : void 0,
@@ -102644,11 +102996,11 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   };
 }
 var faultOf = (level, kind, message, subject) => ({ level, kind, subject, message });
-var faultAbout = (level, about, message) => faultOf(
+var faultAbout = (level, about2, message) => faultOf(
   level,
-  about.kind,
+  about2.kind,
   message,
-  about.rule === "subject" ? about.subject : void 0
+  about2.rule === "subject" ? about2.subject : void 0
 );
 var sessionConfigName = (session) => `sessions/${session}/${SESSION_FILES.config}`;
 var DAEMON_EVENT_LEVELS = {
@@ -102834,11 +103186,11 @@ var TurnLog = class {
   };
   // [LAW:no-ambient-temporal-coupling] Each turn owns its lines through its
   // finalizer. None can enter a successor.
-  during(answer3) {
+  during(answer4) {
     if (this.active) throw new Error("renderer diagnostics already in scope");
     this.active = true;
     try {
-      const result = answer3();
+      const result = answer4();
       return this.lines === void 0 ? result : { ...result, diagnostics: this.lines };
     } finally {
       this.active = false;
@@ -102910,7 +103262,7 @@ function holdingMoveOf(event) {
       return {
         kind: "restart",
         sessions: event.sessions.map(
-          ({ context }) => context.sighting.sessionId
+          ({ context: context2 }) => context2.sighting.sessionId
         )
       };
     case "retire":
@@ -103313,9 +103665,9 @@ var lanesOf = (viewers) => Object.entries(viewers.lanes).map(([lane, seen]) => `
 
 // src/renderer/click.ts
 init_globals();
-function clickTurn({ verbs }, { click: click2, context, placementSeed, received }, effects, record3) {
+function clickTurn({ verbs }, { click: click2, context: context2, placementSeed, received }, effects, record3) {
   verbs.click(click2, {
-    context,
+    context: context2,
     received,
     effects,
     record: record3,
@@ -103394,19 +103746,18 @@ var ABSENT3 = { kind: "absent" };
 function parse2(text7) {
   if (text7 === null) return { kind: "none" };
   try {
-    return { kind: "document", root: parseDocument(text7) };
+    return { kind: "document", text: text7, root: parseDocument(text7) };
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
-    return { kind: "unparsed" };
+    return { kind: "unparsed", text: text7 };
   }
 }
-function readAt(text7, parsed2, at) {
-  if (text7 === null) return ABSENT3;
-  if (at.length === 0) return { kind: "file", text: text7 };
-  return parsed2.kind === "document" ? readOf(text7, nodeAt(parsed2.root, at)) : { kind: "file", text: text7 };
-}
-function readOf(text7, node) {
-  return node === void 0 ? ABSENT3 : heldOf(text7, node);
+function readAt(parsed2, at) {
+  if (parsed2.kind === "none") return ABSENT3;
+  if (parsed2.kind === "unparsed" || at.length === 0)
+    return { kind: "file", text: parsed2.text };
+  const node = nodeAt(parsed2.root, at);
+  return node === void 0 ? ABSENT3 : heldOf(parsed2.text, node);
 }
 var heldOf = (text7, node) => ({
   kind: "value",
@@ -103660,10 +104011,10 @@ function applyChanges(text7, changes, dialect = JSON5_DIALECT, proveRanges = fal
         kind: "moved",
         at: ancestor,
         read: "object",
-        found: readAt(current, parsed2, ancestor)
+        found: readAt(parsed2, ancestor)
       };
     const read3 = change.op === "insert" ? ABSENT3 : change.read;
-    const found3 = readAt(current, parsed2, change.at);
+    const found3 = readAt(parsed2, change.at);
     if (!sameRead(found3, read3)) {
       if (change.op === "replace" && read3.kind === "value" && found3.kind === "value" && !change.at.includes("settings") && (change.at[0] === "root" || change.at[0] === "presets" && change.at[2] === "root")) {
         const merged = mergePlacementSettings(
@@ -103696,28 +104047,22 @@ function movedAncestor(parsed2, at, enclosing) {
   return null;
 }
 function applied(text7, change, dialect) {
-  if (change.at.length === 0)
-    return change.op === "remove" ? null : change.text;
+  const [head2, ...rest3] = change.at;
+  if (head2 === void 0) return change.op === "remove" ? null : change.text;
+  const at = [head2, ...rest3];
   switch (change.op) {
     case "replace":
-      return setValue(text7, change.at, change.text, dialect);
+      return setValue(text7, at, change.text, dialect);
     case "insert":
-      if (change.enclosing)
-        return setValue(text7, change.at, change.text, dialect);
-      return insertValue(
-        text7,
-        change.at,
-        change.text,
-        dialect,
-        change.precedes
-      );
+      if (change.enclosing) return setValue(text7, at, change.text, dialect);
+      return insertValue(text7, at, change.text, dialect, change.precedes);
     case "remove": {
       const keep3 = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
-      const removed2 = deleteValue(text7, change.at, keep3);
+      const removed2 = deleteValue(text7, at, keep3);
       const whitespace = change.enclosing?.whitespace;
       if (whitespace === void 0) return removed2;
-      const parent = nodeAt(parseDocument(removed2), change.at.slice(0, keep3));
-      if (parent?.kind !== "object" || parent.entries.length || textOf2(removed2, parent).slice(1, -1).trim() !== "")
+      const parent = objectAt(parseDocument(removed2), at.slice(0, keep3));
+      if (parent === void 0 || parent.entries.length || textOf2(removed2, parent).slice(1, -1).trim() !== "")
         return removed2;
       const restored = removed2.slice(0, parent.span.start) + "{" + whitespace + "}" + removed2.slice(parent.span.end);
       return change.enclosing?.depth === -1 && restored === EMPTY_DOCUMENT ? null : restored;
@@ -103957,8 +104302,8 @@ var ConfigWrites = class {
   }
   // The open click answers the trust book for `dir`: it lands with the
   // click's changes.
-  answer(dir, answer3) {
-    this.answers.push({ origin: this.held().origin, dir, answer: answer3 });
+  answer(dir, answer4) {
+    this.answers.push({ origin: this.held().origin, dir, answer: answer4 });
   }
   // The open click is over. Its changes and its answers join its turn's
   // effects, and its consequence waits for them; a click that changed no file
@@ -104026,13 +104371,13 @@ var ConfigWrites = class {
           layers
         }
       ],
-      ...answers.map(({ origin: origin2, dir, answer: answer3 }) => ({
+      ...answers.map(({ origin: origin2, dir, answer: answer4 }) => ({
         kind: "approve-repo",
         id: this.mint(),
         session,
         origin: origin2,
         dir,
-        answer: answer3
+        answer: answer4
       }))
     ];
     runInAction(() => {
@@ -104272,8 +104617,8 @@ function sessionConfigTaking(config, settings) {
       refused: `this session's config cannot take a setting until it reads: ${refusal2}`
     };
   for (const [key, pick2] of settings) {
-    const refused2 = refusedPick(key, pick2) ?? addressTaken(config, key);
-    if (refused2 !== null) return { refused: refused2 };
+    const refused3 = refusedPick(key, pick2) ?? addressTaken(config, key);
+    if (refused3 !== null) return { refused: refused3 };
   }
   return {
     text: sessionConfigWith(
@@ -104376,8 +104721,8 @@ var SessionState = class {
         lost.push(`legacy ${key} kept in session-state: ${why}`);
       } else if (isSettingKey(key)) {
         settings.push([key, raw]);
-        const refused2 = refusedPick(key, raw);
-        if (refused2 !== null) lost.push(`${refused2}, so it is dropped`);
+        const refused3 = refusedPick(key, raw);
+        if (refused3 !== null) lost.push(`${refused3}, so it is dropped`);
         continue;
       }
       values2.set(key, raw);
@@ -104653,7 +104998,7 @@ function movedKeys(from, to2) {
     (key) => from.values.get(key) !== to2.values.get(key)
   );
 }
-function previous(timeline, current, context) {
+function previous(timeline, current, context2) {
   const invalid = /* @__PURE__ */ new Set();
   const values2 = new Map(current.values);
   let destination = null;
@@ -104666,7 +105011,7 @@ function previous(timeline, current, context) {
       to: visit.to.values.get(key)
     }));
     if (!step4.every(
-      ({ key, from, to: to2 }) => values2.get(key) === to2 && (from === void 0 || context.gate.validate(key, from).ok)
+      ({ key, from, to: to2 }) => values2.get(key) === to2 && (from === void 0 || context2.gate.validate(key, from).ok)
     )) {
       invalid.add(visit);
       continue;
@@ -104721,9 +105066,9 @@ var NavigationHistory = class {
       })
     );
   }
-  depth(sessionId2, store, context) {
+  depth(sessionId2, store, context2) {
     const timeline = this.timelines.get(sessionId2);
-    return timeline === void 0 || timeline.cursor === 0 ? 0 : previous(timeline, capture2(store, sessionId2, context), context).depth;
+    return timeline === void 0 || timeline.cursor === 0 ? 0 : previous(timeline, capture2(store, sessionId2, context2), context2).depth;
   }
   // [LAW:no-ambient-temporal-coupling] The transition and its navigation
   // cursor are staged alongside the click's settings. A guarded write that
@@ -104748,16 +105093,16 @@ var NavigationHistory = class {
     return {
       choose: (sid, writes2, contextOf) => {
         if (!before.has(sid) && writes2.some(({ key }) => isNavigationKey(key))) {
-          const context = contextOf();
-          before.set(sid, { view: capture2(store, sid, context), context });
+          const context2 = contextOf();
+          before.set(sid, { view: capture2(store, sid, context2), context: context2 });
         }
         choose(sid, writes2);
       },
-      back: (sid, context) => {
+      back: (sid, context2) => {
         endVisit(sid);
         const timeline = timelineOf2(sid);
-        const at = capture2(store, sid, context);
-        const { destination, invalid } = previous(timeline, at, context);
+        const at = capture2(store, sid, context2);
+        const { destination, invalid } = previous(timeline, at, context2);
         const discarded = invalid.size;
         const cursor = Math.max(0, timeline.cursor - discarded - 1);
         next3.set(sid, {
@@ -105127,8 +105472,8 @@ function heldWrites(store) {
   };
   const writes2 = (sessionId2) => held.get(sessionId2) ?? /* @__PURE__ */ new Map();
   const get3 = (sessionId2, key) => {
-    const own2 = writes2(sessionId2);
-    return own2.has(key) ? own2.get(key) : store.get(sessionId2, key);
+    const own = writes2(sessionId2);
+    return own.has(key) ? own.get(key) : store.get(sessionId2, key);
   };
   return {
     get: get3,
@@ -105639,7 +105984,7 @@ function buildDisclosureNest(config) {
   const inside = /* @__PURE__ */ new Map();
   const members = /* @__PURE__ */ new Map();
   const hung = /* @__PURE__ */ new Map();
-  const known = (d) => {
+  const known2 = (d) => {
     members.set(d.key, (members.get(d.key) ?? /* @__PURE__ */ new Set()).add(d.member));
   };
   const note = (parent, child) => {
@@ -105653,7 +105998,7 @@ function buildDisclosureNest(config) {
       return;
     }
     for (const child of triggeredBy(preset, node)) {
-      known(child);
+      known2(child);
       hung.set(idOf2(child), child);
       for (const parent of enclosing) note(parent, child);
     }
@@ -105666,7 +106011,7 @@ function buildDisclosureNest(config) {
   }
   for (const decl of Object.values(config.actions)) {
     const toggled = disclosureOfAction(decl);
-    if (toggled !== void 0) known(toggled);
+    if (toggled !== void 0) known2(toggled);
   }
   for (const [key, parents] of declaredWithin) {
     for (const member of members.get(key) ?? []) {
@@ -105775,6 +106120,23 @@ function closingView(store, nestOf2, log) {
 
 // src/renderer/config-file-store.ts
 init_globals();
+
+// src/config/write-rule.ts
+init_globals();
+var loadForWrite = (source2, home) => loadSnapshot(source2, home, DEFAULT_DSL_CONFIG, { warned: () => {
+} });
+function writeRefusal(before, after, written2) {
+  const took = new Set(before.layers.map((l) => l.path));
+  const blamed = after.broken.filter(
+    (b) => written2.has(b.file) || took.has(b.file)
+  );
+  if (blamed.length === 0) return null;
+  return `refused: ${blamed.map(
+    ({ file, message }) => written2.has(file) ? `${file} would not load after this write \u2014 ${message}` : `this write would leave ${file} out of the bar \u2014 ${message}`
+  ).join("\n")}`;
+}
+
+// src/renderer/config-file-store.ts
 function persistValueText(key, raw) {
   const lifted = persistedValueOf(requireValueTarget(key), raw);
   if ("reason" in lifted) {
@@ -105802,28 +106164,28 @@ function authoredLayout(node) {
     return id3 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id3, settings, when };
   }
   if (node.kind === "container") {
-    const { kind, direction, children: children2, ...own2 } = node;
+    const { kind, direction, children: children2, ...own } = node;
     return {
       [direction === "horizontal" ? "h" : "v"]: children2.map(authoredLayout),
-      ...own2
+      ...own
     };
   }
   return node;
 }
 function authoredFragment(fragment) {
   if (!isRowsFragment(fragment)) return authoredLayout(fragment);
-  const { rows, ...own2 } = fragment;
+  const { rows, ...own } = fragment;
   return {
     rows: Object.fromEntries(
       Object.entries(rows).map(([name, row]) => [name, authoredLayout(row)])
     ),
-    ...own2
+    ...own
   };
 }
-function requireDeclared(doc, own2, inherited, key) {
-  if (!has2(doc, own2) && inherited === void 0) {
+function requireDeclared(doc, own, inherited, key) {
+  if (!has2(doc, own) && inherited === void 0) {
     throw new BadVerbArgs(
-      `cannot edit ${key}: neither the config file nor the layers beneath it declare ${own2.join(".")}`
+      `cannot edit ${key}: neither the config file nor the layers beneath it declare ${own.join(".")}`
     );
   }
 }
@@ -105876,10 +106238,10 @@ function inheritedRootLayer(path42, root) {
   };
 }
 function presetLayer(doc, under2, preset) {
-  const own2 = ["presets", preset];
-  const path42 = [...own2, "root"];
+  const own = ["presets", preset];
+  const path42 = [...own, "root"];
   const inherited = under2.presets[preset];
-  requireDeclared(doc, own2, inherited, path42.join("."));
+  requireDeclared(doc, own, inherited, path42.join("."));
   const layer = fileLayer(doc, path42) ?? inheritedRootLayer(path42, inherited?.root);
   return layer !== null && restagesFragment(layer.fragment) ? layer : null;
 }
@@ -105958,33 +106320,36 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
 }
 function seenBy(layer, read3) {
   const held = (layers) => layers.flatMap((l) => {
-    const text7 = requireLayerText(l.path, read3(l.path));
-    return text7 === null ? [] : [heldLayer(l, text7)];
+    const content = read3(l.path);
+    return content.kind === "absent" ? [] : [{ ...l, content }];
   });
   const { chain } = layer.snapshot;
-  return {
+  const own = read3(layer.path);
+  let before;
+  const seen = {
     ...layer,
     below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
-    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role)))
+    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
+    before: () => before ??= chainOver(seen, own)
   };
+  return seen;
 }
-function heldLayer(layer, text7) {
+function heldLayer(layer, content) {
   return {
     role: layer.role,
     path: layer.path,
-    content: { kind: "text", text: text7 },
-    listed: layer.listed,
-    text: text7
+    content,
+    listed: layer.listed
   };
 }
 function heldSnapshot(into, layers) {
   return { ...into.snapshot, chain: layers };
 }
 function commit2(store, into, before, after, promise) {
-  const will = loadOrRefuse(into, after);
-  let held;
-  const was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
-  refuseNewDrops(into, was, will);
+  const will = chainOver(into, contentOfText(after));
+  const was = into.before;
+  refuseBreaking(into, was, will);
+  refuseNewDrops(was, will);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
@@ -106023,53 +106388,26 @@ function writtenOnly(into, read3) {
   }
 }
 function hiddenBy(into, was, will) {
-  if (was === null) return [];
+  if (leftOut(was, into.path)) return [];
   const drawn = new Set(changedPaths(topConfig(was), topConfig(will)));
   return changedPaths(
     writtenConfig(into, was),
     writtenConfig(into, will)
   ).filter((p2) => !drawn.has(p2));
 }
-function loadedOrNull(into, text7) {
-  try {
-    return chainOver(into, text7);
-  } catch (e) {
-    if (e instanceof ConfigError) return null;
-    throw e;
-  }
-}
 function inheritedOf(into) {
-  try {
-    return inheritedConfig(
-      heldSnapshot(into, into.below),
-      into.home,
-      DEFAULT_DSL_CONFIG
-    );
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: a layer beneath ${into.path} does not load \u2014 ${e.message}`
-    );
-  }
+  const before = into.before();
+  const beneath = new Set(into.below.map((l) => l.path));
+  return before.layers.filter((l) => beneath.has(l.path)).at(-1)?.config ?? before.base;
 }
-function chainOver(into, text7) {
-  return loadLayers(into, layersOver(into, text7));
+function chainOver(into, content) {
+  return loadLayers(into, layersOver(into, content));
 }
-function layersOver(into, text7) {
-  return [
-    ...into.below,
-    ...text7 !== null ? [heldLayer(into, text7)] : [],
-    ...into.above
-  ];
+function layersOver(into, content) {
+  return [...into.below, heldLayer(into, content), ...into.above];
 }
 function loadLayers(into, layers) {
-  return loadSnapshot(
-    heldSnapshot(into, layers),
-    into.home,
-    DEFAULT_DSL_CONFIG,
-    { warned: () => {
-    } }
-  );
+  return loadForWrite(heldSnapshot(into, layers), into.home);
 }
 function writtenConfig(into, chain) {
   const upTo = /* @__PURE__ */ new Set([...into.below.map((l) => l.path), into.path]);
@@ -106094,27 +106432,26 @@ function isPlainObject4(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 function proveLoads(layer, text7, read3) {
-  return loadOrRefuse(seenBy(layer, read3), text7).config;
+  const into = seenBy(layer, read3);
+  const will = chainOver(into, contentOfText(text7));
+  refuseBreaking(into, into.before, will);
+  return will.config;
 }
-function loadOrRefuse(into, text7) {
-  try {
-    return chainOver(into, text7);
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: the config file would not load after this click \u2014 ${e.message}`
-    );
-  }
+var leftOut = (chain, file) => chain.broken.some((b) => b.file === file);
+function refuseBreaking(into, was, will) {
+  const refusal2 = writeRefusal(was(), will, /* @__PURE__ */ new Set([into.path]));
+  if (refusal2 !== null) throw new BadVerbArgs(refusal2);
 }
-function refuseNewDrops(into, was, will) {
-  if (will.dropped.length === 0) return;
+function refuseNewDrops(was, will) {
   const prior = was();
-  if (prior === null) return;
   const issuesOf = (chain) => chain.dropped.flatMap(
     (e) => e.issues.map((issue2) => ({ file: e.file, issue: issue2 }))
   );
   const held = new Set(
-    issuesOf(prior).map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
+    [
+      ...issuesOf(prior),
+      ...issuesOf(will).filter(({ file }) => leftOut(prior, file))
+    ].map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
   );
   const added = issuesOf(will).filter(
     ({ file, issue: issue2 }) => !held.has(`${file}\0${issue2.message}`)
@@ -106152,14 +106489,7 @@ function barAt(store, layer, at) {
   return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
 }
 function barOver(into, text7, at) {
-  try {
-    return loadLayers(into, chainAt(layersOver(into, text7), at)).config;
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: the files up to ${levelName(at)} do not load \u2014 ${e.message}`
-    );
-  }
+  return loadLayers(into, chainAt(layersOver(into, contentOfText(text7)), at)).config;
 }
 var levelName = (at) => at === "every" ? "every level" : `the ${at} level`;
 function writeSettings(store, layer, pairs3, placements, promise) {
@@ -106210,8 +106540,8 @@ function byAddress(text7, file, { id: id3, segment, setting, value }) {
     JSON5_DIALECT
   );
 }
-function onNode(text7, under2, file, preset, { id: id3, setting, value }, own2 = (text8) => text8) {
-  const acc = own2(text7, under2, preset, id3);
+function onNode(text7, under2, file, preset, { id: id3, setting, value }, own = (text8) => text8) {
+  const acc = own(text7, under2, preset, id3);
   const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
   const set2 = placement.unit === null ? setPlacementSetting(acc, placement.path, id3, setting, json5Text(value)) : null;
   if (set2 === null) {
@@ -106223,20 +106553,20 @@ function onNode(text7, under2, file, preset, { id: id3, setting, value }, own2 =
 }
 function ownRow(text7, under2, preset, id3) {
   const doc = parseDocument(text7);
-  const own2 = ["presets", preset, "root"];
+  const own = ["presets", preset, "root"];
   for (const [row, { path: path42, unit, node }] of cascadeOf(doc, under2, preset)) {
     if (!hasSegmentRef(node, id3)) continue;
-    if (own2.every((key, i) => path42[i] === key)) return text7;
+    if (own.every((key, i) => path42[i] === key)) return text7;
     const rowText = unit === null ? movableTextOf(text7, node) : json5Text(unit.value);
     if (row !== TREE_BLOCK) {
-      return setValue(text7, [...own2, "rows", row], rowText, JSON5_DIALECT);
+      return setValue(text7, [...own, "rows", row], rowText, JSON5_DIALECT);
     }
     if (presetLayer(doc, under2, preset) !== null) {
       throw new BadVerbArgs(
         `cannot give preset "${preset}" its own copy of ${path42.join(".")}: it already stages rows of its own over that tree`
       );
     }
-    return setValue(text7, own2, rowText, JSON5_DIALECT);
+    return setValue(text7, own, rowText, JSON5_DIALECT);
   }
   return text7;
 }
@@ -106262,6 +106592,7 @@ function deleteValues(store, layer, keys3) {
   commit2(store, into, before, after, layerLetsGo);
 }
 var SAVED_PRESET_PREFIX = "custom-";
+var MINTED_NAME = new RegExp(`${SAVED_PRESET_PREFIX}\\d+`, "g");
 function presetKeys(doc) {
   const declared = nodeAt(doc, ["presets"]);
   return declared?.kind === "object" ? declared.entries.map((e) => e.key) : [];
@@ -106270,16 +106601,13 @@ function freePresetName(doc, under2, into) {
   const taken2 = /* @__PURE__ */ new Set([
     ...Object.keys(under2.presets),
     ...presetKeys(doc),
-    // Each layer above as the loader reads it (duplicate keys and all): the
-    // editor refuses files the loader renders.
-    ...into.above.flatMap((l) => {
-      const syntax = parseJson5Syntax(l.text);
-      if (syntax.kind === "invalid")
-        throw new BadVerbArgs(
-          `refused: ${l.path}, above ${into.path}, does not load \u2014 ${new ConfigError(l.path, [syntax.issue]).message}`
-        );
-      const presets = isPlainObject4(syntax.value) ? syntax.value.presets : void 0;
-      return isPlainObject4(presets) ? Object.keys(presets) : [];
+    // [LAW:single-enforcer] Every name a neighbour could declare, read off
+    // its text whether or not it loads: a minted name is never one a file
+    // holds, so fixing a broken file never merges two presets.
+    ...[...into.below, ...into.above].flatMap((l) => {
+      if (l.content.kind !== "text")
+        throw new BadVerbArgs(`refused: ${unreadNeighbourWithholds(l.path)}`);
+      return [...l.content.text.matchAll(MINTED_NAME)].map(([name]) => name);
     })
   ]);
   return Array.from(
@@ -106322,15 +106650,15 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const { text: text7, doc } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const name = freePresetName(doc, under2, into);
-  const own2 = ["presets", name];
-  const source2 = loadOrRefuse(into, before);
+  const own = ["presets", name];
+  const source2 = chainOver(into, contentOfText(before));
   const visible = topConfig(source2);
   const preset = visible.presets[from];
   requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
   const rootText = copiedRoot(source2, into, from);
   const copied3 = [
-    ...rootText === void 0 ? [] : [[[...own2, "root"], rootText]],
-    ...Object.keys(globals).length === 0 ? [] : [[[...own2, "globals"], json5Text(globals)]]
+    ...rootText === void 0 ? [] : [[[...own, "root"], rootText]],
+    ...Object.keys(globals).length === 0 ? [] : [[[...own, "globals"], json5Text(globals)]]
   ];
   const pinned = picks.map(([field2, raw]) => {
     const key = presetGlobalsKey(name, field2);
@@ -106341,7 +106669,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
   });
   const after = [...copied3, ...pinned].reduce(
     (text8, [at, value]) => setValue(text8, at, value, JSON5_DIALECT),
-    setValue(text7, own2, "{}", JSON5_DIALECT)
+    setValue(text7, own, "{}", JSON5_DIALECT)
   );
   const placed3 = writtenOnly(
     into,
@@ -106371,17 +106699,17 @@ function deletePreset(store, layer, name) {
       `cannot delete preset "${name}": a layer beneath ${into.path} declares it \u2014 reset its settings instead`
     );
   }
-  const own2 = ["presets", name];
+  const own = ["presets", name];
   const before = requireLayerText(into.path, store.read(into.path));
   const { text: text7, doc } = editedText(into.path, before);
-  if (nodeAt(doc, own2) === void 0) {
+  if (nodeAt(doc, own) === void 0) {
     throw new BadVerbArgs(
-      `cannot delete preset "${name}": ${into.path} declares no ${own2.join(".")} \u2014 the bar you clicked is stale; it reloads on the next render`
+      `cannot delete preset "${name}": ${into.path} declares no ${own.join(".")} \u2014 the bar you clicked is stale; it reloads on the next render`
     );
   }
   const selected2 = nodeAt(doc, ["globals", "preset"]);
   const paths2 = [
-    own2,
+    own,
     ...selected2?.kind === "string" && selected2.value === name ? [["globals", "preset"]] : []
   ];
   commit2(
@@ -106413,7 +106741,7 @@ function applyLayoutOp(store, layer, key, op, suffix) {
     op,
     suffix,
     () => {
-      const config = loadOrRefuse(into, authored).config;
+      const config = chainOver(into, contentOfText(authored)).config;
       return presetNames(config.presets).map(
         (preset) => presetRoot(config, preset).node
       );
@@ -106544,7 +106872,7 @@ var setState = (rest3, ctx) => writeState([{ pairs: rest3 }], ctx);
 function writeState(batches, ctx) {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = config.gates.state;
   const validated = [];
   const finalWrites = /* @__PURE__ */ new Map();
   const explicitWrites = /* @__PURE__ */ new Set();
@@ -106613,7 +106941,7 @@ function writeState(batches, ctx) {
 }
 var STEP_INT_RE = /^-?\d+$/;
 function stepWithin(current, by, min2, max2, domain2) {
-  if (domain2 && domain2 !== "bool" && "min" in domain2 && domain2.multipleOf !== void 0) {
+  if (domain2?.kind === "range" && domain2.multipleOf !== void 0) {
     const issue2 = stepDeltaIssue(domain2, by);
     if (issue2) throw new BadVerbArgs(issue2);
     return Math.max(min2, Math.min(max2, current + by));
@@ -106640,7 +106968,7 @@ var stepState = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const config = sessionConfig(ctx);
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = config.gates.state;
   const params = gate2.rangeParamsFor(key);
   if (!params) {
     throw new BadVerbArgs(
@@ -106799,7 +107127,7 @@ function sessionConfig(ctx) {
 }
 function menuContext(ctx, sid, config) {
   return {
-    gate: ctx.gates.state.gateFor(config)
+    gate: config.gates.state
   };
 }
 function nestOf(origin, config) {
@@ -106844,7 +107172,7 @@ var setConfig = (args, ctx) => {
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate2 = ctx.gates.config.gateFor(config);
+  const gate2 = config.gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `set-config: <key>/<value> is required (have keys: ${gate2.listKeys().join(", ")})`
@@ -106885,7 +107213,7 @@ var stepConfig = (args, ctx) => {
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate2 = ctx.gates.config.gateFor(config);
+  const gate2 = config.gates.config;
   const params = gate2.rangeParamsFor(key);
   if (!params) {
     throw new BadVerbArgs(
@@ -107163,7 +107491,7 @@ var save = (args, ctx) => {
     ctx.finishEdit("save");
     return;
   }
-  const gate2 = ctx.gates.state.gateFor(drawn);
+  const gate2 = drawn.gates.state;
   const pairs3 = drafts.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
@@ -107233,7 +107561,7 @@ var savePreset = (args, ctx) => {
     config,
     (key) => ctx.sessionState.get(sid, key)
   );
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = config.gates.state;
   const picks = snapshot.picks.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save-preset: ${result.reason}`);
@@ -107305,11 +107633,11 @@ var resetConfig = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys3 } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session)).listKeys();
-  const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known.includes(k));
+  const known2 = ctx.configFor(origin, ctx.session).gates.config.listKeys();
+  const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known2.includes(k));
   if (unknown2.length > 0) {
     throw new BadVerbArgs(
-      `reset-config: unknown config key "${unknown2.join('", "')}" (have: ${known.join(", ")})`
+      `reset-config: unknown config key "${unknown2.join('", "')}" (have: ${known2.join(", ")})`
     );
   }
   const into = heldLayer2(ctx, origin, role);
@@ -107330,7 +107658,7 @@ var applyLayoutOp2 = (args, ctx) => {
     args: [key = "", opToken = ""]
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
+  const gate2 = ctx.configFor(origin, ctx.session).gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate2.listKeys().join(", ")})`
@@ -107513,8 +107841,8 @@ function foldEffects(steps2, log, perform, recordErrors) {
     throw operational ? new Error(message) : new BadVerbArgs(message);
   }
 }
-function journaled(verb, sid, context, ctx, effects, handler, received, animate = false, ruleSeeds) {
-  const held = context?.session === sid ? context : null;
+function journaled(verb, sid, context2, ctx, effects, handler, received, animate = false, ruleSeeds) {
+  const held = context2?.session === sid ? context2 : null;
   const origin = held?.durable.origin ?? null;
   ctx.configWrites.begin(verb, () => {
     if (origin === null)
@@ -107814,8 +108142,8 @@ function runClick(click2, ctx) {
     click2.ruleSeeds && new Map(Object.entries(click2.ruleSeeds))
   );
 }
-function closeIdleMenus(sid, context, idle, ctx, effects) {
-  journaled("menu-idle", sid, context, ctx, effects, (c) => {
+function closeIdleMenus(sid, context2, idle, ctx, effects) {
+  journaled("menu-idle", sid, context2, ctx, effects, (c) => {
     const origin = c.context?.durable.origin ?? null;
     const nests = [
       nestOf(origin, (of) => c.configFor(of, sid)),
@@ -107854,7 +108182,7 @@ function closeIdleMenus(sid, context, idle, ctx, effects) {
 function verbsOver(ctx) {
   return {
     click: (click2, facts) => runClick(click2, { ...ctx, ...facts }),
-    closeIdle: (sessionId2, context, idle, effects) => closeIdleMenus(sessionId2, context, idle, ctx, effects),
+    closeIdle: (sessionId2, context2, idle, effects) => closeIdleMenus(sessionId2, context2, idle, ctx, effects),
     changeDone: (id3, outcome, effects) => changeDone(ctx, id3, outcome, effects),
     landing: () => ctx.configWrites.landing()
   };
@@ -107903,6 +108231,21 @@ function heardContextOf(req) {
 
 // src/daemon/foundations/session-sighting.ts
 init_globals();
+var SECTIONS = [
+  "totalCostUsd",
+  "costMetrics",
+  "contextWindow",
+  "fiveHour",
+  "sevenDay"
+];
+var SECTION_FACT = {
+  totalCostUsd: "cost",
+  costMetrics: "costMetrics",
+  contextWindow: "context",
+  fiveHour: "fiveHour",
+  sevenDay: "sevenDay"
+};
+var RATE_WINDOWS = ["fiveHour", "sevenDay"];
 function sightingOfHook(hook, agent, session, {
   sections,
   facts: agentFacts,
@@ -107936,31 +108279,28 @@ function sightingOfHook(hook, agent, session, {
       }
     };
   }
-  const fiveHour = sections.fiveHour.kind === "ok" ? {
-    usedPercentage: sections.fiveHour.value.used_percentage,
-    resetsAt: sections.fiveHour.value.resets_at
-  } : void 0;
-  const sevenDay = sections.sevenDay.kind === "ok" ? {
-    usedPercentage: sections.sevenDay.value.used_percentage,
-    resetsAt: sections.sevenDay.value.resets_at
-  } : void 0;
-  if (fiveHour !== void 0 || sevenDay !== void 0)
-    facts.rateLimits = {
-      ...fiveHour !== void 0 && { fiveHour },
-      ...sevenDay !== void 0 && { sevenDay }
-    };
+  const rateLimits = Object.fromEntries(
+    RATE_WINDOWS.flatMap((window2) => {
+      const section = sections[window2];
+      return section.kind === "ok" ? [
+        [
+          window2,
+          {
+            usedPercentage: section.value.used_percentage,
+            resetsAt: section.value.resets_at
+          }
+        ]
+      ] : [];
+    })
+  );
+  if (Object.keys(rateLimits).length > 0) facts.rateLimits = rateLimits;
   Object.assign(facts, agentFacts);
-  const factsFailed = {};
-  if (sections.totalCostUsd.kind === "failed")
-    factsFailed.cost = sections.totalCostUsd.reason;
-  if (sections.costMetrics.kind === "failed")
-    factsFailed.costMetrics = sections.costMetrics.reason;
-  if (sections.contextWindow.kind === "failed")
-    factsFailed.context = sections.contextWindow.reason;
-  if (sections.fiveHour.kind === "failed")
-    factsFailed.fiveHour = sections.fiveHour.reason;
-  if (sections.sevenDay.kind === "failed")
-    factsFailed.sevenDay = sections.sevenDay.reason;
+  const factsFailed = Object.fromEntries(
+    SECTIONS.flatMap((section) => {
+      const read3 = sections[section];
+      return read3.kind === "failed" ? [[SECTION_FACT[section], read3.reason]] : [];
+    })
+  );
   const pid2 = namedPid ?? (agent.client.kind === "child" ? sanitizePid(reportedPid) : void 0);
   const fields4 = passthroughFieldsOf(hook, agent.hook.privateFields);
   return {
@@ -108029,28 +108369,31 @@ function omitKeys(value, keys3) {
   return entries2.length > 0 ? Object.fromEntries(entries2) : void 0;
 }
 function sectionsOfSighting(sighting2) {
-  const { facts, factsFailed } = sighting2;
+  const facts = sighting2.facts ?? {};
+  const factsFailed = sighting2.factsFailed ?? {};
+  const failure2 = (section) => factsFailed[SECTION_FACT[section]];
   const outcome = (value, reason) => reason !== void 0 ? failed(reason, "parse") : value !== void 0 ? ok(value) : ABSENT;
   const rateWindow = (window2, reason) => outcome(
-    window2 === void 0 || window2 === null ? void 0 : {
+    window2 == null ? void 0 : {
       used_percentage: window2.usedPercentage,
       resets_at: window2.resetsAt
     },
     reason
   );
+  const rateLimits = facts.rateLimits ?? {};
   return {
-    totalCostUsd: outcome(facts?.costUsd, factsFailed?.cost),
+    totalCostUsd: outcome(facts.costUsd, failure2("totalCostUsd")),
     costMetrics: outcome(
-      facts?.durationMs !== void 0 && facts?.apiDurationMs !== void 0 && facts?.linesAdded !== void 0 && facts?.linesRemoved !== void 0 ? {
+      facts.durationMs !== void 0 && facts.apiDurationMs !== void 0 && facts.linesAdded !== void 0 && facts.linesRemoved !== void 0 ? {
         total_duration_ms: facts.durationMs,
         total_api_duration_ms: facts.apiDurationMs,
         total_lines_added: facts.linesAdded,
         total_lines_removed: facts.linesRemoved
       } : void 0,
-      factsFailed?.costMetrics
+      failure2("costMetrics")
     ),
     contextWindow: outcome(
-      facts?.context === void 0 ? void 0 : {
+      facts.context === void 0 ? void 0 : {
         context_window_size: facts.context.windowSize,
         ...facts.context.usedPercentage !== void 0 && {
           used_percentage: facts.context.usedPercentage
@@ -108066,34 +108409,34 @@ function sectionsOfSighting(sighting2) {
           }
         }
       },
-      factsFailed?.context
+      failure2("contextWindow")
     ),
-    fiveHour: rateWindow(facts?.rateLimits?.fiveHour, factsFailed?.fiveHour),
-    sevenDay: rateWindow(facts?.rateLimits?.sevenDay, factsFailed?.sevenDay)
+    fiveHour: rateWindow(rateLimits.fiveHour, failure2("fiveHour")),
+    sevenDay: rateWindow(rateLimits.sevenDay, failure2("sevenDay"))
   };
 }
 
 // src/renderer/world-states.ts
-var takenRequestOf = (context) => ({
-  ...context,
-  sections: sectionsOfSighting(context.sighting)
+var takenRequestOf = (context2) => ({
+  ...context2,
+  sections: sectionsOfSighting(context2.sighting)
 });
 var WorldStates = class {
   live = observable.map(void 0, {
     deep: false
   });
-  open(context, document) {
-    const session = context.sighting.sessionId;
+  open(context2, document) {
+    const session = context2.sighting.sessionId;
     if (document.session !== session)
       throw new Error(
         `world state for session ${JSON.stringify(document.session)} arrived with context for ${JSON.stringify(session)}`
       );
     const held = this.live.get(session);
     const next3 = nextDocument(document, held?.document);
-    if (held?.context === context && held.document === next3) return;
-    const request2 = held?.context === context ? held.request : takenRequestOf(context);
+    if (held?.context === context2 && held.document === next3) return;
+    const request2 = held?.context === context2 ? held.request : takenRequestOf(context2);
     runInAction(
-      () => this.live.set(session, { context, request: request2, document: next3 })
+      () => this.live.set(session, { context: context2, request: request2, document: next3 })
     );
   }
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.
@@ -108209,7 +108552,8 @@ function sessionSource(deps) {
           ),
           picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
-          layers: layerFlags(writableRoles(configAccess()))
+          layers: layerFlags(writableRoles(configAccess())),
+          presetSave: presetSaveIssue(configAccess())
         },
         history: deps.history(sessionId2),
         back: deps.navigation(sessionId2, state.config)
@@ -108317,7 +108661,6 @@ function buildSourceKindIndex(config) {
     index.set(name, sourceKindOf(decl));
   }
   for (const [segName, seg2] of Object.entries(config.segments)) {
-    if (!seg2.vars) continue;
     for (const [varName, decl] of Object.entries(seg2.vars)) {
       index.set(`${segName}.${varName}`, sourceKindOf(decl));
     }
@@ -108403,7 +108746,8 @@ function legacyGlobals(globals) {
 }
 function introspectConfig(state, settingsAnimation = true, settingsSchema) {
   if (!state) return null;
-  const config = state.config;
+  const { gates: _gates, ...merged } = state.config;
+  const config = authoredConfig(merged);
   const projected = supportsHarmonySettings(settingsSchema) ? config : {
     ...config,
     globals: legacyGlobals(config.globals),
@@ -108547,10 +108891,10 @@ function mainRenderer(parts, stores) {
           // A session's offer and its opening are steps of their own: an
           // offer that throws still records the latest config, and the
           // session's context still opens over it.
-          ...event.sessions.flatMap(({ context, worldState }) => [
-            () => offered(context.requested),
+          ...event.sessions.flatMap(({ context: context2, worldState }) => [
+            () => offered(context2.requested),
             () => notify2(
-              { kind: "context", context, worldState },
+              { kind: "context", context: context2, worldState },
               record3,
               effects,
               frames
@@ -108569,14 +108913,14 @@ function mainRenderer(parts, stores) {
         return;
       }
       case "context": {
-        const { context, worldState } = event;
-        const session = context.sighting.sessionId;
+        const { context: context2, worldState } = event;
+        const session = context2.sighting.sessionId;
         const previous2 = parts.worldStates.contextOf(session);
-        const origin = context.requested;
+        const origin = context2.requested;
         runInAction(() => {
-          parts.worldStates.open(context, worldState);
+          parts.worldStates.open(context2, worldState);
           contextFacts(parts.worldStates.requestOf(session), record3);
-          noteFacts(record3, { encoding: context.encoding });
+          noteFacts(record3, { encoding: context2.encoding });
           const editMoved = parts.edits.moved(session, origin);
           if (editMoved || previous2 !== null && originKey(previous2.durable.origin) !== originKey(origin))
             parts.renderCache.retireSession(session);
@@ -108675,9 +109019,9 @@ function mainRenderer(parts, stores) {
       case "click": {
         const { click: click2 } = event;
         const live = click2.scope === "session" ? parts.worldStates.contextOf(click2.session) : null;
-        const context = click2.scope === "session" ? live ?? event.context : null;
-        if (context !== null) {
-          const { origin } = context.durable;
+        const context2 = click2.scope === "session" ? live ?? event.context : null;
+        if (context2 !== null) {
+          const { origin } = context2.durable;
           if (event.coldConfig !== void 0) {
             const offered = event.context?.durable.origin;
             if (offered !== void 0 && originKey(offered) === originKey(origin))
@@ -108687,11 +109031,11 @@ function mainRenderer(parts, stores) {
             throw new Error(
               `no configuration for this click's origin ${originKey(origin)}`
             );
-          if (parts.edits.moved(context.session, origin))
-            parts.renderCache.retireSession(context.session);
+          if (parts.edits.moved(context2.session, origin))
+            parts.renderCache.retireSession(context2.session);
         }
         const prior = click2.scope === "session" ? parts.edits.view.revision(click2.session) : void 0;
-        clickTurn(parts, { ...event, context }, effects, record3);
+        clickTurn(parts, { ...event, context: context2 }, effects, record3);
         if (click2.scope === "session" && prior !== parts.edits.view.revision(click2.session))
           feeds.wake(click2.session, "interaction", time.tick);
         return;
@@ -108757,8 +109101,8 @@ function mainRenderer(parts, stores) {
       const landing2 = parts.verbs.landing();
       for (const origin of [
         ...parts.worldStates.sessions().flatMap((session) => {
-          const context = parts.worldStates.contextOf(session);
-          return context === null ? [] : [context.durable.origin];
+          const context2 = parts.worldStates.contextOf(session);
+          return context2 === null ? [] : [context2.durable.origin];
         }),
         ...landing2 === null ? [] : [landing2]
       ])
@@ -108921,7 +109265,6 @@ function bootedOf(boot) {
 function build(booted, attached, settingsChanged) {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
-  const gates = createGates();
   const time = new TurnTime();
   const now3 = () => time.at;
   const log = turnLog.add;
@@ -108943,7 +109286,6 @@ function build(booted, attached, settingsChanged) {
       editRevision: (origin, sid) => edits.revision(origin, sid),
       currentRequest: (session) => worldStates.requestOf(session),
       log,
-      gates,
       // [LAW:single-enforcer] What every session's view draws from: its payload
       // composed over its world state, its request, its picks and its
       // histories' depths.
@@ -108958,7 +109300,7 @@ function build(booted, attached, settingsChanged) {
           sessionId2,
           sessionState,
           {
-            gate: gates.state.gateFor(config)
+            gate: config.gates.state
           }
         )
       })
@@ -109029,7 +109371,6 @@ function build(booted, attached, settingsChanged) {
   );
   const verbCtx = {
     tick: () => time.tick,
-    gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
     locations: booted.locations,
@@ -109247,6 +109588,7 @@ function localLink(name, build2, restore, retire) {
     }
   };
   return {
+    kind: "windowless",
     renderer,
     // [LAW:single-enforcer] Each turn timed around its answer, on the host's
     // clock, which the renderer's process is.
@@ -109254,6 +109596,8 @@ function localLink(name, build2, restore, retire) {
       built ??= build2();
     },
     arm: () => {
+    },
+    suspend: () => {
     },
     restart: async () => {
       const previous2 = built;
@@ -109280,6 +109624,11 @@ init_globals();
 
 // src/proc/launch.ts
 init_globals();
+
+// src/utils/nothing.ts
+init_globals();
+var nothing = () => {
+};
 
 // site/shims/fs.ts
 init_globals();
@@ -109350,43 +109699,60 @@ function clockOver(source2, report2) {
     }
     settle3(task, settled);
   };
-  function arm3(task, ms, fire, options, repeat2) {
+  const finite2 = (task, ms) => {
     if (!Number.isFinite(ms))
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
-    const delay = Math.max(repeat2 ? 1 : 0, ms);
+  };
+  const atDeadline = (deadline, rearm, arrived2) => () => {
+    const remaining = deadline() - source2.monotonic();
+    if (remaining > 0) rearm(remaining);
+    else arrived2();
+  };
+  function once2(task, ms, fire, options) {
+    finite2(task, ms);
     const callback = run2(task, fire);
-    let deadline = source2.monotonic() + delay;
+    const deadline = source2.monotonic() + Math.max(0, ms);
+    let cancel = nothing;
+    const wait = (span2) => {
+      cancel = source2.timer(Math.min(span2, MAX_TIMER_MS), due, options);
+    };
+    const due = atDeadline(() => deadline, wait, callback);
+    wait(Math.max(0, ms));
+    return () => cancel();
+  }
+  function every2(task, ms, fire, options) {
+    finite2(task, ms);
+    const period = Math.max(1, ms);
+    const callback = run2(task, fire);
+    let deadline = source2.monotonic() + period;
     let armedFor;
-    let cancel;
+    let cancel = nothing;
     function schedule(wait) {
-      const span = Math.min(wait, MAX_TIMER_MS);
-      if (repeat2 && span === armedFor) return;
-      if (repeat2) cancel?.();
-      armedFor = span;
-      cancel = repeat2 ? source2.interval(span, due, options) : source2.timer(span, due, options);
+      const span2 = Math.min(wait, MAX_TIMER_MS);
+      if (span2 === armedFor) return;
+      const next3 = source2.interval(span2, due, options);
+      cancel();
+      cancel = next3;
+      armedFor = span2;
     }
-    function due() {
-      const now3 = source2.monotonic();
-      const remaining = deadline - now3;
-      if (remaining > 0) {
-        schedule(remaining);
-        return;
+    const due = atDeadline(
+      () => deadline,
+      schedule,
+      () => {
+        deadline = source2.monotonic() + period;
+        schedule(period);
+        callback();
       }
-      if (repeat2) {
-        deadline = now3 + delay;
-        schedule(delay);
-      }
-      callback();
-    }
-    if (repeat2) Object.defineProperty(due, "name", { value: task });
-    schedule(delay);
-    return () => cancel?.();
+    );
+    Object.defineProperty(due, "name", { value: task });
+    schedule(period);
+    return () => cancel();
   }
   return {
     now: () => source2.now(),
     monotonic: () => source2.monotonic(),
-    after: (task, ms, fire, options) => arm3(task, ms, fire, options, false),
-    every: (task, ms, fire, options) => arm3(task, ms, fire, options, true),
+    after: once2,
+    every: every2,
     defer: (task, fire) => source2.turn(run2(task, fire)),
     detach: (task, fire) => {
       let settled;
@@ -109656,8 +110022,13 @@ var OWNER_CONTEXT = Object.freeze({
   cwd: INHERIT_FROM_OWNER,
   environment: INHERIT_FROM_OWNER
 });
-function launcherIn(launcher, context) {
-  return { launch: (opts) => launcher.launch({ ...opts, ...context }) };
+function span(ms) {
+  if (!(ms > 0 && ms < Infinity))
+    throw new RangeError(`a launch bound must be a positive span: ${ms}`);
+  return ms;
+}
+function launcherIn(launcher, context2) {
+  return { launch: (opts) => launcher.launch({ ...opts, ...context2 }) };
 }
 function whyFailed(r) {
   switch (r.reason) {
@@ -109737,26 +110108,23 @@ function childEnv(scope, opts) {
     env2[name] = value ?? void 0;
   return env2;
 }
-var refusedAsAborted = ({ reason }) => ({
+var unstarted = (reason, error) => ({
   ok: false,
-  reason: "aborted",
+  reason,
   stdout: "",
   stderr: "",
   exitCode: null,
   signal: null,
-  error: reason instanceof Error ? reason.message : String(reason)
+  error
 });
-function rateLimitedResult(category, minIntervalMs, sinceLastMs) {
-  return {
-    ok: false,
-    reason: "rate-limited",
-    stdout: "",
-    stderr: "",
-    exitCode: null,
-    signal: null,
-    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
-  };
-}
+var refusedAsAborted = ({ reason }) => unstarted(
+  "aborted",
+  reason instanceof Error ? reason.message : String(reason)
+);
+var rateLimitedResult = (category, minIntervalMs, sinceLastMs) => unstarted(
+  "rate-limited",
+  `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
+);
 function track(state, work) {
   const entry = work.finally(() => state.ending.delete(entry));
   state.ending.add(entry);
@@ -109765,7 +110133,7 @@ function track(state, work) {
 function admit(state, category, signal) {
   const refusal2 = refusalOf3(state, category, signal);
   if (refusal2 !== null) {
-    state.scope.stats?.onRefused(category);
+    state.scope.stats.onRefused(category);
     if (refusal2.reason === "rate-limited")
       state.lastStartAt.set(category, state.scope.clock.monotonic());
     return refusal2;
@@ -109812,7 +110180,7 @@ function standing(state) {
 }
 function spawnLifeline(state) {
   const { stats, clock } = state.scope;
-  stats?.onStart("lifeline");
+  stats.onStart("lifeline");
   const t0 = clock.monotonic();
   let line;
   try {
@@ -109823,11 +110191,11 @@ function spawnLifeline(state) {
       detached: true
     });
   } catch (err) {
-    stats?.onEnd("lifeline", elapsedMs(clock, t0));
+    stats.onEnd("lifeline", elapsedMs(clock, t0));
     setFault(state, `did not start: ${spawnErrorText(err, OWNER_CONTEXT.cwd)}`);
     return null;
   }
-  stats?.onEnd("lifeline", elapsedMs(clock, t0));
+  stats.onEnd("lifeline", elapsedMs(clock, t0));
   const pipe = line.stdin;
   if (pipe === null || pipe === void 0) {
     line.once(
@@ -109882,15 +110250,11 @@ function capture3(state, category, stream, ends) {
   let dropped2 = 0;
   let onEnd = ends;
   let end = "closed";
-  stream?.on("error", (err) => {
-    stats?.onPipeError(category);
-    if (onEnd === null) pipeEvent(state, "read-error", category);
-    else onEnd.failed(err);
-  });
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk3) => {
     if (onEnd === null) {
       dropped2 += chunk3.length;
-      stats?.onDrainRead(category, chunk3.length);
+      stats.onDrainRead(category, chunk3.length);
       if (dropped2 <= MAX_CAPTURED_BYTES) return;
       end = "cut";
       stream.destroy();
@@ -109928,11 +110292,11 @@ function hold(state, category, pipe, end) {
   }
   pipe.once("close", () => {
     state.drains.delete(pipe);
-    stats?.onDrainClose(category, end());
+    stats.onDrainClose(category, end());
   });
   pipe.unref();
   state.drains.add(pipe);
-  stats?.onDrainOpen(category);
+  stats.onDrainOpen(category);
 }
 var inputEnd = () => "closed";
 function feed(input, text7) {
@@ -109946,18 +110310,25 @@ var captured = (stdinInput) => ({
     if (input !== null) feed(input, stdinInput);
   }
 });
+function reportReadErrors(state, category, stream, ends) {
+  stream?.on("error", (err) => {
+    state.scope.stats.onPipeError(category);
+    const live = ends();
+    if (live === null) pipeEvent(state, "read-error", category);
+    else live.failed(err);
+  });
+}
 function relay(state, category, stream, ends, heard) {
   const decoder = new import_node_string_decoder.StringDecoder("utf8");
-  stream?.on("error", (err) => {
-    state.scope.stats?.onPipeError(category);
-    ends.failed(err);
-  });
+  let onEnd = ends;
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk3) => {
     const text7 = decoder.write(chunk3);
     if (text7 !== "") heard(text7);
   });
   return {
     take: () => {
+      onEnd = null;
       const tail = decoder.end();
       if (tail !== "") heard(tail);
       return "";
@@ -110002,31 +110373,24 @@ function launchWaited(state, opts) {
 }
 async function launchPiped(state, opts, pipes) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category, opts.signal);
-  if (refused2 !== null) return refused2;
+  const deadline = opts.timeoutMs;
+  const refused3 = admit(state, opts.category, opts.signal);
+  if (refused3 !== null) return refused3;
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   return new Promise((resolve2) => {
     const { spawner } = state;
     let child;
     try {
-      child = spawner.spawn(opts.bin, opts.args ?? [], {
+      child = spawner.spawn(opts.bin, opts.args, {
         cwd: childDirectory(opts.cwd),
         env: childEnv(state.scope, opts),
         stdio: ["pipe", "pipe", "pipe"],
         detached: true
       });
     } catch (err) {
-      stats?.onEnd(opts.category, elapsedMs(clock, t0));
-      resolve2({
-        ok: false,
-        reason: "spawn-error",
-        stdout: "",
-        stderr: "",
-        exitCode: null,
-        signal: null,
-        error: spawnErrorText(err, opts.cwd)
-      });
+      stats.onEnd(opts.category, elapsedMs(clock, t0));
+      resolve2(unstarted("spawn-error", spawnErrorText(err, opts.cwd)));
       return;
     }
     const group = child.pid;
@@ -110040,12 +110404,13 @@ async function launchPiped(state, opts, pipes) {
     const exited = new Promise((end) => child.once("exit", end));
     const input = child.stdin;
     child.stdin = null;
-    let pipeError = null;
     const ends = {
-      full: () => terminate("output-limit"),
+      full: () => terminate({ reason: "output-limit", error: OUTPUT_LIMIT_ERROR }),
       failed: (err) => {
-        pipeError ??= err.message;
-        terminate("pipe-error");
+        terminate({
+          reason: "pipe-error",
+          error: `a pipe failed to read: ${err.message}`
+        });
       }
     };
     const stdout2 = pipes.read(
@@ -110064,12 +110429,12 @@ async function launchPiped(state, opts, pipes) {
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
     let settled = false;
-    let timer = null;
-    let killTimer = null;
-    let groupEndTimer = null;
+    let timer = nothing;
+    let killTimer = nothing;
+    let groupEndTimer = nothing;
     let concludeTurn = null;
     let terminated = null;
-    const onAbort = () => terminate("aborted");
+    const onAbort = () => terminate({ reason: "aborted" });
     const unlisten = () => {
       opts.signal?.removeEventListener("abort", onAbort);
       state.inFlight.delete(onAbort);
@@ -110077,13 +110442,13 @@ async function launchPiped(state, opts, pipes) {
     const finish = (deliver2) => {
       if (settled) return;
       settled = true;
-      timer?.();
-      killTimer?.();
-      groupEndTimer?.();
+      timer();
+      killTimer();
+      groupEndTimer();
       concludeTurn?.();
       unlisten();
       releaseGroup();
-      stats?.onEnd(opts.category, elapsedMs(clock, t0));
+      stats.onEnd(opts.category, elapsedMs(clock, t0));
       child.off("close", conclude);
       child.off("error", onError);
       stdout2.drain();
@@ -110126,7 +110491,7 @@ async function launchPiped(state, opts, pipes) {
     };
     const groupEnded = () => {
       releaseGroup();
-      killTimer?.();
+      killTimer();
       if (state.scope.signal.aborted) concludeWithGroup();
       else concludeNextTurn();
     };
@@ -110153,16 +110518,15 @@ async function launchPiped(state, opts, pipes) {
           );
       });
     }
+    const gone = () => (child.exitCode !== null || child.signalCode !== null) && (guarded === void 0 || spawner.groupGone(guarded));
     const terminate = (cause) => {
       if (terminated !== null) return;
-      const ended = child.exitCode !== null || child.signalCode !== null;
-      if (ended && (guarded === void 0 || spawner.groupGone(guarded))) {
-        terminated = cause === "timeout" ? null : cause;
+      terminated = cause;
+      if (gone()) {
         groupEnded();
         return;
       }
-      terminated = cause;
-      timer?.();
+      timer();
       unlisten();
       const pid2 = child.pid;
       if (pid2 !== void 0) {
@@ -110188,26 +110552,21 @@ async function launchPiped(state, opts, pipes) {
       if (terminated !== null) {
         settle3({
           ok: false,
-          reason: terminated,
           ...output(),
           exitCode: code,
           signal: signal2,
-          // [LAW:one-source-of-truth] The launcher enforced the bound, so it
-          // names it; callers never spell it from a constant of their own.
-          ...terminated === "timeout" ? { error: timedOutError(opts.timeoutMs ?? 0) } : terminated === "output-limit" ? { error: OUTPUT_LIMIT_ERROR } : terminated === "pipe-error" ? { error: `a pipe failed to read: ${pipeError}` } : {}
+          ...terminated
         });
         return;
       }
       settle3(childVerdict(code, signal2, output()));
     };
     child.on("close", conclude);
-    if (opts.timeoutMs && opts.timeoutMs > 0) {
-      timer = clock.after(
-        `${opts.category} launch timeout`,
-        opts.timeoutMs,
-        () => terminate("timeout")
-      );
-    }
+    if (deadline !== void 0)
+      timer = clock.after(`${opts.category} launch timeout`, deadline, () => {
+        if (gone()) groupEnded();
+        else terminate({ reason: "timeout", error: timedOutError(deadline) });
+      });
     opts.signal?.addEventListener("abort", onAbort, { once: true });
     state.inFlight.add(onAbort);
     pipes.opened(input, group ?? null);
@@ -110225,46 +110584,33 @@ function childVerdict(exitCode, signal, output) {
 }
 function launchOrphan(state, opts) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category);
-  if (refused2 !== null) return refused2;
+  const refused3 = admit(state, opts.category);
+  if (refused3 !== null) return refused3;
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   const result = launchDetachedSyncInner(state, opts);
-  stats?.onEnd(opts.category, elapsedMs(clock, t0));
+  stats.onEnd(opts.category, elapsedMs(clock, t0));
   return result;
 }
 function launchDetachedSyncInner(state, opts) {
   let child;
   try {
-    child = state.spawner.spawn(opts.bin, opts.args ?? [], {
+    child = state.spawner.spawn(opts.bin, opts.args, {
       cwd: childDirectory(opts.cwd),
       env: childEnv(state.scope, opts),
       detached: true,
       stdio: "ignore"
     });
   } catch (err) {
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: spawnErrorText(err, opts.cwd)
-    };
+    return unstarted("spawn-error", spawnErrorText(err, opts.cwd));
   }
   child.once("error", () => {
   });
   if (child.pid === void 0) {
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: `spawn(${opts.bin}): no pid (binary not found or unexecutable)`
-    };
+    return unstarted(
+      "spawn-error",
+      `spawn(${opts.bin}): no pid (binary not found or unexecutable)`
+    );
   }
   child.unref();
   return { ok: true, stdout: "", stderr: "", exitCode: null };
@@ -110273,11 +110619,11 @@ var formatJobEnd = (end) => end.kind === "exit" ? `exit ${end.code}` : "timeout"
 var JOB_SCRIPT = `out=$1 err=$2 status=$3; shift 3; read go || exit 0; "$@" >"$out" 2>"$err" </dev/null; echo "exit $?" >"$status.$$" && ln "$status.$$" "$status"; rm -f "$status.$$"`;
 function launchJob(state, opts, files) {
   const { stats, clock } = state.scope;
-  const refused2 = admit(state, opts.category);
-  if (refused2 !== null)
-    return { ok: false, reason: refused2.reason, error: refused2.error };
+  const refused3 = admit(state, opts.category);
+  if (refused3 !== null)
+    return { ok: false, reason: refused3.reason, error: refused3.error };
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   let child;
   try {
     child = state.spawner.spawn(
@@ -110290,7 +110636,7 @@ function launchJob(state, opts, files) {
         files.stderr,
         files.status,
         opts.bin,
-        ...opts.args ?? []
+        ...opts.args
       ],
       {
         cwd: childDirectory(opts.cwd),
@@ -110300,14 +110646,14 @@ function launchJob(state, opts, files) {
       }
     );
   } catch (err) {
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
+    stats.onEnd(opts.category, elapsedMs(clock, t0));
     return {
       ok: false,
       reason: "spawn-error",
       error: spawnErrorText(err, opts.cwd)
     };
   }
-  stats?.onEnd(opts.category, elapsedMs(clock, t0));
+  stats.onEnd(opts.category, elapsedMs(clock, t0));
   child.once("error", ignoreJobStreamError);
   const pid2 = child.pid;
   const gate2 = child.stdin;
@@ -110417,6 +110763,7 @@ function landVerdict(status, end) {
     throw err;
   }
 }
+var warningOf = (change) => change.kind === "job-signal-refused" ? { level: "warn", message: change.error.message } : change.kind === "launch-pipes" ? { level: "warn", message: change.text } : change.fault === null ? { level: "info", message: "launch lifeline running again" } : { level: "warn", message: lifelineMessage(change.fault) };
 function createLauncher(owner2, clock, spawner) {
   const launcher = {
     clock,
@@ -110445,17 +110792,10 @@ function createLauncher(owner2, clock, spawner) {
   const state = {
     spawner,
     scope: {
-      stats: null,
-      // A launcher with nobody to tell says the warning on stderr.
-      observeWarnings: (change) => {
-        if (change.kind === "job-signal-refused") {
-          process_default.emitWarning(change.error);
-          return;
-        }
-        const message = change.kind === "launch-pipes" ? change.text : change.fault === null ? null : lifelineMessage(change.fault);
-        if (message !== null) process_default.emitWarning(message);
-      },
-      ...owner2,
+      inherited: owner2.inherited,
+      signal: owner2.signal,
+      stats: owner2.stats,
+      observeWarnings: owner2.observeWarnings,
       clock
     },
     lastStartAt: /* @__PURE__ */ new Map(),
@@ -110595,8 +110935,28 @@ var systemSpawner = {
 // src/proc/system-launcher.ts
 var systemLauncher = (owner2, clock) => createLauncher(owner2, clock, systemSpawner);
 
+// src/proc/stats-handle.ts
+init_globals();
+var UNMETERED = {
+  onStart: () => {
+  },
+  onEnd: () => {
+  },
+  onRefused: () => {
+  },
+  onDrainOpen: () => {
+  },
+  onDrainRead: () => {
+  },
+  onDrainClose: () => {
+  },
+  onPipeError: () => {
+  }
+};
+
 // src/proc/process-fingerprint.ts
 init_globals();
+var PS_BOUND = span(2e3);
 var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
 function startTimeCommand(pid2) {
   return {
@@ -110604,7 +110964,7 @@ function startTimeCommand(pid2) {
     bin: "ps",
     args: ["-o", "lstart=", "-p", String(pid2)],
     category: "process-fingerprint",
-    timeoutMs: 2e3,
+    timeoutMs: PS_BOUND,
     // [FRAMING:representation] Pin BOTH locale and timezone so the token is
     // deterministic across daemons — the writer and reader must render the same
     // process identically for opaque string equality to be sound. LC_ALL=C fixes
@@ -110688,8 +111048,15 @@ function reportingClock(source2) {
 
 // src/host.ts
 var daemonClock = () => reportingClock(systemTimers);
-function daemonWorld() {
-  return worldOver(daemonClock());
+function daemonWorld(logOf) {
+  const clock = daemonClock();
+  const host = machineHost();
+  const log = logOf(host, clock);
+  const intoLog = (change) => {
+    const { level, message } = warningOf(change);
+    log.log(level, message);
+  };
+  return { ...worldOver(clock, host, intoLog), log };
 }
 var machineEnv = () => process_default.env;
 var machineHost = () => ({
@@ -110697,13 +111064,18 @@ var machineHost = () => ({
   home: os_default.homedir(),
   tmp: os_default.tmpdir()
 });
-function worldOver(clock) {
+function worldOver(clock, host, observeWarnings) {
   const launcher = systemLauncher(
-    { inherited: process_default.env, signal: AbortSignal.any([]) },
+    {
+      stats: UNMETERED,
+      inherited: process_default.env,
+      signal: AbortSignal.any([]),
+      observeWarnings
+    },
     clock
   );
   return {
-    host: machineHost(),
+    host,
     launcher,
     probe: systemProbe(launcher),
     clock
@@ -110787,7 +111159,7 @@ function signLinkWith(key, id3, link, source2) {
   ].join(LINK_PROOF_SEPARATOR);
   return `${issued}${LINK_PROOF_SEPARATOR}${linkMac(key, issued)}`;
 }
-function openLinkWith(key, own2, signed) {
+function openLinkWith(key, own, signed) {
   const mark3 = signed.lastIndexOf(LINK_MAC_MARK);
   if (mark3 === -1)
     return {
@@ -110801,10 +111173,10 @@ function openLinkWith(key, own2, signed) {
       kind: "failed",
       reason: "the link's proof does not begin with the key id of the daemon that signed it: the bar drew it before its links named their signer, and its next redraw does, or it was changed after the bar drew it"
     };
-  if (signer !== own2)
+  if (signer !== own)
     return {
       kind: "failed",
-      reason: `the link names key ${signer}, not this daemon's (${own2}): if a bar on another machine drew it, no ssh forward for that key is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`
+      reason: `the link names key ${signer}, not this daemon's (${own}): if a bar on another machine drew it, no ssh forward for that key is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`
     };
   const proven = LINK_MAC_SPELLING.test(mac) && timingSafeEqual(
     import_buffer.Buffer.from(mac),
@@ -111035,6 +111407,7 @@ function regularFileWith(file, mode) {
 
 // src/proc/tmux.ts
 init_globals();
+var TMUX_BOUND = span(2e3);
 var serverObserverHookPrefix = "ccb_observer_";
 var GUARD_MISS = "ccb-server-replaced";
 var guardMissed = (stderr2) => stderr2.trim() === `unknown command: ${GUARD_MISS}`;
@@ -111050,7 +111423,7 @@ function invocation(socket, args, category, stdinInput) {
   return {
     bin: "tmux",
     args: ["-S", socket, ...args],
-    timeoutMs: 2e3,
+    timeoutMs: TMUX_BOUND,
     category,
     stdinInput
   };
@@ -111065,11 +111438,11 @@ function tmuxRun(result, name, socket) {
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const refused2 = result.reason === "non-zero";
-  const replaced = refused2 && guardMissed(result.stderr);
+  const refused3 = result.reason === "non-zero";
+  const replaced = refused3 && guardMissed(result.stderr);
   const reason = `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`;
   if (replaced) return { kind: "gone", why: "replaced", reason };
-  return refused2 && saysServerGone(result.stderr, socket) ? { kind: "gone", why: "absent", reason } : { kind: "failed", reason };
+  return refused3 && saysServerGone(result.stderr, socket) ? { kind: "gone", why: "absent", reason } : { kind: "failed", reason };
 }
 async function tmuxExecutable(launcher, category) {
   const which = await launcher.launch({
@@ -111077,7 +111450,7 @@ async function tmuxExecutable(launcher, category) {
     bin: "/bin/sh",
     args: ["-c", "command -v tmux"],
     category,
-    timeoutMs: 2e3
+    timeoutMs: TMUX_BOUND
   });
   const binary = which.stdout.trim();
   if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
@@ -111357,7 +111730,7 @@ function createTmuxSourceEdges(launcher) {
           "pid=,ppid=,pgid=,tpgid=,tty=,lstart="
         ],
         category: "process-fingerprint",
-        timeoutMs: 2e3,
+        timeoutMs: PS_BOUND,
         envOverlay: PROCESS_START_ENV
       });
       if (!result.ok)
@@ -111374,6 +111747,8 @@ function createTmuxSourceEdges(launcher) {
 }
 
 // src/daemon/attach-relaunch.ts
+var CAPABILITY_BOUND = span(2e3);
+var ATTACH_CHECK_BOUND = span(5e3);
 var NATIVE_HANDOFF = "candybar-attach-session-v2";
 var REMAIN_ON_EXIT = ["on", "off", "failed"];
 function remainOnExitOf(said3) {
@@ -111504,7 +111879,7 @@ async function attachRelaunch(task) {
     bin: helper,
     args: ["attach-session", "--capability"],
     category: "lane.tmux",
-    timeoutMs: 2e3
+    timeoutMs: CAPABILITY_BOUND
   });
   if (!capability.ok || capability.stdout.trim() !== NATIVE_HANDOFF)
     refuse3(
@@ -111579,7 +111954,7 @@ async function attachRelaunch(task) {
         bin: executable,
         args: ["--print", "--version"],
         category: "lane.tmux",
-        timeoutMs: 5e3
+        timeoutMs: ATTACH_CHECK_BOUND
       });
       if (!probe2.ok || !/^\d+\.\d+\.\d+.*Claude Code/m.test(probe2.stdout))
         refuse3(
@@ -111596,7 +111971,7 @@ async function attachRelaunch(task) {
           executable
         ],
         category: "lane.tmux",
-        timeoutMs: 5e3
+        timeoutMs: ATTACH_CHECK_BOUND
       });
       if (!check.ok || check.stdout.trim() !== "supported")
         refuse3(
@@ -112182,7 +112557,7 @@ function isEnvironmentOutput(value) {
 }
 
 // src/daemon/runs.ts
-var RUN_TIMEOUT_MS = 1e4;
+var RUN_TIMEOUT_MS = span(1e4);
 function outcomeOf(result) {
   if (result.ok) return "ok";
   switch (result.reason) {
@@ -112458,8 +112833,8 @@ init_globals();
 init_globals();
 var INSTANCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function parsePaneHello(raw) {
-  const { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } = raw;
-  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } : null;
+  const { socket, source: source2, drawing, serverPid, followerPid, instance } = raw;
+  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing === "string" && PANE_ID.test(drawing) && drawing !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing, serverPid, followerPid, instance } : null;
 }
 
 // src/daemon/readings.ts
@@ -113383,7 +113758,7 @@ var Refreshes = class {
 };
 
 // src/daemon/source-runs.ts
-var SHELL_READ_TIMEOUT_MS = 1e4;
+var SHELL_READ_TIMEOUT_MS = span(1e4);
 var whereOf = (read3) => read3.kind === "shell" ? `output of "${read3.command}" in ${read3.cwd}` : `"${read3.path}"`;
 function shellReader(launcher, read3, env2, signal) {
   const { command: command2, cwd: cwd2 } = read3;
@@ -113866,9 +114241,9 @@ function readingsOf(inputs, lanes) {
 function todayReading(lane, usage, sessionId2) {
   const set2 = lane.current();
   if (set2.kind !== "ok") return set2;
-  const own2 = usage.daysOutside(sessionId2, set2.value.roots);
-  if (own2.kind === "failed") return own2;
-  return ok({ sums: set2.value.sums, own: own2.kind === "ok" ? own2.value : {} });
+  const own = usage.daysOutside(sessionId2, set2.value.roots);
+  if (own.kind === "failed") return own;
+  return ok({ sums: set2.value.sums, own: own.value });
 }
 
 // src/daemon/statusline-answer.ts
@@ -113909,8 +114284,7 @@ function clientEndsOf(deadline, arrival) {
 var latenessOf = (deadline, arrival) => deadline?.kind !== "stated" ? "unknown" : deadline.at <= arrival.epochMs ? "late" : "in-time";
 
 // src/daemon/statusline-answer.ts
-var NOTHING_TO_SETTLE = (_delivery) => {
-};
+var NOTHING_TO_SETTLE = nothing;
 var DRAW_ABANDONED = {
   kind: "abandoned",
   message: "the statusline reply has no recipient",
@@ -114017,13 +114391,13 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     };
     let ending;
     try {
-      const context = unlessClosing(() => ({
+      const context2 = unlessClosing(() => ({
         kind: "context",
         context: req,
         worldState: collector.documentOf(session)
       }));
-      configured = await host.answer(context);
-      if (selectedAfterContext && !closing2.aborted) {
+      configured = await host.answer(context2);
+      if (!closing2.aborted) {
         ({ host, configured } = await selectedAfterContext(
           session,
           host,
@@ -114286,19 +114660,19 @@ function parseRenderArgs(args, cwd2, home, configEnv) {
     tokens: true,
     allowPositionals: true
   });
-  for (const token of tokens ?? []) {
+  for (const token of tokens) {
     if (token.kind === "option" && isConfigFlag(token.name) && token.inlineValue === false && token.value?.startsWith("--") && isConfigFlag(token.value.slice(2).split("=", 1)[0] ?? ""))
       return {
         problem: token.rawName + " names no file before " + token.value
       };
   }
-  const config = (tokens ?? []).filter(
+  const config = tokens.filter(
     (t2) => t2.kind === "option" && isConfigFlag(t2.name)
   ).at(-1);
   const path42 = explicitConfigPath(cwd2, config?.value, home);
   if (config?.name === "config-only" && path42 === void 0)
     return { problem: "--config-only needs a path" };
-  const refused2 = (tokens ?? []).flatMap((t2) => {
+  const refused3 = tokens.flatMap((t2) => {
     switch (t2.kind) {
       case "option":
         return !isConfigFlag(t2.name) ? [{ arg: t2.rawName, why: "unknown" }] : t2 === config && t2.value === void 0 ? [{ arg: t2.rawName, why: "no-value" }] : [];
@@ -114316,8 +114690,8 @@ function parseRenderArgs(args, cwd2, home, configEnv) {
       config?.name === "config-only" ? "config-only" : "config"
     ),
     // In argv order, each refusal once.
-    refusedArgs: refused2.filter(
-      (r, i) => refused2.findIndex((o) => o.arg === r.arg && o.why === r.why) === i
+    refusedArgs: refused3.filter(
+      (r, i) => refused3.findIndex((o) => o.arg === r.arg && o.why === r.why) === i
     )
   };
 }
@@ -114447,8 +114821,9 @@ function checkRenderRequest(req, stats, log, lookup) {
     req.cwd,
     hints.parentPid
   );
-  const recordDir = hints.parentPid === void 0 ? null : agent.processRecordDir(dataDir, clientHome());
-  const processRecord = recordDir === null || hints.parentPid === void 0 ? { kind: "none" } : { kind: "process", pid: hints.parentPid, recordDir };
+  const pid2 = hints.parentPid;
+  const recordDir = pid2 === void 0 ? null : agent.processRecordDir(dataDir, clientHome());
+  const processRecord = pid2 === void 0 || recordDir === null ? { kind: "none" } : { kind: "process", pid: pid2, recordDir };
   const checked = {
     cwd: req.cwd,
     sighting: sighting2,
@@ -114801,8 +115176,8 @@ var TranscriptWindows = class {
     waiting: 0
   };
   stats() {
-    const { own: own2, ...counts } = this.counts;
-    return { ...counts, shared: counts.reads - own2 };
+    const { own, ...counts } = this.counts;
+    return { ...counts, shared: counts.reads - own };
   }
   // The whole lines from `from.offset` (the start when `from` is undefined)
   // up to `end.size` (the end of the file when `end` is undefined), as
@@ -115029,13 +115404,22 @@ var SessionContinuity = class {
 
 // src/daemon/reply.ts
 var toldAtOnce = (urlV, verdict, land) => awaitsVerdict(urlV) ? { when: "at-once", verdict, land } : { when: "never", land };
-function replyOf(resp, exitAfterFlush = null, settled = NOTHING_TO_SETTLE) {
+var STAY_UP = {
+  perform: () => {
+  },
+  dropped: (what) => ["info", what]
+};
+var exitAfterFlush = (code) => ({
+  perform: (exit2) => exit2(code),
+  dropped: () => ["warn", "exit-after-flush"]
+});
+function replyOf(resp, afterFlush = STAY_UP, settled = NOTHING_TO_SETTLE) {
   const { sent, frame: frame2, unsent } = framedResponse(resp);
-  return { resp: sent, frame: frame2, unsent, exitAfterFlush, settled };
+  return { resp: sent, frame: frame2, unsent, afterFlush, settled };
 }
 var stay = (resp) => replyOf(resp);
 function renderRecord(rendered) {
-  const reply = replyOf(rendered.resp, null, rendered.settled);
+  const reply = replyOf(rendered.resp, STAY_UP, rendered.settled);
   return reply.unsent === null ? { ...rendered, reply } : {
     reply,
     outcome: renderFailure(failureOf(reply.unsent)),
@@ -115088,61 +115472,50 @@ function endedRender(parts, accepted, timedOut, facts, rendered, took, arrived2)
   };
 }
 var replied = (reply) => ({ kind: "reply", ...reply });
-var closingClick = (parts, accepted, fate, failure2) => clickEvent(
-  parts,
-  accepted,
-  fate.timedOut,
-  fate.clientLeft,
-  async () => nothingLeft(failure2)
-);
-async function refuseClosingReply(parts, rawKind, accepted, fate) {
-  const kind = eventOf(rawKind);
-  const failure2 = failureOf(new DaemonClosing(kind));
-  if (kind === "click")
-    return stay(
-      clickReply((await closingClick(parts, accepted, fate, failure2)).outcome)
-    );
+var closingClick = (call, failure2) => clickEvent(call, async () => nothingLeft(failure2));
+var closingRequest = async () => stay(failedWith(failureOf(new DaemonClosing("request")).message));
+var closingClickReply = async (call) => {
+  const failure2 = failureOf(new DaemonClosing("click"));
+  return stay(clickReply((await closingClick(call, failure2)).outcome));
+};
+var closingRender = async ({ parts, accepted, timedOut }) => {
+  const failure2 = failureOf(new DaemonClosing("render"));
   const reply = stay(failedWith(failure2.message));
-  if (kind !== "render") return reply;
   parts.stats.requestsTotal++;
   return endedRender(
     parts,
     accepted,
-    fate.timedOut,
+    timedOut,
     [],
     { reply, outcome: failure2, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
     // Its deadline was never read.
     { at: accepted.at, lateness: "unknown" }
   );
-}
-async function refuseClosingInbound(parts, inbound, accepted, fate) {
+};
+var closingOf = (kind) => isReplyKind(kind) ? REPLIES[kind].closing : closingRequest;
+var refuseClosingReply = (call, req) => REPLIES[req.kind].closing(call);
+async function refuseClosingInbound(call, inbound) {
   if (inbound.kind !== "url")
-    return replied(
-      await refuseClosingReply(parts, inbound.req?.kind, accepted, fate)
-    );
+    return replied(await closingOf(inbound.req?.kind)(call));
   const failure2 = failureOf(new DaemonClosing("click"));
   return {
     kind: "url",
     told: toldAtOnce(
       inbound.frame.urlV,
       clickReply(failure2),
-      async () => void await closingClick(parts, accepted, fate, failure2)
+      async () => void await closingClick(call, failure2)
     )
   };
 }
-var REPLY_EVENTS = {
-  recording: "request",
-  render: "render",
-  [SESSION_RENDER_KIND]: "render",
-  pointer: "request",
-  shutdown: "request",
-  stats: "request",
-  click: "click",
-  debug: "request"
-};
-var eventOf = (kind) => typeof kind === "string" && Object.hasOwn(REPLY_EVENTS, kind) ? REPLY_EVENTS[kind] : "request";
-var refusal = (code, error) => stay({ ok: false, error, code, daemonV: PROTOCOL_VERSION });
+var isReplyKind = (kind) => typeof kind === "string" && Object.hasOwn(REPLIES, kind);
+var refused = (code, error) => ({
+  ok: false,
+  error,
+  code,
+  daemonV: PROTOCOL_VERSION
+});
+var refusal = (code, error) => stay(refused(code, error));
 var refuse4 = (code, error) => replied(refusal(code, error));
 function parseOwner(raw) {
   const bad = (reason) => ({
@@ -115200,7 +115573,7 @@ function subscription(req) {
 }
 async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
   if (inbound.kind === "url")
-    return urlClick(parts, inbound.frame, timedOut, accepted, clientLeft);
+    return urlClick({ parts, timedOut, accepted, clientLeft }, inbound.frame);
   const req = inbound.req;
   if (!req || typeof req !== "object" || typeof req.v !== "number") {
     return refuse4("BAD_REQUEST", "malformed request");
@@ -115210,13 +115583,9 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
       "info",
       `version mismatch: client=${req.v} ${req.v > PROTOCOL_VERSION ? ">" : "<"} daemon=${PROTOCOL_VERSION}; staying up`
     );
-    return replied(
-      stay({
-        ok: false,
-        error: `protocol v${req.v} not supported (daemon at v${PROTOCOL_VERSION})`,
-        code: "VERSION_MISMATCH",
-        daemonV: PROTOCOL_VERSION
-      })
+    return refuse4(
+      "VERSION_MISMATCH",
+      `protocol v${req.v} not supported (daemon at v${PROTOCOL_VERSION})`
     );
   }
   if (req.kind === "pane-enroll") {
@@ -115224,268 +115593,254 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
     return hello ? { kind: "pane-enroll", hello } : refuse4("BAD_REQUEST", "invalid pane enrollment identity");
   }
   if (req.kind === "subscribe") return subscription(req);
-  if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
-    return refuse4("BAD_REQUEST", "unknown kind");
-  return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
+  if (!isReplyKind(req.kind)) return refuse4("BAD_REQUEST", "unknown kind");
+  return replied(await replyTo({ parts, timedOut, accepted, clientLeft }, req));
 }
-async function replyTo(parts, req, timedOut, accepted, clientLeft) {
-  const {
-    stats,
-    clock,
-    frameFeeds,
-    renderer,
-    payloadProviders: { gitProvider, usageStore, windows },
-    fileEvents,
-    runs,
-    sourceRuns,
-    watcherRegistry,
-    limits,
-    renderSightings,
-    bundle,
-    sourceDigest
-  } = parts;
-  if (req.kind === "shutdown") {
-    return replyOf({ ok: true, output: "" }, 0);
-  }
-  if (req.kind === "recording") {
-    try {
-      const command2 = recordingCommandOf(req.command);
-      return stay({ ok: true, output: await parts.recordRenderer(command2) });
-    } catch (error) {
-      const failure2 = failureOf(error);
-      return stay({
-        ok: false,
-        code: failure2.kind === "bad-request" ? "BAD_REQUEST" : "RENDER_FAILED",
-        error: failure2.message,
-        daemonV: PROTOCOL_VERSION
-      });
-    }
-  }
-  if (req.kind === "pointer") {
-    const session = parseSessionId(req.sessionId);
-    if (!session.ok)
-      return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
-    const owner2 = parseOwner(req.owner);
-    if (owner2.kind !== "ok")
-      return refusal("BAD_REQUEST", `pointer's ${owner2.reason}`);
-    const admitted = frameFeeds.pointerOf(session.id, owner2.value);
-    return admitted.kind === "ok" ? stay({ ok: true, output: "" }) : refusal("BAD_REQUEST", admitted.reason);
-  }
-  if (req.kind === "stats") {
-    const held = parts.renderers().map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
-    const renderers = await Promise.all(
-      held.map(
-        ({ renderer: renderer2, process, mailbox }) => rendererPanel(
-          {
-            name: renderer2.name,
-            ask: (until2) => renderer2.command({ kind: "stats" }, until2).then(({ stats: stats2 }) => stats2),
-            process,
-            mailbox
-          },
-          limits,
-          clock,
-          parts.closing
-        )
-      )
-    );
-    return stay({
-      ok: true,
-      stats: stats.snapshot({
-        gitCache: gitProvider.getStats(),
-        usageCache: usageStore.getStats(),
-        sources: sourceSnapshots(parts),
-        fileEvents: fileEvents.stats(),
-        sourceRuns: sourceRuns.stats(),
-        runs: runs.stats(),
-        transcriptReads: transcriptReads(),
-        transcriptParses: windows.stats(),
-        collector: parts.collector.stats(),
-        frameFeeds: frameFeeds.getStats(),
-        watchersActive: watcherRegistry.size(),
-        dirWatchesActive: watcherRegistry.dirWatches(),
-        polledPaths: watcherRegistry.polledPaths(),
-        clients: renderSightings.list(instantAt(clock)),
-        bundle,
-        sourceDigest,
-        linkKeyId: parts.linkSigner.keyId(),
-        host: limits.host(),
-        renderers
-      })
-    });
-  }
-  if (req.kind === "render" || req.kind === SESSION_RENDER_KIND) {
-    const started2 = new Date(clock.now());
-    const at = instantOf(started2);
-    const t0 = clock.monotonic();
-    const arrival = { epochMs: started2.getTime(), monoMs: t0 };
-    const queuedMs = spanMs(accepted.at, t0);
-    const facts = [];
-    const order3 = accepted.id;
-    const sighted = (req2, sections, frame2) => renderSightings.see(
-      req2.sighting.sessionId,
-      {
-        client: req2.hints.client ?? null,
-        termCols: req2.hints.termCols ?? null,
-        rateLimits: rateLimitsSeen(sections),
-        dataDir: req2.sighting.dataDir ?? null,
-        projectDir: req2.requested.projectDir,
-        transcript: transcriptSaid(
-          req2.sighting.transcript?.path ?? "",
-          sections
-        ),
-        frame: frame2
-      },
-      at,
-      order3
-    );
-    const recorded3 = (rendered, lateness2) => {
-      noteFacts(facts, { queued: `${queuedMs}ms` });
-      return endedRender(
-        parts,
-        accepted,
-        timedOut,
-        facts,
-        rendered,
-        elapsedMs(clock, t0),
-        { at: t0, lateness: lateness2 }
-      );
-    };
-    const failedDraw = (error, stated) => {
-      const failure2 = renderFailure(failureOf(error));
-      return renderRecord({
-        outcome: failure2,
-        clean: false,
-        stated,
-        resp: failedWith(failure2.message),
-        settled: NOTHING_TO_SETTLE
-      });
-    };
-    let checked;
-    try {
-      checked = checkRenderRequest(req, stats, parts.log, {
-        reportedFor: (session, key) => parts.sessionBook.reportedFor(session, key),
-        accountHome: parts.accountHome
-      });
-    } catch (error) {
-      stats.requestsTotal++;
-      return recorded3(failedDraw(error, null), "unknown");
-    }
-    const lateness = latenessOf(deadlineRead(checked), arrival);
-    if ("need" in checked) {
-      stats.environmentMisses++;
-      return replyOf(
-        { ok: true, need: ENVIRONMENT_NEEDED },
-        null,
-        (delivery) => timed2(parts, { at: t0, lateness }, delivery)
-      );
-    }
-    stats.requestsTotal++;
-    const draw3 = async () => {
-      let answered;
-      try {
-        if (!checked.ok) return renderRecord(refusedRender(checked.problems));
-        const renderer2 = parts.rendererFor?.(
-          checked.req,
-          checked.registration.execution,
-          order3
-        ) ?? parts.renderer;
-        const sections = sectionsOfSighting(checked.req.sighting);
-        sighted(checked.req, sections, "drawing");
-        frameFeeds.note(checked.req.sighting.sessionId, checked.req, order3);
-        const continuity = parts.continuity.observe(
-          checked.req.sighting.sessionId,
-          checked.processRecord,
-          !parts.sessionBook.holds(checked.req.sighting.sessionId)
-        );
-        const continued = continuity?.kind === "continues" ? parts.continueSession(
-          continuity.session,
-          checked.req.sighting.sessionId
-        ) : null;
-        if (continuity !== void 0)
-          parts.log(
-            "info",
-            eventLine("session new", [
-              ["sid", checked.req.sighting.sessionId],
-              ...Object.entries(continuityFacts(continuity)),
-              ...continued === null ? [] : [["continued", continued]]
-            ])
-          );
-        if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
-          parts.sessionBook.record(checked);
-        const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
-        answered = await answerStatusline(
-          renderer2,
-          parts.publishFrame,
-          parts.collector,
-          clock,
-          parts.closing,
-          parts.checkoutLocation,
-          checked.req,
-          // [LAW:one-source-of-truth] The book's, the newest request's, so a
-          // request that arrived behind a newer one runs nothing in its older
-          // environment.
-          parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
-          order3,
-          {
-            clientEndsAt,
-            // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
-            // comes from the connection's phase or its reply deadline.
-            gone: () => timedOut() || clientLeft() || clientEndsAt !== null && clock.monotonic() >= clientEndsAt
-          },
-          facts,
-          parts.selectedAfterContext
-        );
-        noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
-        const rendered = renderRecord(answered);
-        sighted(
-          checked.req,
-          sections,
-          rendered.reply.unsent === null ? answered.seen : "failed"
-        );
-        return rendered;
-      } catch (error) {
-        answered?.settled(
-          failedBecause(
-            `its reply was never made: ${failureOf(error).message}`
-          )
-        );
-        return failedDraw(error, answered?.stated ?? null);
-      }
-    };
-    return recorded3(await draw3(), lateness);
-  }
-  if (req.kind === "click") {
-    const { outcome } = await clickEvent(
+var answer = (kind, call, req) => REPLIES[kind].reply(call, req);
+var replyTo = (call, req) => answer(req.kind, call, req);
+var replyToRender = async ({ parts, timedOut, accepted, clientLeft }, req) => {
+  const { stats, clock, frameFeeds, renderSightings } = parts;
+  const started2 = new Date(clock.now());
+  const at = instantOf(started2);
+  const t0 = clock.monotonic();
+  const arrival = { epochMs: started2.getTime(), monoMs: t0 };
+  const queuedMs = spanMs(accepted.at, t0);
+  const facts = [];
+  const order3 = accepted.id;
+  const sighted = (req2, sections, frame2) => renderSightings.see(
+    req2.sighting.sessionId,
+    {
+      client: req2.hints.client ?? null,
+      termCols: req2.hints.termCols ?? null,
+      rateLimits: rateLimitsSeen(sections),
+      dataDir: req2.sighting.dataDir ?? null,
+      projectDir: req2.requested.projectDir,
+      transcript: transcriptSaid(
+        req2.sighting.transcript?.path ?? "",
+        sections
+      ),
+      frame: frame2
+    },
+    at,
+    order3
+  );
+  const recorded3 = (rendered, lateness2) => {
+    noteFacts(facts, { queued: `${queuedMs}ms` });
+    return endedRender(
       parts,
       accepted,
       timedOut,
-      clientLeft,
-      (facts, click2) => clickOutcome(parts, req, facts, click2)
+      facts,
+      rendered,
+      elapsedMs(clock, t0),
+      { at: t0, lateness: lateness2 }
     );
-    return stay(clickReply(outcome));
-  }
-  if (req.kind === "debug") {
-    if (!isDebugWhat(req.what)) {
-      return stay({
-        ok: false,
-        // [LAW:no-silent-failure] Include the allowed values so a
-        // CLI consumer (or operator) sees what is supported without
-        // grep — same pattern as the set-state verb's unknown-key error
-        // in src/daemon/foundations/state-validators.ts.
-        error: `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`,
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION
-      });
-    }
-    const { snapshot } = await renderer.command({
-      kind: "debug",
-      what: req.what
+  };
+  const failedDraw = (error, stated) => {
+    const failure2 = renderFailure(failureOf(error));
+    return renderRecord({
+      outcome: failure2,
+      clean: false,
+      stated,
+      resp: failedWith(failure2.message),
+      settled: NOTHING_TO_SETTLE
     });
-    return stay({ ok: true, debug: snapshot });
+  };
+  let checked;
+  try {
+    checked = checkRenderRequest(req, stats, parts.log, {
+      reportedFor: (session, key) => parts.sessionBook.reportedFor(session, key),
+      accountHome: parts.accountHome
+    });
+  } catch (error) {
+    stats.requestsTotal++;
+    return recorded3(failedDraw(error, null), "unknown");
   }
-  const unanswered = req;
-  throw new Error(`no reply for request ${inspect(unanswered)}`);
-}
+  const lateness = latenessOf(deadlineRead(checked), arrival);
+  if ("need" in checked) {
+    stats.environmentMisses++;
+    return replyOf(
+      { ok: true, need: ENVIRONMENT_NEEDED },
+      STAY_UP,
+      (delivery) => timed2(parts, { at: t0, lateness }, delivery)
+    );
+  }
+  stats.requestsTotal++;
+  const draw3 = async () => {
+    let answered;
+    try {
+      if (!checked.ok) return renderRecord(refusedRender(checked.problems));
+      const renderer = parts.rendererFor(
+        checked.req,
+        checked.registration.execution,
+        order3
+      );
+      const sections = sectionsOfSighting(checked.req.sighting);
+      sighted(checked.req, sections, "drawing");
+      frameFeeds.note(checked.req.sighting.sessionId, checked.req, order3);
+      const continuity = parts.continuity.observe(
+        checked.req.sighting.sessionId,
+        checked.processRecord,
+        !parts.sessionBook.holds(checked.req.sighting.sessionId)
+      );
+      const continued = continuity?.kind === "continues" ? parts.continueSession(
+        continuity.session,
+        checked.req.sighting.sessionId
+      ) : null;
+      if (continuity !== void 0)
+        parts.log(
+          "info",
+          eventLine("session new", [
+            ["sid", checked.req.sighting.sessionId],
+            ...Object.entries(continuityFacts(continuity)),
+            ...continued === null ? [] : [["continued", continued]]
+          ])
+        );
+      if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
+        parts.sessionBook.record(checked);
+      const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
+      answered = await answerStatusline(
+        renderer,
+        parts.publishFrame,
+        parts.collector,
+        clock,
+        parts.closing,
+        parts.checkoutLocation,
+        checked.req,
+        // [LAW:one-source-of-truth] The book's, the newest request's, so a
+        // request that arrived behind a newer one runs nothing in its older
+        // environment.
+        parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
+        order3,
+        {
+          clientEndsAt,
+          // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
+          // comes from the connection's phase or its reply deadline.
+          gone: () => timedOut() || clientLeft() || clientEndsAt !== null && clock.monotonic() >= clientEndsAt
+        },
+        facts,
+        parts.selectedAfterContext
+      );
+      noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
+      const rendered = renderRecord(answered);
+      sighted(
+        checked.req,
+        sections,
+        rendered.reply.unsent === null ? answered.seen : "failed"
+      );
+      return rendered;
+    } catch (error) {
+      answered?.settled(
+        failedBecause(`its reply was never made: ${failureOf(error).message}`)
+      );
+      return failedDraw(error, answered?.stated ?? null);
+    }
+  };
+  return recorded3(await draw3(), lateness);
+};
+var replyToStats = async ({ parts }) => {
+  const { clock, limits, watcherRegistry: watchers } = parts;
+  const { gitProvider, usageStore, windows } = parts.payloadProviders;
+  const held = parts.renderers().map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
+  const renderers = await Promise.all(
+    held.map(
+      ({ renderer, process, mailbox }) => rendererPanel(
+        {
+          name: renderer.name,
+          ask: (until2) => renderer.command({ kind: "stats" }, until2).then(({ stats }) => stats),
+          process,
+          mailbox
+        },
+        limits,
+        clock,
+        parts.closing
+      )
+    )
+  );
+  return stay({
+    ok: true,
+    stats: parts.stats.snapshot({
+      gitCache: gitProvider.getStats(),
+      usageCache: usageStore.getStats(),
+      sources: sourceSnapshots(parts),
+      fileEvents: parts.fileEvents.stats(),
+      sourceRuns: parts.sourceRuns.stats(),
+      runs: parts.runs.stats(),
+      transcriptReads: transcriptReads(),
+      transcriptParses: windows.stats(),
+      collector: parts.collector.stats(),
+      frameFeeds: parts.frameFeeds.getStats(),
+      watchersActive: watchers.size(),
+      dirWatchesActive: watchers.dirWatches(),
+      polledPaths: watchers.polledPaths(),
+      clients: parts.renderSightings.list(instantAt(clock)),
+      bundle: parts.bundle,
+      sourceDigest: parts.sourceDigest,
+      linkKeyId: parts.linkSigner.keyId(),
+      host: limits.host(),
+      renderers
+    })
+  });
+};
+var REPLIES = {
+  shutdown: {
+    closing: closingRequest,
+    reply: async () => replyOf({ ok: true, output: "" }, exitAfterFlush(0))
+  },
+  recording: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      try {
+        const command2 = recordingCommandOf(req.command);
+        return stay({ ok: true, output: await parts.recordRenderer(command2) });
+      } catch (error) {
+        const failure2 = failureOf(error);
+        return failure2.kind === "bad-request" ? refusal("BAD_REQUEST", failure2.message) : stay(failedWith(failure2.message));
+      }
+    }
+  },
+  pointer: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      const session = parseSessionId(req.sessionId);
+      if (!session.ok)
+        return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
+      const owner2 = parseOwner(req.owner);
+      if (owner2.kind !== "ok")
+        return refusal("BAD_REQUEST", `pointer's ${owner2.reason}`);
+      const admitted = parts.frameFeeds.pointerOf(session.id, owner2.value);
+      return admitted.kind === "ok" ? stay({ ok: true, output: "" }) : refusal("BAD_REQUEST", admitted.reason);
+    }
+  },
+  stats: { closing: closingRequest, reply: replyToStats },
+  render: { reply: replyToRender, closing: closingRender },
+  [SESSION_RENDER_KIND]: { reply: replyToRender, closing: closingRender },
+  click: {
+    closing: closingClickReply,
+    reply: async (call, req) => {
+      const { outcome } = await clickEvent(
+        call,
+        (facts, click2) => clickOutcome(call.parts, req, facts, click2)
+      );
+      return stay(clickReply(outcome));
+    }
+  },
+  debug: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      if (!isDebugWhat(req.what))
+        return refusal(
+          "BAD_REQUEST",
+          `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`
+        );
+      const { snapshot } = await parts.renderer.command({
+        kind: "debug",
+        what: req.what
+      });
+      return stay({ ok: true, debug: snapshot });
+    }
+  }
+};
 var RENDERER_STATS_WAIT_MS = REQUEST_TIMEOUT_MS / 2;
 async function rendererPanel({
   name,
@@ -115576,7 +115931,7 @@ function sourceSnapshots(parts) {
     }
   };
 }
-async function clickEvent(parts, accepted, timedOut, clientLeft, run2) {
+async function clickEvent({ parts, accepted, timedOut, clientLeft }, run2) {
   const { clock } = parts;
   const t0 = clock.monotonic();
   const facts = [
@@ -115639,10 +115994,11 @@ function readUrlFrame(frame2, parts) {
     );
   return routeClick(parts, parseClick(url, parts.linkSigner), actsOn);
 }
-function urlClick(parts, frame2, timedOut, accepted, clientLeft) {
+function urlClick(call, frame2) {
+  const { parts } = call;
   const read3 = readUrlFrame(frame2, parts);
   const onDesktop = read3.kind === "link" && read3.actsOn === ACTS_ON_DESKTOP;
-  const land = () => clickEvent(parts, accepted, timedOut, clientLeft, async (facts, click2) => {
+  const land = () => clickEvent(call, async (facts, click2) => {
     noteFacts(facts, {
       via: "forwarder",
       urlV: String(frame2.urlV),
@@ -115662,14 +116018,14 @@ function urlClick(parts, frame2, timedOut, accepted, clientLeft) {
   };
 }
 function landedReply(parts, { desktop, outcome }) {
-  const reply = replyOf(
+  return replyOf(
     {
       ok: true,
       output: "",
       desktopActs: desktop,
       ...outcome.kind === "ok" ? {} : { desktopError: outcome.message }
     },
-    null,
+    STAY_UP,
     (delivery) => {
       const lost = [
         ...desktop.length > 0 ? [`${desktop.length} copy or open act(s)`] : [],
@@ -115682,7 +116038,6 @@ function landedReply(parts, { desktop, outcome }) {
         );
     }
   );
-  return reply;
 }
 function refusedClick(problem, signed) {
   return { kind: "refused", failure: badRequest(problem), signed };
@@ -115692,17 +116047,13 @@ function routeClick(parts, read3, actsOn) {
   const { source: source2 } = read3;
   if (source2 === void 0) return { ...read3, target: parts.renderer, actsOn };
   const target = parts.rendererForClick(source2.renderer, source2.session);
-  if (typeof target === "string")
-    return refusedClick(target, { link: read3.link, verb: read3.click.verb });
-  return target === void 0 ? {
-    kind: "refused",
-    failure: failureOf(
-      new RendererDown(
-        `renderer ${source2.renderer} has no statusline client's bundle`
-      )
-    ),
-    signed: { link: read3.link, verb: read3.click.verb }
-  } : { ...read3, target, actsOn };
+  if (target.kind !== "host")
+    return {
+      kind: "refused",
+      failure: target,
+      signed: { link: read3.link, verb: read3.click.verb }
+    };
+  return { ...read3, target: target.host, actsOn };
 }
 async function ranClick(parts, read3, facts, click2) {
   switch (read3.kind) {
@@ -115780,12 +116131,7 @@ function clickReply(outcome) {
     case "ok":
       return { ok: true, output: "" };
     case "bad-request":
-      return {
-        ok: false,
-        error: outcome.message,
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION
-      };
+      return refused("BAD_REQUEST", outcome.message);
     case "threw":
     case "closing":
     case "abandoned":
@@ -115797,12 +116143,7 @@ var refusedRender = (problems) => ({
   outcome: badRequest(...problems),
   clean: false,
   stated: null,
-  resp: {
-    ok: false,
-    error: `malformed hookData: ${problems.join("; ")}`,
-    code: "BAD_REQUEST",
-    daemonV: PROTOCOL_VERSION
-  },
+  resp: refused("BAD_REQUEST", `malformed hookData: ${problems.join("; ")}`),
   settled: NOTHING_TO_SETTLE
 });
 
@@ -115910,7 +116251,7 @@ var TrailingEdge = class {
     return this.loop(key, work, running);
   }
   async loop(key, work, running) {
-    const own2 = () => this.running.get(key) === running;
+    const own = () => this.running.get(key) === running;
     try {
       do {
         this.again.delete(key);
@@ -115919,9 +116260,9 @@ var TrailingEdge = class {
         } catch (thrown2) {
           this.clock.failed(this.passOf(key), thrown2);
         }
-      } while (own2() && this.again.has(key));
+      } while (own() && this.again.has(key));
     } finally {
-      if (own2()) {
+      if (own()) {
         this.running.delete(key);
         this.again.delete(key);
       }
@@ -115971,12 +116312,20 @@ function watchSpec(gitDir, commonDir) {
 function branchOf(outcome) {
   return outcome.kind === "ok" ? outcome.value.branch : void 0;
 }
-function owe(pr) {
-  pr.missed = true;
-  renew(pr);
+function failuresOf(outcome) {
+  switch (outcome.kind) {
+    case "ok":
+      return gitInfoFailures(outcome.value);
+    case "failed":
+      return [outcome.reason];
+    case "absent":
+      return [];
+  }
 }
+var owedOf = (keyed) => keyed.kind === "current" ? { kind: "owed", key: keyed.key } : keyed;
+var currentKey = (keyed) => keyed.kind === "current" ? keyed.key : void 0;
 function unkeyedPr(pr, failures) {
-  if (pr.missed && pr.reading.get().kind === "pending") {
+  if (currentKey(pr.keyed) === void 0 && pr.reading.get().kind === "pending") {
     settle2(
       pr,
       failures.size > 0 ? failed([...failures].join("; "), "read") : ABSENT
@@ -116070,17 +116419,17 @@ var GitDataProvider = class {
       this.resolutions.set(key, existing);
       return existing.known;
     }
-    let known;
+    let known2;
     try {
-      known = this.inner.resolveEffectiveGitDir(workingDir, projectDir);
+      known2 = this.inner.resolveEffectiveGitDir(workingDir, projectDir);
     } catch (e) {
-      known = failed(`resolver threw: ${String(e)}`, "read");
+      known2 = failed(`resolver threw: ${String(e)}`, "read");
     }
-    this.resolutions.set(key, { known, computedAt: now3 });
-    if (known.kind === "failed") {
+    this.resolutions.set(key, { known: known2, computedAt: now3 });
+    if (known2.kind === "failed") {
       this.logger(
         "warn",
-        `git resolve failed (${workingDir}): ${known.reason}`
+        `git resolve failed (${workingDir}): ${known2.reason}`
       );
     }
     while (this.resolutions.size > this.maxRepos) {
@@ -116088,7 +116437,7 @@ var GitDataProvider = class {
       if (oldest === void 0) break;
       this.resolutions.delete(oldest);
     }
-    return known;
+    return known2;
   }
   // [LAW:single-enforcer] The one way into a repo: a home's declaration of
   // what its draws read. `references` takes the repo, its value and its PR — referenced
@@ -116145,21 +116494,25 @@ var GitDataProvider = class {
   }
   // A repo's state, built pending on its first ask: its value is unread and
   // its PR has no key until the first pass reads the branch it pairs with
-  // ([LAW:single-enforcer] the key moves only in a pass).
+  // ([LAW:single-enforcer] a key is set only by a pass; a reference only
+  // marks the one it has owed).
   built(root) {
     const pr = {
+      // The period runs only while the key is current (`updatePeriods`).
       period: new Period(
         `PR lookup ${root}`,
-        () => this.readPr(state, pr, "period"),
+        () => {
+          const key = currentKey(pr.keyed);
+          return key === void 0 ? void 0 : this.readPr(state, pr, key, "period");
+        },
         this.clock
       ),
       seen: /* @__PURE__ */ new Map(),
       // Its key is the first pass's to set.
-      missed: true,
-      key: "",
+      keyed: { kind: "unkeyed" },
       remote: ABSENT,
       reading: unread2(),
-      inFlight: null
+      inFlight: /* @__PURE__ */ new Set()
     };
     const refreshTask = `git refresh ${root}`;
     const state = {
@@ -116232,10 +116585,11 @@ var GitDataProvider = class {
   reference(state) {
     state.references++;
     if (state.value.missed) {
-      owe(state.pr);
+      state.pr.keyed = owedOf(state.pr.keyed);
+      renew(state.pr);
       state.asked.add("resume");
     }
-    if (state.pr.missed && state.pr.key !== "") state.asked.add("owed");
+    if (state.pr.keyed.kind === "owed") state.asked.add("owed");
     this.updatePeriods(state);
     this.evict();
     return () => {
@@ -116252,18 +116606,20 @@ var GitDataProvider = class {
   }
   updatePeriods(state) {
     state.period.setReferenced(state.references > 0);
-    state.pr.period.setReferenced(state.references > 0 && !state.pr.missed);
+    state.pr.period.setReferenced(
+      state.references > 0 && currentKey(state.pr.keyed) !== void 0
+    );
   }
   // What one read asks of its repo: the repo's state, built pending on its
   // first ask, referenced by `references` before any pass is queued, so the pass sees its
   // reader, and a first value and the PR's first key ride one pass (which reads
   // the remote beside the value).
   ask(root, references) {
-    const known = this.repos.get(root);
-    if (known !== void 0) this.touch(known);
-    const state = known ?? this.built(root);
+    const known2 = this.repos.get(root);
+    if (known2 !== void 0) this.touch(known2);
+    const state = known2 ?? this.built(root);
     const before = state.asked.size;
-    if (known === void 0) state.asked.add("first");
+    if (known2 === void 0) state.asked.add("first");
     references.take(referenceKey(root), () => this.reference(state));
     this.queue(state, before);
     return state;
@@ -116283,14 +116639,15 @@ var GitDataProvider = class {
       this.inner.getGitInfo(state.root).catch(threw("git fetch")),
       this.remoteOf(state)
     ]);
-    if (this.repos.get(state.root) !== state) return;
-    const failures = /* @__PURE__ */ new Set();
+    if (this.repos.get(state.root) !== state)
+      return this.gitRefreshes.abandoned(
+        state.root,
+        triggerOf(asked),
+        elapsedMs(this.clock, startedAt)
+      );
+    const failures = new Set(failuresOf(outcome));
     state.value.missed = false;
     settle2(state.value, outcome);
-    if (outcome.kind === "failed") failures.add(outcome.reason);
-    if (outcome.kind === "ok") {
-      for (const f of gitInfoFailures(outcome.value)) failures.add(f);
-    }
     const branch = branchOf(outcome);
     const prMove = branch === void 0 ? unkeyedPr(state.pr, failures) : this.movePr(state, branch, remote);
     this.updatePeriods(state);
@@ -116315,59 +116672,70 @@ var GitDataProvider = class {
   // back the next local refresh.
   movePr(state, branch, remote) {
     const { pr } = state;
-    const key = `${branch}|${remote.kind === "ok" ? remote.value : remote.kind}`;
-    if (key === pr.key && !pr.missed) return "kept";
-    pr.key = key;
+    const key = JSON.stringify([
+      branch,
+      remote.kind,
+      remote.kind === "ok" ? remote.value : null
+    ]);
+    if (currentKey(pr.keyed) === key) return "kept";
     pr.remote = remote;
-    const known = pr.seen.get(key);
-    if (known !== void 0) {
+    const known2 = pr.seen.get(key);
+    if (known2 !== void 0) {
       pr.seen.delete(key);
-      pr.seen.set(key, known);
-      pr.missed = false;
-      settle2(pr, known.outcome);
-      pr.period.landed(prPeriodOf(known), known.at);
+      pr.seen.set(key, known2);
+      pr.keyed = { kind: "current", key };
+      settle2(pr, known2.outcome);
+      pr.period.landed(prPeriodOf(known2), known2.at);
       return "recalled";
     }
     if (state.references === 0) {
-      owe(pr);
+      pr.keyed = { kind: "owed", key };
+      renew(pr);
       return "owed";
     }
     renew(pr);
-    pr.missed = false;
-    this.clock.detach(pr.period.task, () => this.readPr(state, pr, "first"));
+    pr.keyed = { kind: "current", key };
+    this.clock.detach(
+      pr.period.task,
+      () => this.readPr(state, pr, key, "first")
+    );
     return "looked-up";
   }
   // One lookup for the PR's current key; an ask for a key already being looked
   // up shares that lookup. The forge dispatch delegates to
   // inner.resolvePullRequest — this layer is the source's lifecycle only.
-  readPr(state, pr, by) {
-    const key = pr.key;
-    if (pr.inFlight === key) return void 0;
+  readPr(state, pr, key, by) {
+    if (pr.inFlight.has(key)) return void 0;
     const remote = pr.remote;
     let startedAt = this.clock.monotonic();
     const lookup = remote.kind === "ok" ? this.forgeLookups.run(() => {
       startedAt = this.clock.monotonic();
       return this.inner.resolvePullRequest(state.root, remote.value);
-    }).catch(threw("PR lookup")) : Promise.resolve(remote.kind === "failed" ? remote : ABSENT);
+    }).catch(threw("PR lookup")) : Promise.resolve(remote);
     const done = lookup.then((outcome) => {
-      if (pr.inFlight === key) pr.inFlight = null;
-      if (this.repos.get(state.root) !== state) return;
+      pr.inFlight.delete(key);
       const took = elapsedMs(this.clock, startedAt);
+      if (this.repos.get(state.root) !== state)
+        return this.prRefreshes.abandoned(
+          `${state.root} key=${valueOf(key)}`,
+          by,
+          took
+        );
       const at = this.clock.monotonic();
-      const answer3 = {
+      const answer4 = {
         outcome,
         at,
         failures: outcome.kind === "failed" ? (pr.seen.get(key)?.failures ?? 0) + 1 : 0
       };
       pr.seen.delete(key);
-      pr.seen.set(key, answer3);
+      pr.seen.set(key, answer4);
       for (const oldest of pr.seen.keys()) {
         if (pr.seen.size <= PR_KEYS_KEPT) break;
         pr.seen.delete(oldest);
       }
-      if (pr.key === key && !pr.missed) {
+      if (currentKey(pr.keyed) === key) {
         settle2(pr, outcome);
-        pr.period.landed(prPeriodOf(answer3), at);
+        pr.period.landed(prPeriodOf(answer4), at);
       }
       this.prRefreshes.recorded(
         `${state.root} key=${valueOf(key)}`,
@@ -116376,7 +116744,7 @@ var GitDataProvider = class {
         took
       );
     });
-    pr.inFlight = key;
+    pr.inFlight.add(key);
     return done;
   }
   drop(state) {
@@ -116531,8 +116899,8 @@ var PriceTable = class {
   // one released after the table) has no rates, never another model's: a
   // Gemini response priced at Claude's rates is a cost nobody paid.
   ratesOf(model) {
-    const known = this.resolved.get(model);
-    if (known !== void 0) return known;
+    const known2 = this.resolved.get(model);
+    if (known2 !== void 0) return known2;
     const rates = this.resolve(model);
     this.resolved.set(model, rates);
     return rates;
@@ -116557,12 +116925,20 @@ function bundledTable() {
   return new PriceTable(new Map(Object.entries(BUNDLED)));
 }
 function costOf(table, message) {
-  const usage = message.usage;
-  const tokens = (usage?.input_tokens ?? 0) + (usage?.output_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0) + (usage?.cache_read_input_tokens ?? 0);
-  if (usage === void 0 || tokens === 0) return 0;
+  const used = tokenCounts(message.usage);
+  if (used.input + used.output + used.cacheCreation + used.cacheRead === 0)
+    return 0;
   const rates = message.model === void 0 ? null : table.ratesOf(message.model);
   if (rates === null) return null;
-  return ((usage.input_tokens ?? 0) * rates.input + (usage.output_tokens ?? 0) * rates.output + (usage.cache_creation_input_tokens ?? 0) * rates.cache_write_5m + (usage.cache_read_input_tokens ?? 0) * rates.cache_read) / 1e6;
+  return (used.input * rates.input + used.output * rates.output + used.cacheCreation * rates.cache_write_5m + used.cacheRead * rates.cache_read) / 1e6;
+}
+function tokenCounts(usage) {
+  return {
+    input: usage?.input_tokens ?? 0,
+    output: usage?.output_tokens ?? 0,
+    cacheCreation: usage?.cache_creation_input_tokens ?? 0,
+    cacheRead: usage?.cache_read_input_tokens ?? 0
+  };
 }
 function parsedJson(body) {
   try {
@@ -116959,7 +117335,7 @@ function droppedLinesText(path42, dropped2) {
   return dropped2.lines === 1 ? `${path42}: line ${dropped2.firstLine} ${dropped2.reason}, so the session's usage leaves it out` : `${path42}: ${dropped2.lines} lines could not be read, so the session's usage leaves them out; the first, line ${dropped2.firstLine}, ${dropped2.reason}`;
 }
 function unpricedResponsesText(path42, model, responses) {
-  const named3 = model === "" ? "naming no model" : `of ${model}`;
+  const named3 = model === null ? "naming no model" : `of ${model}`;
   return responses === 1 ? `${path42}: 1 response ${named3} has no price, so the session's cost leaves it out` : `${path42}: ${responses} responses ${named3} have no price, so the session's cost leaves them out`;
 }
 function unownedSidechainText(sidechain) {
@@ -116973,13 +117349,14 @@ var TRANSCRIPT_LISTING = {
   )
 };
 var SPEED_RING_CAPACITY = 64;
-function speedSampleOf(breakdown, turnOpen, atMs) {
-  const input = breakdown ? breakdown.input + breakdown.cacheCreation + breakdown.cacheRead : 0;
-  const output = breakdown ? breakdown.output : 0;
+function speedSampleOf({ usage, turnOpen }, atMs) {
+  const b = usage.tokenBreakdown ?? emptyBreakdown();
+  const input = b.input + b.cacheCreation + b.cacheRead;
+  const output = b.output;
   return { input, output, total: input + output, atMs, turnOpen };
 }
 var DEFAULT_STALE_AGE_MS = 24 * 60 * 60 * 1e3;
-var DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1e3;
+var SWEEP_INTERVAL_MS = 5 * 60 * 1e3;
 var DEFAULT_RESCAN = { okMs: 60 * 1e3, failedMs: 10 * 1e3 };
 var MAX_UNREFERENCED_SCANS = 8;
 var SEED_CONCURRENCY = 8;
@@ -116991,6 +117368,21 @@ var EMPTY_USAGE = {
 };
 function emptyBreakdown() {
   return { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 };
+}
+var emptyRecord = () => ({
+  files: /* @__PURE__ */ new Map(),
+  unowned: [],
+  usage: EMPTY_USAGE,
+  days: /* @__PURE__ */ new Map(),
+  turnOpen: false,
+  transcriptStamp: null,
+  transcriptPath: null
+});
+function addBreakdown(into, add3) {
+  into.input += add3.input;
+  into.output += add3.output;
+  into.cacheCreation += add3.cacheCreation;
+  into.cacheRead += add3.cacheRead;
 }
 var EMPTY_FILE_FOLD = {
   entries: 0,
@@ -117023,24 +117415,15 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     last2 = response;
     count2++;
     const price = entry.costUSD ?? costOf(table ??= await prices(), entry.message);
-    const model = entry.message.model ?? "";
+    const charge = { cost: price ?? 0, unpriced: price === null ? 1 : 0 };
+    const model = entry.message.model ?? null;
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
-    const priced = price ?? 0;
-    cost += priced;
-    breakdown.input += u.input_tokens || 0;
-    breakdown.output += u.output_tokens || 0;
-    breakdown.cacheCreation += u.cache_creation_input_tokens || 0;
-    breakdown.cacheRead += u.cache_read_input_tokens || 0;
+    const counts = tokenCounts(u);
+    cost += charge.cost;
+    addBreakdown(breakdown, counts);
     const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep3) continue;
-    days.record(key, response, {
-      cost: priced,
-      unpriced: price === null ? 1 : 0,
-      input: u.input_tokens || 0,
-      output: u.output_tokens || 0,
-      cacheCreation: u.cache_creation_input_tokens || 0,
-      cacheRead: u.cache_read_input_tokens || 0
-    });
+    days.record(key, response, { ...charge, ...counts });
   }
   return {
     entries: count2,
@@ -117052,16 +117435,17 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     response: last2
   };
 }
+var foldAt = (files, path42) => files.get(path42)?.value ?? EMPTY_FILE_FOLD;
 function lossLines(prior, record3) {
-  const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
+  const logged = new Set(prior.unowned.map((sidechain) => sidechain.path));
   return [
     ...[...record3.files].flatMap(([path42, { dropped: dropped2 }]) => {
-      const before = prior?.files.get(path42)?.dropped;
+      const before = prior.files.get(path42)?.dropped;
       return dropped2 !== null && (dropped2.firstLine !== before?.firstLine || dropped2.lines !== before.lines) ? [droppedLinesText(path42, dropped2)] : [];
     }),
     ...[...record3.files].flatMap(([path42, { value }]) => {
-      const before = prior?.files.get(path42)?.value.unpriced;
-      return [...value.unpriced].filter(([model, responses]) => before?.get(model) !== responses).map(
+      const before = foldAt(prior.files, path42).unpriced;
+      return [...value.unpriced].filter(([model, responses]) => before.get(model) !== responses).map(
         ([model, responses]) => unpricedResponsesText(path42, model, responses)
       );
     }),
@@ -117078,10 +117462,7 @@ function mergeFolds(files) {
     count2 += f.entries;
     for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
-    bd.input += f.breakdown.input;
-    bd.output += f.breakdown.output;
-    bd.cacheCreation += f.breakdown.cacheCreation;
-    bd.cacheRead += f.breakdown.cacheRead;
+    addBreakdown(bd, f.breakdown);
     draft.union(f.days);
   }
   const days = draft.done();
@@ -117100,12 +117481,12 @@ function mergeFolds(files) {
   };
 }
 function under(path42, roots) {
-  return path42 !== void 0 && roots.some((root) => path42.startsWith(root));
+  return path42 !== null && roots.some((root) => path42.startsWith(root));
 }
 function daySumsOver(slots, roots) {
   const sets = [];
   for (const { record: record3 } of slots) {
-    if (record3 !== void 0 && under(record3.transcriptPath, roots)) {
+    if (under(record3.transcriptPath, roots)) {
       sets.push(record3.days);
     }
   }
@@ -117122,7 +117503,7 @@ async function mapPool(items2, limit2, fn) {
   const width = Math.min(limit2, items2.length);
   await Promise.all(Array.from({ length: width }, worker));
 }
-function answer(box, value) {
+function answer2(box, value) {
   runInAction(() => box.set(value));
 }
 var SessionUsageStore = class {
@@ -117172,7 +117553,8 @@ var SessionUsageStore = class {
   // rescan's reads are its `today` scan's.
   usage;
   sweeps = 0;
-  stopSweep = null;
+  landings = 0;
+  stopSweep;
   closed = false;
   clock;
   windows;
@@ -117203,17 +117585,12 @@ var SessionUsageStore = class {
       ledger: opts.ledger,
       clock: this.clock
     });
-    const interval = opts.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;
-    if (interval > 0) {
-      this.stopSweep = this.clock.every(
-        "usage sweep",
-        interval,
-        () => this.sweepStale(),
-        {
-          unref: true
-        }
-      );
-    }
+    this.stopSweep = this.clock.every(
+      "usage sweep",
+      SWEEP_INTERVAL_MS,
+      () => this.sweepStale(),
+      { unref: true }
+    );
   }
   getStats() {
     return {
@@ -117233,27 +117610,21 @@ var SessionUsageStore = class {
   // first and whenever the other lands, so it reads, records and logs once.
   // `by` is what asked for it (src/daemon/cache/transcript-lanes.ts).
   refresh(sessionId2, transcript2, by) {
-    let refresh2 = null;
-    const once2 = () => {
-      if (refresh2 !== null) return refresh2;
-      const stamp = statVersion(transcript2.path);
-      refresh2 = {
-        stamp,
-        record: this.refreshed(sessionId2, transcript2, stamp, by)
-      };
-      return refresh2;
+    const stamp = statVersion(transcript2.path);
+    const refresh2 = {
+      stamp,
+      record: this.refreshed(sessionId2, transcript2, stamp, by)
     };
     return {
       // [LAW:no-silent-failure] A failed transcript parse flows out as
-      // `failed`; an unknown or empty session is the all-null totals, whose
-      // fields the payload drops one by one, so the hook's cost still lands
-      // over a session with no record.
+      // `failed`; an unknown or empty session is the empty record, whose
+      // all-null totals the payload drops one by one, so the hook's cost
+      // still lands over a session with no record.
       usage: async () => {
-        const record3 = await once2().record;
-        if (record3.kind === "failed") return record3;
-        return ok(record3.kind === "ok" ? record3.value.usage : EMPTY_USAGE);
+        const record3 = await refresh2.record;
+        return record3.kind === "ok" ? ok(record3.value.usage) : record3;
       },
-      speed: (nowMs) => this.observed(sessionId2, once2, nowMs)
+      speed: (nowMs) => this.observed(sessionId2, refresh2, nowMs)
     };
   }
   // The `session` projection as the session's last refresh left it, for a
@@ -117265,7 +117636,7 @@ var SessionUsageStore = class {
     if (slot === void 0) return PENDING;
     const failure2 = slot.failure.get();
     if (failure2 !== null) return failed(failure2, "read");
-    return ok(slot.record?.usage ?? EMPTY_USAGE);
+    return ok(slot.record.usage);
   }
   // A refresh's ingest of its session, whose outcome the session's slot keeps
   // for the draws until the next one.
@@ -117284,7 +117655,7 @@ var SessionUsageStore = class {
           elapsedMs(this.clock, startedAt)
         );
       }
-      answer(
+      answer2(
         this.hold(sessionId2).failure,
         record3.kind === "failed" ? record3.reason : null
       );
@@ -117329,14 +117700,13 @@ var SessionUsageStore = class {
   // silently missing the session's own work.
   daysOutside(sessionId2, roots) {
     const slot = this.sessions.get(sessionId2);
-    if (slot === void 0) return ABSENT;
+    if (slot === void 0) return ok({});
     const failure2 = slot.failure.get();
     if (failure2 !== null) return failed(failure2, "read");
-    const record3 = slot.record;
-    if (record3 === void 0 || under(record3.transcriptPath, roots)) {
-      return ABSENT;
-    }
-    return ok(dayTotals([record3.days]));
+    const { record: record3 } = slot;
+    return ok(
+      under(record3.transcriptPath, roots) ? {} : dayTotals([record3.days])
+    );
   }
   // A refresh's speed sample, over its one ingest of the session: its current
   // cumulative counts and whether its turn is open, added to the session's
@@ -117347,28 +117717,24 @@ var SessionUsageStore = class {
   // baseline without fabricating a rate. `nowMs` is the caller's single-enforcer
   // clock instant — the store never reads the clock for tok/s timing itself.
   async observed(sessionId2, refresh2, nowMs) {
-    const { stamp, record: refreshed } = refresh2();
+    const { stamp, record: refreshed } = refresh2;
     return this.speedFlight.run(`${sessionId2}:${stamp}`, async () => {
       const record3 = await refreshed;
       if (record3.kind === "failed") {
-        answer(this.hold(sessionId2).speed, record3);
+        answer2(this.hold(sessionId2).speed, record3);
         return record3;
       }
       const slot = this.hold(sessionId2);
       const standing2 = slot.speed.get();
       if (slot.sampledAt === stamp && standing2?.kind === "ok") return standing2;
-      const cur = record3.kind === "ok" ? speedSampleOf(
-        record3.value.usage.tokenBreakdown,
-        record3.value.turnOpen,
-        nowMs
-      ) : speedSampleOf(null, false, nowMs);
+      const cur = speedSampleOf(record3.value, nowMs);
       const { ring } = slot;
       ring.push(cur);
       ring.sort((a, b) => a.atMs - b.atMs);
       if (ring.length > SPEED_RING_CAPACITY) ring.shift();
       if (ring.at(-1) === cur) slot.sampledAt = stamp;
       const observed2 = ok({ samples: [...ring] });
-      answer(slot.speed, observed2);
+      answer2(slot.speed, observed2);
       return observed2;
     });
   }
@@ -117383,20 +117749,24 @@ var SessionUsageStore = class {
   // records are stored; the next render retries, same rule as the git
   // cache). This is the single write-path of a slot's record.
   async ingest(sessionId2, transcript2, tally, stamp) {
-    const existing = this.see(sessionId2)?.record;
-    if (existing && existing.transcriptStamp === stamp) {
+    const existing = this.see(sessionId2)?.record ?? emptyRecord();
+    if (existing.transcriptStamp === stamp) {
       tally.hits++;
       return ok(existing);
     }
-    if (transcript2.path === "") return existing ? ok(existing) : ABSENT;
+    if (transcript2.path === "") return ok(existing);
     tally.misses++;
     let refolded;
     try {
       refolded = await this.flight.run(`${sessionId2}:${stamp}`, async () => {
-        const prior2 = this.sessions.get(sessionId2)?.record;
+        const slot = this.sessions.get(sessionId2);
         return {
-          prior: prior2,
-          outcome: await this.refold(sessionId2, transcript2, prior2)
+          prior: slot?.landed ?? 0,
+          outcome: await this.refold(
+            sessionId2,
+            transcript2,
+            slot?.record ?? emptyRecord()
+          )
         };
       });
     } catch (error) {
@@ -117406,20 +117776,20 @@ var SessionUsageStore = class {
       );
     }
     const { prior, outcome } = refolded;
-    if (outcome.kind !== "ok") return outcome;
+    if (outcome.kind === "failed") return outcome;
     const { mainStamp, ...folded2 } = outcome.value;
     const record3 = {
       ...folded2,
       transcriptStamp: mainStamp,
       transcriptPath: transcript2.path
     };
-    const landed = this.sessions.get(sessionId2)?.record;
+    const landed = this.sessions.get(sessionId2)?.landed ?? 0;
     if (landed === prior) {
       this.stored(sessionId2, record3);
       return ok(record3);
     }
-    if (landed === void 0) return ok(record3);
-    return this.ingest(sessionId2, transcript2, tally, stamp);
+    if (landed < prior) return ok(record3);
+    return this.ingest(sessionId2, transcript2, { hits: 0, misses: 0 }, stamp);
   }
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
@@ -117428,7 +117798,10 @@ var SessionUsageStore = class {
   stored(sessionId2, record3) {
     const slot = this.hold(sessionId2);
     for (const line of lossLines(slot.record, record3)) this.log("warn", line);
-    runInAction(() => this.sessions.set(sessionId2, { ...slot, record: record3 }));
+    const landed = ++this.landings;
+    runInAction(
+      () => this.sessions.set(sessionId2, { ...slot, record: record3, landed })
+    );
   }
   // The one write of `lastSeenAt`: the session's slot, refreshed as seen, or
   // undefined while the store holds nothing for it — asking stores nothing.
@@ -117443,7 +117816,8 @@ var SessionUsageStore = class {
     if (seen) return seen;
     const slot = {
       lastSeenAt: this.clock.now(),
-      record: void 0,
+      record: emptyRecord(),
+      landed: 0,
       ring: [],
       sampledAt: null,
       failure: observable.box(null),
@@ -117457,8 +117831,8 @@ var SessionUsageStore = class {
   // A directory set's day sums, derived on first ask and kept with the store.
   daySet(target) {
     const key = target.key;
-    const known = this.daySets.get(key);
-    if (known !== void 0) return known;
+    const known2 = this.daySets.get(key);
+    if (known2 !== void 0) return known2;
     const roots = target.roots;
     const set2 = {
       roots,
@@ -117487,7 +117861,7 @@ var SessionUsageStore = class {
     const foldOf2 = (filePath2) => foldAppended(
       this.windows,
       { path: filePath2, format },
-      prior?.files.get(filePath2),
+      prior.files.get(filePath2),
       EMPTY_FILE_FOLD,
       (state, entries2) => foldFile(state, entries2, prices, keep3, this.calendar)
     );
@@ -117498,18 +117872,18 @@ var SessionUsageStore = class {
         sessionId2,
         (0, import_node_path16.dirname)(transcriptPath),
         format,
-        prior === void 0 ? void 0 : new Set(prior.files.keys())
+        new Set(prior.files.keys())
       )
     ]);
     if (found3.kind === "failed") return found3;
     const agents = found3.value;
     for (const line of longLineLog(agents.longLines)) this.log("info", line);
     const newFiles = /* @__PURE__ */ new Map();
-    let mainStamp = "";
+    let mainStamp = null;
     const files = [
       {
         path: transcriptPath,
-        keptIfAbsent: prior?.files.get(transcriptPath),
+        keptIfAbsent: prior.files.get(transcriptPath),
         folded: () => Promise.resolve(main)
       },
       ...agents.paths.map((path42) => ({
@@ -117535,7 +117909,7 @@ var SessionUsageStore = class {
       unowned: agents.unowned,
       ...mergeFolds(newFiles),
       mainStamp,
-      turnOpen: newFiles.get(transcriptPath)?.value.turnOpen ?? false
+      turnOpen: foldAt(newFiles, transcriptPath).turnOpen
     });
   }
   // The one whole-tree scan of a directory set — its seed, or a rescan:
@@ -117617,13 +117991,13 @@ var SessionUsageStore = class {
     runInAction(() => {
       for (const [sid, { lastSeenAt, record: record3 }] of [...this.sessions]) {
         if (now3 - lastSeenAt <= this.staleAgeMs) continue;
-        if (record3?.days.has(today)) {
+        if (record3.days.has(today)) {
           held++;
           continue;
         }
         this.sessions.delete(sid);
         dropped2++;
-        if (record3 === void 0) noRecord++;
+        if (record3.transcriptPath === null) noRecord++;
       }
     });
     if (dropped2 > 0) this.sweeps++;
@@ -117637,8 +118011,7 @@ var SessionUsageStore = class {
   }
   close() {
     this.closed = true;
-    this.stopSweep?.();
-    this.stopSweep = null;
+    this.stopSweep();
     this.scans.close();
     runInAction(() => {
       for (const { sums } of this.daySets.values()) sums.release();
@@ -117846,6 +118219,8 @@ function checkoutLocation(dir, files = checkoutFiles) {
 }
 
 // src/daemon/cache/git-service.ts
+var GIT_BOUND = span(2e3);
+var FORGE_BOUND = span(5e3);
 function derived2(from, project) {
   if (from.kind !== "ok") return from;
   const value = project(from.value);
@@ -118115,7 +118490,7 @@ var GitService = class {
         "git log -1",
         await this.execGitAsync(["log", "-1", "--format=%ct", oid, "--"], {
           cwd: gitDir,
-          timeout: 2e3
+          timeout: GIT_BOUND
         }),
         "absent"
       )
@@ -118256,7 +118631,10 @@ var GitService = class {
   remotesByConfig = /* @__PURE__ */ new Map();
   async readRemotes(workingDir) {
     return remotesOf(
-      await this.execGitAsync(REMOTES_ARGS, { cwd: workingDir, timeout: 2e3 })
+      await this.execGitAsync(REMOTES_ARGS, {
+        cwd: workingDir,
+        timeout: GIT_BOUND
+      })
     );
   }
   // [LAW:effects-at-boundaries] Pure projection over remotes the caller already
@@ -118318,7 +118696,7 @@ var GitService = class {
         await this.execForgeAsync(
           FORGE_CLI.github.cli,
           ["pr", "view", "--json", "number,state,url,headRefOid"],
-          { cwd: workingDir, timeout: 5e3 }
+          { cwd: workingDir, timeout: FORGE_BOUND }
         ),
         /no (open )?pull requests? found/i,
         parseGithubPr
@@ -118332,7 +118710,7 @@ var GitService = class {
           ["mr", "view", "--output", "json"],
           {
             cwd: workingDir,
-            timeout: 5e3
+            timeout: FORGE_BOUND
           }
         ),
         /no (open )?merge requests? (found|available)/i,
@@ -118352,7 +118730,7 @@ var GitService = class {
       "git status --porcelain=v2 --branch",
       await this.execGitAsync(["status", "--porcelain=v2", "--branch"], {
         cwd: workingDir,
-        timeout: 2e3
+        timeout: GIT_BOUND
       }),
       // `git status` has no non-zero domain answer; any failure means the
       // core state is unknown — no fabricated "clean" on a fallback branch.
@@ -118431,10 +118809,10 @@ var TranscriptFold = class {
     const prior = held?.folded;
     const stamp = statVersion(transcript2.path);
     if (held?.folded !== void 0 && held.folded.cursor.stamp === stamp) {
-      const { folded: folded3, answer: answer3 } = held;
-      if (answer3.kind === "ok" && answer3.value === folded3.value) {
+      const { folded: folded3, answer: answer4 } = held;
+      if (answer4.kind === "ok" && answer4.value === folded3.value) {
         this.sessions.touch(sessionId2);
-        return answer3;
+        return answer4;
       }
       return this.store(sessionId2, folded3, { kind: "ok", value: folded3.value });
     }
@@ -118468,17 +118846,17 @@ var TranscriptFold = class {
   answer(sessionId2) {
     return this.sessions.get(sessionId2)?.answer ?? PENDING;
   }
-  store(sessionId2, folded2, answer3) {
-    this.sessions.set(sessionId2, { folded: folded2, answer: answer3 });
-    return answer3;
+  store(sessionId2, folded2, answer4) {
+    this.sessions.set(sessionId2, { folded: folded2, answer: answer4 });
+    return answer4;
   }
 };
 
 // src/daemon/cache/context-provider.ts
 function step(state, entry) {
-  const usage = entry.message.usage;
-  if (!usage?.input_tokens || entry.isSidechain === true) return state;
-  return usage.input_tokens + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0);
+  const used = tokenCounts(entry.message.usage);
+  if (used.input === 0 || entry.isSidechain === true) return state;
+  return used.input + used.cacheRead + used.cacheCreation;
 }
 var ContextProvider = class {
   // [LAW:one-source-of-truth] The context fallback is a fold like metrics and
@@ -118510,8 +118888,8 @@ var ContextProvider = class {
   }
   // The session's context tokens as its last refresh left them, for a draw.
   tokensOf(sessionId2) {
-    const answer3 = this.fold.answer(sessionId2);
-    return answer3.kind === "pending" ? answer3 : tokensFrom(answer3);
+    const answer4 = this.fold.answer(sessionId2);
+    return answer4.kind === "pending" ? answer4 : tokensFrom(answer4);
   }
 };
 function tokensFrom(read3) {
@@ -118587,8 +118965,8 @@ var MetricsProvider = class {
   }
   // The session's metrics fold as its last refresh left it, for a draw.
   foldOf(sessionId2) {
-    const answer3 = this.fold.answer(sessionId2);
-    return answer3.kind === "pending" ? answer3 : foldFrom(sessionId2, answer3);
+    const answer4 = this.fold.answer(sessionId2);
+    return answer4.kind === "pending" ? answer4 : foldFrom(sessionId2, answer4);
   }
 };
 function foldFrom(sessionId2, folded2) {
@@ -118700,8 +119078,8 @@ var ActivityProvider = class {
   }
   // The session's activity as its last refresh left it, for a draw.
   activityOf(sessionId2) {
-    const answer3 = this.fold.answer(sessionId2);
-    return answer3.kind === "pending" ? answer3 : activityFrom(sessionId2, answer3);
+    const answer4 = this.fold.answer(sessionId2);
+    return answer4.kind === "pending" ? answer4 : activityFrom(sessionId2, answer4);
   }
 };
 function activityFrom(sessionId2, folded2) {
@@ -118825,12 +119203,12 @@ init_globals();
 // src/claude-settings-read.ts
 init_globals();
 var import_node_path19 = __toESM(require_path_browserify(), 1);
-var cannotRead = (settingsPath, e) => new Error(`cannot read ${settingsPath}: ${messageOf(e)}`, { cause: e });
+var cannotRead = (settingsPath, e) => new Error(`cannot read ${settingsPath}: ${messageOf2(e)}`, { cause: e });
 function readClaudeSettingsText(settingsPath) {
   try {
     return readTextIfPresent(settingsPath);
   } catch (error) {
-    throw new Error(`cannot read ${messageOf(error)}`, { cause: error });
+    throw new Error(`cannot read ${messageOf2(error)}`, { cause: error });
   }
 }
 function parseClaudeSettings(settingsPath, text7) {
@@ -118851,15 +119229,15 @@ function readClaudeSettingsOutcome(settingsPath) {
   try {
     text7 = readClaudeSettingsText(settingsPath);
   } catch (e) {
-    return failed(messageOf(e), "read");
+    return failed(messageOf2(e), "read");
   }
   try {
     return ok(parseClaudeSettings(settingsPath, text7).document);
   } catch (e) {
-    return failed(messageOf(e), "parse");
+    return failed(messageOf2(e), "parse");
   }
 }
-var messageOf = (e) => types.isNativeError(e) ? e.message : String(e);
+var messageOf2 = (e) => types.isNativeError(e) ? e.message : String(e);
 
 // src/daemon/cache/autocompact.ts
 var MAX_FILES = 64;
@@ -118880,10 +119258,10 @@ var AutoCompactProvider = class {
   refreshes;
   window(settingsPath, by) {
     const stamp = stampAt(settingsPath);
-    const known = this.known.get(settingsPath);
-    if (known !== void 0 && known.stamp === stamp) {
+    const known2 = this.known.get(settingsPath);
+    if (known2 !== void 0 && known2.stamp === stamp) {
       this.known.touch(settingsPath);
-      return known.outcome;
+      return known2.outcome;
     }
     const startedAt = this.clock.monotonic();
     const outcome = readAutoCompactWindow(settingsPath);
@@ -119091,6 +119469,7 @@ function madeOnce(folder) {
     if (!st.isDirectory()) throw new Error(`${folder} is not a folder`);
   }
 }
+var KEPT = { kind: "kept" };
 var NO_FAULTS = { make: null, read: null, watch: null };
 var SOURCES = ["make", "read", "watch"];
 var faultsOf = (folder) => {
@@ -119225,14 +119604,13 @@ var ManagedStorage = class {
   asked(folder, trigger) {
     const was = this.folders.get(folder);
     if (was?.kind === "watching") {
-      const read3 = this.readAt(folder);
-      if (read3.kind === "unreadable" || this.present(was, read3)) {
-        was.unread = read3.kind === "unreadable" ? read3.reason : null;
+      const reread = this.reread(was);
+      if (reread.kind === "kept") {
         this.watchers.acquire(watchKey(was.key), targetsOf(folder), () => {
         }).release();
         return this.settle(folder);
       }
-      this.lostAt(was, read3);
+      this.lostAt(was, reread.read);
       if (trigger === "config") this.moved(folder, this.made(folder));
       return true;
     }
@@ -119306,9 +119684,21 @@ var ManagedStorage = class {
       };
     }
   }
-  // Whether a read found the folder a generation's watch opened on.
-  present(was, read3) {
-    return read3.kind === "found" && sameIdentity(read3.identity, was.identity);
+  // [LAW:single-enforcer] A generation's folder read again: kept while the
+  // path holds the folder its watch opened on, or while the stat fails (which
+  // says nothing of whether the folder moved), with the failure as its unread
+  // fault; lost, carrying the read that found it gone or replaced.
+  reread(watching) {
+    const read3 = this.readAt(watching.key.folder);
+    if (read3.kind === "unreadable") {
+      watching.unread = read3.reason;
+      return KEPT;
+    }
+    if (read3.kind === "found" && sameIdentity(read3.identity, watching.identity)) {
+      watching.unread = null;
+      return KEPT;
+    }
+    return { kind: "lost", read: read3 };
   }
   refreshFolders(changed) {
     if (changed.size > 0) this.sessions.changed((f) => changed.has(f.folder));
@@ -119416,12 +119806,9 @@ var ManagedStorage = class {
   // as a removal does. Lost only if the path is gone or holds another folder;
   // a stat that fails keeps the generation. True when readings should move.
   judged(watching) {
-    const read3 = this.readAt(watching.key.folder);
-    if (read3.kind === "unreadable" || this.present(watching, read3)) {
-      watching.unread = read3.kind === "unreadable" ? read3.reason : null;
-      return this.settle(watching.key.folder);
-    }
-    this.lostAt(watching, read3);
+    const reread = this.reread(watching);
+    if (reread.kind === "kept") return this.settle(watching.key.folder);
+    this.lostAt(watching, reread.read);
     return true;
   }
   // A generation's folder found gone or replaced: the generation ends,
@@ -119690,7 +120077,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.284.0";
+var PACKAGE_VERSION = "1.284.1";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -119957,8 +120344,8 @@ var unavailable2 = (reason) => ({
   kind: "unavailable",
   reason
 });
-var answer2 = (text7, empty3) => text7.trim().length > 0 ? { kind: "text", text: text7 } : unavailable2(empty3);
-var PROBE_TIMEOUT_MS = 5e3;
+var answer3 = (text7, empty3) => text7.trim().length > 0 ? { kind: "text", text: text7 } : unavailable2(empty3);
+var PROBE_TIMEOUT_MS = span(5e3);
 async function memoryReport(probes) {
   const refusals = [];
   for (const probe2 of probes) {
@@ -120153,7 +120540,7 @@ function commandProbe(launcher, bin, args) {
         timeoutMs: PROBE_TIMEOUT_MS,
         category: "limits.memory-report"
       });
-      return result.ok ? answer2(result.stdout, "exited 0 but printed nothing") : unavailable2(failureText(result));
+      return result.ok ? answer3(result.stdout, "exited 0 but printed nothing") : unavailable2(failureText(result));
     }
   };
 }
@@ -120162,7 +120549,7 @@ function fileProbe(path42) {
     name: path42,
     read: async () => {
       try {
-        return answer2(fs_default.readFileSync(path42, "utf8"), "empty file");
+        return answer3(fs_default.readFileSync(path42, "utf8"), "empty file");
       } catch (e) {
         return unavailable2(e.message);
       }
@@ -120516,8 +120903,8 @@ var RenderSightings = class {
   see(sessionId2, said3, at, order3) {
     const role = roleOf(said3.client);
     const key = JSON.stringify([sessionId2, role]);
-    const known = this.seen.get(key);
-    if (known !== void 0 && known.order > order3) return;
+    const known2 = this.seen.get(key);
+    if (known2 !== void 0 && known2.order > order3) return;
     putNewest(this.seen, key, {
       sessionId: sessionId2,
       said: { ...said3, role },
@@ -120882,9 +121269,9 @@ var Collector = class {
   // alone. A request for a retiring session makes it live again. Nothing is
   // returned: the document a renderer takes is read at its slot by
   // `documentOf`, never carried from here.
-  requested(context, environment2) {
-    const request2 = { context, environment: environment2 };
-    const sessionId2 = context.sighting.sessionId;
+  requested(context2, environment2) {
+    const request2 = { context: context2, environment: environment2 };
+    const sessionId2 = context2.sighting.sessionId;
     this.named(sessionId2);
     runInAction(() => {
       const held = this.records.get(sessionId2);
@@ -121292,28 +121679,28 @@ var Collector = class {
 
 // src/daemon/frame-feed.ts
 init_globals();
+var presents = ({ display, drawing }) => display.kind === "placed" ? display.shown() : drawing();
 var MAX_REQUESTS = 256;
+var ignored = () => {
+};
 function ownerOf(watched) {
   let found3 = null;
   for (const [sub2, { owner: owner2 }] of watched.followers)
-    if (sub2.presenting?.() !== false && owner2 !== null && (found3 === null || owner2.said > found3.said))
+    if (owner2 !== null && (found3 === null || owner2.said > found3.said) && presents(sub2))
       found3 = owner2;
   return found3;
 }
 var failedFeed = (refusal2) => {
-  const encoded2 = { json: JSON.stringify(refusal2) };
+  const encoded2 = { json: JSON.stringify(refusal2), displayedEvents: [] };
   return { answer: () => encoded2, failure: encoded2.json };
 };
-function covers(prior, offered) {
-  if (prior.json !== offered.json) return false;
-  return offered.displayedEvents === void 0 || offered.displayedEvents.every(
-    (event) => prior.displayedEvents?.some((seen) => sameDaemonEvent(seen, event)) ?? false
-  );
-}
+var covers = (prior, offered) => prior.json === offered.json && offered.displayedEvents.every(
+  (event) => prior.displayedEvents.some((seen) => sameDaemonEvent(seen, event))
+);
 function settleWrite(write, delivered) {
   const done = write.done;
-  write.done = void 0;
-  done?.(delivered);
+  write.done = ignored;
+  done(delivered);
 }
 function encodeFeed(frame2, publish, source2, encode) {
   if (frame2.kind === "failed") return failedFeed(failedWith(frame2.message));
@@ -121325,17 +121712,17 @@ function encodeFeed(frame2, publish, source2, encode) {
   const answers = /* @__PURE__ */ new Map();
   return {
     answer(lane) {
-      let answer3 = answers.get(lane);
-      if (answer3 === void 0) {
-        answer3 = {
+      let answer4 = answers.get(lane);
+      if (answer4 === void 0) {
+        answer4 = {
           json: JSON.stringify(
             encode[LANES[lane].encoding](answerOf(shown, lane))
           ),
-          displayedEvents: frame2.displayedEvents
+          displayedEvents: frame2.displayedEvents ?? []
         };
-        answers.set(lane, answer3);
+        answers.set(lane, answer4);
       }
-      return answer3;
+      return answer4;
     },
     failure: null
   };
@@ -121351,9 +121738,9 @@ var FrameFeeds = class {
   // said: a subscriber is gated by its lane.
   lanes = {};
   delivery = "current";
-  // The viewers as the renderer was last handed them, serialized; null when
+  // The viewers as the renderer was last handed them, serialized, unless
   // what it holds is unknown (a delivery failed).
-  handed = JSON.stringify({});
+  handedViewers = { kind: "handed", json: "{}" };
   frameDemands = 0;
   ownersSaid = 0;
   pushed = 0;
@@ -121426,7 +121813,7 @@ var FrameFeeds = class {
     if (watched.followers.has(sub2))
       return () => this.unsubscribe(sessionId2, sub2);
     const follower = {
-      confirmed: null,
+      confirmed: { kind: "none" },
       writes: /* @__PURE__ */ new Set(),
       owner: sub2.owner === null ? null : this.held(sub2.owner)
     };
@@ -121450,7 +121837,7 @@ var FrameFeeds = class {
       return;
     }
     this.send(sessionId2, watched, sub2, watched.last, (delivered) => {
-      if (!delivered && watched.followers.get(sub2) === follower && follower.confirmed === null && follower.writes.size === 0) {
+      if (!delivered && watched.followers.get(sub2) === follower && follower.confirmed.kind === "none" && follower.writes.size === 0) {
         watched.frameDemand = ++this.frameDemands;
         this.announce();
       }
@@ -121467,7 +121854,7 @@ var FrameFeeds = class {
   pointerOf(sessionId2, owner2) {
     const watched = this.watched.get(sessionId2);
     const reporting = [...watched?.followers ?? []].flatMap(
-      ([sub2, follower]) => follower.owner?.id === owner2.id && sub2.presenting?.() !== false ? [follower] : []
+      ([sub2, follower]) => follower.owner?.id === owner2.id && presents(sub2) ? [follower] : []
     );
     if (watched === void 0 || reporting.length === 0)
       return {
@@ -121484,7 +121871,7 @@ var FrameFeeds = class {
   // [LAW:nothing-unseen] Who holds a session's pointer is said when it changes
   // hands, not on each report, which move at the pointer's speed.
   ownerMoved(sessionId2, before, watched) {
-    const after = watched === void 0 ? null : ownerOf(watched)?.id ?? null;
+    const after = ownerOf(watched)?.id ?? null;
     if (after !== before)
       this.deps.log(
         "info",
@@ -121513,25 +121900,17 @@ var FrameFeeds = class {
     return viewers;
   }
   seen(sessionId2, watched) {
-    const lanes = {};
-    for (const sub2 of watched.followers.keys()) {
-      const seen = lanes[sub2.lane];
-      lanes[sub2.lane] = {
-        ...seen,
-        subscribers: (seen?.subscribers ?? 0) + 1,
-        drawing: (seen?.drawing ?? false) || sub2.drawing()
-      };
-    }
+    const subs = [...watched.followers.keys()];
+    const lanes = LANE_NAMES.flatMap((lane) => {
+      const of = subs.filter((sub2) => sub2.lane === lane);
+      const drawing = of.some((sub2) => sub2.drawing());
+      return of.length === 0 ? [] : [[lane, { subscribers: of.length, drawing }]];
+    });
     return {
-      lanes: Object.fromEntries(
-        LANE_NAMES.flatMap((lane) => {
-          const viewed = lanes[lane];
-          return viewed === void 0 ? [] : [[lane, viewed]];
-        })
-      ),
+      lanes: Object.fromEntries(lanes),
       pointer: ownerOf(watched)?.pointer ?? null,
-      shown: [...watched.followers.keys()].some(
-        (sub2) => sub2.presenting?.() ?? this.shown(sessionId2)
+      shown: subs.some(
+        ({ display }) => display.kind === "placed" ? display.shown() : this.shown(sessionId2)
       ),
       joined: watched.frameDemand
     };
@@ -121543,16 +121922,18 @@ var FrameFeeds = class {
   // good by the next announcement.
   announce() {
     if (this.moving || this.delivery !== "current") return;
-    if (JSON.stringify(this.viewers()) === this.handed) return;
+    const handed2 = this.handedViewers;
+    if (handed2.kind === "handed" && JSON.stringify(this.viewers()) === handed2.json)
+      return;
     this.delivery = "owed";
     void this.deps.deliver(() => {
       if (this.delivery === "owed") this.delivery = "current";
       const viewers = this.viewers();
-      this.handed = JSON.stringify(viewers);
+      this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
       return viewers;
     }).then(
       ({ kind }) => {
-        if (kind !== "answered") this.handed = null;
+        if (kind !== "answered") this.handedViewers = { kind: "unknown" };
       },
       // [LAW:no-silent-failure] A delivery that rejected is said, and what
       // it owed is owed to the next announcement.
@@ -121561,15 +121942,19 @@ var FrameFeeds = class {
           "error",
           `feed viewers delivery rejected: ${inspect(thrown2)}`
         );
-        this.handed = null;
+        this.handedViewers = { kind: "unknown" };
         if (this.delivery === "owed") this.delivery = "current";
       }
     );
   }
-  // The renderer was handed the viewers some other way, a start's: null once
-  // that turn failed, so what it holds is unknown, as after a failed delivery.
-  handedIn(viewers) {
-    this.handed = viewers === null ? null : JSON.stringify(viewers);
+  // The renderer was handed the viewers some other way, a start's.
+  handed(viewers) {
+    this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
+  }
+  // What the renderer holds is unknown, as after a failed delivery: a start
+  // failed, or a session moved between renderers.
+  unknown() {
+    this.handedViewers = { kind: "unknown" };
   }
   // A session with no view yet has no renderer to say otherwise.
   admits(sessionId2, lane) {
@@ -121596,7 +121981,7 @@ var FrameFeeds = class {
       if (!affected(session)) continue;
       watched.last = failure2;
       watched.frameDemand = ++this.frameDemands;
-      this.publish(session, watched, failure2);
+      this.publish(session, watched, failure2, ignored);
     }
   }
   // The frames a renderer's turn drew: each kept as its session's last, and
@@ -121620,36 +122005,33 @@ var FrameFeeds = class {
         );
         for (const { lane } of watched.followers.keys()) encoded2.answer(lane);
       } catch (error) {
-        const refused2 = renderFailed(error);
-        encoded2 = failedFeed(refused2);
+        const refused3 = renderFailed(error);
+        encoded2 = failedFeed(refused3);
         if (watched.last?.failure !== encoded2.failure)
           this.deps.log(
             "error",
-            `frame sid=${JSON.stringify(session)} error=${JSON.stringify(refused2.error)}`
+            `frame sid=${JSON.stringify(session)} error=${JSON.stringify(refused3.error)}`
           );
         drawn = false;
       }
       watched.last = encoded2;
-      if (drawn) {
-        this.publish(session, watched, encoded2, (ok3) => settled(pushed, ok3));
-      } else {
-        this.publish(session, watched, encoded2);
-        settled(pushed, false);
-      }
+      const done = (ok3) => settled(pushed, ok3);
+      this.publish(session, watched, encoded2, drawn ? done : ignored);
+      if (!drawn) done(false);
     }
   }
   publish(session, watched, encoded2, settled) {
     const subscribers = [...watched.followers.keys()];
     let remaining = subscribers.length;
     let complete = false;
-    const done = settled && ((delivered) => {
+    const done = (delivered) => {
       if (complete) return;
       if (delivered || --remaining === 0) {
         complete = true;
         settled(delivered);
       }
-    });
-    if (remaining === 0) settled?.(false);
+    };
+    if (remaining === 0) settled(false);
     for (const sub2 of subscribers)
       this.send(session, watched, sub2, encoded2, done);
   }
@@ -121709,36 +122091,36 @@ var FrameFeeds = class {
   send(session, watched, sub2, encoded2, done) {
     const follower = watched.followers.get(sub2);
     if (follower === void 0) {
-      done?.(false);
+      done(false);
       return;
     }
-    const answer3 = encoded2.answer(sub2.lane);
+    const answer4 = encoded2.answer(sub2.lane);
     let latest;
     for (const write2 of follower.writes) latest = write2;
-    if (latest !== void 0 && covers(latest.answer, answer3)) {
+    if (latest !== void 0 && covers(latest.answer, answer4)) {
       const superseded = latest.done;
       latest.done = done;
-      superseded?.(false);
+      superseded(false);
       return;
     }
-    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer3)) {
-      done?.(sub2.presenting?.() ?? sub2.drawing());
+    const { confirmed } = follower;
+    if (latest === void 0 && confirmed.kind === "took" && covers(confirmed.answer, answer4)) {
+      done(presents(sub2));
       return;
     }
-    const write = { answer: answer3, done };
+    const write = { answer: answer4, done };
     follower.writes.add(write);
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
-      const displayed2 = delivered && (sub2.presenting?.() ?? sub2.drawing());
-      if (displayed2 && answer3.displayedEvents !== void 0)
-        this.deps.acknowledgeDisplayed(answer3.displayedEvents);
+      const displayed2 = delivered && presents(sub2);
+      if (displayed2) this.deps.acknowledgeDisplayed(answer4.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer3;
+      if (delivered) follower.confirmed = { kind: "took", answer: answer4 };
       settleWrite(write, displayed2);
     };
     try {
-      sub2.frame(answer3.json, finished);
+      sub2.frame(answer4.json, finished);
     } catch (error) {
       this.deps.log(
         "error",
@@ -121787,7 +122169,23 @@ var PANE_FIELDS = {
 };
 var PANE_KEYS = Object.keys(PANE_FIELDS);
 var PANE_LAYOUT = PANE_KEYS.map((key) => PANE_FIELDS[key]).join("|");
-var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+var CLIENT_FIELDS = {
+  tty: "#{client_tty}",
+  pid: "#{client_pid}",
+  session: "#{session_id}",
+  window: "#{window_id}",
+  control: "#{client_control_mode}",
+  // A client that has not panned prints no offset, and is panned by none.
+  offsetX: "#{?window_offset_x,#{window_offset_x},0}",
+  offsetY: "#{?window_offset_y,#{window_offset_y},0}",
+  statusPosition: "#{status-position}",
+  // The rows tmux's status line takes, spelt as its `status` option has them.
+  statusRows: "#{status}"
+};
+var CLIENT_KEYS = Object.keys(CLIENT_FIELDS);
+var CLIENT_LAYOUT = CLIENT_KEYS.map((key) => CLIENT_FIELDS[key]).join(
+  "|"
+);
 var PANE_LAYOUT_FIELDS = PANE_KEYS.length;
 var count = (word) => {
   if (word === void 0 || !/^\d+$/.test(word))
@@ -121824,6 +122222,7 @@ function readPaneLayout(fields4) {
     floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1
   };
 }
+var CLIENT_LAYOUT_FIELDS = CLIENT_KEYS.length;
 var WINDOW_LAYOUT = "#{window_id}|#{window_layout}";
 var invalidLayout = () => new Error("tmux returned an invalid window layout");
 function jsonCell(node) {
@@ -122174,6 +122573,7 @@ var PaneVisibility = class {
 init_globals();
 var claimKey = (claim) => JSON.stringify([claim.pid]);
 var describe = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
+var sameTerminalProcess = (a, b) => a !== null && b !== null && a.pid === b.pid && a.tty === b.tty;
 var MAX_PENDING_CLAIMS = 256;
 var TmuxSourceAuthority = class {
   constructor(deps) {
@@ -122249,16 +122649,20 @@ var TmuxSourceAuthority = class {
       if (held.source.socket === socket) this.locate(held, view);
     }
   }
+  // A read server locates the pane's foreground process: the same one as
+  // before changes nothing, and the owner stays only while it is that process.
   locate(held, view) {
-    const fact = view && paneIn(view, held.source);
-    if (view) held.located = fact !== void 0;
-    const pane = fact?.process ?? null;
-    const previous2 = held.physical;
-    if (view && pane && previous2?.pid === pane.pid && previous2.tty === pane.tty)
+    if (view === null) {
+      held.physical = null;
+      this.refresh(held);
       return;
-    if (view && (!pane || held.owner && (held.owner.pid !== pane?.pid || held.owner.tty !== pane?.tty) || previous2 && (previous2.pid !== pane?.pid || previous2.tty !== pane?.tty)))
-      this.clearOwner(held);
-    held.physical = pane ? { pid: pane.pid, tty: pane.tty } : null;
+    }
+    const fact = paneIn(view, held.source);
+    held.located = fact !== void 0;
+    const pane = fact?.process ?? null;
+    if (pane !== null && sameTerminalProcess(held.physical, pane)) return;
+    if (!sameTerminalProcess(held.owner, pane)) this.clearOwner(held);
+    held.physical = pane;
     this.refresh(held);
   }
   refresh(held) {
@@ -122317,8 +122721,7 @@ var TmuxSourceAuthority = class {
     }
   }
   clearOwner(held) {
-    const owner2 = held.owner;
-    if (owner2) {
+    if (held.owner !== null) {
       held.owner = null;
       this.deps.confirmed(held.source, null);
     }
@@ -122342,10 +122745,10 @@ var TmuxSourceAuthority = class {
 
 // src/daemon/foundations/click-launch.ts
 init_globals();
-var CLICK_PROGRAM_TIMEOUT_MS = 5e3;
+var CLICK_PROGRAM_TIMEOUT_MS = span(5e3);
 var clickLaunchVia = (launcher) => (launch) => launcher.launch({
   ...launch,
-  args: launch.args?.slice(),
+  args: launch.args,
   timeoutMs: CLICK_PROGRAM_TIMEOUT_MS
 });
 async function clickLaunch(launch, opts, what, said3) {
@@ -122477,6 +122880,7 @@ var Acts = class {
         deps.programsFor(act.session).launch,
         {
           bin: "/usr/bin/pbcopy",
+          args: [],
           stdinInput: act.text,
           category: "click.pbcopy"
         },
@@ -122601,11 +123005,14 @@ var windowRecords = {
   Client: { properties: viewer },
   Cell: { properties: { row: integer2, run: integer2 } },
   Run: {
-    properties: { text: text6, clickable: bool },
+    properties: {
+      text: text6,
+      clickable: bool,
+      attrs: list3({ enum: ATTRIBUTE_NAMES2 })
+    },
     optionalProperties: {
       fg: text6,
       bg: text6,
-      attrs: list3(text6),
       underline: { enum: ["single", "double", "curly", "dotted", "dashed"] },
       underlineColor: text6,
       action: text6
@@ -122815,6 +123222,8 @@ function lineSplitter(heard) {
 var WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
 var RESTART = { okMs: 0, failedMs: 5e3 };
 var RESTART_MAX_MS = 6e4;
+var untimed = (kind, pane, ended) => ({ kind, pane, ended, cancel() {
+} });
 var WindowFollowers = class {
   constructor(launcher, host, clock, log, supported2, servers, configure) {
     this.launcher = launcher;
@@ -122940,7 +123349,7 @@ var WindowFollowers = class {
         `window follower restart ${sid}`,
         backedOffMs(RESTART, ended, RESTART_MAX_MS),
         () => {
-          this.waiting.set(sid, { kind: "due", pane, ended });
+          this.waiting.set(sid, untimed("due", pane, ended));
           this.reconcile();
         },
         { unref: true }
@@ -122981,7 +123390,7 @@ var WindowFollowers = class {
     for (const [sid, wait] of this.waiting) {
       const want = this.desired.get(sid);
       if (want?.kind !== "follow" || paneKey(want.pane) !== paneKey(wait.pane)) {
-        if (wait.kind === "restarting") wait.cancel();
+        wait.cancel();
         this.waiting.delete(sid);
       }
     }
@@ -123031,7 +123440,8 @@ var WindowFollowers = class {
       if (line.trim() !== "") heard(line);
     });
     const termination = new AbortController();
-    let cancelDeadline;
+    let cancelDeadline = () => {
+    };
     const channel = this.launcher.launchChannel({
       ...OWNER_CONTEXT,
       signal: termination.signal,
@@ -123073,7 +123483,7 @@ var WindowFollowers = class {
     this.clock.detach(`window follower ${sid}`, async () => {
       try {
         const result = await channel.ended;
-        cancelDeadline?.();
+        cancelDeadline();
         stdout2.end();
         stderr2.end();
         if (!follower.stopping) this.hide(sid);
@@ -123086,8 +123496,7 @@ var WindowFollowers = class {
             reason || (closed2 ? "Claude's tmux pane closed" : result.ok ? "Window follower exited" : whyFailed(result))
           );
           const inRow = follower.found ? 1 : ended + 1;
-          if (closed2)
-            this.waiting.set(sid, { kind: "parked", pane, ended: inRow });
+          if (closed2) this.waiting.set(sid, untimed("parked", pane, inRow));
           else this.restart(sid, pane, inRow);
         }
         this.reconcile();
@@ -123098,8 +123507,7 @@ var WindowFollowers = class {
   }
   async close() {
     this.closing = true;
-    for (const wait of this.waiting.values())
-      if (wait.kind === "restarting") wait.cancel();
+    for (const wait of this.waiting.values()) wait.cancel();
     for (const follower of this.active.values()) follower.stop();
     await Promise.all(
       [...this.active.values()].map((follower) => follower.gone)
@@ -123122,15 +123530,15 @@ function deliveredWithMouse(mouse) {
 init_globals();
 function tiled(strip2, read3) {
   const claude = read3 ? paneIn(read3, strip2.source) : void 0;
-  const own2 = read3 ? paneIn(read3, { server: strip2.source.server, pane: strip2.pane }) : void 0;
-  return claude && own2 ? { claude, own: own2, sizing: stripSizing(claude, own2, claude.windowLayout) } : void 0;
+  const own = read3 ? paneIn(read3, { server: strip2.source.server, pane: strip2.pane }) : void 0;
+  return claude && own ? { claude, own, sizing: stripSizing(claude, own, claude.windowLayout) } : void 0;
 }
-function rowsBeside({ claude, own: own2, sizing }) {
+function rowsBeside({ claude, own, sizing }) {
   switch (sizing.kind) {
     case "trades":
       return splitStatuslineRows(sizing.split);
     case "held":
-      return Math.min(statuslineRows(claude.height), own2.height);
+      return Math.min(statuslineRows(claude.height), own.height);
     case "apart":
       return void 0;
   }
@@ -123146,12 +123554,18 @@ function stripBound(strips, geometry) {
 var heldStrip = (strip2, read3) => (tiled(strip2, read3)?.sizing.kind ?? "held") === "held";
 
 // src/daemon/declared-bar-panes.ts
-var paneChoice = (declared) => declared === void 0 ? "no-view" : declared.lane === "pane" ? "pane" : "other";
+var paneChoice = (lanes, session) => {
+  const declared = session === null ? void 0 : lanes[session];
+  if (declared === void 0) return "no-view";
+  return declared.lane === "pane" ? "pane" : "other";
+};
 var stripOf = (s, c) => ({
   source: s.source,
   pane: c.hello.drawing
 });
 var SPLIT_RETRY_MS = 1e3;
+var NOT_SEEN = { shown: false, mouse: false, zoomed: false };
+var lastSeen = (placement, session) => placement?.session === session ? placement : NOT_SEEN;
 var DeclaredSurfaces = class {
   constructor(deps) {
     this.deps = deps;
@@ -123207,7 +123621,7 @@ var DeclaredSurfaces = class {
   }
   retryOnReport(source2, session, verify) {
     const state = this.sources.get(paneKey(source2));
-    if (!state || !this.current(source2) || state.session !== session || paneChoice(this.lanes[session]) !== "pane" || state.busy || !("allowOpen" in state.slot))
+    if (!state || !this.current(source2) || state.session !== session || paneChoice(this.lanes, session) !== "pane" || state.busy || !("allowOpen" in state.slot))
       return;
     const retry = state.slot.allowOpen;
     if (typeof retry === "boolean" || this.deps.clock.monotonic() < retry.retryAfter)
@@ -123217,7 +123631,7 @@ var DeclaredSurfaces = class {
       `verify split retry for ${source2.pane}`,
       async () => {
         try {
-          if (await verify() && !this.closed && this.sources.get(paneKey(source2)) === state && state.session === session && paneChoice(this.lanes[session]) === "pane" && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
+          if (await verify() && !this.closed && this.sources.get(paneKey(source2)) === state && state.session === session && paneChoice(this.lanes, session) === "pane" && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
             state.slot.allowOpen = true;
             if (state.slot.kind === "missing")
               state.slot = { kind: "discover", allowOpen: true };
@@ -123233,7 +123647,7 @@ var DeclaredSurfaces = class {
     const prior = this.lanes;
     this.lanes = lanes;
     for (const s of this.sources.values()) {
-      if (s.session && paneChoice(prior[s.session]) !== paneChoice(lanes[s.session]) && "allowOpen" in s.slot)
+      if (paneChoice(prior, s.session) !== paneChoice(lanes, s.session) && "allowOpen" in s.slot)
         s.slot.allowOpen = true;
       this.reconcile(s);
     }
@@ -123302,8 +123716,8 @@ var DeclaredSurfaces = class {
       return () => {
       };
     }
-    const drawing2 = seen.kind === "current" ? seen.view.panes.get(hello.drawing) : void 0;
-    if (drawing2 && drawing2.process?.pid !== hello.followerPid) {
+    const drawing = seen.kind === "current" ? seen.view.panes.get(hello.drawing) : void 0;
+    if (drawing && drawing.process?.pid !== hello.followerPid) {
       stream.refused("tmux drawing pane does not run this follower");
       return () => {
       };
@@ -123371,9 +123785,9 @@ var DeclaredSurfaces = class {
     this.sources.clear();
     this.views.clear();
   }
-  attach(s, c, sid, fact) {
+  attach(s, c, sid, { shown, mouse, zoomed }) {
     const previous2 = c.assignment;
-    const shown = fact?.shown ?? false, mouse = fact?.mouse ?? false, zoomed = fact?.zoomed ?? false, held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
+    const held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer = previous2?.session === sid && previous2.shown === shown && previous2.mouse === mouse;
     if (samePointer && previous2.zoomed === zoomed && previous2.held === held)
       return;
@@ -123395,6 +123809,7 @@ var DeclaredSurfaces = class {
     }
     const old = c.leave;
     const current = () => s.clients.has(c) && c.assignment?.owner === p2.owner;
+    const shownNow = () => current() && c.assignment.shown;
     const leave = this.deps.subscribe(
       sid,
       {
@@ -123404,7 +123819,7 @@ var DeclaredSurfaces = class {
           pointer: { gestures: deliveredWithMouse(p2.mouse), hover: null }
         },
         drawing: current,
-        presenting: () => current() && c.assignment.shown,
+        display: { kind: "placed", shown: shownNow },
         frame: (json2, done) => {
           if (!current()) {
             done(false);
@@ -123443,7 +123858,7 @@ var DeclaredSurfaces = class {
   reconcile(s) {
     if (this.closed || this.sources.get(paneKey(s.source)) !== s) return;
     const view = this.current(s.source);
-    const choice2 = s.session ? paneChoice(this.lanes[s.session]) : "no-view";
+    const choice2 = paneChoice(this.lanes, s.session);
     const off = s.lost || choice2 === "other";
     const slot = s.slot;
     if (off) {
@@ -123467,9 +123882,14 @@ var DeclaredSurfaces = class {
           c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
-        if ((choice2 === "pane" || slot.phase === "subscribed") && (fact || c.assignment)) {
+        if (choice2 === "pane" || slot.phase === "subscribed") {
           slot.phase = "subscribed";
-          this.attach(s, c, s.session, fact);
+          this.attach(
+            s,
+            c,
+            s.session,
+            fact ?? lastSeen(c.assignment, s.session)
+          );
         }
       }
     }
@@ -123501,11 +123921,11 @@ var DeclaredSurfaces = class {
               seen: this.current(s.source)?.panes.has(pane.drawing) ?? false
             } : { kind: "missing", allowOpen: slot.allowOpen };
           } else if (retire) {
-            if (!s.lost && s.session && paneChoice(this.lanes[s.session]) !== "other")
+            if (!s.lost && paneChoice(this.lanes, s.session) !== "other")
               return;
             await this.deps.edge.retire(s.source, this.deps.host, slot.pane);
             s.slot = { kind: "missing", allowOpen: true };
-          } else if (open2 && s.session && paneChoice(this.lanes[s.session]) === "pane" && !s.lost) {
+          } else if (open2 && paneChoice(this.lanes, s.session) === "pane" && !s.lost) {
             slot.allowOpen = false;
             const pane = await this.deps.edge.open(
               s.source,
@@ -124086,8 +124506,8 @@ function parseRepoConfigBook(doc) {
         reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
       };
     }
-    const answer3 = REPO_ANSWERS.find((known) => known === value);
-    if (answer3 === void 0) {
+    const answer4 = REPO_ANSWERS.find((known2) => known2 === value);
+    if (answer4 === void 0) {
       return {
         kind: "failed",
         reason: `answers ${JSON.stringify(written2)} ${JSON.stringify(value)}, not ${REPO_ANSWERS.join(" or ")}`
@@ -124095,13 +124515,13 @@ function parseRepoConfigBook(doc) {
     }
     if (written2 !== dir && Object.hasOwn(doc, dir)) continue;
     const prior = book.get(dir);
-    if (prior !== void 0 && prior !== answer3) {
+    if (prior !== void 0 && prior !== answer4) {
       return {
         kind: "failed",
         reason: `has conflicting answers for project directory ${JSON.stringify(dir)}`
       };
     }
-    book.set(dir, answer3);
+    book.set(dir, answer4);
   }
   return ok(Object.fromEntries(book));
 }
@@ -124109,9 +124529,9 @@ var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRe
 function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
-    (current) => answers.reduce((book, { session, dir, answer: answer3 }) => {
-      said3.push(`repo-config: ${dir} ${answer3} (session=${session})`);
-      return withAnswer(book, dir, answer3);
+    (current) => answers.reduce((book, { session, dir, answer: answer4 }) => {
+      said3.push(`repo-config: ${dir} ${answer4} (session=${session})`);
+      return withAnswer(book, dir, answer4);
     }, current)
   );
   return { ...planned, said: said3 };
@@ -124120,6 +124540,10 @@ function answeredBook(stateDir2, answers, readText) {
 // src/daemon/effect-interpreter.ts
 var import_node_path26 = __toESM(require_path_browserify(), 1);
 var said2 = (read3) => read3 === "object" ? "an object" : read3.kind === "absent" ? "nothing" : read3.kind === "file" ? "the file as it was read" : read3.text;
+var unchanged = (file, read3) => {
+  const text7 = read3(file);
+  return { file, was: text7, will: text7 };
+};
 function configEffectOutcome(landed) {
   if (landed.kind === "ok")
     return { kind: "ok", ...landed.rebased && { rebased: landed.rebased } };
@@ -124127,7 +124551,7 @@ function configEffectOutcome(landed) {
     return { kind: "failed", reason: landed.reason };
   return landed;
 }
-var refused = (reason) => ({
+var refused2 = (reason) => ({
   kind: "refused",
   reason: `${reason} \u2014 nothing was written`
 });
@@ -124159,36 +124583,36 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
   const local = /* @__PURE__ */ new Set();
   let bookWrite = null;
   let answered = [];
-  for (const { origin, dir } of book?.answers ?? []) {
+  for (const { origin, dir } of book.answers) {
     const asked = files.repoDir(origin);
     if (asked === void 0)
-      return refused(
+      return refused2(
         `the answer for ${dir} names an origin config discovery does not follow (${originText(origin)})`
       );
     if (asked !== dir)
-      return refused(
+      return refused2(
         `the answer for ${dir} is not for the repository its origin asks about (${asked ?? "none"})`
       );
   }
   try {
     for (const { target, changes: list4 } of changes) {
       const named3 = landsIn(target, files);
-      if (named3.kind === "refused") return refused(named3.reason);
+      if (named3.kind === "refused") return refused2(named3.reason);
       const file = resolvedTarget(named3.file);
       const entry = entryOf4(file);
       if (target.role === "local") local.add(entry);
-      const prior = rewrites.get(entry);
-      const was = prior === void 0 ? files.readText(file) : prior.was;
+      const prior = rewrites.get(entry) ?? unchanged(file, files.readText);
+      const { was } = prior;
       const applied3 = applyChanges(
-        prior === void 0 ? was : prior.will,
+        prior.will,
         list4,
         JSON5_DIALECT,
         home !== void 0 && files.snapshotOf !== void 0
       );
       if (applied3.kind === "incomplete")
-        return refused(`${file}: ${applied3.reason}`);
+        return refused2(`${file}: ${applied3.reason}`);
       if (applied3.kind === "moved")
-        return refused(
+        return refused2(
           `${addressText(applied3.at)} in ${file} changed since it was read (it was ${said2(applied3.read)}, it is ${said2(applied3.found)})`
         );
       if (target.digest && target.sourceDigest && target.sourceDigest !== digestOf(JSON.stringify(was))) {
@@ -124199,7 +124623,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
         toProve.set(originKey(target.origin), target.origin);
       }
       rewrites.set(entry, {
-        file: prior?.file ?? file,
+        file: prior.file,
         was,
         will: applied3.text
       });
@@ -124208,20 +124632,28 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       for (const origin of toProve.values()) {
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)
-          return refused("the configuration for this edit is no longer held");
-        const chain = snapshot.chain.map((layer) => {
+          return refused2("the configuration for this edit is no longer held");
+        const sides = snapshot.chain.map((layer) => {
           const rewrite = rewrites.get(entryOf4(resolvedTarget(layer.path)));
+          const now3 = contentAt(files.readText, layer.path);
           return {
-            ...layer,
-            content: contentOfText(
-              rewrite ? rewrite.will : files.readText(layer.path)
-            )
+            before: { ...layer, content: now3 },
+            after: {
+              ...layer,
+              content: rewrite ? contentOfText(rewrite.will) : now3
+            },
+            written: rewrite !== void 0
           };
         });
-        loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
-          warned: () => {
-          }
-        });
+        const load = (chain) => loadForWrite({ ...snapshot, chain }, home);
+        const refusal2 = writeRefusal(
+          load(sides.map((side) => side.before)),
+          load(sides.map((side) => side.after)),
+          new Set(
+            sides.flatMap((side) => side.written ? [side.after.path] : [])
+          )
+        );
+        if (refusal2 !== null) return refused2(refusal2);
       }
     for (const [entry, { file, was, will }] of [...rewrites]) {
       if (was !== null || will === null || !local.has(entry)) continue;
@@ -124234,7 +124666,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       if (excluded.kind === "ok")
         rewrites.set(entryOf4(excluded.value.file), excluded.value);
     }
-    if (book !== null && book.answers.length > 0) {
+    if (book.answers.length > 0) {
       const planned = answeredBook(book.stateDir, book.answers, files.readText);
       bookWrite = planned.write;
       answered = planned.said;
@@ -124244,7 +124676,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       ...bookWrite ? [bookWrite.rewrite] : []
     ]) {
       if (recovery?.holds(file))
-        return refused(
+        return refused2(
           `a previous settings write still needs to restore ${file}`
         );
     }
@@ -124282,16 +124714,15 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       ].join("\n")
     };
   }
-  for (const line of answered) book?.said(line);
-  const reports = [landed.setAside].flatMap(
-    (aside) => aside === null ? [] : [
-      {
-        store: "Repository config answers",
-        file: aside.file,
-        found: { kind: "set-aside", reason: aside.reason, to: aside.to }
-      }
-    ]
-  );
+  for (const line of answered) book.said(line);
+  const aside = landed.setAside;
+  const reports = aside === null ? [] : [
+    {
+      store: "Repository config answers",
+      file: aside.file,
+      found: { kind: "set-aside", reason: aside.reason, to: aside.to }
+    }
+  ];
   return {
     kind: "ok",
     files: landed.files,
@@ -124306,18 +124737,27 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
   const at = sharedExcludeOf(root);
   if (at.kind !== "ok") return at;
   const exclude = resolvedTarget(at.value);
-  const prior = rewrites.get(entryOf4(exclude));
-  const was = prior === void 0 ? readText(exclude) : prior.was;
-  const text7 = prior === void 0 ? was ?? "" : prior.will ?? "";
+  const prior = rewrites.get(entryOf4(exclude)) ?? unchanged(exclude, readText);
+  const text7 = prior.will ?? "";
   const entry = `/${import_node_path26.default.relative(root, file).split(import_node_path26.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
   if (text7.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
   const lead = text7 === "" || text7.endsWith("\n") ? "" : "\n";
   return ok({
-    file: prior?.file ?? exclude,
-    was,
+    file: prior.file,
+    was: prior.was,
     will: `${text7}${lead}${entry}
 `
   });
+}
+function contentAt(readText, file) {
+  try {
+    return contentOfText(readText(file));
+  } catch (e) {
+    return {
+      kind: "unreadable",
+      error: e instanceof Error ? e.message : String(e)
+    };
+  }
 }
 
 // src/daemon/renderer-wake.ts
@@ -124434,10 +124874,12 @@ var RendererWake = class {
 };
 
 // src/daemon/renderer-host.ts
-var finalizationFields = (outcome) => outcome.kind === "threw" ? outcome.secondary?.map(({ stage, failure: failure2 }) => [
-  `finalize.${stage}`,
-  `${failure2.kind}: ${failure2.detail}`
-]) : void 0;
+var finalizationFields = (outcome) => (outcome.kind === "threw" ? outcome.secondary ?? [] : []).map(
+  ({ stage, failure: failure2 }) => [
+    `finalize.${stage}`,
+    `${failure2.kind}: ${failure2.detail}`
+  ]
+);
 var heardLine = (diagnostic) => {
   if (diagnostic.level === UNKNOWN_TAG)
     return {
@@ -124471,6 +124913,12 @@ var SHOWN_BY_ITS_RENDERER = {
 var deliveredOf = (turn) => ({
   kind: turn.kind === "answered" ? "answered" : turn.failure.kind === "down" ? "down" : "unanswered"
 });
+var UNFOLLOWED2 = { kind: "unfollowed" };
+var UNDECLARED = { kind: "undeclared" };
+var ORIGINS = ["configs"];
+var SELECTIONS = ["configSelections"];
+var DEMAND = ["sources", "managedFolders", "lanes"];
+var moves = (held, next3, part) => held.kind === "undeclared" || part.some((field2) => held.value[field2] !== next3[field2]);
 var CONFIG_WHY = {
   "config-subscribed": "subscribed",
   "config-landed": "config"
@@ -124485,11 +124933,20 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   let holder = null;
   let queued = 0;
   const pendingClicks = /* @__PURE__ */ new Map();
+  const pendingClick = (session) => () => {
+    const held = pendingClicks.get(session) ?? { count: 0 };
+    held.count++;
+    pendingClicks.set(session, held);
+    return () => {
+      if (--held.count === 0) pendingClicks.delete(session);
+    };
+  };
   let configs = /* @__PURE__ */ new Map();
-  let declared;
-  let origins;
+  const deliveryOf = (key) => configs.get(key) ?? UNFOLLOWED2;
   let followedOrigins = [];
-  let selected2;
+  let origins = UNDECLARED;
+  let selected2 = UNDECLARED;
+  let demand = UNDECLARED;
   let followFailure = null;
   let startFailure = null;
   const endedStart = (result) => {
@@ -124498,9 +124955,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     configs.clear();
     for (const { origin, config } of result.event.configs)
       configs.set(originKey(origin), { kind: "received", config });
-    declared = void 0;
-    origins = void 0;
-    selected2 = void 0;
+    origins = UNDECLARED;
+    selected2 = UNDECLARED;
+    demand = UNDECLARED;
     followFailure = null;
   };
   const follow = (wanted) => {
@@ -124509,9 +124966,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const prepareStart = (event, borrow) => {
     const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
-    for (const origin of origins ?? []) wanted.set(originKey(origin), origin);
-    for (const { context } of event.sessions)
-      wanted.set(originKey(context.requested), context.requested);
+    for (const origin of origins.kind === "declared" ? origins.value.configs : [])
+      wanted.set(originKey(origin), origin);
+    for (const { context: context2 } of event.sessions)
+      wanted.set(originKey(context2.requested), context2.requested);
     if (wanted.size > followedOrigins.length || followFailure !== null)
       borrow([...wanted.values()]);
     const configs2 = [...wanted].map(([key, origin]) => {
@@ -124608,7 +125066,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     if (input.event.kind === "config" && startFailure === null) {
       const key = originKey(input.event.origin);
-      if (configs.has(key))
+      if (deliveryOf(key).kind !== "unfollowed")
         configs.set(key, { kind: "received", config: input.event.config });
     }
     const {
@@ -124618,17 +125076,19 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       stored,
       diagnostics: _diagnostics,
       turnMs,
-      ...answer4
+      ...answer5
     } = output;
-    const finalization = finalizationFields(answer4);
+    const finalization = finalizationFields(answer5);
     const turn = {
-      ...answer4,
+      ...answer5,
       // The renderer's own record leads: a render's line opens with its
       // session, as every reader of the log finds it.
-      record: [...answer4.record, ...finalization ?? [], ...movedFacts(input)],
+      record: [...answer5.record, ...finalization, ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
+      // [LAW:no-silent-failure] A clock that cannot be read leaves the hop
+      // untimed and the turn, which the renderer answered, goes on.
       hopMs: turnMs === null ? null : recordTaken(
         "renderer round-trip timing",
         () => elapsedMs(clock, sentAt) - turnMs
@@ -124669,6 +125129,26 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       )
     };
   };
+  const landingFor = (landed, actsOn) => {
+    const skipped = (reason) => async () => ({
+      kind: "skipped",
+      reason: `not performed: ${reason}`
+    });
+    switch (landed.kind) {
+      case "ok":
+        return {
+          files: landed.files,
+          perform: (act) => world.perform(act, actsOn)
+        };
+      case "incomplete":
+        return { files: landed.files, perform: skipped(landed.reason) };
+      case "refused":
+      case "failed":
+        return { files: [], perform: skipped(landed.reason) };
+      case "closing":
+        return { files: [], perform: async () => landed };
+    }
+  };
   const landInSlot = async (event, output, captures, receipt, actsOn, stages) => {
     const changes = output.effects.filter(
       (effect) => effect.kind === "change"
@@ -124679,16 +125159,22 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const commits = output.effects.filter((e) => e.kind === "settings-commit");
     let sessionConfig2;
     const landed = stages.time("land", () => {
-      if (commits.length === 0) return landConfig(changes, answers);
-      const [commit3] = commits;
-      if (commits.length !== 1 || !commit3 || event.kind !== "click" || event.click.session !== commit3.session)
+      const [commit3, ...others] = commits;
+      if (commit3 === void 0) return landConfig(changes, answers, () => {
+      });
+      if (others.length > 0)
+        return { kind: "refused", reason: "a turn makes one settings commit" };
+      if (event.kind !== "click")
         return {
           kind: "refused",
-          reason: "a settings commit must belong to its click"
+          reason: `a settings commit belongs to a click, not a ${event.kind} turn`
+        };
+      if (event.click.session !== commit3.session)
+        return {
+          kind: "refused",
+          reason: "a settings commit belongs to its click's session"
         };
       try {
-        if (!collector.stores.prepareSettings)
-          throw new Error("session settings storage is unavailable");
         const prepared = collector.stores.prepareSettings(
           commit3.session,
           commit3.picks
@@ -124706,20 +125192,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const requested = event.kind === "context" ? event.context.requested : null;
     const requestedKey = requested === null ? null : originKey(requested);
     const retryOrigin = event.kind === "click" && event.coldConfig !== void 0 ? event.context?.durable.origin ?? null : requested;
-    const followed = took(
-      output.subscriptions,
-      output.wake,
-      output.frames,
-      output.stored,
-      retryOrigin,
-      receipt,
-      stages
-    );
+    const followed = took(output, retryOrigin, receipt, stages);
     let configFailure = null;
     const waited = [];
     const unreceived = [];
     if (followed.kind === "failed") {
-      if (requestedKey !== null && configs.get(requestedKey)?.kind !== "received")
+      if (requestedKey !== null && deliveryOf(requestedKey).kind !== "received")
         configFailure = followed.failure;
     } else {
       for (const origin of followed.named) {
@@ -124729,13 +125207,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         waited.push(config.settled);
       }
     }
-    const moved3 = "files" in landed && landed.files.length > 0 ? stages.time(
+    const afterLanding = landingFor(landed, actsOn);
+    const moved3 = afterLanding.files.length === 0 ? [] : stages.time(
       "discovery",
       () => recordTaken(
         "landed config discovery",
-        () => world.configs.landed(landed.files)
+        () => world.configs.landed(afterLanding.files)
       )
-    ) ?? [] : [];
+    ) ?? [];
     const reloaded = [];
     for (const origin of moved3) {
       const reload = await configInSlot(origin, "config-landed", stages);
@@ -124743,63 +125222,65 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     const owed = [];
     const acts = [];
-    for (const effect of output.effects) {
-      if (effect.kind === "present") {
-        if (event.kind !== "request") {
-          const done = await settleInSlot(
-            effect,
-            {
+    const owe = async (effect, outcome) => void owed.push((await settleInSlot(effect, outcome, stages)).settled);
+    for (const effect of output.effects)
+      switch (effect.kind) {
+        // [LAW:single-enforcer] On a request turn the present effect is the
+        // reply, so it owes no outcome; any other turn answers no request.
+        case "present":
+          if (event.kind !== "request")
+            await owe(effect, {
               kind: "failed",
               reason: `a ${event.kind} turn answers no request`
-            },
-            stages
-          );
-          owed.push(done.settled);
-        }
-      } else if (effect.kind === UNKNOWN_TAG) {
-        const done = await settleInSlot(
-          effect,
-          {
+            });
+          break;
+        // [LAW:no-silent-failure] Refused by name, and the turn's other
+        // effects land.
+        case UNKNOWN_TAG:
+          await owe(effect, {
             kind: "refused",
             reason: noFormFor("daemon", "effect", effect.named)
-          },
-          stages
-        );
-        owed.push(done.settled);
-      } else if (effect.kind === "change" || effect.kind === "settings-commit" || effect.kind === "approve-repo") {
-        const done = await settleInSlot(
-          effect,
-          effect.kind === "settings-commit" && sessionConfig2 && configOutcome.kind === "ok" ? { ...configOutcome, sessionConfig: sessionConfig2 } : configOutcome,
-          stages
-        );
-        owed.push(done.settled);
-      } else if (effect.kind === "run") {
-        const checked = world.authorizeRun(effect, captures);
-        if (checked.kind === "ok") acts.push(checked.value);
-        else {
-          const done = await settleInSlot(
+          });
+          break;
+        case "change":
+        case "approve-repo":
+          await owe(effect, configOutcome);
+          break;
+        case "settings-commit":
+          await owe(
             effect,
-            { kind: "refused", reason: `run: ${checked.reason}` },
-            stages
+            sessionConfig2 && configOutcome.kind === "ok" ? { ...configOutcome, sessionConfig: sessionConfig2 } : configOutcome
           );
-          owed.push(done.settled);
+          break;
+        case "run": {
+          const checked = world.authorizeRun(effect, captures);
+          if (checked.kind === "ok") acts.push(checked.value);
+          else
+            await owe(effect, {
+              kind: "refused",
+              reason: `run: ${checked.reason}`
+            });
+          break;
         }
-      } else acts.push(effect);
-    }
+        case "copy":
+        case "open":
+        case "type-slash":
+          acts.push(effect);
+          break;
+        default:
+          throw new Error(
+            `unhandled effect ${JSON.stringify(effect)}`
+          );
+      }
     let before = Promise.resolve();
     for (const act of acts) {
-      const acted = configOutcome.kind === "ok" ? before.then(() => world.perform(act, actsOn)).catch(
+      const acted = before.then(() => afterLanding.perform(act)).catch(
         (error) => ({
           kind: "failed",
           reason: failureOf(error).detail
         })
-      ) : Promise.resolve(
-        configOutcome.kind === "closing" ? configOutcome : {
-          kind: "skipped",
-          reason: `not performed: ${configOutcome.reason}`
-        }
       );
-      const settled2 = acted.then((outcome) => settle3(act, outcome));
+      const settled2 = acted.then((outcome) => settleAct(act, outcome));
       if (outlives(act)) unawaited("act", () => settled2);
       else {
         owed.push(settled2);
@@ -124810,7 +125291,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       Promise.all(waited),
       Promise.all(reloaded),
       Promise.all(owed)
-    ]).then(([caused, , own2]) => [...caused.flat(), ...own2]);
+    ]).then(([caused, , own]) => [...caused.flat(), ...own]);
     for (const origin of unreceived) markUnreceived(origin);
     return { settled, configFailure };
   };
@@ -124818,8 +125299,6 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     try {
       if (world.closing())
         return { kind: "closing", reason: "the daemon is closing" };
-      if (changes.length + answers.length === 0 && !finish)
-        return { kind: "ok", files: [], reports: [] };
       return performChanges(
         changes,
         {
@@ -124865,7 +125344,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         world.unclassified(`${name}: ${unread3}`, `renderer ${name}: ${line}`);
     }
   };
-  const took = (subscriptions, nextWake, frames, stored, requested, receipt, stages) => {
+  const took = ({ subscriptions, wake: nextWake, frames, stored }, requested, receipt, stages) => {
     const adoptDemand = startFailure === null;
     if (adoptDemand)
       recordTaken("wake declaration", () => wake.declare(nextWake));
@@ -124891,23 +125370,23 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named3 = [];
-    const moved3 = origins !== subscriptions.configs;
+    const moved3 = moves(origins, subscriptions, ORIGINS);
     if (moved3) {
       const next3 = /* @__PURE__ */ new Map();
       for (const origin of subscriptions.configs) {
         const key = originKey(origin);
-        const before = configs.get(key);
-        if (before === void 0) {
+        const before = deliveryOf(key);
+        if (before.kind === "unfollowed") {
           named3.push(origin);
           next3.set(key, { kind: "scheduled" });
         } else next3.set(key, before);
       }
       configs = next3;
-      origins = subscriptions.configs;
+      origins = { kind: "declared", value: subscriptions };
     }
     if (requested !== null) {
       const key = originKey(requested);
-      if (configs.get(key)?.kind === "unreceived") {
+      if (deliveryOf(key).kind === "unreceived") {
         named3.push(requested);
         configs.set(key, { kind: "scheduled" });
       }
@@ -124921,18 +125400,18 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       if (followFailure !== null)
         return { kind: "failed", failure: followFailure };
       const entries2 = subscriptions.configSelections;
-      if (selected2 !== entries2) {
+      if (moves(selected2, subscriptions, SELECTIONS)) {
         world.configs.selected(entries2, (origin) => {
-          const delivered = configs.get(originKey(origin));
-          return delivered?.kind === "received" ? delivered.config : void 0;
+          const delivered = deliveryOf(originKey(origin));
+          return delivered.kind === "received" ? delivered.config : void 0;
         });
-        selected2 = entries2;
+        selected2 = { kind: "declared", value: subscriptions };
       }
-      if ((declared?.sources !== subscriptions.sources || declared?.managedFolders !== subscriptions.managedFolders || declared?.lanes !== subscriptions.lanes) && recordTaken(
+      if (moves(demand, subscriptions, DEMAND) && recordTaken(
         "subscriptions",
         () => collector.subscribed(subscriptions)
       ) !== null)
-        declared = subscriptions;
+        demand = { kind: "declared", value: subscriptions };
       return { kind: "following", named: named3 };
     } catch (thrown2) {
       for (const origin of named3) markUnreceived(origin);
@@ -124944,7 +125423,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const markUnreceived = (origin) => {
     const key = originKey(origin);
-    if (configs.get(key)?.kind === "scheduled")
+    if (deliveryOf(key).kind === "scheduled")
       configs.set(key, { kind: "unreceived" });
   };
   const configMade = (origin) => () => {
@@ -124977,22 +125456,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       slot.under(CONFIG_WHY[why])
     );
     record3(input.event, [["why", why]], turn);
-    const threw2 = turn.kind === "threw" ? [
-      {
-        kind: THREW_AS[turn.failure.kind],
-        reason: turn.failure.message
-      }
-    ] : [];
+    const failure2 = turn.kind === "threw" ? turn.failure : null;
+    const threw2 = failure2 === null ? [] : [{ kind: THREW_AS[failure2.kind], reason: failure2.message }];
     const outcomes = settled.then((outcomes2) => [...threw2, ...outcomes2]);
-    return turn.kind === "threw" && !received ? {
-      kind: "unreceived",
-      failure: turn.failure,
-      settled: outcomes
-    } : {
-      kind: "received",
-      failure: turn.kind === "threw" ? turn.failure : null,
-      settled: outcomes
-    };
+    return received ? { kind: "received", failure: failure2, settled: outcomes } : { kind: "unreceived", failure: turn.failure, settled: outcomes };
   };
   const doneOf = (effect, outcome) => ({
     kind: "event",
@@ -125026,7 +125493,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     if (isEnvironmentOutput(outcome)) world.unheard(outcome.reason, true);
     else world.unheard(outcome.reason);
   };
-  const settle3 = async (effect, ended) => {
+  const settleAct = async (effect, ended) => {
     const outcome = ended.kind === "desktop" ? { kind: "ok" } : ended;
     const delivered = await deliver2(
       () => doneOf(effect, outcome),
@@ -125048,14 +125515,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     sayUnsettled(effect, outcome, deliveredOf(turn));
     return { settled: settled.then(() => outcome) };
   };
-  const record3 = (event, about, delivered) => {
-    const session = event === null ? null : sessionOfEvent(event);
+  const record3 = (event, about2, delivered) => {
     const head2 = [
       ["renderer", name],
-      ["input", event?.kind ?? "-"],
-      ...session === null ? [] : [["sid", session]],
-      ...about,
-      ...delivered.turnMs === null ? [] : [["took", `${delivered.turnMs}ms`]]
+      ...event === null ? [["input", "-"]] : [
+        ["input", event.kind],
+        ...factOf("sid", sessionOfEvent(event))
+      ],
+      ...about2,
+      ...factOf("took", tookOf(delivered.turnMs))
     ];
     switch (delivered.kind) {
       case "answered":
@@ -125081,23 +125549,22 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         new CrossedFailure(delivered.failure)
       );
   };
-  const throughSlot = (make, actsOn, at, click2 = null, stages = UNTIMED) => {
-    const held = click2 === null ? null : pendingClicks.get(click2) ?? { session: click2, count: 0 };
-    if (held !== null) {
-      held.count++;
-      pendingClicks.set(held.session, held);
-    }
+  const throughSlot = (make, { actsOn, at, pending, stages }) => {
+    const release3 = pending();
     return inMailbox(async (queuedMs, holds3) => {
-      let restore;
+      let borrowed = KEPT2;
+      const borrow = (wanted) => {
+        borrowed = { kind: "borrowed", restore: followedOrigins };
+        follow(wanted);
+      };
       try {
         let made;
-        let starting = at === "first";
         try {
           const captured2 = make();
           if (captured2.kind === "event") {
             const { event } = captured2;
             if (event.kind === "click") {
-              const restored = world.recovery?.recover() ?? [];
+              const restored = world.recovery.recover();
               if (restored.length) {
                 for (const origin of world.configs.landed(restored)) {
                   const reload = await configInSlot(
@@ -125110,20 +125577,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
               }
             }
             if (event.kind === "start") {
-              starting = true;
-              const ready = prepareStart(event, (wanted) => {
-                restore = followedOrigins;
-                follow(wanted);
-              });
+              const ready = prepareStart(event, borrow);
               made = { ...captured2, event: ready };
-            } else if (event.kind === "click" && event.context !== null && configs.get(originKey(event.context.durable.origin))?.kind !== "received") {
+            } else if (event.kind === "click" && event.context !== null && deliveryOf(originKey(event.context.durable.origin)).kind !== "received") {
               const origin = event.context.durable.origin;
               if (!followedOrigins.some(
-                (held2) => originKey(held2) === originKey(origin)
-              )) {
-                restore = followedOrigins;
-                follow([...followedOrigins, origin]);
-              }
+                (held) => originKey(held) === originKey(origin)
+              ))
+                borrow([...followedOrigins, origin]);
               const config = configMade(origin)();
               if (config.kind !== "event") made = config;
               else
@@ -125137,10 +125598,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           made = failureOf(thrown2);
         }
         if (made.kind !== "event") {
-          if (starting) endedStart({ kind: "threw", failure: made });
+          if (at === "first") endedStart({ kind: "threw", failure: made });
           return { event: null, slotted: unanswered(made, queuedMs) };
         }
-        if (!starting && startFailure !== null && made.event.kind !== "effect-done")
+        if (startFailure !== null && made.event.kind !== "start" && made.event.kind !== "effect-done")
           return { event: null, slotted: unanswered(startFailure, queuedMs) };
         holds3(made.event.kind);
         const slotted2 = await inSlot(
@@ -125150,46 +125611,45 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           stages,
           made.event.kind === "click" ? made.runEvidence : void 0
         );
-        if (starting && slotted2.turn.kind === "answered") restore = void 0;
-        if (made.event.kind === "click" && restore !== void 0)
-          restore = origins ?? restore;
+        if (made.event.kind === "start" && slotted2.turn.kind === "answered")
+          borrowed = KEPT2;
+        if (made.event.kind === "click" && borrowed.kind === "borrowed" && origins.kind === "declared")
+          borrowed = { kind: "borrowed", restore: origins.value.configs };
         return { event: made.event, slotted: slotted2 };
       } finally {
-        if (restore !== void 0) {
-          const previous2 = restore;
-          recordTaken("restore config demand", () => follow(previous2));
+        if (borrowed.kind === "borrowed") {
+          const { restore } = borrowed;
+          recordTaken("restore config demand", () => follow(restore));
         }
-        if (held !== null && --held.count === 0)
-          pendingClicks.delete(held.session);
+        release3();
       }
     }, at);
   };
-  const taken2 = async (make, actsOn, at = "last", click2 = null, stages = UNTIMED) => {
-    const { event, slotted: slotted2 } = await throughSlot(
-      make,
-      actsOn,
-      at,
-      click2,
-      stages
-    );
+  const taken2 = async (make, admission) => {
+    const { event, slotted: slotted2 } = await throughSlot(make, admission);
     return {
       event,
       turn: { ...slotted2.turn, settled: await slotted2.settled }
     };
   };
-  const answer3 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
+  const answer4 = async (make) => (await taken2(make, daemonInput("last"))).turn;
   const answerClick = async (session, actsOn, make) => {
     const { stager, stages } = stagerOver(clock, recordTaken);
-    const { turn } = await taken2(make, actsOn, "last", session, stager);
+    const { turn } = await taken2(make, {
+      actsOn,
+      at: "last",
+      pending: session === null ? NO_PENDING_CLICK : pendingClick(session),
+      stages: stager
+    });
     return { ...turn, stages: stages() };
   };
-  const recorded3 = async (at, make, about) => {
-    const taking = await taken2(make, ACTS_ON_DAEMON, at);
-    record3(taking.event, about, taking.turn);
+  const recorded3 = async (at, make, about2) => {
+    const taking = await taken2(make, daemonInput(at));
+    record3(taking.event, about2, taking.turn);
     return taking;
   };
-  const deliver2 = async (make, about) => {
-    const { event, turn } = await recorded3("last", make, about);
+  const deliver2 = async (make, about2) => {
+    const { event, turn } = await recorded3("last", make, about2);
     faultOnBars(event, turn);
     return deliveredOf(turn);
   };
@@ -125204,13 +125664,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         message: "its asker stopped waiting",
         detail: `${commandLabel(event)} was not made: its asker stopped waiting`
       };
-    }, ACTS_ON_DAEMON);
+    }, daemonInput("last"));
     if (!made) throw until2?.reason;
     if (turn.kind === "threw") {
       const label3 = commandLabel(event);
-      const fields4 = finalizationFields(turn) ?? [];
-      if (turn.turnMs !== null) fields4.unshift(["took", `${turn.turnMs}ms`]);
-      fields4.push(["error", turn.failure.detail]);
+      const fields4 = [
+        ...factOf("took", tookOf(turn.turnMs)),
+        ...finalizationFields(turn),
+        ["error", turn.failure.detail]
+      ];
       throw new CrossedFailure({
         ...turn.failure,
         message: `${label3} threw: ${turn.failure.message}`,
@@ -125250,8 +125712,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
             pendingClicks: [...pendingClicks.keys()]
           }
         },
-        ACTS_ON_DAEMON,
-        "scheduled"
+        daemonInput("scheduled")
       );
       unawaited("due acts", () => settled);
       record3(event, [], turn);
@@ -125268,11 +125729,11 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       holds3("recording");
       return operation();
     }),
-    answer: answer3,
+    answer: answer4,
     answerClick,
     deliver: deliver2,
     // Its caller holds its outcome, and ends the renderer on its fault.
-    start: async (make, about) => (await recorded3("first", make, about)).turn,
+    start: async (make, about2) => (await recorded3("first", make, about2)).turn,
     command: command2,
     moved: moved2,
     stats,
@@ -125280,9 +125741,24 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     wrote: recordDiagnostics
   };
 }
+var factOf = (name, value) => value === null ? [] : [[name, value]];
+var tookOf = (turnMs) => turnMs === null ? null : `${turnMs}ms`;
+var listOf = (name, values2) => values2.length === 0 ? [] : [[name, values2.join(",")]];
+var NO_PENDING_CLICK = () => () => {
+};
+var daemonInput = (at) => ({
+  actsOn: ACTS_ON_DAEMON,
+  at,
+  pending: NO_PENDING_CLICK,
+  stages: UNTIMED
+});
+var KEPT2 = { kind: "kept" };
 var movedFacts = ({ released, handed: handed2 }) => [
-  ...released.length === 0 ? [] : [["released", released.join(",")]],
-  ...handed2.length === 0 ? [] : [["handed", handed2.map(({ session }) => session).join(",")]]
+  ...listOf("released", released),
+  ...listOf(
+    "handed",
+    handed2.map(({ session }) => session)
+  )
 ];
 var stampedOf = (clock, stores) => (made) => ({
   kind: "event",
@@ -125540,7 +126016,7 @@ var DirFile = class {
   // read as none, and set aside before the session's next write.
   read(session) {
     const file = this.dirs.fileOf(session, this.kind.file);
-    const refused2 = (why) => {
+    const refused3 = (why) => {
       this.unread.set(session, file);
       return { value: null, dropped: [{ session, part: null, why }] };
     };
@@ -125548,14 +126024,14 @@ var DirFile = class {
     try {
       text7 = readTextIfPresent(file);
     } catch (e) {
-      return refused2(
+      return refused3(
         `${this.kind.file} could not be read: ${asError(e).message}`
       );
     }
     if (text7 === null) return { value: null, dropped: [] };
     const entry = documentOf(text7, this.kind.parse);
     if (entry.kind === "failed")
-      return refused2(`${this.kind.file} ${entry.reason}`);
+      return refused3(`${this.kind.file} ${entry.reason}`);
     return {
       value: entry.value.value,
       dropped: entry.value.dropped.map((part) => ({ session, ...part }))
@@ -126241,11 +126717,11 @@ function contextProblem(request2) {
   const fields4 = request2.sighting.fields;
   if (fields4 !== void 0 && (validateHookData(fields4, agentOf(request2.sighting.agent).hook).report.unknownTopLevelFields.length > 0 || hookCarriesEnvironment(fields4)))
     return "the client hook contains unrecognized data; record with a supported hook payload";
-  const refused2 = request2.refusedHints;
-  const malformed = refused2.find((r) => r.why === "malformed-tmux");
+  const refused3 = request2.refusedHints;
+  const malformed = refused3.find((r) => r.why === "malformed-tmux");
   if (malformed)
     return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;
-  return refused2.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
+  return refused3.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
 }
 function configTextProblem(text7) {
   try {
@@ -126261,56 +126737,45 @@ function configTextProblem(text7) {
     return UNKNOWN_CONFIG;
   }
 }
-function configChangeProblem(change) {
-  for (const text7 of textsOf(change)) {
-    const problem = configTextProblem(placedAt(change.at, text7));
+function firstProblem(items2, problemOf) {
+  for (const item2 of items2) {
+    const problem = problemOf(item2);
     if (problem !== null) return problem;
   }
   return null;
 }
+var configChangeProblem = (change) => firstProblem(
+  textsOf(change),
+  (text7) => configTextProblem(placedAt(change.at, text7))
+);
 var placedAt = (at, text7) => at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}
 }`, text7);
-function configProblem({ chain, plugins: plugins2 }) {
-  for (const { content, listed } of chain) {
-    if (content.kind === "text") {
-      const problem = configTextProblem(content.text);
-      if (problem !== null) return problem;
-    }
-    for (const { definition } of Object.values(listed)) {
-      if (definition.kind !== "text") continue;
-      const problem = configTextProblem(definition.text);
-      if (problem !== null) return problem;
-    }
-  }
-  for (const { definition } of plugins2) {
-    if (definition.kind !== "text") continue;
-    const problem = configTextProblem(definition.text);
-    if (problem !== null) return problem;
-  }
-  return null;
-}
-function recordingInputProblem({
+var configProblem = ({ chain, plugins: plugins2 }) => firstProblem(
+  [
+    ...chain.flatMap(({ content, listed }) => [
+      content,
+      ...Object.values(listed).map(({ definition }) => definition)
+    ]),
+    ...plugins2.map(({ definition }) => definition)
+  ].flatMap((source2) => source2.kind === "text" ? [source2.text] : []),
+  configTextProblem
+);
+var recordingInputProblem = ({
   event,
   handed: handed2
-}) {
-  for (const { stored } of handed2) {
-    const problem = storedProblem(stored);
-    if (problem !== null) return problem;
-  }
-  return eventProblem(event);
-}
+}) => firstProblem(handed2, ({ stored }) => storedProblem(stored)) ?? eventProblem(event);
 function eventProblem(event) {
   switch (event.kind) {
     case "start":
-      for (const { context, worldState } of event.sessions) {
-        const problem = worldProblem(worldState) ?? contextProblem(context);
-        if (problem !== null) return problem;
-      }
-      for (const { config, retained } of event.configs) {
-        const problem = configProblem(config) ?? (typeof retained === "object" ? configProblem(retained) : null);
-        if (problem !== null) return problem;
-      }
-      return null;
+      return firstProblem(
+        event.sessions,
+        ({ context: context2, worldState }) => worldProblem(worldState) ?? contextProblem(context2)
+      ) ?? firstProblem(
+        event.configs.flatMap(
+          ({ config, retained }) => typeof retained === "object" ? [config, retained] : [config]
+        ),
+        configProblem
+      );
     case "context":
       return worldProblem(event.worldState) ?? contextProblem(event.context);
     case "world-state":
@@ -126350,16 +126815,14 @@ function frameHasActionEnvironment({ rows }) {
   );
 }
 function recordingOutputProblem(output) {
-  for (const write of output.stored) {
-    if (write.store !== "edit" || write.value === null) continue;
-    const problem = storedProblem({ edit: write.value });
-    if (problem !== null) return problem;
-  }
-  return output.effects.some(
+  const edits = output.stored.flatMap(
+    (write) => write.store === "edit" && write.value !== null ? [write.value] : []
+  );
+  return firstProblem(edits, editProblem) ?? (output.effects.some(
     (effect) => effect.kind === "present" && frameHasActionEnvironment(effect.frame)
   ) || output.frames.some(
     ({ frame: frame2 }) => frame2.kind === "drawn" && (frameHasActionEnvironment(frame2.bar) || frame2.handoff !== null && frameHasActionEnvironment(frame2.handoff))
-  ) ? ACTION_ENVIRONMENT : null;
+  ) ? ACTION_ENVIRONMENT : null);
 }
 function knownPick(gate2, unrestricted, key, value) {
   const keyKind = sessionKeyKind(key);
@@ -126374,64 +126837,48 @@ function knownPick(gate2, unrestricted, key, value) {
   const result = gate2.validate(key, value);
   return result.ok && result.value === value;
 }
-function storedProblem({
-  picks = null,
-  config = null,
-  history = null,
-  navigation = null,
-  edit = null
-}) {
-  let judge = null;
-  const known = (key, value) => {
-    if (judge === null) {
-      const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
-      const gate2 = makeStateKeyspace().gateFor(bundled);
-      judge = {
-        gate: gate2,
-        keys: /* @__PURE__ */ new Set([...gate2.listKeys(), HOVER_KEY]),
-        unrestricted: new Set(
-          Object.values(bundled.actions).flatMap(
-            (action2) => "set" in action2 && "int" in action2 ? [action2.set] : []
-          )
-        )
-      };
-    }
-    return value === null ? judge.keys.has(key) : knownPick(judge.gate, judge.unrestricted, key, value);
+var bundledJudge;
+var judge = () => bundledJudge ??= judgeOfBundled();
+function judgeOfBundled() {
+  const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
+  const gate2 = stateGateOf(bundled);
+  return {
+    gate: gate2,
+    keys: /* @__PURE__ */ new Set([...gate2.listKeys(), HOVER_KEY]),
+    unrestricted: new Set(
+      Object.values(bundled.actions).flatMap(
+        (action2) => "set" in action2 && "int" in action2 ? [action2.set] : []
+      )
+    )
   };
-  const visitsProblem = (held) => held !== null && !held.visits.every(
-    ({ from, to: to2 }) => [...from, ...to2].every(({ key, value }) => known(key, value))
-  ) ? UNKNOWN_SESSION_STATE : null;
-  const historyProblem = ({ past, future }) => {
-    for (const steps2 of [past, future])
-      for (const step4 of steps2)
-        for (const change of step4) {
-          if (change.kind === "session") {
-            if (!known(change.key, change.before)) return UNKNOWN_SESSION_STATE;
-            if (!known(change.key, change.after)) return UNKNOWN_SESSION_STATE;
-          } else
-            for (const configChange of change.changes) {
-              const problem = configChangeProblem(configChange);
-              if (problem !== null)
-                return `${problem} or record from a new session`;
-            }
-        }
-    return null;
-  };
-  const editProblem = (open2) => {
-    if (!open2.writes.every(
-      ({ key, before, value }) => (before === void 0 || known(key, before)) && known(key, value)
-    ))
-      return UNKNOWN_SESSION_STATE;
-    for (const { text: text7 } of open2.files) {
-      const problem = text7 === null ? null : configTextProblem(text7);
-      if (problem !== null) return problem;
-    }
-    return configProblem(open2.base) ?? historyProblem(open2.history) ?? visitsProblem(open2.navigation);
-  };
-  if (picks !== null && !Object.entries(picks).every(([key, value]) => known(key, value)))
-    return UNKNOWN_SESSION_STATE;
-  return (config === null ? null : configTextProblem(config)) ?? (history === null ? null : historyProblem(history)) ?? visitsProblem(navigation) ?? (edit === null ? null : editProblem(edit));
 }
+var known = (key, value) => value === null ? judge().keys.has(key) : knownPick(judge().gate, judge().unrestricted, key, value);
+var unknownUnless = (allKnown) => allKnown ? null : UNKNOWN_SESSION_STATE;
+var ifHeld = (part, problemOf) => part === null ? null : problemOf(part);
+var visitsProblem = ({ visits }) => unknownUnless(
+  visits.every(
+    ({ from, to: to2 }) => [...from, ...to2].every(({ key, value }) => known(key, value))
+  )
+);
+var historyProblem = ({ past, future }) => firstProblem([...past, ...future].flat(), (change) => {
+  if (change.kind === "session")
+    return unknownUnless(
+      known(change.key, change.before) && known(change.key, change.after)
+    );
+  const problem = firstProblem(change.changes, configChangeProblem);
+  return problem === null ? null : `${problem} or record from a new session`;
+});
+var editProblem = (open2) => unknownUnless(
+  open2.writes.every(
+    ({ key, before, value }) => (before === void 0 || known(key, before)) && known(key, value)
+  )
+) ?? firstProblem(open2.files, ({ text: text7 }) => ifHeld(text7, configTextProblem)) ?? configProblem(open2.base) ?? historyProblem(open2.history) ?? ifHeld(open2.navigation, visitsProblem);
+var storedProblem = (session) => ifHeld(
+  session.picks,
+  (picks) => unknownUnless(
+    Object.entries(picks).every(([key, value]) => known(key, value))
+  )
+) ?? ifHeld(session.config, configTextProblem) ?? ifHeld(session.history, historyProblem) ?? ifHeld(session.navigation, visitsProblem) ?? ifHeld(session.edit, editProblem);
 
 // src/daemon/renderer-recording.ts
 var MAX_QUEUED_BYTES = 8 * 1024 * 1024;
@@ -126468,14 +126915,14 @@ var RendererRecording = class {
     this.state = { kind: result.kind };
     this.append({ kind: "boot", input, result });
   }
-  async turn(input, answer3) {
+  async turn(input, answer4) {
     const captured2 = this.admit(
       () => recordingInputProblem(input),
       () => this.snapshot(input)
     );
     let timed3;
     try {
-      timed3 = await answer3(input);
+      timed3 = await answer4(input);
     } catch (error) {
       this.fail("renderer transport returned no semantic answer to an input");
       throw error;
@@ -126678,18 +127125,33 @@ var RendererRecordings = class {
 
 // src/daemon/held-slot.ts
 init_globals();
-var HeldSlot = class {
-  constructor(clock, task, left) {
+var HeldSlot = class _HeldSlot {
+  constructor(clock, kind, about2, left) {
     this.clock = clock;
-    this.task = task;
+    this.kind = kind;
+    this.about = about2;
     this.left = left;
   }
   clock;
-  task;
+  kind;
+  about;
   left;
   state = "empty";
+  // [LAW:one-source-of-truth] A kind with one event at a time is its own
+  // subject.
+  static single(clock, kind, left) {
+    return new _HeldSlot(clock, kind, kind, left);
+  }
+  // One subject's slot among a kind's many.
+  static about(clock, kind, about2, left) {
+    return new _HeldSlot(clock, kind, about2, left);
+  }
   event() {
     return typeof this.state === "string" ? null : this.state.event;
+  }
+  held() {
+    const event = this.event();
+    return event === null ? [] : [{ kind: this.kind, about: this.about, event }];
   }
   // [LAW:no-ambient-temporal-coupling] Past the owner's close no bar can show
   // an event, so a disposed slot takes none and arms no end on a closed daemon.
@@ -126701,18 +127163,16 @@ var HeldSlot = class {
     this.state = held;
     this.armEnd(held);
   }
-  // Whether `shown` marked the held event, which leaves too if it is past
-  // its hold.
+  // Whether `shown` marked the held event, which leaves if past its hold.
   answer(shown) {
     const held = this.state;
-    if (typeof held === "string" || !answeredBy(held.event, shown))
+    if (typeof held === "string" || !answeredBy(held.event, shown.event))
       return false;
     held.event = { ...held.event, answered: true };
     if (this.holdNow(held.event) === "over") this.leave(held);
     return true;
   }
-  // A disposed slot lets go of what it holds as any slot does, and it holds
-  // nothing after.
+  // A disposed slot lets go of what it holds, and holds nothing after.
   dispose() {
     const held = this.state;
     this.state = "disposed";
@@ -126727,20 +127187,20 @@ var HeldSlot = class {
   // the slot still holds.
   armEnd(held) {
     const ms = (held.event.at + DAEMON_EVENT_HOLD_S - instantAt(this.clock)) * 1e3;
-    held.cancelEnd = this.clock.after(this.task, Math.max(0, ms), () => {
-      switch (this.holdNow(held.event)) {
-        case "held":
-          this.armEnd(held);
-          break;
-        // An answer past the hold lets it go.
-        case "owed":
-          break;
-        case "over":
-          this.leave(held);
-          break;
-      }
-    });
+    held.cancelEnd = this.clock.after(
+      `${this.kind} hold ${this.about}`,
+      Math.max(0, ms),
+      () => this.atEnd[this.holdNow(held.event)](held)
+    );
   }
+  // What a hold's end does with its event by how it stands: an owed one waits
+  // for the answer past the hold that lets it go.
+  atEnd = {
+    held: (held) => this.armEnd(held),
+    owed: () => {
+    },
+    over: (held) => this.leave(held)
+  };
   holdNow(event) {
     return eventHoldAt(
       event,
@@ -126756,10 +127216,10 @@ var HeldSlot = class {
   }
 };
 var RecurringEvents = class {
-  constructor(clock, kind, about, shown, changed) {
+  constructor(clock, kind, about2, shown, changed) {
     this.clock = clock;
     this.kind = kind;
-    this.about = about;
+    this.about = about2;
     this.shown = shown;
     this.changed = changed;
   }
@@ -126768,58 +127228,58 @@ var RecurringEvents = class {
   about;
   shown;
   changed;
+  // [LAW:one-source-of-truth] A subject is here exactly while it is held, so
+  // one whose event could not be built is shown again as a first one.
   subjects = /* @__PURE__ */ new Map();
   closed = false;
   // [LAW:no-ambient-temporal-coupling] Past the owner's close no bar can show
-  // an event, so a closed family takes none and arms no end on a closed
-  // daemon, as a disposed slot takes none.
+  // an event, so a closed family takes none, as a disposed slot takes none.
   occur(occurrence) {
     if (this.closed) return;
-    const about = this.about(occurrence);
-    const subject = this.subjects.get(about) ?? this.subjectOf(about);
-    if (subject.slot.event() === null) this.show(subject, occurrence, 0);
-    else
-      subject.recurred = {
-        count: (subject.recurred?.count ?? 0) + 1,
-        latest: occurrence
-      };
+    const about2 = this.about(occurrence);
+    const subject = this.subjects.get(about2);
+    if (subject === void 0) return this.show(about2, occurrence, 0);
+    subject.recurred++;
+    subject.latest = occurrence;
   }
   held() {
-    return [...this.subjects].flatMap(([about, { slot }]) => {
-      const event = slot.event();
-      return event === null ? [] : [{ kind: this.kind, about, event }];
-    });
+    return [...this.subjects.values()].flatMap(({ slot }) => slot.held());
   }
   // Whether `shown` marked its subject's held event. A frame can carry an
   // event whose subject has since left: nothing holds it to mark.
-  answer(about, shown) {
-    return this.subjects.get(about)?.slot.answer(shown) ?? false;
+  answer(shown) {
+    return this.subjects.get(shown.about)?.slot.answer(shown) ?? false;
   }
-  // Each subject lets go as at any slot's disposal, so what recurred is still
-  // shown to whatever hears it, and nothing is held after.
+  // Each subject lets go as at any slot's disposal: what recurred is still
+  // built into its event, so what building one says (a task's throws are
+  // logged with their count) is said at the close, and nothing holds it.
   dispose() {
     this.closed = true;
     for (const { slot } of this.subjects.values()) slot.dispose();
   }
-  show(subject, occurrence, more) {
+  show(about2, occurrence, more) {
     const event = this.shown(occurrence, more, instantAt(this.clock));
-    subject.recurred = null;
+    if (this.closed) return;
+    const subject = {
+      slot: HeldSlot.about(
+        this.clock,
+        this.kind,
+        about2,
+        () => this.left(about2, subject)
+      ),
+      recurred: 0,
+      latest: occurrence
+    };
+    this.subjects.set(about2, subject);
     subject.slot.hold(event);
     this.changed();
   }
-  subjectOf(about) {
-    const subject = {
-      slot: new HeldSlot(this.clock, `${this.kind} hold ${about}`, () => {
-        const { recurred } = subject;
-        if (recurred !== null)
-          return this.show(subject, recurred.latest, recurred.count);
-        this.subjects.delete(about);
-        this.changed();
-      }),
-      recurred: null
-    };
-    this.subjects.set(about, subject);
-    return subject;
+  // With none counted since it was shown, the subject leaves every bar.
+  left(about2, subject) {
+    if (subject.recurred > 0)
+      return this.show(about2, subject.latest, subject.recurred);
+    this.subjects.delete(about2);
+    this.changed();
   }
 };
 
@@ -127186,7 +127646,7 @@ function discover(query, shared) {
     files
   );
   const places = chainPlaces(resolution, locations2).map(
-    (place) => contentAt(search, place, files)
+    (place) => contentAt2(search, place, files)
   );
   const chain = places.map(
     (at) => layerOf(at.role, at.path, at.content, locs.home, shared)
@@ -127220,7 +127680,7 @@ function discover(query, shared) {
     }
   };
 }
-function contentAt({ resolution, locations: locations2 }, place, files) {
+function contentAt2({ resolution, locations: locations2 }, place, files) {
   const at = (path42, content) => ({
     role: place.role,
     path: path42,
@@ -127356,9 +127816,9 @@ var ConfigDiscovery = class {
     if (previous2?.size === wanted.size && [...wanted].every((f) => previous2.has(f)))
       return previous2;
     const admitted = /* @__PURE__ */ new Set();
-    const take = (known) => {
+    const take = (known2) => {
       for (const folder of wanted)
-        if (known.has(folder)) {
+        if (known2.has(folder)) {
           wanted.delete(folder);
           admitted.add(folder);
         }
@@ -127734,6 +128194,7 @@ function checkoutObservations(files, clock) {
 }
 
 // src/daemon/daemon.ts
+var OPEN_URL_BOUND = span(2e3);
 var RENDERS_JUDGED_WITHIN_MS = 100;
 function createDaemon(inputs) {
   const hostClock = randomUUID();
@@ -127786,7 +128247,7 @@ function createDaemon(inputs) {
   const unclassified = new RecurringEvents(
     clock,
     "unclassified",
-    ({ about }) => about,
+    ({ about: about2 }) => about2,
     ({ text: text7 }, more, at) => environmentOutput(
       joinedEvent(null, `${text7}${recurrence(more)}`, at),
       true
@@ -127833,8 +128294,8 @@ function createDaemon(inputs) {
     }
     restateOnceBuilt();
   };
-  const rendererEnded = new HeldSlot(clock, "renderer end hold", restateFaults);
-  const actFailed = new HeldSlot(clock, "act failure hold", restateFaults);
+  const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
+  const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   const taskThrows = new RecurringEvents(
     clock,
     "task-threw",
@@ -127846,25 +128307,25 @@ function createDaemon(inputs) {
     },
     restateFaults
   );
-  const heldBy2 = (kind, slot) => {
-    const event = slot.event();
-    return event === null ? [] : [{ kind, about: kind, event }];
+  const owners = {
+    "launch-pipes": launchPipes,
+    "renderer-ended": rendererEnded,
+    "act-failed": actFailed,
+    "task-threw": taskThrows,
+    "store-load": storeLoads,
+    unclassified,
+    saturated
   };
+  const answer4 = (shown) => owners[shown.kind].answer(shown);
   function restateFaults() {
     runInAction(
       () => daemonFaults.set({
         fileEvents: fileEventsWarnings(fileEvents.delivery()),
         launcher: launcher.standing(),
         unsaved: [...unsaved.values(), ...behind2.values()],
-        held: [
-          ...launchPipes.held(),
-          ...heldBy2("renderer-ended", rendererEnded),
-          ...heldBy2("act-failed", actFailed),
-          ...taskThrows.held(),
-          ...storeLoads.held(),
-          ...unclassified.held(),
-          ...saturated.held()
-        ]
+        held: Object.values(owners).flatMap(
+          (owner2) => owner2.held()
+        )
       })
     );
   }
@@ -127880,53 +128341,15 @@ function createDaemon(inputs) {
         clock.failed("unreleased job termination", change.error);
         return;
       }
-      if (change.kind === "launch-pipes") {
-        log("warn", change.text);
-        launchPipes.occur(change.text);
-        return;
-      }
-      log(
-        change.fault === null ? "info" : "warn",
-        change.fault === null ? "launch lifeline running again" : `launch lifeline ${change.fault}; the next launch starts another`
-      );
-      restateOnceBuilt();
+      const { level, message } = warningOf(change);
+      log(level, message);
+      if (change.kind === "launch-pipes") launchPipes.occur(change.text);
+      else restateOnceBuilt();
     }
   });
   const acknowledgeDisplayed = (shown) => {
-    let changed = false;
-    for (const shownEvent of shown) {
-      switch (shownEvent.kind) {
-        case "launch-pipes":
-          if (launchPipes.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "renderer-ended":
-          if (rendererEnded.answer(shownEvent.event)) changed = true;
-          break;
-        case "act-failed":
-          if (actFailed.answer(shownEvent.event)) changed = true;
-          break;
-        case "task-threw":
-          if (taskThrows.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "store-load":
-          if (storeLoads.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "unclassified":
-          if (unclassified.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "saturated":
-          if (saturated.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        default:
-          shownEvent;
-      }
-    }
-    if (changed) restateFaults();
+    const moved2 = shown.map(answer4);
+    if (moved2.includes(true)) restateFaults();
   };
   const taken2 = (reported2) => {
     stats.tasksThrew++;
@@ -128035,9 +128458,9 @@ function createDaemon(inputs) {
   const acts = new Acts({
     detach: clock.detach,
     programsFor: (session) => {
-      const context = session === null ? null : sessionBook.programContextOf(session);
-      if (context === null) return desktopPrograms;
-      return programs2(launcherIn(launcher, context));
+      const context2 = session === null ? null : sessionBook.programContextOf(session);
+      if (context2 === null) return desktopPrograms;
+      return programs2(launcherIn(launcher, context2));
     },
     run: (run2) => runs.start(run2),
     // [LAW:single-enforcer] The pane queue reads the same phase as ingress
@@ -128076,11 +128499,9 @@ function createDaemon(inputs) {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      for (const [name, runtime] of renderers)
-        if (runtime.engine === "webkit")
-          runtime.link.panels?.(
-            [...desired.keys()].filter((id3) => nameOf4(id3) === name)
-          );
+      for (const [name, { link }] of renderers)
+        if (link.kind === "window")
+          link.panels([...desired.keys()].filter((id3) => nameOf4(id3) === name));
     },
     clock,
     log
@@ -128155,7 +128576,10 @@ function createDaemon(inputs) {
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
-    (session, command2) => renderers.get(nameOf4(session))?.link.configure?.(session, command2)
+    (session, command2) => {
+      const link = renderers.get(nameOf4(session))?.link;
+      if (link?.kind === "window") link.configure(session, command2);
+    }
   );
   const stopObservingWindows = reaction(
     () => windowFollowers.sockets(),
@@ -128314,9 +128738,9 @@ function createDaemon(inputs) {
     frameFeeds.switched(lanes);
     reconcileTmux();
   };
-  const retireFrom = (runtime, session, about) => runtime.renderer.deliver(
+  const retireFrom = (runtime, session, about2) => runtime.renderer.deliver(
     () => ({ kind: "event", event: { kind: "retire", session } }),
-    about
+    about2
   );
   function prepareRenderer(name, reported2, entry, engine = "node", bundleName = name) {
     const stores = new RendererStores(name, sessionStores, {
@@ -128344,7 +128768,6 @@ function createDaemon(inputs) {
       name,
       entry,
       boot,
-      engine,
       recording: () => recordings?.generation(name),
       node: bundle.node
     });
@@ -128360,60 +128783,60 @@ function createDaemon(inputs) {
     prepared
   }) => {
     const clicks = /* @__PURE__ */ new Map();
-    const link = prepared.start({
-      panel: {
-        reset(id3) {
-          const session = sessionIdOf(id3);
-          if (nameOf4(session) === name) windowFollowers.reset(session);
-        },
-        geometry(event) {
-          const session = sessionIdOf(event.session);
-          if (nameOf4(session) === name)
-            windowFollowers.geometry(session, event);
-        },
-        input(event, current) {
-          if (event.kind !== "panelActivate") return;
-          const session = sessionIdOf(event.session);
-          const previous2 = clicks.get(event.attachment) ?? Promise.resolve();
-          const done = previous2.then(async () => {
-            if (!current() || nameOf4(session) !== name) return;
-            const target = lineOf3(readDrawnLink)(event.target);
-            const href = publishLink(target, linkSigner2, {
-              session,
-              renderer: name
-            });
-            if (isBarLink(href)) {
-              const result = await tryClickViaDaemon({ host, clock }, href);
-              if (result.kind !== "ok")
-                throw new Error(describeFailure(result));
-            } else {
-              const url = new URL(href);
-              const result = await launcher.launch({
-                ...OWNER_CONTEXT,
-                bin: "/usr/bin/open",
-                args: ["-u", url.href],
-                category: "click.open",
-                timeoutMs: 2e3
-              });
-              if (!result.ok && result.reason !== "rate-limited")
-                throw new Error(whyFailed(result));
-            }
-            if (current()) windowFollowers.clickIssue(session, "");
-          }).catch((error) => {
-            if (current()) windowFollowers.clickIssue(session, String(error));
-            log(
-              "warn",
-              `window sid=${JSON.stringify(session)} click failed: ${String(error)}`
-            );
-          });
-          clicks.set(event.attachment, done);
-          clock.detach("window click " + session, async () => {
-            await done;
-            if (clicks.get(event.attachment) === done)
-              clicks.delete(event.attachment);
-          });
-        }
+    const panel = {
+      reset(id3) {
+        const session = sessionIdOf(id3);
+        if (nameOf4(session) === name) windowFollowers.reset(session);
       },
+      geometry(event) {
+        const session = sessionIdOf(event.session);
+        if (nameOf4(session) === name) windowFollowers.geometry(session, event);
+      },
+      input(event, current) {
+        if (event.kind !== "panelActivate") return;
+        const session = sessionIdOf(event.session);
+        const previous2 = clicks.get(event.attachment) ?? Promise.resolve();
+        const done = previous2.then(async () => {
+          if (!current() || nameOf4(session) !== name) return;
+          const target = lineOf3(readDrawnLink)(event.target);
+          const href = publishLink(target, linkSigner2, {
+            session,
+            renderer: name
+          });
+          if (isBarLink(href)) {
+            const result = await tryClickViaDaemon({ host, clock }, href);
+            if (result.kind !== "ok")
+              throw new Error(describeFailure(result));
+          } else {
+            const url = new URL(href);
+            const result = await launcher.launch({
+              ...OWNER_CONTEXT,
+              bin: "/usr/bin/open",
+              args: ["-u", url.href],
+              category: "click.open",
+              timeoutMs: OPEN_URL_BOUND
+            });
+            if (!result.ok && result.reason !== "rate-limited")
+              throw new Error(whyFailed(result));
+          }
+          if (current()) windowFollowers.clickIssue(session, "");
+        }).catch((error) => {
+          if (current()) windowFollowers.clickIssue(session, String(error));
+          log(
+            "warn",
+            `window sid=${JSON.stringify(session)} click failed: ${String(error)}`
+          );
+        });
+        clicks.set(event.attachment, done);
+        clock.detach("window click " + session, async () => {
+          await done;
+          if (clicks.get(event.attachment) === done)
+            clicks.delete(event.attachment);
+        });
+      }
+    };
+    const link = prepared.start({
+      ...engine === "webkit" ? { engine, panel } : { engine },
       log,
       clock,
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's
@@ -128422,7 +128845,7 @@ function createDaemon(inputs) {
         if (!serving()) return;
         const started2 = await renderer.start(() => {
           const viewers = frameFeeds.viewers();
-          if (renderers.size === 1) frameFeeds.handedIn(viewers);
+          if (renderers.size === 1) frameFeeds.handed(viewers);
           return {
             kind: "event",
             event: {
@@ -128435,7 +128858,7 @@ function createDaemon(inputs) {
           };
         }, [["why", "renderer-start"]]);
         if (started2.kind === "threw") {
-          frameFeeds.handedIn(null);
+          frameFeeds.unknown();
           throw new CrossedFailure(started2.failure);
         }
         if (renderers.size > 1) frameFeeds.announce();
@@ -128524,7 +128947,7 @@ function createDaemon(inputs) {
           );
           restateFaults();
         },
-        unclassified: (about, text7) => unclassified.occur({ about, text: text7 })
+        unclassified: (about2, text7) => unclassified.occur({ about: about2, text: text7 })
       }
     );
     stores.connect({
@@ -128573,7 +128996,7 @@ function createDaemon(inputs) {
   }
   function suspendIfUnused(runtime) {
     if (serving() && !runtimeNeeded(runtime)) {
-      runtime.link.suspend?.();
+      runtime.link.suspend();
     }
   }
   function retireUnlessRouted(runtime, session) {
@@ -128599,7 +129022,7 @@ function createDaemon(inputs) {
     const observer = probe2 && renderers.get(probe2.node);
     if (observer && observer !== previous2)
       retireUnlessRouted(observer, session);
-    frameFeeds.handedIn(null);
+    frameFeeds.unknown();
     frameFeeds.announce();
   }
   function changeEngine(session, route, engine) {
@@ -128682,8 +129105,8 @@ function createDaemon(inputs) {
       const latest = () => frameFeeds.latest(sid);
       const req = latest();
       const hint = req && paneHint(req.hints.tmux);
-      const context = sessionBook.programContextOf(sid);
-      if (!hint || !context)
+      const context2 = sessionBook.programContextOf(sid);
+      if (!hint || !context2)
         throw new BadVerbArgs("The session no longer reports a tmux pane");
       await acts.inPaneTurn(
         hint,
@@ -128698,7 +129121,7 @@ function createDaemon(inputs) {
             bundle.path
           ),
           home: host.home,
-          environment: context.environment,
+          environment: context2.environment,
           launcher,
           input: desktopPrograms.claudeInput,
           sources: tmuxSourceEdges,
@@ -128751,10 +129174,18 @@ function createDaemon(inputs) {
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name, session) => {
       const publisher = renderers.get(name);
+      if (publisher === void 0)
+        return failureOf(
+          new RendererDown(
+            `renderer ${name} has no statusline client's bundle`
+          )
+        );
       const route = routes.get(session);
-      if (route && publisher?.bundleName === route.bundle && name !== route.name)
-        return `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`;
-      return publisher?.renderer;
+      if (route?.bundle === publisher.bundleName && name !== route.name)
+        return badRequest(
+          `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`
+        );
+      return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
     selectedAfterContext: async (session, first2, turn) => {
@@ -128826,17 +129257,11 @@ function createDaemon(inputs) {
     close,
     handle: (req, timedOut, accepted, clientLeft) => admit2(
       () => handleRequest(parts, req, timedOut, accepted, clientLeft),
-      () => refuseClosingInbound(parts, req, accepted, {
-        timedOut,
-        clientLeft
-      })
+      () => refuseClosingInbound({ parts, accepted, timedOut, clientLeft }, req)
     ),
     reply: (req, timedOut, accepted, clientLeft) => admit2(
-      () => replyTo(parts, req, timedOut, accepted, clientLeft),
-      () => refuseClosingReply(parts, req.kind, accepted, {
-        timedOut,
-        clientLeft
-      })
+      () => replyTo({ parts, timedOut, accepted, clientLeft }, req),
+      () => refuseClosingReply({ parts, accepted, timedOut, clientLeft }, req)
     ),
     subscribe: (sessionId2, subscriber) => admit2(
       () => {
@@ -129530,13 +129955,11 @@ var WatcherRegistry = class {
     }
     this.armSweep();
     this.slots.set(key, slot);
-    if (this.counters) {
-      if ([...slot.listeners.values()].every(
-        (l) => l.dir.state.kind === "listening"
-      ))
-        this.counters.watchersOpened++;
-      else this.counters.watchRefusals++;
-    }
+    if ([...slot.listeners.values()].every(
+      (l) => l.dir.state.kind === "listening"
+    ))
+      this.counters.watchersOpened++;
+    else this.counters.watchRefusals++;
     return slot;
   }
   // [LAW:single-enforcer] How a tree is heard is decided here, by what the
@@ -129685,7 +130108,7 @@ var WatcherRegistry = class {
       handle.on("error", (e) => {
         const dir = dirOf();
         this.logger("warn", `watcher error ${at}: ${e.message}`);
-        if (this.counters) this.counters.watchErrors++;
+        this.counters.watchErrors++;
         if (!watchedBy(dir.state, handle)) return;
         this.closeHandle(at, handle, "error");
         const deafness = {
@@ -129696,7 +130119,7 @@ var WatcherRegistry = class {
         dir.state = { kind: "deaf", deafness };
         this.tell(dir, failedOf(deafness));
       });
-      if (this.counters) this.counters.dirWatchesOpened++;
+      this.counters.dirWatchesOpened++;
       this.logger(
         "info",
         `dir watch opened path=${valueOf(at)} cause=${valueOf(cause)}`
@@ -129763,10 +130186,12 @@ var WatcherRegistry = class {
       };
     }
     const { changes } = window2.pending;
-    const gathered = changes.get(slot);
     changes.set(
       slot,
-      gathered !== void 0 ? folded(gathered, invalidation) : invalidation.kind === "changed" ? { kind: "changed", paths: new Set(invalidation.paths) } : invalidation
+      folded(
+        changes.get(slot) ?? { kind: "changed", paths: /* @__PURE__ */ new Set() },
+        invalidation
+      )
     );
   }
   makeHandle(slot, reference) {
@@ -129800,7 +130225,7 @@ var WatcherRegistry = class {
       handle.close();
     } catch {
     }
-    if (this.counters) this.counters.dirWatchesClosed++;
+    this.counters.dirWatchesClosed++;
     this.logger(
       "info",
       `dir watch closed path=${valueOf(at)} cause=${valueOf(cause)}`
@@ -129822,7 +130247,7 @@ var WatcherRegistry = class {
       if (record3.slots.size === 0) this.polled.delete(record3.path);
     }
     if (this.polled.size === 0) this.disarmSweep();
-    if (this.counters) this.counters.watchersClosed++;
+    this.counters.watchersClosed++;
   }
   polledAt(at, observed2) {
     const held = this.polled.get(at);
@@ -130231,9 +130656,9 @@ var ObserverServer = class {
     const references = /* @__PURE__ */ new Map();
     for (const { scope, name, indices, parents } of slots) {
       const key = scope + " " + name;
-      const own2 = [...indices].find(([, body]) => body === this.hook);
-      if (own2) {
-        references.set(key, name + "[" + own2[0] + "]");
+      const own = [...indices].find(([, body]) => body === this.hook);
+      if (own) {
+        references.set(key, name + "[" + own[0] + "]");
         continue;
       }
       let index = createHash("sha256").update(this.token + scope + name).digest().readUInt32BE(0) % 1e9 + 1e5;
@@ -130278,7 +130703,7 @@ var ObserverServer = class {
     );
   }
   async pending() {
-    const answer3 = (await this.program(
+    const answer4 = (await this.program(
       [
         command(
           "display-message",
@@ -130288,9 +130713,9 @@ var ObserverServer = class {
       ],
       this.current
     )).trim();
-    if (!/^D1? H1?$/.test(answer3))
+    if (!/^D1? H1?$/.test(answer4))
       throw new Error("invalid tmux observer dirty state");
-    return { dirty: answer3.startsWith("D1"), renew: answer3.endsWith("H1") };
+    return { dirty: answer4.startsWith("D1"), renew: answer4.endsWith("H1") };
   }
   async wait(signal) {
     const r = await this.launcher.launch({
@@ -130359,7 +130784,7 @@ var ObserverServer = class {
 };
 
 // src/daemon/tmux-server-observer.ts
-var messageOf2 = (err) => err instanceof Error ? err.message : String(err);
+var messageOf3 = (err) => err instanceof Error ? err.message : String(err);
 function productionTmuxServerObserver(launcher, node, bundle, tmp) {
   return {
     observe(socket, events2) {
@@ -130369,7 +130794,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
         directory = mkdtempSync((0, import_node_path35.join)(tmp, "ccb-o-"));
       } catch (err) {
         events2.lost(
-          "could not create the tmux observer lifeline: " + messageOf2(err)
+          "could not create the tmux observer lifeline: " + messageOf3(err)
         );
         return () => {
         };
@@ -130389,7 +130814,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
           crlfDelay: Infinity
         });
         reader.on("error", (err) => {
-          if (candidate === peer) finish(messageOf2(err));
+          if (candidate === peer) finish(messageOf3(err));
         });
         candidate.on("close", () => {
           waiting.delete(candidate);
@@ -130424,7 +130849,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
               finish(event[1] || "tmux guardian ended");
             } else throw new Error("unknown tmux guardian event");
           } catch (err) {
-            finish(messageOf2(err));
+            finish(messageOf3(err));
           }
         });
       });
@@ -130456,7 +130881,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
             () => lease.retire()
           );
       }
-      host.on("error", (err) => finish(messageOf2(err)));
+      host.on("error", (err) => finish(messageOf3(err)));
       host.listen(endpoint, () => {
         if (retired || ended) {
           stopListening();
@@ -130525,13 +130950,13 @@ function productionBarPaneEdge(launcher) {
       const found3 = /* @__PURE__ */ new Map();
       const rows = text7.trimEnd();
       for (const line of rows === "" ? [] : rows.split("\n")) {
-        const [drawing2, , ...rest3] = line.split(" ");
-        if (!drawing2 || !PANE_ID.test(drawing2))
+        const [drawing, , ...rest3] = line.split(" ");
+        if (!drawing || !PANE_ID.test(drawing))
           throw new Error("tmux returned incomplete managed-pane metadata");
         const cmd = rest3.join(" ");
         if (!cmd.startsWith(prefix2)) continue;
         const instance = cmd.slice(prefix2.length);
-        if (INSTANCE.test(instance)) found3.set(drawing2, { drawing: drawing2, instance });
+        if (INSTANCE.test(instance)) found3.set(drawing, { drawing, instance });
       }
       if (found3.size > 1)
         throw new Error("multiple managed bar panes claim this source");
@@ -130547,7 +130972,7 @@ function productionBarPaneEdge(launcher) {
         "bar-pane",
         ...barPaneArgv(source2, instance)
       ];
-      const drawing2 = (await run2(source2, [
+      const drawing = (await run2(source2, [
         [
           "split-window",
           "-d",
@@ -130574,9 +130999,9 @@ function productionBarPaneEdge(launcher) {
           instance
         ]
       ])).trim();
-      if (!PANE_ID.test(drawing2) || drawing2 === source2.pane)
+      if (!PANE_ID.test(drawing) || drawing === source2.pane)
         throw new Error("tmux split returned no distinct drawing pane ID");
-      return { drawing: drawing2, instance };
+      return { drawing, instance };
     },
     async retire(source2, host, pane) {
       if (!PANE_ID.test(pane.drawing))
@@ -130652,8 +131077,8 @@ var PRICING_URL = new URL(
 function fetchPricing(clock, get3 = get2, url = PRICING_URL) {
   return (signal) => new Promise((resolve2) => {
     let result;
-    const finish = (answer3) => {
-      result ??= answer3;
+    const finish = (answer4) => {
+      result ??= answer4;
     };
     const request2 = get3(
       url,
@@ -130716,7 +131141,7 @@ function productionAdapters(paths2, daemonLog, machine) {
     openRecording: openRecordingFile,
     accountHome: () => accountHome ??= userInfo().homedir,
     daemonLog,
-    launcher: (own2) => systemLauncher(own2, machine),
+    launcher: (own) => systemLauncher(own, machine),
     sessionStorage: (log) => fileStorage(log, machine, dirs(log)),
     claudeProcessStart: (recordDir, pid2) => claudeProcessStart(recordDir, pid2, daemonLog.log),
     sessionBook: (log) => new SessionFile(
@@ -130970,7 +131395,7 @@ var STEPS = [
     transcript: [{ kind: "reply", output: 700, text: "The storage layer now uses the new cache." }]
   }
 ];
-var DURATION = 90;
+var DURATION2 = 90;
 
 // site/world.ts
 init_globals();
@@ -131074,18 +131499,16 @@ var onClock = ({
   ...rest3
 }) => headAt === void 0 ? rest3 : { ...rest3, headTime: Math.floor(clockAt(headAt)) };
 seedWorld(onClock(INITIAL_REPO));
-var WORLD = daemonWorld();
+var WORLD = daemonWorld(
+  (host, clock) => new DaemonLog(daemonPaths(host).log, clock)
+);
 var HOST = WORLD.host;
 var SESSION_ENV = {
   ...plainEnvironment(HOST.env),
   CLAUDE_CONFIG_DIR: CLAUDE_DIR
 };
 var paths = daemonPaths(HOST);
-var adapters = productionAdapters(
-  paths,
-  new DaemonLog(paths.log, WORLD.clock),
-  WORLD.clock
-);
+var adapters = productionAdapters(paths, WORLD.log, WORLD.clock);
 var pageDaemon = createDaemon({
   region: systemRegion(),
   ...adapters,
@@ -131305,37 +131728,37 @@ async function click(url, size) {
   const host = effects.filter((e) => HOST_VERBS.has(e.verb));
   if (host.length > 0) {
     const copiesOnly = effects.every((e) => e.verb === VERB_COPY);
-    const refused3 = copiesOnly ? await copy(effects.map((e) => e.args.join("/")).join("\n")) : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
-    return { ...await render3(size), refused: refused3 };
+    const refused4 = copiesOnly ? await copy(effects.map((e) => e.args.join("/")).join("\n")) : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
+    return { ...await render3(size), refused: refused4 };
   }
-  let refused2 = null;
+  let refused3 = null;
   try {
     await daemon({ v: PROTOCOL_VERSION, kind: "click", url });
   } catch (e) {
-    refused2 = e instanceof Error ? e.message : String(e);
+    refused3 = e instanceof Error ? e.message : String(e);
   }
-  return { ...await render3(size), refused: refused2 };
+  return { ...await render3(size), refused: refused3 };
 }
 var listeners = [];
 var notify = () => {
   const state = {
     index: Math.max(0, applied2 - 1),
     playing,
-    progress: Math.min(1, t / DURATION)
+    progress: Math.min(1, t / DURATION2)
   };
   for (const l of listeners) l(state);
 };
 var lastNotified = 0;
 var lastTick = Date.now();
 function advance2(elapsed) {
-  if (t >= DURATION) {
+  if (t >= DURATION2) {
     endedAt ??= Date.now();
     if (Date.now() - endedAt < PAUSE_AT_END_MS) return false;
     endedAt = null;
     startAt(0);
     return true;
   }
-  t = Math.min(DURATION, t + elapsed * speed);
+  t = Math.min(DURATION2, t + elapsed * speed);
   const before = applied2;
   while (applied2 < STEPS.length && STEPS[applied2].at <= t)
     happen(STEPS[applied2++]);
@@ -131371,7 +131794,7 @@ var transport = {
     steps: STEPS.map((s) => ({
       turn: s.turn,
       caption: s.caption,
-      at: s.at / DURATION
+      at: s.at / DURATION2
     })),
     subscribe: (l) => {
       listeners.push(l);
@@ -131392,7 +131815,7 @@ var transport = {
       notify();
     },
     seek: (fraction) => {
-      startAt(fraction * DURATION);
+      startAt(fraction * DURATION2);
       notify();
     },
     setSpeed: (n) => {

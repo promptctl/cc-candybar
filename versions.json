@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1119",
+      "ref": "refs/pull/1119/merge",
+      "sha": "83f14d32eb0a13dcf02f3461a739d9ed4dbf6ab8",
+      "timestamp": "2026-12-15T06:19:03.444Z",
+      "commits": [
+        {
+          "sha": "83f14d32eb0a13dcf02f3461a739d9ed4dbf6ab8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T06:17:34Z",
+          "message": "Merge a720150577e7bd64ce853b4988b43ed8576fb432 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "a720150577e7bd64ce853b4988b43ed8576fb432",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:55:46-07:00",
+          "message": "feat(settings): hold a per-segment setting by its address at every level\n\nA per-segment setting could be held only on a layout node, so a file that\nwanted one segment's setting had to carry part of the arrangement, and the\nsession's own file could not hold one. Every level, the session's file\nincluded, now holds a placement's settings by address:\n\n    placements: { <id>: { seg?, settings: { … } } }\n\n`seg` defaults to the id, as for a bare placement. The bar's own cells\n(door, rate indicator, click-mode toggle) are addresses like any other.\n\n- Resolution: settings on a node rank at the level of the file whose\n  layout placed it; an address below that level gives way to them, one at\n  or above wins. One file holding one setting both ways is refused. An\n  address of a segment nothing declares is dropped with a warning naming\n  its file; one under an absent plugin, or of an id no layout places, is\n  data. Domain and relation checks run per file and over the laid stack.\n- Session keys drop the preset: one pick reaches the placement on every\n  preset that places it, judged against the preset in force. A save from a\n  bar that does not place it keeps it, unwritten and unreleased.\n- Save writes on the node when the saved file's layout placed it, else by\n  address; it never copies a lower level's row up. The commit gate is\n  unchanged.\n- `presets.<p>.fixedPlacements` and the settings action's `preset` member\n  are gone; the address replaces both.\n- Docs, schema, memory and tests follow.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "dd145338b6aba63399a897afe3fc3d4af14111f6",
@@ -63,28 +85,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1119",
-      "ref": "refs/pull/1119/merge",
-      "sha": "616afb0a665977b5e030b9142eceeefc9fcd55d4",
-      "timestamp": "2026-12-14T21:59:44.255Z",
-      "commits": [
-        {
-          "sha": "616afb0a665977b5e030b9142eceeefc9fcd55d4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:57:53-07:00",
-          "message": "Merge ca591411383cd128bd06e3d9bb5a0b111bfdfe09 into 4d41da87cd386835c8c5040fa861960e2fedc95b\n"
-        },
-        {
-          "sha": "ca591411383cd128bd06e3d9bb5a0b111bfdfe09",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:55:46-07:00",
-          "message": "feat(settings): hold a per-segment setting by its address at every level\n\nA per-segment setting could be held only on a layout node, so a file that\nwanted one segment's setting had to carry part of the arrangement, and the\nsession's own file could not hold one. Every level, the session's file\nincluded, now holds a placement's settings by address:\n\n    placements: { <id>: { seg?, settings: { … } } }\n\n`seg` defaults to the id, as for a bare placement. The bar's own cells\n(door, rate indicator, click-mode toggle) are addresses like any other.\n\n- Resolution: settings on a node rank at the level of the file whose\n  layout placed it; an address below that level gives way to them, one at\n  or above wins. One file holding one setting both ways is refused. An\n  address of a segment nothing declares is dropped with a warning naming\n  its file; one under an absent plugin, or of an id no layout places, is\n  data. Domain and relation checks run per file and over the laid stack.\n- Session keys drop the preset: one pick reaches the placement on every\n  preset that places it, judged against the preset in force. A save from a\n  bar that does not place it keeps it, unwritten and unreleased.\n- Save writes on the node when the saved file's layout placed it, else by\n  address; it never copies a lower level's row up. The commit gate is\n  unchanged.\n- `presets.<p>.fixedPlacements` and the settings action's `preset` member\n  are gone; the address replaces both.\n- Docs, schema, memory and tests follow.\n"
         }
       ]
     },
