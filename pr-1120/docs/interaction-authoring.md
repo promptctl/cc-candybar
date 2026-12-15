@@ -2185,7 +2185,7 @@ globals.style rendered "none": the rule failed — not wired yet
 ```
 
 ```error
-globals.style is not a valid template: expected `{{end}}`
+Template parse error in globals.style: expected `{{end}}`
 ```
 
 - **Saving a picked style replaces the expression** with the name you

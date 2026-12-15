@@ -1,0 +1,18 @@
+// Set deploy.json's release to the ID your health endpoint returns in
+// X-Release-ID. Run a fresh probe after every deployment.
+{
+  plugins: ["./plugins/deploy/plugin.json5", "./plugins/health/plugin.json5"],
+  globals: { palette: "rose-pine" },
+  segments: {
+    verify: {
+      description: "Compare the intended environment and release with the observed HTTP response",
+      when: '{{ hasKey .plugins.deploy.data "env" }}',
+      template: '{{ $d := .plugins.deploy.data }}{{ $h := .plugins.health.data }}{{ if ne $d.env $h.env }}Probe {{ $d.env }} next{{ else if not $h.status }}Unreachable{{ else if or (lt $h.status 200) (ge $h.status 300) }}HTTP {{ $h.status }}{{ else if or (not $d.release) (not $h.release) }}Release unknown{{ else if ne $d.release $h.release }}Still serving {{ $h.release }}{{ else }}✓ HTTP {{ $h.status }} · {{ $h.ms }} ms{{ end }}',
+      bg: '{{ $d := .plugins.deploy.data }}{{ $h := .plugins.health.data }}{{ if ne $d.env $h.env }}warning{{ else if or (lt $h.status 200) (ge $h.status 300) }}error{{ else if or (not $h.release) (ne $d.release $h.release) }}warning{{ else }}{{ tint }}{{ end }}',
+    },
+  },
+  root: { v: [
+    { h: ["directory", "gitaculous", "model", "context"] },
+    { h: ["plugins.deploy.status", "verify", "activity"] },
+  ] },
+}

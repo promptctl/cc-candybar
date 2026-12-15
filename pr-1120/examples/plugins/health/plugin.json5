@@ -1,0 +1,18 @@
+// The most recent probe is a snapshot. The probe runs when you invoke it.
+{
+  data: "./health.json",
+  segments: {
+    http: {
+      description: "Environment and status of the last HTTP probe",
+      when: '{{ hasKey .plugins.health.data "status" }}',
+      template: '{{ with .plugins.health.data }}{{ .env }} · {{ if .status }}HTTP {{ .status }}{{ else }}unreachable{{ end }}{{ end }}',
+      bg: '{{ ramp .plugins.health.data.status "step" 0 "error" 200 (tint) 300 "warning" 400 "error" }}',
+    },
+    latency: {
+      description: "Time to response headers, with warning and error thresholds",
+      when: '{{ and (hasKey .plugins.health.data "ms") (gt .plugins.health.data.status 0) }}',
+      template: '{{ .plugins.health.data.ms }} ms',
+      bg: '{{ ramp .plugins.health.data.ms "step" 0 (tint) 300 "warning" 800 "error" }}',
+    },
+  },
+}

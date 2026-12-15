@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1120",
+      "ref": "refs/pull/1120/merge",
+      "sha": "700ea6b748c938af2749a08a3b6c7ec2e6c1069d",
+      "timestamp": "2026-12-15T10:04:08.295Z",
+      "commits": [
+        {
+          "sha": "700ea6b748c938af2749a08a3b6c7ec2e6c1069d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T10:03:02Z",
+          "message": "Merge bad4b5d98f554fb5cb6230eae37f7422fa5e9985 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "bad4b5d98f554fb5cb6230eae37f7422fa5e9985",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:02:45-07:00",
+          "message": "feat(site): inspect a single live bar, try release workflows and browse rendered guides\n\nRun the same browser daemon for frames, clicks, ANSI and portable file-backed examples. Build version-relative HTML and raw reference files from the checked Markdown. Reuse the new per-file diagnostics when preflighting edits.\n"
+        },
+        {
+          "sha": "afd80c71a0cc5b3d7f01f524f6eaf0562a69b1af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:47:31-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/candybar-guide\n"
+        },
+        {
+          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:19-07:00",
+          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
+        },
+        {
+          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:18-07:00",
+          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
+        },
+        {
+          "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:17:43-07:00",
+          "message": "fix(site): keep replay totals, row edits and exports tied to the applied configuration\n"
+        },
+        {
+          "sha": "e87ea577fc00ca858fab3f154ab744e49cc63b06",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:12:20-07:00",
+          "message": "test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n"
+        },
+        {
+          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:01:40-07:00",
+          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1124",
       "ref": "refs/pull/1124/merge",
       "sha": "81ef367b702dd24ef05021718e40d8629de31f5a",
@@ -92,56 +156,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T22:53:13-07:00",
           "message": "fix(config): one broken config file never takes the others down (#1121)\n\n* fix(config): one compile stage judges every template at load and is the build's only parser\n\nThe loader runs the compile stage over the config it validates, so a template\nthat does not parse in any field the build compiles refuses its file at load,\nat its path. The build runs the same stage with its own engine and only looks\ntemplates up.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(config): the load judges whether an action table can gate, and the validated config carries its gates\n\nDeriving the state and config write gates is part of validation: a file whose\nactions conflict is refused at load, naming the conflict, and every click and\nthe renderer read the gates off the config they act on. The gate modules move\nunder src/config so the loader can call them, and the daemon-wide key\nregistration, which nothing outside tests used, is deleted.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(config): one broken config file never takes the others down\n\nThe load takes the largest set of the chain's files that loads and names each\nfile it left out with its error, so the bar draws every other file in a\nrunning session, after a restart and in a directory first opened alike. One\nwrite rule, shared by a click and the host's landing, refuses a write only\nfor the files it leaves out, so saves beside a broken file land. A write's\nby-name reads look through the files the chain before it takes. A new\npreset's name skips every minted name a neighbour spells, and a neighbour\nthat cannot be read withholds only that save.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(test): a render or click whose client deadline lapses is asked again, as the real client calls it busy\n\nThe test helpers asked again on a TIMEOUT reply but failed on the client's\nown deadline lapsing, which the real client also calls busy. On a starved\nrunner that failed feed and reads-only e2e cases at random.\n\n* fix(config): the load line names each file it left out, and the managed-watch test drops its last-good premise\n\nA load that leaves a broken file out logged state=built with the file in\nfiles= and error=none, so the daemon log never said a file was dropped.\nThe line now carries broken= with each file and its error.\n\nThe managed-storage case for invalid config input waited for the old\nall-or-nothing failure and then for the broken file's plugin to keep\ndrawing; a broken file is now left out, so that premise is gone, and the\nwatch outliving one session is covered by the case's own later removal.\n\n* fix(config): one judgement per set of files names each file it leaves out\n\nLaw review pass 1 on #1121.\n\n- The load judges each set of files once, through one memoized judgement\n  that the search and the blame both read. An unreadable or unparseable file\n  goes through the same search, so the separate pre-check and its\n  syntax-shaped read failure are gone. A file left out is its own\n  ConfigError, which always names it; a chain error that names another\n  file is said as this file's. The bundled default's refusal carries its\n  cause.\n- Only an ActionTableConflict is a config conflict; any other throw while\n  deriving gates is a defect and propagates.\n- The write verbs live below config, so the gates no longer import the\n  click wire; the gate types sit below dsl-types.\n- The compile stage reads the one list of action templates.\n- A lapsed client deadline is asked again for a render, through the\n  TIMEOUT settle and backoff; a click's lapse is thrown, since the daemon\n  answers a click it read with its own outcome.\n- The unreadable-neighbour wording has one home; duplicate write-rule\n  short circuits are gone; refuseNewDrops excuses the drops of any file\n  the chain before left out, as data.\n- The reload test also shows a file left out is still watched: fixing it\n  draws it again.\n\n* fix(config): the set search is its own unit, and a write is judged by one load\n\nLaw review pass 2 on #1121.\n\n- The largest-set search and its blame live in loader/largest-set.ts, pure\n  over a judge and tested without a chain; the bundled default's refusal is\n  thrown as its ConfigError, file and line.\n- A written file the host cannot read is unreadable in the chain before the\n  write, as its neighbours are, never absent.\n- An unreadable file has one error (unreadableFile); the bar lists what the\n  host reads now ahead of what a drawn load read.\n- Template issues carry their location as keys, so a dotted name locates.\n- The renderer's proof and the host's landing load a written chain through\n  one loadForWrite.\n- A sample's failures carry its broken files; stale paths to the moved gate\n  modules are fixed; the compile stage's claim names what it judges.\n- Tests: the preset save beside an unreadable layer is refused naming it;\n  a config file that does not load is the bar's ⚠, naming it.\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
-        }
-      ]
-    },
-    {
-      "version": "pr-1120",
-      "ref": "refs/pull/1120/merge",
-      "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
-      "timestamp": "2026-12-15T02:24:39.321Z",
-      "commits": [
-        {
-          "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:23:30Z",
-          "message": "Merge ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
-        },
-        {
-          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:23:19-07:00",
-          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
-        },
-        {
-          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:23:18-07:00",
-          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
-        },
-        {
-          "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:17:43-07:00",
-          "message": "fix(site): keep replay totals, row edits and exports tied to the applied configuration\n"
-        },
-        {
-          "sha": "e87ea577fc00ca858fab3f154ab744e49cc63b06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:12:20-07:00",
-          "message": "test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n"
-        },
-        {
-          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:01:40-07:00",
-          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
         }
       ]
     },
