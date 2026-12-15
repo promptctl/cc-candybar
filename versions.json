@@ -4,15 +4,22 @@
     {
       "version": "pr-1123",
       "ref": "refs/pull/1123/merge",
-      "sha": "2170241306c0f1a460add003488e6183d2438f42",
-      "timestamp": "2026-12-15T08:51:49.609Z",
+      "sha": "329c1237b7f98af0422cc5ce9b1a25e72e40cb79",
+      "timestamp": "2026-12-15T09:06:28.127Z",
       "commits": [
         {
-          "sha": "2170241306c0f1a460add003488e6183d2438f42",
+          "sha": "329c1237b7f98af0422cc5ce9b1a25e72e40cb79",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T08:48:11Z",
-          "message": "Merge 3783647c0de2fe4cfe10d014d2aaafb51209fdfd into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+          "timestamp": "2026-12-15T09:05:03Z",
+          "message": "Merge 6a2e791fdd3398ad519c368ba72b98a00004ea4c into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "6a2e791fdd3398ad519c368ba72b98a00004ea4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:04:50-07:00",
+          "message": "fix(settings): warn on a settings write's unscoped preset and read a key's value beneath from the drawn preset\n\nLaw-review pass 2 on #1123: a settings write that still names `preset`\nraises an advisory; the by-key setting rows carry only the declaration, so\na seed reads the value beneath from the session's own preset; drafts are\nbuilt once per address; save-as-preset takes the address and checks the\nnew preset by the one key spelling.\n"
         },
         {
           "sha": "3783647c0de2fe4cfe10d014d2aaafb51209fdfd",
