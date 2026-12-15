@@ -129,9 +129,16 @@ export class Service {
     return response;
   }
 
+  probe() {
+    const result = this.get(health);
+    return result ? result.status + " " + result.body : "No response · server " + this.state;
+  }
+
   /** @param {string} name */
   control(name) {
     switch (name) {
+      case "probe":
+        return "GET /health\n" + this.probe();
       case "logs":
         return "startup.log\n" + this.app.logs.join("\n");
       default:

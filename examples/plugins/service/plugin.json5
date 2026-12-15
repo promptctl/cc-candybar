@@ -1,6 +1,7 @@
 {
   data: "./service.json",
   actions: {
+    probe: { run: ["node", "control.mjs", "probe"] },
     logs: { run: ["node", "control.mjs", "logs"] },
   },
   segments: {
@@ -16,7 +17,7 @@
     },
     health: {
       description: "Last health response and failed probes since startup",
-      template: '{{ with .self.data }}/health {{ if eq .state "running" }}{{ .status }} · {{ .failures }}/{{ .probes }} failed{{ else }}offline{{ end }}{{ end }}',
+      template: '{{ with .self.data }}{{ if eq .state "running" }}{{ action "self.probe" (printf "/health %v · %v/%v failed ↻" .status .failures .probes) }}{{ else }}{{ action "self.probe" "/health offline ↻" }}{{ end }}{{ end }}',
       bg: '{{ if or (ne .self.data.state "running") (ne .self.data.status 200) }}error{{ else }}success{{ end }}',
     },
     tests: {

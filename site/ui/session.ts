@@ -22,7 +22,6 @@ export interface View {
 
 const commands = {
   "/access": "ACCESS",
-  "/health": "HEALTH",
   "/test": "TEST",
   "/routes": "ROUTES",
   "/source": "SOURCE",
@@ -104,9 +103,9 @@ export function openSession(
       case "ROUTES":
         return routes.map((path) => "GET " + path).join("\n");
       case "HEALTH": {
-        const response = service.get("/health");
+        const response = service.probe();
         publish();
-        return response ? response.status + " " + response.body : "No response · server " + service.state;
+        return response;
       }
       case "TEST":
         service.results = tests(service.app);
@@ -146,7 +145,7 @@ export function openSession(
         return [
           "Type a request for Qwen. Follow up in the same session.",
           "/edit <request>   Ask Qwen to rewrite index.html",
-          "/access   /routes   /health   /source",
+          "/access   /routes   /source",
           "/test   /stop     /restart  /undo",
           "↑ previous command · Ctrl+C interrupt",
         ].join("\n");
@@ -228,7 +227,10 @@ export function openSession(
       const console = mount((message) => execute(message, console.write), interrupt);
       shell = console;
       unbind = guide.bindActions(
-        new Map([["plugins.service.logs", () => console.write(service.control("logs"), "note")]]),
+        new Map(["logs","probe"].map(name => ["plugins.service."+name, () => {
+          console.write(service.control(name), "note");
+          publish();
+        }])),
       );
       console.write("INBOX   ·   Box office", "heading");
       console.write("“" + incident + "”");

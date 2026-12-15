@@ -166,7 +166,6 @@ export function Qwen({ guide, files, reset }: Props) {
           {!navigator.gpu ? "Requires WebGPU" : view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB"}
         </span>
         {Object.entries({
-          "/health": "/health",
           "/test": "Run tests",
           ...(!view?.progress && {
             "/restart": view?.page ? "Restart" : "Start server",
