@@ -2,11 +2,13 @@ import { hearClockReads, type ClockReads } from "../template-engine/engine.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
 import { commitAgeHelpers } from "../config/commit-age.js";
 import {
-  compileHelpers,
-  parseInScope,
   sharedHelpers,
   type HelperScope,
 } from "../config/loader/template-scope.js";
+import {
+  compileTemplates,
+  ownsPartials,
+} from "../config/loader/compile-templates.js";
 // [LAW:single-enforcer] registerCompiled + drawDsl are THE two spine
 // functions the daemon calls verbatim (through its render cache).
 // registerDslConfig is registerCompiled over a fresh compile, for tests and
@@ -34,7 +36,6 @@ import {
   type LayoutNode,
   type ParseDecl,
   type PresetDecl,
-  type SegmentDecl,
   type SegmentNode,
   type SettingValue,
   type SourceDefault,
@@ -303,11 +304,6 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
     );
   return joined;
 }
-
-// Whether a segment declares partials of its own: the merge resolves an
-// unwritten `partials` to none, so every segment answers.
-const ownsPartials = (seg: SegmentDecl): boolean =>
-  Object.keys(seg.partials).length > 0;
 
 // ─── CacheDecl → CachePolicy ─────────────────────────────────────────────────
 
@@ -807,39 +803,18 @@ export function compileDslConfig({
     },
     drawnAt,
   });
-  // [LAW:single-enforcer] THE one parse path for this config: every template —
-  // segment template/when/bg/fg, node `when`, and action copy/open — inherits
-  // the same helper define set, so `{{ template "name" }}` resolves against one
-  // shared AST. One closure, not raw engine.parse scattered across sites, so
-  // there is exactly one boundary where helpers come into scope (and one place
-  // a helper could fail to be visible). The helpers are parsed ONCE here.
-  const helpers = sharedHelpers(config.helpers);
-  // Every template parsed, with its text: which read the instant is decided
-  // once all are parsed (below), since a `{{ layoutPreview }}` reads every
-  // layout gate.
-  const sources = new Map<Template<RichText>, string>();
-  const parse = (src: string, scope = helpers): Template<RichText> => {
-    const parsed = parseInScope(engine, src, scope);
-    sources.set(parsed, src);
-    return parsed;
-  };
-  // A node's templates recur across many nodes — edit mode gates every chrome
-  // cell and every placed segment in every preset by a handful of predicates,
-  // and draws one segment's remove lead and configure trail on both its label and its content —
-  // so each distinct source is parsed once and its template shared. A parsed
-  // template holds no evaluation state, so sharing one is sharing its AST.
-  const sharedTemplates = new Map<string, Template<RichText>>();
-  const parseShared = (src: string): Template<RichText> => {
-    const known = sharedTemplates.get(src);
-    if (known !== undefined) return known;
-    const parsed = parse(src);
-    sharedTemplates.set(src, parsed);
-    return parsed;
-  };
-  const parseIn =
-    (scope: HelperScope) =>
-    (src: string): Template<RichText> =>
-      parse(src, scope);
+  // [LAW:single-enforcer] Every template this config holds is parsed by the
+  // compile stage the loader judged it with, run here with this engine; the
+  // build looks each one up and has no parser of its own. The loader refused
+  // any config whose templates fail, so a failure here is a defect.
+  const built = compileTemplates(engine, { config, rules });
+  if (built.kind === "failed")
+    throw new Error(
+      `a validated config failed the compile stage: ${built.issues.map((i) => i.message).join("; ")}`,
+    );
+  const { table } = built;
+  const sources = table.sources;
+  const parseShared = table.shared;
   const stateKeyToVar = new Map(stateReads);
   // [LAW:one-source-of-truth] Actions resolve their set key → the reading
   // variable through the stateKeyToVar map, so an apply action and the picker
@@ -862,34 +837,13 @@ export function compileDslConfig({
     null,
   ) as Record<string, CompiledSegment>;
   for (const [segName, seg] of Object.entries(config.segments)) {
-    // [LAW:one-source-of-truth] A segment's own `partials`, chained onto the
-    // config's shared `helpers` Defines — never the other way, and never
-    // merged into `helpers` itself — so a partial can call any helper, but no
-    // other segment's templates (nor this one's siblings compiled against
-    // plain `helpers`, like a layout node's `when`) can reach it
-    // (candybar-templates-zh8b.53s). Segments that declare no partials parse
-    // through `parseShared`: a scope of their own would parse every identical
-    // source once per segment for nothing a template can see.
-    const read = ownsPartials(seg)
-      ? parseIn(
-          compileHelpers(seg.partials, `segments.${segName}.partials`, helpers),
-        )
-      : parseShared;
-    const parseField = (src: string, field: string) => {
-      try {
-        return read(src);
-      } catch (e) {
-        throw new Error(
-          `Template parse error in segments.${segName}.${field}: ${(e as Error).message}`,
-          { cause: e },
-        );
-      }
-    };
+    const read = (src: string | undefined) =>
+      src === undefined ? undefined : table.segment(segName, src);
     compiled[segName] = {
-      when: seg.when !== undefined ? parseField(seg.when, "when") : undefined,
-      template: parseField(seg.template, "template"),
-      bg: seg.bg !== undefined ? parseField(seg.bg, "bg") : undefined,
-      fg: seg.fg !== undefined ? parseField(seg.fg, "fg") : undefined,
+      when: read(seg.when),
+      template: read(seg.template)!,
+      bg: read(seg.bg),
+      fg: read(seg.fg),
     };
   }
 
@@ -900,16 +854,6 @@ export function compileDslConfig({
   // capabilities; the kind-specific assembly lives in node-registry.
   // [LAW:single-enforcer] The compiled tree mirrors config.root 1:1, so a node's
   // predicate and its children travel together.
-  const parseNodeField = (src: string, path: string, field: string) => {
-    try {
-      return parseShared(src);
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${path}.${field}: ${(e as Error).message}`,
-        { cause: e },
-      );
-    }
-  };
   // [LAW:parse-dont-validate] A placement's settings, resolved once against
   // its segment's declaration: the loader proved every value it sets is
   // declared and in its domain, so resolution is a fill of the defaults.
@@ -994,11 +938,8 @@ export function compileDslConfig({
         path,
         at,
         preset,
-        when:
-          node.when === undefined
-            ? undefined
-            : parseNodeField(node.when, path, "when"),
-        parse: (src, field) => parseNodeField(src, path, field),
+        when: node.when === undefined ? undefined : parseShared(node.when),
+        parse: (src) => parseShared(src),
         compileChild: compileNode,
         placementSettings: resolvedSettings,
       };
@@ -1045,7 +986,7 @@ export function compileDslConfig({
     slotRules.set(
       authored,
       seen === undefined
-        ? { where, template: parseExpressionSlot(parse, where, authored) }
+        ? { where, template: parseShared(authored) }
         : { where: `${seen.where}, ${where}`, template: seen.template },
     );
   }
@@ -1152,25 +1093,6 @@ const layoutGates =
         : []),
     ]);
   };
-
-// ─── A globals slot holding a rule ───────────────────────────────────────────
-
-// [LAW:no-silent-failure] Re-thrown with the slot attached: the engine knows the
-// template is malformed, only cc-candybar knows which config field it came from.
-// The same reasoning (and the same shape) as a `bg:`/`fg:` parse failure.
-function parseExpressionSlot(
-  parse: (src: string) => Template<RichText>,
-  path: string,
-  source: string,
-): Template<RichText> {
-  try {
-    return parse(source);
-  } catch (e) {
-    throw new Error(
-      `${path} is not a valid template: ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-}
 
 // The ids of the placements a layout node holds, its open bodies' included:
 // what names a container to its author. Its compiled `when` is edit chrome's

@@ -2694,3 +2694,28 @@ describe("a snapshot's listed definitions", () => {
     expect(caught.message).toContain(file);
   });
 });
+
+// [LAW:single-enforcer] Whether a config's templates build is judged by the
+// compile stage the build itself runs, so every template field the build
+// compiles refuses the file at load, at its path, and none reaches the build.
+describe("loadDslConfig — every template the build compiles is judged at load", () => {
+  const seg = `x: { template: "x" }`;
+  const root = `root: { h: ["x"] }`;
+  test.each([
+    ["a segment's template", `{ segments: { x: { template: "{{ if }}" } }, ${root} }`, "segments.x.template"],
+    ["a segment's bg", `{ segments: { x: { template: "x", bg: "{{ end }}" } }, ${root} }`, "segments.x.bg"],
+    ["a segment's partial", `{ segments: { x: { template: "x", partials: { p: "{{ if }}" } } }, ${root} }`, "segments.x.partials"],
+    ["an action's copy text", `{ segments: { ${seg} }, actions: { c: { copy: "{{ if }}" } }, ${root} }`, "actions.c"],
+    ["a run argument", `{ segments: { ${seg} }, actions: { r: { run: ["echo", "{{ if }}"] } }, ${root} }`, "actions.r"],
+    ["a helper", `{ helpers: { h: "{{ if }}" }, segments: { ${seg} }, ${root} }`, "helpers"],
+  ])("%s that does not parse", (_what, source, path) => {
+    expectIssue(source, { path, message: /parse error|missing value|unexpected/ });
+  });
+
+  test("a segment's partial whose include names no define", () => {
+    expectIssue(
+      `{ segments: { x: { template: '{{ include "nope" . }}', partials: { p: "p" } } }, ${root} }`,
+      { path: "segments.x.template", message: /"nope" is not defined/ },
+    );
+  });
+});

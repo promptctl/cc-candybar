@@ -36,6 +36,11 @@ import {
   type ValidatedConfig,
 } from "./dsl-types.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
+import { SYNTAX_ENGINE } from "./loader/syntax-engine.js";
+import {
+  compileTemplates,
+  templateInputOf,
+} from "./loader/compile-templates.js";
 import {
   ConfigError,
   editabilityNotice,
@@ -881,12 +886,27 @@ function judgeRenderable(
       resolveActionLayer(action),
     ]),
   );
+  const validated = {
+    ...withChrome,
+    ...resolveVariableTypes(withChrome),
+    actions,
+  } as ValidatedConfig;
+  // [LAW:single-enforcer] Whether the config's templates build is the compile
+  // stage's judgement, the very one the build runs: no text the loader takes
+  // can make the build throw.
+  const built = compileTemplates(SYNTAX_ENGINE, templateInputOf(validated));
+  if (built.kind === "failed") {
+    const lineOf = keyLocator(source);
+    issues.push(
+      ...built.issues.map((issue) => ({
+        ...issue,
+        line: lineOf(issue.path.split(".")),
+      })),
+    );
+  }
+  refuseIfIssues();
   return {
-    config: {
-      ...withChrome,
-      ...resolveVariableTypes(withChrome),
-      actions,
-    } as ValidatedConfig,
+    config: validated,
     dropped,
     placed: merged,
     warnings: notices,
