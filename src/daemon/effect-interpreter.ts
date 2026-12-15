@@ -31,11 +31,8 @@ import {
   type Layer,
   type LayerContent,
 } from "../config/config-snapshot.js";
-import {
-  loadSnapshot,
-  writeRefusal,
-  type LoadedChain,
-} from "../config/dsl-loader.js";
+import { loadSnapshot, type LoadedChain } from "../config/dsl-loader.js";
+import { writeRefusal } from "../config/loader/chain-selection.js";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import { answeredBook } from "./config-discovery/repo-configs.js";
@@ -44,6 +41,7 @@ import { gitRootOf, sharedExcludeOf } from "../utils/git-root.js";
 import { ABSENT, ok, type Outcome } from "../utils/outcome.js";
 import path from "node:path";
 import { asError, resolvedTarget } from "../utils/atomic-write.js";
+import { isReadFailure } from "../utils/regular-text.js";
 import { directoryEntries } from "../utils/directory-entry.js";
 import type { StoreReport } from "./foundations/stored-file.js";
 
@@ -112,6 +110,9 @@ function neighbourContent(read: () => string | null): LayerContent {
   try {
     return contentOfText(read());
   } catch (e) {
+    // [LAW:no-silent-failure] A read that failed is the file's; anything else
+    // is the host's defect, and aborts the landing.
+    if (!isReadFailure(e)) throw e;
     return { kind: "unreadable", error: asError(e).message };
   }
 }

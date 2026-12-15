@@ -366,7 +366,7 @@ test("a source keyed on the instant breaks its file at load, naming the period t
   const { cache } = makeCache();
   const entry = cache.getOrCreate(originOf(dir, dir, undefined));
   expect(entry.lastError).toBeNull();
-  const said = entry.lastBroken.map((e) => e.message).join("\n");
+  const said = entry.lastBroken?.map((e) => e.message).join("\n");
   expect(said).toContain('cache.key calls "now"');
   expect(said).toContain('cache: { ttl: "<duration>" }');
 });

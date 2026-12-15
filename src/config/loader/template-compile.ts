@@ -55,7 +55,11 @@ export function checkTemplatesCompile(
   merged: DslConfig,
   authored: readonly RawDslConfig[],
 ): void {
-  const helpers = sharedHelpers(merged.helpers);
+  // The helpers compile as one set, where a define one helper's body makes
+  // can collide with another helper's name: that is the set's issue, and no
+  // template has a scope to parse in.
+  const helpers = parses(ctx, "helpers", () => sharedHelpers(merged.helpers));
+  if (helpers === undefined) return;
   const inScope = (path: string, src: string, scope: HelperScope): void => {
     parses(ctx, path, () => parseInScope(SYNTAX_ENGINE, src, scope));
   };

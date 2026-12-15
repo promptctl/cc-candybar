@@ -324,7 +324,7 @@ describe("entries share a compile exactly when their configs compile alike", () 
       return cache.getOrCreate(originAt(cwd, cwd, broken));
     });
     for (const e of entries)
-      expect(e.lastBroken.map((b) => b.file)).toEqual([broken]);
+      expect(e.lastBroken?.map((b) => b.file)).toEqual([broken]);
     expect(
       lines.filter((l) => l.startsWith("render-cache load ")),
     ).toHaveLength(1);
@@ -358,7 +358,7 @@ test("a file whose actions cannot gate is left out before any compile of it", ()
   );
   const entry = cache.getOrCreate(originAt(dir, dir, clash));
   expect(entry.lastError).toBeNull();
-  expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+  expect(entry.lastBroken?.map((e) => [e.file, e.message])).toEqual([
     [clash, expect.stringMatching(/key "k" is an integer spec/)],
   ]);
   expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 1 });

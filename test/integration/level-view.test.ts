@@ -305,7 +305,7 @@ describe("a session's bar at one saved level", () => {
         kind: "available",
         roles: ["user", "project", "local"],
       });
-      expect(reference!.entry.whole.lastBroken.map((e) => e.file)).toEqual([
+      expect(reference!.entry.whole.lastBroken?.map((e) => e.file)).toEqual([
         join(dir, "local.json5"),
       ]);
     } finally {
@@ -343,7 +343,7 @@ describe("a session's bar at one saved level", () => {
       expect(access().kind).toBe("available");
       using reference = cache.referenceView(S1);
       expect(
-        reference!.entry.lastBroken.map((e) => [e.file, e.message]),
+        reference!.entry.lastBroken?.map((e) => [e.file, e.message]),
       ).toEqual([[join(dir, "user.json5"), expect.stringContaining("extra")]]);
     } finally {
       cache.close();

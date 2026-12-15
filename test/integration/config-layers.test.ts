@@ -225,8 +225,8 @@ test("save-as-preset never mints a name a project layer declares", () => {
 
 // A broken file declares its names again once it is fixed, and a copy minted
 // under one would merge into its preset then: its names are avoided as a
-// loading file's are, and a file whose names cannot be read refuses the copy.
-test("save-as-preset avoids a broken file's preset names, and is refused beside a file that does not parse", () => {
+// loading file's are, read from its text even when the text does not parse.
+test("save-as-preset avoids a broken file's preset names, and lands beside a file that does not parse", () => {
   fs.writeFileSync(
     projectFile,
     `{ presets: { "custom-1": {} }, segments: { bad: { template: "{{ .nope }}" } }, root: { h: ["bad"] } }`,
@@ -234,10 +234,9 @@ test("save-as-preset avoids a broken file's preset names, and is refused beside 
   const save = () =>
     writePreset(EDITS_IN_PLACE, projectLayer(), "default", {}, [], []);
   expect(save().name).toBe("custom-2");
+  // custom-2 is now the user file's own, and the broken text still spells custom-1.
   fs.writeFileSync(projectFile, `{ presets: { "custom-1": `);
-  expect(save).toThrow(
-    new RegExp(`${projectFile} does not parse, so a new preset's name could collide`),
-  );
+  expect(save().name).toBe("custom-3");
 });
 
 // A file above the user's inherits what the user's file says: a structural

@@ -576,7 +576,7 @@ function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
   });
   for (const [key, { value, options }] of finalWrites)
     if (isSettingKey(key)) ctx.chooseSetting(key, value, options);
-  ctx.menu.choose(sid, effectiveWrites, () => menuContext(ctx, sid, config));
+  ctx.menu.choose(sid, effectiveWrites, () => menuContext(config));
   const summary = validated.map((p) => `${p.key}=${p.value}`).join(" ");
   ctx.log("info", `set-state: ${summary} (session=${sid})`);
 }
@@ -674,7 +674,7 @@ const stepState: VerbHandler = (args, ctx) => {
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
 
   ctx.menu.choose(sid, [{ key, value: result.value }], () =>
-    menuContext(ctx, sid, config),
+    menuContext(config),
   );
   ctx.log(
     "info",
@@ -906,11 +906,7 @@ function sessionConfig(
   return ctx.configFor(sessionOrigin(ctx), ctx.session);
 }
 
-function menuContext(
-  ctx: Pick<DaemonContext, "edits">,
-  sid: SessionId,
-  config: DslConfig,
-): MenuContext {
+function menuContext(config: DslConfig): MenuContext {
   return {
     gate: GATES.state.gateFor(config),
   };
@@ -1831,7 +1827,7 @@ const back: VerbHandler = (_args, ctx) => {
   const sid = ctx.session;
   const { writes, discarded } = ctx.menu.back(
     sid,
-    menuContext(ctx, sid, sessionConfig(ctx)),
+    menuContext(sessionConfig(ctx)),
   );
   const restored = writes
     .map(({ key, value }) => `${key}=${value ?? "∅"}`)
@@ -2505,7 +2501,7 @@ export function closeIdleMenus(
           ]
         : []),
     ];
-    c.menu.choose(sid, closed, () => menuContext(c, sid, sessionConfig(c)));
+    c.menu.choose(sid, closed, () => menuContext(sessionConfig(c)));
     c.log(
       "info",
       `menu-idle: closed=${closed.map(({ key }) => key).join(",") || "-"} ` +

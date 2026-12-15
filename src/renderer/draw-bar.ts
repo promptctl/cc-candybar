@@ -685,10 +685,11 @@ export function drawRender(
     // another reason stays its one message; it copies the prompt that fixes
     // it. It is said once, whichever load left it out: the whole bar's, the
     // drawn level's, or the host's current read, which an open edit's
-    // preview pinned past and which is why its write is withheld.
+    // preview pinned past and which is why its write is withheld. A load
+    // that judged no file names none: its defect is the error shown.
     ...brokenFiles([
-      ...entry.whole.lastBroken,
-      ...entry.lastBroken,
+      ...(entry.whole.lastBroken ?? []),
+      ...(entry.lastBroken ?? []),
       ...unreadableOf(configAccess),
     ]).map(
       (e): DrawError => ({

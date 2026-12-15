@@ -184,7 +184,7 @@ test("an action table that cannot gate breaks its file: the reload draws without
   expect(r.reload()).toBe("built");
   const entry = r.entry();
   expect(entry.lastError).toBeNull();
-  expect(entry.lastBroken.map((e) => e.message).join("\n")).toContain(
+  expect(entry.lastBroken?.map((e) => e.message).join("\n")).toContain(
     `key "k"`,
   );
   expect(entry.state).not.toBe(state);

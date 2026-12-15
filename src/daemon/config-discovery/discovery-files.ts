@@ -11,6 +11,7 @@ import {
 import { oncePerPath } from "../../utils/once-per-path.js";
 import { presence, type Unchecked } from "../../utils/presence.js";
 import {
+  isReadFailure,
   readRegularTextSync,
   readTextIfPresent,
 } from "../../utils/regular-text.js";
@@ -37,6 +38,7 @@ export function textFrom(
     try {
       return { kind: "text", text: read(file) };
     } catch (e) {
+      if (!isReadFailure(e)) throw e;
       return {
         kind: "unreadable",
         error: types.isNativeError(e) ? e.message : String(e),

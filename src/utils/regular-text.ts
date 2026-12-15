@@ -19,9 +19,26 @@ export interface RegularTextFile {
 
 const READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK;
 
+// [LAW:types-are-the-program] A path that names no regular file fails its
+// read as the system's own read failures do: with a code.
+class NotAFileError extends Error {
+  readonly code = "ENOTFILE";
+  constructor() {
+    super("not a file");
+  }
+}
+
 function regular<T extends Pick<Stats, "isFile">>(stats: T): T {
-  if (!stats.isFile()) throw new Error("not a file");
+  if (!stats.isFile()) throw new NotAFileError();
   return stats;
+}
+
+// [LAW:no-silent-failure] Whether a throw is a read that failed (the file
+// missing, refused, busy, or no regular file), itself or as the cause a
+// reader wrapped it in. Anything else is a defect in the reader.
+export function isReadFailure(e: unknown): boolean {
+  if (!types.isNativeError(e)) return false;
+  return ("code" in e && typeof e.code === "string") || isReadFailure(e.cause);
 }
 
 // [LAW:single-enforcer] Opening a pipe without a writer must never stop the

@@ -1759,7 +1759,7 @@ describe("an installed plugin", () => {
         `{ segments: { s: { template: "{{ .plugins.lit.nope }}" } }, root: { h: ["s"] } }`,
       );
       const entry = cache.getOrCreate(originOf(repo, repo, p));
-      expect(entry.lastBroken.map((e) => e.file)).toEqual([p]);
+      expect(entry.lastBroken?.map((e) => e.file)).toEqual([p]);
       // A plugin dropped in the repo's root moves the origin's config.
       const dropped = path.join(repo, ".cc-candybar/plugins/lit/plugin.json5");
       await reloads.after(entry, () => {

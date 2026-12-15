@@ -129,18 +129,15 @@ describe("a file that holds no value", () => {
     },
   );
 
-  test("a save-as-preset under a layer above that holds no value is refused naming that layer", () => {
+  test("a save-as-preset under a layer above that holds no value lands in its own file", () => {
     const { store, recorded, layer } = click([
       [USER, "{}\n"],
       [PROJECT, "  \n"],
     ]);
-    const save = () => writePreset(store, layer(USER), "default", {}, [], []);
-    expect(save).toThrow(BadVerbArgs);
-    expect(save).toThrow(
-      `${PROJECT} does not parse, so a new preset's name could collide`,
+    expect(writePreset(store, layer(USER), "default", {}, [], []).name).toBe(
+      "custom-1",
     );
-    expect(save).toThrow(HOLDS_NO_VALUE);
-    expect(recorded).toEqual([]);
+    expect(recorded).toHaveLength(1);
   });
 });
 

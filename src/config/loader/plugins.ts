@@ -36,7 +36,11 @@ import {
   type ActionDecl,
 } from "../action.js";
 import { listResolvablePaletteNames } from "../../themes/policy.js";
-import { defineSource, templateParseMessage } from "./template-scope.js";
+import {
+  defineSource,
+  isTemplateParseFailure,
+  templateParseMessage,
+} from "./template-scope.js";
 import {
   advisory,
   ConfigError,
@@ -793,6 +797,9 @@ function fragmentOf(
     try {
       SYNTAX_ENGINE.parse(template);
     } catch (e) {
+      // [LAW:no-silent-failure] Only a template that does not compile is the
+      // plugin's issue; any other throw is a defect.
+      if (!isTemplateParseFailure(e)) throw e;
       issues.push({
         path: where,
         message: templateParseMessage(where, (e as Error).message),

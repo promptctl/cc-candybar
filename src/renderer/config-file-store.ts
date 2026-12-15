@@ -24,12 +24,8 @@
 
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
-import {
-  leftOut,
-  loadSnapshot,
-  writeRefusal,
-  type LoadedChain,
-} from "../config/dsl-loader.js";
+import { loadSnapshot, type LoadedChain } from "../config/dsl-loader.js";
+import { leftOut, writeRefusal } from "../config/loader/chain-selection.js";
 import {
   chainAt,
   layerForRole,
@@ -45,7 +41,7 @@ import {
   type ViewLevel,
   type WholeBar,
 } from "../config/view-level.js";
-import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
+import { ConfigError } from "../config/loader/diagnostics.js";
 import type {
   DslConfig,
   Globals,
@@ -474,8 +470,8 @@ export function writeLayerOf(
 // layer. A click writes several files (a `do` across layers, an undo step),
 // and each write is proved against the chain the click leaves, never the
 // disk's. A neighbour the click cannot read is a file the loader names
-// broken, as discovery's is, so it refuses no write to another file beyond
-// the one rule a new preset's name needs (presetsDeclaredBy).
+// broken, as discovery's is, so it refuses no write to another file but a
+// new preset, whose name it cannot check (mintedNamesIn).
 // [LAW:effects-at-boundaries] Each held text keeps the definitions discovery
 // read for its layer, so the loader proves a write from what discovery handed
 // in, opening no file; a text listing one discovery did not read is refused
@@ -1030,14 +1026,14 @@ function presetKeys(doc: Node): string[] {
 // [LAW:single-enforcer] The name a saved preset takes: the first `custom-N`
 // no preset the chain will declare already holds — every one the file
 // inherits, the file's own read from the very text the write lands in, and
-// every other file's, whether the bar takes it or not (a name another file
-// holds would merge the copy into its preset, and a broken file declares its
-// names again once it is fixed).
+// every minted name another file's text spells, whether the bar takes it or
+// not (a name another file holds would merge the copy into its preset, and a
+// broken file declares its names again once it is fixed).
 function freePresetName(doc: Node, under: DslConfig, into: Seen): string {
   const taken = new Set([
     ...Object.keys(under.presets),
     ...presetKeys(doc),
-    ...[...into.below, ...into.above].flatMap(presetsDeclaredBy),
+    ...[...into.below, ...into.above].flatMap(mintedNamesIn),
   ]);
   // One more candidate than there are names, so one is always free.
   return Array.from(
@@ -1046,24 +1042,17 @@ function freePresetName(doc: Node, under: DslConfig, into: Seen): string {
   ).find((candidate) => !taken.has(candidate))!;
 }
 
-// The preset names a file declares as the loader reads it (duplicate keys and
-// all: the editor refuses files the loader renders).
-// [LAW:no-silent-failure] A file the click cannot read, or whose text does
-// not parse, declares names nobody can know, so a minted name could collide
-// with one of them once it is fixed: the save is refused, naming the file.
-function presetsDeclaredBy(layer: Layer): readonly string[] {
-  const text = requireLayerText(layer.path, layer.content);
-  if (text === null) return [];
-  const syntax = parseJson5Syntax(text);
-  if (syntax.kind === "invalid")
-    throw new BadVerbArgs(
-      `refused: ${layer.path} does not parse, so a new preset's name could collide with one it declares — ${new ConfigError(layer.path, [syntax.issue]).message}`,
-    );
-  const presets = isPlainObject(syntax.value)
-    ? syntax.value.presets
-    : undefined;
-  return isPlainObject(presets) ? Object.keys(presets) : [];
+// [LAW:dataflow-not-control-flow] Every minted name a file's text spells,
+// read from the text and not its parse, so a file that does not parse is read
+// as one that does: a name it would declare once fixed is never minted. A
+// name spelled only in a comment is skipped too, which costs a number.
+// A file the click cannot read has no text to read names from, and refuses.
+function mintedNamesIn(layer: Layer): readonly string[] {
+  const text = requireLayerText(layer.path, layer.content) ?? "";
+  return text.match(MINTED_NAME) ?? [];
 }
+
+const MINTED_NAME = new RegExp(`${SAVED_PRESET_PREFIX}\\d+`, "g");
 
 // Preserve the authored spelling of a copied fragment. A readable layer may
 // have duplicate keys outside it that the span editor refuses to address.

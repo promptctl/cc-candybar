@@ -223,7 +223,7 @@ describe("RenderCache", () => {
         const entry = cache.getOrCreate(originAt(dir, dir, cfg));
         expect(entry.configLayers).toEqual([]);
         expect(entry.lastError).toBeNull();
-        expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+        expect(entry.lastBroken?.map((e) => [e.file, e.message])).toEqual([
           [cfg, expect.stringMatching(/could not be read[\s\S]*EACCES/)],
         ]);
         expect(messagesOf(entry.lastWarnings).join("\n")).not.toContain(
@@ -401,7 +401,7 @@ describe("RenderCache", () => {
       // The error is loud AND names the file, which stays the menu's door to
       // fix it and a level a save can name (its own load refuses the write)...
       expect(entry.lastError).toBeNull();
-      expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+      expect(entry.lastBroken?.map((e) => [e.file, e.message])).toEqual([
         [cfg, expect.stringMatching(/trigger needs a display/)],
       ]);
       expect(entry.configLayers).toEqual([cfg]);
@@ -478,7 +478,7 @@ describe("RenderCache", () => {
 
       expect(entry.lastError).toBeNull();
       expect(entry.state).not.toBe(goodState);
-      expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+      expect(entry.lastBroken?.map((e) => [e.file, e.message])).toEqual([
         [cfg, expect.stringMatching(/JSON5 syntax error/)],
       ]);
       expect(layoutSegments(rootNode(entry.state.config.root))).not.toContain(
@@ -489,8 +489,8 @@ describe("RenderCache", () => {
         restarted.originAt(dir, dir, undefined),
       );
       expect(fresh.state.load.key).toBe(entry.state.load.key);
-      expect(fresh.lastBroken.map((e) => e.message)).toEqual(
-        entry.lastBroken.map((e) => e.message),
+      expect(fresh.lastBroken?.map((e) => e.message)).toEqual(
+        entry.lastBroken?.map((e) => e.message),
       );
     } finally {
       for (const fn of [...cleanups, ...restarted.cleanups]) fn();
@@ -992,7 +992,7 @@ describe("RenderCache", () => {
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
       expect(entry.lastError).toBeNull();
-      expect(entry.lastBroken.map((e) => e.message).join("\n")).toContain(
+      expect(entry.lastBroken?.map((e) => e.message).join("\n")).toContain(
         "nope",
       );
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
@@ -1017,7 +1017,7 @@ describe("RenderCache", () => {
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
       expect(entry.lastError).toBeNull();
-      expect(entry.lastBroken.map((e) => e.message).join("\n")).toContain(
+      expect(entry.lastBroken?.map((e) => e.message).join("\n")).toContain(
         'Unknown top-level key "bogus"',
       );
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
@@ -1058,7 +1058,7 @@ describe("RenderCache", () => {
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
       expect(entry.lastError).toBeNull();
-      expect(entry.lastBroken.map((e) => [e.file, e.message])).toEqual([
+      expect(entry.lastBroken?.map((e) => [e.file, e.message])).toEqual([
         [cfg, expect.stringContaining('key "k" is an integer spec')],
       ]);
     } finally {

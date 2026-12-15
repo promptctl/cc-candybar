@@ -36,14 +36,15 @@ import type { Drawing, Renderer } from "../config/lanes.js";
 import { laneDefaultsAfterReset } from "./lane-handoff.js";
 import { PresentedFrames, type FrameCandidate } from "./presented-frames.js";
 import {
+  ConfigError,
   loadSnapshot,
-  unreadableFiles,
   type LoadedChain,
   type LoadedFile,
   type Advisory,
   type BrokenFileError,
   type DroppedFileError,
 } from "../config/dsl-loader.js";
+import { unreadableFiles } from "../config/loader/chain-selection.js";
 import type { LayerRole } from "../config/layer-role.js";
 import {
   LEVEL_KEY,
@@ -447,7 +448,7 @@ export function configLoadedLine(
   const { repo } = entry.revision.snapshot;
   const { projectDir, cwd } = entry.origin;
   const broken = entry.lastBroken;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : JSON.stringify(broken.map((e) => e.message))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken === null ? "unjudged" : broken.length === 0 ? "none" : JSON.stringify(broken.map((e) => e.message))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 
 export function configDisposeLine(
@@ -507,7 +508,9 @@ export interface CacheEntry {
   // [LAW:no-silent-failure] Each file of the chain the latest load drew
   // without, naming why. A fact of the files' texts, as the warnings are, not
   // of the state: two texts that draw one bar share it, and only this moves.
-  lastBroken: readonly BrokenFileError[];
+  // Null when the latest load threw before judging any file: its defect is
+  // the bar's error then, and no list stands in for a judgement not made.
+  lastBroken: readonly BrokenFileError[] | null;
   readonly state: DslRenderState;
 }
 
@@ -825,7 +828,13 @@ function resolveLoad(
       broken: loaded.broken,
     };
   } catch (err) {
-    return { kind: "failed", cause: err, warnings: [] };
+    // [LAW:no-silent-failure] A refusal carries the advisories its file
+    // earned before it failed; they go out beside the error.
+    return {
+      kind: "failed",
+      cause: err,
+      warnings: err instanceof ConfigError ? err.warnings : [],
+    };
   }
 }
 
@@ -1745,7 +1754,7 @@ export class RenderCache<
       lastError: loaded.error,
       fault: null,
       lastWarnings: loaded.warnings,
-      lastBroken: loaded.broken ?? [],
+      lastBroken: loaded.broken,
       get state() {
         return this.selected.state;
       },
@@ -2597,9 +2606,7 @@ export class RenderCache<
       entry.lastError = loaded.error;
       entry.fault = null;
       entry.lastWarnings = loaded.warnings;
-      // A load that judged no file leaves the last judgement standing: the
-      // state the bar keeps drawing was drawn without those files.
-      entry.lastBroken = loaded.broken ?? entry.lastBroken;
+      entry.lastBroken = loaded.broken;
     });
     // Every step after the take runs whatever another throws, and their
     // throws are raised together: a step one throw skipped would stay

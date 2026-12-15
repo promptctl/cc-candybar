@@ -600,7 +600,7 @@ describe("a statusline request", () => {
       await reload(file);
     };
     const brokenOf = () =>
-      entry().lastBroken.map((e) => [e.file, e.message]);
+      entry().lastBroken?.map((e) => [e.file, e.message]);
     await edit("{ invalid syntax");
     expect(await draw()).not.toContain("VALID-PLUGIN");
     expect(published.at(-1)?.sources[SESSION]).toEqual([]);
@@ -651,7 +651,7 @@ describe("a statusline request", () => {
     expect(await draw()).toContain("APPROVED-PLUGIN");
     expect(published.at(-1)?.managedFolders).toContain(folder);
     const brokenOf = () =>
-      entry().lastBroken.map((e) => [e.file, e.message]);
+      entry().lastBroken?.map((e) => [e.file, e.message]);
     fs.writeFileSync(file, "{ invalid syntax");
     await reload(file);
     // The file that placed the plugin's segment is left out; the approved
@@ -712,10 +712,10 @@ describe("a statusline request", () => {
     const { discovery, published, draw, reload, replace, entry } =
       await restartableRendererHost(context);
     const folders = () => published.at(-1)?.managedFolders;
-    const messages = () => entry().lastBroken.map((e) => e.message);
+    const messages = () => entry().lastBroken?.map((e) => e.message);
     const fallback = entry().state;
     const said = messages();
-    expect(entry().lastBroken.map((e) => e.file)).toEqual([file]);
+    expect(entry().lastBroken?.map((e) => e.file)).toEqual([file]);
     expect(entry().lastError).toBeNull();
     expect(folders()).not.toContain(folder);
 

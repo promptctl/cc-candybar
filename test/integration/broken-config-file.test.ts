@@ -118,6 +118,18 @@ describe("the chain a broken file leaves", () => {
     );
   });
 
+  test("helpers that parse alone but collide as a set leave only their file out", () => {
+    const colliding = JSON.stringify({
+      globals: { menuGlyph: "X" },
+      helpers: { a: '{{ define "b" }}x{{ end }}', b: "y" },
+    });
+    expect(outcome({ user: USER, project: colliding })).toEqual({
+      taken: ["user"],
+      broken: [["project", expect.stringMatching(/helpers\.b[\s\S]*redefinition/)]],
+      glyph: "U",
+    });
+  });
+
   test("a validation error in a lower file leaves it out, and the files above merge over the rest", () => {
     expect(outcome({ user: UNDECLARED, project: PROJECT })).toEqual({
       taken: ["project"],
@@ -237,7 +249,7 @@ describe("the bar a broken file leaves", () => {
     })();
     return {
       glyph: entry.state.config.globals.menuGlyph,
-      broken: entry.lastBroken.map((e) => [e.file, e.message]),
+      broken: entry.lastBroken?.map((e) => [e.file, e.message]),
       error: entry.lastError,
       access,
       key: entry.state.load.key,
