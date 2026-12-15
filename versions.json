@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "dde23b6aaca69cb72aaa5158c50de7ea3be36ccc",
-      "timestamp": "2026-12-15T01:38:35.444Z",
-      "commits": [
-        {
-          "sha": "dde23b6aaca69cb72aaa5158c50de7ea3be36ccc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T18:37:12-07:00",
-          "message": "refactor(config): representation-first pass — template sites, persist-target table, stamped cache kind, load-resolved segment layout (#1113)\n\n* refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n\n* refactor(config): the JSON5 editor carries a member's comma as style data and a set path as non-empty\n\n* refactor(config): a parsed file carries its text, so a read at an address asks one value\n\n* refactor(config): a session key's slot in the layer is asked in one place\n\n* refactor(config): a control domain's arm is asked once and its variation is a table per arm\n\n* style(config): drop an unused import and format cross-ref\n\n* refactor(config): trim tables back to exhaustive switches; leave the session layer as it was\n\n* refactor(config): the loader stamps each cache policy with its kind\n\n* refactor(config): a merged segment carries its width, justify and truncate, resolved once at load\n\n* refactor(config): tighten the comma-style and control-arm notes\n\n* fix(config): a present-key union names its arms by own key, and cache's authored arms are separate from its stamped ones\n\n* refactor(config): a merged segment resolves its layout, vars and partials in one place, and every source joins through it\n\n* test(config): pin a merged segment's resolved fields as literals and load the directory override through the loader\n\n* refactor(config): a control domain carries its arm, a setting domain's arm is asked once, and both describe a flag and a range in one wording\n\n* refactor(config): persist targets and control domains dispatch through one tag table, cross-ref asks persist-or-reset once, and a template site carries its partial names\n\n* refactor(config): a config path is non-empty by type, a member's comma decides its removal, and a refused set names the step it met\n\n* fix(debug): the config snapshot crosses builds in the shape a file writes, so a renderer and host of different builds still read it\n\n* style(config): format\n\n* refactor(config): dispatch on a stamped arm by its tag, and drop the cache key list the schema already holds\n\n* test(config): expect a merged segment's empty vars and partials and a tagged control domain\n\n* refactor(config): the loader stamps a setting domain's arm, the authored config is derived from the loaded one, and the comma style is data\n\n* refactor(dsl): cache policy lowers by stamped kind, segment layout and partials are read as resolved\n\n* refactor(config): authoredSetting dispatches exhaustively on the domain kind\n\n* test(config): placement look and theme tests assert the tagged setting domain"
-        }
-      ]
-    },
-    {
       "version": "pr-1109",
       "ref": "refs/pull/1109/merge",
-      "sha": "15552c6338eb27ed79e965925f2e37859ac35a41",
-      "timestamp": "2026-12-15T01:36:08.230Z",
+      "sha": "c44bbe7ef8d39fe98190ba9ebc47ccc001d3be2c",
+      "timestamp": "2026-12-15T01:40:06.329Z",
       "commits": [
         {
-          "sha": "15552c6338eb27ed79e965925f2e37859ac35a41",
+          "sha": "c44bbe7ef8d39fe98190ba9ebc47ccc001d3be2c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T01:34:46Z",
-          "message": "Merge 6f40c84386f7612b081e2a0348d63c0ac849e43c into ea96d34c08a2b58b2798f375f1c0df29e0741118\n"
+          "timestamp": "2026-12-15T01:38:05Z",
+          "message": "Merge 69ce1a3ceafa4bfd8b687a3694cea7b408e19455 into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
+        },
+        {
+          "sha": "69ce1a3ceafa4bfd8b687a3694cea7b408e19455",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T18:38:02-07:00",
+          "message": "Merge branch 'main' into conditionals/daemon-2"
         },
         {
           "sha": "6f40c84386f7612b081e2a0348d63c0ac849e43c",
@@ -245,6 +237,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:58:38-07:00",
           "message": "refactor(usage): a session with nothing folded holds the empty record\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "dde23b6aaca69cb72aaa5158c50de7ea3be36ccc",
+      "timestamp": "2026-12-15T01:38:35.444Z",
+      "commits": [
+        {
+          "sha": "dde23b6aaca69cb72aaa5158c50de7ea3be36ccc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T18:37:12-07:00",
+          "message": "refactor(config): representation-first pass — template sites, persist-target table, stamped cache kind, load-resolved segment layout (#1113)\n\n* refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n\n* refactor(config): the JSON5 editor carries a member's comma as style data and a set path as non-empty\n\n* refactor(config): a parsed file carries its text, so a read at an address asks one value\n\n* refactor(config): a session key's slot in the layer is asked in one place\n\n* refactor(config): a control domain's arm is asked once and its variation is a table per arm\n\n* style(config): drop an unused import and format cross-ref\n\n* refactor(config): trim tables back to exhaustive switches; leave the session layer as it was\n\n* refactor(config): the loader stamps each cache policy with its kind\n\n* refactor(config): a merged segment carries its width, justify and truncate, resolved once at load\n\n* refactor(config): tighten the comma-style and control-arm notes\n\n* fix(config): a present-key union names its arms by own key, and cache's authored arms are separate from its stamped ones\n\n* refactor(config): a merged segment resolves its layout, vars and partials in one place, and every source joins through it\n\n* test(config): pin a merged segment's resolved fields as literals and load the directory override through the loader\n\n* refactor(config): a control domain carries its arm, a setting domain's arm is asked once, and both describe a flag and a range in one wording\n\n* refactor(config): persist targets and control domains dispatch through one tag table, cross-ref asks persist-or-reset once, and a template site carries its partial names\n\n* refactor(config): a config path is non-empty by type, a member's comma decides its removal, and a refused set names the step it met\n\n* fix(debug): the config snapshot crosses builds in the shape a file writes, so a renderer and host of different builds still read it\n\n* style(config): format\n\n* refactor(config): dispatch on a stamped arm by its tag, and drop the cache key list the schema already holds\n\n* test(config): expect a merged segment's empty vars and partials and a tagged control domain\n\n* refactor(config): the loader stamps a setting domain's arm, the authored config is derived from the loaded one, and the comma style is data\n\n* refactor(dsl): cache policy lowers by stamped kind, segment layout and partials are read as resolved\n\n* refactor(config): authoredSetting dispatches exhaustively on the domain kind\n\n* test(config): placement look and theme tests assert the tagged setting domain"
         }
       ]
     },
