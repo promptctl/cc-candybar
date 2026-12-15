@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ea96d34c08a2b58b2798f375f1c0df29e0741118",
+      "timestamp": "2026-12-15T01:32:01.923Z",
+      "commits": [
+        {
+          "sha": "ea96d34c08a2b58b2798f375f1c0df29e0741118",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-15T01:30:00Z",
+          "message": "chore(release): set `package.json` to 1.284.1\n\n## [1.284.1](https://github.com/promptctl/cc-candybar/compare/v1.284.0...v1.284.1) (2026-12-15)\n\n### Bug Fixes\n\n* **test:** give the Chrome replays a timeout that covers a cold start and log each run's time ([#1114](https://github.com/promptctl/cc-candybar/issues/1114)) ([4f0eb81](https://github.com/promptctl/cc-candybar/commit/4f0eb8116887862843f7f61658553e1bf1d7fb85))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1113",
       "ref": "refs/pull/1113/merge",
       "sha": "9d5cfcac3d761b01bd4c13a9dd47fb333b363d35",
@@ -413,21 +428,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:58:38-07:00",
           "message": "refactor(usage): a session with nothing folded holds the empty record\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2d4a0c62b8a1c37aa758a54bdc22086ee5aa6da2",
-      "timestamp": "2026-12-15T01:26:09.434Z",
-      "commits": [
-        {
-          "sha": "2d4a0c62b8a1c37aa758a54bdc22086ee5aa6da2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T18:24:54-07:00",
-          "message": "refactor: representation-first conditional removal (rest-of-src slice, partial) (#1108)\n\n* refactor(proc): meter every launch the same way and carry each termination's error from where it happens\n\n* refactor(segments): read every forge's PR answer and every porcelain line through one table\n\n* refactor(bar-window): read tmux's pane and client rows once into named fields, and an unheard client as one still locating\n\n* refactor(click): one ordered step list per click, and a direct link as one with no params\n\n* refactor(window-app): a run with no attributes has an empty list, and the currentColor decorations are one set\n\n* refactor(bar-pane): a pane not yet placed is an ordinary placement that shows nothing, and no hits is an empty map\n\n* refactor(proc): a launch timer not armed clears nothing\n\n* refactor(proc): the fake's streams always exist and only the piped reach the child, and a pid with no group is an ended one\n\n* refactor(attach): read BUN_OPTIONS words as one pattern of escaped or non-space characters\n\n* refactor(window-app): the canvas painter owns whether it paints, and one tick is scheduled at a time\n\n* style(proc): format\n\n* refactor(proc): every launch states its arguments, none being an empty list\n\n* refactor(bar-window): a pane's place is one record, read with its box\n\n* refactor(proc): every launch owner states its stats, an owner that keeps none passing the handle that counts nothing\n\n* refactor(proc): a launch's bound is parsed at admission, a timeout checks liveness itself, and a relayed pipe's late read error is a pipe event as a captured one's is\n\n* refactor(proc): each fake stream decides once whether the child sees it; comment markers sit on the units they govern\n\n* fix(segments): a porcelain header's value is the rest of its line; the header, entry and web-scheme tables are keyed by their known names\n\n* refactor: one spelling each for BUN_OPTIONS escaping, the session-write verbs and whether a run is underlined\n\n* refactor(window-app): each reason the canvas cannot paint is its own value, counted, and a lasting one is said\n\n* refactor(bar-pane): what the pane follows is one state, unplaced or placed with its stream held or failed\n\n* refactor(bar-window): each tmux fact a follower reads is one field, its format and its reading together; a row of the wrong width is refused, and a client not yet heard from is its own state\n\n* refactor(time): a one-shot timer and a repeating one are two functions, and a timer not armed cancels nothing, defined once\n\n* test: keep test files in their own formatting; only the edits the source changes need\n\n* style: lint fixes\n\n* refactor(proc): every owner names its warning sink and its stats; a timeout that is no positive span is the launch's failed result; a relayed pipe's late read error is a pipe event that signals nothing\n\n* fix(proc): a refused job signal is warned on stderr as its error, cause and all\n\n* test: args is required, so no case defaults it; preloadOption's output is pinned to a literal\n\n* refactor: the do-nothing callback is defined once, where the page bundle and the daemon both load it\n\n* fix(time): a repeating timer whose re-arm throws keeps the interval it had\n\n* refactor(bar-pane): whether the pane shows and whether the host hears it are each read once; a report carries the placement it is for\n\n* refactor(window): a panel run always carries its attributes, typed as the frame names them\n\n* refactor(window): whether a view paints on the canvas is decided where it is drawn; why the canvas cannot paint says whether it lasts, and each lasting reason is warned of once\n\n* refactor(bar-window): every tmux fact with a closed set of words refuses one outside it; floating is its own fact; an unreported client is locating\n\n* refactor: the git tables are their own key lists, the fake spawner says no-such-group as main did, a refused split's shape is the pane's place fields, and comments that restate code are cut\n\n* fix(bar-window): a pane's border style is read only for a floating pane, and any style but none takes a cell\n\n* refactor(proc): a launch bound is a Span, made once where each bound is defined; the run-time check and its spawn-error are gone\n\n* fix: a porcelain header keeps its whole value; each launch bound is named for what it bounds, the ps bound is shared, and the bound carries its one-source-of-truth marker\n\n* refactor(time): one deadline check serves the one-shot and the repeating timer\n\n* refactor: the daemon world carries its log and every warning sink reads one total mapping; the frame's attribute names are one page-safe list, checked against rich-js at compile time\n\n* refactor(window): a canvas that cannot paint warns through the engine's warn port; the glyph fixture checks each paint outcome\n\n* refactor(daemon): the daemon's shell makes the log its world carries\n\n* fix: a warning's mapping is its level and message; the global teardown resolves the clock and ps modules again\n\n* test(tmux-layout): cover the pane row's floating border parse\n\n* fix(window): the glyph fixture and the replay recording carry the attribute list every panel run now has\n\nA panel run always carries attrs (empty when it has none). The glyph\nfixture's hand-built runs omitted it, so the page's render threw and the\npanel mounted empty. The recorded session predated the always-present\nlist, so its replay differed in the run's fields. The session is recorded\nagain from the live WebKit window by the repo's capture."
         }
       ]
     },
