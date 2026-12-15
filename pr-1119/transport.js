@@ -57148,7 +57148,7 @@ function layered(...effects) {
   const settled = new WeakMemo();
   return (drawn) => {
     const { depth, terminal } = drawn;
-    const { grounds, landed } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
+    const { grounds, landed: landed2 } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
     const words3 = new Set(drawn.pairs.map(pairKey));
     const limits = new WeakMemo();
     const limitsOf = (pair) => limits.get(pair, () => ({
@@ -57190,7 +57190,7 @@ function layered(...effects) {
           return moved2;
       }
       const key = `${pairKey(cell3.pair)}:${colorKey(moved2.fg)}:${colorKey(moved2.bg)}`;
-      const colors = landed.get(key, () => floored(cell3.pair, moved2));
+      const colors = landed2.get(key, () => floored(cell3.pair, moved2));
       return { ...moved2, ...colors };
     });
   };
@@ -59586,6 +59586,19 @@ function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
   const refText = textOf2(src, ref2);
   const pair = relation === "before" ? `${newText}, ${refText}` : `${refText}, ${newText}`;
   return splice(src, ref2.span.start, ref2.span.end, pair);
+}
+function clearPlacementSetting(text7, rootPath, id3, setting) {
+  const root = nodeAt(parseDocument(text7), rootPath);
+  if (root === void 0) return null;
+  const ref2 = [...nodesIn(root, rootPath)].map(({ node }) => node).find(
+    (node) => (node.kind === "string" || node.kind === "object") && placementIdOf(node) === id3
+  );
+  if (ref2 === void 0) return null;
+  const settings = ref2.kind === "object" ? entryOf3(ref2, "settings") : void 0;
+  const entry = settings?.value.kind === "object" ? entryOf3(settings.value, setting) : void 0;
+  if (entry === void 0) return text7;
+  const only = settings.value.kind === "object" && settings.value.entries.length === 1;
+  return removeMember(text7, only ? settings.span : entry.span);
 }
 function setPlacementSetting(text7, rootPath, id3, setting, valueText) {
   const hit = refAt(text7, rootPath, id3);
@@ -71412,9 +71425,9 @@ var Landings = class {
   listen(listener) {
     this.listeners.push(listener);
   }
-  tell(landed) {
-    for (const listener of this.listeners) listener(landed);
-    return landed;
+  tell(landed2) {
+    for (const listener of this.listeners) listener(landed2);
+    return landed2;
   }
 };
 var behindText = (store, file, error) => `${store} (${file}) is behind what this daemon holds: the file keeps what it last saved, and a restart loses the difference \u2014 ${error.message}`;
@@ -92558,21 +92571,27 @@ function placementDraftsIn(config, preset, sessionPick) {
     const { value } = placementFold(row, sessionPick(row.key));
     return settingSpelling(value) === settingSpelling(row.beneath) ? [] : [
       {
-        preset,
         id: row.id,
         segment: row.segment,
         setting: row.setting,
         key: row.key,
         value,
-        arrangedAt: row.arrangedAt
+        places: [{ preset, arrangedAt: row.arrangedAt }]
       }
     ];
   });
 }
 function placementDrafts(config, sessionPick) {
-  return presetNames(config.presets).flatMap(
-    (preset) => placementDraftsIn(config, preset, sessionPick)
-  );
+  const byKey = /* @__PURE__ */ new Map();
+  for (const preset of presetNames(config.presets))
+    for (const draft of placementDraftsIn(config, preset, sessionPick)) {
+      const held = byKey.get(draft.key);
+      byKey.set(
+        draft.key,
+        held === void 0 ? draft : { ...held, places: [...held.places, ...draft.places] }
+      );
+    }
+  return [...byKey.values()];
 }
 function placementPickProblems(config, sessionPick, writes2) {
   const written2 = new Map(writes2.map((w) => [w.key, w.value]));
@@ -92710,7 +92729,7 @@ function fileHeldSettings(raw) {
 function draftKeys(config, sessionPick) {
   return [
     ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
-    ...new Set(placementDrafts(config, sessionPick).map((p2) => p2.key))
+    ...placementDrafts(config, sessionPick).map((p2) => p2.key)
   ];
 }
 function settingCounts(config, drawn, fileHeld, sessionPick) {
@@ -104728,9 +104747,9 @@ var SessionState = class {
     for (const [key, raw] of entries2) {
       if (isHarmonySetting(key)) {
         const valid = GLOBAL_FIELDS[key].parse(raw) !== null;
-        const landed = picksOf(config).get(key);
-        if (valid && landed === raw) continue;
-        if (valid && landed !== void 0) {
+        const landed2 = picksOf(config).get(key);
+        if (valid && landed2 === raw) continue;
+        if (valid && landed2 !== void 0) {
           values2.set(`${LEGACY_CONFLICT}${key}.${raw}`, raw);
           continue;
         }
@@ -105163,8 +105182,8 @@ var NavigationHistory = class {
     });
     const next3 = /* @__PURE__ */ new Map();
     for (const [sid, visit] of visits) {
-      const landed = { from: outside(visit.from), to: outside(visit.to) };
-      next3.set(sid, followedBy(this.timelines.get(sid) ?? EMPTY, landed));
+      const landed2 = { from: outside(visit.from), to: outside(visit.to) };
+      next3.set(sid, followedBy(this.timelines.get(sid) ?? EMPTY, landed2));
     }
     this.publish(next3);
   }
@@ -105324,7 +105343,7 @@ var SettingsHistory = class {
         step4();
         const moved2 = new Map(working);
         working.clear();
-        const landed = held.flush();
+        const landed2 = held.flush();
         for (const [sessionId2, history] of moved2) {
           const materialize = (step5) => step5.map((c) => c.kind === "layer" ? current(c) : c);
           this.put(
@@ -105335,7 +105354,7 @@ var SettingsHistory = class {
             } : history
           );
         }
-        return landed;
+        return landed2;
       }
     };
   }
@@ -105508,7 +105527,7 @@ function heldWrites(store) {
     ),
     // One transaction, so no observer sees half a click.
     flush: () => {
-      const landed = new Map(held);
+      const landed2 = new Map(held);
       runInAction(() => {
         for (const [sessionId2, writes3] of held) {
           const sets = [...writes3].flatMap(
@@ -105520,7 +105539,7 @@ function heldWrites(store) {
         }
         held.clear();
       });
-      return landed;
+      return landed2;
     }
   };
 }
@@ -106524,26 +106543,20 @@ function writeSettings(store, layer, pairs3, placements, promise) {
     text7
   );
   const after = placements.reduce(
-    (text8, placement) => (
-      // [LAW:one-source-of-truth] A setting lands where the level it is
-      // written to holds it: on the node, when that level's own layout
-      // placed the node the bar wears, else by its address, never in a row
-      // copied down from another level.
-      placement.arrangedAt === into.role ? onNode(
-        // [LAW:one-source-of-truth] A file holds one value for one
-        // placement's setting: the address it held goes with the write
-        // on the node.
-        deleteValue(text8, addressPath(placement)),
-        under2,
-        into.path,
-        placement.preset,
-        placement,
-        inPlace
-      ) : byAddress(text8, placement)
-    ),
+    (text8, placement) => landed(text8, under2, into, placement),
     valued
   );
   return commit2(store, into, before, after, promise);
+}
+function landed(text7, under2, into, placement) {
+  const ours = placement.places.filter((p2) => p2.arrangedAt === into.role);
+  return ours.length === placement.places.length ? ours.reduce(
+    (text8, { preset }) => onNode(text8, under2, into.path, preset, placement, inPlace),
+    deleteValue(text7, addressPath(placement))
+  ) : ours.reduce(
+    (text8, { preset }) => offNode(text8, under2, into.path, preset, placement),
+    byAddress(text7, placement)
+  );
 }
 function byAddress(text7, placement) {
   return setValue(
@@ -106583,6 +106596,15 @@ function onNode(text7, under2, file, preset, { id: id3, setting, value }, own) {
       `${placement.path.join(".")} in ${file} has no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render)`
     );
   return set2;
+}
+function offNode(text7, under2, file, preset, { id: id3, setting }) {
+  const placement = layoutPlacementOf(parseDocument(text7), under2, preset, id3);
+  const cleared = placement.unit === null ? clearPlacementSetting(text7, placement.path, id3, setting) : null;
+  if (cleared === null)
+    throw new BadVerbArgs(
+      `${placement.path.join(".")} in ${file} has no placement "${id3}" of its own \u2014 the bar you clicked is stale (it reloads on the next render)`
+    );
+  return cleared;
 }
 function ownRow(text7, under2, preset, id3) {
   const doc = parseDocument(text7);
@@ -107121,9 +107143,9 @@ function sessionOrigin(ctx) {
   return ctx.context.durable.origin;
 }
 function changeDone(ctx, id3, outcome, effects) {
-  const landed = ctx.configWrites.settled(id3, outcome);
-  if (landed === void 0) return false;
-  if (landed !== "owed") runInAction(() => changeLanded(ctx, landed, effects));
+  const landed2 = ctx.configWrites.settled(id3, outcome);
+  if (landed2 === void 0) return false;
+  if (landed2 !== "owed") runInAction(() => changeLanded(ctx, landed2, effects));
   return true;
 }
 function changeLanded(ctx, { session, consequence, outcome, offer }, effects) {
@@ -107356,7 +107378,7 @@ function turnOf3(verb, raw, options) {
     );
   return { key, map: pageMapOfLink(verb, layout, options) };
 }
-var turnWrites = (turn, options, landed) => turn === void 0 ? [] : [turn.key, String(pageHolding(turn.map, options.indexOf(landed)))];
+var turnWrites = (turn, options, landed2) => turn === void 0 ? [] : [turn.key, String(pageHolding(turn.map, options.indexOf(landed2)))];
 function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...turnRaw], held) {
   if (stepRaw === void 0 || ruled === void 0 || unavailableRaw === void 0)
     throw new BadVerbArgs(
@@ -110774,14 +110796,14 @@ function endJob(spawner, clock, pid2, status, end) {
     }
     return signalled;
   };
-  let landed;
+  let landed2;
   try {
-    landed = landVerdict(status, end);
+    landed2 = landVerdict(status, end);
   } catch (err) {
     signal();
     throw err;
   }
-  return { ...landed, signalled: signal() };
+  return { ...landed2, signalled: signal() };
 }
 function landVerdict(status, end) {
   try {
@@ -112351,26 +112373,26 @@ var SessionFile = class {
   async flush() {
     this.clearTimer?.();
     this.clearTimer = null;
-    const landed = await this.write();
-    if (!landed.ok) throw landed.error;
+    const landed2 = await this.write();
+    if (!landed2.ok) throw landed2.error;
   }
 };
 var causeOf = (error) => error.code ?? error.message;
 function toldStanding(store, storage, told) {
   let cause = null;
-  storage.landed((landed) => {
-    const now3 = landed.ok ? null : causeOf(landed.error);
+  storage.landed((landed2) => {
+    const now3 = landed2.ok ? null : causeOf(landed2.error);
     if (now3 === cause) return;
     cause = now3;
     told({
       store,
       file: storage.file,
-      behind: landed.ok ? null : landed.error
+      behind: landed2.ok ? null : landed2.error
     });
   });
 }
-function landedFrom(pending, landed) {
-  for (const [session, planned] of landed)
+function landedFrom(pending, landed2) {
+  for (const [session, planned] of landed2)
     if (pending.get(session) === planned) pending.delete(session);
 }
 var boundTookText = (name, session) => `${name} write of session ${JSON.stringify(session)} was dropped: the bound removed its directory as it was held`;
@@ -112382,7 +112404,7 @@ function sessionFileAtOnce(name, disk, logger) {
   const write = () => {
     if (pending.size === 0) return LANDED;
     const planned = new Map(pending);
-    let landed = LANDED;
+    let landed2 = LANDED;
     try {
       const wrote = disk.writeNow(planned);
       landedFrom(pending, planned);
@@ -112393,9 +112415,9 @@ function sessionFileAtOnce(name, disk, logger) {
     } catch (e) {
       const error = asError(e);
       logger("warn", `${name} save failed: ${error.message}`);
-      landed = { ok: false, error };
+      landed2 = { ok: false, error };
     }
-    return landings.tell(landed);
+    return landings.tell(landed2);
   };
   return {
     file: disk.file,
@@ -112412,8 +112434,8 @@ function sessionFileAtOnce(name, disk, logger) {
     },
     landed: (listener) => landings.listen(listener),
     flush: async () => {
-      const landed = write();
-      if (!landed.ok) throw landed.error;
+      const landed2 = write();
+      if (!landed2.ok) throw landed2.error;
     }
   };
 }
@@ -117817,12 +117839,12 @@ var SessionUsageStore = class {
       transcriptStamp: mainStamp,
       transcriptPath: transcript2.path
     };
-    const landed = this.sessions.get(sessionId2)?.landed ?? 0;
-    if (landed === prior) {
+    const landed2 = this.sessions.get(sessionId2)?.landed ?? 0;
+    if (landed2 === prior) {
       this.stored(sessionId2, record3);
       return ok(record3);
     }
-    if (landed < prior) return ok(record3);
+    if (landed2 < prior) return ok(record3);
     return this.ingest(sessionId2, transcript2, { hits: 0, misses: 0 }, stamp);
   }
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
@@ -117832,9 +117854,9 @@ var SessionUsageStore = class {
   stored(sessionId2, record3) {
     const slot = this.hold(sessionId2);
     for (const line of lossLines(slot.record, record3)) this.log("warn", line);
-    const landed = ++this.landings;
+    const landed2 = ++this.landings;
     runInAction(
-      () => this.sessions.set(sessionId2, { ...slot, record: record3, landed })
+      () => this.sessions.set(sessionId2, { ...slot, record: record3, landed: landed2 })
     );
   }
   // The one write of `lastSeenAt`: the session's slot, refreshed as seen, or
@@ -124578,12 +124600,12 @@ var unchanged = (file, read3) => {
   const text7 = read3(file);
   return { file, was: text7, will: text7 };
 };
-function configEffectOutcome(landed) {
-  if (landed.kind === "ok")
-    return { kind: "ok", ...landed.rebased && { rebased: landed.rebased } };
-  if (landed.kind === "incomplete")
-    return { kind: "failed", reason: landed.reason };
-  return landed;
+function configEffectOutcome(landed2) {
+  if (landed2.kind === "ok")
+    return { kind: "ok", ...landed2.rebased && { rebased: landed2.rebased } };
+  if (landed2.kind === "incomplete")
+    return { kind: "failed", reason: landed2.reason };
+  return landed2;
 }
 var refused2 = (reason) => ({
   kind: "refused",
@@ -124720,7 +124742,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       reason: `config read failed: ${asError(e).message}`
     };
   }
-  const landed = writeRevisions(
+  const landed2 = writeRevisions(
     {
       rewrites: rewrites.values(),
       state: bookWrite,
@@ -124730,26 +124752,26 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
     },
     write
   );
-  if (landed.kind === "failed") {
+  if (landed2.kind === "failed") {
     return {
       kind: "failed",
-      reason: `config write failed: ${landed.error.message} \u2014 no file changes kept`
+      reason: `config write failed: ${landed2.error.message} \u2014 no file changes kept`
     };
   }
-  if (landed.kind === "incomplete") {
+  if (landed2.kind === "incomplete") {
     return {
       kind: "incomplete",
-      files: landed.unrestored.map(({ file }) => file),
+      files: landed2.unrestored.map(({ file }) => file),
       reason: [
-        `config write failed: ${landed.error.message}`,
-        ...landed.unrestored.map(
+        `config write failed: ${landed2.error.message}`,
+        ...landed2.unrestored.map(
           ({ file, error }) => `could not restore ${file}: ${error.message}`
         )
       ].join("\n")
     };
   }
   for (const line of answered) book.said(line);
-  const aside = landed.setAside;
+  const aside = landed2.setAside;
   const reports = aside === null ? [] : [
     {
       store: "Repository config answers",
@@ -124759,7 +124781,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
   ];
   return {
     kind: "ok",
-    files: landed.files,
+    files: landed2.files,
     reports,
     ...rebased.length && { rebased }
   };
@@ -125163,24 +125185,24 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       )
     };
   };
-  const landingFor = (landed, actsOn) => {
+  const landingFor = (landed2, actsOn) => {
     const skipped = (reason) => async () => ({
       kind: "skipped",
       reason: `not performed: ${reason}`
     });
-    switch (landed.kind) {
+    switch (landed2.kind) {
       case "ok":
         return {
-          files: landed.files,
+          files: landed2.files,
           perform: (act) => world.perform(act, actsOn)
         };
       case "incomplete":
-        return { files: landed.files, perform: skipped(landed.reason) };
+        return { files: landed2.files, perform: skipped(landed2.reason) };
       case "refused":
       case "failed":
-        return { files: [], perform: skipped(landed.reason) };
+        return { files: [], perform: skipped(landed2.reason) };
       case "closing":
-        return { files: [], perform: async () => landed };
+        return { files: [], perform: async () => landed2 };
     }
   };
   const landInSlot = async (event, output, captures, receipt, actsOn, stages) => {
@@ -125192,7 +125214,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     );
     const commits = output.effects.filter((e) => e.kind === "settings-commit");
     let sessionConfig2;
-    const landed = stages.time("land", () => {
+    const landed2 = stages.time("land", () => {
       const [commit3, ...others] = commits;
       if (commit3 === void 0) return landConfig(changes, answers, () => {
       });
@@ -125220,9 +125242,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         return { kind: "refused", reason: failureOf(error).message };
       }
     });
-    if (landed.kind === "ok")
-      recordTaken("landed config report", () => world.reported(landed.reports));
-    const configOutcome = configEffectOutcome(landed);
+    if (landed2.kind === "ok")
+      recordTaken("landed config report", () => world.reported(landed2.reports));
+    const configOutcome = configEffectOutcome(landed2);
     const requested = event.kind === "context" ? event.context.requested : null;
     const requestedKey = requested === null ? null : originKey(requested);
     const retryOrigin = event.kind === "click" && event.coldConfig !== void 0 ? event.context?.durable.origin ?? null : requested;
@@ -125241,7 +125263,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         waited.push(config.settled);
       }
     }
-    const afterLanding = landingFor(landed, actsOn);
+    const afterLanding = landingFor(landed2, actsOn);
     const moved3 = afterLanding.files.length === 0 ? [] : stages.time(
       "discovery",
       () => recordTaken(

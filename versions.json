@@ -4,15 +4,22 @@
     {
       "version": "pr-1119",
       "ref": "refs/pull/1119/merge",
-      "sha": "6e57632c5320d6abe990a50318187dfab29d8822",
-      "timestamp": "2026-12-15T07:18:41.952Z",
+      "sha": "4e7489eb74f553e1b288f7c15dd5905426ebbae4",
+      "timestamp": "2026-12-15T07:34:32.487Z",
       "commits": [
         {
-          "sha": "6e57632c5320d6abe990a50318187dfab29d8822",
+          "sha": "4e7489eb74f553e1b288f7c15dd5905426ebbae4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T07:17:26Z",
-          "message": "Merge 9c70dee2c7f3fea7968ffeaa240b217395934443 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+          "timestamp": "2026-12-15T07:33:11Z",
+          "message": "Merge e92a1a754de27e38fd244ab68b5277bee71fcabb into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "e92a1a754de27e38fd244ab68b5277bee71fcabb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T00:32:59-07:00",
+          "message": "fix(settings): a save decides one form per address in the file it writes\n\nLaw-review pass 3 on the per-segment settings levels.\n\nA placement draft is now one per address: one value, and the presets that\nplace that address with another value, each with the level that arranged\nits node. The save decides the form once per address and file:\n- on the nodes, when this file arranged every node the value must reach;\n- by address otherwise, with the setting cleared from this file's own nodes\n  of that address.\n\nSo one save can no longer write a setting both ways, and a node write can\nno longer erase the address that another preset's write just made. The\nearlier per-preset branch is gone, and so is the key dedupe in the save\ncount.\n\nTests cover a pick whose address two levels arrange (it lands by address,\nand both presets draw it) and one whose address only the written file\narranges (it lands on the node). The relation check over a node whose gap a\nhigher level fills already loaded. Its test stays as a guard.\n"
         },
         {
           "sha": "9c70dee2c7f3fea7968ffeaa240b217395934443",
