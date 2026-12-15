@@ -136,9 +136,11 @@ export async function verifyGlyphPaint(
       await probe(marker, "window.glyphScene.close();return true");
     }
   }
-  const run = (text: string, bg: string) => ({
+  // A panel run always carries its attribute list.
+  const run = (text: string, bg: string, attrs: string[] = []) => ({
     text,
     bg,
+    attrs,
     fg: "white",
     clickable: true,
     action: "choose",
@@ -149,7 +151,7 @@ export async function verifyGlyphPaint(
   });
   // Let the ellipse occupy enough of the panel for its corners to be visible.
   const ellipse = (bg: string) =>
-    view(Object.assign(run(" ".repeat(50), bg), { attrs: ["encircle"] }));
+    view(run(" ".repeat(50), bg, ["encircle"]));
   const nextEllipse = ellipse("white");
   await probe(
     marker,
