@@ -1,12 +1,12 @@
 # cc-candybar
 
-> Configurable statusline for Claude Code. The guide starts with a simulated session. It also offers a local WebGPU coding exercise and a read-only connector for one Claude Code transcript.
+> Configurable statusline for Claude Code. The guide starts with a simulated session. It also offers an xterm.js coding session with a live site and a read-only view of its HTML and a read-only connector for one Claude Code transcript.
 
 All paths here are relative to this file. The examples are complete JSON5 configurations. The page reads these files for the preview. No browser automation is needed to get the source.
 
 ## Pick a starting point
 
-- [Live sessions](./docs/live-sessions.md) covers the browser-local Qwen task and [downloadable connector](./candybar-connect.cjs). See the [tool loop](./site/repair.ts), [worker](./site/ui/qwen.worker.ts), [session projection](./site/activity.ts), [connector](./site/connector.ts) and [local session layout](./examples/recipes/claude.json5).
+- [Live sessions](./docs/live-sessions.md) covers the browser-local Qwen session and [downloadable connector](./candybar-connect.cjs). See the [monitor layout](./examples/plugin-service.json5), [service plugin](./examples/plugins/service/plugin.json5), [app](./examples/plugins/service/app.mjs), [Node host](./examples/plugins/service/serve.mjs), [tool loop](./site/repair.ts), [worker](./site/ui/qwen.worker.ts), [session projection](./site/activity.ts), [connector](./site/connector.ts) and [local session layout](./examples/recipes/claude.json5).
 
 - [Follow the current task](./examples/recipes/session.json5) keeps the bundled layout.
 - [Warn before running out of context](./examples/recipes/context.json5) adds a segment with a threshold, a color change and a visibility condition. context.contextLeft is percent remaining.

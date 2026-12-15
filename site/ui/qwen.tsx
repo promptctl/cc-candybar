@@ -1,200 +1,193 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import hljs from "highlight.js/lib/core";
+import xml from "highlight.js/lib/languages/xml";
+import css from "highlight.js/lib/languages/css";
 import { diagnosticMessage } from "../../src/utils/describe-value";
-import { condition, probes, type Report, type Task } from "../repair";
-import type { Guide } from "../guide-api";
+import type { Files, Guide } from "../guide-api";
+import { launch, openSession, type Page, type View } from "./session";
+
+hljs.registerLanguage("xml", xml);
+hljs.registerLanguage("css", css);
+
+function Editor({ source, draft, previous }: Pick<View, "draft" | "source" | "previous">) {
+  const editor = useRef<HTMLPreElement>(null);
+  const text = draft ?? source;
+  const baseline = draft !== undefined ? source : previous;
+  const lines = useMemo(() => {
+    const before = baseline?.split("\n");
+    return text
+      .trimEnd()
+      .split("\n")
+      .map((line, i) => ({
+        changed: before && line !== before[i],
+        markup: hljs.highlight(line, {
+          language: line.includes("{") ? "css" : "xml",
+        }).value,
+      }));
+  }, [text, baseline]);
+  useLayoutEffect(() => {
+    const pane = editor.current!;
+    if (draft !== undefined) pane.scrollTop = pane.scrollHeight;
+    else pane.scrollTop = Math.max(0, (pane.querySelector<HTMLElement>(".line-edit")?.offsetTop ?? 0) - 50);
+  }, [draft, lines]);
+  return (
+    <section className="source-file" aria-label="Source editor">
+      <div className="pane-heading">
+        <b>index.html</b>
+        <span>{draft !== undefined ? "Qwen writing…" : "Read only"}</span>
+      </div>
+      <pre
+        ref={editor}
+        tabIndex={0}
+        aria-label="index.html"
+        role="textbox"
+        aria-readonly="true"
+        aria-multiline="true"
+      >
+        {lines.map((line, i) => (
+          <span
+            key={i}
+            className={line.changed ? "line-edit" : ""}
+            data-number={i + 1}
+            dangerouslySetInnerHTML={{ __html: line.markup + "\n" }}
+          />
+        ))}
+      </pre>
+    </section>
+  );
+}
+
+type Navigate = (path: string) => void;
+function Preview({ page, styles, navigate }: { page: Page | null; styles: string; navigate: Navigate }) {
+  // [LAW:effects-at-boundaries] Route links back into the project. The frame
+  // displays static HTML and CSS and cannot run model-authored script.
+  const document = useMemo(() => {
+    if (!page) return "";
+    const policy =
+      '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; base-uri &#39;none&#39;; form-action &#39;none&#39;">';
+    const parsed = new DOMParser().parseFromString(policy + page.body, "text/html");
+    for (const meta of parsed.querySelectorAll("meta[http-equiv=refresh i]")) meta.remove();
+    for (const link of parsed.querySelectorAll('link[href="/poster.css"]')) {
+      const style = parsed.createElement("style");
+      style.textContent = styles;
+      link.replaceWith(style);
+    }
+    return "<!doctype html>" + parsed.documentElement.outerHTML;
+  }, [page, styles]);
+  return (
+    <section className="site-preview" aria-label="Running site">
+      <div className="pane-heading">
+        <button onClick={() => navigate("/")} aria-label="Homepage" disabled={!page}>
+          ⌂
+        </button>
+        <b>afterglow.local{page?.path ?? "/"}</b>
+        <span>{page ? page.status : "Offline"}</span>
+        <button onClick={() => navigate(page?.path ?? "/")} aria-label="Reload page" disabled={!page}>
+          ↻
+        </button>
+      </div>
+      {page ? (
+        <iframe
+          title="Afterglow website"
+          sandbox="allow-same-origin"
+          srcDoc={document}
+          onLoad={(e) =>
+            e.currentTarget.contentDocument?.addEventListener("click", (event) => {
+              const link = (event.target as Element).closest("a");
+              if (!link) return;
+              event.preventDefault();
+              const path = link.getAttribute("href") ?? "";
+              navigate(path.startsWith("/") ? path : "/" + path);
+            })
+          }
+        />
+      ) : (
+        <div className="offline">No response from the server</div>
+      )}
+    </section>
+  );
+}
 
 interface Props {
   guide: Guide;
-  original: string;
-  source: string;
-  verified: (source: string) => void;
-  checked: boolean;
-  draft: boolean;
-  busy: (active: boolean) => void;
-  apply: (file: string, restart: boolean) => boolean;
-  sample: string;
-  show: (sample: string) => void;
+  files: Files;
+  reset: () => void;
 }
 
-type Line = { call: string; tokens: number; result?: string };
-
-export function Qwen({
-  guide,
-  original,
-  draft,
-  verified,
-  checked,
-  busy,
-  apply,
-  sample,
-  show,
-  source,
-}: Props) {
-  const worker = useRef<Worker | null>(null);
-  const [lines, log] = useState<Line[]>([]);
-  const [run, setRun] = useState<"idle" | "running" | "passed" | "stopped">("idle");
-  const [progress, setProgress] = useState<{ text: string; value: number }>();
+export function Qwen({ guide, files, reset }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const session = useRef<ReturnType<typeof openSession> | null>(null);
+  const [view, show] = useState<View>();
   const [error, fail] = useState("");
-  const patch = condition(source);
-  const [hint, setHint] = useState("");
-  const running = run === "running";
-
-  useLayoutEffect(
-    () => () => {
-      worker.current?.terminate();
-      worker.current = null;
-      busy(false);
-    },
-    [busy],
-  );
-
-  function stop(next: typeof run, reason = "") {
-    worker.current?.terminate();
-    worker.current = null;
-    setRun(next);
-    busy(false);
-    setProgress(undefined);
-    fail(reason);
-  }
-
-  function begin(start: boolean) {
-    stop("idle");
-    log([]);
-    if (!apply(original, true) || !start) return;
-    try {
-      if (!navigator.gpu)
-        throw new Error(
-          "WebGPU is unavailable. Use a WebGPU browser on HTTPS or localhost, or explore the release recipe.",
-        );
-      const agent = new Worker(new URL("./qwen.js", import.meta.url), { type: "module" });
-      worker.current = agent;
-      setRun("running");
-      busy(true);
-      setProgress({ text: "Preparing WebGPU…", value: 0 });
-      guide.record([{ at: Date.now(), kind: "prompt" }]);
-      let applied = original;
-      // [LAW:no-ambient-temporal-coupling] A queued worker message from an
-      // abandoned run cannot publish to the next session or its download.
-      agent.onerror = (e) => {
-        if (agent === worker.current) stop("stopped", e.message || "Could not start the Qwen worker.");
-      };
-      agent.onmessage = ({ data }: MessageEvent<Report>) => {
-        if (agent !== worker.current) return;
-        switch (data.type) {
-          case "loading":
-            setProgress({ text: data.text, value: data.progress });
-            break;
-          case "call":
-            setProgress(undefined);
-            guide.record([data.event]);
-            log((history) => [...history, { call: data.call, tokens: data.tokens }]);
-            break;
-          case "result":
-            guide.record([data.event]);
-            log((history) =>
-              history.map((line, i) => (i + 1 === history.length ? { ...line, result: data.summary } : line)),
-            );
-            if (applied !== data.source) {
-              if (!apply(data.source, false)) return stop("stopped", "Candybar could not load the edit.");
-              applied = data.source;
-            }
-            break;
-          case "error":
-            stop("stopped", data.message);
-            break;
-          case "done":
-            verified(applied);
-            stop("passed");
-            break;
-        }
-      };
-      agent.postMessage({ source: original, hint: hint.trim() } satisfies Task);
-    } catch (e) {
-      stop("stopped", diagnosticMessage(e));
-    }
-  }
-
+  useLayoutEffect(() => {
+    let disposed = false;
+    const app = launch(guide, files);
+    import("./console")
+      .then(({ openConsole }) => {
+        if (!disposed) session.current = openSession(host.current!, openConsole, guide, files, app, show);
+      })
+      .catch((error) => {
+        if (!disposed) fail(diagnosticMessage(error));
+      });
+    return () => {
+      disposed = true;
+      session.current?.close();
+      session.current = null;
+    };
+  }, [guide, files]);
   return (
-    <div className="agent">
-      <div className="agent-heading">
-        <strong>Catch a stale release</strong>
-        <div className="agent-buttons">
-          {run !== "idle" && !running && (
-            <button disabled={draft} onClick={() => begin(false)}>
-              Reset task
-            </button>
-          )}
-          {running ? (
-            <button onClick={() => stop("stopped")}>Stop Qwen</button>
-          ) : (
-            <button className="agent-action" disabled={draft} onClick={() => begin(true)}>
-              {run === "idle" ? "Run Qwen" : "Run again"}
-            </button>
-          )}
-        </div>
-      </div>
-      <p>
-        Production should serve <code>r42</code>. The original rule accepts <code>r41</code> on HTTP 200. Can
-        Qwen fix the rule and pass all {probes.length} checks?
-      </p>
-      {run === "idle" && (
-        <p className="model-note">
-          Qwen2.5 Coder 1.5B · WebGPU · about 870 MB on first run. Inference and tools run in this tab. No API
-          key.
-        </p>
-      )}
-      {!running && (
-        <details className="hint-agent">
-          <summary>Give Qwen a hint</summary>
-          <input
-            aria-label="Hint for Qwen"
-            maxLength={180}
-            value={hint}
-            onChange={(e) => setHint(e.target.value)}
-            placeholder="Try asking Qwen to read the source first"
-          />
-        </details>
-      )}
-      {progress && (
-        <div className="model-progress" role="status">
-          <progress value={progress.value} max={1} />
-          <span>{progress.text.split(". ")[0]}</span>
-        </div>
-      )}
-      {lines.length > 0 && (
-        <ol aria-label="Qwen tool calls">
-          {lines.map((line, i) => (
-            <li key={i}>
-              <span className="agent-call">{line.call}</span>
-              <span>{line.result ?? "Running…"}</span>
-              <span className="agent-tokens">{line.tokens} tokens</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <div className="patch">
-        <span>config.json5 · probeState</span>
-        <code className="removed">− {condition(original)}</code>
-        {patch && patch !== condition(original) && <code className="added">+ {patch}</code>}
-      </div>
-      <div role="status">
-        {running && !progress && "Qwen is choosing a tool…"}
-        {checked && !running && (
-          <strong className="added">✓ All checks passed. Try the responses below.</strong>
-        )}
-        {!checked && run === "passed" && "The config changed after this run."}
-        {run === "stopped" && (error || "Stopped. Inspect the last change or reset the task.")}
-      </div>
-      <div className="probes" aria-label="Sample server responses" role="group">
-        {probes.map(({ label, data }) => (
-          <button
-            key={label}
-            aria-pressed={sample === JSON.stringify(data)}
-            onClick={() => show(JSON.stringify(data))}
-          >
+    <div className="lab">
+      <div className="lab-tools">
+        <strong>~/afterglow</strong>
+        {view?.progress && <span role="status">{view.progress}</span>}
+        {Object.entries({
+          "/logs": "Logs",
+          "/health": "/health",
+          "/test": "Run tests",
+          ...(!view?.progress && {
+            "/restart": view?.page ? "Restart" : "Start server",
+            ...(view?.page && { "/stop": "Stop" }),
+            ...(view?.previous && { "/undo": "Undo" }),
+          }),
+        }).map(([command, label]) => (
+          <button key={command} disabled={!view} onClick={() => session.current?.submit(command)}>
             {label}
           </button>
         ))}
+        {view?.progress ? (
+          <button onClick={() => session.current?.interrupt()}>Stop Qwen</button>
+        ) : (
+          <button onClick={reset} disabled={!view}>
+            Reset
+          </button>
+        )}
+      </div>
+      <div className="studio">
+        <div className="agent-shell">
+          <div className="pane-heading">
+            <b>Terminal</b>
+            <span>Qwen2.5 Coder · local</span>
+          </div>
+          <div ref={host} className="shell-host" aria-label="Qwen terminal" />
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+        {view && (
+          <>
+            <Preview
+              page={view.page}
+              styles={files["poster.css"]!}
+              navigate={(path) => session.current?.navigate(path)}
+            />
+            <Editor source={view.source} previous={view.previous} draft={view.draft} />
+          </>
+        )}
+      </div>
+      <div className="bar-caption">
+        Candybar <span>Live monitor</span>
       </div>
     </div>
   );

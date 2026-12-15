@@ -10,10 +10,10 @@ export const recipes = {
     moments: { "Read files": 7, "Run tests": 27, Commit: 52, Refactor: 64 },
   },
   qwen: {
-    label: "Browser Qwen",
-    title: "Repair a release check",
-    question: "Run a small coding agent in your browser. Watch its tools edit a Candybar rule and test it.",
-    lesson: "Qwen can read, edit and test one comparison in the rollout template. The model chooses the tools and the patch. The seven responses are fixtures. Running again starts with the broken example.",
+    label: "Qwen · Afterglow",
+    title: "Take the on-call shift",
+    question: "Doors open in an hour. Nobody can get tickets. Can you and a local coding agent get the site working?",
+    lesson: "The site runs in this tab. Candybar monitors it while you work. Qwen runs locally with WebGPU and downloads about 870 MB of weights on your first message.",
     moments: {},
   },
   claude: {

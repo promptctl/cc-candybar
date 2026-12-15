@@ -1,5 +1,6 @@
 {
   "recipes": {
+    "qwen": "plugin-service.json5",
     "session": "recipes/session.json5",
     "claude": "recipes/claude.json5",
     "context": "recipes/context.json5",
@@ -13,6 +14,14 @@
     "builder": "recipes/builder.json5"
   },
   "plugins": {
+    "service": {
+      "definition": "plugin.json5",
+      "data": "service.json",
+      "home": "index.html",
+      "styles": "poster.css",
+      "app": "app.mjs",
+      "program": "serve.mjs"
+    },
     "deploy": {
       "definition": "plugin.json5",
       "data": "deploy.json"

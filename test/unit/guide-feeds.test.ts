@@ -1,10 +1,16 @@
 import { project } from "../../site/activity";
-import { repair, type Report } from "../../site/repair";
+import { turn, type Completion, type InferenceRequest } from "../../site/repair";
+import type { Observation } from "../../site/activity";
 
 test("the selected transcript shares tool identity without prompt, command or todo contents", () => {
   expect(
     project([
-      { timestampMs: 1, kind: "prompt", message: {}, activity: { command: "/personal" } },
+      {
+        timestampMs: 1,
+        kind: "prompt",
+        message: {},
+        activity: { command: "/personal" },
+      },
       {
         timestampMs: 2,
         kind: "response",
@@ -17,8 +23,18 @@ test("the selected transcript shares tool identity without prompt, command or to
           todos: [{ text: "private task", active: true, done: false }],
         },
       },
-      { timestampMs: 3, kind: "tool-result", message: {}, activity: { finished: ["b"] } },
-      { timestampMs: 4, kind: "response", isSidechain: true, message: { model: "other" } },
+      {
+        timestampMs: 3,
+        kind: "tool-result",
+        message: {},
+        activity: { finished: ["b"] },
+      },
+      {
+        timestampMs: 4,
+        kind: "response",
+        isSidechain: true,
+        message: { model: "other" },
+      },
       { timestampMs: 5, kind: "interrupt", message: {} },
     ]),
   ).toEqual([
@@ -37,39 +53,94 @@ test("the selected transcript shares tool identity without prompt, command or to
   ]);
 });
 
-const source = '{variables:{probeState:{template:"{{- else if eq $d.release $d.release }}verified"}}}';
-const answer = (call: string) => ({ call, input: 150, output: 6 });
-
-test("an invalid model edit never reaches the file or the renderer", async () => {
-  const events: Report[] = [];
-  await expect(
-    repair(
-      { source, hint: "" },
-      async () => answer("Edit eq $d.release $h.release }}extra"),
-      (e) => events.push(e),
-      () => 10,
-    ),
-  ).rejects.toThrow("Invalid edit");
-  expect(events).toEqual([]);
+const source = "<main><a href='/old'>Tickets</a></main>";
+const answer = (content: string): Completion => ({
+  type: "done",
+  content,
+  input: 150,
+  output: 6,
 });
 
-test("hints and real tool results reach the next decision and a loop cannot claim success", async () => {
-  const prompts: string[] = [];
-  const events: Report[] = [];
+function fixture() {
+  const events: Observation[] = [];
+  const files: string[] = [];
+  const output: string[] = [];
+  const session = {
+    id: "turn-2",
+    source,
+    history: "You › Please look into ticket sales",
+    inspect: (tool: string) => "Observed " + tool,
+    write(html: string) {
+      files.push(html);
+      return "Saved";
+    },
+    preview() {},
+    output(line: string) {
+      output.push(line);
+    },
+    record(event: Observation) {
+      events.push(event);
+    },
+    now: () => 120,
+  };
+  return { session, events, files, output };
+}
+
+test("questions use the tool Qwen selected, its result and the conversation, without writing a file", async () => {
+  const { session, events, files, output } = fixture();
+  const requests: InferenceRequest[] = [];
+  const notes = await turn("How is the service?", session, async (input) => {
+    requests.push(input);
+    return answer(requests.length === 1 ? "HEALTH" : "I changed the file.");
+  });
+  expect(requests[1]?.user).toContain(session.history);
+  expect(requests[1]?.user).toContain("Observed HEALTH");
+  expect(notes).toContain("How is the service?");
+  expect(output).toContain("Observed HEALTH");
+  expect(files).toEqual([]);
+  expect(events).toMatchObject([
+    { kind: "prompt" },
+    {
+      kind: "response",
+      usage: { input_tokens: 150, output_tokens: 6 },
+      calls: [{ id: "turn-2", name: "GET" }],
+    },
+    { kind: "result", ids: ["turn-2"] },
+    { kind: "response", calls: [] },
+  ]);
+});
+
+test("an interrupted HTML stream never publishes a partial page", async () => {
+  const { session, events, files } = fixture();
   await expect(
-    repair(
-      { source, hint: "Read first" },
-      async (prompt) => {
-        prompts.push(prompt);
-        return answer(prompts.length === 1 ? "Read" : "Edit ne $d.env $h.env");
-      },
-      (e) => events.push(e),
-      () => 10,
-    ),
-  ).rejects.toThrow("seven tool calls");
-  expect(prompts[0]).toContain("Read first");
-  expect(prompts[1]).toContain("eq $d.release $d.release");
-  expect(prompts[2]).toContain("Updated config.json5");
-  expect(events.filter((e) => e.type === "call")).toHaveLength(7);
-  expect(events.filter((e) => e.type === "result")).toHaveLength(7);
+    turn("Change the headline", session, async (request, stream) => {
+      if (request.grammar) return answer("EDIT");
+      stream?.("<main>unfinished");
+      throw new Error("Interrupted");
+    }),
+  ).rejects.toThrow("Interrupted");
+  expect(files).toEqual([]);
+  expect(events.at(-1)).toMatchObject({ kind: "result", ids: ["turn-2"] });
+});
+
+test("only the final model document is saved, including open-ended changes outside the original incident", async () => {
+  const { session, files } = fixture();
+  const newPage = "<main><h1>Moonrise</h1><a href='/old'>Tickets</a></main>";
+  await turn("Rename the show to Moonrise", session, async (request, stream) => {
+    if (request.grammar) return answer("EDIT");
+    expect(request.user).toContain(source);
+    stream?.("partial");
+    expect(files).toEqual([]);
+    return answer("```html\n" + newPage + "\n```");
+  });
+  expect(files).toEqual([newPage + "\n"]);
+});
+
+test("invalid output cannot escape the available tools or overwrite the homepage with prose", async () => {
+  const { session, files } = fixture();
+  await expect(turn("go", session, async () => answer("NOT_A_TOOL"))).rejects.toThrow("unknown tool");
+  await expect(
+    turn("go", session, async (request) => answer(request.grammar ? "EDIT" : "I fixed the homepage.")),
+  ).rejects.toThrow("HTML page");
+  expect(files).toEqual([]);
 });

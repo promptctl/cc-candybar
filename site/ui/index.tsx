@@ -12,7 +12,6 @@ import { keys, recipes, type Recipe } from "./recipes";
 import { Terminal } from "./terminal";
 import { Claude } from "./claude";
 import { Qwen } from "./qwen";
-import { challenge, probes, target as deployment } from "../repair";
 import type { LiveSource } from "../activity";
 
 let noticeTimer: number;
@@ -62,8 +61,7 @@ function App({ guide, files, library, local }: Props) {
   const recipe = recipes[key];
   const [screen, show] = useState<Screen | null>(null);
   const [columns, setColumns] = useState(0);
-  const [running, busy] = useState(false);
-  const [checkedFile, verified] = useState<string>();
+  const [revision, restart] = useState(0);
   const [player] = useState(() => new Player(guide, show, tell));
   const [expanded, expand] = useState(false);
   useLayoutEffect(() => {
@@ -75,14 +73,7 @@ function App({ guide, files, library, local }: Props) {
   // [LAW:one-source-of-truth] Each recipe owns its chosen samples. The daemon
   // sees only the active recipe's files, even when two use the same plugin.
   const [samples, setSamples] = useState<Partial<Record<Recipe, Partial<Record<Plugin, string>>>>>({});
-  const originalData = (name: Plugin) => library[name][catalog.plugins[name].data]!;
-  const defaults = (recipe: Recipe, name: Plugin) => {
-    if (recipe === "qwen") {
-      if (name === "deploy") return JSON.stringify(deployment);
-      if (name === "health") return JSON.stringify(probes[0].data);
-    }
-    return originalData(name);
-  };
+  const defaults = (_recipe: Recipe, name: Plugin) => library[name][catalog.plugins[name].data]!;
   const reading = (recipe: Recipe, name: Plugin) => samples[recipe]?.[name] ?? defaults(recipe, name);
   function changeSample(name: Plugin, value: string) {
     guide.setData(name, value);
@@ -92,7 +83,6 @@ function App({ guide, files, library, local }: Props) {
   const active = useRef(key);
   const demo = useRef<HTMLElement>(null);
   const source = screen?.display.source ?? applied.current.get(key)!;
-  const checked = source === checkedFile;
   const { row: selection, plugins } = useMemo(() => guide.describe(source), [guide, source]);
   const draft = drafts[key] ?? source;
   const dirty = draft !== source;
@@ -122,7 +112,10 @@ function App({ guide, files, library, local }: Props) {
   // [LAW:one-source-of-truth] Only switching or resetting a recipe replaces
   // its samples. A fresh transcript leaves even custom plugin files intact.
   function loadSamples(target: Recipe, values: typeof reading) {
-    for (const name of Object.keys(library) as Plugin[]) guide.setData(name, values(target, name));
+    for (const name of Object.keys(library) as Plugin[]) {
+      if (name === "service" && target === "qwen") continue;
+      guide.setData(name, values(target, name));
+    }
   }
 
   function load(target: Recipe, initial = false) {
@@ -193,6 +186,7 @@ function App({ guide, files, library, local }: Props) {
   function reset() {
     const original = files.get(key)!;
     commit(original);
+    if (key === "qwen") return;
     setSamples((old) => ({ ...old, [key]: undefined }));
     loadSamples(key, defaults);
   }
@@ -220,7 +214,7 @@ function App({ guide, files, library, local }: Props) {
             </span>
             <span className="sim">
               {key === "qwen"
-                ? "Browser inference"
+                ? "Local coding session"
                 : key === "claude"
                   ? "Local connector"
                   : "Simulated session"}
@@ -259,22 +253,11 @@ function App({ guide, files, library, local }: Props) {
         <Terminal {...{ player, guide, screen, columns, setColumns }} title={live ? recipe.label : undefined}>
           {key === "qwen" ? (
             <Qwen
+              key={revision}
               guide={guide}
-              original={files.get("qwen")!}
-              draft={dirty}
-              busy={busy}
-              verified={verified}
-              checked={checked}
-              source={source}
-              sample={reading("qwen", "health")}
-              show={(value) => changeSample("health", value)}
-              apply={(text, restart) => {
-                const ok = apply(text, "qwen", restart ? "qwen" : undefined);
-                if (ok && restart) {
-                  verified(undefined);
-                  changeSample("health", defaults("qwen", "health"));
-                }
-                return ok;
+              files={library.service}
+              reset={() => {
+                if (apply(source, "qwen", "qwen")) restart((n) => n + 1);
               }}
             />
           ) : key === "claude" ? (
@@ -315,11 +298,17 @@ function App({ guide, files, library, local }: Props) {
           <div className="file-buttons">
             <button aria-expanded={expanded} aria-controls="editor" onClick={() => expand(!expanded)}>
               <Icon name="code" />
-              {expanded ? "Hide config" : dirty ? "Edit draft" : "Edit config"}
+              {expanded
+                ? "Hide config"
+                : dirty
+                  ? "Edit draft"
+                  : key === "qwen"
+                    ? "Edit Candybar"
+                    : "Edit config"}
             </button>
             <button
               className="primary"
-              disabled={running || dirty || !screen || (key === "qwen" && !checked)}
+              disabled={dirty || !screen}
               onClick={() => {
                 try {
                   const filename = download(guide.download());
@@ -330,13 +319,11 @@ function App({ guide, files, library, local }: Props) {
               }}
             >
               <Icon name="download" />
-              {key === "qwen"
-                ? "Get verified kit"
-                : plugins.length
-                  ? plugins.length === 1
-                    ? `Get ${plugins[0]} kit`
-                    : "Get plugin kit"
-                  : "Get config"}
+              {plugins.length
+                ? plugins.length === 1
+                  ? `Get ${plugins[0]} kit`
+                  : "Get plugin kit"
+                : "Get config"}
             </button>
           </div>
         </div>
@@ -374,12 +361,14 @@ function App({ guide, files, library, local }: Props) {
           <label htmlFor="text">config.json5</label>
           <textarea
             id="text"
-            readOnly={running}
             spellCheck="false"
             value={draft}
             rows={Math.min(16, Math.max(6, draft.split("\n").length))}
             onChange={(e) => {
-              edit({ ...drafts, [key]: e.target.value === source ? undefined : e.target.value });
+              edit({
+                ...drafts,
+                [key]: e.target.value === source ? undefined : e.target.value,
+              });
               setError("");
             }}
           />
@@ -388,16 +377,14 @@ function App({ guide, files, library, local }: Props) {
             config locally.
           </p>
           <div className="options">
-            <button className="primary" disabled={running} onClick={() => commit(draft)}>
+            <button className="primary" onClick={() => commit(draft)}>
               Apply config
             </button>
             <button onClick={() => void copy(draft)}>
               <Icon name="copy" />
               Copy text
             </button>
-            <button disabled={running} onClick={reset}>
-              Reset recipe
-            </button>
+            <button onClick={reset}>Reset recipe</button>
             <a className="under" href="#guide">
               Where does this go? ↓
             </a>
@@ -432,23 +419,24 @@ function App({ guide, files, library, local }: Props) {
             ))}
           </div>
         )}
-        {key === "qwen" && !checked && (
+        {plugins.length > 0 && (
           <p className="hint">
-            The kit unlocks when Qwen tests this exact config successfully. For an editable starting point,{" "}
-            <a href="?recipe=rollout#demo" onClick={(e) => follow(e.nativeEvent, "rollout")}>
-              open the working rollout recipe
-            </a>
-            .
-          </p>
-        )}
-        {plugins.length > 0 && (key !== "qwen" || checked) && (
-          <p className="hint">
-            The ZIP includes the current sample data, plugin files and config. Unpack it in a new folder. Copy{" "}
-            {plugins.map((name) => (
-              <code key={name}>plugins/{name}/ </code>
-            ))}{" "}
-            beside your user config and merge the settings. Replace the samples with your own data before
-            relying on the readings.{" "}
+            {key === "qwen" && plugins.includes("service") ? (
+              <>
+                The kit includes the current website and the Candybar monitor. Unzip into an empty directory
+                and run <code>node plugins/service/serve.mjs</code> with Node 20.19+.{" "}
+              </>
+            ) : (
+              <>
+                The ZIP includes the current sample data, plugin files and config. Unpack it in a new folder.
+                Copy{" "}
+                {plugins.map((name) => (
+                  <code key={name}>plugins/{name}/ </code>
+                ))}{" "}
+                beside your user config and merge the settings. Replace the samples with your own data before
+                relying on the readings.{" "}
+              </>
+            )}
             <a href="./docs/segment-authoring.html#a-segment-another-program-ships-plugins">
               Author a plugin →
             </a>
@@ -502,7 +490,7 @@ export async function boot(loading: Promise<Guide>) {
     const { recipes: sources, plugins: library } = (await response.json()) as Examples;
     const files = new Map(
       keys.map((key) => {
-        const text = key === "qwen" ? challenge(sources.rollout) : sources[key];
+        const text = sources[key];
         guide.describe(text);
         return [key, text] as const;
       }),

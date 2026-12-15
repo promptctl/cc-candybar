@@ -16,7 +16,8 @@ import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { WebSocket } from "ws";
-import { challenge, checkRelease, probes, repair, target, type Report } from "../../site/repair";
+import { turn } from "../../site/repair";
+import type { Observation } from "../../site/activity";
 
 jest.setTimeout(60_000);
 
@@ -175,7 +176,7 @@ describe("the dev server", () => {
       const linked = fs.readFileSync(file, "utf8").matchAll(/\]\((\.\.?\/[^)#]*)/g);
       for (const match of linked) expect(fs.statSync(path.resolve(path.dirname(file), match[1]!)).size).toBeGreaterThan(0);
     }
-    for (const asset of ["guide.js", "qwen.js", "web-llm.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
+    for (const asset of ["guide.js", "console.js", "xterm.css", "qwen.js", "web-llm.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
       expect(fs.statSync(path.join(built, asset)).size).toBeGreaterThan(0);
   });
 
@@ -478,47 +479,64 @@ test("plugin files update the bar and travel with the applied configuration", ()
   `);
 });
 
-test("a tool-driven repair changes the rendered release, the exported kit and only this session", async () => {
-  const broken = challenge(fs.readFileSync(path.join(ROOT, "examples/plugin-rollout.json5"), "utf8"));
-  expect(checkRelease(broken).filter(r => !r.passed).map(r => r.label)).toEqual(["Old release", "Newer release"]);
-  // The inference boundary supplies the decisions. The tools, template engine,
-  // transcript, rendered bar and exported files are the ones the guide uses.
-  const calls = ["Test", "Edit ne $d.release $h.release", "Test", "Edit eq $d.release $h.release", "Test"];
-  const events: Report[] = [];
-  const prompts: string[] = [];
-  await repair({ source: broken, hint: "" }, async prompt => {
-    prompts.push(prompt);
-    return { call: calls.shift()!, input: 100, output: 3 };
-  }, event => events.push(event), Date.now);
-  expect(prompts[1]).toContain("Old release expected previous but got verified");
-  expect(prompts[3]).toContain("Current expected verified but got previous");
-  expect(events.at(-1)).toMatchObject({ type: "result", summary: "7/7 passed" });
+test("the monitor reports a broken service before inference, tracks failures and exports the edited site", async () => {
+  const source = fs.readFileSync(path.join(ROOT, "examples/plugins/service/index.html"), "utf8");
+  const events: Observation[] = [];
+  const edits: string[] = [];
+  await turn("Change the link", {
+    id: "turn-1", source, history: "", inspect: () => "No evidence yet",
+    write(html) { edits.push(html);return "Saved"; },
+    preview() {}, output() {}, record(e) { events.push(e); }, now: Date.now,
+  }, async request => ({
+    type: "done", content: request.grammar ? "EDIT" : source.replace("/book", "/tickets"), input: 100, output: 5,
+  }));
   probeGuide(`
-    import { createEngine, sprigDicts } from "@promptctl/go-template-js";
-    import JSON5 from "json5";
-    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name, files);
-    let source = ${JSON.stringify(broken)};
-    guide.apply(source, "qwen");
-    guide.setData("deploy", '${JSON.stringify(target)}');
-    guide.setData("health", '${JSON.stringify(probes[0].data)}');
-    await until("✓ HTTP 200");
-    for (const report of ${JSON.stringify(events)}) {
-      guide.record([report.event]);
-      if (report.type === "result" && report.source !== source) {
-        source = report.source;
-        guide.apply(source);
-      }
-    }
-    const repaired = await until("Still serving r41");
-    const activity = text(await until("Edit"));
-    assert.match(activity, /Test/);
-    assert.match(activity, /Qwen/);
+    const {Service,tests} = await import(${JSON.stringify(path.join(ROOT, "examples/plugins/service/app.mjs"))});
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
+    const files=examples.plugins.service;
+    const boot = (html) => {
+      guide.installPlugin("service", {...files, "index.html":html});
+      return new Service(html,files["poster.css"]);
+    };
+    const publish = service => guide.setData("service",JSON.stringify(service.snapshot()));
+    const app=boot(files["index.html"]);
+    guide.apply(examples.recipes.qwen, "qwen");
+    publish(app);
+    assert.equal(app.get("/book").status,404);
+    const initial=text(await until("/health 503"));
+    assert.match(initial,/Server running/);
+    assert.match(initial,/1 warn/);
+    assert.match(initial,/2 pass · 2 fail/);
+    await until("0 tokens");
+    app.get("/health");
+    publish(app);
+    await until("2/2 failed");
+    const brokenZip = unzipSync(new Uint8Array(guide.download().bytes));
+    assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),app.get("/").body);
+    app.state = "stopped";
+    assert.equal(app.get("/health"),null);
+    publish(app);
+    await until("/health offline");
+    const invalid=boot("<h1>Nothing to click</h1>");
+    publish(invalid);
+    const crash=text(await until("Server failed"));
+    assert.match(crash,/1 err/);
+    assert.equal(invalid.get("/"),null);
+    assert.ok(invalid.app.logs.some(line=>line.startsWith("ERROR")));
+    guide.record(${JSON.stringify(events)});
+    const running = boot(${JSON.stringify(edits[0])});
+    publish(running);
+    const repaired=text(await until("/health 200"));
+    assert.match(repaired,/4 pass · 0 fail/);
+    await until("Edit");
+    await until("210 tokens");
+    assert.match(repaired,/100\\/4,096/);
+    assert.equal(running.get(running.app.href).status,200);
+    assert.ok(tests(running.app).every(test=>test.passed));
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
-    const exported = strFromU8(bundle["config.json5"]);
-    assert.equal(exported, repaired.source);
-    const rule = createEngine({fromString:s=>s, funcs:sprigDicts()}).parse(JSON5.parse(exported).variables.probeState.template);
-    const data = name => ({ data: JSON.parse(strFromU8(bundle["plugins/"+name+"/"+name+".json"])) });
-    assert.equal(rule.evaluate({plugins:{deploy:data("deploy"), health:data("health")}}).join("").trim(), "previous");
+    assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
+    assert.equal(strFromU8(bundle["plugins/service/index.html"]),running.get("/").body);
+    assert.equal(strFromU8(bundle["plugins/service/app.mjs"]),example("plugins/service/app.mjs"));
 
     // An aggregate scans the whole Claude projects directory. A fresh live
     // source must be empty even if another session was just billing tokens.

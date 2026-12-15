@@ -12,10 +12,21 @@ export class LiveSession {
 
   constructor(readonly source: LiveSource) {
     this.model = source === "qwen" ? qwen.name : "Claude Code";
+    if (source === "qwen")
+      this.context = {
+        context_window_size: qwen.context,
+        current_usage: {
+          input_tokens: 0,
+          cache_creation_input_tokens: 0,
+          cache_read_input_tokens: 0,
+        },
+        used_percentage: 0,
+        remaining_percentage: 100,
+      };
   }
 
   hook(): ClaudeHookData {
-    const cwd = this.source === "qwen" ? "/release-check" : "/local-session";
+    const cwd = this.source === "qwen" ? "/afterglow" : "/local-session";
     return {
       hook_event_name: "Status",
       session_id: this.id,
@@ -30,7 +41,11 @@ export class LiveSession {
   append(events: readonly Observation[]) {
     const { cwd } = this.hook();
     const records = events.map((event) => {
-      const base = { timestamp: new Date(event.at).toISOString(), sessionId: this.id, cwd };
+      const base = {
+        timestamp: new Date(event.at).toISOString(),
+        sessionId: this.id,
+        cwd,
+      };
       if (event.kind === "response") {
         if (event.model) this.model = event.model;
         if (this.source === "qwen" && event.usage) {
@@ -53,13 +68,22 @@ export class LiveSession {
             id: event.message,
             usage: event.usage,
             stop_reason: event.stop,
-            content: event.calls.map(({ id, name }) => ({ type: "tool_use", id, name, input: {} })),
+            content: event.calls.map(({ id, name }) => ({
+              type: "tool_use",
+              id,
+              name,
+              input: {},
+            })),
           },
         };
       }
       const content =
         event.kind === "result"
-          ? event.ids.map((tool_use_id) => ({ type: "tool_result", tool_use_id, content: "" }))
+          ? event.ids.map((tool_use_id) => ({
+              type: "tool_result",
+              tool_use_id,
+              content: "",
+            }))
           : event.kind === "interrupt"
             ? "[Request interrupted by user]"
             : "Prompt";

@@ -90,6 +90,12 @@ importers:
       '@typescript-eslint/parser':
         specifier: ^8.39.0
         version: 8.59.1(eslint@9.39.4)(typescript@5.9.3)
+      '@xterm/addon-fit':
+        specifier: 0.11.0
+        version: 0.11.0
+      '@xterm/xterm':
+        specifier: 6.0.0
+        version: 6.0.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -189,6 +195,9 @@ importers:
       ws:
         specifier: 8.23.2
         version: 8.23.2
+      xterm-readline:
+        specifier: 2.0.0
+        version: 2.0.0(@xterm/xterm@6.0.0)
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -1547,6 +1556,12 @@ packages:
 
   '@webgpu/types@0.1.74':
     resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
+
+  '@xterm/addon-fit@0.11.0':
+    resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
+
+  '@xterm/xterm@6.0.0':
+    resolution: {integrity: sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==}
 
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
@@ -3729,6 +3744,11 @@ packages:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
     engines: {node: '>=0.4'}
 
+  xterm-readline@2.0.0:
+    resolution: {integrity: sha512-6IjNksKacrHr9tZuMQuK193exUBvn3zR/ZCEaicbygT8Q52J6u61wdco6JwWzY+K5A2MBgTk0/j2KtyuKo7yiw==}
+    peerDependencies:
+      '@xterm/xterm': ^5.5.0 || ^6.0.0
+
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
     engines: {node: '>=10'}
@@ -5130,6 +5150,10 @@ snapshots:
     optional: true
 
   '@webgpu/types@0.1.74': {}
+
+  '@xterm/addon-fit@0.11.0': {}
+
+  '@xterm/xterm@6.0.0': {}
 
   abort-controller@3.0.0:
     dependencies:
@@ -7381,6 +7405,11 @@ snapshots:
   ws@8.23.2: {}
 
   xtend@4.0.2: {}
+
+  xterm-readline@2.0.0(@xterm/xterm@6.0.0):
+    dependencies:
+      '@xterm/xterm': 6.0.0
+      string-width: 4.2.3
 
   y18n@5.0.8: {}
 

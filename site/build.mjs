@@ -79,7 +79,7 @@ const files = [
   ...Object.values(catalog.recipes).map(file => `examples/${file}`),
   ...Object.entries(catalog.plugins).flatMap(([name, assets]) =>
     Object.values(assets).map(file => `examples/plugins/${name}/${file}`)),
-  "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
+  "README.md", "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
   "docs/feeder-authoring.md", "docs/harmony.md", "examples/harmony.json5", "src/config/shell-env.ts",
   "docs/live-sessions.md", "site/activity.ts", "site/live-session.ts", "site/connector.ts", "site/repair.ts", "site/ui/qwen.worker.ts",
 ];
@@ -92,6 +92,11 @@ const ctx = await context({
       examples: path.join(here, "catalog.json") + "?examples",
       reader: path.join(here, "ui", "reader.ts"),
       article: path.join(here, "article.css"),
+      console: path.join(here, "ui", "console.ts"),
+      xterm: path.join(here, "..", "node_modules", "@xterm", "xterm", "css", "xterm.css"),
+      "XTERM-LICENSE": path.join(here, "..", "node_modules", "@xterm", "xterm", "LICENSE"),
+      "FIT-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-fit", "LICENSE"),
+      "READLINE-LICENSE": path.join(here, "..", "node_modules", "xterm-readline", "LICENSE-MIT"),
       guide: path.join(here, "ui", "index.tsx"),
       qwen: path.join(here, "ui", "qwen.worker.ts"),
       "web-llm": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "lib", "index.js") + "?download",
@@ -116,6 +121,14 @@ const ctx = await context({
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
       // Injecting the daemon's process shim selects its Node WASM loader.
       build.onResolve({ filter: /^@mlc-ai\/web-llm$/ }, () => ({ path: "./web-llm.js", external: true }));
+      // Load the terminal only when a visitor opens the coding session.
+      build.onResolve({ filter: /^\.\/console$/ }, (args) =>
+        args.kind === "dynamic-import" ? { path: "./console.js", external: true } : undefined);
+      // [LAW:no-shared-mutable-globals] The readline add-on otherwise persists
+      // prompts under "history", shared by every site on this Pages origin.
+      build.onLoad({ filter: /xterm-readline[/\\]lib[/\\]history\.js$/ }, ({ path: file }) => ({
+        contents: "const window = undefined;\n" + readFileSync(file, "utf8"), loader: "js",
+      }));
       build.onEnd(async result => {
         if (!result.errors.length) await connector(result.metafile.outputs);
       });
@@ -135,7 +148,7 @@ const ctx = await context({
         ]));
         return { loader: "copy", contents: JSON.stringify({ recipes, plugins }), watchFiles };
       });
-      build.onLoad({ filter: /\.(json5?|md|ts|m?js)$/ }, ({ path: file, suffix }) =>
+      build.onLoad({ filter: /\.(json5?|md|ts|m?js|html|css)$/ }, ({ path: file, suffix }) =>
         suffix === "?download" ? { contents: readFileSync(file), loader: "copy" } : undefined);
     },
   }],

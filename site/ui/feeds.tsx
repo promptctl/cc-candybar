@@ -12,6 +12,12 @@ const examples: Record<
     use: string;
   }
 > = {
+  service: {
+    initial: "Stopped",
+    choices: {},
+    run: () => "node plugins/service/serve.mjs",
+    use: "From the unzipped kit, run the demo site and write server and test readings beside its plugin.",
+  },
   deploy: {
     initial: "Staging",
     choices: {

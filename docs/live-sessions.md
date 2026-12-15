@@ -1,29 +1,54 @@
 # Live sessions
 
-Watch Candybar respond to a coding agent in two ways. [Run Qwen](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to fix a broken release check in this tab. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session you already have running on your computer.
+[Open Afterglow](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to investigate a ticket with a local coding agent. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session already running on your computer.
 
-## Fix a release check with Qwen
+## Take the on-call shift
 
-A deploy script asked for `r42`. An HTTP probe returned 200, but the server still runs `r41`. The broken template compares the desired release to itself. A green bar can hide a failed rollout.
+The box office has left you a message. Try the site in the preview. The terminal on the left is [xterm.js](https://xtermjs.org/) running a project console. You can type requests to Qwen or use the controls to check the site yourself.
 
-1. Open **Try Qwen** and select **Old release**. Look at the HTTP result in the bar.
-2. Choose **Run Qwen**. The first run downloads roughly 870 MB of model weights, plus the runtime. [WebLLM](https://github.com/mlc-ai/web-llm) runs [Qwen2.5 Coder 1.5B](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) on your GPU. Browser caching can make later runs faster.
-3. Watch the tool calls, token counts and change to `config.json5`. After a successful run the bar should warn that the server still serves `r41`. Select **Current** to see a matching response, then **No header** to see an unknown release.
-4. Choose **Get verified kit**. Unpack the ZIP in a fresh directory. It contains the tested config, the deploy and health plugins, and the selected sample data. The seven checks cover the release rule on fixtures. They tell you nothing about the health of a real server.
+The source pane shows the HTML served at `/`. Only Qwen can edit it. As the model writes, the editor follows its draft. The last saved page stays online until the edit completes. A save restarts the app, runs its tests and reloads the homepage. Green lines show what changed. Use `/undo` to restore the previous file.
 
-The model chooses among three tools. **Read** opens the release condition. **Edit** writes a comparison between a deployment field and a probe field. **Test** evaluates the current template with the same Go template library Candybar uses. Each result becomes input for the next decision. The model has seven calls and can fail. Give it a hint and try again, or inspect the [working release recipe](https://promptctl.github.io/cc-candybar/main/?recipe=rollout#demo).
+The server handles requests inside the tab. Candybar monitors it from the moment you open the project. You can investigate with the model idle or unavailable.
 
-The model and tools run locally in a worker. You need WebGPU with half-precision shader support, available GPU memory and access to the model downloads. No API key is required. Stop terminates the worker. Running again starts from the broken sample. Your hint and edits stay in the tab. The model can change only that comparison in the example.
+| Watch the bar | What it measures |
+|---|---|
+| Server and boot | Process state and counts of warnings and errors from the last start |
+| /health | Latest response and failed probes out of all probes since startup |
+| Tests | Checks passing and failing against the saved file |
+| Tokens | Qwen's reported input and output tokens across calls in the session |
+| Context | Input size for the latest model call and its context capacity |
+| Activity | Tools the model called, with a check when a call returned |
 
-## Put the check to work
+A running server can be unhealthy. A completed tool can report failing tests. The monitor reads these outcomes directly from the app.
 
-Set `env` and `release` in `plugins/deploy/deploy.json` from your deployment process. Configure your health endpoint to return its running version in the `X-Release-ID` header. From the unpacked directory, run the probe with your environment and endpoint.
+## Use the terminal
+
+| Input | Action |
+|---|---|
+| A message | Let Qwen choose how to respond |
+| `/edit` followed by a request | Ask Qwen to change the open file |
+| `/logs`, `/access` | Read startup messages or recent requests |
+| `/routes`, `/source` | Inspect available paths or the saved page |
+| `/health`, `/test` | Probe the app or run its checks |
+| `/stop`, `/restart` | Stop the server or start it with the saved file |
+| `/undo` | Swap the latest edit with the previous version |
+| `Ctrl+C` | Interrupt inference or clear a pending command |
+
+The console operates on the sample project. Commands stay inside the browser. Reset starts over with the original files and an empty history. Download your changes before leaving the session.
+
+On the first message, [WebLLM](https://github.com/mlc-ai/web-llm) downloads roughly 870 MB of [Qwen2.5 Coder 1.5B weights](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) plus the runtime. You need WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key. The agent sees the open document and recent conversation. It can make mistakes. Check the running page, logs and tests as you go.
+
+## Use the monitor in a real terminal
+
+Choose **Get service kit** at any point. The ZIP contains your saved site, the [monitor layout](../examples/plugin-service.json5), [service plugin](../examples/plugins/service/plugin.json5), and [Node host](../examples/plugins/service/serve.mjs). Unpack it into an empty directory and run the example with Node.js 20.19 or newer.
 
 ```bash
-node plugins/health/probe.mjs production https://example.com/health
+node plugins/service/serve.mjs
 ```
 
-The probe records one response. Run it again after each rollout. A staging response leaves a production check pending. A missing release ID leaves the release unknown. Use [the plugin guide](./segment-authoring.md#a-segment-another-program-ships-plugins) to integrate the files with your existing layout.
+Open the printed loopback URL to try the same page over HTTP. The server updates `plugins/service/service.json` every two seconds. Ctrl+C stops the server and publishes the stopped state. In another terminal, [install Candybar](../README.md) and use the included config or merge the plugin and segments into your existing layout. Keep the plugin folder beside your config.
+
+To monitor a different service, write your readings in the same [data format](../examples/plugins/service/service.json). Keep the counters for the lifetime of each process. See [authoring a plugin](./segment-authoring.md#a-segment-another-program-ships-plugins) for how to integrate it.
 
 ## Follow a local Claude Code session
 
@@ -44,6 +69,6 @@ The viewer is read-only. The socket carries model and usage information, timing,
 
 ## Trace a tool from call to cell
 
-The [Qwen worker](../site/ui/qwen.worker.ts) runs the [tool loop](../site/repair.ts). The connector reads complete JSONL records and [selects activity fields](../site/activity.ts) before sending them over the loopback socket. Both sources supply the same events to the [browser session](../site/live-session.ts).
+The [Qwen worker](../site/ui/qwen.worker.ts) runs model inference for the [tool loop](../site/repair.ts). The connector reads complete JSONL records and [selects activity fields](../site/activity.ts) before sending them over the loopback socket. Both sources supply the same events to the [browser session](../site/live-session.ts).
 
 Pair every call with its result using the same ID. Two concurrent calls can complete in either order. Start a fresh turn on a prompt and keep tool completion separate from the outcome of a check. Candybar's ordinary activity segment reads this stream and draws the tally. For a persistent integration, see [authoring a feeder](./feeder-authoring.md).
