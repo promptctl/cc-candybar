@@ -175,13 +175,16 @@ export function requestedTurn(
   return collector.referenceSession(req.sighting.sessionId);
 }
 
-// [LAW:single-enforcer] A session's context turn for a request that just
-// arrived, and the renderer the session selects once it has run: the one way
-// a new request's data reaches the renderer, whether a draw follows (a
-// statusline) or none does (a launch's birth). A session moving to another
-// renderer carries its latest data there itself (src/daemon/daemon.ts). The
-// world state is read when the turn's slot comes, and no event is made once
-// the daemon's close has begun.
+// [LAW:single-enforcer] Check for close in the mailbox slot. Teardown
+// could have begun closing the views while the context or draw waited.
+const unlessClosing =
+  (closing: AbortSignal, event: () => Notification) => (): Made =>
+    closing.aborted
+      ? failureOf(new DaemonClosing("render"))
+      : { kind: "event", event: event() };
+
+// [LAW:single-enforcer] A launch stops at the same context turn that
+// selects the renderer for a statusline's draw.
 export async function contextTurn(
   host: RendererHost,
   collector: Pick<Collector<CheckedRenderRequest>, "documentOf">,
@@ -198,16 +201,12 @@ export async function contextTurn(
     ...ADMISSION[arrival.kind],
   });
   const configured = await host.answer(
-    (): Made =>
-      closing.aborted
-        ? failureOf(new DaemonClosing("render"))
-        : {
-            kind: "event",
-            event: contextNotice({
-              context: req,
-              worldState: collector.documentOf(req.sighting.sessionId),
-            }),
-          },
+    unlessClosing(closing, () =>
+      contextNotice({
+        context: req,
+        worldState: collector.documentOf(req.sighting.sessionId),
+      }),
+    ),
   );
   return !closing.aborted
     ? selectedAfterContext(
@@ -290,14 +289,6 @@ export async function answerStatusline(
   }
 
   async function answered(): Promise<StatuslineAnswer> {
-    // [LAW:single-enforcer] Each of the request's events is made as its slot
-    // comes, so its contents are read then, not when the request arrived, and
-    // none is made once the daemon's close has begun: the teardown is closing
-    // the views it would open or draw into.
-    const unlessClosing = (event: () => Notification) => (): Made =>
-      closing.aborted
-        ? failureOf(new DaemonClosing("render"))
-        : { kind: "event", event: event() };
     const abandoned = (): boolean => !closing.aborted && recipient.gone();
     // The request references its session from its context to its answer,
     // draw included.
@@ -343,7 +334,11 @@ export async function answerStatusline(
     // reply has a recipient, and the frame it presents is the request's answer.
     // A draw that presents nothing, or threw, ends the request with its cause.
     const drawOnce = async (): Promise<Ending> => {
-      const draw = unlessClosing(() => ({ kind: "request", id, context: req }));
+      const draw = unlessClosing(closing, () => ({
+        kind: "request",
+        id,
+        context: req,
+      }));
       // [LAW:no-ambient-temporal-coupling] Admit the draw only while the reply
       // has a recipient. A closure or deadline can land while the mailbox is
       // serving something else.
