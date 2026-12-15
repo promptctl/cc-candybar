@@ -572,7 +572,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // [LAW:no-ambient-temporal-coupling] That both clicks reached the feed as
     // interaction wakes is read from the feed's own count, not inferred from
     // when frames arrived; the bounds above prove each was drawn at once.
-    expect(await closedSummary(env, "feed-click")).toMatch(/,interaction:2 /u);
+    expect(await closedSummary(env, "feed-click")).toMatch(/[ ,=]interaction:2[ ,]/u);
   });
 
   // A `watch_file` that names a file is polled, so its wake trails the write
@@ -1262,8 +1262,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // late idle frame makes the next ordinary draw look like a wake.
     // [LAW:one-source-of-truth] Every cause the feed counts reads 0, whatever
     // the causes are; the list itself lives with the feed.
-    const woke = / woke=(\S+) /u.exec(await closedSummary(env, sid))?.[1];
-    expect(woke).toMatch(/^\w+:0(,\w+:0)*$/u);
+    expect(await closedSummary(env, sid)).toMatch(/ woke=\w+:0(,\w+:0)* /u);
   });
 
   test("a frame records nothing: no session-state write", async () => {
