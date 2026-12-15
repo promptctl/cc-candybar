@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a10d7b1372a73177bd526f11462aee57858744b5",
+      "timestamp": "2026-12-15T11:21:44.506Z",
+      "commits": [
+        {
+          "sha": "a10d7b1372a73177bd526f11462aee57858744b5",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-15T11:19:42Z",
+          "message": "chore(release): set `package.json` to 1.284.2\n\n## [1.284.2](https://github.com/promptctl/cc-candybar/compare/v1.284.1...v1.284.2) (2026-12-15)\n\n### Bug Fixes\n\n* **config:** one broken config file never takes the others down ([#1121](https://github.com/promptctl/cc-candybar/issues/1121)) ([dd14533](https://github.com/promptctl/cc-candybar/commit/dd145338b6aba63399a897afe3fc3d4af14111f6))\n\n### Performance Improvements\n\n* **config:** a load judges each template once while a config that passed it lives ([#1126](https://github.com/promptctl/cc-candybar/issues/1126)) ([52a7e62](https://github.com/promptctl/cc-candybar/commit/52a7e624d44e0b58de1b3a1863280f11bd697f6c))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1123",
       "ref": "refs/pull/1123/merge",
       "sha": "9947afeeb682734fab3fb17480959d65f88e317f",
@@ -63,21 +78,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-15T03:40:29-07:00",
           "message": "ci: run the worker tier in 8 shards so each finishes inside its 4-minute budget\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "52a7e624d44e0b58de1b3a1863280f11bd697f6c",
-      "timestamp": "2026-12-15T11:16:02.172Z",
-      "commits": [
-        {
-          "sha": "52a7e624d44e0b58de1b3a1863280f11bd697f6c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T04:14:30-07:00",
-          "message": "perf(config): a load judges each template once while a config that passed it lives (#1126)\n\n* perf(config): a load judges each template once while a config that passed it lives\n\nA write judges its chain several times (the renderer's proof before and after,\nthe host's landing before and after, the reload), each a full parse of every\ntemplate. The judge now reads the verdicts of live configs judged in an\nidentical helper scope and parses only what none passed. Each config holds its\nown texts' verdicts, so nothing a load parsed outlives it. The build and the\njudge walk one enumeration of template sites.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(config): key the judge's scopes by their bodies, so the portable renderer imports no node:crypto\n\n* refactor(config): the build and the load's judge fold one walk of the template sites and scopes\n\n* fix(config): keep the judge's live-dependent counts off the replayed config-loaded line\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
         }
       ]
     },
