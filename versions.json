@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "2308fde30ae6dc7e670390bad1c61a6dfdc515fb",
-      "timestamp": "2026-12-15T20:05:21.051Z",
+      "sha": "f679c1fa9169065f5a282ab1bc4fe3885484c697",
+      "timestamp": "2026-12-15T20:07:56.301Z",
       "commits": [
         {
-          "sha": "2308fde30ae6dc7e670390bad1c61a6dfdc515fb",
+          "sha": "f679c1fa9169065f5a282ab1bc4fe3885484c697",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T20:03:45Z",
-          "message": "Merge c62646627c69e5866f6aadc0070680f1a089dbca into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T20:06:17Z",
+          "message": "Merge 11c1526a75996dc543846a4b18bb0d0cdb054c49 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "11c1526a75996dc543846a4b18bb0d0cdb054c49",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T13:06:04-07:00",
+          "message": "fix(site): reflect GPU availability and model state when replaying the tour (candybar-live-bar-61r6.y8x)\n"
         },
         {
           "sha": "c62646627c69e5866f6aadc0070680f1a089dbca",
