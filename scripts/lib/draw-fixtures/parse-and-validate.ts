@@ -15,12 +15,10 @@ import {
   type AuthoredConfig,
   type Renderable,
 } from "../../../src/config/dsl-loader";
-import type {
-  DslConfig,
-  ValidatedConfig,
-} from "../../../src/config/dsl-types";
+import type { DslConfig, ValidatedConfig } from "../../../src/config/dsl-types";
 import { IDENTITY } from "@promptctl/rich-js";
 import { STYLE_FLOOR } from "../../../src/themes/policy";
+import { NO_ADDRESSED } from "../../../src/config/loader/addressed";
 
 // A test's own slice alone.
 export const EMPTY_DEFAULT: DslConfig = {
@@ -33,6 +31,7 @@ export const EMPTY_DEFAULT: DslConfig = {
   presets: {},
   helpers: {},
   themeDefaults: {},
+  placements: NO_ADDRESSED,
 };
 
 // [LAW:verifiable-goals] A fixture requesting a complete config should fail

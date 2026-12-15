@@ -1303,6 +1303,7 @@ const C290 = new Set([
   "presets",
   "themeDefaults",
   "helpers",
+  "placements",
   "variables",
   "segments",
 ]);
@@ -5164,6 +5165,34 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
     ),
   };
 }
+function read_Readonly_Record_string_SettingValue_2(v: unknown) {
+  const o = w.openFields(v);
+  return {
+    ...w.rest(o, C5, (k: string) => k, read_SettingValue),
+  };
+}
+function read_Readonly_Record_string_Readonly_Record_s_2(v: unknown) {
+  const o = w.openFields(v);
+  return {
+    ...w.rest(
+      o,
+      C5,
+      (k: string) => k,
+      read_Readonly_Record_string_SettingValue_2,
+    ),
+  };
+}
+function read_Readonly_Record_string_Readonly_Record_s(v: unknown) {
+  const o = w.openFields(v);
+  return {
+    ...w.rest(
+      o,
+      C5,
+      (k: string) => k,
+      read_Readonly_Record_string_Readonly_Record_s_2,
+    ),
+  };
+}
 function read_string_number_boolean(v: unknown) {
   if (typeof v === "string") return w.string(v);
   if (typeof v === "number") return w.number(v);
@@ -5521,6 +5550,11 @@ function read_AuthoredDslConfig(v: unknown): AuthoredDslConfig {
       read_Readonly_Record_string_Partial_Pick_Glob,
     ),
     helpers: w.field(o, "helpers", read_Readonly_Record_string_string),
+    ...w.optional(
+      o,
+      "placements",
+      read_Readonly_Record_string_Readonly_Record_s,
+    ),
     variables: w.field(
       o,
       "variables",

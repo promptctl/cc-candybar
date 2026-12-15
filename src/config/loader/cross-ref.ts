@@ -502,6 +502,7 @@ export function validateCrossReferences(
   for (const [key, tree] of rendered) {
     checkPlacementCounts(tree, key, findKeyLine(ctx.source, key.split(".")));
   }
+  checkAddressedSettings(ctx, cfg, authored, presence, rendered);
   // [LAW:no-silent-failure] Every placement the bar drops (loader/unplaced.ts)
   // is reported: one this file wrote above, at its own line; one a layer below
   // wrote, here, for the loader to report against the file that wrote it
@@ -726,33 +727,103 @@ function checkPlacementSettings(
   line: number | undefined,
 ): void {
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
-  for (const [setting, value] of Object.entries(node.settings ?? {})) {
+  const report = (suffix: string): void => {
+    ctx.issues.push({ path: layoutKey, message: `${where}${suffix}`, line });
+  };
+  settingDomainProblems(declared, node.name, node.settings ?? {}).forEach((m) =>
+    report(` ${m}`),
+  );
+  settingRelationProblems(declared, node).forEach(report);
+}
+
+// What a placement's settings say that its segment cannot hold: a setting it
+// does not declare, or a value outside its domain.
+function settingDomainProblems(
+  declared: Readonly<Record<string, SettingDecl>>,
+  segment: string,
+  settings: Readonly<Record<string, SettingValue>>,
+): readonly string[] {
+  return Object.entries(settings).flatMap(([setting, value]) => {
     const decl = ownValue(declared, setting);
-    const problem =
-      decl === undefined
-        ? `sets "${setting}", which segment "${node.name}" does not declare (it has: ${Object.keys(declared).join(", ")})`
-        : inSettingDomain(decl, value)
-          ? undefined
-          : `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`;
-    if (problem !== undefined) {
-      ctx.issues.push({
-        path: layoutKey,
-        message: `${where} ${problem}`,
-        line,
-      });
-    }
-  }
-  // Values out of their domains were reported above; the relations are asked
-  // of the placement's resolved values only once every one is a member.
+    return decl === undefined
+      ? [
+          `sets "${setting}", which segment "${segment}" does not declare (it has: ${Object.keys(declared).join(", ")})`,
+        ]
+      : inSettingDomain(decl, value)
+        ? []
+        : [
+            `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`,
+          ];
+  });
+}
+
+// [LAW:single-enforcer] The relations between a placement's settings, asked
+// once of its resolved values, whichever level and form set each, and only
+// once every one is a member (an out-of-domain value is reported above).
+function settingRelationProblems(
+  declared: Readonly<Record<string, SettingDecl>>,
+  node: SegmentNode,
+): readonly string[] {
   const resolved = Object.fromEntries(
     Object.entries(declared).map(([n, d]) => [n, settingBeneath(node, n, d)]),
   );
   const members = Object.entries(resolved).every(([n, v]) =>
     inSettingDomain(declared[n]!, v),
   );
-  if (!members || relationsReported(declared)) return;
-  for (const { message } of settingOrderProblems(declared, resolved)) {
-    ctx.issues.push({ path: layoutKey, message: `${where}: ${message}`, line });
+  if (!members || relationsReported(declared)) return [];
+  return settingOrderProblems(declared, resolved).map(
+    ({ message }) => `: ${message}`,
+  );
+}
+
+// [LAW:single-enforcer] The settings a file holds by address are checked as a
+// node's are: against the segment's declaration, its domains, and, once
+// settled into each placement the trees render at the address, the relations
+// between them. An address naming a segment under a plugin absent here is
+// data, as a placement of one is; one nothing declares is broken.
+function checkAddressedSettings(
+  ctx: ValidateCtx,
+  cfg: DslConfig,
+  authored: RawDslConfig,
+  presence: (name: string) => SegmentPresence,
+  rendered: ReadonlyMap<string, LayoutNode>,
+): void {
+  for (const [id, segments] of Object.entries(authored.placements ?? {})) {
+    for (const [segment, settings] of Object.entries(segments)) {
+      const path = ["placements", id, segment];
+      const at = path.join(".");
+      const line = findKeyLine(ctx.source, path);
+      const report = (message: string): void => {
+        ctx.issues.push({ path: at, message, line });
+      };
+      const placed = presence(segment);
+      if (placed.kind !== "declared") {
+        if (reportable(placed))
+          report(
+            unplacedMessage(`placements.${id}`, segment, cfg.segments, placed),
+          );
+        continue;
+      }
+      const declared = settingsOf(
+        ownValue(cfg.segments, segment) ?? {},
+        cfg.styles,
+      );
+      const where = `${at}: placement "${id}" of segment "${segment}"`;
+      settingDomainProblems(declared, segment, settings).forEach((m) =>
+        report(`${where} ${m}`),
+      );
+      // Relations are judged on each placement the address settles into.
+      for (const [key, tree] of rendered)
+        for (const node of walkNodes(tree))
+          if (
+            node.kind === "segment" &&
+            node.name === segment &&
+            placementId(node) === id
+          )
+            settingRelationProblems(declared, node).forEach((m) =>
+              report(`${where}, as placed in ${key}${m}`),
+            );
+    }
   }
 }
 

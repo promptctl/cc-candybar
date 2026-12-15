@@ -1611,7 +1611,7 @@ function releaseSaved(
 // [LAW:single-enforcer] A placement's value re-crosses the gate its control's
 // click passed, as a display setting's does.
 const placementLog = (p: PlacementDraft): string =>
-  `${p.preset}/${p.id}.settings.${p.setting}=${settingSpelling(p.value)}`;
+  `placements.${p.address.id}.${p.address.segment}.${p.setting}=${settingSpelling(p.value)}`;
 
 function gatePlacements(
   verb: string,
@@ -1656,7 +1656,14 @@ const savePreset: VerbHandler = (args, ctx) => {
     snapshot.from,
     snapshot.globals,
     picks,
-    snapshot.placements,
+    // A new preset is a copy of a layout, so the settings its placements
+    // take are written on the copy's nodes: an address would reach every
+    // preset placing it, not the one being made.
+    snapshot.placements.map(({ address, setting, value }) => ({
+      id: address.id,
+      setting,
+      value,
+    })),
   );
   ctx.sessionState.set(sid, SETTINGS.preset.sessionKey, name);
   releaseSaved(ctx, written, {

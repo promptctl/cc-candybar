@@ -68,29 +68,80 @@ export function placementOfKeyScope(
       };
 }
 
-// The setting key is shared by the wrench, authored actions and persisted picks.
-export function placementDraftKey(
-  placement: PlacementIdentity,
+// [LAW:one-source-of-truth] Where a per-segment setting lives: the placement
+// id and the segment it places, and no preset. One address names the
+// setting in every file (`placements.<id>.<segment>.<setting>`), in the
+// session's own file and in its key, so a level can hold one segment's
+// setting without holding any part of the arrangement, and every preset
+// that places the address draws it.
+export interface PlacementAddress {
+  readonly id: string;
+  readonly segment: string;
+}
+
+// A per-segment setting: its address and the setting's name there.
+export interface PlacementSetting {
+  readonly address: PlacementAddress;
+  readonly setting: string;
+}
+
+const addressScope = ({ id, segment }: PlacementAddress): string =>
+  `d${escapedIdent(id)}.s${escapedIdent(segment)}`;
+
+function addressOfScope(scope: string): PlacementAddress | undefined {
+  const [id, segment, ...more] = scope.split(".");
+  if (
+    id === undefined ||
+    segment === undefined ||
+    more.length > 0 ||
+    !id.startsWith("d") ||
+    !segment.startsWith("s")
+  )
+    return undefined;
+  const parsedId = unescapedIdent(id.slice(1));
+  const parsedSegment = unescapedIdent(segment.slice(1));
+  return parsedId === undefined || parsedSegment === undefined
+    ? undefined
+    : { id: parsedId, segment: parsedSegment };
+}
+
+// [LAW:single-enforcer] The one spelling of a per-segment setting's session
+// key, shared by the wrench, authored actions and the session's own file; its
+// inverse is `placementSettingOfKey`. A qualified look takes a branch of its
+// own so the key stays a template field path even when the segment also
+// declares a setting literally named "look".
+export function placementSettingKey(
+  address: PlacementAddress,
   setting: string,
 ): string {
-  // A separate branch keeps the variable a template field path, even when
-  // the segment also declares a setting literally named "look".
-  const scope = placementKeyScope(placement);
+  const scope = addressScope(address);
   const name = setting.slice("look:".length);
   return setting === qualifiedLook(name)
     ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}`
     : `${PLACEMENT_DRAFT_NS}${scope}.${setting}`;
 }
 
-export function isPlacementSetting(key: string): boolean {
-  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
+// [LAW:parse-dont-validate] The setting a key names, or undefined for a key
+// `placementSettingKey` never spells.
+export function placementSettingOfKey(
+  key: string,
+): PlacementSetting | undefined {
+  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return undefined;
   const end = key.lastIndexOf(".");
   const scope = key.slice(PLACEMENT_DRAFT_NS.length, end);
   const name = key.slice(end + 1);
-  if (scope.startsWith("look."))
-    return (
-      qualifiedLook(name) !== undefined &&
-      placementOfKeyScope(scope.slice("look.".length)) !== undefined
-    );
-  return IDENTIFIER.test(name) && placementOfKeyScope(scope) !== undefined;
+  if (scope.startsWith("look.")) {
+    const setting = qualifiedLook(name);
+    const address = addressOfScope(scope.slice("look.".length));
+    return setting === undefined || address === undefined
+      ? undefined
+      : { address, setting };
+  }
+  const address = addressOfScope(scope);
+  return IDENTIFIER.test(name) && address !== undefined
+    ? { address, setting: name }
+    : undefined;
 }
+
+export const isPlacementSetting = (key: string): boolean =>
+  placementSettingOfKey(key) !== undefined;

@@ -1,6 +1,6 @@
 // [LAW:one-source-of-truth] An authored action is a closed record. Its fields
 // determine parsing, the editor schema and the keys offered in diagnostics.
-import { placementDraftKey } from "../placement-identity.js";
+import { placementSettingKey } from "../placement-identity.js";
 import nodePath from "path-browserify";
 import {
   LAYER_CHOICES,
@@ -359,7 +359,15 @@ const refresh = required<string[]>(
         },
 );
 // [LAW:parse-dont-validate] Resolve the public placement address once. The
-// resulting key is the same one the wrench and setting table use.
+// resulting key is the same one the wrench and setting table use. An address
+// names no preset, so a write that still names one keeps loading and every
+// preset placing the address draws it.
+const placementWrite = {
+  placement: text,
+  segment: text,
+  setting: text,
+  value: text,
+};
 const settingsWrites = required<readonly SettingWrite[]>(
   {
     type: "array",
@@ -367,13 +375,8 @@ const settingsWrites = required<readonly SettingWrite[]>(
     items: {
       oneOf: [
         objectJson({ key: text, value: text }),
-        objectJson({
-          preset: text,
-          placement: text,
-          segment: text,
-          setting: text,
-          value: text,
-        }),
+        objectJson(placementWrite),
+        objectJson({ preset: text, ...placementWrite }),
       ],
     },
   },
@@ -381,32 +384,26 @@ const settingsWrites = required<readonly SettingWrite[]>(
     if (!Array.isArray(raw) || raw.length === 0)
       return { error: "settings needs at least one write" };
     const writes: SettingWrite[] = [];
+    const nonEmpty = (v: unknown): v is string =>
+      typeof v === "string" && v !== "";
     for (const [index, item] of raw.entries()) {
       const invalid = {
-        error: `settings[${index}] needs a key or preset, placement, segment and setting, and a string value`,
+        error: `settings[${index}] needs a key or placement, segment and setting, and a string value`,
       };
       if (!isPlainObject(item) || typeof item.value !== "string")
         return invalid;
       const { key, preset, placement, segment, setting, value } = item;
-      if (
-        Object.keys(item).length === 2 &&
-        typeof key === "string" &&
-        key.length > 0
-      ) {
+      const fields = Object.keys(item).length;
+      if (fields === 2 && nonEmpty(key)) {
         writes.push({ key, value });
       } else if (
-        Object.keys(item).length === 5 &&
-        typeof preset === "string" &&
-        preset &&
-        typeof placement === "string" &&
-        placement &&
-        typeof segment === "string" &&
-        segment &&
-        typeof setting === "string" &&
-        setting
+        (fields === 4 || (fields === 5 && nonEmpty(preset))) &&
+        nonEmpty(placement) &&
+        nonEmpty(segment) &&
+        nonEmpty(setting)
       ) {
         writes.push({
-          key: placementDraftKey({ preset, id: placement, segment }, setting),
+          key: placementSettingKey({ id: placement, segment }, setting),
           value,
         });
       } else return invalid;

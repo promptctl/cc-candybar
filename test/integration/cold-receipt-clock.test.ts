@@ -27,7 +27,7 @@ import {
   SHADE_NAMES,
 } from "../../src/themes/policy";
 import { dealReel } from "../../src/render/setting-reel";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import {
   answered,
@@ -284,10 +284,7 @@ test("a mixed click starts at receipt on a cold renderer; a handoff keeps deal d
   const generic = readTransition(stored.picks[SETTINGS_TRANSITION_KEY] ?? null);
   expect(generic?.tracks.map((track) => track.key)).toEqual(["shade"]);
   const wheels = ["first", "second"].map((id) => {
-    const key = placementDraftKey(
-      { preset: "default", id, segment: "cell" },
-      "word",
-    );
+    const key = placementSettingKey({ id, segment: "cell" }, "word");
     const track = deal.tracks.find((track) => track.key === key);
     if (!track) throw new Error("missing dealt placement " + id);
     expect(track.from).toBe(id === "first" ? "green" : "blue");

@@ -22,6 +22,7 @@
 // (`presets.<name>.root`) the edit lands in — and that step is the identity
 // when the file already authors it.
 
+import type { PlacementAddress } from "../config/placement-identity.js";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import type { LoadedChain } from "../config/dsl-loader.js";
 import {
@@ -808,11 +809,21 @@ export function writeValues(
   writeSettings(store, layer, pairs, [], barChanges);
 }
 
-// One placement's setting as a save writes it: the value, and the placement
-// `id` in the layout `preset` renders that holds it.
+// One placement's setting as save-as-preset writes it into the preset it
+// creates: the value, and the placement `id` in the layout `preset` renders.
 export interface PlacementValue {
   readonly preset: string;
   readonly id: string;
+  readonly setting: string;
+  readonly value: SettingValue;
+}
+
+// [LAW:one-source-of-truth] A per-segment setting as a save writes it: at its
+// address in the written file, `placements.<id>.<segment>.<setting>`, never
+// on a layout node. The value is the setting's own, parsed by its
+// declaration, so a words value "2" stays a string.
+export interface AddressedValue {
+  readonly address: PlacementAddress;
   readonly setting: string;
   readonly value: SettingValue;
 }
@@ -826,7 +837,7 @@ export function writeDrafts(
   store: EditStore,
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
-  placements: readonly PlacementValue[],
+  placements: readonly AddressedValue[],
   at: ViewLevel,
   unsettled: (bar: DslConfig) => readonly string[],
 ): DslConfig {
@@ -875,7 +886,7 @@ function writeSettings<Bar>(
   store: EditStore,
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
-  placements: readonly PlacementValue[],
+  placements: readonly AddressedValue[],
   promise: ClickPromise<Bar>,
 ): Bar {
   const into = seenBy(layer, (file) => store.read(file));
@@ -892,8 +903,18 @@ function writeSettings<Bar>(
       ),
     text,
   );
-  const after = writtenOnly(into, () =>
-    withPlacements(valued, under, into.path, placements, (text) => text),
+  // [LAW:single-enforcer] Each lands at its address and touches no layout:
+  // which level or form any other value came from is the resolver's to
+  // weigh (loader/addressed.ts), so nothing here needs to know it.
+  const after = placements.reduce(
+    (text, { address, setting, value }) =>
+      setValue(
+        text,
+        ["placements", address.id, address.segment, setting],
+        json5Text(value),
+        JSON5_DIALECT,
+      ),
+    valued,
   );
   return commit(store, into, before, after, promise);
 }

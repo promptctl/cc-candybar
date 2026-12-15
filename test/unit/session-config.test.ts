@@ -11,6 +11,8 @@ import {
   sessionConfigWith,
   settingPicksOf,
 } from "../../src/config/session-config";
+import { placementSettingKey } from "../../src/config/placement-identity";
+import JSON5 from "json5";
 
 const read = (text: string) =>
   Object.fromEntries(picksOf(readSessionConfig(text)));
@@ -166,4 +168,31 @@ test("a setting the layer could not read is replaced by the pick written over it
   const next = sessionConfigWith(config, settings({ padding: "3" }));
   expect(problemsOf(readSessionConfig(next))).toEqual([]);
   expect(read(next!)).toEqual({ padding: "3" });
+});
+
+// A per-segment setting sits at its address in a session's file, as in every
+// config file, and a write lands there.
+test("a session's file holds a per-segment setting at its address", () => {
+  const key = placementSettingKey({ id: "t", segment: "tag" }, "word");
+  const read = readSessionConfig(
+    `{ placements: { t: { tag: { word: "b" } }, __proto__: { tag: { word: "c" } } } }`,
+  );
+  expect(problemsOf(read)).toEqual([]);
+  expect(picksOf(read).get(key)).toBe("b");
+  expect(
+    picksOf(read).get(
+      placementSettingKey({ id: "__proto__", segment: "tag" }, "word"),
+    ),
+  ).toBe("c");
+  const written = sessionConfigWith(
+    NO_SESSION_CONFIG,
+    settingPicksOf([[key, "2"]]),
+  )!;
+  expect(JSON5.parse(written)).toEqual({
+    placements: { t: { tag: { word: "2" } } },
+  });
+  // Dropping the pick leaves no empty sections behind.
+  expect(
+    sessionConfigWith(readSessionConfig(written), settingPicksOf([])),
+  ).toBeNull();
 });

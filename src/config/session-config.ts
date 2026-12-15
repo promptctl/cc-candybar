@@ -1,5 +1,6 @@
 // [LAW:one-source-of-truth] A session's config layer: the settings one session
-// picks, kept as a config file's `globals` in the session's own directory, so
+// picks, kept as a config file's `globals` and per-segment `placements` (by
+// address, as every config file holds them) in the session's own directory, so
 // a setting for one session is read, edited and watched as a setting for
 // every session is. It is the top of the session's precedence: what it holds
 // are the session's picks, above the active preset and every file beneath.
@@ -8,7 +9,11 @@
 // need a compile of its own for every session that had one, and compiles are
 // shared because their memory is not there to spend per session.
 
-import { isPlacementSetting } from "./placement-identity.js";
+import {
+  isPlacementSetting,
+  placementSettingKey,
+  placementSettingOfKey,
+} from "./placement-identity.js";
 import {
   CONTROLLED_FIELDS,
   liftToFile,
@@ -23,6 +28,7 @@ import {
   json5Text,
   parseDocument,
   Json5EditError,
+  type Path,
 } from "./json5-edit.js";
 import { parseJson5Syntax } from "./loader/diagnostics.js";
 import { isPlainObject } from "./loader/validate-core.js";
@@ -194,13 +200,35 @@ export function readSessionConfig(text: string | null): SessionConfig {
     if ("pick" in read) picks.set(key, read.pick);
     else problems.push(`\`globals.${field}\` ${read.problem}`);
   }
-  for (const [key, value] of Object.entries(placements)) {
-    if (isPlacementSetting(key) && typeof value === "string")
-      picks.set(key, value);
-    else
-      problems.push(
-        `placements.${key} must name a placement setting and hold a string pick`,
-      );
+  // [LAW:one-source-of-truth] A per-segment setting sits at its address, as
+  // in every other config file: `placements.<id>.<segment>.<setting>`.
+  for (const [id, segments] of Object.entries(placements)) {
+    if (!isPlainObject(segments)) {
+      problems.push(`placements.${id} must map segments to their settings`);
+      continue;
+    }
+    for (const [segment, settings] of Object.entries(segments)) {
+      if (!isPlainObject(settings)) {
+        problems.push(
+          `placements.${id}.${segment} must map settings to their values`,
+        );
+        continue;
+      }
+      for (const [setting, value] of Object.entries(settings)) {
+        const key = placementSettingKey({ id, segment }, setting);
+        if (
+          isPlacementSetting(key) &&
+          (typeof value === "string" ||
+            typeof value === "number" ||
+            typeof value === "boolean")
+        )
+          picks.set(key, String(value));
+        else
+          problems.push(
+            `placements.${id}.${segment}.${setting} must name a setting and hold a string, number or boolean`,
+          );
+      }
+    }
   }
   return { kind: "layer", text, picks: settingPicksOf(picks), problems };
 }
@@ -220,18 +248,27 @@ export function sessionConfigWith(
   if (config.kind === "unreadable") return config.text;
   // [LAW:single-enforcer] Both kinds of session setting are edited by their
   // address. Keep existing comments and fields that this build cannot read.
-  const pathOf = (key: string): readonly [string, string] => {
+  const pathOf = (key: string): Path => {
     const field = FIELD_OF_KEY.get(key);
-    return field === undefined ? ["placements", key] : ["globals", field];
+    if (field !== undefined) return ["globals", field];
+    const { address, setting } = placementSettingOfKey(key)!;
+    return ["placements", address.id, address.segment, setting];
   };
   if (config.text === null) {
     if (settings.size === 0) return null;
-    const sections: Record<string, Record<string, FileValue>> = {};
+    // Null-prototype records, so an id or segment such as `__proto__` is an
+    // ordinary key.
+    const document = Object.create(null) as Record<string, unknown>;
     for (const [key, pick] of settings) {
-      const [section, field] = pathOf(key);
-      (sections[section] ??= {})[field] = fileValueOf(key, pick)!;
+      const path = pathOf(key);
+      const parent = path
+        .slice(0, -1)
+        .reduce<
+          Record<string, unknown>
+        >((at, part) => (at[part] ??= Object.create(null)) as Record<string, unknown>, document);
+      parent[path.at(-1)!] = fileValueOf(key, pick)!;
     }
-    return json5Text(sections) + "\n";
+    return json5Text(document) + "\n";
   }
   let text = config.text;
   for (const key of config.picks.keys()) {

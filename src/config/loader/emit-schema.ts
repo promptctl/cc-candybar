@@ -18,6 +18,7 @@ import { segmentDefinitions, segmentsJson } from "./segments.js";
 import { actionsJson, gestureBindingsJson } from "./actions.js";
 import { stylesJson } from "./styles.js";
 import { presetsJson } from "./presets.js";
+import { placementsJson } from "./addressed.js";
 import {
   insertJson,
   layoutNodeJson,
@@ -62,6 +63,7 @@ export function emitConfigSchema(
       styles: stylesJson(),
       themeDefaults: themeDefaultsJson(),
       presets: presetsJson(),
+      placements: placementsJson(),
       helpers: { type: "object", additionalProperties: { type: "string" } },
       plugins: {
         type: "array",

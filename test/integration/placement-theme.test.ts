@@ -22,12 +22,20 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { bindRender } from "../../src/render/action";
 import { lastBinding } from "../helpers/render-binding";
 import { SessionState } from "../../src/renderer/session-state";
-import { FOLLOW_BAR, listResolvablePaletteNames } from "../../src/themes/policy";
+import {
+  FOLLOW_BAR,
+  listResolvablePaletteNames,
+} from "../../src/themes/policy";
 import { paletteForThemeName } from "../../src/themes/palette-resolvers";
 import { resolvedStyle } from "../../src/render/rich-theme.js";
 import { runUrl } from "../helpers/frame";
 import { settingsOf } from "../../src/config/dsl-types";
-import { clickUrl, effectsOf, menuTriggerOf, CLICK_VERBS } from "../helpers/click";
+import {
+  clickUrl,
+  effectsOf,
+  menuTriggerOf,
+  CLICK_VERBS,
+} from "../helpers/click";
 import { buildRig, EMPTY_DEFAULT } from "../helpers/rig";
 import { VERB_SAVE } from "../../src/click/wire";
 import { type VerbContext } from "../../src/renderer/verbs";
@@ -37,7 +45,10 @@ import {
   EDIT_MODE_ARRANGE,
   EDIT_MODE_KEY,
 } from "../../src/config/loader/edit-mode";
-import { EDIT_LIVE_KEY, placementDraftKey } from "../../src/config/edit-chrome";
+import {
+  EDIT_LIVE_KEY,
+  placementSettingKey,
+} from "../../src/config/edit-chrome";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -224,7 +235,7 @@ describe("configure mode picks a placement's theme", () => {
     durable.write(TWO);
     const rt = themeBar(TWO);
     configurePlacement(rt.ctx, SID, "default", "tag");
-    const key = placementDraftKey(TAG, "theme");
+    const key = placementSettingKey(TAG, "theme");
     // The control is the theme picker, `theme ▀▀▀` (brandon-theme-swatch-
     // 8v9r); its label opens the row of swatches. The open click is the one
     // whose write names the theme control's own segment as the open member.
@@ -295,10 +306,12 @@ describe("configure mode picks a placement's theme", () => {
     // The save's one event names the theme it wrote.
     const saves = logged.filter((l) => l.startsWith("save:"));
     expect(saves).toHaveLength(1);
-    expect(saves[0]).toContain(`default/tag.settings.theme=${first}`);
+    expect(saves[0]).toContain(`placements.tag.tag.theme=${first}`);
     expect(rt.ctx.edits.view.get(SID, key)).toBeNull();
-    expect(durable.text()).toContain(
-      `{ seg: "tag", settings: { theme: "${first}" } }`,
+    expect(durable.text()).toMatch(
+      new RegExp(
+        `placements: \\{\\s*tag: \\{\\s*tag: \\{\\s*theme: "${first}"`,
+      ),
     );
   });
 });
@@ -351,7 +364,7 @@ describe("the layout preview while arranging", () => {
     const drawn = previewPalette(rt, "tag");
     expect(drawn).toHaveLength(2);
     expect(drawn).toContain(paletteForThemeName(PIN));
-    rt.ctx.sessionState.set(SID, placementDraftKey(TAG, "theme"), BAR_B);
+    rt.ctx.sessionState.set(SID, placementSettingKey(TAG, "theme"), BAR_B);
     expect(previewPalette(rt, "tag")).toEqual([
       paletteForThemeName(BAR_B),
       paletteForThemeName(PIN),

@@ -22,6 +22,7 @@ import {
 } from "../dsl-types.js";
 import { EMPTY_ROWS, mergeRoot } from "../root.js";
 import { PAYLOAD_INPUTS } from "../payload-inputs.js";
+import { NO_ADDRESSED, settleAddressed } from "./addressed.js";
 
 /**
  * Merge a RawDslConfig on top of a default DslConfig. Pure function.
@@ -45,6 +46,20 @@ export function mergeWithDefault(
   raw: RawDslConfig,
   dflt: DslConfig,
 ): DslConfig {
+  // [LAW:single-enforcer] Per-segment settings held by address settle into
+  // the merged trees here, where every other "absent means inherit" is
+  // decided (addressed.ts holds the precedence).
+  return settleAddressed(
+    merged(raw, dflt),
+    dflt.placements,
+    raw.placements ?? NO_ADDRESSED,
+  );
+}
+
+function merged(
+  raw: RawDslConfig,
+  dflt: DslConfig,
+): Omit<DslConfig, "placements"> {
   return {
     globals: { ...dflt.globals, ...(raw.globals ?? {}) },
     // [LAW:single-enforcer] The daemon's payload inputs have the last word

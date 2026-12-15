@@ -97,7 +97,7 @@ export interface SettingTable {
   readonly rows: ReadonlyMap<string, SettingRow | PlacementRow>;
   // The globals settings, each by its name — which is its session key.
   readonly globals: Readonly<Record<SettingName, SettingRow>>;
-  // The placement settings of every preset's layout, each once.
+  // The placement settings of every preset's layout, each once per preset.
   readonly placements: readonly PlacementRow[];
 }
 
@@ -186,23 +186,32 @@ export function settingTable(config: SettingConfig): SettingTable {
     }),
   ) as Record<SettingName, SettingRow>;
   // A name label reads its placement's slots, so one slot can sit on two
-  // nodes; the key names one value, so it is one row.
-  const placementsByKey = new Map(
+  // nodes of one tree: a preset and a key name one placement's value, so they
+  // are one row. The key is an address every preset placing it shares, and
+  // each preset's row keeps the value its own tree holds beneath the pick.
+  const placementsByTree = new Map(
     presetNames(config.presets).flatMap((preset) =>
       [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
         node.kind === "segment" && node.drafts
-          ? placementRows(node.drafts).map((row) => [row.key, row] as const)
+          ? placementRows(node.drafts).map(
+              (row) => [`${preset}\0${row.key}`, row] as const,
+            )
           : [],
       ),
     ),
   );
+  const placements = [...placementsByTree.values()];
   const table: SettingTable = {
+    // One row per key: every preset's row of an address parses its pick by
+    // the one segment's declaration.
     rows: new Map<string, SettingRow | PlacementRow>([
       ...Object.values(globals).map((row) => [row.key, row] as const),
-      ...placementsByKey,
+      // The first preset's row stands for the key, the floor's when it places
+      // the address.
+      ...placements.toReversed().map((row) => [row.key, row] as const),
     ]),
     globals,
-    placements: [...placementsByKey.values()],
+    placements,
   };
   TABLES.set(config, table);
   return table;

@@ -299,9 +299,11 @@ export function diffChanges(
   });
 }
 
-// A config write may create several levels above a pin. Replay its fixed
-// branch down to each setting, leaving sibling writes at their ordinary
-// addresses. Keep this representation only if it preserves both byte images.
+// A config write may create several levels above a pin. Replay its branch
+// down to each setting, leaving sibling writes at their ordinary addresses.
+// Keep this representation only if it preserves both byte images. The
+// branches whose leaves are settings: a bar cell's fixed placement, and a
+// per-segment setting by address (`placements.<id>.<segment>.<setting>`).
 function onFixedPath(path: Address): boolean {
   return (
     (path.length < 1 || path[0] === "presets") &&
@@ -309,13 +311,25 @@ function onFixedPath(path: Address): boolean {
     (path.length < 4 || isFixedPlacement(path[3]!))
   );
 }
+const onAddressedPath = (path: Address): boolean =>
+  path.length < 1 || path[0] === "placements";
+// A setting itself: a leaf of either branch.
+const isSettingLeaf = (path: Address): boolean =>
+  path[0] === "placements"
+    ? path.length === 4
+    : path.length === 5 && onFixedPath(path);
+// Above a setting: on a branch, and short of its leaves' depth.
+const aboveSetting = (path: Address): boolean =>
+  path[0] === "placements"
+    ? onAddressedPath(path) && path.length < 4
+    : onFixedPath(path) && path.length < 5;
 
 function fixedLeafInsertions(
   before: string,
   after: string,
   at: Address,
 ): Change[] | undefined {
-  if (at.length >= 5 || !onFixedPath(at)) return undefined;
+  if (!aboveSetting(at)) return undefined;
   const root = parseDocument(after);
   const branch = nodeAt(root, at);
   if (branch?.kind !== "object") return undefined;
@@ -324,7 +338,7 @@ function fixedLeafInsertions(
   let fixed = false;
 
   function visit(node: Node, path: Address): void {
-    if (onFixedPath(path) && path.length < 5 && node.kind === "object") {
+    if (aboveSetting(path) && node.kind === "object") {
       for (const { key, value } of node.entries) visit(value, [...path, key]);
       return;
     }
@@ -351,7 +365,7 @@ function fixedLeafInsertions(
     };
     changes.push(change);
     current = applied(current, change, JSON5_DIALECT)!;
-    if (path.length === 5 && onFixedPath(path)) fixed = true;
+    if (isSettingLeaf(path)) fixed = true;
   }
   visit(branch, at);
   return fixed && current === after && reversibly(before, changes) === after

@@ -28,6 +28,7 @@
 // loader's own synthesis pass (see the bottom of this file) — a `DslConfig`,
 // the same effective shape every user config resolves to.
 
+import { NO_ADDRESSED } from "./loader/addressed.js";
 import type {
   UnresolvedSegmentDecl,
   AuthoredDslConfig,
@@ -1754,5 +1755,6 @@ export const DEFAULT_DSL_CONFIG: DslConfig = mergeWithDefault(
     presets: {},
     helpers: {},
     themeDefaults: {},
+    placements: NO_ADDRESSED,
   },
 );
