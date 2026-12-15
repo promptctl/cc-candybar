@@ -1,30 +1,46 @@
 {
   data: "./service.json",
+  actions: {
+    // The browser supplies these capabilities for its local Qwen session.
+    usage: { run: ["node", "control.mjs", "usage"] },
+    tool: { run: ["node", "control.mjs", "tool"] },
+    undo: { run: ["node", "control.mjs", "undo"] },
+    stopQwen: { run: ["node", "control.mjs", "stopQwen"] },
+    server: { run: ["node", "control.mjs", "server"] },
+    start: { run: ["node", "control.mjs", "start"] },
+    restart: { run: ["node", "control.mjs", "restart"] },
+    stop: { run: ["node", "control.mjs", "stop"] },
+    probe: { run: ["node", "control.mjs", "probe"] },
+    results: { run: ["node", "control.mjs", "results"] },
+    test: { run: ["node", "control.mjs", "test"] },
+    logs: { run: ["node", "control.mjs", "logs"] },
+  },
   segments: {
     server: {
-      description: "Server process",
-      template: '● Server {{ .self.data.state }}',
+      description: "Process state, available routes and recent requests. Open to manage the server.",
+      template: '{{ with .self.data }}{{ action "self.server" (printf "● Server %s %s" .state (ternary "▾" "▸" (eq .detail "server"))) }}\
+        {{- if eq .detail "server" }}  {{ if eq .state "running" }}{{ action "self.restart" "Restart" }} · {{ action "self.stop" "Stop server" }}{{ else }}{{ action "self.start" "Start server" }}{{ end }}{{ end }}{{ end }}',
       bg: '{{ if eq .self.data.state "running" }}success{{ else }}error{{ end }}',
     },
     startup: {
       description: "Warnings and errors during startup",
-      template: '{{ with .self.data }}Boot · {{ .warnings }} warn · {{ .errors }} err{{ end }}',
+      template: '{{ with .self.data }}{{ action "self.logs" (printf "Boot · %v warn · %v err ↗" .warnings .errors) }}{{ end }}',
       bg: '{{ if .self.data.errors }}error{{ else if .self.data.warnings }}warning{{ else }}{{ tint }}{{ end }}',
     },
     health: {
       description: "Last health response and failed probes since startup",
-      template: '{{ with .self.data }}/health {{ if eq .state "running" }}{{ .status }} · {{ .failures }}/{{ .probes }} failed{{ else }}offline{{ end }}{{ end }}',
+      template: '{{ with .self.data }}{{ if eq .state "running" }}{{ action "self.probe" (printf "/health %v · %v/%v failed ↻" .status .failures .probes) }}{{ else }}{{ action "self.probe" "/health offline ↻" }}{{ end }}{{ end }}',
       bg: '{{ if or (ne .self.data.state "running") (ne .self.data.status 200) }}error{{ else }}success{{ end }}',
     },
     tests: {
       description: "Unit tests for the served source",
-      template: '{{ with .self.data }}Tests · {{ .passed }} pass · {{ .failed }} fail{{ end }}',
+      template: '{{ with .self.data }}{{ action "self.results" (printf "Tests · %v pass · %v fail %s" .passed .failed (ternary "▾" "▸" (eq .detail "tests"))) }}{{ if eq .detail "tests" }}  {{ action "self.test" "↻ Run tests" }}{{ end }}{{ end }}',
       bg: '{{ if .self.data.failed }}error{{ else }}{{ tint }}{{ end }}',
     },
     agent: {
-      description: "Local model activity",
+      description: "Open the latest local tool call and its evidence. A check means the tool returned, even if a test failed.",
       when: '{{ hasKey .self.data "agent" }}',
-      template: '{{ .self.data.agent }}',
+      template: '{{ with .self.data.agent }}{{ action "self.tool" .label }}{{ if .busy }}  {{ action "self.stopQwen" "■ Stop Qwen" }}{{ else if .undo }}  {{ action "self.undo" "↶ Undo index.html" }}{{ end }}{{ end }}',
     },
   },
 }

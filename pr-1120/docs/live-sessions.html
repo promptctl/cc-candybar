@@ -29,47 +29,52 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html" aria-current="page">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#take-the-on-call-shift">Take the on-call shift</a><a href="#use-the-terminal">Use the terminal</a><a href="#use-the-monitor-in-a-real-terminal">Use the monitor in a real terminal</a><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#take-the-on-call-shift">Take the on-call shift</a><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a><a href="#use-the-terminal">Use the terminal</a><a href="#inspect-a-reading-and-take-it-home">Inspect a reading and take it home</a><a href="#use-the-monitor-in-a-real-terminal">Use the monitor in a real terminal</a><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Guide / Live sessions</span><a class="return" href="../?recipe=qwen#demo">Try the live example →</a></div>
     <h1 id="live-sessions">Live sessions</h1><p><a href="../?recipe=qwen#demo">Open Afterglow</a> to investigate a ticket with a local coding agent. <a href="../?recipe=claude#demo">Connect Claude Code</a> to follow a session already running on your computer.</p>
-<h2 id="take-the-on-call-shift"><a href="#take-the-on-call-shift">Take the on-call shift</a></h2><p>The box office has left you a message. Try the site in the preview. The terminal on the left is <a href="https://xtermjs.org/">xterm.js</a> running a project console. You can type requests to Qwen or use the controls to check the site yourself.</p>
-<p>The source pane shows the HTML served at <code>/</code>. Only Qwen can edit it. As the model writes, the editor follows its draft. The last saved page stays online until the edit completes. A save restarts the app, runs its tests and reloads the homepage. Green lines show what changed. Use <code>/undo</code> to restore the previous file.</p>
-<p>The server handles requests inside the tab. Candybar monitors it from the moment you open the project. You can investigate with the model idle or unavailable.</p>
+<h2 id="take-the-on-call-shift"><a href="#take-the-on-call-shift">Take the on-call shift</a></h2><p>Doors open in an hour. Nobody can get tickets. Try the site, open a reading in Candybar and decide what to investigate. <strong>Tour</strong> shows you around and keeps your current project intact. You can skip it or replay it at any time.</p>
+<p>The homepage is a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. The read-only editor shows the file behind <code>GET /</code>. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.</p>
+<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Select a reading by mouse, touch or Tab and Enter. Evidence appears in the <a href="https://xtermjs.org/">xterm.js</a> terminal. You can keep a draft prompt open and use the project controls while Qwen is working or unavailable.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
-<th>Watch the bar</th>
-<th>What it measures</th>
+<th>Reading</th>
+<th>What opens</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Server and boot</td>
-<td>Process state and counts of warnings and errors from the last start</td>
+<td>Server</td>
+<td>Recent requests and routes. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server.</td>
+</tr>
+<tr>
+<td>Boot</td>
+<td>The log behind the warning and error counts, including a failed start. Each start replaces the log and begins a new probe history.</td>
 </tr>
 <tr>
 <td>/health</td>
-<td>Latest response and failed probes out of all probes since startup</td>
+<td>A new request with its status and body, or an offline message. It counts once alongside the automatic probes.</td>
 </tr>
 <tr>
 <td>Tests</td>
-<td>Checks passing and failing against the saved file</td>
-</tr>
-<tr>
-<td>Tokens</td>
-<td>Qwen&#39;s reported input and output tokens across calls in the session</td>
-</tr>
-<tr>
-<td>Context</td>
-<td>Input size for the latest model call and its context capacity</td>
+<td>The last individual results. Select <strong>Run tests</strong> in the expanded reading for a fresh run against the saved file.</td>
 </tr>
 <tr>
 <td>Activity</td>
-<td>Tools the model called, with a check when a call returned</td>
+<td>Qwen’s latest tool, its target and any returned result. A check marks a returned call. Its result may include failing tests. <strong>Stop Qwen</strong> interrupts a busy model and discards an unfinished draft.</td>
+</tr>
+<tr>
+<td>Undo index.html</td>
+<td>Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings.</td>
+</tr>
+<tr>
+<td>Tokens or Context</td>
+<td>The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens.</td>
 </tr>
 </tbody></table>
-</div><p>A running server can be unhealthy. A completed tool can report failing tests. The monitor reads these outcomes directly from the app.</p>
-<h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><div class="scroll-table" tabindex="0"><table>
+</div><p>A request can involve one model call to choose a tool and another to answer or edit. Each reported call adds its own input and output to the total, even when the proposed edit is rejected. A call&#39;s input may include instructions, recent conversation, source and tool results. The context reading shows just the most recent input. An interrupted call with no report adds nothing.</p>
+<h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><p>Choose <strong>Load Qwen</strong> to prepare the model without sending a request. Sending a first message also loads it. <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> downloads about 870 MB of <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B weights</a> plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.</p>
+<div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
 <th>Input</th>
@@ -77,46 +82,45 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>A message</td>
-<td>Let Qwen choose how to respond</td>
+<td>A message and Enter</td>
+<td>Let Qwen choose a tool or reply</td>
 </tr>
 <tr>
 <td><code>/edit</code> followed by a request</td>
 <td>Ask Qwen to change the open file</td>
 </tr>
 <tr>
-<td><code>/logs</code>, <code>/access</code></td>
-<td>Read startup messages or recent requests</td>
+<td><code>/source</code></td>
+<td>Print the saved file in the terminal</td>
 </tr>
 <tr>
-<td><code>/routes</code>, <code>/source</code></td>
-<td>Inspect available paths or the saved page</td>
-</tr>
-<tr>
-<td><code>/health</code>, <code>/test</code></td>
-<td>Probe the app or run its checks</td>
-</tr>
-<tr>
-<td><code>/stop</code>, <code>/restart</code></td>
-<td>Stop the server or start it with the saved file</td>
-</tr>
-<tr>
-<td><code>/undo</code></td>
-<td>Swap the latest edit with the previous version</td>
+<td><code>/help</code></td>
+<td>Show available inputs</td>
 </tr>
 <tr>
 <td><code>Ctrl+C</code></td>
-<td>Interrupt inference or clear a pending command</td>
+<td>Interrupt the model or clear a draft prompt</td>
 </tr>
 </tbody></table>
-</div><p>The console operates on the sample project. Commands stay inside the browser. Reset starts over with the original files and an empty history. Download your changes before leaving the session.</p>
-<p>On the first message, <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> downloads roughly 870 MB of <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B weights</a> plus the runtime. You need WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key. The agent sees the open document and recent conversation. It can make mistakes. Check the running page, logs and tests as you go.</p>
-<h2 id="use-the-monitor-in-a-real-terminal"><a href="#use-the-monitor-in-a-real-terminal">Use the monitor in a real terminal</a></h2><p>Choose <strong>Get service kit</strong> at any point. The ZIP contains your saved site, the <a href="../examples/plugin-service.json5">monitor layout</a>, <a href="../examples/plugins/service/plugin.json5">service plugin</a>, and <a href="../examples/plugins/service/serve.mjs">Node host</a>. Unpack it into an empty directory and run the example with Node.js 20.19 or newer.</p>
+</div><p>The console operates on the sample project. Reset starts over with the original files and an empty history. Download your changes before leaving the session.</p>
+<h2 id="inspect-a-reading-and-take-it-home"><a href="#inspect-a-reading-and-take-it-home">Inspect a reading and take it home</a></h2><p>Choose <strong>Inspect</strong>, then select a segment. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and model control without activating them. Press Escape to exit.</p>
+<p>Choose <strong>Copy row config</strong> for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.</p>
+<h2 id="use-the-monitor-in-a-real-terminal"><a href="#use-the-monitor-in-a-real-terminal">Use the monitor in a real terminal</a></h2><p>Choose <strong>Get service kit</strong> to download the saved site, <a href="../examples/plugin-service.json5">monitor layout</a>, <a href="../examples/plugins/service/plugin.json5">plugin</a>, <a href="../examples/plugins/service/control.mjs">control client</a> and <a href="../examples/plugins/service/serve.mjs">Node host</a>. The kit starts offline. It contains the saved file even if an edit is streaming. Your conversation, model and draft stay in the browser.</p>
+<ol>
+<li><a href="./index.html">Install Candybar</a> with click support. Unzip the kit into an empty directory. Keep <code>config.json5</code> beside <code>plugins/</code>.</li>
+<li>Put those two items in <code>~/.config/cc-candybar/</code> or your XDG Candybar config directory. If you have a config, merge the plugin path, segments and rows with yours before using it.</li>
+<li>From that directory run the following with Node.js 20.19 or newer. Keep this terminal visible for evidence from clicks.</li>
+</ol>
 <figure class="sample ">
     <figcaption>bash<button type="button" hidden data-copy>Copy</button></figcaption>
     <pre><code>node plugins/service/serve.mjs</code></pre></figure>
-<p>Open the printed loopback URL to try the same page over HTTP. The server updates <code>plugins/service/service.json</code> every two seconds. Ctrl+C stops the server and publishes the stopped state. In another terminal, <a href="./index.html">install Candybar</a> and use the included config or merge the plugin and segments into your existing layout. Keep the plugin folder beside your config.</p>
-<p>To monitor a different service, write your readings in the same <a href="../examples/plugins/service/service.json">data format</a>. Keep the counters for the lifetime of each process. See <a href="./segment-authoring.html#a-segment-another-program-ships-plugins">authoring a plugin</a> for how to integrate it.</p>
+<ol start="4">
+<li>Open the printed loopback URL and start your coding agent in a second terminal. Use the bar&#39;s usual click gesture, such as Cmd-click in a configured macOS terminal. Open <strong>Boot</strong>, then <strong>Tests</strong>. The first terminal prints the same evidence you saw in the browser.</li>
+<li>Edit <code>plugins/service/index.html</code> locally. Select <strong>Server</strong> and <strong>Restart</strong> to load your save and run checks. Stop server leaves the supervisor available for the next start. Ctrl+C in the supervisor terminal ends the monitor.</li>
+</ol>
+<h3 id="how-the-actions-work"><a href="#how-the-actions-work">How the actions work</a></h3><p>The <a href="../examples/plugins/service/app.mjs">app</a> owns the readings and the project operations. The plugin reads <code>service.json</code> and declares named <a href="./interaction-authoring.html">run actions</a>. For example, the startup template uses <code>action &quot;self.logs&quot;</code>. In a terminal, that runs <code>node control.mjs logs</code> in the plugin directory. The client sends the operation to the supervisor over a local socket. The supervisor prints the log and updates the snapshot. HTTP serves the project pages and health endpoint.</p>
+<p>In the browser the guide binds the same action name, <code>plugins.service.logs</code>, to the open project. It writes the result to xterm. Browser buttons never execute a command on your machine. Qwen activity, interruption, undo and the usage explanation come from the browser session. The installed bar gets its model, activity and usage from your agent.</p>
+<p>For your own project, publish the <a href="../examples/plugins/service/service.json">readings</a> and replace the control program with your commands. Keep the counter lifetime tied to the process and update the snapshot after each action. See <a href="./segment-authoring.html#a-segment-another-program-ships-plugins">authoring a plugin</a>.</p>
 <h2 id="follow-a-local-claude-code-session"><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a></h2><ol>
 <li>Start Claude Code and send a prompt so it has a transcript.</li>
 <li>Choose <strong>Connect Claude</strong> in the guide and download <code>candybar-connect.cjs</code>. You need Node.js 20.19 or newer. The file includes the viewer and its dependencies. You can <a href="../site/connector.ts">read the connector source</a> first.</li>

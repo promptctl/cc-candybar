@@ -40,14 +40,16 @@ function inspect(html) {
     const label = node.childNodes.map(visit).join("").trim();
     if (node.tagName === "h1" && label) heading = true;
     if (node.tagName === "a") {
-      const attr = (name) => node.attrs.find(a => a.name === name)?.value;
+      const attr = (name) => node.attrs.find((a) => a.name === name)?.value;
       links.push({ label, id: attr("id"), href: attr("href") });
     }
     return label;
   }
   visit(parse(html, { scriptingEnabled: false }));
-  const ticket = links.find(a => a.id === "box-office") ??
-    links.find(a => /tickets?/i.test(a.label)) ?? (links.length === 1 ? links[0] : undefined);
+  const ticket =
+    links.find((a) => a.id === "box-office") ??
+    links.find((a) => /tickets?/i.test(a.label)) ??
+    (links.length === 1 ? links[0] : undefined);
   const href = ticket?.href && route(ticket.href);
   const warnings = [];
   const errors = [];
@@ -105,6 +107,7 @@ export class Service {
   constructor(html, styles) {
     this.app = start(html, styles);
     this.state = this.app.errors.length ? "failed" : "running";
+    this.detail = "";
     this.results = tests(this.app);
     this.probes = 0;
     this.failures = 0;
@@ -127,10 +130,61 @@ export class Service {
     return response;
   }
 
+  recent() {
+    return this.access.join("\n") || "No requests yet.";
+  }
+
+  endpoints() {
+    return routes.map((path) => "GET " + path).join("\n");
+  }
+
+  report() {
+    return this.results.map((test) => (test.passed ? "PASS  " : "FAIL  ") + test.name).join("\n");
+  }
+
+  check() {
+    this.results = tests(this.app);
+    return this.report();
+  }
+
+  probe() {
+    const result = this.get(health);
+    return result ? result.status + " " + result.body : "No response · server " + this.state;
+  }
+
+  /** @param {string} name */
+  control(name) {
+    switch (name) {
+      case "server":
+        this.detail = this.detail === "server" ? "" : "server";
+        return [
+          "Server " + this.state,
+          ...(this.state === "running" ? [] : this.app.logs),
+          "Routes",
+          this.endpoints(),
+          "Recent requests",
+          this.recent(),
+        ].join("\n");
+      case "results":
+        this.detail = this.detail === "tests" ? "" : "tests";
+        return "Latest test results\n" + this.report();
+      case "test":
+        this.detail = "";
+        return "Test · index.html\n" + this.check();
+      case "probe":
+        return "GET /health\n" + this.probe();
+      case "logs":
+        return "startup.log\n" + this.app.logs.join("\n");
+      default:
+        throw new Error("Unknown Afterglow action " + name);
+    }
+  }
+
   snapshot() {
     const passed = this.results.filter((test) => test.passed).length;
     return {
       state: this.state,
+      detail: this.detail,
       warnings: this.app.warnings.length,
       errors: this.app.errors.length,
       status: this.status,
@@ -140,4 +194,25 @@ export class Service {
       failed: this.results.length - passed,
     };
   }
+}
+
+// [LAW:single-enforcer] The browser and the standalone supervisor agree
+// on which actions replace the process. Each supplies its saved files.
+export const projectActions = ["server", "start", "restart", "stop", "probe", "logs", "results", "test"];
+
+/** @param {Service} service @param {string} name @param {() => Service} boot */
+export function operate(service, name, boot) {
+  const running = service.state === "running";
+  if (name === "start" || name === "restart") {
+    if (running !== (name === "restart")) throw new Error("Server is " + service.state);
+    const next = boot();
+    return { service: next, refresh: true, output: next.app.logs.join("\n") };
+  }
+  if (name === "stop") {
+    if (!running) throw new Error("Server is " + service.state);
+    service.state = "stopped";
+    service.detail = "";
+    return { service, refresh: true, output: "Server stopped" };
+  }
+  return { service, refresh: false, output: service.control(name) };
 }

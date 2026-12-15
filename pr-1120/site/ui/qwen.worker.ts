@@ -11,7 +11,7 @@ function emit(message: Report) {
 // turns. The host awaits each request and terminates the worker on interrupt.
 let engine: Awaited<ReturnType<typeof CreateMLCEngine>> | undefined;
 
-async function run({ system, user, max, grammar, document }: InferenceRequest) {
+async function run(request: InferenceRequest | { type: "load" }) {
   engine ??= await CreateMLCEngine(
     qwen.id,
     {
@@ -19,6 +19,8 @@ async function run({ system, user, max, grammar, document }: InferenceRequest) {
     },
     { context_window_size: qwen.context },
   );
+  if ("type" in request) return emit({ type: "ready" });
+  const { system, user, max, grammar, document } = request;
   const stream = await engine.chat.completions.create({
     messages: [
       { role: "system", content: system },
@@ -53,6 +55,6 @@ async function run({ system, user, max, grammar, document }: InferenceRequest) {
   });
 }
 
-onmessage = (event: MessageEvent<InferenceRequest>) => {
+onmessage = (event: MessageEvent<InferenceRequest | { type: "load" }>) => {
   void run(event.data).catch((error) => emit({ type: "error", message: diagnosticMessage(error) }));
 };

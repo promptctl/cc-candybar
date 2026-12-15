@@ -5,6 +5,20 @@ import { appendTranscript, observedProject } from "./world";
 // [LAW:one-source-of-truth] Bind a live feed to its own workspace and status
 // hook. The replay's Git repository, quota and synthetic costs never apply.
 export class LiveSession {
+  // [LAW:no-ambient-temporal-coupling] A signed run carries its session.
+  // A successor never inherits callbacks from the previous project.
+  private actions?: ReadonlyMap<string, () => void>;
+
+  bindActions(actions: ReadonlyMap<string, () => void>) {
+    this.actions = actions;
+    return () => {
+      if (this.actions === actions) this.actions = undefined;
+    };
+  }
+  action(session: string, name: string) {
+    return session === this.id ? this.actions?.get(name) : undefined;
+  }
+
   readonly id = crypto.randomUUID();
   readonly project = observedProject(this.id);
   private model: string;
@@ -49,8 +63,9 @@ export class LiveSession {
       if (event.kind === "response") {
         if (event.model) this.model = event.model;
         if (this.source === "qwen" && event.usage) {
-          const used = event.usage.input_tokens + event.usage.output_tokens;
-          const percent = (100 * used) / qwen.context;
+          // [LAW:one-source-of-truth] The context meter reports the latest
+          // request. Generated tokens contribute to the session total.
+          const percent = (100 * event.usage.input_tokens) / qwen.context;
           this.context = {
             context_window_size: qwen.context,
             used_percentage: percent,
