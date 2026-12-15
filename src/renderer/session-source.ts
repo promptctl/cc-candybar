@@ -32,7 +32,11 @@ import {
 } from "../facts/world-state.js";
 import { ownValue } from "../utils/plain.js";
 import type { WorldStates } from "./world-states.js";
-import { writableRoles, type SourceOf } from "./render-cache.js";
+import {
+  presetSaveIssue,
+  writableRoles,
+  type SourceOf,
+} from "./render-cache.js";
 import {
   composePayload,
   type ComposeInputs,
@@ -177,6 +181,7 @@ export function sessionSource(
           picked: deps.sessionState.picked(sessionId).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess())),
+          presetSave: presetSaveIssue(configAccess()),
         },
         history: deps.history(sessionId),
         back: deps.navigation(sessionId, state.config),

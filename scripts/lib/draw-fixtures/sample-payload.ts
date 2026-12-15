@@ -101,6 +101,7 @@ export function samplePayload(
         configPath:
           configPath ?? `${SAMPLE_HOME}/.config/cc-candybar/config.json5`,
         layers: layerFlags(LAYER_ROLES),
+        presetSave: "",
       },
       history: { undo: 1, redo: 1, sinceEdit: 1 },
       back: 1,

@@ -1,3 +1,4 @@
+import { tokenCounts } from "./pricing";
 import type { SessionId } from "../foundations/session-id.js";
 import type { TranscriptRef } from "../../utils/transcript-types.js";
 import type { Timekeeper } from "../../time.js";
@@ -27,13 +28,9 @@ type ContextState = number | undefined;
 
 // The newest usage-bearing, non-sidechain entry replaces what came before.
 function step(state: ContextState, entry: ParsedEntry): ContextState {
-  const usage = entry.message.usage;
-  if (!usage?.input_tokens || entry.isSidechain === true) return state;
-  return (
-    usage.input_tokens +
-    (usage.cache_read_input_tokens || 0) +
-    (usage.cache_creation_input_tokens || 0)
-  );
+  const used = tokenCounts(entry.message.usage);
+  if (used.input === 0 || entry.isSidechain === true) return state;
+  return used.input + used.cacheRead + used.cacheCreation;
 }
 
 export class ContextProvider {

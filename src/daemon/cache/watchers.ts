@@ -262,7 +262,7 @@ export class WatcherRegistry {
   private readonly polled = new Map<string, PolledPath>();
   // The next sweep's cancel, armed exactly while a path is polled.
   private sweep: (() => void) | null = null;
-  private readonly counters?: WatcherCounters;
+  private readonly counters: WatcherCounters;
   private readonly logger: WatcherLogger;
   private readonly clock: Pick<Timekeeper, "after" | "every" | "detach">;
   private closed = false;
@@ -273,7 +273,7 @@ export class WatcherRegistry {
     // [LAW:effects-at-boundaries] The clock the debounce window and the
     // sweep run on.
     clock: Pick<Timekeeper, "after" | "every" | "detach">;
-    counters?: WatcherCounters;
+    counters: WatcherCounters;
     // [LAW:single-enforcer] One injection point per consumer. The daemon
     // passes its log so watcher-failure events land in daemon.log; non-
     // daemon consumers keep the default debug-routed logger and never
@@ -458,15 +458,13 @@ export class WatcherRegistry {
     }
     this.armSweep();
     this.slots.set(key, slot);
-    if (this.counters) {
-      if (
-        [...slot.listeners.values()].every(
-          (l) => l.dir.state.kind === "listening",
-        )
+    if (
+      [...slot.listeners.values()].every(
+        (l) => l.dir.state.kind === "listening",
       )
-        this.counters.watchersOpened++;
-      else this.counters.watchRefusals++;
-    }
+    )
+      this.counters.watchersOpened++;
+    else this.counters.watchRefusals++;
     return slot;
   }
 
@@ -654,7 +652,7 @@ export class WatcherRegistry {
       handle.on("error", (e) => {
         const dir = dirOf();
         this.logger("warn", `watcher error ${at}: ${e.message}`);
-        if (this.counters) this.counters.watchErrors++;
+        this.counters.watchErrors++;
         if (!watchedBy(dir.state, handle)) return;
         this.closeHandle(at, handle, "error");
         const deafness: Deafness = {
@@ -665,7 +663,7 @@ export class WatcherRegistry {
         dir.state = { kind: "deaf", deafness };
         this.tell(dir, failedOf(deafness));
       });
-      if (this.counters) this.counters.dirWatchesOpened++;
+      this.counters.dirWatchesOpened++;
       this.logger(
         "info",
         `dir watch opened path=${valueOf(at)} cause=${valueOf(cause)}`,
@@ -747,15 +745,15 @@ export class WatcherRegistry {
         ),
       };
     }
+    // [LAW:dataflow-not-control-flow] A slot not yet in the window starts
+    // from the fold's identity, a change naming nothing.
     const { changes } = window.pending;
-    const gathered = changes.get(slot);
     changes.set(
       slot,
-      gathered !== undefined
-        ? folded(gathered, invalidation)
-        : invalidation.kind === "changed"
-          ? { kind: "changed", paths: new Set(invalidation.paths) }
-          : invalidation,
+      folded(
+        changes.get(slot) ?? { kind: "changed", paths: new Set() },
+        invalidation,
+      ),
     );
   }
 
@@ -797,7 +795,7 @@ export class WatcherRegistry {
     try {
       handle.close();
     } catch {}
-    if (this.counters) this.counters.dirWatchesClosed++;
+    this.counters.dirWatchesClosed++;
     this.logger(
       "info",
       `dir watch closed path=${valueOf(at)} cause=${valueOf(cause)}`,
@@ -824,7 +822,7 @@ export class WatcherRegistry {
       if (record.slots.size === 0) this.polled.delete(record.path);
     }
     if (this.polled.size === 0) this.disarmSweep();
-    if (this.counters) this.counters.watchersClosed++;
+    this.counters.watchersClosed++;
   }
 
   private polledAt(at: string, observed: string | undefined): PolledPath {

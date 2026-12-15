@@ -260,7 +260,6 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
       prices: settledPrices,
       clock: systemTimekeeper,
       host: hostOf({}, { home: root, tmp: root }),
-      sweepIntervalMs: 0,
     });
     const cacheProvider = new CacheExpiryProvider(systemTimekeeper, ledger);
     const refs = new References();

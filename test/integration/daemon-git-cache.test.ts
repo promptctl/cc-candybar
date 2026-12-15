@@ -942,6 +942,33 @@ describe("GitDataProvider PR source", () => {
     expect(inner.prCalls).toHaveLength(2);
   });
 
+  // A key's lookup settling frees it for its period's next lookup, which the
+  // retry-timing case below shows by its period's second call.
+  test("a key switched away and back while its lookup is out shares that lookup", async () => {
+    const { svc, inner, references } = makeCache();
+    inner.repoRootByDir = { "/repo": "/repo" };
+    let open = () => {};
+    inner.prGate = {
+      promise: new Promise((r) => (open = r)),
+      resolve: () => {},
+    };
+
+    inner.stubInfo = { ...inner.stubInfo, branch: "feature-a" };
+    svc.declare(references, "/repo");
+    await tick();
+    for (const branch of ["feature-b", "feature-a"]) {
+      inner.stubInfo = { ...inner.stubInfo, branch };
+      svc.changed("/repo");
+      await tick();
+    }
+    expect(inner.prCalls).toHaveLength(2);
+    open();
+    await tick();
+    const out = await gitOf(svc, references, "/repo");
+    expect(out.kind === "ok" && out.value.pullRequest).toEqual(OPEN_PR);
+    expect(inner.prCalls).toHaveLength(2);
+  });
+
   test("a failed forge lookup is attached as failed (surfaced, not dropped) and logged once", async () => {
     const { svc, inner, logs, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
@@ -1540,7 +1567,9 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       // The refs tree under it is refused, on every platform.
       expect(
         logs.some((l) =>
-          /^git watch bound root=.* dirs=[^,]*refs\/heads polled=\S* deaf=1$/.test(l),
+          /^git watch bound root=.* dirs=[^,]*refs\/heads polled=\S* deaf=1$/.test(
+            l,
+          ),
         ),
       ).toBe(true);
       expect(counters).toEqual({

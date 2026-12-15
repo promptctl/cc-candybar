@@ -10,31 +10,24 @@
 // goal, realized more strictly here than SessionState's legacy baseline
 // theme/endcaps keys.
 
-import type { ActionDecl } from "../../config/action";
+import type { ActionDecl } from "../action";
+import { resolveOptionDomain, type ResolvedDomain } from "../option-domain";
+import { configOptionDomains } from "../edit-chrome";
+import type { DslConfig } from "../dsl-types";
+import { encodeLayoutOp } from "../layout-ops";
+import { parsePersistTarget, presetRootKey } from "../loader/persist-target";
 import {
-  resolveOptionDomain,
-  type ResolvedDomain,
-} from "../../config/option-domain";
-import { configOptionDomains } from "../../config/edit-chrome";
-import type { DslConfig } from "../../config/dsl-types";
-import { encodeLayoutOp } from "../../config/layout-ops";
-import {
-  parsePersistTarget,
-  presetRootKey,
-} from "../../config/loader/persist-target";
-import {
-  createKeyspace,
+  CONFIG_KEYS,
+  createGate,
   mergeContributions,
-  type Keyspace,
+  type Gate,
   type KeySpecContribution,
 } from "./validator-registry";
 
 // [LAW:no-silent-failure] No built-in keys: a config globals field is
 // writable ONLY when some `persist` action names it.
-// [LAW:no-shared-mutable-globals] A config-file keyspace is a value the root
-// builds (gates.ts) and passes in: the keys a daemon holds are its own.
-export function makeConfigKeyspace(): Keyspace<DslConfig> {
-  return createKeyspace({}, "config", deriveConfigActionValidators);
+export function configGateOf(config: DslConfig): Gate {
+  return createGate({}, deriveConfigActionValidators(config), CONFIG_KEYS);
 }
 
 // [LAW:one-source-of-truth] The ONE place mapping a `persist` ACTION to the
@@ -184,5 +177,5 @@ function actionContributions(config: DslConfig): KeySpecContribution[] {
 export function deriveConfigActionValidators(
   config: DslConfig,
 ): readonly KeySpecContribution[] {
-  return mergeContributions(actionContributions(config), "config");
+  return mergeContributions(actionContributions(config), CONFIG_KEYS);
 }

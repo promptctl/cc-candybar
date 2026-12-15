@@ -33,7 +33,7 @@ A session view's payload is composed from its session's world state, the hook, t
 - A `when` hides its segment only when it renders the literal text "false". So a gate must render a boolean. An `or` over numbers that are all zero renders "0", and the segment then shows as an empty coloured cell.
 - A missing field is an error, not empty text. A document with nothing to read is a missing field too, never an error of its own, so one gate (`hasKey`) hides what reads it until its source writes.
 - Sprig's regex functions use ECMAScript regex syntax, not RE2.
-- Parse once and evaluate many times, because parsing is the expensive step.
+- Parse once and evaluate many times, because parsing is the expensive step. The build has no parser of its own: it looks every template up from the one compile stage the load also judges with, so no text a config holds can make a build throw (config.md).
 
 ## Layout
 

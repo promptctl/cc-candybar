@@ -68,6 +68,18 @@ function load(text: string) {
   return { config, warnings };
 }
 
+// The files a load of `text` as the user's leaves out.
+function brokenIn(text: string) {
+  return loadSnapshot(
+    snapshotOf([
+      { role: "user", path: USER, content: contentOfText(text), listed: {} },
+    ]),
+    HOME,
+    DEFAULT_DSL_CONFIG,
+    { warned: () => {} },
+  ).broken;
+}
+
 // A click over a chain of files, lowest first (the user's, then the
 // project's): the layer it writes, and what it recorded writing.
 function click(files: ReadonlyArray<readonly [string, string | null]>) {
@@ -97,10 +109,11 @@ const NO_VALUE = ["", "  \n", "\r\n", "// note\n", "// note", "/* note */\n"];
 
 describe("a file that holds no value", () => {
   test.each(NO_VALUE)(
-    "%j: the loader refuses it in the words the editor refuses it in",
+    "%j: the loader leaves it out in the words the editor refuses it in",
     (text) => {
-      expect(() => load(text)).toThrow(ConfigError);
-      expect(() => load(text)).toThrow(HOLDS_NO_VALUE);
+      const [broken] = brokenIn(text);
+      expect(broken).toBeInstanceOf(ConfigError);
+      expect(broken?.message).toContain(HOLDS_NO_VALUE);
       expect(() =>
         setValue(text, ["globals", "padding"], "3", JSON5_DIALECT),
       ).toThrow(HOLDS_NO_VALUE);
@@ -127,16 +140,15 @@ describe("a file that holds no value", () => {
     },
   );
 
-  test("a save-as-preset under a layer above that holds no value is refused naming that layer", () => {
+  // The layer above is left out of the bar and named on it; a new preset's
+  // name avoids every name its text spells, so the save lands.
+  test("a save-as-preset lands under a layer above that holds no value", () => {
     const { store, recorded, layer } = click([
       [USER, "{}\n"],
       [PROJECT, "  \n"],
     ]);
-    const save = () => writePreset(store, layer(USER), "default", {}, [], []);
-    expect(save).toThrow(BadVerbArgs);
-    expect(save).toThrow(`${PROJECT}, above ${USER}, does not load`);
-    expect(save).toThrow(HOLDS_NO_VALUE);
-    expect(recorded).toEqual([]);
+    writePreset(store, layer(USER), "default", {}, [], []);
+    expect(recorded.map(([file]) => file)).toEqual([USER]);
   });
 });
 
@@ -290,8 +302,10 @@ test("an inherited fixed style must exist in the final catalogue", () => {
       DEFAULT_DSL_CONFIG,
       { warned: () => {} },
     );
-  expect(() => loaded("{}")).toThrow(/paletteStyle.*projectStyle/);
-  expect(() => loaded("{styles:{projectStyle:{}}}")).not.toThrow();
+  expect(
+    loaded("{}").broken.map(({ file, message }) => [file, message]),
+  ).toEqual([[USER, expect.stringMatching(/paletteStyle.*projectStyle/)]]);
+  expect(loaded("{styles:{projectStyle:{}}}").broken).toEqual([]);
 });
 
 // A save drawn at the user level: nothing a bar draws there is left unsettled.
@@ -341,8 +355,13 @@ describe("a save of a value a level above sets", () => {
       [PROJECT, "{globals:{padding:2}}"],
     ]);
     const write = () =>
-      writeDrafts(saved.store, saved.layer(USER), [["padding", "3"]], [], at, (bar) =>
-        bar.globals.padding === 3 ? [] : ["padding"],
+      writeDrafts(
+        saved.store,
+        saved.layer(USER),
+        [["padding", "3"]],
+        [],
+        at,
+        (bar) => (bar.globals.padding === 3 ? [] : ["padding"]),
       );
     return { write, recorded: saved.recorded };
   };

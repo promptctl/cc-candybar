@@ -2,6 +2,7 @@ import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import {
   manualWatcherRegistry,
   manualDirectoryWatches,
+  noCounters,
 } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { watchClock } from "../helpers/watch-clock";
 import { refuseFile } from "../helpers/refuse-file";
@@ -70,6 +71,7 @@ describe("WatcherRegistry", () => {
       clock = heldClock(new Date(0));
       directoryEvents = manualDirectoryWatches();
       reg = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: directoryEvents.open,
         clock,
         logger: () => {},
@@ -311,6 +313,7 @@ describe("WatcherRegistry", () => {
   test("refcount: release closes watchers when refcount hits zero", async () => {
     const repo = makeRepo();
     const reg = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
     });
@@ -428,6 +431,7 @@ describe("WatcherRegistry", () => {
   test("hands its consumer the paths that fired in the window", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "watch-names-"));
     const reg = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: systemWatchDirectory,
       clock: systemTimekeeper,
     });
@@ -458,6 +462,7 @@ describe("WatcherRegistry", () => {
   test("a tree target hears a write below its first level, named by its path", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "watch-tree-"));
     const reg = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: systemWatchDirectory,
       clock: systemTimekeeper,
     });
@@ -540,6 +545,7 @@ describe("WatcherRegistry", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "watch-unreadable-"));
     using _denied = refuseFile(dir, "opendirSync", "readdirSync");
     const reg = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
       logger: () => {},
@@ -583,6 +589,7 @@ describe("WatcherRegistry", () => {
       events = manualDirectoryWatches();
       clock = heldClock(new Date(0));
       reg = new WatcherRegistry({
+        counters: noCounters(),
         clock,
         watchDirectory: events.open,
         logger: () => {},
@@ -707,6 +714,7 @@ describe("WatcherRegistry", () => {
     test("where the recursive watch is native, a tree is one watch", () => {
       const events = manualDirectoryWatches();
       const native = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: events.open,
         clock,
         logger: () => {},
@@ -744,6 +752,7 @@ describe("WatcherRegistry", () => {
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), "watch-redeaf-"));
     const dir = path.join(parent, "later");
     const reg = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock,
       logger: () => {},
@@ -835,6 +844,7 @@ describe("WatcherRegistry", () => {
     const fake = standIn();
     try {
       const reg = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: fake.open,
         clock,
         logger: () => {},
@@ -869,6 +879,7 @@ describe("WatcherRegistry", () => {
     const fake = standIn();
     try {
       const reg = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: fake.open,
         clock,
         logger: () => {},
@@ -942,6 +953,7 @@ describe("WatcherRegistry", () => {
     const fake = standIn();
     try {
       const reg = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: fake.open,
         clock: systemTimekeeper,
         logger: () => {},
@@ -1138,6 +1150,7 @@ describe("WatcherRegistry", () => {
     const fake = standIn();
     try {
       const reg = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: fake.open,
         clock: systemTimekeeper,
         logger: () => {},
@@ -1168,6 +1181,7 @@ describe("WatcherRegistry", () => {
   test("closeAll closes every watcher", () => {
     const repo = makeRepo();
     const reg = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
     });
@@ -1228,6 +1242,7 @@ async function hearsRefOnlyMove(workingDir: string, branch: string): Promise<voi
     clock,
     inner: new GitService(processLauncher),
     watchers: new WatcherRegistry({
+      counters: noCounters(),
       clock,
       watchDirectory: (directory, recursive, changed) => {
         const at = fs.realpathSync(directory);

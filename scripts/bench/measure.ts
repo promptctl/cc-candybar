@@ -15,13 +15,21 @@ export async function repeat(
   // Run before each repetition, outside its timing: the change the repetition
   // measures the reaction to.
   setup?: (index: number) => void | Promise<void>,
+  // Run after each repetition, outside its timing: the release of what the
+  // repetition opened, so no repetition leaves a resource armed.
+  teardown?: (index: number) => void | Promise<void>,
 ): Promise<number[]> {
   const ms: number[] = [];
   for (let i = -WARMUP; i < count; i++) {
     await setup?.(i);
     const started = performance.now();
-    await body(i);
-    const took = performance.now() - started;
+    let took: number;
+    try {
+      await body(i);
+      took = performance.now() - started;
+    } finally {
+      await teardown?.(i);
+    }
     if (i >= 0) ms.push(took);
   }
   return ms;

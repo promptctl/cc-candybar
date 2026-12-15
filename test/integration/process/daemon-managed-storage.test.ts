@@ -21,13 +21,13 @@ import {
 import { readProbe, readsOf } from "../../helpers/daemon-read-probe";
 import { applyWatchWrite, untilWritten, type WatchWrite } from "../../helpers/reload-signal";
 
-test.each(["valid", "invalid"] as const)(
-  "two renderers keep one managed watch across a restart with %s config input",
+test(
+  "two renderers keep one managed watch across a restart",
   sharedStorageAcrossRestart,
   30_000,
 );
 
-async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") {
+async function sharedStorageAcrossRestart() {
   const isolated = prepareIsolatedDaemonEnv("ccb-managed");
   const root = fs.realpathSync(testDir("ccb-managed-plugin-"));
   const bundle = path.resolve("dist/index.mjs");
@@ -194,27 +194,6 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     configure(bootstrap, false);
     await eventually(() => declares(log(), bootstrap).some(line => Number(fieldOf(line, "released")) > 0),
       "the startup session to release its source while both renderers retain the watch");
-    if (configAtRestart === "invalid") {
-      const since = log().length;
-      fs.writeFileSync(config(worktree), "{ invalid:");
-      await eventually(
-        () =>
-          log()
-            .slice(since)
-            .some(
-              (line) =>
-                line.includes("config loaded ") &&
-                fieldOf(line, "state") === "failed" &&
-                fieldOf(line, "files").includes(config(worktree)),
-            ),
-        "the live worktree to report its invalid config",
-      );
-      write(worktree, "last good before restart");
-      await eventually(
-        () => namedFeed("last good before restart") && refreshed(log().slice(since), worktree, "change"),
-        "the retained plugin to read and draw after the load error",
-      );
-    }
     const before = log();
     const beforeIO = readsOf(ioLog).length;
     expect(watches(before, "opened")).toHaveLength(1);

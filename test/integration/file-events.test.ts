@@ -26,7 +26,7 @@ import {
   collectDiagnostics,
   plainSeverity,
 } from "../../src/render/diagnostics";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { eventually, testChanges } from "../helpers/test-end";
 
 // [LAW:behavior-not-structure] The daemon's one owner of file-event delivery
@@ -73,6 +73,7 @@ function rig(
   const events = new FileEventDelivery({
     clock,
     watchers: new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: opts.nativeWatch ? systemWatchDirectory : watches.open,
       clock: systemTimekeeper,
       logger,

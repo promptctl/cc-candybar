@@ -26,9 +26,12 @@ import type {
   EffectOutcome,
   LandedLayer,
 } from "../renderer-interface/interface.js";
-import { contentOfText } from "../config/config-snapshot.js";
-import { loadSnapshot } from "../config/dsl-loader.js";
-import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
+import {
+  contentOfText,
+  type Layer,
+  type LayerContent,
+} from "../config/config-snapshot.js";
+import { loadForWrite, writeRefusal } from "../config/write-rule.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import { answeredBook } from "./config-discovery/repo-configs.js";
 import type { RendererConfigs } from "./config-discovery/config-discovery.js";
@@ -213,18 +216,31 @@ export function performChanges(
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)
           return refused("the configuration for this edit is no longer held");
-        const chain = snapshot.chain.map((layer) => {
+        // [LAW:single-enforcer] The renderer's write rule, over the chain
+        // as it stands and as the landing leaves it: each file is read once
+        // for both sides.
+        const sides = snapshot.chain.map((layer) => {
           const rewrite = rewrites.get(entryOf(resolvedTarget(layer.path)));
+          const now = contentAt(files.readText, layer.path);
           return {
-            ...layer,
-            content: contentOfText(
-              rewrite ? rewrite.will : files.readText(layer.path),
-            ),
+            before: { ...layer, content: now },
+            after: {
+              ...layer,
+              content: rewrite ? contentOfText(rewrite.will) : now,
+            },
+            written: rewrite !== undefined,
           };
         });
-        loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
-          warned: () => {},
-        });
+        const load = (chain: readonly Layer[]) =>
+          loadForWrite({ ...snapshot, chain }, home);
+        const refusal = writeRefusal(
+          load(sides.map((side) => side.before)),
+          load(sides.map((side) => side.after)),
+          new Set(
+            sides.flatMap((side) => (side.written ? [side.after.path] : [])),
+          ),
+        );
+        if (refusal !== null) return refused(refusal);
       }
     // [LAW:single-enforcer] A local layer a change creates is one person's,
     // so git never shows it: its repository's shared exclude names it, in the
@@ -342,4 +358,21 @@ function excludeRewrite(
     was: prior.was,
     will: `${text}${lead}${entry}\n`,
   });
+}
+
+// [LAW:no-silent-failure] A file as the host reads it now. What the read
+// itself throws is that file's: the loader leaves it out and the write rule
+// judges the landing beside it, as the renderer's own proof does.
+function contentAt(
+  readText: ConfigWriteFiles["readText"],
+  file: string,
+): LayerContent {
+  try {
+    return contentOfText(readText(file));
+  } catch (e) {
+    return {
+      kind: "unreadable",
+      error: e instanceof Error ? e.message : String(e),
+    };
+  }
 }

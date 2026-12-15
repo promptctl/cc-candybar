@@ -94,11 +94,7 @@ import {
 } from "../../config/click-mode";
 import type { Drawing } from "../../config/lanes";
 import { closingView } from "../closing-view";
-import type { Gates } from "../../daemon/foundations/gates";
-import type {
-  Gate,
-  RangeParams,
-} from "../../daemon/foundations/validator-registry";
+import type { Gate, RangeParams } from "../../config/gates/validator-registry";
 import {
   applyLayoutOp as applyLayoutOpToFile,
   deletePreset as deletePresetFromFile,
@@ -130,6 +126,7 @@ import {
   rangeOf,
   settingSpelling,
   type DslConfig,
+  type ValidatedConfig,
   type Globals,
 } from "../../config/dsl-types";
 import { THEME_DEFAULT_FIELDS } from "../../config/globals-fields";
@@ -236,8 +233,6 @@ import { throwAll } from "../../utils/run-each";
 // What the daemon hands everything that writes a session's state: a click's
 // verb, and the idle close of its menus (`closeIdleMenus`).
 export interface DaemonContext {
-  // What this daemon's clicks may write: the gates its root built.
-  readonly gates: Gates;
   readonly sessionState: SessionStateRW;
   // [LAW:one-source-of-truth] The snapshot the host handed in for an origin:
   // what a click reads and writes its layers from. One not held throws,
@@ -290,7 +285,10 @@ export interface DaemonContext {
   // [LAW:effects-at-boundaries] The config `session` renders with at `origin`
   // (the render cache owns it): its open edit's draft, at the level it views,
   // so a click is gated, nested and dispatched by the bar it was drawn on.
-  readonly configFor: (origin: RenderOrigin, session: SessionId) => DslConfig;
+  readonly configFor: (
+    origin: RenderOrigin,
+    session: SessionId,
+  ) => ValidatedConfig;
   // [LAW:one-source-of-truth] The same session's bar at every level: what a
   // save, a release and an edit's unsaved work compare picks against, since
   // a write lands in files a view may leave out. A view changes what is drawn
@@ -481,7 +479,7 @@ const setState: VerbHandler = (rest, ctx) => writeState([{ pairs: rest }], ctx);
 function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = config.gates.state;
   // [LAW:types-are-the-program] Validate the entire batch before any
   // write. The "validated pairs" array IS the proof that every write
   // about to happen is legal — once it's built, the write loop is
@@ -645,7 +643,7 @@ const stepState: VerbHandler = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const config = sessionConfig(ctx);
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = config.gates.state;
   // [LAW:no-silent-failure] A key the session's config declares no range for
   // is not a stepper — reject loudly rather than fabricate bounds or silently
   // no-op.
@@ -903,17 +901,17 @@ function proveLoadsAsLayer(
 // merge of every config the daemon holds.
 function sessionConfig(
   ctx: Pick<ClickContext, "configFor" | "session" | "context">,
-): DslConfig {
+): ValidatedConfig {
   return ctx.configFor(sessionOrigin(ctx), ctx.session);
 }
 
 function menuContext(
-  ctx: Pick<DaemonContext, "gates" | "edits">,
+  ctx: Pick<DaemonContext, "edits">,
   sid: SessionId,
-  config: DslConfig,
+  config: ValidatedConfig,
 ): MenuContext {
   return {
-    gate: ctx.gates.state.gateFor(config),
+    gate: config.gates.state,
   };
 }
 
@@ -992,7 +990,7 @@ const setConfig: VerbHandler = (args, ctx) => {
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate = ctx.gates.config.gateFor(config);
+  const gate = config.gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `set-config: <key>/<value> is required (have keys: ${gate.listKeys().join(", ")})`,
@@ -1040,7 +1038,7 @@ const stepConfig: VerbHandler = (args, ctx) => {
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate = ctx.gates.config.gateFor(config);
+  const gate = config.gates.config;
   const params = gate.rangeParamsFor(key);
   if (!params) {
     throw new BadVerbArgs(
@@ -1527,7 +1525,7 @@ const save: VerbHandler = (args, ctx) => {
     ctx.finishEdit("save");
     return;
   }
-  const gate = ctx.gates.state.gateFor(drawn);
+  const gate = drawn.gates.state;
   const pairs = drafts.map((d): readonly [string, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
@@ -1644,7 +1642,7 @@ const savePreset: VerbHandler = (args, ctx) => {
   const snapshot = presetSnapshot(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = config.gates.state;
   const picks = snapshot.picks.map((d): readonly [keyof Globals, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save-preset: ${result.reason}`);
@@ -1747,9 +1745,7 @@ const resetConfig: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config
-    .gateFor(ctx.configFor(origin, ctx.session))
-    .listKeys();
+  const known = ctx.configFor(origin, ctx.session).gates.config.listKeys();
   const unknown =
     keys.length === 0 ? [""] : keys.filter((k) => !known.includes(k));
   if (unknown.length > 0) {
@@ -1786,7 +1782,7 @@ const applyLayoutOp: VerbHandler = (args, ctx) => {
     args: [key = "", opToken = ""],
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
+  const gate = ctx.configFor(origin, ctx.session).gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate.listKeys().join(", ")})`,

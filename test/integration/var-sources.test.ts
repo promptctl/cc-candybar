@@ -6,6 +6,7 @@ import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import {
   manualWatcherRegistry,
   manualDirectoryWatches,
+  noCounters,
 } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { processLauncher } from "../helpers/host";
@@ -2425,6 +2426,7 @@ describe("SourceRegistry — file: watch_file cache policy", () => {
         const state = path.join(one, "state");
         fs.writeFileSync(state, "v1");
         const watchers = new WatcherRegistry({
+          counters: noCounters(),
           watchDirectory: events.open,
           clock: systemTimekeeper,
           logger: () => {},

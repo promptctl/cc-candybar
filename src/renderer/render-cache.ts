@@ -42,6 +42,8 @@ import {
   ConfigError,
   type Advisory,
   type DroppedFileError,
+  type BrokenFile,
+  unreadableFile,
 } from "../config/dsl-loader.js";
 import type { LayerRole } from "../config/layer-role.js";
 import {
@@ -79,8 +81,11 @@ import {
   type ByteCount,
 } from "../daemon/foundations/memory-limit.js";
 import { rendererFailureOf } from "../daemon/foundations/verb-error.js";
-import { deriveActionGates, type Gates } from "../daemon/foundations/gates.js";
-import { presetNames, presetRoot } from "../config/presets.js";
+import {
+  presetNames,
+  presetRoot,
+  unreadNeighbourWithholds,
+} from "../config/presets.js";
 import { resolveEffectiveGlobals } from "../config/effective-globals.js";
 import {
   fixedSource,
@@ -207,8 +212,6 @@ export interface RenderDeps<
     origin: RenderOrigin,
     session: SessionId,
   ) => ConfigRevision | null;
-  // The gates a load builds against (StateDeps).
-  gates: Gates;
   // What a view draws from (src/renderer/session-source.ts); a test drawing no
   // view's own payload passes SOURCES_NOTHING.
   source: SourceOf<S>;
@@ -230,9 +233,6 @@ export interface StateDeps {
   // Where the user's home is: a `~` in a plugin's data path names it.
   readonly locations: Locations;
   readonly sessionState: SessionStateRW;
-  // The gates a config's sessions click through, which a load builds once so a
-  // config that cannot gate fails there.
-  readonly gates: Gates;
   // The compile for a config's compile key. A cache shares one between every
   // entry whose config compiles alike (RenderCache's table); a one-shot load
   // has no other entry to share with and compiles its own.
@@ -281,7 +281,7 @@ export type ReloadedEntry = Readonly<
     CacheEntry,
     "origin" | "configLayers" | "revision" | "lastError" | "lastWarnings"
   >
-> & { readonly state: Readonly<Pick<DslRenderState, "config">> };
+> & { readonly state: Readonly<Pick<DslRenderState, "config" | "broken">> };
 
 // [LAW:types-are-the-program] The DSL render state for an entry is one
 // bundle, never null: an entry can ALWAYS render. It is seeded with the
@@ -300,6 +300,9 @@ export interface DslRenderState {
   // [LAW:no-silent-failure] The placements of undeclared segments the load
   // dropped to draw the rest of the bar, one error per file that wrote one.
   readonly dropped: readonly DroppedFileError[];
+  // [LAW:no-silent-failure] Each file of the chain the load left out, with
+  // why: the bar draws the others and names it.
+  readonly broken: readonly BrokenFile[];
   // The load it was built from, shared with every state built from the same
   // files, and the place it was built in. `compiled` is the compile of
   // `load.compile`: states carrying one compile key carry one compile.
@@ -437,8 +440,9 @@ export interface LoadCause {
 
 // [LAW:nothing-unseen] Every (re)load's outcome, success and failure alike:
 // why it ran, whether it built a state or kept the one served, the files it
-// resolved, what failed or warned, the repository the origin's directories
-// belong to and how it stands, and why its worktree link could not be proven.
+// resolved, the files the served state left out and why, what failed or
+// warned, the repository the origin's directories belong to and how it
+// stands, and why its worktree link could not be proven.
 export function configLoadedLine(
   entry: ReloadedEntry,
   cause: LoadCause,
@@ -446,7 +450,8 @@ export function configLoadedLine(
 ): string {
   const { repo } = entry.revision.snapshot;
   const { projectDir, cwd } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  const { broken } = entry.state;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 
 export function configDisposeLine(
@@ -661,6 +666,7 @@ type LoadFacts = Pick<
   DslRenderState,
   | "config"
   | "dropped"
+  | "broken"
   | "authoredRoots"
   | "fileHeldSettings"
   | "configPath"
@@ -742,11 +748,14 @@ function loadKey({ loaded, files, sources }: LoadOutput): string {
         ...plugins(loaded.installed),
         unreached: loaded.installed.unreached,
       } satisfies Projection<LoadedChain["installed"]>,
-      config: loaded.config,
+      // Gates not keyed: derived from the rest of the config, keyed here.
+      config: { ...loaded.config, gates: null },
       // [LAW:one-source-of-truth] Keyed by message: unlike a layer's own
       // diagnostics the drops ride the state, positions and all, so a state
       // kept across an edit that moved a drop would name the old line.
       dropped: loaded.dropped.map((e) => e.message),
+      // Keyed by message, as the drops are: they ride the state.
+      broken: loaded.broken.map((b) => b.message),
       // Not keyed: placed from the layers' own configs and inserts, keyed
       // above.
       placed: null,
@@ -910,12 +919,13 @@ export class LoadTable {
 // renderer accepts only `ValidatedConfig`, so the compiler enforces the
 // chain — there is no "skip validate" path that typechecks downstream.
 function loadFacts({ loaded, files, sources }: LoadOutput): LoadFacts {
-  const { layers, config, installed, dropped } = loaded;
+  const { layers, config, installed, dropped, broken } = loaded;
   const userRaw = layers.find(({ path }) => path === files.user)?.raw ?? {};
   const projectRaw = layers.find(({ path }) => path === files.project)?.raw;
   return {
     config,
     dropped,
+    broken,
     // What the menu's resets clear is the user layer's: they name no other.
     authoredRoots: userAuthoredRoots(layers, files.user),
     fileHeldSettings: fileHeldSettings(userRaw),
@@ -1004,13 +1014,6 @@ function buildRenderState(
     const probe = registry.view();
     warnings.push(...declareDslVariables(config, probe, at, VIEW_SCOPE));
     probe.dispose();
-    // [LAW:no-silent-failure] The gates this config's sessions click through
-    // are derived from its action table on demand (`gates`),
-    // so nothing is installed here. They are built once now so an action
-    // table that cannot gate — a built-in key re-claimed, two actions that
-    // contradict each other on one key — fails this load, never the first
-    // click. Memoized on the config, so a load's later states pay nothing.
-    deriveActionGates(deps.gates, config);
   } catch (err) {
     registry.dispose();
     if (err instanceof ConfigError) warnings.push(...err.warnings);
@@ -1141,11 +1144,26 @@ const NO_WRITABLE_LAYERS: readonly LayerRole[] = [];
 // [LAW:types-are-the-program] A view can offer writes or show why its
 // current config blocks them, even while it draws an older preview.
 export type ConfigAccess =
-  | { readonly kind: "available"; readonly roles: readonly LayerRole[] }
+  | {
+      readonly kind: "available";
+      readonly roles: readonly LayerRole[];
+      // Each file of the chain the host cannot read now, which the bar
+      // names whatever the view draws from.
+      readonly unreadable: readonly BrokenFile[];
+    }
   | { readonly kind: "unavailable"; readonly error: string };
 
 export function writableRoles(access: ConfigAccess): readonly LayerRole[] {
   return access.kind === "available" ? access.roles : NO_WRITABLE_LAYERS;
+}
+
+// Why a new preset cannot be saved, "" where it can: its name must avoid
+// every name a neighbour file could hold, so a file that cannot be read
+// withholds it at every level.
+export function presetSaveIssue(access: ConfigAccess): string {
+  if (access.kind === "unavailable") return access.error;
+  const [unread] = access.unreadable;
+  return unread === undefined ? "" : unreadNeighbourWithholds(unread.file);
 }
 
 // [LAW:one-source-of-truth] A session's view of one entry's state: the
@@ -1269,7 +1287,11 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     source: sourceOf,
     changed,
     log,
-    configAccess = () => ({ kind: "available", roles: state.writable }),
+    configAccess = () => ({
+      kind: "available",
+      roles: state.writable,
+      unreadable: [],
+    }),
     whole,
   }: ViewDeclaring<S>,
   currentRequest?: () => F,
@@ -2107,13 +2129,21 @@ export class RenderCache<
         .map((entry) => entry.fault ?? entry.lastError)
         .find((thrown) => thrown !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
-    for (const { role, path, content } of held.snapshot.chain)
-      if (content.kind === "unreadable")
-        return {
-          kind: "unavailable",
-          error: `The ${role} config layer at ${path} could not be read: ${content.error}`,
-        };
-    return { kind: "available", roles: whole.state.writable };
+    // [LAW:no-silent-failure] A file that cannot be read is one the load left
+    // out and the bar names; every other file still takes its saves, judged
+    // by what the host reads now, never by the files a draft was built from.
+    const { chain } = held.snapshot;
+    return {
+      kind: "available",
+      roles: chain
+        .filter(({ content }) => writable(content))
+        .map(({ role }) => role),
+      unreadable: chain.flatMap(({ path, content }) =>
+        content.kind === "unreadable"
+          ? [unreadableFile(path, content.error)]
+          : [],
+      ),
+    };
   }
 
   private leaseOf(view: SessionView<S, F>): ViewReferences {

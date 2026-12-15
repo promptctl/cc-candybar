@@ -39,7 +39,7 @@ import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { References } from "../../src/utils/references";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, PENDING, failed } from "../../src/utils/outcome";
+import { ABSENT, PENDING, failed, ok } from "../../src/utils/outcome";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
 import { eventually } from "../helpers/test-end";
 import { todayInfo, todayNow } from "../helpers/today";
@@ -143,7 +143,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: { table },
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("A", t);
@@ -177,7 +176,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       ledger,
     });
     const usage = () => ledger.snapshot().find((r) => r.name === "usage");
@@ -230,7 +228,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const info = await usageFold(store, SID_A, t);
@@ -289,7 +286,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     try {
@@ -337,7 +333,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     try {
@@ -364,6 +359,43 @@ describe("SessionUsageStore — session projection", () => {
     }
   });
 
+  test("a response that names no model and has no price is logged as naming no model", async () => {
+    const line = JSON.parse(
+      mainChain.assistant({
+        at: new Date(),
+        id: "msg-n",
+        requestId: "req-n",
+        model: "placeholder",
+        usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        stopReason: "end_turn",
+        content: [],
+      }),
+    );
+    delete line.message.model;
+    const path = join(dir, "N.jsonl");
+    writeFileSync(path, JSON.stringify(line) + "\n");
+    const lines: string[] = [];
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(logger),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+      logger,
+    });
+    try {
+      const folded = await usageFold(store, sessionIdOf("N"), path);
+      if (folded.kind !== "ok") throw new Error("expected ok");
+      expect(folded.value.unpriced).toBe(1);
+      expect(lines.filter((l) => l.includes("no price"))).toEqual([
+        `${path}: 1 response naming no model has no price, so the session's cost leaves it out`,
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
   test("sweepStale drops entries older than staleAgeMs", async () => {
     const t = join(dir, "A.jsonl");
     const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -376,7 +408,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
       logger,
     });
@@ -407,7 +438,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
       logger,
     });
@@ -433,7 +463,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
     });
     try {
@@ -459,7 +488,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 1,
       logger,
     });
@@ -497,7 +525,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       staleAgeMs: 300,
     });
     try {
@@ -526,7 +553,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       expect(store.usageOf(SID_H)).toEqual(PENDING);
@@ -555,16 +581,15 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const elsewhere = ["/not/this/dir/"];
-      expect(store.daysOutside(SID_A, elsewhere)).toEqual(ABSENT);
+      expect(store.daysOutside(SID_A, elsewhere)).toEqual(ok({}));
       await usageFold(store, SID_A, t);
       const own = store.daysOutside(SID_A, elsewhere);
       expect(Object.keys(own.kind === "ok" ? own.value : {})).toHaveLength(1);
       // Under the set's roots the days are in its sums already.
-      expect(store.daysOutside(SID_A, [dir])).toEqual(ABSENT);
+      expect(store.daysOutside(SID_A, [dir])).toEqual(ok({}));
       // A directory is no transcript: the refresh fails, and so does the read.
       await usageFold(store, SID_G, dir);
       expect(store.daysOutside(SID_G, elsewhere).kind).toBe("failed");
@@ -603,7 +628,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const info = await usageFold(store, SID_A, t);
@@ -635,7 +659,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // The session's own refresh has landed, but no scan has.
@@ -668,7 +691,6 @@ describe("SessionUsageStore — session projection", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("A", t);
@@ -684,7 +706,6 @@ describe("SessionUsageStore — session projection", () => {
         prices: settledPrices,
         clock: systemTimekeeper,
         host: HOST,
-        sweepIntervalMs: 0,
       });
       const kConcurrent = await countFsOps(() =>
         Promise.all(
@@ -756,7 +777,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const odir = join(other, "projects", "proj");
@@ -831,7 +851,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const info = await todayInfo(
@@ -863,7 +882,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const SESSIONS = 300;
@@ -901,7 +919,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const at = new Date();
@@ -959,7 +976,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: PERIOD_MS, failedMs: PERIOD_MS },
       logger,
     });
@@ -1055,7 +1071,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 50 },
       logger,
     });
@@ -1122,7 +1137,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 50 },
     });
     try {
@@ -1170,7 +1184,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 60_000 },
       logger,
     });
@@ -1219,7 +1232,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       rescan: { okMs: 60_000, failedMs: 60_000 },
     });
     try {
@@ -1251,7 +1263,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("sess-0-0", activePath);
@@ -1288,7 +1299,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("sess-0-0", activePath);
@@ -1321,7 +1331,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const hd = hook("sess-0-0", activePath);
@@ -1353,7 +1362,6 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     store.close();
     expect(store.declareToday(new References(), claudeTodayTarget([])).current()).toEqual(

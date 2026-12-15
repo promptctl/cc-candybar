@@ -145,8 +145,14 @@ function rig(
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     // What the render cache reads off the file's raw parse (render.ts).
     const fileHeld = fileHeldSettings(
-      loadConfigSource("<user>", "user", text, DEFAULT_DSL_CONFIG, NO_PROJECT, ALLOWED)
-        .raw,
+      loadConfigSource(
+        "<user>",
+        "user",
+        text,
+        DEFAULT_DSL_CONFIG,
+        NO_PROJECT,
+        ALLOWED,
+      ).raw,
     );
     return { config, store, registry, compiled, fileHeld };
   };
@@ -680,7 +686,9 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await expect(r.click(url)).resolves.toBeUndefined();
     expect(durable.text()).toBe(saved);
     expect(durable.history(SID).past).toHaveLength(depth);
-    expect(r.logs).toContainEqual(`save: nothing unsaved at the user level, drawn at every (session=${SID})`);
+    expect(r.logs).toContainEqual(
+      `save: nothing unsaved at the user level, drawn at every (session=${SID})`,
+    );
   });
 
   // The click is taken; what the host refused shows on the session's ⚠.
@@ -730,7 +738,9 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await r.click(url);
     expect(durable.text()).toBe(saved);
     expect(r.sessionState.get(SID, "theme")).toBeNull();
-    expect(r.logs).toContainEqual(`save: nothing unsaved at the user level, drawn at every (session=${SID})`);
+    expect(r.logs).toContainEqual(
+      `save: nothing unsaved at the user level, drawn at every (session=${SID})`,
+    );
     expect(r.logs).toContainEqual(
       expect.stringMatching(/^released: .*theme \(stale\)/),
     );
@@ -791,7 +801,11 @@ describe("the config menu, reached from a user config whose root is one row", ()
     // The session's own file is emptied; no saved level's file moves, and
     // the other session keeps what it picked.
     expect(r.sessionState.drainConfigs()).toEqual([
-      expect.objectContaining({ store: "session-config", key: SID, value: null }),
+      expect.objectContaining({
+        store: "session-config",
+        key: SID,
+        value: null,
+      }),
     ]);
     expect(durable.text()).toBe(before);
     expect(r.sessionState.get(other, "padding")).toBe("5");
@@ -1617,7 +1631,7 @@ describe("save as preset", () => {
 }`;
     await start(source, { preset: "grouped", theme: "dracula" });
     await expect(r.click(await savePreset())).rejects.toThrow(
-      /would not load after this click[\s\S]*extra/,
+      /would not load after this write[\s\S]*extra/,
     );
     expect(durable.text()).toBe(source);
     expect(["preset", "theme"].map((k) => r.sessionState.get(SID, k))).toEqual([
@@ -1634,7 +1648,7 @@ describe("save as preset", () => {
     await start(source, { preset: "mine" });
     await expect(
       r.click(link(`${PRESET_DELETE_GLYPH} delete mine`)!),
-    ).rejects.toThrow(/would not load after this click[\s\S]*resetMine/);
+    ).rejects.toThrow(/would not load after this write[\s\S]*resetMine/);
     expect(durable.text()).toBe(source);
     expect(r.sessionState.get(SID, "preset")).toBe("mine");
   });
@@ -2057,7 +2071,9 @@ describe("the renderer", () => {
       const [effect] = effectsOf(linkOf(frame, "juiced")!.url);
       expect(effect?.verb).toEqual("attach-renderer");
       expect(effect?.args.slice(0, 2)).toEqual([SID, "314"]);
-      expect(effectsOf(linkOf(frame, "native")!.url).map(e => e.verb)).not.toContain("attach-renderer");
+      expect(
+        effectsOf(linkOf(frame, "native")!.url).map((e) => e.verb),
+      ).not.toContain("attach-renderer");
     } finally {
       r.dispose();
     }
@@ -2157,7 +2173,9 @@ describe("the renderer", () => {
     try {
       await r.click(linkOf(r.render(), "web")!.url);
       expect(textOf(r.render())).not.toContain("window placement");
-    } finally { r.dispose(); }
+    } finally {
+      r.dispose();
+    }
   });
 
   // The renderer carousel's ◀ ▶: the step links of its own apply action.

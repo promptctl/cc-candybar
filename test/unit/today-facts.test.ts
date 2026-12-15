@@ -19,6 +19,8 @@ import {
   PENDING,
   failed,
   ok,
+  type Failed,
+  type Ok,
   type Outcome,
 } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
@@ -112,7 +114,7 @@ describe("todayReading", () => {
   const SID = sessionIdOf("s1");
   const own = { [key(NOON)]: day(0.5, 5) };
   // A usage store that answers `days`, and says which roots it was asked about.
-  const usage = (days: Outcome<Readonly<Record<string, DayUsage>>>) => {
+  const usage = (days: Ok<Readonly<Record<string, DayUsage>>> | Failed) => {
     const asked: Array<readonly string[]> = [];
     return {
       asked,
@@ -131,7 +133,7 @@ describe("todayReading", () => {
   });
 
   test("a session with no days outside the set has none of its own", () => {
-    const fact = todayReading(settledLane(ok(SET)), usage(ABSENT), SID);
+    const fact = todayReading(settledLane(ok(SET)), usage(ok({})), SID);
     expect(fact).toEqual(ok({ sums: SET.sums, own: {} }));
   });
 

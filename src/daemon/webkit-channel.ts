@@ -40,7 +40,7 @@ interface LaunchPeer {
   signal: AbortSignal;
   heard: ChannelOpts["heard"];
   observed(message: string): void;
-  panel?: PanelPorts;
+  panel: PanelPorts;
 }
 const failure = (error: unknown): LaunchResult => ({
   ok: false,
@@ -55,6 +55,7 @@ const failure = (error: unknown): LaunchResult => ({
 // [LAW:effects-at-boundaries] Stdio is the native control channel. The
 // supervisor sees the same ordered renderer byte stream it sees for Node.
 export function webkitChannel(options: LaunchPeer): WindowChannel {
+  const { panel } = options;
   const generation = randomUUID();
   const terminate = new AbortController();
   let resolve!: (result: LaunchResult) => void;
@@ -85,7 +86,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     if (finished) return;
     finished = true;
     cancelRetries();
-    for (const session of attachments.keys()) options.panel?.reset(session);
+    for (const session of attachments.keys()) panel.reset(session);
     attachments.clear();
     options.signal.removeEventListener("abort", abort);
     connection?.destroy();
@@ -132,7 +133,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       attachments.delete(session);
       heights.delete(session);
       sequences.delete(session);
-      options.panel?.reset(session);
+      panel.reset(session);
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
@@ -140,7 +141,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       const attachment = randomUUID();
       attachments.set(session, attachment);
       control({ kind: "attachPanel", generation, session, attachment });
-      options.panel?.reset(session);
+      panel.reset(session);
     }
   }
   const events = lineSplitter((line) => {
@@ -185,8 +186,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             attachments.delete(session);
             heights.delete(session);
             sequences.delete(session);
-            options.panel?.reset(session);
-            options.panel?.geometry({
+            panel.reset(session);
+            panel.geometry({
               ...event,
               kind: "panelState",
               state: "unavailable",
@@ -218,13 +219,13 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             options.observed(
               `panel sid=${JSON.stringify(event.session)} content rows=${event.rows}`,
             );
-            options.panel?.geometry(event);
+            panel.geometry(event);
             break;
           case "panelAvailability":
           case "panelState":
             if (event.kind === "panelState" && event.state === "ready")
               failures.delete(event.session);
-            options.panel?.geometry(event);
+            panel.geometry(event);
             break;
           case "panelActivate":
             if (
@@ -233,7 +234,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             )
               return;
             sequences.set(event.session, event.sequence);
-            options.panel?.input(event, current);
+            panel.input(event, current);
             break;
           case "panelPointer":
             control(event);

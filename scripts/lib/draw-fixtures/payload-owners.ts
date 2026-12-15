@@ -46,6 +46,7 @@ import type { Instant } from "../../../src/utils/instant";
 import {
   ABSENT,
   isPending,
+  ok,
   PENDING,
   type Outcome,
   type PayloadNode,
@@ -268,7 +269,7 @@ export function fakeUsage(
       scans(references, target);
       return { current: () => scans(references, target) };
     },
-    daysOutside: (): Outcome<never> => ABSENT,
+    daysOutside: () => ok({}),
     speedOf: (sessionId: string): Reading<SpeedObservation> =>
       speed.read(sessionId),
   };

@@ -36,7 +36,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import JSON5 from "json5";
 import { getThemePalette } from "@promptctl/rich-js";
-import { EMPTY_DEFAULT, parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import {
+  EMPTY_DEFAULT,
+  parseAndValidate,
+} from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import type { DslConfig } from "../../src/config/dsl-types";
 import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
@@ -50,9 +53,13 @@ import { resolveSelection, themeSlotDomain } from "../../src/themes";
 import { ConfigError } from "../../src/config/dsl-loader";
 import { testVerbContext, effectsOf, CLICK_VERBS } from "../helpers/click";
 import { linkClick } from "../helpers/click";
-import { encodeSegments, parseEffects, VERB_DISPATCH } from "../../src/click/wire";
+import {
+  encodeSegments,
+  parseEffects,
+  VERB_DISPATCH,
+} from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
-import { deriveConfigActionValidators } from "../../src/daemon/foundations/config-validators";
+import { deriveConfigActionValidators } from "../../src/config/gates/config-validators";
 import { configGate } from "../helpers/gates";
 import {
   persistValueText,
@@ -70,7 +77,6 @@ import { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import { PRESET_FLOOR, presetGlobals } from "../../src/config/presets";
 import { instantOf } from "../../src/utils/instant";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -501,7 +507,10 @@ describe("persist action click → the config file", () => {
       root: 'bar',
     }`;
     const at = themes.indexOf("nord");
-    for (const [glyph, by] of [["▶", 1], ["◀", -1]] as const) {
+    for (const [glyph, by] of [
+      ["▶", 1],
+      ["◀", -1],
+    ] as const) {
       const { render, click } = buildPersistRuntime(
         SRC_CAROUSEL,
         S1,
@@ -778,7 +787,13 @@ describe("persist action click → the config file", () => {
       await click(url);
       landed.push(globalsInFile().palette);
     }
-    expect(landed).toEqual(["gruvbox", "dracula", "nord", "gruvbox", "dracula"]);
+    expect(landed).toEqual([
+      "gruvbox",
+      "dracula",
+      "nord",
+      "gruvbox",
+      "dracula",
+    ]);
     expect(sessionState.get(S1, "theme")).toBeNull();
   });
 
@@ -1024,7 +1039,6 @@ function makeCache(): {
       clock: systemTimekeeper,
       stateDir: stateDir(durable.host),
       locations: locations(durable.host),
-      gates: bareGates(),
       sessionState,
       watchers,
       source: SOURCES_NOTHING,
@@ -1240,11 +1254,19 @@ describe("RenderCache: the config file is the durable store", () => {
       sessionState.take(S1, null, null);
       sessionState.set(S1, "theme", "dracula");
       expect(
-        resolveSelection(sessionState.get(S1, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
+        resolveSelection(
+          sessionState.get(S1, "theme"),
+          entry.state.config.globals.palette,
+          themeSlotDomain(),
+        ).value,
       ).toMatchObject({ kind: "decided", name: "dracula" });
       // A session that never picked reads the file's default.
       expect(
-        resolveSelection(sessionState.get(S2_NO_PICK, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
+        resolveSelection(
+          sessionState.get(S2_NO_PICK, "theme"),
+          entry.state.config.globals.palette,
+          themeSlotDomain(),
+        ).value,
       ).toMatchObject({ kind: "decided", name: "nord" });
     } finally {
       for (const fn of cleanups) fn();

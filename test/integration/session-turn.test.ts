@@ -10,7 +10,10 @@ import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 // own composition (test/helpers/session-rig.ts) and read the way a draw reads
 // it; what moves is an owner, a pick, a request or a daemon warning.
 
-import { daemonFactsOf, FILE_EVENTS_STALLED } from "../../scripts/lib/draw-fixtures/daemon-facts";
+import {
+  daemonFactsOf,
+  FILE_EVENTS_STALLED,
+} from "../../scripts/lib/draw-fixtures/daemon-facts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -335,6 +338,7 @@ describe("the all-pending document", () => {
                 resettable: perSetting(() => false),
                 themeDefault: { differs: false },
                 layers: { user: true, project: false, local: false },
+                presetSave: "",
                 configPath: null,
               },
               history: { undo: 0, redo: 0, sinceEdit: 0 },

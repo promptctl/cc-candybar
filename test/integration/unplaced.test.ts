@@ -4,7 +4,7 @@
 // beside it.
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { loadChain } from "../helpers/discovered-load";
+import { brokenError, loadChain } from "../helpers/discovered-load";
 import {
   inheritableSegmentNames,
   homeLayer,
@@ -16,7 +16,10 @@ import { ConfigError } from "../../src/config/loader/diagnostics";
 import { placementIds } from "../../src/config/dsl-types";
 import { rootNode } from "../../src/config/root";
 import { presetRoot } from "../../src/config/presets";
-import { EMPTY_DEFAULT, validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import {
+  EMPTY_DEFAULT,
+  validateConfig,
+} from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { withoutUnplaced } from "../../src/config/loader/unplaced";
 
 const authored = (source: string) => {
@@ -159,9 +162,9 @@ describe("a chain whose merge fails", () => {
         { warned: () => {} },
         { texts: (p) => FILES[p]! },
       );
-    expect(load).toThrow(ConfigError);
-    expect(load).toThrow(/upper\.json5[\s\S]*nope/);
-    expect(load).not.toThrow(/ghost/);
+    const error = brokenError(load(), "/upper.json5");
+    expect(error.message).toMatch(/upper\.json5[\s\S]*nope/);
+    expect(error.message).not.toMatch(/ghost/);
   });
 });
 

@@ -23,7 +23,6 @@ import { writeAtomic } from "../../src/utils/atomic-write";
 import { whenObserved } from "../helpers/observed-value";
 
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { DiscoveringCache, originOf } from "../helpers/config-host";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
@@ -91,7 +90,6 @@ function setUp() {
       clock: systemTimekeeper,
       stateDir: stateDir(HOST),
       locations: locs(),
-      gates: bareGates(),
       sessionState: new SessionState(),
       watchers,
       source: runs.source,
