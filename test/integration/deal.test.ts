@@ -32,7 +32,7 @@ import { inProcessRenderer } from "../../src/in-process-renderer";
 import { startDaemon, startHeldBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 import { effectsOf } from "../helpers/click";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { dealSettings } from "../../src/renderer/deal-settings";
@@ -134,7 +134,7 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
       l.text.includes(field === "seam" ? "outgoing seam" : "left endcap"),
     )!;
     const choices = await session.follow(picker.url);
-    const key = placementDraftKey(placement, field);
+    const key = placementSettingKey(placement, field);
     const option = linksOf(choices.rendered).find((l) =>
       effectsOf(l.url).some(
         (e) => e.args[1] === key && e.args[2] === replacement,
@@ -230,7 +230,7 @@ test("a dealt setting uses its active preset, full placement identity and host r
   expect(writes.map((w) => w.key)).toEqual([
     "shade",
     ...[...FIXED_PLACEMENTS, "a", "b"].map((id) =>
-      placementDraftKey({ preset: "concert", id, segment: id }, "rightEndcap"),
+      placementSettingKey({ id, segment: id }, "rightEndcap"),
     ),
   ]);
   expect(dealSettings(config, scope, pick, at, ["", "[]"])).toEqual(writes);

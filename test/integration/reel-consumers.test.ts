@@ -7,7 +7,7 @@ import { BAR_SESSION_ID } from "../../scripts/lib/hook-data";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { effectsOf } from "../../src/click/read";
 import {
-  placementDraftKey,
+  placementSettingKey,
   placementKeyScope,
 } from "../../src/config/placement-identity";
 import { reportingClock } from "../../src/daemon/task-throws";
@@ -170,8 +170,8 @@ test("the bundled deal reels both placement ends onto the editable batch and one
     const picks = bar.stored()[BAR_SESSION_ID]!;
     const landed = {
       theme: picks.theme,
-      left: picks[placementDraftKey(placement, "leftEndcap")],
-      right: picks[placementDraftKey(placement, "rightEndcap")],
+      left: picks[placementSettingKey(placement, "leftEndcap")],
+      right: picks[placementSettingKey(placement, "rightEndcap")],
     };
     expect(themes).toContain(landed.theme);
     for (const cap of [landed.left, landed.right]) {
@@ -204,7 +204,7 @@ test("the open wrench marks the committed endcap while its placement shows passi
   await withBar({ transitions: true }, async (bar, clock) => {
     await clock.settle(10_000);
     const spinning = await click(bar, "🎰 deal");
-    const key = placementDraftKey(placement, "leftEndcap");
+    const key = placementSettingKey(placement, "leftEndcap");
     const committed = bar.stored()[BAR_SESSION_ID]![key];
     expect(PLACEMENT_ENDCAPS).toContain(committed);
     const arrange = await click(bar, "✎ arrange");

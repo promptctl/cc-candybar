@@ -8,6 +8,7 @@
 //     and nothing beside it moves.
 //   - Configure mode picks a placement's variation, and save writes it.
 
+import JSON5 from "json5";
 import { RichText, Style } from "@promptctl/rich-js";
 import { textOf, plainOf, type Frame } from "../../src/render/frame";
 import { drawPlacedCells, drawStripCells } from "../../src/render/strip";
@@ -35,7 +36,7 @@ import {
 import { linkUrls } from "../helpers/frame";
 import { VERB_SAVE } from "../../src/click/wire";
 import { type VerbContext } from "../../src/renderer/verbs";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { DrawSelection } from "../../src/dsl/render";
@@ -257,10 +258,7 @@ describe("configure mode picks a placement's variation", () => {
     durable.write(src);
     const rt = lookBar(src);
     configurePlacement(rt.ctx, SID, "default", "a");
-    const key = placementDraftKey(
-      { preset: "default", id: "a", segment: "a" },
-      setting,
-    );
+    const key = placementSettingKey({ id: "a", segment: "a" }, setting);
     const open = linkUrls(rt.render()).find((u) =>
       (menuTriggerOf(rt.config, effectsOf(u))?.member ?? "").endsWith(
         "." + setting,
@@ -277,8 +275,8 @@ describe("configure mode picks a placement's variation", () => {
 
     await CLICK_VERBS.get(VERB_SAVE)!(`${SID}/user`, rt.ctx);
     expect(rt.ctx.edits.view.get(SID, key)).toBeNull();
-    expect(durable.text()).toContain(
-      `{ seg: "a", settings: { ${setting}: "${value}" } }`,
-    );
+    expect(JSON5.parse(durable.text()!).placements).toEqual({
+      a: { a: { [setting]: value } },
+    });
   });
 });

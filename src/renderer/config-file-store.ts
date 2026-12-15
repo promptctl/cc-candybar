@@ -22,6 +22,10 @@
 // (`presets.<name>.root`) the edit lands in — and that step is the identity
 // when the file already authors it.
 
+import {
+  placementSettingKey,
+  type PlacementAddress,
+} from "../config/placement-identity.js";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import type { LoadedChain } from "../config/dsl-loader.js";
 import {
@@ -51,7 +55,9 @@ import type {
   RootFragment,
   SettingValue,
 } from "../config/dsl-types.js";
+import { settingSpelling } from "../config/dsl-types.js";
 import type { ThemeDefaultField } from "../config/globals-fields.js";
+import { settingTable } from "../config/setting-table.js";
 import { isFixedPlacement } from "../config/door.js";
 import {
   isRowsFragment,
@@ -598,6 +604,36 @@ const drawnHolds =
     return bar;
   };
 
+// [LAW:single-enforcer] Save-as-preset promises what a value click does, and
+// that the preset it creates draws each value it wrote on a layout node: a
+// value held by address in the written file or one above ranks over the
+// node, so a write it overrides would land and never draw.
+const presetDraws =
+  (
+    preset: string,
+    placements: readonly AddressedValue[],
+  ): ClickPromise<WholeBar> =>
+  (into, was, will, after) => {
+    const bar = barChanges(into, was, will, after);
+    const drawn = new Map(
+      settingTable(bar)
+        .placements.filter((row) => row.preset === preset)
+        .map((row) => [row.key, row.beneath] as const),
+    );
+    const overridden = placements.filter(({ address, setting, value }) => {
+      const beneath = drawn.get(placementSettingKey(address, setting));
+      return (
+        beneath === undefined ||
+        settingSpelling(beneath) !== settingSpelling(value)
+      );
+    });
+    if (overridden.length > 0)
+      throw new BadVerbArgs(
+        `refused: a per-segment setting held by address over the new preset "${preset}" would draw instead of ${overridden.map(({ address, setting }) => `${address.id}.${address.segment}.${setting}`).join(", ")} — save the picks to that level, or reset the address there first`,
+      );
+    return bar;
+  };
+
 function refuseHidden(into: Seen, was: Was, will: LoadedChain): void {
   // [LAW:dataflow-not-control-flow] exception: with no layer above, the bar's
   // top is the written layer's own, so every path the write changes is a path
@@ -808,11 +844,12 @@ export function writeValues(
   writeSettings(store, layer, pairs, [], barChanges);
 }
 
-// One placement's setting as a save writes it: the value, and the placement
-// `id` in the layout `preset` renders that holds it.
-export interface PlacementValue {
-  readonly preset: string;
-  readonly id: string;
+// [LAW:one-source-of-truth] A per-segment setting as a save writes it: at its
+// address in the written file, `placements.<id>.<segment>.<setting>`, never
+// on a layout node. Save-as-preset writes the same value on its copy's node. The value is the setting's own, parsed by its
+// declaration, so a words value "2" stays a string.
+export interface AddressedValue {
+  readonly address: PlacementAddress;
   readonly setting: string;
   readonly value: SettingValue;
 }
@@ -826,7 +863,7 @@ export function writeDrafts(
   store: EditStore,
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
-  placements: readonly PlacementValue[],
+  placements: readonly AddressedValue[],
   at: ViewLevel,
   unsettled: (bar: DslConfig) => readonly string[],
 ): DslConfig {
@@ -875,7 +912,7 @@ function writeSettings<Bar>(
   store: EditStore,
   layer: WriteLayer,
   pairs: ReadonlyArray<readonly [key: string, raw: string]>,
-  placements: readonly PlacementValue[],
+  placements: readonly AddressedValue[],
   promise: ClickPromise<Bar>,
 ): Bar {
   const into = seenBy(layer, (file) => store.read(file));
@@ -892,32 +929,35 @@ function writeSettings<Bar>(
       ),
     text,
   );
-  const after = writtenOnly(into, () =>
-    withPlacements(valued, under, into.path, placements, (text) => text),
+  // [LAW:single-enforcer] Each lands at its address and touches no layout:
+  // which level or form any other value came from is the resolver's to
+  // weigh (loader/addressed.ts), so nothing here needs to know it.
+  const after = placements.reduce(
+    (text, { address, setting, value }) =>
+      setValue(
+        text,
+        ["placements", address.id, address.segment, setting],
+        json5Text(value),
+        JSON5_DIALECT,
+      ),
+    valued,
   );
   return commit(store, into, before, after, promise);
 }
 
-// Every placement value laid into `text`, each inside its placement in the row
-// of its preset's layout that holds it — the row materialized first when the
-// file inherits it, as a structural edit's is. `own` runs first, and decides
-// which layer that row is in: a save leaves it where the preset renders it
-// from; save-as-preset moves it into the new preset (ownRow).
+// Every placement value laid into `text`, each inside its placement in a row
+// `preset` owns (ownRow), copied into the preset first when the file inherits
+// it, as a structural edit's is.
 // [LAW:no-silent-failure] A placement no row holds is the stale click's loud
 // error, never a value written somewhere plausible.
 function withPlacements(
   text: string,
   under: DslConfig,
   file: string,
-  placements: readonly PlacementValue[],
-  own: (text: string, under: DslConfig, preset: string, id: string) => string,
+  preset: string,
+  placements: readonly AddressedValue[],
 ): string {
-  // [LAW:no-silent-failure] Presets that restage nothing render one shared
-  // row, so drafts filed under two presets can address the same setting of the
-  // same placement in the file, which holds one value. Two that differ are
-  // refused naming both presets, never resolved by whichever is written last.
-  const landed = new Map<string, { preset: string; value: string }>();
-  return placements.reduce((prior, { preset, id, setting, value }) => {
+  return placements.reduce((prior, { address: { id }, setting, value }) => {
     // [LAW:locality-or-seam] The permanent items have no authored row to
     // materialize. Only the destination of their ordinary placement write differs.
     if (isFixedPlacement(id))
@@ -927,23 +967,14 @@ function withPlacements(
         json5Text(value),
         JSON5_DIALECT,
       );
-    const acc = own(prior, under, preset, id);
+    const acc = ownRow(prior, under, preset, id);
     const placement = layoutPlacementOf(parseDocument(acc), under, preset, id);
-    const spelled = json5Text(value);
-    const slot = `${placement.path.join(".")}\u0000${id}\u0000${setting}`;
-    const rival = landed.get(slot);
-    if (rival !== undefined && rival.value !== spelled) {
-      throw new BadVerbArgs(
-        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id}.${setting}: reset one of the drafts`,
-      );
-    }
-    landed.set(slot, { preset, value: spelled });
     const set = setPlacementSetting(
       ensureAuthored(acc, placement),
       placement.path,
       id,
       setting,
-      spelled,
+      json5Text(value),
     );
     if (set === null) {
       throw new BadVerbArgs(
@@ -1124,7 +1155,7 @@ export function writePreset(
   from: string,
   globals: Globals,
   picks: ReadonlyArray<readonly [field: keyof Globals, raw: string]>,
-  placements: ReadonlyArray<Omit<PlacementValue, "preset">>,
+  placements: readonly AddressedValue[],
 ): { readonly name: string; readonly config: WholeBar } {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
@@ -1163,15 +1194,12 @@ export function writePreset(
   // The placements the session configured, each in a row the new preset
   // owns — never in a layer the preset it was copied from renders too.
   const placed = writtenOnly(into, () =>
-    withPlacements(
-      after,
-      under,
-      into.path,
-      placements.map((p) => ({ ...p, preset: name })),
-      ownRow,
-    ),
+    withPlacements(after, under, into.path, name, placements),
   );
-  return { name, config: commit(store, into, before, placed, barChanges) };
+  return {
+    name,
+    config: commit(store, into, before, placed, presetDraws(name, placements)),
+  };
 }
 
 /**

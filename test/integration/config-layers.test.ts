@@ -257,6 +257,26 @@ describe("a write to a layer above the user's", () => {
     expect(written).toContain("mine");
   });
 
+  // [LAW:no-silent-failure] An address ranks over a layout node in its own
+  // file, so a pick the new preset holds on its node would never draw there.
+  test("save-as-preset writes a pick on the new preset's node, and refuses one an address in the file would override", () => {
+    fs.writeFileSync(
+      userFile,
+      `{ segments: { mine: { template: "W={{ .settings.word }}", settings: { word: { label: "Word", domain: ["a", "b", "c"], default: "a" } } } }, presets: { own: { root: { h: [{ seg: "mine", id: "m" }] } } } }`,
+    );
+    const pick = [
+      { address: { id: "m", segment: "mine" }, setting: "word", value: "c" },
+    ];
+    writePreset(EDITS_IN_PLACE, projectLayer("local"), "own", {}, [], pick);
+    expect(fs.readFileSync(localFile(), "utf8")).toContain('word: "c"');
+    const held = `{ placements: { m: { mine: { word: "b" } } } }`;
+    fs.writeFileSync(localFile(), held);
+    expect(() =>
+      writePreset(EDITS_IN_PLACE, projectLayer("local"), "own", {}, [], pick),
+    ).toThrow("m.mine.word");
+    expect(fs.readFileSync(localFile(), "utf8")).toBe(held);
+  });
+
   test("save-as-preset never mints a name the user's file declares", () => {
     fs.writeFileSync(userFile, `{ presets: { "custom-1": {} } }`);
     expect(

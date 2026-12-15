@@ -66,8 +66,9 @@ export const FEED_PERIODS: FeedPeriods = {
 
 // Why a feed's next frame was brought forward: a value its bar reads changed
 // (`data`), its session's own state moved (`state`), its config reloaded
-// (`reload`), its pane came on or off a screen (`visibility`), or who watches
-// it changed (`viewers`), which its frame draws.
+// (`reload`), its pane came on or off a screen (`visibility`), who watches it
+// changed (`viewers`), which its frame draws, or a click on its bar was handled
+// (`interaction`).
 export const WAKE_CAUSES = [
   "data",
   "state",

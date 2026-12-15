@@ -17,6 +17,7 @@ import {
   configOnlyField,
 } from "../../config/setting-projections";
 import { sessionSettingValue } from "../setting-drafts";
+import { presetOf } from "../../config/effective-globals";
 
 // [LAW:one-source-of-truth] What a stepped SessionState key shows, in the
 // session whose config and picks these are — what a step moves from. A
@@ -33,8 +34,12 @@ export function stateKeyShown(
   if (setting !== undefined) {
     return sessionSettingValue(config, sessionPick, setting);
   }
-  const placement = settingTable(config).rows.get(key);
-  if (placement && "setting" in placement) {
+  // The value beneath a per-segment pick is the drawn preset's own.
+  const preset = presetOf(config, sessionPick).value;
+  const placement = settingTable(config).placements.find(
+    (row) => row.key === key && row.preset === preset,
+  );
+  if (placement !== undefined) {
     return settingSpelling(placementFold(placement, sessionPick(key)).value);
   }
   for (const [, decl] of stateVarDecls(config)) {

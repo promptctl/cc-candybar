@@ -41,13 +41,9 @@ import {
   type ValidatedConfig,
 } from "./dsl-types.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
-import { SYNTAX_ENGINE } from "./loader/syntax-engine.js";
 import { deriveActionGates } from "./gates/action-gates.js";
 import { largestLoadingSet, type Verdict } from "./loader/largest-set.js";
-import {
-  compileTemplates,
-  templateInputOf,
-} from "./loader/compile-templates.js";
+import { judgeTemplates } from "./loader/judge-templates.js";
 import {
   ConfigError,
   editabilityNotice,
@@ -65,6 +61,7 @@ import {
   type ValidateCtx,
 } from "./loader/validate-core.js";
 import { mergeWithDefault } from "./loader/merge.js";
+import { validatePlacements } from "./loader/addressed.js";
 import { validateGlobals, validateThemeDefaults } from "./loader/globals.js";
 import { resolveVariableTypes, validateVariables } from "./loader/variables.js";
 import {
@@ -93,6 +90,7 @@ import {
 import { SETTINGS_NS } from "./reserved-names.js";
 import {
   actionHomeOf,
+  unscopedPresetNotices,
   validateActions,
   type ActionHome,
 } from "./loader/actions.js";
@@ -949,20 +947,17 @@ function judgeRenderable(
     return refuse();
   }
   const validated = { ...resolved, gates: derived.gates } as ValidatedConfig;
-  // [LAW:single-enforcer] Whether the config's templates build is the compile
-  // stage's judgement, the very one the build runs: no text the loader takes
-  // can make the build throw.
-  const built = compileTemplates(SYNTAX_ENGINE, templateInputOf(validated));
-  if (built.kind === "failed") {
-    const lineOf = keyLocator(source);
-    issues.push(
-      ...built.issues.map(({ at, message }) => ({
-        path: at.join("."),
-        message,
-        line: lineOf(at),
-      })),
-    );
-  }
+  // [LAW:single-enforcer] Whether the config's templates build is judged over
+  // the very sites and scopes the build folds (foldSites): no text the loader
+  // takes can make the build throw.
+  const lineOf = keyLocator(source);
+  issues.push(
+    ...judgeTemplates(validated).map(({ at, message }) => ({
+      path: at.join("."),
+      message,
+      line: lineOf(at),
+    })),
+  );
   refuseIfIssues();
   return {
     config: validated,
@@ -1149,6 +1144,7 @@ function parseDslFile<L>(
   // Named before structural validation, so a refusal carries them too.
   const warnings = [
     ...(notice === null ? [] : [notice]),
+    ...unscopedPresetNotices(filePath, source, json),
     ...payloadDeclarationNotices(
       filePath,
       source,
@@ -1264,6 +1260,8 @@ function validateTopLevel(
     out.helpers = validateHelpers(ctx, raw.helpers);
   if (raw.plugins !== undefined)
     out.plugins = validatePluginRefs(ctx, raw.plugins);
+  if (raw.placements !== undefined)
+    out.placements = validatePlacements(ctx, raw.placements);
   // [LAW:one-source-of-truth] Group sugar synthesis runs AFTER every section
   // parsed: each group collected during the root walk emits its state var +
   // cycle action + toggle segment into the raw sections (so they merge over the
@@ -1313,6 +1311,7 @@ const TOP_LEVEL_KEYS = new Set([
   "presets",
   "helpers",
   "plugins",
+  "placements",
 ]);
 
 // `plugins:` is a list of definition paths. Loading them is applyPlugins'
