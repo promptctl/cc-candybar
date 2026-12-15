@@ -12,6 +12,7 @@ export function openConsole(
   resize: (cols: number) => void,
   present: (map: HitMap | null) => void,
 ) {
+  // [LAW:one-source-of-truth] CSS resolves both the responsive default and the visitor’s preference.
   const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
   const terminal = new Terminal({
     allowProposedApi: true,
@@ -48,13 +49,12 @@ export function openConsole(
 
   const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
   let columns = 0;
-  function measure(screen: Screen | null) {
+  function measure(screen: Screen | null, openingRows: number) {
     const font = fontSize();
     if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
     const dims = fit.proposeDimensions();
     const cols = columns || dims?.cols || terminal.cols;
-    // Reserve a heading, two ticket lines, the hint and the prompt above a wrapped bar.
-    const minimum = (screen?.width === cols ? screen.display.lines.length : 0) + 5;
+    const minimum = openingRows + (screen?.width === cols ? screen.display.lines.length : 0);
     const rowHeight = grid.getBoundingClientRect().height / terminal.rows;
     host.style.minHeight = Math.ceil(rowHeight * minimum) + "px";
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
@@ -69,7 +69,10 @@ export function openConsole(
     get columns() {
       return terminal.cols;
     },
-    showPrompt: () => terminal.scrollToBottom(),
+    showPrompt() {
+      host.closest<HTMLElement>(".agent-shell")!.scrollLeft = 0;
+      terminal.scrollToBottom();
+    },
     begin: shell.begin,
     write: shell.write,
     draw(next: Screen | null, light: boolean, width: number) {

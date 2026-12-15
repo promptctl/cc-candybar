@@ -137,7 +137,13 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
   const [error, fail] = useState("");
   const [requirement, report] = useState("Checking WebGPU…");
   const [ready, setReady] = useState(false);
-  const tour = useTour(!!picking, { requirement, progress: view?.progress, loaded: view?.loaded });
+  const tour = useTour({
+    picking: !!picking,
+    terminal: map ? "ready" : error ? "unavailable" : "loading",
+    requirement,
+    progress: view?.progress,
+    loaded: view?.loaded,
+  });
   useLayoutEffect(() => {
     let disposed = false;
     let reason = "Checking WebGPU…";

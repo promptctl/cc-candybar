@@ -2,32 +2,35 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 
 const storageKey = "afterglow-tour:" + location.pathname;
+// [LAW:types-are-the-program] Only numbered stages show the tour.
 type Stage = "offer" | "closed" | 1 | 2 | 3;
 
 function firstVisit(): Stage {
   try {
     if (localStorage.getItem(storageKey)) return "closed";
-  } catch {
-    /* The workspace still works without persistent storage. */
+  } catch (error) {
+    console.warn("Cannot read the saved tour preference", error);
   }
   return "offer";
 }
 
-interface Model {
+interface Workspace {
+  picking: boolean;
+  terminal: "loading" | "unavailable" | "ready";
   requirement: string;
   progress?: string;
   loaded?: boolean;
 }
 
-function firstRequest({ requirement, progress, loaded }: Model) {
+function firstRequest({ requirement, progress, loaded }: Workspace) {
   if (requirement)
     return "Try buying a ticket, then open Tests in Candybar to see what failed. The site and its checks work without Qwen.";
   if (progress)
-    return "Follow Qwen’s progress in Candybar. Try buying a ticket in the web app to check the result.";
+    return "Follow Qwen’s progress in Candybar. When it’s idle, send a request in the terminal or try buying a ticket again.";
   return (
     "Try buying a ticket. " +
-    (loaded ? "Type" : "Choose Load Qwen, then type") +
-    " a request in the terminal and press Enter. Check the result in the web app."
+    (loaded ? "" : "Choose Load Qwen and wait for “Qwen ready”. ") +
+    "Type a request in the terminal and press Enter. Try the link again."
   );
 }
 
@@ -51,7 +54,8 @@ export function Pointer({ children }: { children: string }) {
   );
 }
 
-export function useTour(picking: boolean, model: Model) {
+export function useTour(workspace: Workspace) {
+  const { picking, terminal } = workspace;
   const [stage, set] = useState(firstVisit);
   const panel = useRef<HTMLDivElement>(null);
   const replay = useRef<HTMLButtonElement>(null);
@@ -62,8 +66,8 @@ export function useTour(picking: boolean, model: Model) {
     set("closed");
     try {
       localStorage.setItem(storageKey, "seen");
-    } catch {
-      /* Dismissal still lasts for this session. */
+    } catch (error) {
+      console.warn("Cannot save the tour preference", error);
     }
   }
   function finish() {
@@ -88,8 +92,12 @@ export function useTour(picking: boolean, model: Model) {
     else (stage === 2 ? card : lab).scrollIntoView({ block: "start" });
   }, [active, stage]);
 
-  const next = () => (stage === 3 ? finish() : set(stage === 1 ? 2 : 3));
-  const back = () => set(stage === 3 ? 2 : 1);
+  // [LAW:no-ambient-temporal-coupling] Both keyboard and pointer navigation
+  // need the first committed bar before they can reveal the four targets.
+  const showMap = terminal === "ready" ? () => set(2) : undefined;
+  const waiting = terminal === "loading" ? "Loading terminal…" : "Terminal unavailable";
+  const next = stage === 1 ? showMap : stage === 2 ? () => set(3) : finish;
+  const back = stage === 3 ? showMap : () => set(1);
 
   return {
     dismiss,
@@ -120,9 +128,12 @@ export function useTour(picking: boolean, model: Model) {
         aria-label="Workspace tour"
         ref={panel}
         onKeyDown={(e) => {
-          if (e.key === "Escape") finish();
-          if (e.key === "ArrowLeft" && stage > 1) back();
-          if (e.key === "ArrowRight") next();
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            finish();
+          }
+          if (e.key === "ArrowLeft" && stage > 1) back?.();
+          if (e.key === "ArrowRight") next?.();
         }}
       >
         <div aria-live="polite" aria-atomic="true">
@@ -150,7 +161,7 @@ export function useTour(picking: boolean, model: Model) {
           )}
           {stage === 3 && (
             <p>
-              {firstRequest(model)} Use <strong>Inspect</strong> to see how a reading works.
+              {firstRequest(workspace)} Use <strong>Inspect</strong> to see how a reading works.
             </p>
           )}
         </div>
@@ -161,12 +172,14 @@ export function useTour(picking: boolean, model: Model) {
             </button>
           )}
           {stage > 1 && (
-            <button type="button" onClick={back}>
-              Back
+            <button type="button" aria-disabled={!back} onClick={back}>
+              {back ? "Back" : waiting}
             </button>
           )}
-          <button className="tour-next" type="button" onClick={next}>
-            {stage === 3 ? (
+          <button className="tour-next" type="button" aria-disabled={!next} onClick={next}>
+            {!next ? (
+              waiting
+            ) : stage === 3 ? (
               "Done"
             ) : (
               <>

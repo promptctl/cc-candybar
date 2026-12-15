@@ -532,9 +532,12 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     };
     const drawn=async width=>({display:await guide.render({width,rows:18}),width,time:null});
     const wide=await drawn(80),narrow=await drawn(36);
-    let cols=80, painted, resize;
+    let cols=80, painted, resize, opening;
     const commands=[];
-    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},()=>({cols,rows:18}),
+    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},(_,rows)=>{
+      opening=rows;
+      return {cols,rows:18};
+    },
       width=>{resize=width},(display,first)=>painted?.(display,first));
     const buffer=term.buffer.active;
     const row=y=>buffer.getLine(buffer.baseY+y).translateToString(true).replaceAll("\\u00a0"," ");
@@ -544,10 +547,12 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     });
     try {
       shell.draw(wide);
+      shell.write("Doors open in an hour. Nobody can get tickets.", "heading");
       shell.write("Incident");
       const loaded=waitForFrame(display=>display===wide.display);
       shell.begin();
       await loaded;
+      assert.equal(opening,3,"ticket, incident and prompt");
       const printed=waitForFrame(()=>all().includes("next lin!e"));
       // All of this arrives before xterm completes the first repaint.
       term.input("my draft");
@@ -566,6 +571,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       shell.draw(narrow);
       const first=await reflowed;
       assert.equal(resize,36);
+      assert.equal(opening,4,"the opening ticket now occupies two rows");
       assert.equal(row(first-1),"next lin!e");
       assert.equal(row(first-2),"❯ my draft");
       assert.equal(all().split("Boot ·").length,2);

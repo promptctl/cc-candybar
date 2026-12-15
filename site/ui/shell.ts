@@ -24,7 +24,7 @@ export function attachShell(
   terminal: Terminal,
   run: (command: string) => Promise<void>,
   interrupt: () => void,
-  measure: (screen: Screen | null) => { cols: number; rows: number },
+  measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
   resize: (cols: number) => void,
   present: (display: Screen["display"] | undefined, first: number) => void,
 ) {
@@ -34,7 +34,13 @@ export function attachShell(
     print: (text) => terminal.write(text),
     println: (text) => terminal.writeln(text),
   });
-  let active = false;
+  // [LAW:one-source-of-truth] The initial transcript ends with a newline,
+  // so its last visual row is the prompt. Rewrap it only when the width changes.
+  function wrapOpening(text: string) {
+    tty.col = terminal.cols;
+    return { text, rows: tty.splitIntoVisualRows(text).length };
+  }
+  let opening: ReturnType<typeof wrapOpening> | undefined;
   let closed = false;
   let busy = false;
   let queue = "";
@@ -56,14 +62,15 @@ export function attachShell(
   // the old footer at its original width before reflowing the scrollback.
   // One write commits output, prompt and Candybar before publishing targets.
   function paint() {
-    if (closed || !active) return;
+    if (closed || !opening) return;
     if (painting) {
       dirty = true;
       return;
     }
     painting = true;
     const erase = "\r" + up(cursorRow) + "\x1b[J";
-    const { cols, rows } = measure(screen);
+    if (tty.col !== terminal.cols) opening = wrapOpening(opening.text);
+    const { cols, rows } = measure(screen, opening.rows);
     const bar = screen?.width === cols ? screen.display : undefined;
     if (cols !== terminal.cols || rows !== terminal.rows) {
       terminal.write(erase, () => {
@@ -78,7 +85,6 @@ export function attachShell(
       return;
     }
     dirty = false;
-    tty.col = cols;
     tty.row = rows;
     const status = bar?.lines.length ?? 0;
     const edit = prompt.layout(tty, rows - status);
@@ -111,7 +117,7 @@ export function attachShell(
             : tone;
       queue += "\x1b[" + colors[ink] + "m" + literal(line) + "\x1b[0m\r\n";
     }
-    if (active && !closed) terminal.scrollToBottom();
+    if (opening && !closed) terminal.scrollToBottom();
     paint();
   }
 
@@ -143,7 +149,7 @@ export function attachShell(
   return {
     write,
     begin() {
-      active = true;
+      opening = wrapOpening(queue);
       paint();
     },
     draw(next: Screen | null) {

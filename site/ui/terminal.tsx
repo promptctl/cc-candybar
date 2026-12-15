@@ -10,6 +10,7 @@ import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
 
+// [LAW:locality-or-seam] Embedded controls share the terminal’s inspector and title bar.
 export interface WorkspaceOptions {
   font: number | undefined;
   light: boolean;
