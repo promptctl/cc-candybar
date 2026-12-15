@@ -230,19 +230,25 @@ export function performChanges(
           return refused("the configuration for this edit is no longer held");
         const rewriteOf = (layer: Layer) =>
           rewrites.get(entryOf(resolvedTarget(layer.path)));
+        // [LAW:one-source-of-truth] Each layer's content before and after the
+        // write, a neighbour's read once for both: a neighbour saved between
+        // two reads would look broken by this write when it was broken before.
+        const sides = snapshot.chain.map((layer) => {
+          const rewrite = rewriteOf(layer);
+          if (rewrite)
+            return {
+              layer,
+              was: contentOfText(rewrite.was),
+              will: contentOfText(rewrite.will),
+            };
+          const read = neighbourContent(() => files.readText(layer.path));
+          return { layer, was: read, will: read };
+        });
         const chainWith = (side: "was" | "will"): LoadedChain =>
           loadSnapshot(
             {
               ...snapshot,
-              chain: snapshot.chain.map((layer) => {
-                const rewrite = rewriteOf(layer);
-                return {
-                  ...layer,
-                  content: rewrite
-                    ? contentOfText(rewrite[side])
-                    : neighbourContent(() => files.readText(layer.path)),
-                };
-              }),
+              chain: sides.map((s) => ({ ...s.layer, content: s[side] })),
             },
             home,
             DEFAULT_DSL_CONFIG,
@@ -252,9 +258,8 @@ export function performChanges(
             .filter((layer) => rewriteOf(layer) !== undefined)
             .map((layer) => layer.path),
         );
-        let was: LoadedChain | undefined;
         const broken = brokenByWrite(
-          () => (was ??= chainWith("was")),
+          chainWith("was"),
           chainWith("will"),
           written,
         );

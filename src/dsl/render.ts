@@ -1166,7 +1166,7 @@ function parseExpressionSlot(
     return parse(source);
   } catch (e) {
     throw new Error(
-      `${path} is not a valid template: ${e instanceof Error ? e.message : String(e)}`,
+      `Template parse error in ${path}: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
 }

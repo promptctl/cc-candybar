@@ -138,6 +138,37 @@ describe("the chain a broken file leaves", () => {
     });
   });
 
+  // The build compiles every template the chain holds, and a build that
+  // throws can name no file, so the loader reads each one first.
+  test.each([
+    ["a segment's template", `{ segments: { bad: { template: "{{ foo" } }, root: { h: ["bad"] } }`],
+    ["a segment's background", `{ segments: { bad: { template: "b", bg: "{{ foo" } }, root: { h: ["bad"] } }`],
+    ["a segment's partial", `{ segments: { bad: { template: "b", partials: { p: "{{ foo" } } }, root: { h: ["bad"] } }`],
+    ["a helper", `{ helpers: { h: "{{ foo" } }`],
+    ["an action's text", `{ actions: { cp: { copy: "{{ foo" } } }`],
+    ["an include of a helper nothing defines", `{ segments: { bad: { template: '{{ include "nope" . }}' } }, root: { h: ["bad"] } }`],
+  ])("a template that does not compile in %s leaves that file out", (_, project) => {
+    expect(outcome({ user: USER, project })).toEqual({
+      taken: ["user"],
+      broken: [["project", expect.stringContaining(pathOf("project"))]],
+      glyph: "U",
+    });
+  });
+
+  // U and P give one key two shapes; L agrees with P. No set holding U loads,
+  // so U is left out, though it loads alone: its error says what it does not
+  // load beside.
+  test("a file that loads alone but not beside the files taken says so, naming itself", () => {
+    const literal = `{ actions: { lit: { set: "k", to: "x" } } }`;
+    const ranged = `{ actions: { step: { set: "k", min: 0, max: 3, by: 1 } } }`;
+    const { broken } = load({ user: literal, project: ranged, local: ranged });
+    expect(broken.map((e) => e.file)).toEqual([pathOf("user")]);
+    expect(broken[0]!.message).toMatch(
+      new RegExp(`^${pathOf("user")} does not load beside the files the bar draws`),
+    );
+    expect(broken[0]!.message).toMatch(/key "k"/);
+  });
+
   test("a file whose actions cannot gate their clicks is left out, naming the conflict", () => {
     expect(outcome({ user: USER, project: UNGATABLE })).toEqual({
       taken: ["user"],
@@ -252,6 +283,27 @@ describe("the bar a broken file leaves", () => {
     } finally {
       running.close();
       restarted.close();
+    }
+  });
+
+  test("a template that does not compile draws the rest of the chain, with no load error", () => {
+    const c = cache();
+    try {
+      c.configure(
+        origin(),
+        snapshot({
+          user: USER,
+          project: `{ segments: { bad: { template: "{{ foo" } }, root: { h: ["bad"] } }`,
+        }),
+      );
+      expect(drawnAt(c, origin())).toMatchObject({
+        glyph: "U",
+        broken: [[pathOf("project"), expect.stringMatching(/Template parse error/)]],
+        error: null,
+        access: { kind: "available" },
+      });
+    } finally {
+      c.close();
     }
   });
 });

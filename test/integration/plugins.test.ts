@@ -43,7 +43,6 @@ import { installFromRepo } from "../../src/plugin-install";
 import { bindSelf } from "../../src/config/loader/refs";
 import { SETTINGS_ANCHOR } from "../../src/config/settings-menu";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { collectedRuns } from "../../scripts/lib/draw-fixtures/referenced-runs";
@@ -939,7 +938,6 @@ describe("an installed plugin", () => {
       region: SAMPLE_REGION,
       clock: systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     };
     const loaded = loadDiscovered(main, main, placing("plugins.lit.ticket"), {
@@ -990,7 +988,6 @@ describe("an installed plugin", () => {
       region: SAMPLE_REGION,
       clock: systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     };
     const { snapshot } = loadDiscovered(

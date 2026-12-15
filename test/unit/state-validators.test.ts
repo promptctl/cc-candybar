@@ -2,8 +2,8 @@
 // clicking session's gate (stateGate). The verb's wire-level tests in
 // dsl-state-cascade.test.ts assert end-to-end behavior (cascade
 // propagation, error messages); this file asserts the SessionState
-// keyspace's CONTRACT directly — the built-in keys every session has, and a
-// daemon-wide key — so the schema cannot drift silently. What a config
+// keyspace's CONTRACT directly — the built-in keys every session has — so
+// the schema cannot drift silently. What a config
 // contributes, and how two configs stay apart, is validator-registry.test.ts.
 //
 // [LAW:behavior-not-structure] The assertions pin the writable schema
@@ -18,15 +18,14 @@ import {
   makeAllowListValidator,
   type ValidateResult,
 } from "../../src/daemon/foundations/state-validators";
-import { bareGates, stateGate } from "../helpers/gates";
+import { stateGate } from "../helpers/gates";
 import {
   listResolvablePaletteNames,
   ENDCAPS_SHAPES,
 } from "../../src/themes/policy";
 import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 
-// The gate of a session whose config declares no action: the built-in keys,
-// and whatever is registered daemon-wide at the moment it is asked.
+// The gate of a session whose config declares no action: the built-in keys.
 const bare = () => stateGate(EMPTY_DEFAULT);
 
 describe("state-validators contract", () => {
@@ -68,37 +67,6 @@ describe("state-validators contract", () => {
     if (!result.ok) {
       for (const key of bare().listKeys()) expect(result.reason).toContain(key);
     }
-  });
-
-  test("a daemon-wide key is writable in a session until its disposer runs", () => {
-    const gates = bareGates();
-    const gate = () => gates.state.gateFor(EMPTY_DEFAULT);
-    const disposer = gates.state.register("mode", ["full", "compact"]);
-    try {
-      expect(gate().listKeys()).toContain("mode");
-      expect(gate().validate("mode", "full")).toEqual({
-        ok: true,
-        value: "full",
-      });
-      const bad = gate().validate("mode", "bogus");
-      expect(bad.ok).toBe(false);
-      if (!bad.ok) expect(bad.reason).toMatch(/unknown state "mode" "bogus"/);
-    } finally {
-      disposer();
-    }
-    expect(gate().listKeys()).not.toContain("mode");
-    const after = gate().validate("mode", "full");
-    expect(after.ok).toBe(false);
-    if (!after.ok) expect(after.reason).toMatch(/unknown state key "mode"/);
-  });
-
-  test("a built-in key cannot be re-claimed daemon-wide", () => {
-    // [LAW:no-silent-failure] Built-in keys are permanent; a claim on
-    // `theme` collides loudly rather than silently hijacking the canonical
-    // theme validator.
-    expect(() => bareGates().state.register("theme", ["x"])).toThrow(
-      /built-in state key/,
-    );
   });
 
   test("makeAllowListValidator accepts members and rejects non-members", () => {

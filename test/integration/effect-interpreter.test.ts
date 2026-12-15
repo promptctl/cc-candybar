@@ -538,6 +538,35 @@ describe("a host rebase beside a broken file", () => {
     expect(read(user)).toMatch(/padding:2,menuGlyph:'B'/);
   });
 
+  // An editor saving the project file mid-proof: the first read sees it
+  // half-written, a later one whole. The proof judges one reading of it, so
+  // a file broken in that reading is broken before and after the write alike.
+  test("judges the chain before and after the write by one read of each neighbour", () => {
+    const before = "{globals:{padding:1,menuGlyph:'A'}}";
+    const whole = "{globals:{padding:3}}";
+    fs.writeFileSync(project, whole);
+    const reads: string[] = [];
+    const editing: ConfigWriteFiles = {
+      ...places,
+      readText: (file) => {
+        if (file !== project) return readTextIfPresent(file);
+        reads.push(file);
+        return reads.length === 1 ? "{globals:{padd" : whole;
+      },
+    };
+    const proposed = change(user, before, before.replace("'A'", "'B'"));
+    fs.writeFileSync(user, before.replace("padding:1", "padding:2"));
+    const result = performChanges(
+      [{...proposed,target:{...proposed.target,digest:digestOf(user),sourceDigest:digestOf(JSON.stringify(before))}}],
+      null, {...editing, snapshotOf: () => ({
+        chain: [userLayer(before), projectLayer({kind:"text",text:whole})],
+        repo:null,plugins:[],strays:[],checkout:null,notices:[],watch:null,
+      })}, undefined, undefined, undefined, dir,
+    );
+    expect(result).toMatchObject({kind:"ok"});
+    expect(reads).toEqual([project]);
+  });
+
   test("refuses a write that would stop another file loading, naming it", () => {
     const before = "{presets:{mine:{},other:{}},globals:{padding:1}}";
     const concurrent = before.replace("padding:1", "padding:2");

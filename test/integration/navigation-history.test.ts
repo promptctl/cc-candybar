@@ -71,7 +71,7 @@ function setup() {
     // session renders now.
     depth: (): number =>
       ctx.navigation.depth(S1, sessionState, {
-        gate: ctx.gates.state.gateFor(config),
+        gate: stateGate(config),
       }),
     // The session's config reloads as `next`.
     reload: (next: DslConfig): void => {

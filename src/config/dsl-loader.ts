@@ -125,7 +125,11 @@ import {
   absentPlacement,
   withoutUnplaced,
 } from "./loader/unplaced.js";
-import { createGates, deriveActionGates } from "../daemon/foundations/gates.js";
+import {
+  checkDefinesParse,
+  checkTemplatesCompile,
+} from "./loader/template-compile.js";
+import { deriveActionGates } from "../daemon/foundations/gates.js";
 import { ActionTableError } from "../daemon/foundations/validator-registry.js";
 
 // ─── Public barrel ───────────────────────────────────────────────────────────
@@ -380,7 +384,7 @@ export function loadSnapshot(
     dflt,
     allowedPalettes,
   );
-  const plugins: ChainBase = {
+  const plugins: PluginLayer = {
     ...installed,
     dropped: [...installed.dropped, ...snapshot.strays.map(strayDrop)],
   };
@@ -418,10 +422,6 @@ type TextLayer = ChainLayer & {
 
 const isText = (layer: ChainLayer): layer is TextLayer =>
   layer.content.kind === "text";
-
-// What every file merges over: the installed plugins on the bundled default,
-// with the strays dropped beside them.
-type ChainBase = PluginLayer;
 
 type MergedLayers = Array<LoadedFile & { path: string; config: DslConfig }>;
 
@@ -463,7 +463,7 @@ function* subsetsOfSize<T>(
 // the files beneath it, and the top is validated. A file's mistake refuses the
 // attempt; anything else thrown is the loader's defect.
 function attemptChain(
-  plugins: ChainBase,
+  plugins: PluginLayer,
   taken: readonly TextLayer[],
   ctx: PluginContext,
   allowedPalettes: ReadonlySet<string> | undefined,
@@ -509,7 +509,7 @@ function attemptChain(
 type Judged = Omit<LoadedChain, "layers" | "broken">;
 
 function judgeChain(
-  plugins: ChainBase,
+  plugins: PluginLayer,
   layers: MergedLayers,
   allowedPalettes: ReadonlySet<string> | undefined,
 ): Judged {
@@ -611,15 +611,11 @@ function settled(
     ...(isText(layer) && !kept.has(layer.path) ? [leftOut(layer)] : []),
   ];
   const broken = chain.flatMap(brokenOf);
+  const { kind: _, ...loaded } = taken;
   return {
-    layers: taken.layers,
+    ...loaded,
     broken: broken.map((b) => b.error),
-    base: taken.base,
-    installed: taken.installed,
-    config: taken.config,
-    dropped: taken.dropped,
-    placed: taken.placed,
-    warnings: [...taken.warnings, ...broken.flatMap((b) => b.warnings)],
+    warnings: [...loaded.warnings, ...broken.flatMap((b) => b.warnings)],
   };
 }
 
@@ -650,23 +646,28 @@ export function unreadableFiles(
 }
 
 /**
- * What a write is to blame for, given the chain its files load to after it
- * and before it: every file it writes that the chain after leaves out, and
- * every other file the chain after leaves out that the chain before took.
+ * What a write is to blame for, given the chain its files load to before it
+ * and after it: every file it writes that the chain after leaves out, and
+ * every other file the chain after leaves out that the chain before did not.
  *
  * [LAW:single-enforcer] The one rule a click's write and the host's landing of
  * it are both refused by. A file already broken elsewhere in the chain is its
- * author's, and refuses no write that leaves it as it was; the chain before is
- * loaded only when the chain after leaves out a file the write did not write.
+ * author's, and refuses no write that leaves it as it was.
  */
 export function brokenByWrite(
-  was: () => LoadedChain,
+  was: LoadedChain,
   will: LoadedChain,
   written: ReadonlySet<string>,
 ): readonly BrokenFileError[] {
-  const wasBroken = (file: string): boolean =>
-    was().broken.some((e) => e.file === file);
-  return will.broken.filter((e) => written.has(e.file) || !wasBroken(e.file));
+  return will.broken.filter(
+    (e) => written.has(e.file) || !leftOut(was, e.file),
+  );
+}
+
+// [LAW:one-source-of-truth] Whether `chain` leaves the file at `path` out as
+// broken: what it took, and a file absent from the disk, are not.
+export function leftOut(chain: LoadedChain, path: string): boolean {
+  return chain.broken.some((e) => e.file === path);
 }
 
 export interface LoadedChain {
@@ -954,6 +955,11 @@ function judgeRenderable(
   validateCrossReferences(ctx, merged, raw, presence);
   validateNoCycles(ctx, merged);
   refuseIfIssues();
+  const files = [raw, ...beneath.map((l) => l.raw)];
+  checkDefinesParse(ctx, merged, files);
+  refuseIfIssues();
+  checkTemplatesCompile(ctx, merged, files);
+  refuseIfIssues();
   const dropped = droppedByFile(
     filePath,
     merged.segments,
@@ -1027,11 +1033,11 @@ function judgeRenderable(
 // makes — no built-in key re-claimed, no two actions contradicting each other
 // on one key — is judged with every other way a file fails, over the config
 // that renders: a conflict names its file, leaves only that file out, and is
-// refused before a click writes one. The renderer builds its gates from the
-// same config with no key held, so the two agree.
+// refused before a click writes one. The sessions drawing the config click
+// through the gates derived here (gates.ts).
 function refuseUngatable(ctx: ValidateCtx, config: ValidatedConfig): void {
   try {
-    deriveActionGates(createGates(), config);
+    deriveActionGates(config);
   } catch (e) {
     if (!(e instanceof ActionTableError)) throw e;
     ctx.issues.push({ path: "actions", message: e.message });

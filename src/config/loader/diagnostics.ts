@@ -138,19 +138,23 @@ export class DroppedFileError extends ConfigError {
   }
 }
 
-// [LAW:types-are-the-program] A file of the chain that does not load, so the
-// bar is drawn without it, and the prompt a click on its ⚠ copies. `file` is
-// the file left out; the message is what refused it, which names the file the
-// refusal was reported against — almost always the same one.
+// [LAW:types-are-the-program] A file of the chain that does not load, and the
+// prompt a click on its ⚠ copies. `file` is the file left out, and `cause`
+// what refused it. A file that loads on its own but not beside the files the
+// bar draws is refused by validating them together, reported against the top
+// of them, so its message says so before naming that file.
 export class BrokenFileError extends ConfigError {
   readonly prompt: string;
 
   constructor(file: string, cause: ConfigError) {
     super(file, cause.issues);
     this.name = "BrokenFileError";
-    this.message = cause.message;
+    this.message =
+      cause.file === file
+        ? cause.message
+        : `${file} does not load beside the files the bar draws — ${cause.message}`;
     this.prompt = [
-      "Fix my cc-candybar statusline config. One of its files does not load, so the bar is drawn without it.",
+      "Fix my cc-candybar statusline config. One of its files does not load.",
       `Config file to fix: ${file}`,
       this.message,
       "Make this file load without changing any other config file.",

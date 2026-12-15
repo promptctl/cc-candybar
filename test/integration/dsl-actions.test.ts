@@ -27,7 +27,7 @@ import { ownLinks, ownValidators } from "../helpers/ambient-chrome";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
-import { bareGates, stateGate } from "../helpers/gates";
+import { stateGate } from "../helpers/gates";
 import { ConfigError } from "../../src/config/dsl-loader";
 import { placementDraftKey } from "../../src/config/edit-chrome";
 import { registerOptionDomain } from "../../src/config/option-domain";
@@ -574,36 +574,6 @@ describe("2de.12 — same-key specs merge, daemon-wide and derived", () => {
     }
     expect(gate.validate("effect", "bar").ok).toBe(false);
     expect(gate.validate(placed, "bar")).toEqual({ ok: true, value: "bar" });
-  });
-
-  // `k` is a daemon-wide key here on purpose: the keyspace's `register` is the
-  // subject. No config declares it, so what a config's gate says about `k` is
-  // exactly what the daemon-wide registrations contribute.
-  test("same-key daemon-wide allow-lists union; each dispose takes its own back, down to removal", () => {
-    const config = parseAndValidate(
-      "<test>",
-      `{
-        globals: {},
-        segments: { bar: { template: 'x', bg: 'surface', fg: 'foreground' } },
-        root: 'bar',
-      }`,
-      ALLOWED,
-    );
-    const gates = bareGates();
-    const validate = (v: string) =>
-      gates.state.gateFor(config).validate("k", v);
-    const d1 = gates.state.register("k", ["a", "b"]);
-    const d2 = gates.state.register("k", ["b", "c"]);
-    // Union of both registrations is accepted.
-    for (const v of ["a", "b", "c"]) {
-      expect(validate(v).ok).toBe(true);
-    }
-    d1();
-    // d1's "a" is gone; d2's "b","c" remain.
-    expect(validate("a").ok).toBe(false);
-    expect(validate("c").ok).toBe(true);
-    d2();
-    expect(validate("c").ok).toBe(false); // key removed
   });
 
   test("deriveActionValidators merges multiple actions writing one key", () => {

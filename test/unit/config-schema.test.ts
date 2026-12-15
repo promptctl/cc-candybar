@@ -421,21 +421,25 @@ describe("authored picker values and their click destinations", () => {
           valid,
         ]);
       }
-      const keys = createKeyspace(
-        { unrestricted: (raw) => ({ ok: true, value: raw }) },
-        "state",
-        () => [],
-      );
-      expect(keys.gateFor({}).validate("unrestricted", value).ok).toBe(valid);
+      // A keyspace whose config writes `value` as an option of one key, and
+      // as a key of its own.
+      const declaring = (key: string, option: string) =>
+        createKeyspace(
+          { unrestricted: (raw) => ({ ok: true, value: raw }) },
+          "state",
+          () => [{ key, spec: { kind: "allow-list", allowed: [option] } }],
+        ).gateFor({});
+      expect(
+        declaring("picked", "chosen").validate("unrestricted", value).ok,
+      ).toBe(valid);
       if (valid) {
-        keys.register("picked", [value]);
-        expect(keys.gateFor({}).validate("picked", value)).toEqual({
+        expect(declaring("picked", value).validate("picked", value)).toEqual({
           ok: true,
           value,
         });
       } else {
-        expect(() => keys.register("picked", [value])).toThrow();
-        expect(() => keys.register(value, ["chosen"])).toThrow();
+        expect(() => declaring("picked", value)).toThrow();
+        expect(() => declaring(value, "chosen")).toThrow();
       }
     },
   );

@@ -5,7 +5,6 @@
 
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { writeStatePlan } from "../helpers/state-file";
-import { bareGates } from "../helpers/gates";
 import { HOST, hostOf } from "../../scripts/lib/host";
 import { worldOf } from "../helpers/host";
 import type { Host, World } from "../../src/host";
@@ -181,7 +180,6 @@ describe("the gate over a project's plugins", () => {
     region: SAMPLE_REGION,
       clock: systemTimekeeper,
       sessionState: new SessionState(),
-      gates: bareGates(),
       stateDir: stateDir(host),
       locations: locations(host),
       env: host.env,

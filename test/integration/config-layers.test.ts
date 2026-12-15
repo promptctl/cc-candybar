@@ -319,6 +319,31 @@ describe("a write to a layer above the user's", () => {
     ).toThrow(/would change nothing on the bar/);
   });
 
+  // A file the chain before the click left out drew nothing a click could
+  // hide; a file that was not there yet is no such file, and the layers above
+  // still hide what its creation writes.
+  test("a click that creates its file is refused when a layer above hides what it writes", () => {
+    fs.rmSync(userFile);
+    fs.writeFileSync(projectFile, `{ globals: { menuGlyph: "P" } }`);
+    expect(() =>
+      writeValues(EDITS_IN_PLACE, projectLayer("user"), [["menuGlyph", "Q"]]),
+    ).toThrow(/would change nothing on the bar/);
+    expect(fs.existsSync(userFile)).toBe(false);
+  });
+
+  test("a click that creates its file is refused when it would leave a placement nothing declares", () => {
+    expect(() =>
+      applyLayoutOp(
+        EDITS_IN_PLACE,
+        projectLayer("project"),
+        "presets.default.root",
+        { op: "insert", segment: "ghost", anchor: "mine", relation: "after" },
+        () => "x1",
+      ),
+    ).toThrow(/refused: this click would leave[\s\S]*"ghost"/);
+    expect(fs.existsSync(projectFile)).toBe(false);
+  });
+
   // A file the click cannot read is broken, so the bar is drawn without it,
   // and a write to another file lands as it would without it.
   test("a user-layer write lands beside an unreadable neighbouring layer", () => {

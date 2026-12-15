@@ -11,7 +11,6 @@ import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 import { inPane } from "./session-environment";
 import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import type { ReportedHints } from "./session-environment";
-import { bareGates } from "./gates";
 import { HOST } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
 import { TEST_SIGNER } from "./link-signer";
@@ -309,7 +308,6 @@ export function testVerbContext(
     ),
     effects: [],
     record: [],
-    gates: bareGates(),
     locations: locations(host),
     sessionState,
     history,

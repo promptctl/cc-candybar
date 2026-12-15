@@ -325,44 +325,14 @@ export interface Gate {
 // (validate); a contribution that cannot be addressed, re-claims a built-in
 // key, or contradicts another on its key is a loud throw — never a silent
 // accept-and-store.
-//
-// [LAW:types-are-the-program] A daemon-wide key is a word list whose members
-// come and go while configs stay loaded. A config may add members to it and
-// may not give it another shape: refused here by the key alone, whatever the
-// list holds at the time, so a config that built its gate once builds it under
-// every later change to the members.
 function createGate(
   baseline: Readonly<Record<string, KeyValidator>>,
-  daemonWide: readonly DaemonWideKey[],
   derived: readonly KeySpecContribution[],
   noun: string,
 ): Gate {
   const validators = new Map<string, KeyValidator>(Object.entries(baseline));
   const ranges = new Map<string, RangeParams>();
-  const daemonKeys = new Set(daemonWide.map((d) => d.key));
-  const domain = {
-    int: "a paged cursor (int)",
-    range: "a bounded value (range)",
-    domain: "a parsed value domain",
-  };
-  for (const { key, spec } of derived) {
-    if (daemonKeys.has(key) && spec.kind !== "allow-list") {
-      throw new ActionTableError(
-        `${noun} gate: key "${key}" is written by the daemon's own links as ` +
-          `one of a list of values, and cannot be declared as ` +
-          `${domain[spec.kind]}. ` +
-          `Use a distinct key.`,
-      );
-    }
-  }
-  const contributions: KeySpecContribution[] = [
-    ...daemonWide.map(({ key, allowed }) => ({
-      key,
-      spec: { kind: "allow-list" as const, allowed },
-    })),
-    ...derived,
-  ];
-  for (const { key, spec } of mergeContributions(contributions, noun)) {
+  for (const { key, spec } of mergeContributions(derived, noun)) {
     if (clickValue.parse(key) === null)
       throw new ActionTableError(
         `${noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`,
@@ -399,18 +369,7 @@ function createGate(
   };
 }
 
-// Values every session may write to `key`, whatever config it renders.
-interface DaemonWideKey {
-  readonly key: string;
-  readonly allowed: readonly string[];
-}
-
 export interface Keyspace<C extends object> {
-  // A key every session may write whatever config it renders — the daemon's
-  // own links, drawn above any config's bar — and the
-  // values they write to it. An empty list holds the key with nothing
-  // writable yet; a later registration of the same key adds its members.
-  register(key: string, allowed: readonly string[]): () => void;
   // The gate of the sessions rendering `config`.
   gateFor(config: C): Gate;
 }
@@ -422,45 +381,23 @@ export interface Keyspace<C extends object> {
 // table's writes. `noun` names the keyspace in every message
 // ("state"/"config").
 //
-// [LAW:one-source-of-truth] A gate is DERIVED from its config, so there is
-// nothing to register when a config loads and nothing to dispose when it
+// [LAW:one-source-of-truth] A gate is DERIVED from its config alone, so there
+// is nothing to register when a config loads and nothing to dispose when it
 // goes: two configs declaring one key differently each gate their own
 // sessions. The memo holds the derivation per config object (a reload is a
-// new object) and is dropped whole when a daemon-wide key changes.
-// [LAW:no-shared-mutable-globals] The daemon-wide contributions are the one
-// mutable thing here, owned by the keyspace and written only through
-// `register` and the disposer it returns.
+// new object), so every reader of one config reads one derivation.
 export function createKeyspace<C extends object>(
   baseline: Readonly<Record<string, KeyValidator>>,
   noun: string,
   derive: (config: C) => readonly KeySpecContribution[],
 ): Keyspace<C> {
-  const daemonWide: DaemonWideKey[] = [];
-  let epoch = 0;
-  const gates = new WeakMap<C, { epoch: number; gate: Gate }>();
-
+  const gates = new WeakMap<C, Gate>();
   return {
-    register(key, allowed) {
-      const contribution = { key, allowed };
-      // Built before committing: a key the wire cannot address or a built-in
-      // re-claimed throws with the keyspace exactly as it was.
-      createGate(baseline, [contribution], [], noun);
-      daemonWide.push(contribution);
-      epoch++;
-      let active = true;
-      return () => {
-        if (!active) return;
-        active = false;
-        daemonWide.splice(daemonWide.indexOf(contribution), 1);
-        epoch++;
-      };
-    },
-
     gateFor(config) {
       const held = gates.get(config);
-      if (held?.epoch === epoch) return held.gate;
-      const gate = createGate(baseline, daemonWide, derive(config), noun);
-      gates.set(config, { epoch, gate });
+      if (held !== undefined) return held;
+      const gate = createGate(baseline, derive(config), noun);
+      gates.set(config, gate);
       return gate;
     },
   };

@@ -94,7 +94,7 @@ import {
 } from "../../config/click-mode";
 import type { Drawing } from "../../config/lanes";
 import { closingView } from "../closing-view";
-import type { Gates } from "../../daemon/foundations/gates";
+import { GATES } from "../../daemon/foundations/gates";
 import type {
   Gate,
   RangeParams,
@@ -232,8 +232,6 @@ import { throwAll } from "../../utils/run-each";
 // What the daemon hands everything that writes a session's state: a click's
 // verb, and the idle close of its menus (`closeIdleMenus`).
 export interface DaemonContext {
-  // What this daemon's clicks may write: the gates its root built.
-  readonly gates: Gates;
   readonly sessionState: SessionStateRW;
   // [LAW:one-source-of-truth] The snapshot the host handed in for an origin:
   // what a click reads and writes its layers from. One not held throws,
@@ -477,7 +475,7 @@ const setState: VerbHandler = (rest, ctx) => writeState([{ pairs: rest }], ctx);
 function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = GATES.state.gateFor(config);
   // [LAW:types-are-the-program] Validate the entire batch before any
   // write. The "validated pairs" array IS the proof that every write
   // about to happen is legal — once it's built, the write loop is
@@ -646,7 +644,7 @@ const stepState: VerbHandler = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const config = sessionConfig(ctx);
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = GATES.state.gateFor(config);
   // [LAW:no-silent-failure] A key the session's config declares no range for
   // is not a stepper — reject loudly rather than fabricate bounds or silently
   // no-op.
@@ -909,12 +907,12 @@ function sessionConfig(
 }
 
 function menuContext(
-  ctx: Pick<DaemonContext, "gates" | "edits">,
+  ctx: Pick<DaemonContext, "edits">,
   sid: SessionId,
   config: DslConfig,
 ): MenuContext {
   return {
-    gate: ctx.gates.state.gateFor(config),
+    gate: GATES.state.gateFor(config),
   };
 }
 
@@ -993,7 +991,7 @@ const setConfig: VerbHandler = (args, ctx) => {
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate = ctx.gates.config.gateFor(config);
+  const gate = GATES.config.gateFor(config);
   if (!key) {
     throw new BadVerbArgs(
       `set-config: <key>/<value> is required (have keys: ${gate.listKeys().join(", ")})`,
@@ -1041,7 +1039,7 @@ const stepConfig: VerbHandler = (args, ctx) => {
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate = ctx.gates.config.gateFor(config);
+  const gate = GATES.config.gateFor(config);
   const params = gate.rangeParamsFor(key);
   if (!params) {
     throw new BadVerbArgs(
@@ -1528,7 +1526,7 @@ const save: VerbHandler = (args, ctx) => {
     ctx.finishEdit("save");
     return;
   }
-  const gate = ctx.gates.state.gateFor(drawn);
+  const gate = GATES.state.gateFor(drawn);
   const pairs = drafts.map((d): readonly [string, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
@@ -1645,7 +1643,7 @@ const savePreset: VerbHandler = (args, ctx) => {
   const snapshot = presetSnapshot(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = GATES.state.gateFor(config);
   const picks = snapshot.picks.map((d): readonly [keyof Globals, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save-preset: ${result.reason}`);
@@ -1748,7 +1746,7 @@ const resetConfig: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config
+  const known = GATES.config
     .gateFor(ctx.configFor(origin, ctx.session))
     .listKeys();
   const unknown =
@@ -1787,7 +1785,7 @@ const applyLayoutOp: VerbHandler = (args, ctx) => {
     args: [key = "", opToken = ""],
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
+  const gate = GATES.config.gateFor(ctx.configFor(origin, ctx.session));
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate.listKeys().join(", ")})`,

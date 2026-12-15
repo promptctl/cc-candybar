@@ -1,22 +1,15 @@
-// [LAW:no-shared-mutable-globals] Each renderer builds the write gates for
-// the configs it compiles. Registering a key changes only that registry.
+// [LAW:single-enforcer] The write gates of every config, derived from its
+// action table alone and held per config object: the loader judges a config
+// by deriving them, and the sessions that draw it click through the same
+// derivation, so the judgement and the gate are one.
+// [LAW:no-shared-mutable-globals] What these hold is a memo of a pure
+// derivation keyed by config identity, written only by `gateFor`: no reader
+// can tell a held gate from a fresh one, so sharing them shares no state.
 
 import type { DslConfig } from "../../config/dsl-types";
 import { makeConfigKeyspace } from "./config-validators";
 import { makeStateKeyspace } from "./state-validators";
 import type { Keyspace } from "./validator-registry";
-
-// A key every session may write whatever config it renders, and the values a
-// link writes to it. An empty list holds the key with nothing writable yet.
-export interface HeldKey {
-  readonly key: string;
-  readonly allowed: readonly string[];
-}
-
-export interface HeldKeys {
-  readonly state: readonly HeldKey[];
-  readonly config: readonly HeldKey[];
-}
 
 export interface Gates {
   // The SessionState writes (`set-state`, `step-state`) a config's sessions may make.
@@ -25,19 +18,14 @@ export interface Gates {
   readonly config: Keyspace<DslConfig>;
 }
 
-// [LAW:single-enforcer] Derive both write gates when a config loads. A
-// conflicting action is a config diagnostic before a user ever clicks it.
-export function deriveActionGates(gates: Gates, config: DslConfig): void {
-  gates.state.gateFor(config);
-  gates.config.gateFor(config);
-}
+export const GATES: Gates = {
+  state: makeStateKeyspace(),
+  config: makeConfigKeyspace(),
+};
 
-// [LAW:one-source-of-truth] `held` supplies keys common to every config
-// in this registry. Each config supplies the rest through its actions.
-export function createGates(held: HeldKeys = { state: [], config: [] }): Gates {
-  const state = makeStateKeyspace();
-  const config = makeConfigKeyspace();
-  for (const { key, allowed } of held.state) state.register(key, allowed);
-  for (const { key, allowed } of held.config) config.register(key, allowed);
-  return { state, config };
+// Derive both write gates of `config`. A conflicting action throws its
+// ActionTableError, a config diagnostic before a user ever clicks it.
+export function deriveActionGates(config: DslConfig): void {
+  GATES.state.gateFor(config);
+  GATES.config.gateFor(config);
 }
