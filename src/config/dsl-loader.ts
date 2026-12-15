@@ -41,13 +41,9 @@ import {
   type ValidatedConfig,
 } from "./dsl-types.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
-import { SYNTAX_ENGINE } from "./loader/syntax-engine.js";
 import { deriveActionGates } from "./gates/action-gates.js";
 import { largestLoadingSet, type Verdict } from "./loader/largest-set.js";
-import {
-  compileTemplates,
-  templateInputOf,
-} from "./loader/compile-templates.js";
+import { judgeTemplates } from "./loader/judge-templates.js";
 import {
   ConfigError,
   editabilityNotice,
@@ -952,17 +948,14 @@ function judgeRenderable(
   // [LAW:single-enforcer] Whether the config's templates build is the compile
   // stage's judgement, the very one the build runs: no text the loader takes
   // can make the build throw.
-  const built = compileTemplates(SYNTAX_ENGINE, templateInputOf(validated));
-  if (built.kind === "failed") {
-    const lineOf = keyLocator(source);
-    issues.push(
-      ...built.issues.map(({ at, message }) => ({
-        path: at.join("."),
-        message,
-        line: lineOf(at),
-      })),
-    );
-  }
+  const lineOf = keyLocator(source);
+  issues.push(
+    ...judgeTemplates(validated).map(({ at, message }) => ({
+      path: at.join("."),
+      message,
+      line: lineOf(at),
+    })),
+  );
   refuseIfIssues();
   return {
     config: validated,

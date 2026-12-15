@@ -10,8 +10,7 @@ import type {
 import { walkNodePaths } from "../dsl-types.js";
 import { presetNames, presetRoot } from "../presets.js";
 import { SEGMENT_TEMPLATE_FIELDS } from "./plugins.js";
-import { type AuthoredRule, authoredRules } from "./projections.js";
-import type { ValidatedConfig } from "../dsl-types.js";
+import type { AuthoredRule } from "./projections.js";
 import {
   compileHelpers,
   type HelperScope,
@@ -25,20 +24,6 @@ export interface TemplateInput {
     readonly presets: Readonly<Record<string, Pick<PresetDecl, "root">>>;
   };
   readonly rules: readonly AuthoredRule[];
-}
-
-// [LAW:one-source-of-truth] What a validated config's load judges its
-// templates from: the templates it holds and the rules of its globals. The
-// helpers are a copy, because the walks a parse follows helper calls through
-// are memoized under the helpers object (refs.ts) and would otherwise live as
-// long as the config does; a load's judgement holds nothing past the load.
-// The build compiles from the commit-age helpers instead (commit-age.ts),
-// which only swap in a faster equivalent of bundled bodies.
-export function templateInputOf(config: ValidatedConfig): TemplateInput {
-  return {
-    config: { ...config, helpers: { ...config.helpers } },
-    rules: authoredRules(config),
-  };
 }
 
 // Whether a segment declares partials of its own: the merge resolves an
@@ -93,36 +78,82 @@ function nodeTemplates(
 
 // A helper set's own error already names the helper it is in; a template's
 // parse error is named by its path.
-const messageOf = (e: unknown): string =>
+export const messageOf = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
+
+// One template the config holds: its text, its config path, and the segment
+// whose partials it parses over (null: the shared helpers alone).
+export interface TemplateSite {
+  readonly segment: string | null;
+  readonly source: string;
+  readonly at: readonly string[];
+}
+
+// [LAW:single-enforcer] Every template the build compiles, once each in
+// config order: every segment field, every node template of every preset's
+// tree, every action's text and every globals rule. The build's table and the
+// load's judgement both fold over this, so no template field is parsed by one
+// and missed by the other.
+export function* templateSites({
+  config,
+  rules,
+}: TemplateInput): IterableIterator<TemplateSite> {
+  for (const [name, seg] of Object.entries(config.segments)) {
+    const segment = ownsPartials(seg) ? name : null;
+    for (const field of SEGMENT_TEMPLATE_FIELDS) {
+      const source = seg[field];
+      if (source !== undefined)
+        yield { segment, source, at: ["segments", name, field] };
+    }
+  }
+  for (const name of presetNames(config.presets)) {
+    const { node: root, path: rootPath } = presetRoot(config, name);
+    for (const [node, path] of walkNodePaths(root, rootPath))
+      for (const [field, source] of nodeTemplates(node))
+        yield { segment: null, source, at: [...path.split("."), field] };
+  }
+  for (const [name, action] of Object.entries(config.actions))
+    for (const [field, source] of actionTemplates(action))
+      yield {
+        segment: null,
+        source,
+        at: ["actions", name, ...field.split(".")],
+      };
+  for (const { at, rule } of rules) yield { segment: null, source: rule, at };
+}
+
+export const parseIssue = (
+  at: readonly string[],
+  e: unknown,
+): TemplateIssue => ({
+  at,
+  message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`,
+});
 
 /**
  * Parse every template the build compiles with `engine`: the helpers as one set,
- * each segment's partials over them, every segment field, every node template
- * of every preset's tree, every action's text and every globals rule. Returns
- * the parsed table, or the issue of every template that does not parse, each
- * at its config path.
+ * each segment's partials over them, and every template site in its scope.
+ * Returns the parsed table, or the issue of every template that does not
+ * parse, each at its config path.
  *
- * [LAW:single-enforcer] The one judge of whether the templates the build
- * compiles from the table build. The loader runs it over the config it
- * validates, with the parse-only engine, and refuses the file it fails; the
- * build runs it with the bar's engine and looks every template up from it, so
- * it has no parser of its own to reach for. Parsing looks no function up, so
- * the two engines reach one verdict. A template variable is not among them:
- * it declares through the source registry, and one that does not parse fails
- * alone, as an advisory.
+ * The build runs it with the bar's engine and looks every template up from it,
+ * so it has no parser of its own to reach for. A parsed template is bound to
+ * the engine that parsed it, so the load's judgement (judgeTemplates) cannot
+ * hand the build its parses; it reaches the same verdict because parsing
+ * looks no function up. A template variable is not among them: it declares
+ * through the source registry, and one that does not parse fails alone, as
+ * an advisory.
  */
 export function compileTemplates<T>(
   engine: Engine<T>,
-  { config, rules }: TemplateInput,
+  input: TemplateInput,
 ): CompiledTemplates<T> {
+  const { config } = input;
   const issues: TemplateIssue[] = [];
   const sources = new Map<Template<T>, string>();
   // [LAW:no-silent-failure] A helper set that fails parses nothing over it:
   // every template could reach any helper, so none is judged over a scope
-  // that is missing some. Parsed for this run alone, never from the cache
-  // keyed by the helpers object: a load's judgement would otherwise keep a
-  // parsed helper set alive for as long as its config lives.
+  // that is missing some.
   let helpers: HelperScope;
   try {
     helpers = compileHelpers(config.helpers, "helpers");
@@ -134,58 +165,38 @@ export function compileTemplates<T>(
   }
   // Parsed once per distinct text in a scope: a parsed template holds no
   // evaluation state, so sharing one is sharing its AST.
-  const scoped = (scope: HelperScope) => {
-    const parsed = new Map<string, Template<T>>();
-    return {
-      parsed,
-      parse(source: string, at: readonly string[]): void {
-        if (parsed.has(source)) return;
-        try {
-          const template = parseInScope(engine, source, scope);
-          parsed.set(source, template);
-          sources.set(template, source);
-        } catch (e) {
-          issues.push({
-            at,
-            message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`,
-          });
-        }
-      },
-    };
-  };
-  const shared = scoped(helpers);
+  const shared = new Map<string, Template<T>>();
   const segments = new Map<string, Map<string, Template<T>>>();
+  const scopes = new Map<string, HelperScope>();
   for (const [name, seg] of Object.entries(config.segments)) {
-    const at = ["segments", name];
+    if (!ownsPartials(seg)) {
+      segments.set(name, shared);
+      continue;
+    }
+    const at = ["segments", name, "partials"];
     // [LAW:one-source-of-truth] A segment's partials chain onto the helpers,
     // never the reverse, so no other segment's templates can reach them.
-    let scope = shared;
-    if (ownsPartials(seg)) {
-      try {
-        scope = scoped(
-          compileHelpers(seg.partials, [...at, "partials"].join("."), helpers),
-        );
-      } catch (e) {
-        issues.push({ at: [...at, "partials"], message: messageOf(e) });
-        continue;
-      }
-    }
-    segments.set(name, scope.parsed);
-    for (const field of SEGMENT_TEMPLATE_FIELDS) {
-      const source = seg[field];
-      if (source !== undefined) scope.parse(source, [...at, field]);
+    try {
+      scopes.set(name, compileHelpers(seg.partials, at.join("."), helpers));
+      segments.set(name, new Map());
+    } catch (e) {
+      issues.push({ at, message: messageOf(e) });
     }
   }
-  for (const name of presetNames(config.presets)) {
-    const { node: root, path: rootPath } = presetRoot(config, name);
-    for (const [node, path] of walkNodePaths(root, rootPath))
-      for (const [field, source] of nodeTemplates(node))
-        shared.parse(source, [...path.split("."), field]);
+  for (const { segment, source, at } of templateSites(input)) {
+    const scope = segment === null ? helpers : scopes.get(segment);
+    // A segment whose partials failed is reported once, above.
+    if (scope === undefined) continue;
+    const parsed = segment === null ? shared : segments.get(segment)!;
+    if (parsed.has(source)) continue;
+    try {
+      const template = parseInScope(engine, source, scope);
+      parsed.set(source, template);
+      sources.set(template, source);
+    } catch (e) {
+      issues.push(parseIssue(at, e));
+    }
   }
-  for (const [name, action] of Object.entries(config.actions))
-    for (const [field, source] of actionTemplates(action))
-      shared.parse(source, ["actions", name, ...field.split(".")]);
-  for (const { at, rule } of rules) shared.parse(rule, at);
 
   if (issues.length > 0) return { kind: "failed", issues };
   const lookup = (parsed: ReadonlyMap<string, Template<T>>, source: string) => {
@@ -202,7 +213,7 @@ export function compileTemplates<T>(
     kind: "compiled",
     table: {
       helpers,
-      shared: (source) => lookup(shared.parsed, source),
+      shared: (source) => lookup(shared, source),
       segment: (name, source) => {
         const parsed = segments.get(name);
         // [LAW:no-silent-failure] A defect of the build, as a source is.
