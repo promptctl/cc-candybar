@@ -84562,47 +84562,6 @@ function* combinations(files, size, from = 0) {
 // src/config/loader/judge-templates.ts
 init_globals();
 
-// site/shims/crypto.ts
-init_globals();
-var import_buffer2 = __toESM(require_buffer(), 1);
-function fnv(text7) {
-  let h = 2166136261;
-  for (let i = 0; i < text7.length; i++) h = Math.imul(h ^ text7.charCodeAt(i), 16777619) >>> 0;
-  return h.toString(16).padStart(8, "0").repeat(8);
-}
-function createHash(_alg) {
-  let acc = "";
-  const h = {
-    update(d) {
-      acc += typeof d === "string" ? d : new TextDecoder().decode(d);
-      return h;
-    },
-    digest(_enc2) {
-      return fnv(acc);
-    }
-  };
-  return h;
-}
-function createHmac(_alg, key) {
-  let acc = import_buffer2.Buffer.from(key).toString("hex");
-  const h = {
-    update(d) {
-      acc += typeof d === "string" ? d : new TextDecoder().decode(d);
-      return h;
-    },
-    digest() {
-      return import_buffer2.Buffer.from(fnv(acc), "hex");
-    }
-  };
-  return h;
-}
-function timingSafeEqual(a, b) {
-  if (a.length !== b.length) throw new RangeError("Input buffers must have the same byte length");
-  return a.every((byte, i) => byte === b[i]);
-}
-var randomUUID = () => globalThis.crypto.randomUUID();
-var randomBytes = (n) => import_buffer2.Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(n)));
-
 // src/config/loader/compile-templates.ts
 init_globals();
 
@@ -88537,7 +88496,7 @@ var forget = new FinalizationRegistry((key) => {
 });
 var held = /* @__PURE__ */ new WeakMap();
 var passedLive = (key) => (live.get(key) ?? []).flatMap((ref2) => ref2.deref() ?? []);
-var keyOf = (...bodies) => createHash("sha256").update(JSON.stringify(bodies.map((b) => Object.entries(b)))).digest("base64");
+var keyOf = (...bodies) => JSON.stringify(bodies.map((b) => Object.entries(b)));
 function scopeOver(key, compile) {
   let helpers;
   return {
@@ -109732,6 +109691,49 @@ function sleep(clock, task, ms, signal) {
 // src/utils/atomic-write.ts
 init_globals();
 var import_node_path = __toESM(require_path_browserify(), 1);
+
+// site/shims/crypto.ts
+init_globals();
+var import_buffer2 = __toESM(require_buffer(), 1);
+function fnv(text7) {
+  let h = 2166136261;
+  for (let i = 0; i < text7.length; i++) h = Math.imul(h ^ text7.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(16).padStart(8, "0").repeat(8);
+}
+function createHash(_alg) {
+  let acc = "";
+  const h = {
+    update(d) {
+      acc += typeof d === "string" ? d : new TextDecoder().decode(d);
+      return h;
+    },
+    digest(_enc2) {
+      return fnv(acc);
+    }
+  };
+  return h;
+}
+function createHmac(_alg, key) {
+  let acc = import_buffer2.Buffer.from(key).toString("hex");
+  const h = {
+    update(d) {
+      acc += typeof d === "string" ? d : new TextDecoder().decode(d);
+      return h;
+    },
+    digest() {
+      return import_buffer2.Buffer.from(fnv(acc), "hex");
+    }
+  };
+  return h;
+}
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) throw new RangeError("Input buffers must have the same byte length");
+  return a.every((byte, i) => byte === b[i]);
+}
+var randomUUID = () => globalThis.crypto.randomUUID();
+var randomBytes = (n) => import_buffer2.Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(n)));
+
+// src/utils/atomic-write.ts
 function stageThen(file, bytes, mode, publish) {
   const staged = stagedName(file);
   try {

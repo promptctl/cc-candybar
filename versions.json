@@ -4,15 +4,22 @@
     {
       "version": "pr-1126",
       "ref": "refs/pull/1126/merge",
-      "sha": "95520e9e2b7ffa1ebe5e1e38ebe01b2b7158a021",
-      "timestamp": "2026-12-15T10:59:43.753Z",
+      "sha": "8ac8cde0828b92cafb6ac1d9a83d7f75d275c40e",
+      "timestamp": "2026-12-15T11:01:41.543Z",
       "commits": [
         {
-          "sha": "95520e9e2b7ffa1ebe5e1e38ebe01b2b7158a021",
+          "sha": "8ac8cde0828b92cafb6ac1d9a83d7f75d275c40e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:58:24-07:00",
-          "message": "Merge 5caf0a35b2acfa50996992116f88613e5c2ff910 into 709450cb67488df1554ef532ad627ac782f0331d\n"
+          "timestamp": "2026-12-15T11:00:34Z",
+          "message": "Merge a6b591ab1c16cf5109b3e1853547711660336038 into 709450cb67488df1554ef532ad627ac782f0331d\n"
+        },
+        {
+          "sha": "a6b591ab1c16cf5109b3e1853547711660336038",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T04:00:23-07:00",
+          "message": "fix(config): key the judge's scopes by their bodies, so the portable renderer imports no node:crypto\n"
         },
         {
           "sha": "5caf0a35b2acfa50996992116f88613e5c2ff910",
