@@ -1,3 +1,4 @@
+import { span } from "../../src/proc/launcher";
 import { OWNER_CONTEXT } from "../../src/proc/launcher.js";
 import { processLauncher } from "./host";
 
@@ -11,7 +12,7 @@ export async function oldReleaseStartTime(pid: number): Promise<string> {
     bin: "ps",
     args: ["-o", "lstart=", "-p", String(pid)],
     category: "process-fingerprint",
-    timeoutMs: 2000,
+    timeoutMs: span(2000),
     envOverlay: { LC_ALL: "C", TZ: "UTC" },
   });
   if (!res.ok) throw new Error(`ps could not read pid ${pid}: ${res.reason}`);

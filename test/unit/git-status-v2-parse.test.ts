@@ -42,6 +42,17 @@ describe("parseStatusV2", () => {
     });
   });
 
+  test("a header's value is the rest of its line, line separators included", () => {
+    const branch = "\u2029feat\u2028";
+    const upstream = "origin/\u2028main\u2029";
+    const out = `# branch.oid 0b0b\n# branch.head ${branch}\n# branch.upstream ${upstream}`;
+    expect(parseStatusV2(out)).toMatchObject({
+      branch,
+      upstream: ok(upstream),
+      oid: ok("0b0b"),
+    });
+  });
+
   test("ahead and behind counts are parsed from branch.ab", () => {
     const out = [
       "# branch.oid 726672d263635fbbb3346e4e19883bba0298905d",

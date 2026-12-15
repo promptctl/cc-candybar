@@ -27,7 +27,7 @@ export function lifelineAcrossFiles(file: string): void {
   test("this file's launcher holds a lifeline", async () => {
     const launcher = fixtureLauncher({ inherited: process.env });
     expect(
-      await launcher.launch({ ...OWNER_CONTEXT, bin: "/bin/echo", category: "user-shell" }),
+      await launcher.launch({ ...OWNER_CONTEXT, bin: "/bin/echo", args: [], category: "user-shell" }),
     ).toMatchObject({ ok: true });
     pid = launcher.__lifelineForTest().pid;
     expect(pid).toEqual(expect.any(Number));

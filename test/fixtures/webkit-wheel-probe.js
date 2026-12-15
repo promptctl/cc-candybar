@@ -49,16 +49,26 @@ const paintObservation = (() => {
           oldValue: record.oldValue,
           value: record.target.data,
           parentClass: record.target.parentElement?.className ?? null,
-          row: record.target.parentElement?.closest(".row")?.getAttribute("data-row") ?? null,
-          run: record.target.parentElement?.closest("[data-run]")?.getAttribute("data-run") ?? null,
+          row:
+            record.target.parentElement
+              ?.closest(".row")
+              ?.getAttribute("data-row") ?? null,
+          run:
+            record.target.parentElement
+              ?.closest("[data-run]")
+              ?.getAttribute("data-run") ?? null,
         });
-      }
-      else if (record.type === "attributes") {
+      } else if (record.type === "attributes") {
         // MutationObserver delivers a batch. A synchronous restore and
         // reinstall can change the same attribute twice before delivery.
-        const next = records.slice(index + 1).find((later) =>
-          later.type === "attributes" && later.target === record.target &&
-          later.attributeName === record.attributeName);
+        const next = records
+          .slice(index + 1)
+          .find(
+            (later) =>
+              later.type === "attributes" &&
+              later.target === record.target &&
+              later.attributeName === record.attributeName,
+          );
         remember({
           type: "attributes",
           name: record.attributeName,
@@ -66,7 +76,9 @@ const paintObservation = (() => {
           id: record.target.id,
           className: record.target.className,
           oldValue: record.oldValue,
-          value: next ? next.oldValue : record.target.getAttribute(record.attributeName),
+          value: next
+            ? next.oldValue
+            : record.target.getAttribute(record.attributeName),
         });
       }
     }
@@ -93,7 +105,8 @@ const paintObservation = (() => {
       retained = [...target.querySelectorAll("[data-run]")];
       firstSequence = sequence;
       firstCharacterDataChanges = characterDataChanges;
-      const MutationObserver = target.ownerDocument.defaultView?.MutationObserver;
+      const MutationObserver =
+        target.ownerDocument.defaultView?.MutationObserver;
       if (!MutationObserver)
         throw new Error("the WebKit paint observer has no MutationObserver");
       observer = new MutationObserver(recordMutations);
@@ -117,7 +130,9 @@ const paintObservation = (() => {
         throw new Error("the WebKit paint observer was not started");
       stopObservation();
       const earliestSequence = events[0]?.sequence ?? sequence + 1;
-      const mutations = events.filter((event) => event.sequence > firstSequence);
+      const mutations = events.filter(
+        (event) => event.sequence > firstSequence,
+      );
       const result = {
         mutationsComplete: firstSequence >= earliestSequence - 1,
         mutations,
@@ -125,10 +140,9 @@ const paintObservation = (() => {
           (sum, event) => sum + (event.type === "childList" ? event.added : 0),
           0,
         ),
-        characterDataChanges:
-          characterDataObserved
-            ? characterDataChanges - firstCharacterDataChanges
-            : null,
+        characterDataChanges: characterDataObserved
+          ? characterDataChanges - firstCharacterDataChanges
+          : null,
         characterDataObserved,
         retained: retained.every((node) => node.isConnected),
         view: main.className,
@@ -217,8 +231,7 @@ window.open = (...args) => {
   });
   const requestFrame = panel.requestAnimationFrame.bind(panel);
   panel.requestAnimationFrame = (callback) => {
-    if (doc.visibilityState === "hidden")
-      tally.rafRequestsInHiddenDocument++;
+    if (doc.visibilityState === "hidden") tally.rafRequestsInHiddenDocument++;
     return requestFrame((time) => {
       if (doc.visibilityState === "hidden")
         tally.rafCallbacksInHiddenDocument++;
@@ -277,48 +290,56 @@ window.CandybarRenderer = {
         tally.views++;
         const view = engine.view(session, pointer);
         installedView = view;
-        if (!view.sample) return view;
+        if (view.canvas.kind !== "sampled") return view;
+        const sampled = view.canvas;
         return {
           ...view,
-          sample() {
-            if (freeze.active && retainedPaint) return retainedPaint;
-            const started = sampleTimes === null ? 0 : performance.now();
-            const paint = view.sample();
-            const documentVisibility = childDocument.visibilityState;
-            if (documentVisibility === "hidden")
-              tally.samplesInHiddenDocument++;
-            if (paint) {
-              if (sampleTimes !== null) {
-                const finished = performance.now();
-                sampleTimes.push(finished);
-                sampleCosts.push(finished - started);
-                retainedPaint = paint;
-                tally.samples++;
-                return paint;
-              }
-              if (retainedPaint) {
-                for (const [rowIndex, row] of paint.rows.entries()) {
-                  const previousRow = retainedPaint.rows[rowIndex];
-                  if (!previousRow) continue;
-                  const previousText = previousRow.runs
-                    .map((run) => run.text)
-                    .join("");
-                  const nextText = row.runs.map((run) => run.text).join("");
-                  const changes = changedGraphemeSlots(previousText, nextText);
-                  if (changes > 0) {
-                    const key = String(rowIndex);
-                    tally.expectedCharacterDataChanges[key] =
-                      (tally.expectedCharacterDataChanges[key] ?? 0) + changes;
+          canvas: {
+            kind: "sampled",
+            sample() {
+              if (freeze.active && retainedPaint) return retainedPaint;
+              const started = sampleTimes === null ? 0 : performance.now();
+              const paint = sampled.sample();
+              const documentVisibility = childDocument.visibilityState;
+              if (documentVisibility === "hidden")
+                tally.samplesInHiddenDocument++;
+              if (paint) {
+                if (sampleTimes !== null) {
+                  const finished = performance.now();
+                  sampleTimes.push(finished);
+                  sampleCosts.push(finished - started);
+                  retainedPaint = paint;
+                  tally.samples++;
+                  return paint;
+                }
+                if (retainedPaint) {
+                  for (const [rowIndex, row] of paint.rows.entries()) {
+                    const previousRow = retainedPaint.rows[rowIndex];
+                    if (!previousRow) continue;
+                    const previousText = previousRow.runs
+                      .map((run) => run.text)
+                      .join("");
+                    const nextText = row.runs.map((run) => run.text).join("");
+                    const changes = changedGraphemeSlots(
+                      previousText,
+                      nextText,
+                    );
+                    if (changes > 0) {
+                      const key = String(rowIndex);
+                      tally.expectedCharacterDataChanges[key] =
+                        (tally.expectedCharacterDataChanges[key] ?? 0) +
+                        changes;
+                    }
                   }
                 }
+                retainedPaint = paint;
+                tally.samples++;
+                const next = paletteOf(paint);
+                if (next !== palette) tally.changed++;
+                palette = next;
               }
-              retainedPaint = paint;
-              tally.samples++;
-              const next = paletteOf(paint);
-              if (next !== palette) tally.changed++;
-              palette = next;
-            }
-            return paint;
+              return paint;
+            },
           },
         };
       },

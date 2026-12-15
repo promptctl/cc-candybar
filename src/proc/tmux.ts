@@ -8,6 +8,7 @@
 // a process held open, not a call, and launches itself.
 
 import {
+  span,
   failureText,
   launcherIn,
   OWNER_CONTEXT,
@@ -20,6 +21,9 @@ import {
 } from "./launcher.js";
 import { singleQuoted } from "../shell-word.js";
 import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
+
+// How long one tmux command, or finding tmux on PATH, may take.
+const TMUX_BOUND = span(2000);
 
 // The host's named hook slots are internal. Window observers can distinguish
 // their installation and retirement from a user changing a geometry hook.
@@ -91,7 +95,7 @@ function invocation(
   return {
     bin: "tmux",
     args: ["-S", socket, ...args],
-    timeoutMs: 2000,
+    timeoutMs: TMUX_BOUND,
     category,
     stdinInput,
   };
@@ -136,7 +140,7 @@ export async function tmuxExecutable(
     bin: "/bin/sh",
     args: ["-c", "command -v tmux"],
     category,
-    timeoutMs: 2000,
+    timeoutMs: TMUX_BOUND,
   });
   const binary = which.stdout.trim();
   if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))

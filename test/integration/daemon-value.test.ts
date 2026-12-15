@@ -831,6 +831,7 @@ describe("the daemon is a value", () => {
       await daemon.launcher.launch({
         ...OWNER_CONTEXT,
         bin: "/bin/echo",
+        args: [],
         category: "user-shell",
       }),
     ).toMatchObject({ ok: false, reason: "aborted" });

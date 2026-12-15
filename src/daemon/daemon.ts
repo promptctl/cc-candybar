@@ -1,5 +1,6 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
+import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
@@ -71,6 +72,7 @@ import {
 } from "./tmux-source-authority.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import {
+  span,
   type Launcher,
   whyFailed,
   launcherIn,
@@ -155,6 +157,9 @@ import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { checkoutObservations } from "./checkout-observations.js";
 import type { CheckoutFiles } from "../utils/git-root.js";
 import { RewriteRecovery, type WriteConfigFile } from "./file-rewrites.js";
+
+// How long `open` may take to hand a URL to the browser.
+const OPEN_URL_BOUND = span(2000);
 
 // How this daemon's node runs the bundle it was loaded from.
 export interface RunningBundle {
@@ -563,20 +568,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         clock.failed("unreleased job termination", change.error);
         return;
       }
-      if (change.kind === "launch-pipes") {
-        log("warn", change.text);
-        launchPipes.occur(change.text);
-        return;
-      }
-      const said: Parameters<DaemonLogger> =
-        change.fault === null
-          ? ["info", "launch lifeline running again"]
-          : [
-              "warn",
-              `launch lifeline ${change.fault}; the next launch starts another`,
-            ];
-      log(...said);
-      restateOnceBuilt();
+      const { level, message } = warningOf(change);
+      log(level, message);
+      if (change.kind === "launch-pipes") launchPipes.occur(change.text);
+      else restateOnceBuilt();
     },
   });
   // [LAW:single-enforcer] Both client writers acknowledge events at the
@@ -1203,7 +1198,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
                 bin: "/usr/bin/open",
                 args: ["-u", url.href],
                 category: "click.open",
-                timeoutMs: 2000,
+                timeoutMs: OPEN_URL_BOUND,
               });
               if (!result.ok && result.reason !== "rate-limited")
                 throw new Error(whyFailed(result));

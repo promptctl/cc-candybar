@@ -30,7 +30,7 @@ import { DaemonLog } from "./log";
 import type { LogLevel } from "../utils/logger";
 import { runTeardown } from "../utils/teardown.js";
 import { endProcess } from "./exit-backstop.js";
-import type { Host, World } from "../host";
+import type { DaemonWorld, Host, World } from "../host";
 import { thrownText, type ReportingClock } from "./task-throws.js";
 import {
   createDaemon,
@@ -119,13 +119,12 @@ function processEntry(): string {
   return entry;
 }
 
-export function runDaemon(world: World<ReportingClock>): void {
-  const paths = daemonPaths(world.host);
-  thisProcess = {
-    world,
-    paths,
-    log: new DaemonLog(paths.log, world.clock),
-  };
+// The log a daemon's paths name, on its clock.
+export const logOfDaemon = (host: Host, clock: ReportingClock): DaemonLog =>
+  new DaemonLog(daemonPaths(host).log, clock);
+
+export function runDaemon(world: DaemonWorld): void {
+  thisProcess = { world, paths: daemonPaths(world.host), log: world.log };
   // Catch-alls log + exit so the supervisor (the next client) can restart us.
   // [LAW:no-defensive-null-guards] These are *trust boundaries* — we are
   // catching all of unknown space, not skipping known optional values.

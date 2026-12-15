@@ -40,7 +40,7 @@ function fixture(binary = "/fixture/tmux") {
         return ok(binary + "\n");
       }
       expect(opts.bin).toBe("tmux");
-      const call = tmuxCall(opts.args ?? []);
+      const call = tmuxCall(opts.args);
       expect(call.socket).toBe(source.socket);
       if (call.server !== source.server)
         return {

@@ -1,3 +1,5 @@
+import { span } from "../../../src/proc/launcher";
+import { PROCESS_MAIN } from "../../helpers/process-main";
 import { getEventListeners } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -96,7 +98,7 @@ const scoped = (
   owner = ending,
 ): void => {
   launcher = systemLauncher(
-    { inherited: process.env, signal: owner.signal, ...scope },
+    { ...PROCESS_MAIN, inherited: process.env, signal: owner.signal, ...scope },
     systemTimekeeper,
   );
   scopes.push({ owner, launcher });
@@ -270,7 +272,7 @@ describe("launch (async)", () => {
   it("reports spawn-error for a nonexistent binary", async () => {
     const r = await launch({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/binary-x9k7",
+      bin: "/nonexistent/binary-x9k7", args: [],
       category: "user-shell",
     });
     expect(r.ok).toBe(false);
@@ -289,7 +291,7 @@ describe("launch (async)", () => {
         ...OWNER_CONTEXT,
         bin: "/bin/sh",
         args: ["-c", "sleep 5"],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
       });
       expect(r).toMatchObject({ ok: false, reason: "timeout" });
@@ -364,7 +366,7 @@ describe("launch (async)", () => {
         ...OWNER_CONTEXT,
         bin: "/bin/sh",
         args: ["-c", "sleep 5"],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
         signal: controller.signal,
       });
@@ -384,7 +386,7 @@ describe("launch (async)", () => {
       ...OWNER_CONTEXT,
       bin: "/bin/sh",
       args: ["-c", "sleep 5"],
-      timeoutMs: 5000,
+      timeoutMs: span(5000),
       category: "user-shell",
       signal: controller.signal,
     });
@@ -404,7 +406,7 @@ describe("launch (async)", () => {
         ...OWNER_CONTEXT,
         bin: "/bin/sh",
         args: ["-c", "sleep 0.4"],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
       });
       expect(r).toMatchObject({
@@ -434,7 +436,7 @@ describe("launch (async)", () => {
           "sh",
           survived,
         ],
-        timeoutMs: 50,
+        timeoutMs: span(50),
         category: "user-shell",
       });
       expect(r).toMatchObject({ ok: false, reason: "signal-refused" });
@@ -518,7 +520,7 @@ describe("launch (async)", () => {
   it("pipes stdinInput to the child", async () => {
     const r = await launch({
       ...OWNER_CONTEXT,
-      bin: "/bin/cat",
+      bin: "/bin/cat", args: [],
       stdinInput: "via stdin",
       category: "user-shell",
     });
@@ -680,7 +682,7 @@ describe("launchDetachedSync", () => {
   it("returns spawn-error synchronously when the binary does not exist", () => {
     const r = launchDetachedSync({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/daemon-x9k7",
+      bin: "/nonexistent/daemon-x9k7", args: [],
       category: "daemon-spawn",
     });
     expect(r.ok).toBe(false);
@@ -797,7 +799,7 @@ describe("launch — per-category rate-limit", () => {
     // "rate-limited" — proving the gate runs before spawn-error attribution.
     const first = await launch({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/binary-rate-x9k7",
+      bin: "/nonexistent/binary-rate-x9k7", args: [],
       category: "click.pbcopy",
     });
     expect(first.ok).toBe(false);
@@ -805,7 +807,7 @@ describe("launch — per-category rate-limit", () => {
 
     const second = await launch({
       ...OWNER_CONTEXT,
-      bin: "/nonexistent/binary-rate-x9k7",
+      bin: "/nonexistent/binary-rate-x9k7", args: [],
       category: "click.pbcopy",
     });
     expect(second.ok).toBe(false);
@@ -976,7 +978,12 @@ describe("a launcher's scope", () => {
     const closing = new AbortController();
     const closed = makeSpyHandle();
     const first = systemLauncher(
-      { inherited: process.env, stats: closed.handle, signal: closing.signal },
+      {
+        ...PROCESS_MAIN,
+        inherited: process.env,
+        stats: closed.handle,
+        signal: closing.signal,
+      },
       systemTimekeeper,
     );
     closing.abort();
@@ -984,7 +991,7 @@ describe("a launcher's scope", () => {
     scoped({ stats: next.handle });
     const echo = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
+      bin: "/bin/echo", args: [],
       category: "user-shell",
     } as const;
 
@@ -1002,7 +1009,7 @@ describe("a launcher's scope", () => {
   it("a launcher's rate limits are its own", async () => {
     const once = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
+      bin: "/bin/echo", args: [],
       category: "click.open",
     } as const;
     expect(await launch(once)).toMatchObject({ ok: true });
@@ -1023,7 +1030,7 @@ describe("a launcher's scope", () => {
     scoped({ stats: handle }, closing);
     const once = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
+      bin: "/bin/echo", args: [],
       category: "click.open",
     } as const;
     expect(await launch(once)).toMatchObject({ ok: true });
@@ -1085,7 +1092,7 @@ describe("a launcher's scope", () => {
     scoped({});
     const once = {
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
+      bin: "/bin/echo", args: [],
       category: "click.open",
     } as const;
     const files = {
@@ -1117,7 +1124,7 @@ describe("a launcher's scope", () => {
     );
     await launch({
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
+      bin: "/bin/echo", args: [],
       category: "user-shell",
     });
     const { pid } = lifeline();
@@ -1126,7 +1133,7 @@ describe("a launcher's scope", () => {
     closing.abort();
     await launch({
       ...OWNER_CONTEXT,
-      bin: "/bin/echo",
+      bin: "/bin/echo", args: [],
       category: "user-shell",
     });
 
@@ -1188,7 +1195,7 @@ describe("launch input a child does not read", () => {
       bin: "sleep",
       args: ["5"],
       stdinInput: unread,
-      timeoutMs: 100,
+      timeoutMs: span(100),
     });
     // The error names the bound, not the unread input.
     expect(r).toMatchObject({

@@ -143,7 +143,7 @@ esac
   });
 
   test("a launch its rate limit refused runs at once on the next daemon", async () => {
-    const open = { ...OWNER_CONTEXT, bin: "/bin/echo", category: "click.open" } as const;
+    const open = { ...OWNER_CONTEXT, bin: "/bin/echo", args: [], category: "click.open" } as const;
     const first = start();
     expect(await first.daemon.launcher.launch(open)).toMatchObject({
       ok: true,

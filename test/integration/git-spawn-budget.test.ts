@@ -7,6 +7,7 @@
 // [LAW:behavior-not-structure] Every read runs every field, as the daemon reads
 // every repo, so the budget is the one read production makes.
 
+import type { Span } from "../../src/proc/launcher";
 import { execSync } from "node:child_process";
 import { processLauncher } from "../helpers/host";
 import {
@@ -28,7 +29,7 @@ class CountingGitService extends GitService {
 
   protected override async execGitAsync(
     args: readonly string[],
-    options: { cwd: string; timeout: number },
+    options: { cwd: string; timeout: Span },
   ): Promise<LaunchResult> {
     this.invocations.push(args.join(" "));
     return super.execGitAsync(args, options);

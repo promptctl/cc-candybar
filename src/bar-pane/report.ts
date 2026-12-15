@@ -8,24 +8,51 @@
 import type { OwnerFacts } from "../daemon/foundations/protocol";
 import { describeFailure } from "../daemon/client-transport";
 import type { tryPointerViaDaemon } from "../daemon/client";
+import type { PanePlacement } from "../daemon/pane-subscription";
 
 // The pane's hold on the session it follows: whether the host holds its stream.
-export interface Followed {
-  readonly sessionId: string;
-  readonly wire: { attached: boolean };
-}
+export type Followed =
+  | { readonly attached: false }
+  | { readonly attached: true; readonly placement: PanePlacement };
 
 export async function reportPointer(
-  followed: Followed | null,
+  followed: Followed,
   send: (
     sessionId: string,
     facts: OwnerFacts,
   ) => ReturnType<typeof tryPointerViaDaemon>,
-  facts: () => OwnerFacts,
+  facts: (placement: PanePlacement) => OwnerFacts,
   fail: (message: string) => void,
 ): Promise<void> {
-  if (followed === null || !followed.wire.attached) return;
-  const sent = await send(followed.sessionId, facts());
+  if (!followed.attached) return;
+  const { placement } = followed;
+  const sent = await send(placement.session, facts(placement));
   if (sent.kind !== "ok")
     fail(`pointer report failed: ${describeFailure(sent)}`);
 }
+
+// [LAW:types-are-the-program] What the pane follows. A pane whose stream failed
+// still shows, and says why, but sends the host nothing until it is placed again.
+export type Follow =
+  | { readonly kind: "unplaced" }
+  | {
+      readonly kind: "placed";
+      readonly placement: PanePlacement;
+      readonly stream: "held" | "failed";
+    };
+
+// The pane shows a bar only while placed and shown.
+export const shown = (
+  follow: Follow,
+): follow is Extract<Follow, { kind: "placed" }> =>
+  follow.kind === "placed" && follow.placement.shown;
+
+// The host hears the pane only while it holds the stream of a shown pane.
+export const heard = (follow: Follow): Followed =>
+  shown(follow) && follow.stream === "held"
+    ? { attached: true, placement: follow.placement }
+    : { attached: false };
+export const sameOwner = (a: Follow, b: Follow): boolean =>
+  a.kind === "placed" &&
+  b.kind === "placed" &&
+  a.placement.owner === b.placement.owner;

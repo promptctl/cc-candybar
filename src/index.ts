@@ -14,7 +14,6 @@ import {
   type Host,
   type World,
 } from "./host";
-import type { Timekeeper } from "./time";
 import {
   runInstall,
   runInstallUrlHandler,
@@ -31,7 +30,7 @@ import {
 } from "./agents/antigravity";
 import { CLAUDE_CODE_AGENT } from "./agents/claude-code";
 import { startCommandOf } from "./agents/launch";
-import { runDaemon } from "./daemon/server";
+import { logOfDaemon, runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
 import { daemonStatsPlan } from "./daemon/client-stats";
@@ -78,7 +77,7 @@ const RUNNING_BUNDLE = fileURLToPath(import.meta.url);
 
 // [LAW:effects-at-boundaries] Commands that act on the machine assemble its
 // world as they run and configure their debug channel from that environment.
-function debugged<C extends Timekeeper>(world: World<C>): World<C> {
+function debugged<W extends World>(world: W): W {
   setDebug(Boolean(world.host.env.CC_CANDYBAR_DEBUG));
   return world;
 }
@@ -203,7 +202,7 @@ const SUBCOMMANDS = commandTable(
     // The daemon owns its own lifecycle. What any of its tasks throws shows on
     // every bar; every other command's world ends on a throw.
     daemon: async () => {
-      runDaemon(debugged(daemonWorld()));
+      runDaemon(debugged(daemonWorld(logOfDaemon)));
     },
     // A renderer's own process, which its daemon starts and talks to over its
     // stdio; it ends when its stdin does.

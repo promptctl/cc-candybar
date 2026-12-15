@@ -19,7 +19,7 @@ function fixture(named: boolean) {
         expect(o.bin).toBe("tmux");
         const reply = await commands.answer(
           {
-            args: [...(o.args ?? [])],
+            args: [...o.args],
             input: o.stdinInput?.toString() ?? "",
             pid: 100,
           },
