@@ -548,8 +548,8 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       async ({ received, elapsed, waitFor }) => {
         // The click lands the moment the bar's first frame is in.
         await waitFor(() => received.length > 0, "the bar before the click");
-        firstAt = elapsed();
         await click(sockPath, urlWriting(shut, "face", "open", TOGGLE_CONFIG));
+        firstAt = elapsed();
         await waitFor(() => received.length > 1, "the clicked bar");
         // A second click 100 ms after the first, inside the still period the
         // first one's frame started: it too is drawn within the feed's spacing,
@@ -569,9 +569,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // both alike.
     expect(frames[1]!.at - firstAt).toBeLessThan(FEED_PERIODS.still / 2);
     expect(frames[2]!.at - secondAt).toBeLessThan(FEED_PERIODS.still / 2);
-    // [LAW:no-ambient-temporal-coupling] What drew the clicked frames is read
-    // from the feed's count of its wakes, not inferred from when they arrived.
-    expect(await closedSummary(env, "feed-click")).toMatch(/,interaction:[1-9]\d* /u);
+    // [LAW:no-ambient-temporal-coupling] That both clicks reached the feed as
+    // interaction wakes is read from the feed's own count, not inferred from
+    // when frames arrived; the bounds above prove each was drawn at once.
+    expect(await closedSummary(env, "feed-click")).toMatch(/,interaction:2 /u);
   });
 
   // A `watch_file` that names a file is polled, so its wake trails the write
@@ -1259,9 +1260,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // [LAW:no-ambient-temporal-coupling] "No wake of its own" is read from
     // the feed's own count of what woke it, not from when frames arrived: a
     // late idle frame makes the next ordinary draw look like a wake.
-    expect(await closedSummary(env, sid)).toMatch(
-      / woke=data:0,state:0,reload:0,visibility:0,viewers:0,interaction:0 /u,
-    );
+    // [LAW:one-source-of-truth] Every cause the feed counts reads 0, whatever
+    // the causes are; the list itself lives with the feed.
+    const woke = / woke=(\S+) /u.exec(await closedSummary(env, sid))?.[1];
+    expect(woke).toMatch(/^\w+:0(,\w+:0)*$/u);
   });
 
   test("a frame records nothing: no session-state write", async () => {
