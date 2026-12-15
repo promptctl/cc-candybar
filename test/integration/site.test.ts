@@ -14,6 +14,9 @@ import { createServer } from "node:http";
 import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
+import { once } from "node:events";
+import { WebSocket } from "ws";
+import { challenge, checkRelease, probes, repair, target, type Report } from "../../site/repair";
 
 jest.setTimeout(60_000);
 
@@ -172,8 +175,68 @@ describe("the dev server", () => {
       const linked = fs.readFileSync(file, "utf8").matchAll(/\]\((\.\.?\/[^)#]*)/g);
       for (const match of linked) expect(fs.statSync(path.resolve(path.dirname(file), match[1]!)).size).toBeGreaterThan(0);
     }
-    for (const asset of ["guide.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
+    for (const asset of ["guide.js", "qwen.js", "web-llm.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
       expect(fs.statSync(path.join(built, asset)).size).toBeGreaterThan(0);
+  });
+
+  test("the downloaded connector follows only the selected file, including partial writes and replacement", async () => {
+    const dir = tmpDir();
+    const built = tmpDir();
+    buildSite([built]);
+    const cli = "candybar-connect.cjs";
+    fs.copyFileSync(path.join(built, cli), path.join(dir, cli));
+    const sessions = path.join(dir, "projects", "sample");
+    fs.mkdirSync(sessions, { recursive: true });
+    const file = path.join(sessions, "chosen.jsonl");
+    const line = (type: string, content: unknown) => JSON.stringify({
+      type, timestamp: "2026-02-01T12:00:00Z", message: { content },
+    }) + "\n";
+    const start = line("assistant", [{ type: "tool_use", name: "Read", id: "a", input: { file_path: "private" } }]);
+    fs.writeFileSync(file, line("user", "private prompt") + start.slice(0, -3));
+    fs.writeFileSync(path.join(sessions, "other.jsonl"), start);
+    const server = spawn(process.execPath, [cli, "chosen"], {
+      cwd: dir, env: { ...process.env, CLAUDE_CONFIG_DIR: dir },
+    });
+    cleanups.push(() => server.kill());
+    const origin = await new Promise<string>((resolve, reject) => {
+      let output = "";
+      server.stdout.on("data", data => {
+        output += data;
+        const match = output.match(/Open (http:\/\/127\.0\.0\.1:\d+)\//);
+        if (match) resolve(match[1]!);
+      });
+      server.stderr.on("data", data => reject(new Error(String(data))));
+      server.on("exit", code => reject(new Error("connector exited " + code)));
+    });
+    const index = await fetch(origin);
+    expect(index.headers.get("x-candybar-connector")).toBe("1");
+    expect(await index.text()).toContain("guide.js");
+    expect((await fetch(origin + "/projects/sample/chosen.jsonl")).status).toBe(404);
+    const address = origin.replace("http:", "ws:") + "/activity";
+    const refused = new WebSocket(address, { origin: "https://outside.invalid" });
+    await expect(once(refused, "open")).rejects.toThrow("403");
+    const connect = () => {
+      const peer = new WebSocket(address, { origin });
+      cleanups.push(() => peer.terminate());
+      return peer;
+    };
+    const peer = connect();
+    async function next(client: WebSocket) {
+      const [bytes] = await once(client, "message", { signal: AbortSignal.timeout(5000) });
+      expect(String(bytes)).not.toContain("private");
+      return JSON.parse(String(bytes));
+    }
+    expect(await next(peer)).toMatchObject({ reset: true, events: [{ kind: "prompt" }] });
+    fs.appendFileSync(file, start.slice(-3) + line("user", [{type: "tool_result", tool_use_id: "a", content: "private output"}]));
+    expect(await next(peer)).toMatchObject({ reset: false, events: [
+      { kind: "response", calls: [{name: "Read", id: "a"}] }, { kind: "result", ids: ["a"] },
+    ] });
+    fs.writeFileSync(file + ".new", start.replace("Read", "Edit"));
+    fs.renameSync(file + ".new", file);
+    const after = await next(peer);
+    expect(after).toMatchObject({ reset: true, events: [{ calls: [{ name: "Edit" }] }] });
+    peer.close();
+    expect(await next(connect())).toEqual(after);
   });
 
   // [LAW:behavior-not-structure] Run the exported programs from another
@@ -412,5 +475,60 @@ test("plugin files update the bar and travel with the applied configuration", ()
       assert.equal(JSON.parse(strFromU8(bundle["plugins/health/health.json"])).release,"r42");
       assert.equal(JSON.parse(strFromU8(bundle["plugins/deploy/deploy.json"])).env,"production");
       assert.equal(bundle["plugins/checks/run.mjs"],undefined);
+  `);
+});
+
+test("a tool-driven repair changes the rendered release, the exported kit and only this session", async () => {
+  const broken = challenge(fs.readFileSync(path.join(ROOT, "examples/plugin-rollout.json5"), "utf8"));
+  expect(checkRelease(broken).filter(r => !r.passed).map(r => r.label)).toEqual(["Old release", "Newer release"]);
+  // The inference boundary supplies the decisions. The tools, template engine,
+  // transcript, rendered bar and exported files are the ones the guide uses.
+  const calls = ["Test", "Edit ne $d.release $h.release", "Test", "Edit eq $d.release $h.release", "Test"];
+  const events: Report[] = [];
+  const prompts: string[] = [];
+  await repair({ source: broken, hint: "" }, async prompt => {
+    prompts.push(prompt);
+    return { call: calls.shift()!, input: 100, output: 3 };
+  }, event => events.push(event), Date.now);
+  expect(prompts[1]).toContain("Old release expected previous but got verified");
+  expect(prompts[3]).toContain("Current expected verified but got previous");
+  expect(events.at(-1)).toMatchObject({ type: "result", summary: "7/7 passed" });
+  probeGuide(`
+    import { createEngine, sprigDicts } from "@promptctl/go-template-js";
+    import JSON5 from "json5";
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name, files);
+    let source = ${JSON.stringify(broken)};
+    guide.apply(source, "qwen");
+    guide.setData("deploy", '${JSON.stringify(target)}');
+    guide.setData("health", '${JSON.stringify(probes[0].data)}');
+    await until("✓ HTTP 200");
+    for (const report of ${JSON.stringify(events)}) {
+      guide.record([report.event]);
+      if (report.type === "result" && report.source !== source) {
+        source = report.source;
+        guide.apply(source);
+      }
+    }
+    const repaired = await until("Still serving r41");
+    const activity = text(await until("Edit"));
+    assert.match(activity, /Test/);
+    assert.match(activity, /Qwen/);
+    const bundle = unzipSync(new Uint8Array(guide.download().bytes));
+    const exported = strFromU8(bundle["config.json5"]);
+    assert.equal(exported, repaired.source);
+    const rule = createEngine({fromString:s=>s, funcs:sprigDicts()}).parse(JSON5.parse(exported).variables.probeState.template);
+    const data = name => ({ data: JSON.parse(strFromU8(bundle["plugins/"+name+"/"+name+".json"])) });
+    assert.equal(rule.evaluate({plugins:{deploy:data("deploy"), health:data("health")}}).join("").trim(), "previous");
+
+    guide.apply(examples.recipes.claude, "claude");
+    guide.record([{ at: Date.now(), kind:"response", calls: [{id:"a",name:"Grep"}], model:"claude-sonnet-4-6" }]);
+    const observed = text(await until("Grep"));
+    assert.doesNotMatch(observed, /Qwen|Test|Read|Opus/);
+    guide.record([{ at: Date.now(), kind:"result", ids:["a"] }]);
+    await until("✓ Grep");
+    guide.apply(examples.recipes.claude, "claude");
+    assert.doesNotMatch(text(await draw()), /Grep/);
+    guide.apply(examples.recipes.session, 0);
+    assert.doesNotMatch(text(await until("Opus")), /Qwen|Grep/);
   `);
 });

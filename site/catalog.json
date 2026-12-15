@@ -1,6 +1,7 @@
 {
   "recipes": {
     "session": "recipes/session.json5",
+    "claude": "recipes/claude.json5",
     "context": "recipes/context.json5",
     "git": "recipes/git.json5",
     "limits": "recipes/limits.json5",

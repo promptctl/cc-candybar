@@ -1,4 +1,6 @@
 const paths = {
+  qwen: "M5 5h14v14H5zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z",
+  claude: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
   play: "M7 4v16l13-8z",
   pause: "M8 5v14m8-14v14",
   reset: "M3 11a9 9 0 1 1 2.1 7M3 4v7h7",

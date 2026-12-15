@@ -121,6 +121,10 @@ export function appendTranscript(file: string, entries: readonly object[]): void
   vol.appendFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
 }
 
+export function discardTranscript(file: string): void {
+  vol.unlinkSync(file);
+}
+
 export const pluginPath = (name: Plugin) => `${CONFIG_DIR}/plugins/${name}`;
 
 // The simulated filesystem is the source of the download, including data

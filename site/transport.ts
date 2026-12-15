@@ -49,6 +49,7 @@ import {
   CLAUDE_DIR,
   REPO,
   appendTranscript,
+  discardTranscript,
   installPlugin,
   setData,
   currentConfig,
@@ -61,6 +62,8 @@ import {
 import type { Guide, Meter, Playback } from "./guide-api";
 import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
 import { TAKEN } from "../src/daemon/foundations/delivery";
+import { LiveSession } from "./live-session";
+import type { LiveSource } from "./activity";
 
 // Where the deploy publishes the landscape explorer, relative to this page; null outside the deploy.
 declare const __LANDSCAPE__: string | null;
@@ -158,6 +161,7 @@ function preview() {
 }
 
 let current = preview();
+let live: LiveSession | undefined;
 
 function lines(entry: Entry, at: number): object[] {
   const base = {
@@ -327,14 +331,15 @@ async function daemon(
 
 // The Frame the daemon draws at `size`.
 async function frame(size: Size): Promise<Frame> {
+  const hook = live?.hook() ?? hookData();
   const resp = await daemon({
     v: PROTOCOL_VERSION,
     kind: "render",
     encoding: "frame",
     ...keyedEnvironment(current.env),
-    hookData: hookData(),
+    hookData: hook,
     args: ["cc-candybar"],
-    cwd: REPO,
+    cwd: hook.cwd,
     termCols: size.width,
     termRows: size.rows,
   });
@@ -383,14 +388,19 @@ async function activate(url: string): Promise<string | null> {
 }
 
 async function display(size: Size) {
+  const owner = live?.id ?? sessionId;
   const drawn = await frame(size);
-  return { lines: cells(drawn, sessionId), ansi: () => composeBar(drawn), source: currentConfig() };
+  return { lines: cells(drawn, owner), ansi: () => composeBar(drawn), source: currentConfig() };
 }
 
 // ── The player ──
-type Listener = (state: Playback) => void;
+type Listener = (state: Playback | null) => void;
 const listeners = new Set<Listener>();
 const notify = (): void => {
+  if (live) {
+    for (const listener of listeners) listener(null);
+    return;
+  }
   const index = Math.max(0, applied - 1);
   const { caption } = STEPS[index]!;
   const state = {
@@ -428,7 +438,7 @@ function tick(): boolean {
   const now = performance.now();
   const elapsed = (now - lastTick) / 1000;
   lastTick = now;
-  return playing && advance(elapsed);
+  return !live && playing && advance(elapsed);
 }
 
 setInterval(() => {
@@ -445,14 +455,22 @@ startAt(0);
 
 // A replacement starts with no menu or unsaved picks that could mask a file
 // setting. Seeking a different step in the same session preserves both.
-function newSession(start?: number): void {
+function newSession(start?: number | LiveSource): void {
   const previous = current;
+  const retired = start === undefined ? undefined : live;
   current = preview();
-  void previous.daemon.close().catch(error => console.error("Closing the previous preview failed", error));
+  void previous.daemon.close()
+    .then(() => { if (retired) discardTranscript(retired.path); })
+    .catch(error => console.error("Closing the previous preview failed", error));
   if (start !== undefined) {
     playing = false;
     trial = null;
-    startAt(start);
+    if (typeof start === "number") {
+      live = undefined;
+      startAt(start);
+    } else {
+      live = new LiveSession(start);
+    }
   }
   notify();
 }
@@ -505,6 +523,11 @@ export const guide: Guide = {
   render: display, activate,
   themes, segments, describe, changeRow, download,
   installPlugin, setData,
+  record(events) {
+    if (!live) throw new Error("Open a live session before recording activity.");
+    live.append(events);
+    notify();
+  },
   apply(text, start) {
     const warnings = inspectConfig(text, current.world);
     writeConfig(text);

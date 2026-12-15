@@ -79,6 +79,7 @@
     "@eslint/plugin-kit": "0.4.1",
     "@fontsource-variable/space-grotesk": "5.3.1",
     "@formatjs/intl-datetimeformat": "8.2.2",
+    "@mlc-ai/web-llm": "0.2.89",
     "@noble/hashes": "2.2.0",
     "@pkgjs/parseargs": "0.11.0",
     "@promptctl/go-template-js": "^0.14.0",
@@ -91,6 +92,7 @@
     "@types/path-browserify": "1.0.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "8.18.2",
     "@typescript-eslint/eslint-plugin": "^8.39.0",
     "@typescript-eslint/parser": "^8.39.0",
     "ajv": "^8.20.0",
@@ -125,6 +127,7 @@
     "tsdown": "^0.21.4",
     "tsx": "^4.21.0",
     "typescript": "^5.0.0",
+    "ws": "8.23.2",
     "yaml": "^2.9.1"
   }
 }

@@ -1,6 +1,7 @@
 // [LAW:one-way-deps] The browser view needs the drawn cells and controls, never
 // the host's Node types or the virtual filesystem that supplies them.
 import type { PanelFrame } from "../src/bar-window/panel-protocol";
+import type { LiveSource, Observation } from "./activity";
 
 type Catalog = typeof import("./catalog.json");
 export type Plugin = keyof Catalog["plugins"];
@@ -51,7 +52,7 @@ export interface Guide {
   readonly themes: readonly string[];
   readonly segments: readonly { name: string; description: string }[];
   readonly scenario: {
-    subscribe(listener: (state: Playback) => void): () => void;
+    subscribe(listener: (state: Playback | null) => void): () => void;
     play(): void;
     pause(): void;
     replay(): void;
@@ -61,7 +62,8 @@ export interface Guide {
   };
   installPlugin(name: Plugin, files: Files): void;
   setData(name: Plugin, data: string): void;
-  apply(source: string, start?: number): readonly string[];
+  apply(source: string, start?: number | LiveSource): readonly string[];
+  record(events: readonly Observation[]): void;
   render(size: { width: number; rows: number }): Promise<Display>;
   activate(url: string): Promise<string | null>;
 }

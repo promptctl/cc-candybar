@@ -10,6 +10,10 @@ import { Icon } from "./icons";
 import { Player, type Screen } from "./player";
 import { keys, recipes, type Recipe } from "./recipes";
 import { Terminal } from "./terminal";
+import { Claude } from "./claude";
+import { Qwen } from "./qwen";
+import { challenge, probes, target as deployment } from "../repair";
+import type { LiveSource } from "../activity";
 
 let noticeTimer: number;
 function tell(text: string, persistent = false) {
@@ -39,6 +43,7 @@ async function copy(text: string) {
 
 interface Props {
   guide: Guide;
+  local: boolean;
   files: Map<Recipe, string>;
   library: Examples["plugins"];
 }
@@ -52,11 +57,13 @@ function requested(): Recipe {
   return "session";
 }
 
-function App({ guide, files, library }: Props) {
+function App({ guide, files, library, local }: Props) {
   const [key, setKey] = useState(requested);
   const recipe = recipes[key];
   const [screen, show] = useState<Screen | null>(null);
   const [columns, setColumns] = useState(0);
+  const [running, busy] = useState(false);
+  const [checkedFile, verified] = useState<string>();
   const [player] = useState(() => new Player(guide, show, tell));
   const [expanded, expand] = useState(false);
   useLayoutEffect(() => {
@@ -69,7 +76,14 @@ function App({ guide, files, library }: Props) {
   // sees only the active recipe's files, even when two use the same plugin.
   const [samples, setSamples] = useState<Partial<Record<Recipe, Partial<Record<Plugin, string>>>>>({});
   const originalData = (name: Plugin) => library[name][catalog.plugins[name].data]!;
-  const reading = (recipe: Recipe, name: Plugin) => samples[recipe]?.[name] ?? originalData(name);
+  const defaults = (recipe: Recipe, name: Plugin) => {
+    if (recipe === "qwen") {
+      if (name === "deploy") return JSON.stringify(deployment);
+      if (name === "health") return JSON.stringify(probes[0].data);
+    }
+    return originalData(name);
+  };
+  const reading = (recipe: Recipe, name: Plugin) => samples[recipe]?.[name] ?? defaults(recipe, name);
   function changeSample(name: Plugin, value: string) {
     guide.setData(name, value);
     setSamples((old) => ({ ...old, [key]: { ...old[key], [name]: value } }));
@@ -78,6 +92,7 @@ function App({ guide, files, library }: Props) {
   const active = useRef(key);
   const demo = useRef<HTMLElement>(null);
   const source = screen?.display.source ?? applied.current.get(key)!;
+  const checked = source === checkedFile;
   const { row: selection, plugins } = useMemo(() => guide.describe(source), [guide, source]);
   const draft = drafts[key] ?? source;
   const dirty = draft !== source;
@@ -89,10 +104,13 @@ function App({ guide, files, library }: Props) {
     if (screen) applied.current.set(active.current, screen.display.source);
   }, [screen]);
 
-  function apply(text: string, target = key, start?: number) {
+  function apply(text: string, target = key, start?: number | LiveSource) {
     try {
       const notes = player.apply(text, start);
-      for (const name of guide.describe(text).plugins) guide.setData(name, reading(target, name));
+      // A fresh session takes all its files, including plugins the visitor
+      // might enable in the editor. An edit keeps the current readings.
+      if (start !== undefined)
+        for (const name of Object.keys(library) as Plugin[]) guide.setData(name, reading(target, name));
       applied.current.set(target, text);
       setWarnings(notes);
       setError("");
@@ -107,7 +125,9 @@ function App({ guide, files, library }: Props) {
 
   function load(target: Recipe, initial = false) {
     const { scenario } = guide;
-    if (!apply(applied.current.get(target)!, target, Object.values(recipes[target].moments)[0])) return;
+    const start =
+      target === "claude" || target === "qwen" ? target : Object.values(recipes[target].moments)[0];
+    if (!apply(applied.current.get(target)!, target, start)) return;
     active.current = target;
     setKey(target);
     expand(false);
@@ -120,6 +140,10 @@ function App({ guide, files, library }: Props) {
   }
 
   function choose(target: Recipe) {
+    if (target === key) {
+      demo.current?.scrollIntoView({ block: "start" });
+      return;
+    }
     const url = new URL(location.href);
     if (target === "session") url.searchParams.delete("recipe");
     else url.searchParams.set("recipe", target);
@@ -163,7 +187,7 @@ function App({ guide, files, library }: Props) {
     const original = files.get(key)!;
     commit(original);
     setSamples((old) => ({ ...old, [key]: undefined }));
-    for (const name of guide.describe(original).plugins) guide.setData(name, originalData(name));
+    for (const name of guide.describe(original).plugins) guide.setData(name, defaults(key, name));
   }
 
   function build(change: RowChange) {
@@ -175,7 +199,8 @@ function App({ guide, files, library }: Props) {
     }
   }
 
-  const moments = Object.entries(recipe.moments);
+  const moments: [string, number][] = Object.entries(recipe.moments);
+  const live = key === "claude" || key === "qwen";
   const meter = key === "context" ? "context" : key === "limits" ? "fiveHour" : null;
   return (
     <>
@@ -186,8 +211,32 @@ function App({ guide, files, library }: Props) {
               <i />
               Live demo
             </span>
-            <span className="sim">Simulated session</span>
+            <span className="sim">
+              {key === "qwen"
+                ? "Browser inference"
+                : key === "claude"
+                  ? "Local connector"
+                  : "Simulated session"}
+            </span>
           </div>
+          <nav className="live-links" aria-label="Live sessions">
+            <a
+              aria-current={key === "qwen" ? "page" : undefined}
+              href="?recipe=qwen#demo"
+              onClick={(e) => follow(e.nativeEvent, "qwen")}
+            >
+              <Icon name="qwen" />
+              Try Qwen
+            </a>
+            <a
+              aria-current={key === "claude" ? "page" : undefined}
+              href="?recipe=claude#demo"
+              onClick={(e) => follow(e.nativeEvent, "claude")}
+            >
+              <Icon name="claude" />
+              Connect Claude
+            </a>
+          </nav>
           <select
             aria-label="Choose a workflow"
             value={key}
@@ -200,15 +249,43 @@ function App({ guide, files, library }: Props) {
             ))}
           </select>
         </div>
-        <Terminal {...{ player, guide, screen, columns, setColumns }} />
+        <Terminal {...{ player, guide, screen, columns, setColumns }} title={live ? recipe.label : undefined}>
+          {key === "qwen" ? (
+            <Qwen
+              guide={guide}
+              original={files.get("qwen")!}
+              draft={dirty}
+              busy={busy}
+              verified={verified}
+              checked={checked}
+              source={source}
+              sample={reading("qwen", "health")}
+              show={(value) => changeSample("health", value)}
+              apply={(text, restart) => {
+                const ok = apply(text, "qwen", restart ? "qwen" : undefined);
+                if (ok && restart) {
+                  verified(undefined);
+                  changeSample("health", defaults("qwen", "health"));
+                }
+                return ok;
+              }}
+            />
+          ) : key === "claude" ? (
+            <Claude
+              guide={guide}
+              local={local}
+              restart={() => apply(applied.current.get("claude")!, "claude", "claude")}
+            />
+          ) : null}
+        </Terminal>
         <div className="shelf">
           <div className="moments">
-            <span>Jump to</span>
+            {!live && <span>Jump to</span>}
             {moments.map(([label, seconds]) => (
               <button
                 key={label}
                 aria-pressed={
-                  screen !== null &&
+                  screen?.time != null &&
                   !screen.time.playing &&
                   !screen.time.adjusting &&
                   screen.time.seconds === seconds
@@ -218,6 +295,15 @@ function App({ guide, files, library }: Props) {
                 {label}
               </button>
             ))}
+            {live && (
+              <a
+                className="under"
+                href="?recipe=session#demo"
+                onClick={(e) => follow(e.nativeEvent, "session")}
+              >
+                Back to replay
+              </a>
+            )}
           </div>
           <div className="file-buttons">
             <button aria-expanded={expanded} aria-controls="editor" onClick={() => expand(!expanded)}>
@@ -226,7 +312,7 @@ function App({ guide, files, library }: Props) {
             </button>
             <button
               className="primary"
-              disabled={dirty || !screen}
+              disabled={running || dirty || !screen || (key === "qwen" && !checked)}
               onClick={() => {
                 try {
                   const filename = download(guide.download());
@@ -237,11 +323,13 @@ function App({ guide, files, library }: Props) {
               }}
             >
               <Icon name="download" />
-              {plugins.length
-                ? plugins.length === 1
-                  ? `Get ${plugins[0]} kit`
-                  : "Get plugin kit"
-                : "Get config"}
+              {key === "qwen"
+                ? "Get verified kit"
+                : plugins.length
+                  ? plugins.length === 1
+                    ? `Get ${plugins[0]} kit`
+                    : "Get plugin kit"
+                  : "Get config"}
             </button>
           </div>
         </div>
@@ -250,9 +338,15 @@ function App({ guide, files, library }: Props) {
           <p>
             {key !== "session" && <strong>{recipe.title}. </strong>}
             {recipe.lesson}
+            {live && (
+              <>
+                {" "}
+                <a href="./docs/live-sessions.html">How it works →</a>
+              </>
+            )}
           </p>
         </div>
-        {meter && screen && (
+        {meter && screen?.time && (
           <div className="trial">
             <label htmlFor="trial">{meter === "context" ? "Context used" : "Five-hour limit used"}</label>
             <input
@@ -273,6 +367,7 @@ function App({ guide, files, library }: Props) {
           <label htmlFor="text">config.json5</label>
           <textarea
             id="text"
+            readOnly={running}
             spellCheck="false"
             value={draft}
             rows={Math.min(16, Math.max(6, draft.split("\n").length))}
@@ -282,18 +377,20 @@ function App({ guide, files, library }: Props) {
             }}
           />
           <p>
-            Apply starts a fresh preview at this point in the replay. Only the demo’s files change. Review any
-            commands before using a config locally.
+            Apply updates this preview. Only the demo’s files change. Review any commands before using a
+            config locally.
           </p>
           <div className="options">
-            <button className="primary" onClick={() => commit(draft)}>
+            <button className="primary" disabled={running} onClick={() => commit(draft)}>
               Apply config
             </button>
             <button onClick={() => void copy(draft)}>
               <Icon name="copy" />
               Copy text
             </button>
-            <button onClick={reset}>Reset recipe</button>
+            <button disabled={running} onClick={reset}>
+              Reset recipe
+            </button>
             <a className="under" href="#guide">
               Where does this go? ↓
             </a>
@@ -314,19 +411,30 @@ function App({ guide, files, library }: Props) {
             {note}
           </p>
         ))}
-        <div className="feeds">
-          {plugins.map((name) => (
-            <Feed
-              key={name}
-              name={name}
-              files={library[name]}
-              data={reading(key, name)}
-              change={(value) => changeSample(name, value)}
-              copy={copy}
-            />
-          ))}
-        </div>
-        {plugins.length > 0 && (
+        {key !== "qwen" && (
+          <div className="feeds">
+            {plugins.map((name) => (
+              <Feed
+                key={name}
+                name={name}
+                files={library[name]}
+                data={reading(key, name)}
+                change={(value) => changeSample(name, value)}
+                copy={copy}
+              />
+            ))}
+          </div>
+        )}
+        {key === "qwen" && !checked && (
+          <p className="hint">
+            The kit unlocks when Qwen tests this exact config successfully. For an editable starting point,{" "}
+            <a href="?recipe=rollout#demo" onClick={(e) => follow(e.nativeEvent, "rollout")}>
+              open the working rollout recipe
+            </a>
+            .
+          </p>
+        )}
+        {plugins.length > 0 && (key !== "qwen" || checked) && (
           <p className="hint">
             The ZIP includes the current sample data, plugin files and config. Unpack it in a new folder. Copy{" "}
             {plugins.map((name) => (
@@ -344,7 +452,7 @@ function App({ guide, files, library }: Props) {
       <section className="recipes" id="recipes">
         <span className="eyebrow">Interactive recipes</span>
         <h2>What do you want to see?</h2>
-        <p>Try a layout on the same session, edit its JSON5 and take the file with you.</p>
+        <p>Choose a workflow, edit its JSON5 and take the file with you.</p>
         <div className="cards">
           {keys
             .filter((k) => k !== "session")
@@ -368,9 +476,8 @@ function App({ guide, files, library }: Props) {
             ))}
         </div>
         <p className="how">
-          The real Candybar daemon runs in your browser. The transcript, Git repo and usage are samples. The
-          demo has no access to your terminal. Open <b>Inspect bar</b> to see what each click does, try a
-          lighter background or save the ANSI output.
+          The real Candybar daemon runs in your browser. Replay uses sample data. Open <b>Inspect bar</b> to
+          see what each click does, try a lighter background or save the ANSI output.
         </p>
       </section>
     </>
@@ -388,17 +495,19 @@ export async function boot(loading: Promise<Guide>) {
     const { recipes: sources, plugins: library } = (await response.json()) as Examples;
     const files = new Map(
       keys.map((key) => {
-        guide.describe(sources[key]);
-        return [key, sources[key]] as const;
+        const text = key === "qwen" ? challenge(sources.rollout) : sources[key];
+        guide.describe(text);
+        return [key, text] as const;
       }),
     );
     for (const name of Object.keys(library) as Plugin[]) guide.installPlugin(name, library[name]);
-    if (guide.landscape) {
+    const local = response.headers.get("X-Candybar-Connector") === "1";
+    if (guide.landscape && !local) {
       const landscape = document.querySelector<HTMLAnchorElement>("#landscape")!;
       landscape.href = guide.landscape;
       landscape.hidden = false;
     }
-    createRoot(app).render(<App {...{ guide, files, library }} />);
+    createRoot(app).render(<App {...{ guide, files, library, local }} />);
   } catch (e) {
     app.querySelector("strong")!.textContent = "Could not start the demo. " + message(e);
   }

@@ -9,6 +9,20 @@ export const recipes = {
       "Open 🍫 to change the look. Click ▸ beside the branch to inspect the working tree. Choose Save in the menu to include your changes in the download.",
     moments: { "Read files": 7, "Run tests": 27, Commit: 52, Refactor: 64 },
   },
+  qwen: {
+    label: "Browser Qwen",
+    title: "Repair a release check",
+    question: "Run a small coding agent in your browser. Watch its tools edit a Candybar rule and test it.",
+    lesson: "Qwen can read, edit and test one comparison in the rollout template. The model chooses the tools and the patch. The seven responses are fixtures. Running again starts with the broken example.",
+    moments: {},
+  },
+  claude: {
+    label: "Local Claude Code",
+    title: "Follow an active session",
+    question: "Bring your own Claude Code activity into the bar with a read-only local connection.",
+    lesson: "The connector serves this guide on your machine. It shares tool names, timestamps, usage and turn boundaries over loopback. Prompts, tool inputs and output stay out of the feed. Use Ctrl+C to stop it. You can also pass a session ID or .jsonl path.",
+    moments: {},
+  },
   context: {
     label: "Context",
     title: "Know when to compact",

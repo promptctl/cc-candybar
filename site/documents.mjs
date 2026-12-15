@@ -13,6 +13,7 @@ hljs.registerLanguage("bash", bash);
 
 const guides = [
   { file: "README.md", label: "Using Candybar", demo: "session" },
+  { file: "docs/live-sessions.md", label: "Live sessions", demo: "qwen" },
   { file: "docs/segment-authoring.md", label: "Segments & plugins", demo: "checks" },
   { file: "docs/interaction-authoring.md", label: "Clicks & menus", demo: "git" },
   { file: "docs/feeder-authoring.md", label: "Agent integrations", demo: "session" },
@@ -40,7 +41,7 @@ function destination(file, href) {
   const hash = fragment ? "#" + fragment : "";
   if (sources.includes(target)) return "./" + route(target) + ".html" + hash;
   if (target.endsWith(".md")) throw new Error(`No documentation page for ${target} linked from ${file}`);
-  if (target.startsWith("examples/") || target === "src/config/shell-env.ts") return "../" + target + hash;
+  if (target.startsWith("examples/") || target.startsWith("site/") || target === "src/config/shell-env.ts") return "../" + target + hash;
   return "https://github.com/promptctl/cc-candybar/blob/main/" + target + hash;
 }
 

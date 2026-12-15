@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Cell, Guide } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { styleOf, useKeys } from "../../src/window-app/rows";
@@ -58,13 +58,15 @@ function Bar({ screen, player }: { screen: Screen; player: Player }) {
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
 
 interface Props {
+  children?: ReactNode;
+  title?: string;
   player: Player;
   guide: Guide;
   screen: Screen | null;
   columns: number;
   setColumns: (width: number) => void;
 }
-export function Terminal({ player, guide, screen, columns, setColumns }: Props) {
+export function Terminal({ player, guide, screen, columns, setColumns, children, title }: Props) {
   const [inspect, inspectBar] = useState(() => new URLSearchParams(location.search).has("inspect"));
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
@@ -90,7 +92,11 @@ export function Terminal({ player, guide, screen, columns, setColumns }: Props) 
           <i />
         </div>
         <span>
-          tidepool <b>/</b> Claude Code
+          {title ?? (
+            <>
+              tidepool <b>/</b> Claude Code
+            </>
+          )}
         </span>
         <button
           type="button"
@@ -102,14 +108,16 @@ export function Terminal({ player, guide, screen, columns, setColumns }: Props) 
         </button>
       </div>
       <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
-        <div className="conversation">
-          <div>
-            <b>❯</b> {time?.prompt || "Waiting for a task…"}
+        {children ?? (
+          <div className="conversation">
+            <div>
+              <b>❯</b> {time?.prompt || "Waiting for a task…"}
+            </div>
+            <div>
+              <b>✻</b> {time?.caption ?? "Preparing the sample project…"}
+            </div>
           </div>
-          <div>
-            <b>✻</b> {time?.caption ?? "Preparing the sample project…"}
-          </div>
-        </div>
+        )}
         <div className="bounds" ref={bounds}>
           <span className="measure" aria-hidden="true">
             0000000000
@@ -117,43 +125,53 @@ export function Terminal({ player, guide, screen, columns, setColumns }: Props) 
           {screen && <Bar screen={screen} player={player} />}
         </div>
       </div>
-      <div className="controls">
-        <button
-          className="play"
-          type="button"
-          aria-label={time?.playing ? "Pause replay" : "Play replay"}
-          onClick={() => (time?.playing ? scenario.pause() : scenario.play())}
-        >
-          <Icon name={time?.playing ? "pause" : "play"} />
-        </button>
-        <button type="button" aria-label="Restart replay" title="Restart replay" onClick={scenario.replay}>
-          <Icon name="reset" />
-        </button>
-        <span className="timer">
-          {elapsed(time?.seconds ?? 0)} <span>/ {elapsed(duration)}</span>
-        </span>
-        <input
-          type="range"
-          aria-label="Session time"
-          min={0}
-          max={duration}
-          step={1}
-          value={Math.floor(time?.seconds ?? 0)}
-          style={{ backgroundSize: `${((time?.seconds ?? 0) * 100) / duration}% 100%` }}
-          aria-valuetext={elapsed(time?.seconds ?? 0)}
-          onChange={(event) => scenario.seekSeconds(event.target.valueAsNumber)}
-        />
-        <select
-          aria-label="Playback speed"
-          value={time?.speed ?? 1}
-          onChange={(e) => scenario.setSpeed(Number(e.target.value))}
-        >
-          {[1, 2, 4].map((n) => (
-            <option key={n} value={n}>
-              {n}×
-            </option>
-          ))}
-        </select>
+      <div className={children ? "controls live-controls" : "controls"}>
+        {!children && (
+          <>
+            <button
+              className="play"
+              type="button"
+              aria-label={time?.playing ? "Pause replay" : "Play replay"}
+              onClick={() => (time?.playing ? scenario.pause() : scenario.play())}
+            >
+              <Icon name={time?.playing ? "pause" : "play"} />
+            </button>
+            <button
+              type="button"
+              aria-label="Restart replay"
+              title="Restart replay"
+              onClick={scenario.replay}
+            >
+              <Icon name="reset" />
+            </button>
+            <span className="timer">
+              {elapsed(time?.seconds ?? 0)} <span>/ {elapsed(duration)}</span>
+            </span>
+            <input
+              type="range"
+              aria-label="Session time"
+              min={0}
+              max={duration}
+              step={1}
+              value={Math.floor(time?.seconds ?? 0)}
+              style={{ backgroundSize: `${((time?.seconds ?? 0) * 100) / duration}% 100%` }}
+              aria-valuetext={elapsed(time?.seconds ?? 0)}
+              onChange={(event) => scenario.seekSeconds(event.target.valueAsNumber)}
+            />
+            <select
+              aria-label="Playback speed"
+              value={time?.speed ?? 1}
+              onChange={(e) => scenario.setSpeed(Number(e.target.value))}
+            >
+              {[1, 2, 4].map((n) => (
+                <option key={n} value={n}>
+                  {n}×
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        {children && <span>Terminal width</span>}
         <select
           aria-label="Terminal width"
           value={columns}

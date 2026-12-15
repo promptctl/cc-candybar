@@ -1,8 +1,9 @@
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
+import type { LiveSource } from "../activity";
 
 export interface Screen {
-  time: Playback;
+  time: Playback | null;
   display: Display;
   width: number;
 }
@@ -13,7 +14,7 @@ export interface Screen {
 export class Player {
   private width = 100;
   private generation = 0;
-  private time?: Playback;
+  private time?: Playback | null;
   private lastSource = "";
   private dirty = false;
   private drawing = false;
@@ -36,7 +37,7 @@ export class Player {
     this.refresh();
   }
 
-  apply(text: string, start?: number) {
+  apply(text: string, start?: number | LiveSource) {
     const notices = this.guide.apply(text, start);
     this.generation++;
     this.lastSource = text;
@@ -71,7 +72,7 @@ export class Player {
     this.drawing = true;
     queueMicrotask(async () => {
       try {
-        while (this.dirty && this.time) {
+        while (this.dirty && this.time !== undefined) {
           this.dirty = false;
           await this.draw(this.time);
         }
@@ -81,7 +82,7 @@ export class Player {
     });
   }
 
-  private async draw(time: Playback) {
+  private async draw(time: Playback | null) {
     const { width, generation } = this;
     const size = { width, rows: 40 };
     try {
