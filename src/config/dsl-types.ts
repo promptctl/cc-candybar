@@ -1349,8 +1349,16 @@ function authoredSetting(decl: SettingDecl): AuthoredSettingDecl {
     const { kind: _kind, ...range } = decl.domain;
     return { ...decl, domain: range };
   }
+  // [LAW:types-are-the-program] The arms left after the guards, one case per
+  // kind and no default: a kind that reaches here without a case leaves the
+  // function without a return, which does not compile.
   const { domain } = decl;
-  return { ...decl, domain: domain.kind === "theme" ? "theme" : domain.name };
+  switch (domain.kind) {
+    case "theme":
+      return { ...decl, domain: "theme" };
+    case "implied":
+      return { ...decl, domain: domain.name };
+  }
 }
 
 // The loaded config in the spelling a file writes it.
