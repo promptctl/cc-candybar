@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../style.css?v=2308fde30ae6">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -35,7 +35,7 @@
     <h1 id="live-sessions">Live sessions</h1><p><a href="../?recipe=qwen#demo">Open Afterglow</a> to investigate a ticket with a local coding agent. <a href="../?recipe=claude#demo">Connect Claude Code</a> to follow a session already running on your computer.</p>
 <h2 id="take-the-on-call-shift"><a href="#take-the-on-call-shift">Take the on-call shift</a></h2><p>Doors open in an hour. Nobody can get tickets. Try the site, open a reading in Candybar and decide what to investigate. <strong>Tour</strong> shows you around and keeps your current project intact. You can skip it or replay it at any time.</p>
 <p>The homepage is a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. The read-only editor shows the file behind <code>GET /</code>. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.</p>
-<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Select a reading by mouse, touch or Tab and Enter. Evidence appears in the <a href="https://xtermjs.org/">xterm.js</a> terminal. You can keep a draft prompt open and use the project controls while Qwen is working or unavailable.</p>
+<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -96,6 +96,10 @@
 <tr>
 <td><code>/help</code></td>
 <td>Show available inputs</td>
+</tr>
+<tr>
+<td><code>Shift+Enter</code></td>
+<td>Add a line to your draft</td>
 </tr>
 <tr>
 <td><code>Ctrl+C</code></td>

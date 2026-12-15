@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "7a14e4ef529dad44150da21d52f5d4bc22b330a0",
-      "timestamp": "2026-12-15T19:41:44.906Z",
+      "sha": "2308fde30ae6dc7e670390bad1c61a6dfdc515fb",
+      "timestamp": "2026-12-15T20:05:21.051Z",
       "commits": [
         {
-          "sha": "7a14e4ef529dad44150da21d52f5d4bc22b330a0",
+          "sha": "2308fde30ae6dc7e670390bad1c61a6dfdc515fb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T19:40:26Z",
-          "message": "Merge 1a2d00b9c5c02b8c82a3572f1446548d6b992b39 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T20:03:45Z",
+          "message": "Merge c62646627c69e5866f6aadc0070680f1a089dbca into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "c62646627c69e5866f6aadc0070680f1a089dbca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T13:03:23-07:00",
+          "message": "fix(site): render Candybar below the prompt in one xterm and verify its installed controls\n\nUse the committed terminal cells for actions and inspection. Preserve multiline input through background writes and reflow, and let Tab leave the prompt. Key browser assets to each Pages deployment.\n\nKeep dependent placements and plugin instructions in copied configs. Publish the service state only after binding the listener, retaining boot evidence and control on failure. Cover actual xterm output and an occupied port in the exported kit.\n\ncandybar-live-bar-61r6\n"
         },
         {
           "sha": "1a2d00b9c5c02b8c82a3572f1446548d6b992b39",
