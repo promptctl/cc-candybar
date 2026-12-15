@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1121",
+      "ref": "refs/pull/1121/merge",
+      "sha": "95562ad3bd827a0a151f3f7b613c7a333f29400c",
+      "timestamp": "2026-12-15T05:50:27.452Z",
+      "commits": [
+        {
+          "sha": "95562ad3bd827a0a151f3f7b613c7a333f29400c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T05:49:05Z",
+          "message": "Merge 509d15cef63e26d76389fbdcb5c82fd44514251d into d50d86096ec2df9d77e15b506829a4f407b80650\n"
+        },
+        {
+          "sha": "509d15cef63e26d76389fbdcb5c82fd44514251d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T22:43:16-07:00",
+          "message": "fix(config): the set search is its own unit, and a write is judged by one load\n\nLaw review pass 2 on #1121.\n\n- The largest-set search and its blame live in loader/largest-set.ts, pure\n  over a judge and tested without a chain; the bundled default's refusal is\n  thrown as its ConfigError, file and line.\n- A written file the host cannot read is unreadable in the chain before the\n  write, as its neighbours are, never absent.\n- An unreadable file has one error (unreadableFile); the bar lists what the\n  host reads now ahead of what a drawn load read.\n- Template issues carry their location as keys, so a dotted name locates.\n- The renderer's proof and the host's landing load a written chain through\n  one loadForWrite.\n- A sample's failures carry its broken files; stale paths to the moved gate\n  modules are fixed; the compile stage's claim names what it judges.\n- Tests: the preset save beside an unreadable layer is refused naming it;\n  a config file that does not load is the bar's ⚠, naming it.\n"
+        },
+        {
+          "sha": "680cfb50028717afa6014cc9dde0f7e843af1097",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T22:14:30-07:00",
+          "message": "fix(config): one judgement per set of files names each file it leaves out\n\nLaw review pass 1 on #1121.\n\n- The load judges each set of files once, through one memoized judgement\n  that the search and the blame both read. An unreadable or unparseable file\n  goes through the same search, so the separate pre-check and its\n  syntax-shaped read failure are gone. A file left out is its own\n  ConfigError, which always names it; a chain error that names another\n  file is said as this file's. The bundled default's refusal carries its\n  cause.\n- Only an ActionTableConflict is a config conflict; any other throw while\n  deriving gates is a defect and propagates.\n- The write verbs live below config, so the gates no longer import the\n  click wire; the gate types sit below dsl-types.\n- The compile stage reads the one list of action templates.\n- A lapsed client deadline is asked again for a render, through the\n  TIMEOUT settle and backoff; a click's lapse is thrown, since the daemon\n  answers a click it read with its own outcome.\n- The unreadable-neighbour wording has one home; duplicate write-rule\n  short circuits are gone; refuseNewDrops excuses the drops of any file\n  the chain before left out, as data.\n- The reload test also shows a file left out is still watched: fixing it\n  draws it again.\n"
+        },
+        {
+          "sha": "d634b10f763c571ee982cf37afc70fe12ded3ac8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:46:21-07:00",
+          "message": "fix(config): the load line names each file it left out, and the managed-watch test drops its last-good premise\n\nA load that leaves a broken file out logged state=built with the file in\nfiles= and error=none, so the daemon log never said a file was dropped.\nThe line now carries broken= with each file and its error.\n\nThe managed-storage case for invalid config input waited for the old\nall-or-nothing failure and then for the broken file's plugin to keep\ndrawing; a broken file is now left out, so that premise is gone, and the\nwatch outliving one session is covered by the case's own later removal.\n"
+        },
+        {
+          "sha": "92a838604213e98795320a54a5ea22cc8343f223",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:39:43-07:00",
+          "message": "fix(test): a render or click whose client deadline lapses is asked again, as the real client calls it busy\n\nThe test helpers asked again on a TIMEOUT reply but failed on the client's\nown deadline lapsing, which the real client also calls busy. On a starved\nrunner that failed feed and reads-only e2e cases at random.\n"
+        },
+        {
+          "sha": "560606c0c75f59a21ac179073d3bb01e440e901d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:11:44-07:00",
+          "message": "fix(config): one broken config file never takes the others down\n\nThe load takes the largest set of the chain's files that loads and names each\nfile it left out with its error, so the bar draws every other file in a\nrunning session, after a restart and in a directory first opened alike. One\nwrite rule, shared by a click and the host's landing, refuses a write only\nfor the files it leaves out, so saves beside a broken file land. A write's\nby-name reads look through the files the chain before it takes. A new\npreset's name skips every minted name a neighbour spells, and a neighbour\nthat cannot be read withholds only that save.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "148518b2629674904216f46b0b0c935059584c9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T20:10:25-07:00",
+          "message": "fix(config): the load judges whether an action table can gate, and the validated config carries its gates\n\nDeriving the state and config write gates is part of validation: a file whose\nactions conflict is refused at load, naming the conflict, and every click and\nthe renderer read the gates off the config they act on. The gate modules move\nunder src/config so the loader can call them, and the daemon-wide key\nregistration, which nothing outside tests used, is deleted.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "5828aab49b1f423d28666a4b280c723e2e6176dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:37:22-07:00",
+          "message": "fix(config): one compile stage judges every template at load and is the build's only parser\n\nThe loader runs the compile stage over the config it validates, so a template\nthat does not parse in any field the build compiles refuses its file at load,\nat its path. The build runs the same stage with its own engine and only looks\ntemplates up.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "d50d86096ec2df9d77e15b506829a4f407b80650",
@@ -13,63 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T22:38:14-07:00",
           "message": "test: fix the reads-only pane and restart-launch worker-tier flakes (#1122)\n\n* test: fix two worker-tier flakes from a scan of the account's transcripts and an unawaited launch\n\nThe reads-only pane case sent an empty environment, so its request named no\nClaude config dir and the daemon's today scan walked the account's own\n~/.claude/projects, which on a busy machine outlasts the test. The case now\nreports the suite's environment, and hands the daemon a case-owned home whose\nClaude directory cannot be listed, so a scan of the account's directory fails\nthe case at once.\n\nThe restart case closed its daemon once the commit read reached git, but the\nremote read launched beside the status could still be starting, and the close\nkilled it before it wrote its call. The case now waits for both.\n\n* fix(test): every in-worker daemon has an empty home of its own, so no request reads the account's\n\nLaw review pass 1 on #1122: the leak was in the shared helper, not one case.\nThe per-case home, its comment and the assertion inside the wait are gone;\nthe restart case's ordering note lives once, at the wait that needs it."
-        }
-      ]
-    },
-    {
-      "version": "pr-1121",
-      "ref": "refs/pull/1121/merge",
-      "sha": "9daa07b33f6c5e38ae687a1be86ecc4673611292",
-      "timestamp": "2026-12-15T05:24:20.607Z",
-      "commits": [
-        {
-          "sha": "9daa07b33f6c5e38ae687a1be86ecc4673611292",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T05:23:01Z",
-          "message": "Merge c25260e994fc9d29cee213ab14b6912403e1036b into 305191bed53d70d3109dce8dfad3571686a13b46\n"
-        },
-        {
-          "sha": "c25260e994fc9d29cee213ab14b6912403e1036b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T22:14:30-07:00",
-          "message": "fix(config): one judgement per set of files names each file it leaves out\n\nLaw review pass 1 on #1121.\n\n- The load judges each set of files once, through one memoized judgement\n  that the search and the blame both read. An unreadable or unparseable file\n  goes through the same search, so the separate pre-check and its\n  syntax-shaped read failure are gone. A file left out is its own\n  ConfigError, which always names it; a chain error that names another\n  file is said as this file's. The bundled default's refusal carries its\n  cause.\n- Only an ActionTableConflict is a config conflict; any other throw while\n  deriving gates is a defect and propagates.\n- The write verbs live below config, so the gates no longer import the\n  click wire; the gate types sit below dsl-types.\n- The compile stage reads the one list of action templates.\n- A lapsed client deadline is asked again for a render, through the\n  TIMEOUT settle and backoff; a click's lapse is thrown, since the daemon\n  answers a click it read with its own outcome.\n- The unreadable-neighbour wording has one home; duplicate write-rule\n  short circuits are gone; refuseNewDrops excuses the drops of any file\n  the chain before left out, as data.\n- The reload test also shows a file left out is still watched: fixing it\n  draws it again.\n"
-        },
-        {
-          "sha": "d5791153c484d3829f10ed7b9b78cb8f1043edd9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T21:46:21-07:00",
-          "message": "fix(config): the load line names each file it left out, and the managed-watch test drops its last-good premise\n\nA load that leaves a broken file out logged state=built with the file in\nfiles= and error=none, so the daemon log never said a file was dropped.\nThe line now carries broken= with each file and its error.\n\nThe managed-storage case for invalid config input waited for the old\nall-or-nothing failure and then for the broken file's plugin to keep\ndrawing; a broken file is now left out, so that premise is gone, and the\nwatch outliving one session is covered by the case's own later removal.\n"
-        },
-        {
-          "sha": "965a6b1d28a3a06a5d0dd768d4bcc5da6a81a4ec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T21:39:43-07:00",
-          "message": "fix(test): a render or click whose client deadline lapses is asked again, as the real client calls it busy\n\nThe test helpers asked again on a TIMEOUT reply but failed on the client's\nown deadline lapsing, which the real client also calls busy. On a starved\nrunner that failed feed and reads-only e2e cases at random.\n"
-        },
-        {
-          "sha": "2ba85638cd7271ec682a12de69c14efb7e3c4f3e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T21:11:44-07:00",
-          "message": "fix(config): one broken config file never takes the others down\n\nThe load takes the largest set of the chain's files that loads and names each\nfile it left out with its error, so the bar draws every other file in a\nrunning session, after a restart and in a directory first opened alike. One\nwrite rule, shared by a click and the host's landing, refuses a write only\nfor the files it leaves out, so saves beside a broken file land. A write's\nby-name reads look through the files the chain before it takes. A new\npreset's name skips every minted name a neighbour spells, and a neighbour\nthat cannot be read withholds only that save.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "89fab612df2b4210936a1c63de18931e9ac23843",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T20:10:25-07:00",
-          "message": "fix(config): the load judges whether an action table can gate, and the validated config carries its gates\n\nDeriving the state and config write gates is part of validation: a file whose\nactions conflict is refused at load, naming the conflict, and every click and\nthe renderer read the gates off the config they act on. The gate modules move\nunder src/config so the loader can call them, and the daemon-wide key\nregistration, which nothing outside tests used, is deleted.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "0fdd92188a4ad49a1571d7eb72d0707e4a7f3202",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:37:22-07:00",
-          "message": "fix(config): one compile stage judges every template at load and is the build's only parser\n\nThe loader runs the compile stage over the config it validates, so a template\nthat does not parse in any field the build compiles refuses its file at load,\nat its path. The build runs the same stage with its own engine and only looks\ntemplates up.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         }
       ]
     },

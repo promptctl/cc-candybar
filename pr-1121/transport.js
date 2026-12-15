@@ -84510,6 +84510,55 @@ function deriveActionGates(config) {
   }
 }
 
+// src/config/loader/largest-set.ts
+init_globals();
+function largestLoadingSet(files, judge2) {
+  const verdicts = /* @__PURE__ */ new Map();
+  const judged = (set2) => {
+    const inOrder = files.filter((f) => set2.includes(f));
+    const key = inOrder.map((f) => files.indexOf(f)).join(",");
+    const known2 = verdicts.get(key);
+    if (known2 !== void 0) return known2;
+    const verdict = judge2(inOrder);
+    verdicts.set(key, verdict);
+    return verdict;
+  };
+  for (const kept2 of setsLargestFirst(files)) {
+    const won = judged(kept2);
+    if (won.kind === "refused") continue;
+    const left = files.filter((f) => !kept2.includes(f)).map((file) => {
+      const below2 = kept2.filter(
+        (k) => files.indexOf(k) < files.indexOf(file)
+      );
+      const own = judged([...below2, file]);
+      const verdict = own.kind === "refused" ? own : judged([...kept2, file]);
+      if (verdict.kind === "loaded")
+        throw new Error(
+          "the search left out a file that loads with the set it kept"
+        );
+      return { file, refused: verdict.value };
+    });
+    return { kind: "chosen", loaded: won.value, left };
+  }
+  const bottom = judged([]);
+  if (bottom.kind === "loaded")
+    throw new Error("the search passed over the empty set, which loads");
+  return { kind: "none", refused: bottom.value };
+}
+function* setsLargestFirst(files) {
+  for (let size = files.length; size >= 0; size--)
+    yield* combinations(files, size);
+}
+function* combinations(files, size, from = 0) {
+  if (size === 0) {
+    yield [];
+    return;
+  }
+  for (let i = from; i <= files.length - size; i++)
+    for (const rest3 of combinations(files, size - 1, i + 1))
+      yield [files[i], ...rest3];
+}
+
 // src/config/loader/compile-templates.ts
 init_globals();
 
@@ -88352,14 +88401,14 @@ function compileTemplates(engine, { config, rules }) {
   } catch (e) {
     return {
       kind: "failed",
-      issues: [{ path: "helpers", message: messageOf(e) }]
+      issues: [{ at: ["helpers"], message: messageOf(e) }]
     };
   }
   const scoped = (scope) => {
     const parsed2 = /* @__PURE__ */ new Map();
     return {
       parsed: parsed2,
-      parse(source2, path42) {
+      parse(source2, at) {
         if (parsed2.has(source2)) return;
         try {
           const template = parseInScope(engine, source2, scope);
@@ -88367,8 +88416,8 @@ function compileTemplates(engine, { config, rules }) {
           sources.set(template, source2);
         } catch (e) {
           issues.push({
-            path: path42,
-            message: `Template parse error in ${path42}: ${messageOf(e)}`
+            at,
+            message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`
           });
         }
       }
@@ -88377,34 +88426,34 @@ function compileTemplates(engine, { config, rules }) {
   const shared = scoped(helpers);
   const segments = /* @__PURE__ */ new Map();
   for (const [name, seg2] of Object.entries(config.segments)) {
-    const path42 = `segments.${name}`;
+    const at = ["segments", name];
     let scope = shared;
     if (ownsPartials(seg2)) {
       try {
         scope = scoped(
-          compileHelpers(seg2.partials, `${path42}.partials`, helpers)
+          compileHelpers(seg2.partials, [...at, "partials"].join("."), helpers)
         );
       } catch (e) {
-        issues.push({ path: `${path42}.partials`, message: messageOf(e) });
+        issues.push({ at: [...at, "partials"], message: messageOf(e) });
         continue;
       }
     }
     segments.set(name, scope.parsed);
     for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
       const source2 = seg2[field2];
-      if (source2 !== void 0) scope.parse(source2, `${path42}.${field2}`);
+      if (source2 !== void 0) scope.parse(source2, [...at, field2]);
     }
   }
   for (const name of presetNames(config.presets)) {
     const { node: root, path: rootPath } = presetRoot(config, name);
     for (const [node, path42] of walkNodePaths(root, rootPath))
       for (const [field2, source2] of nodeTemplates(node))
-        shared.parse(source2, `${path42}.${field2}`);
+        shared.parse(source2, [...path42.split("."), field2]);
   }
   for (const [name, action2] of Object.entries(config.actions))
     for (const [field2, source2] of actionTemplates(action2))
-      shared.parse(source2, `actions.${name}.${field2}`);
-  for (const { at, rule } of rules) shared.parse(rule, at.join("."));
+      shared.parse(source2, ["actions", name, ...field2.split(".")]);
+  for (const { at, rule } of rules) shared.parse(rule, at);
   if (issues.length > 0) return { kind: "failed", issues };
   const lookup = (parsed2, source2) => {
     const template = parsed2.get(source2);
@@ -90255,15 +90304,9 @@ function strayDrop({ path: file, scope }) {
 }
 function loadSnapshot(snapshot, home, dflt, trace, allowedPalettes) {
   const files = snapshot.chain.filter((l) => l.content.kind !== "absent");
-  const inChainOrder = (set2) => files.filter((f) => set2.includes(f));
-  const judgements = /* @__PURE__ */ new Map();
   const judge2 = (taken2) => {
-    const key = taken2.map((l) => files.indexOf(l)).join(",");
-    const known2 = judgements.get(key);
-    if (known2 !== void 0) return known2;
-    const heard = [];
-    const hears = { warned: (w) => heard.push(...w) };
-    let judgement;
+    const heard2 = [];
+    const hears = { warned: (w) => heard2.push(...w) };
     try {
       const { plugins: plugins2, base, layers } = mergeChain(
         { ...snapshot, chain: taken2 },
@@ -90272,56 +90315,45 @@ function loadSnapshot(snapshot, home, dflt, trace, allowedPalettes) {
         hears,
         allowedPalettes
       );
-      const loaded = validateChain(
+      const loaded2 = validateChain(
         plugins2,
         base,
         layers,
         hears,
         allowedPalettes
       );
-      judgement = { kind: "loaded", loaded, heard };
+      return { kind: "loaded", value: { loaded: loaded2, heard: heard2 } };
     } catch (e) {
       if (!(e instanceof ConfigError)) throw e;
-      judgement = {
+      return {
         kind: "refused",
-        error: e,
-        heard: [...heard, ...e.warnings]
+        value: { error: e, heard: [...heard2, ...e.warnings] }
       };
     }
-    judgements.set(key, judgement);
-    return judgement;
   };
-  for (const kept2 of setsLargestFirst(files)) {
-    const won = judge2(kept2);
-    if (won.kind === "refused") continue;
-    const blamed = files.filter((f) => !kept2.includes(f)).map((file) => {
-      const below2 = kept2.filter(
-        (k) => files.indexOf(k) < files.indexOf(file)
-      );
-      const own = judge2([...below2, file]);
-      const verdict = own.kind === "refused" ? own : judge2(inChainOrder([...kept2, file]));
-      if (verdict.kind === "loaded")
-        throw new Error(
-          `the load left ${file.path} out of a chain that loads with it`
-        );
-      return { error: about(file.path, verdict.error), heard: verdict.heard };
-    });
-    const said3 = new Set(won.heard.map((a) => JSON.stringify(a)));
-    trace.warned([
-      ...won.heard,
-      ...blamed.flatMap(
-        ({ heard }) => heard.filter((a) => {
-          const key = JSON.stringify(a);
-          if (said3.has(key)) return false;
-          said3.add(key);
-          return true;
-        })
-      )
-    ]);
-    return { ...won.loaded, broken: blamed.map(({ error }) => error) };
-  }
-  throw new Error("the bundled default did not load", { cause: judge2([]) });
+  const chosen = largestLoadingSet(files, judge2);
+  if (chosen.kind === "none") throw chosen.refused.error;
+  const { loaded, heard } = chosen.loaded;
+  const said3 = new Set(heard.map((a) => JSON.stringify(a)));
+  trace.warned([
+    ...heard,
+    ...chosen.left.flatMap(
+      ({ refused: refused3 }) => refused3.heard.filter((a) => {
+        const key = JSON.stringify(a);
+        if (said3.has(key)) return false;
+        said3.add(key);
+        return true;
+      })
+    )
+  ]);
+  return {
+    ...loaded,
+    broken: chosen.left.map(
+      ({ file, refused: refused3 }) => about(file.path, refused3.error)
+    )
+  };
 }
+var unreadableFile = (path42, error) => new ConfigError(path42, [{ path: "", message: `could not be read: ${error}` }]);
 function about(file, error) {
   return error.file === file ? error : new ConfigError(file, [
     {
@@ -90329,19 +90361,6 @@ function about(file, error) {
       message: `the chain does not load with this file \u2014 ${error.message}`
     }
   ]);
-}
-function* setsLargestFirst(files) {
-  for (let size = files.length; size >= 0; size--)
-    yield* combinations(files, size);
-}
-function* combinations(files, size, from = 0) {
-  if (size === 0) {
-    yield [];
-    return;
-  }
-  for (let i = from; i <= files.length - size; i++)
-    for (const rest3 of combinations(files, size - 1, i + 1))
-      yield [files[i], ...rest3];
 }
 function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   const ctx = { home };
@@ -90355,9 +90374,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   for (const { path: path42, role, content, listed } of snapshot.chain) {
     if (content.kind === "absent") continue;
     if (content.kind === "unreadable")
-      throw new ConfigError(path42, [
-        { path: "", message: `could not be read: ${content.error}` }
-      ]);
+      throw unreadableFile(path42, content.error);
     const below2 = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path42,
@@ -90605,9 +90622,10 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
   if (built.kind === "failed") {
     const lineOf4 = keyLocator(source2);
     issues.push(
-      ...built.issues.map((issue2) => ({
-        ...issue2,
-        line: lineOf4(issue2.path.split("."))
+      ...built.issues.map(({ at, message }) => ({
+        path: at.join("."),
+        message,
+        line: lineOf4(at)
       }))
     );
   }
@@ -99134,7 +99152,7 @@ function writableRoles(access2) {
 function presetSaveIssue(access2) {
   if (access2.kind === "unavailable") return access2.error;
   const [unread3] = access2.unreadable;
-  return unread3 === void 0 ? "" : unreadNeighbourWithholds(unread3.path);
+  return unread3 === void 0 ? "" : unreadNeighbourWithholds(unread3.file);
 }
 function standaloneRequest(facts) {
   const requested = observable.box(facts, { deep: false });
@@ -99764,7 +99782,7 @@ var RenderCache = class {
       kind: "available",
       roles: chain.filter(({ content }) => writable(content)).map(({ role }) => role),
       unreadable: chain.flatMap(
-        ({ path: path42, content }) => content.kind === "unreadable" ? [{ path: path42, message: `${path42} could not be read: ${content.error}` }] : []
+        ({ path: path42, content }) => content.kind === "unreadable" ? [unreadableFile(path42, content.error)] : []
       )
     };
   }
@@ -102399,16 +102417,15 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
     // file, which files are broken is unknown: the bar shows that defect
     // (above), and no list from an earlier load stands in for it.
     ...(configAccess.kind === "available" ? [
-      ...state.broken.map(({ file, message }) => ({
-        path: file,
-        message
-      })),
-      ...configAccess.unreadable.filter(
-        ({ path: path42 }) => !state.broken.some((b) => b.file === path42)
+      // [LAW:one-source-of-truth] What the host reads now wins over
+      // what the drawn load read, which a draft can predate.
+      ...configAccess.unreadable,
+      ...state.broken.filter(
+        ({ file }) => !configAccess.unreadable.some((u) => u.file === file)
       )
     ] : []).map(
-      ({ path: path42, message }) => ({
-        about: aboutSubject("broken", path42),
+      ({ file, message }) => ({
+        about: aboutSubject("broken", file),
         text: message,
         copy: message
       })
@@ -105886,6 +105903,8 @@ init_globals();
 
 // src/config/write-rule.ts
 init_globals();
+var loadForWrite = (source2, home) => loadSnapshot(source2, home, DEFAULT_DSL_CONFIG, { warned: () => {
+} });
 function writeRefusal(before, after, written2) {
   const took = new Set(before.layers.map((l) => l.path));
   const blamed = after.broken.filter(
@@ -106091,15 +106110,15 @@ function seenBy(layer, read3) {
     ...layer,
     below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
     above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
-    before: () => before ??= chainOver(seen, own.kind === "text" ? own.text : null)
+    before: () => before ??= chainOver(seen, own)
   };
   return seen;
 }
-function heldLayer(layer, text7) {
+function heldLayer(layer, content) {
   return {
     role: layer.role,
     path: layer.path,
-    content: { kind: "text", text: text7 },
+    content,
     listed: layer.listed
   };
 }
@@ -106107,7 +106126,7 @@ function heldSnapshot(into, layers) {
   return { ...into.snapshot, chain: layers };
 }
 function commit2(store, into, before, after, promise) {
-  const will = chainOver(into, after);
+  const will = chainOver(into, contentOfText(after));
   const was = into.before;
   refuseBreaking(into, was, will);
   refuseNewDrops(was, will);
@@ -106161,24 +106180,14 @@ function inheritedOf(into) {
   const beneath = new Set(into.below.map((l) => l.path));
   return before.layers.filter((l) => beneath.has(l.path)).at(-1)?.config ?? before.base;
 }
-function chainOver(into, text7) {
-  return loadLayers(into, layersOver(into, text7));
+function chainOver(into, content) {
+  return loadLayers(into, layersOver(into, content));
 }
-function layersOver(into, text7) {
-  return [
-    ...into.below,
-    ...text7 !== null ? [heldLayer(into, text7)] : [],
-    ...into.above
-  ];
+function layersOver(into, content) {
+  return [...into.below, heldLayer(into, content), ...into.above];
 }
 function loadLayers(into, layers) {
-  return loadSnapshot(
-    heldSnapshot(into, layers),
-    into.home,
-    DEFAULT_DSL_CONFIG,
-    { warned: () => {
-    } }
-  );
+  return loadForWrite(heldSnapshot(into, layers), into.home);
 }
 function writtenConfig(into, chain) {
   const upTo = /* @__PURE__ */ new Set([...into.below.map((l) => l.path), into.path]);
@@ -106204,7 +106213,7 @@ function isPlainObject4(v) {
 }
 function proveLoads(layer, text7, read3) {
   const into = seenBy(layer, read3);
-  const will = chainOver(into, text7);
+  const will = chainOver(into, contentOfText(text7));
   refuseBreaking(into, into.before, will);
   return topConfig(will);
 }
@@ -106260,7 +106269,7 @@ function barAt(store, layer, at) {
   return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
 }
 function barOver(into, text7, at) {
-  return loadLayers(into, chainAt(layersOver(into, text7), at)).config;
+  return loadLayers(into, chainAt(layersOver(into, contentOfText(text7)), at)).config;
 }
 var levelName = (at) => at === "every" ? "every level" : `the ${at} level`;
 function writeSettings(store, layer, pairs3, placements, promise) {
@@ -106419,7 +106428,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const under2 = inheritedOf(into);
   const name = freePresetName(doc, under2, into);
   const own = ["presets", name];
-  const source2 = chainOver(into, before);
+  const source2 = chainOver(into, contentOfText(before));
   const visible = topConfig(source2);
   const preset = visible.presets[from];
   requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
@@ -106514,7 +106523,7 @@ function applyLayoutOp(store, layer, key, op, suffix) {
     op,
     suffix,
     () => {
-      const config = chainOver(into, authored).config;
+      const config = chainOver(into, contentOfText(authored)).config;
       return presetNames(config.presets).map(
         (preset) => presetRoot(config, preset).node
       );
@@ -124417,10 +124426,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
             written: rewrite !== void 0
           };
         });
-        const load = (chain) => loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
-          warned: () => {
-          }
-        });
+        const load = (chain) => loadForWrite({ ...snapshot, chain }, home);
         const refusal2 = writeRefusal(
           load(sides.map((side) => side.before)),
           load(sides.map((side) => side.after)),
