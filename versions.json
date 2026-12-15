@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1122",
+      "ref": "refs/pull/1122/merge",
+      "sha": "2d96ef90c5481b81602379afed4c480ca14e01d4",
+      "timestamp": "2026-12-15T05:29:56.114Z",
+      "commits": [
+        {
+          "sha": "2d96ef90c5481b81602379afed4c480ca14e01d4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T22:28:24-07:00",
+          "message": "Merge 6efed5004cc7e786c7318e5548d12111ab4b7d69 into 305191bed53d70d3109dce8dfad3571686a13b46\n"
+        },
+        {
+          "sha": "6efed5004cc7e786c7318e5548d12111ab4b7d69",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T22:28:04-07:00",
+          "message": "test: fix two worker-tier flakes from a scan of the account's transcripts and an unawaited launch\n\nThe reads-only pane case sent an empty environment, so its request named no\nClaude config dir and the daemon's today scan walked the account's own\n~/.claude/projects, which on a busy machine outlasts the test. The case now\nreports the suite's environment, and hands the daemon a case-owned home whose\nClaude directory cannot be listed, so a scan of the account's directory fails\nthe case at once.\n\nThe restart case closed its daemon once the commit read reached git, but the\nremote read launched beside the status could still be starting, and the close\nkilled it before it wrote its call. The case now waits for both.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1121",
       "ref": "refs/pull/1121/merge",
       "sha": "9daa07b33f6c5e38ae687a1be86ecc4673611292",
