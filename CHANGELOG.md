@@ -1,3 +1,9 @@
+## [1.285.0](https://github.com/promptctl/cc-candybar/compare/v1.284.2...v1.285.0) (2026-12-15)
+
+### Features
+
+* **settings:** a per-segment setting is held by address at every level ([#1123](https://github.com/promptctl/cc-candybar/issues/1123)) ([1e814ed](https://github.com/promptctl/cc-candybar/commit/1e814ed36fa2497729c0035836f0e136c81604a5))
+
 ## [1.284.2](https://github.com/promptctl/cc-candybar/compare/v1.284.1...v1.284.2) (2026-12-15)
 
 ### Bug Fixes
