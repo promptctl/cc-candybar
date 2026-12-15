@@ -223,12 +223,15 @@ export function openSession(
     attach(mount: (run: (message: string) => Promise<void>, stop: () => void) => Shell) {
       const console = mount((message) => execute(message, console.write), interrupt);
       shell = console;
-      unbind = guide.bindActions(
-        new Map(["logs","probe","results","test"].map(name => ["plugins.service."+name, () => {
+      const actions = new Map<string,()=>void>();
+      for(const name of ["logs","probe","results","test"]) {
+        actions.set("plugins.service."+name, () => {
           console.write(service.control(name), "note");
           publish();
-        }])),
-      );
+        });
+      }
+      actions.set("plugins.service.stopQwen", interrupt);
+      unbind = guide.bindActions(actions);
       console.write("INBOX   ·   Box office", "heading");
       console.write("“" + incident + "”");
       console.write("\nMessage Qwen or type /help.", "note");

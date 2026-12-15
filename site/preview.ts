@@ -1,7 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { panelRows } from "../src/bar-window/panel-rows";
-import { describeLink, linkStretches } from "../src/click/read";
-import { effectsOf } from "../src/click/read";
+import { describeLink, linkStretches, effectsOf } from "../src/click/read";
 import { VERB_RUN, isBarLink } from "../src/click/wire";
 import { revisionOf } from "../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
@@ -19,6 +18,7 @@ import { droppedPluginNotice, listedPath, pluginList } from "../src/config/loade
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { listResolvablePaletteNames } from "../src/themes/policy";
 import type { Cell, Download, Plugin, Row, RowChange } from "./guide-api";
+import offlineService from "../examples/plugins/service/service.json";
 import catalog from "./catalog.json";
 import { CONFIG_FILE, HOME, REPO, currentConfig, pluginFiles, pluginPath } from "./world";
 
@@ -52,7 +52,10 @@ export function download(support: readonly Plugin[] = []): Download {
       bytes: strToU8(source).slice().buffer,
       type: "text/plain;charset=utf-8",
     };
-  const files = { "config.json5": source, ...pluginFiles(plugins) };
+  // [LAW:no-ambient-temporal-coupling] The saved project travels, the
+  // browser's running process and its model controls end at this tab.
+  const files: Record<string,string> = { "config.json5": source, ...pluginFiles(plugins) };
+  if(plugins.includes("service")) files["plugins/service/"+catalog.plugins.service.data] = JSON.stringify(offlineService);
   const contents = Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)]));
   return {
     filename: `cc-candybar-${plugins.join("-")}.zip`,

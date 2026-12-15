@@ -176,9 +176,7 @@ export function Qwen({ guide, files, reset }: Props) {
             {label}
           </button>
         ))}
-        {view?.progress ? (
-          <button onClick={() => session.current?.interrupt()}>Stop Qwen</button>
-        ) : (
+        {!view?.progress && (
           <Target area="reset">
             <button onClick={reset} disabled={!view}>
               Reset

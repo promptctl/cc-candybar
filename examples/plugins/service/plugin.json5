@@ -1,6 +1,8 @@
 {
   data: "./service.json",
   actions: {
+    // The Qwen host supplies this capability only while a turn is active.
+    stopQwen: { run: ["node", "control.mjs", "stopQwen"] },
     probe: { run: ["node", "control.mjs", "probe"] },
     results: { run: ["node", "control.mjs", "results"] },
     test: { run: ["node", "control.mjs", "test"] },
@@ -30,7 +32,7 @@
     agent: {
       description: "Local model activity",
       when: '{{ hasKey .self.data "agent" }}',
-      template: '{{ .self.data.agent }}',
+      template: '{{ .self.data.agent }}  {{ action "self.stopQwen" "■ Stop Qwen" }}',
     },
   },
 }

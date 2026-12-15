@@ -512,6 +512,72 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
   `);
 });
 
+test("a stopped Qwen worker loses the draft, retains reported usage and cannot finish over the next turn", () => {
+  probeGuide(`
+    import { tsImport } from "tsx/esm/api";
+    const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
+    const { Engine } = await tsImport("./site/ui/engine.ts",import.meta.url);
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
+    guide.apply(examples.recipes.qwen,"qwen");
+    const workers=[];
+    Object.defineProperty(globalThis,"navigator",{value:{gpu:{}},configurable:true});
+    globalThis.Worker=class {
+      constructor(){workers.push(this)}
+      postMessage(request){this.request=request}
+      terminate(){this.stopped=true}
+      send(data){this.onmessage({data})}
+      done(content){this.send({type:"done",content,input:43,output:7})}
+    };
+    let run,stop,view;
+    const output=[];
+    const session=openSession(guide,examples.plugins.service,v=>view=v,p=>new Engine(p));
+    session.attach((execute,interrupt)=>{
+      run=execute;
+      stop=interrupt;
+      return {begin(){},close(){},write(text){output.push(text)}};
+    });
+    const first=view.source;
+    const activate=async label=>{
+      const f=await until(label);
+      const link=f.lines.flat().find(c=>c.link?.label.includes(label))?.link;
+      assert.ok(link,"no control for "+label+" on "+text(f));
+      assert.equal(await guide.activate(link.url),null);
+    };
+    const loading=session.load();
+    await activate("Stop Qwen");
+    await loading;
+    assert.ok(workers[0].stopped);
+    const pending=run("Change the page");
+    const old=workers[1];
+    old.done("EDIT");
+    await until("Editing");
+    old.send({type:"chunk",text:"<main>partial"});
+    assert.equal(view.draft,"<main>partial");
+    await activate("Tests ·");
+    await activate("Run tests");
+    assert.match(output.at(-1),/FAIL  Ticket link/);
+    await activate("/health");
+    assert.match(output.at(-1),/503 .*degraded/);
+    const zip=unzipSync(new Uint8Array(guide.download().bytes));
+    assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
+    assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
+    await activate("Stop Qwen");
+    await assert.rejects(pending,/Interrupted/);
+    assert.ok(old.stopped);
+    assert.equal(view.draft,undefined);
+    assert.equal(view.previous,undefined);
+    assert.equal(view.page.body,first);
+    const follow=run("Try again");
+    old.done("<html>stale</html>");
+    stop();
+    await assert.rejects(follow,/Interrupted/);
+    assert.equal(view.source,first);
+    const idle=text(await until("50 tokens"));
+    assert.doesNotMatch(idle,/✓ Edit/);
+    session.close();
+  `);
+});
+
 test("the project serves the saved editor, probes before xterm loads and exports the last complete edit", () => {
   probeGuide(`
     import { tsImport } from "tsx/esm/api";
