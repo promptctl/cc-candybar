@@ -41,10 +41,16 @@ function invitation() {
   }
 }
 
-function Invitation({ start }: { start: () => void }) {
+function Invitation({ start, picking }: { start: () => void; picking: boolean }) {
   const [phrase] = useState(invitation);
   return (
-    <button className="tour-start" type="button" aria-label={phrase + " Start tour"} onClick={start}>
+    <button
+      className="tour-start"
+      type="button"
+      disabled={picking}
+      aria-label={phrase + " Start tour"}
+      onClick={start}
+    >
       <span>{phrase}</span> <Icon name="next" />
     </button>
   );
@@ -109,9 +115,6 @@ export function useTour(workspace: Workspace) {
     dismiss();
     replay.current?.focus({ preventScroll: true });
   }
-  useLayoutEffect(() => {
-    if (picking && stage !== "closed") dismiss();
-  }, [picking, stage]);
 
   useLayoutEffect(() => {
     if (!active) return;
@@ -141,7 +144,9 @@ export function useTour(workspace: Workspace) {
     },
     // [LAW:effects-at-boundaries] A click inside the iframe cannot bubble
     // out. The invitation’s hit area covers the contents of the window.
-    invitation: stage === "offer" && <Invitation start={() => set(1)} />,
+    // Reserve its space during Inspect without intercepting a pick or recording a skip.
+    offering: stage === "offer" && !picking,
+    invitation: stage === "offer" && <Invitation picking={picking} start={() => set(1)} />,
     panel: active && (
       <div
         className="tour"

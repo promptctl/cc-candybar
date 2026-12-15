@@ -526,9 +526,10 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     guide.installPlugin("service",examples.plugins.service);
     guide.apply(examples.recipes.qwen,"qwen");
     const term=new xterm.Terminal({cols:80,rows:18});
+    const pane={clientLeft:1,clientTop:1,scrollLeft:4,scrollTop:6,getBoundingClientRect:()=>({left:10,top:10})};
     const grid={
-      getBoundingClientRect:()=>({left:0,top:0,width:term.cols,height:term.rows}),
-      closest:()=>({clientLeft:0,clientTop:0,scrollLeft:0,getBoundingClientRect:()=>({left:0,top:0})})
+      getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:term.rows}),
+      closest:()=>pane
     };
     const drawn=async width=>({display:await guide.render({width,rows:18}),width,time:null});
     const wide=await drawn(80),narrow=await drawn(36);
@@ -576,6 +577,10 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(first-2),"❯ my draft");
       assert.equal(all().split("Boot ·").length,2);
       const targets=hitMap(term,grid,narrow.display,first);
+      // [LAW:behavior-not-structure] A scrolled terminal still activates
+      // the cell beside the prompt, even after the monitor repaints it.
+      assert.equal(targets.style.top,first);
+      assert.equal(targets.style.left,0);
       const boot=narrow.display.lines.flat().find(cell=>cell.link?.label.startsWith("Boot"));
       const {left,top,width}=targets.boxes.get(boot);
       assert.equal(buffer.getLine(buffer.baseY+first+top).translateToString(false,left,left+width)

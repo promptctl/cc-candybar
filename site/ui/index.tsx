@@ -10,6 +10,7 @@ import { Icon } from "./icons";
 import { Player, type Screen } from "./player";
 import { keys, recipes, type Recipe } from "./recipes";
 import { Terminal } from "./terminal";
+import { Target } from "./inspect";
 import { Claude } from "./claude";
 import { Qwen } from "./qwen";
 import type { LiveSource } from "../activity";
@@ -223,34 +224,34 @@ function App({ guide, files, library, local }: Props) {
       ? `Get ${plugins[0]} kit`
       : "Get plugin kit"
     : "Get config";
-  const fileButtons = (
-    <div className="file-buttons">
-      <button
-        title={editLabel}
-        aria-expanded={expanded}
-        aria-controls="editor"
-        onClick={() => expand(!expanded)}
-      >
-        <Icon name="code" />
-        <span>{editLabel}</span>
-      </button>
-      <button
-        className="primary"
-        title={downloadLabel}
-        disabled={dirty || !screen}
-        onClick={() => {
-          try {
-            const filename = download(guide.download());
-            tell("Requested download of " + filename);
-          } catch (error) {
-            tell("Download failed. " + message(error));
-          }
-        }}
-      >
-        <Icon name="download" />
-        <span>{downloadLabel}</span>
-      </button>
-    </div>
+  const editButton = (
+    <button
+      title={editLabel}
+      aria-expanded={expanded}
+      aria-controls="editor"
+      onClick={() => expand(!expanded)}
+    >
+      <Icon name="code" />
+      <span>{editLabel}</span>
+    </button>
+  );
+  const downloadButton = (
+    <button
+      className="primary"
+      title={downloadLabel}
+      disabled={dirty || !screen}
+      onClick={() => {
+        try {
+          const filename = download(guide.download());
+          tell("Requested download of " + filename);
+        } catch (error) {
+          tell("Download failed. " + message(error));
+        }
+      }}
+    >
+      <Icon name="download" />
+      <span>{downloadLabel}</span>
+    </button>
   );
   const meter = key === "context" ? "context" : key === "limits" ? "fiveHour" : null;
   return (
@@ -294,7 +295,16 @@ function App({ guide, files, library, local }: Props) {
                 screen={screen}
                 player={player}
                 workflow={workflow}
-                fileButtons={fileButtons}
+                fileButtons={
+                  <div className="file-buttons">
+                    <Target area="config" name={editLabel}>
+                      {editButton}
+                    </Target>
+                    <Target area="kit" name={downloadLabel}>
+                      {downloadButton}
+                    </Target>
+                  </div>
+                }
                 key={revision}
                 guide={guide}
                 files={library.service}
@@ -339,7 +349,10 @@ function App({ guide, files, library, local }: Props) {
                 </a>
               )}
             </div>
-            {fileButtons}
+            <div className="file-buttons">
+              {editButton}
+              {downloadButton}
+            </div>
           </div>
         )}
         <div className="lesson">

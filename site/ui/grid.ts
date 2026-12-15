@@ -41,8 +41,10 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
     display,
     boxes,
     style: {
+      // [LAW:one-source-of-truth] Both axes are relative to the pane's
+      // content. Its viewport can scroll in either direction at large sizes.
       left: box.left - pane.left - parent.clientLeft + parent.scrollLeft,
-      top: box.top - pane.top - parent.clientTop + top * height,
+      top: box.top - pane.top - parent.clientTop + parent.scrollTop + top * height,
       width: box.width,
       height: visible * height,
     },

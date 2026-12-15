@@ -245,7 +245,6 @@ export function Qwen({
             <div className="stoplights">
               <Target area={red.area}>
                 <button
-                  id="qwen-switch"
                   className="stoplight red"
                   type="button"
                   aria-label={red.label}
@@ -286,14 +285,10 @@ export function Qwen({
                 </button>
               </Target>
             </div>
-            <label
-              htmlFor={awaiting && !picking ? "qwen-switch" : undefined}
-              className="model-note"
-              id="qwen-requirements"
-            >
-              <span role="status">{status}</span>
-            </label>
-            {site.home ? <WindowGrip /> : workflow}
+            <span className="model-note" id="qwen-requirements" role="status">
+              {status}
+            </span>
+            {site.home ? <WindowGrip /> : <Target area="workflow">{workflow}</Target>}
             {tour.invitation}
             <div className="lab-tools">
               {site.home ? (
@@ -307,7 +302,7 @@ export function Qwen({
             </div>
           </div>
           {tour.panel}
-          <div className="agent-shell" inert={!!tour.invitation || site.minimized}>
+          <div className="agent-shell" inert={tour.offering || site.minimized}>
             <Target area="prompt">
               <div className="pane-heading">
                 <Pointer>Terminal</Pointer>
@@ -328,7 +323,7 @@ export function Qwen({
           </div>
         </div>
       </div>
-      <div className="panes" inert={!!tour.invitation}>
+      <div className="panes" inert={tour.offering}>
         {view && (
           <>
             <Preview

@@ -35,6 +35,18 @@ const workspace = {
     "Afterglow homepage",
     "The green control opens the site with the same terminal floating over it. Return with Workspace or Escape.",
   ],
+  workflow: [
+    "Choose a workflow",
+    "Switch to a different demo or connect to Claude Code. Switching ends the current Qwen session.",
+  ],
+  config: [
+    "Edit Candybar",
+    "Open the JSON5 editor to change the layout and readings on your bar. Apply your changes to see them in this session.",
+  ],
+  kit: [
+    "Get plugin kit",
+    "Download your applied Candybar configuration and any plugins it uses. The saved Afterglow project comes with the service plugin. The model and conversation stay in the browser.",
+  ],
   replay: [
     "Session replay",
     "Follow the recorded request and agent activity. Use the clock below the bar to see how the same segments respond to different points in the session.",
@@ -43,9 +55,9 @@ const workspace = {
     "Local Claude Code",
     "Use the read-only connector to replace the sample activity with events from your own session. Candybar reads the incoming usage and tool events.",
   ],
-};
+} as const;
 type Area = keyof typeof workspace;
-export type Selection = { area: Area } | { key: string; name: string; id: string };
+export type Selection = { area: Area; name: string } | { key: string; name: string; id: string };
 export const Picker = createContext<((selection: Selection) => void) | null>(null);
 
 // [LAW:effects-at-boundaries] Pointer motion moves one label without redrawing
@@ -85,10 +97,12 @@ export function PickLabel() {
 // out of the embedded document and the terminal, including an active prompt.
 export function Target({
   area,
+  name = workspace[area][0],
   className,
   children,
 }: {
   area: Area;
+  name?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -102,9 +116,9 @@ export function Target({
         <button
           type="button"
           className="pick-area"
-          data-pick={workspace[area][0]}
-          aria-label={"Inspect " + workspace[area][0]}
-          onClick={() => pick({ area })}
+          data-pick={name}
+          aria-label={"Inspect " + name}
+          onClick={() => pick({ area, name })}
         />
       )}
     </div>
@@ -236,7 +250,7 @@ export function Inspection({
       {target ? (
         <>
           <div className="reading-heading">
-            <strong>{target[0]}</strong>
+            <strong>{selected.name}</strong>
             <span>Guide workspace</span>
           </div>
           <p>{target[1]}</p>
@@ -244,7 +258,7 @@ export function Inspection({
       ) : reading ? (
         <Source {...{ guide, reading, copy }} />
       ) : (
-        "name" in selected && (
+        "key" in selected && (
           <p role="status">
             {selected.name} · {selected.id} is no longer visible. Pick another segment or wait for it to
             return.

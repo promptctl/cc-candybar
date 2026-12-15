@@ -327,7 +327,8 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .window-layer{display:contents}
 .lab .titlebar,.lab-tools,.pane-heading,.stoplights{display:flex;align-items:center;gap:8px}
 .lab .titlebar{height:52px;padding:0 var(--pad);gap:12px;justify-content:flex-start}
-.lab .titlebar>:is(.stoplights,.lab-tools,select){position:relative;z-index:7}
+.lab .titlebar>:is(.stoplights,.lab-tools,[data-area=workflow]){position:relative;z-index:7}
+.lab [data-area=workflow]{display:flex;min-width:0}
 .lab .titlebar select{min-width:0;max-width:180px;padding:6px 9px;border:1px solid #484759;background:#2c2b3a;color:#f1edfb;font:600 13px var(--font)}
 .stoplights{gap:0;flex:none;margin-left:-4px}
 .titlebar .stoplight{width:24px;height:30px;padding:0;color:transparent;border-radius:8px;isolation:isolate;font:800 12px system-ui}
@@ -343,7 +344,6 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .lab-tools button.primary{background:#d2baff;color:#24183e}
 .lab-tools button:hover,.titlebar button[data-inspect][aria-pressed=true]{color:#fff;background:#46415d;text-decoration:none}
 .lab-tools button.primary:hover{background:#e1d0ff;color:#24183e}
-.lab .model-note[for]{position:relative;z-index:7;cursor:pointer}
 .model-note{color:#ffd5cb;font:600 12px/1.5 var(--font);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .lab[data-ready] .model-note{color:#96edcb}
 .lab[data-awaiting] .red:before{box-shadow:0 0 0 3px #ff766624,0 0 14px 2px #ff625e99}
@@ -433,7 +433,8 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 @media(max-width:580px){#inspect{padding:14px}.reading-facts{grid-template-columns:1fr;gap:4px}.reading-heading strong{font-size:16px}}
 
 /* The invitation includes the window frame. Actual title bar controls stay interactive. */
-.terminal:has(.tour-start){outline:3px solid #579ef5;box-shadow:0 0 0 7px #488cf321}
+.titlebar .tour-start:disabled{visibility:hidden}
+.terminal:has(.tour-start:enabled){outline:3px solid #579ef5;box-shadow:0 0 0 7px #488cf321}
 .titlebar .tour-start{margin-left:auto;padding:6px 13px;border-radius:18px;white-space:nowrap;color:#102443;background:#83c4ff;font:700 13px var(--font)}
 .titlebar .tour-start:before{content:"";position:absolute;inset:0;z-index:6}
 .titlebar .tour-start:is(:hover,:focus-visible){background:#aedaff;color:#102443;text-decoration:none}

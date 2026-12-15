@@ -38,8 +38,8 @@ export function openConsole(
   resize(terminal.cols);
 
   terminal.attachCustomKeyEventHandler((event) => {
-    // Tab belongs to page navigation, including the statusline.
-    if (event.key === "Tab") return false;
+    // The page owns Tab navigation and Escape, even inside the floating prompt.
+    if (event.key === "Tab" || event.key === "Escape") return false;
     if (event.key !== "Enter" || !event.shiftKey) return true;
     if (event.type === "keydown") terminal.input("\x1b\r");
     return false;
