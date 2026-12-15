@@ -25,8 +25,15 @@ import type { DrawnMotion } from "./drawn-motion.js";
 import type { RowKind } from "./effect.js";
 import { permanentGlyphText } from "./error-glyph.js";
 import { linkFromStyle } from "./link-style.js";
+import { ATTRIBUTE_NAMES, type Attribute } from "./attribute-names.js";
 
-export type Attribute = Exclude<keyof Attributes, "underline">;
+export type { Attribute };
+// Every attribute rich-js draws is named, and every name is one it draws.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+export const ATTRIBUTES_ARE_RICH: Same<
+  Attribute,
+  Exclude<keyof Attributes, "underline">
+> = true;
 
 // [LAW:types-are-the-program] Text in one look. `fg` and `bg` are the colours
 // drawn at the frame's depth, not the ones a config asked for, in one spelling
@@ -175,16 +182,10 @@ function drawnColor(spec: ColorSpec): string {
   return spec.number === undefined ? spec.name : `color(${spec.number})`;
 }
 
-// Every attribute a style can hold, as rich-js names them. `style.attributes`
-// builds a new object on each read, and an effect's row is a run per cell.
-const ATTRIBUTES = Object.keys(new Style().attributes).filter(
-  (name): name is Attribute => name !== "underline",
-);
-
 // The look a style draws at a depth that has one.
 function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
   const { color, bgcolor, underlineColor } = style.drawnColors(depth);
-  const attrs = ATTRIBUTES.filter((name) => style[name] === true);
+  const attrs = ATTRIBUTE_NAMES.filter((name) => style[name] === true);
   return {
     ...(color !== undefined && { fg: drawnColor(color) }),
     ...(bgcolor !== undefined && { bg: drawnColor(bgcolor) }),

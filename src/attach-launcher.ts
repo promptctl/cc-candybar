@@ -57,12 +57,28 @@ export const PRELOAD_VARIABLE = "BUN_OPTIONS";
 // session inherits it too, so it counts only beside the parent pid it names.
 export const ATTACHED_PID_VARIABLE = "CC_EXTRA_ATTACHED_PID";
 
+// One word of BUN_OPTIONS as Bun reads it (`text`: words split on unescaped
+// whitespace, a backslash taking the next character as it is — measured:
+// `--preload /a\ b/x.js` loads `/a b/x.js`; quotes are not read) beside the
+// bytes it was read from (`raw`: `--preload=` keeps the backslash, measured,
+// so that form's value is its raw bytes).
+export interface BunWord {
+  readonly text: string;
+  readonly raw: string;
+}
+
+// A word is a run of anything but whitespace, where a backslash takes the
+// character after it, whitespace included, as itself.
+export const bunWords = (options: string): BunWord[] =>
+  Array.from(options.matchAll(/(?:\\[\s\S]|\S)+/g), ([raw]) => ({
+    text: raw.replace(/\\([\s\S])/g, "$1"),
+    raw,
+  }));
+
 // `command` started under the launcher with `preload`: BUN_OPTIONS set to
 // `--preload <preload>` on it — `BUN_OPTIONS='--preload <preload>' claude`.
-// Bun splits BUN_OPTIONS on whitespace and reads a backslash as taking the
-// next character (quotes it does not read, and `--preload=` keeps the
-// backslash), so a space in the path is escaped for Bun, and the whole value
-// then quoted for the shell.
+// A space or backslash in the path is escaped for Bun as `bunWords` reads it,
+// and the whole value then quoted for the shell.
 export function preloadOption(preload: string): string {
   return `--preload ${preload.replace(/[\\\s]/g, "\\$&")}`;
 }

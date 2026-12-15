@@ -537,14 +537,9 @@ export function remoteWebUrl(raw: string): string | null {
   // http(s) port is part of the address a browser needs (a self-hosted forge on
   // :3000), while an ssh port says nothing about where the web UI listens, so
   // the ssh arm answers "" rather than carrying 2222 into an https URL.
-  const web = ((): { scheme: string; port: string } | null => {
-    if (ref.scheme === "https") return { scheme: "https", port: ref.port };
-    if (ref.scheme === "http") return { scheme: "http", port: ref.port };
-    if (ref.scheme === "ssh" || ref.scheme === "git")
-      return { scheme: "https", port: "" };
-    return null;
-  })();
-  if (!web || !ref.host) return null;
+  // A scheme with no row names no page a browser can open.
+  const web = WEB_PAGE_OF_SCHEME.get(ref.scheme)?.(ref.port);
+  if (web === undefined || !ref.host) return null;
 
   const repoPath = ref.path.replace(/\.git$/, "");
   if (!repoPath) return null;
@@ -552,6 +547,16 @@ export function remoteWebUrl(raw: string): string | null {
   const authority = web.port ? `${ref.host}:${web.port}` : ref.host;
   return `${web.scheme}://${authority}/${repoPath}`;
 }
+
+const WEB_PAGE_OF_SCHEME = new Map<
+  string,
+  (port: string) => { scheme: string; port: string }
+>([
+  ["https", (port) => ({ scheme: "https", port })],
+  ["http", (port) => ({ scheme: "http", port })],
+  ["ssh", () => ({ scheme: "https", port: "" })],
+  ["git", () => ({ scheme: "https", port: "" })],
+]);
 
 // The repo's browsable page: one projection of `repoRemoteUrl`, so it names the
 // same repository `repoName` does. A repo whose identifying remote is a bare
@@ -636,129 +641,128 @@ export interface CoreStatus {
 // for "no commit yet" and "detached" — mapped to absent-sha and the "detached"
 // branch label respectively, matching the prior fallback-chain behavior.
 export function parseStatusV2(stdout: string): CoreStatus {
-  let branch = "detached";
-  let oid: Outcome<string> = ABSENT;
-  let upstream: Outcome<string> = ABSENT;
-  let aheadBehind: Outcome<AheadBehind> = ABSENT;
-  let staged = 0;
-  let unstaged = 0;
-  let untracked = 0;
-  let conflicts = 0;
-
-  for (const line of stdout.split("\n")) {
-    if (!line) continue;
-
-    if (line.startsWith("# ")) {
-      const rest = line.slice(2);
-      if (rest.startsWith("branch.oid ")) {
-        const v = rest.slice("branch.oid ".length).trim();
-        oid = v === "(initial)" ? ABSENT : ok(v);
-      } else if (rest.startsWith("branch.head ")) {
-        const v = rest.slice("branch.head ".length).trim();
-        branch = v === "(detached)" ? "detached" : v;
-      } else if (rest.startsWith("branch.upstream ")) {
-        upstream = ok(rest.slice("branch.upstream ".length).trim());
-      } else if (rest.startsWith("branch.ab ")) {
-        // Format is exactly "+<ahead> -<behind>"; a shape mismatch leaves
-        // aheadBehind absent rather than fabricating a count.
-        const m = rest
-          .slice("branch.ab ".length)
-          .trim()
-          .match(/^\+(\d+)\s+-(\d+)$/);
-        if (m) {
-          aheadBehind = ok({
-            ahead: parseInt(m[1]!, 10),
-            behind: parseInt(m[2]!, 10),
-          });
-        }
-      }
-      continue;
-    }
-
-    const kind = line[0];
-    if (kind === "1" || kind === "2") {
-      const xy = line.slice(2, 4);
-      if (xy[0] !== ".") staged++;
-      if (xy[1] !== ".") unstaged++;
-    } else if (kind === "u") {
-      conflicts++;
-    } else if (kind === "?") {
-      untracked++;
-    }
-  }
-
-  let status: "clean" | "dirty" | "conflicts" = "clean";
-  if (conflicts > 0) status = "conflicts";
-  else if (staged || unstaged || untracked) status = "dirty";
-
-  return {
-    branch,
-    status,
-    aheadBehind,
-    oid,
-    upstream,
-    workingTree: { staged, unstaged, untracked, conflicts },
+  const read: StatusRead = {
+    branch: "detached",
+    oid: ABSENT,
+    upstream: ABSENT,
+    aheadBehind: ABSENT,
+    workingTree: { staged: 0, unstaged: 0, untracked: 0, conflicts: 0 },
   };
+  for (const line of stdout.split("\n")) {
+    // A value is the rest of its line, whatever it holds.
+    const header = /^# branch\.(\S+) ([\s\S]*)$/.exec(line);
+    // [LAW:no-silent-failure] exception: git adds headers and entry kinds on
+    // its own schedule, and one this build does not read sets nothing.
+    if (header) BRANCH_HEADERS.get(header[1]!)?.(read, header[2]!);
+    else ENTRY_KINDS.get(line.charAt(0))?.(read.workingTree, line);
+  }
+  const { staged, unstaged, untracked, conflicts } = read.workingTree;
+  const status =
+    conflicts > 0
+      ? "conflicts"
+      : staged + unstaged + untracked > 0
+        ? "dirty"
+        : "clean";
+  return { ...read, status };
 }
 
-// `gh pr view --json number,state,url,headRefOid` → one JSON object.
-export function parseGithubPr(stdout: string): Outcome<PullRequest> {
+type StatusRead = Omit<CoreStatus, "status">;
+
+// [LAW:dataflow-not-control-flow] What each porcelain v2 header sets.
+const BRANCH_HEADERS = new Map(
+  Object.entries<(read: StatusRead, value: string) => void>({
+    oid: (read, v) => {
+      read.oid = v === "(initial)" ? ABSENT : ok(v);
+    },
+    head: (read, v) => {
+      read.branch = v === "(detached)" ? "detached" : v;
+    },
+    upstream: (read, v) => {
+      read.upstream = ok(v);
+    },
+    // Format is exactly "+<ahead> -<behind>"; a shape mismatch leaves
+    // aheadBehind absent rather than fabricating a count.
+    ab: (read, v) => {
+      const m = /^\+(\d+)\s+-(\d+)$/.exec(v);
+      if (m)
+        read.aheadBehind = ok({ ahead: Number(m[1]), behind: Number(m[2]) });
+    },
+  }),
+);
+
+// What each entry line counts. `!` (ignored) is never requested, and an empty
+// line is the output's end, so neither counts.
+const countChange = (tree: WorkingTree, line: string): void => {
+  if (line[2] !== ".") tree.staged++;
+  if (line[3] !== ".") tree.unstaged++;
+};
+const ENTRY_KINDS = new Map<string, (tree: WorkingTree, line: string) => void>([
+  ["1", countChange],
+  ["2", countChange],
+  ["u", (tree) => void tree.conflicts++],
+  ["?", (tree) => void tree.untracked++],
+]);
+
+// [LAW:one-type-per-behavior] Each forge CLI names the PR's number, state, page
+// and head commit in its own words: its shape is data, read by one parser.
+interface ForgePrShape {
+  readonly cli: string;
+  readonly fields: Readonly<Record<keyof PullRequest, string>>;
+  readonly states: Readonly<Record<string, PrState>>;
+}
+
+function parseForgePr(
+  { cli, fields, states }: ForgePrShape,
+  stdout: string,
+): Outcome<PullRequest> {
   let json: unknown;
   try {
     json = JSON.parse(stdout);
   } catch (e) {
     return failed(
-      `gh pr view: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
+      `${cli}: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
       "parse",
     );
   }
-  if (!isRecord(json))
-    return failed("gh pr view: JSON is not an object", "parse");
-  const { number, state, url, headRefOid: head } = json;
+  if (!isRecord(json)) return failed(`${cli}: JSON is not an object`, "parse");
+  const number = json[fields.number];
+  const state = json[fields.state];
+  const url = json[fields.url];
+  const head = json[fields.head];
   if (
     typeof number !== "number" ||
     typeof state !== "string" ||
     typeof url !== "string" ||
     typeof head !== "string"
   ) {
-    return failed("gh pr view: missing number/state/url/headRefOid", "parse");
+    const names = Object.values(fields).join("/");
+    return failed(`${cli}: missing ${names}`, "parse");
   }
-  const prState = prStateOf("gh pr view", GITHUB_PR_STATES, state);
+  const prState = prStateOf(cli, states, state);
   return prState.kind === "ok"
     ? ok({ number, state: prState.value, url, head })
     : prState;
 }
 
+// `gh pr view --json number,state,url,headRefOid` → one JSON object.
+const GITHUB_PR: ForgePrShape = {
+  cli: "gh pr view",
+  fields: { number: "number", state: "state", url: "url", head: "headRefOid" },
+  states: GITHUB_PR_STATES,
+};
+
 // `glab mr view --output json` → one JSON object (iid / state / web_url / sha).
 // NOTE: verified against glab's documented JSON shape, not runtime-exercised
 // here (glab not installed on the dev machine) — the github path is the
 // runtime-verified one.
-export function parseGitlabMr(stdout: string): Outcome<PullRequest> {
-  let json: unknown;
-  try {
-    json = JSON.parse(stdout);
-  } catch (e) {
-    return failed(
-      `glab mr view: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
-      "parse",
-    );
-  }
-  if (!isRecord(json))
-    return failed("glab mr view: JSON is not an object", "parse");
-  const iid = json.iid;
-  const state = json.state;
-  const url = json.web_url;
-  const head = json.sha;
-  if (
-    typeof iid !== "number" ||
-    typeof state !== "string" ||
-    typeof url !== "string" ||
-    typeof head !== "string"
-  ) {
-    return failed("glab mr view: missing iid/state/web_url/sha", "parse");
-  }
-  const mrState = prStateOf("glab mr view", GITLAB_MR_STATES, state);
-  return mrState.kind === "ok"
-    ? ok({ number: iid, state: mrState.value, url, head })
-    : mrState;
-}
+const GITLAB_MR: ForgePrShape = {
+  cli: "glab mr view",
+  fields: { number: "iid", state: "state", url: "web_url", head: "sha" },
+  states: GITLAB_MR_STATES,
+};
+
+export const parseGithubPr = (stdout: string): Outcome<PullRequest> =>
+  parseForgePr(GITHUB_PR, stdout);
+
+export const parseGitlabMr = (stdout: string): Outcome<PullRequest> =>
+  parseForgePr(GITLAB_MR, stdout);

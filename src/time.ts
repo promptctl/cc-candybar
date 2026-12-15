@@ -1,3 +1,4 @@
+import { nothing } from "./utils/nothing";
 import { clearImmediate, setImmediate } from "node:timers";
 
 // [LAW:effects-at-boundaries] Time as an input: what the wall and the monotonic
@@ -104,53 +105,75 @@ export function clockOver(
     }
     settle(task, settled);
   };
-  function arm(
-    task: string,
-    ms: number,
-    fire: Task,
-    options: TimerOptions | undefined,
-    repeat: boolean,
-  ) {
+  const finite = (task: string, ms: number): void => {
     if (!Number.isFinite(ms))
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
-    const delay = Math.max(repeat ? 1 : 0, ms);
+  };
+  // Runs once at its deadline.
+  // [LAW:single-enforcer] The one deadline check: a native timer can fire
+  // early or wait at most MAX_TIMER_MS, so before its deadline it is armed
+  // again for what remains, and at it the timer has arrived.
+  const atDeadline =
+    (
+      deadline: () => number,
+      rearm: (remaining: number) => void,
+      arrived: () => void,
+    ) =>
+    (): void => {
+      const remaining = deadline() - source.monotonic();
+      if (remaining > 0) rearm(remaining);
+      else arrived();
+    };
+  function once(task: string, ms: number, fire: Task, options?: TimerOptions) {
+    finite(task, ms);
     const callback = run(task, fire);
-    let deadline = source.monotonic() + delay;
+    const deadline = source.monotonic() + Math.max(0, ms);
+    let cancel = nothing;
+    const wait = (span: number) => {
+      cancel = source.timer(Math.min(span, MAX_TIMER_MS), due, options);
+    };
+    const due = atDeadline(() => deadline, wait, callback);
+    wait(Math.max(0, ms));
+    return () => cancel();
+  }
+  // Runs each period, at least a millisecond. A native interval already armed
+  // for the span is kept; only an early callback or a multi-week period arms a
+  // new span.
+  function every(task: string, ms: number, fire: Task, options?: TimerOptions) {
+    finite(task, ms);
+    const period = Math.max(1, ms);
+    const callback = run(task, fire);
+    let deadline = source.monotonic() + period;
     let armedFor: number | undefined;
-    let cancel: (() => void) | undefined;
+    let cancel = nothing;
     function schedule(wait: number) {
       const span = Math.min(wait, MAX_TIMER_MS);
-      // A native interval is already armed for the same span. Replace it
-      // only when an early callback or a multi-week period needs a new span.
-      if (repeat && span === armedFor) return;
-      if (repeat) cancel?.();
+      if (span === armedFor) return;
+      // Armed before the old one is cancelled: an arm that throws leaves the
+      // interval that was running, and the span it runs at.
+      const next = source.interval(span, due, options);
+      cancel();
+      cancel = next;
       armedFor = span;
-      cancel = repeat
-        ? source.interval(span, due, options)
-        : source.timer(span, due, options);
     }
-    function due() {
-      const now = source.monotonic();
-      const remaining = deadline - now;
-      if (remaining > 0) {
-        schedule(remaining);
-        return;
-      }
-      if (repeat) {
-        deadline = now + delay;
-        schedule(delay);
-      }
-      callback();
-    }
-    if (repeat) Object.defineProperty(due, "name", { value: task });
-    schedule(delay);
-    return () => cancel?.();
+    const due = atDeadline(
+      () => deadline,
+      schedule,
+      () => {
+        deadline = source.monotonic() + period;
+        schedule(period);
+        callback();
+      },
+    );
+    Object.defineProperty(due, "name", { value: task });
+    schedule(period);
+    return () => cancel();
   }
   return {
     now: () => source.now(),
     monotonic: () => source.monotonic(),
-    after: (task, ms, fire, options) => arm(task, ms, fire, options, false),
-    every: (task, ms, fire, options) => arm(task, ms, fire, options, true),
+    after: once,
+    every,
     defer: (task, fire) => source.turn(run(task, fire)),
     detach: (task, fire) => {
       let settled: unknown;

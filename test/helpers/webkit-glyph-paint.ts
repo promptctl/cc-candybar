@@ -98,6 +98,16 @@ export async function verifyGlyphPaint(
         text: string;
       };
       expect(result).toMatchObject({ painted: true, added: 0, retained: true });
+      // The mount itself refused anything but a painter.
+      expect(
+        await probe(
+          marker,
+          `return window.glyphScene.outcomes(${JSON.stringify(next)})`,
+        ),
+      ).toEqual([
+        { kind: "passing", why: "empty" },
+        { kind: "lasting", why: "unmeasured" },
+      ]);
       expect(result.after).toEqual(result.before);
       expect(result.text).toBe(
         next.rows.flatMap((row) => row.runs.map((run) => run.text)).join(""),
@@ -126,9 +136,11 @@ export async function verifyGlyphPaint(
       await probe(marker, "window.glyphScene.close();return true");
     }
   }
-  const run = (text: string, bg: string) => ({
+  // A panel run always carries its attribute list.
+  const run = (text: string, bg: string, attrs: string[] = []) => ({
     text,
     bg,
+    attrs,
     fg: "white",
     clickable: true,
     action: "choose",
@@ -139,7 +151,7 @@ export async function verifyGlyphPaint(
   });
   // Let the ellipse occupy enough of the panel for its corners to be visible.
   const ellipse = (bg: string) =>
-    view(Object.assign(run(" ".repeat(50), bg), { attrs: ["encircle"] }));
+    view(run(" ".repeat(50), bg, ["encircle"]));
   const nextEllipse = ellipse("white");
   await probe(
     marker,

@@ -5,6 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  span,
+  type Span,
   INHERIT_FROM_OWNER,
   type LaunchResult,
   type Launcher,
@@ -36,6 +38,11 @@ import {
   parseGithubPr,
   parseGitlabMr,
 } from "../../segments/git";
+
+// How long one git read may take.
+const GIT_BOUND = span(2000);
+// How long one forge CLI query may take.
+const FORGE_BOUND = span(5000);
 
 // [LAW:dataflow-not-control-flow] Lift a pure, nullable derivation onto the
 // Outcome it derives from, in one total fold: a read that failed stays failed
@@ -119,7 +126,7 @@ export class GitService {
   // daemon's own GitDataProvider already extends this class.
   protected async execGitAsync(
     args: readonly string[],
-    options: { cwd: string; timeout: number },
+    options: { cwd: string; timeout: Span },
   ): Promise<LaunchResult> {
     return this.launcher.launch({
       environment: INHERIT_FROM_OWNER,
@@ -404,7 +411,7 @@ export class GitService {
         "git log -1",
         await this.execGitAsync(["log", "-1", "--format=%ct", oid, "--"], {
           cwd: gitDir,
-          timeout: 2000,
+          timeout: GIT_BOUND,
         }),
         "absent",
       ),
@@ -559,7 +566,10 @@ export class GitService {
 
   private async readRemotes(workingDir: string): Promise<Outcome<GitRemote[]>> {
     return remotesOf(
-      await this.execGitAsync(REMOTES_ARGS, { cwd: workingDir, timeout: 2000 }),
+      await this.execGitAsync(REMOTES_ARGS, {
+        cwd: workingDir,
+        timeout: GIT_BOUND,
+      }),
     );
   }
 
@@ -606,7 +616,7 @@ export class GitService {
   private async execForgeAsync(
     bin: string,
     args: readonly string[],
-    options: { cwd: string; timeout: number },
+    options: { cwd: string; timeout: Span },
   ): Promise<LaunchResult> {
     return this.launcher.launch({
       environment: INHERIT_FROM_OWNER,
@@ -637,7 +647,7 @@ export class GitService {
         await this.execForgeAsync(
           FORGE_CLI.github.cli,
           ["pr", "view", "--json", "number,state,url,headRefOid"],
-          { cwd: workingDir, timeout: 5000 },
+          { cwd: workingDir, timeout: FORGE_BOUND },
         ),
         /no (open )?pull requests? found/i,
         parseGithubPr,
@@ -651,7 +661,7 @@ export class GitService {
           ["mr", "view", "--output", "json"],
           {
             cwd: workingDir,
-            timeout: 5000,
+            timeout: FORGE_BOUND,
           },
         ),
         /no (open )?merge requests? (found|available)/i,
@@ -673,7 +683,7 @@ export class GitService {
       "git status --porcelain=v2 --branch",
       await this.execGitAsync(["status", "--porcelain=v2", "--branch"], {
         cwd: workingDir,
-        timeout: 2000,
+        timeout: GIT_BOUND,
       }),
       // `git status` has no non-zero domain answer; any failure means the
       // core state is unknown — no fabricated "clean" on a fallback branch.

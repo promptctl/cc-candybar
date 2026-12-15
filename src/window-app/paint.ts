@@ -3,21 +3,17 @@ import type { PanelPaint } from "../bar-window/page-engine.js";
 
 export type Run = PanelPaint["rows"][number]["runs"][number];
 
+// [LAW:one-source-of-truth] A run is underlined when the wire names a style.
+export const isUnderlined = (run: Run): boolean => run.underline !== undefined;
+
 // [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
-function runForeground(run: Run, reverse = run.attrs?.includes("reverse")) {
-  return reverse ? (run.bg ?? "Canvas") : (run.fg ?? "CanvasText");
-}
-
-function runBackground(run: Run, reverse = run.attrs?.includes("reverse")) {
-  return reverse ? (run.fg ?? "CanvasText") : (run.bg ?? "transparent");
-}
-
 export function runColors(run: Run) {
-  const reverse = run.attrs?.includes("reverse");
-  return {
-    color: runForeground(run, reverse),
-    backgroundColor: runBackground(run, reverse),
-  };
+  return run.attrs.includes("reverse")
+    ? { color: run.bg ?? "Canvas", backgroundColor: run.fg ?? "CanvasText" }
+    : {
+        color: run.fg ?? "CanvasText",
+        backgroundColor: run.bg ?? "transparent",
+      };
 }
 
 const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -218,7 +214,7 @@ function measure(
       runs.push({
         until: column,
         run,
-        foreground: runForeground(run),
+        foreground: runColors(run).color,
         top: box.top - base.top,
         bottom: box.bottom - base.top,
       });
@@ -256,27 +252,27 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
     run.underlineColor !== prior.underlineColor
   )
     return false;
-  const attrs = run.attrs,
+  const { attrs } = run,
     priorAttrs = prior.attrs;
-  if ((attrs?.length ?? 0) !== (priorAttrs?.length ?? 0)) return false;
-  for (let i = 0; i < (attrs?.length ?? 0); i++)
-    if (attrs![i] !== priorAttrs![i]) return false;
-  return true;
+  return (
+    attrs.length === priorAttrs.length &&
+    attrs.every((attr, i) => attr === priorAttrs[i])
+  );
 }
 
+// The decorations CSS draws in currentColor.
+const CURRENT_COLOR_ATTRS: ReadonlySet<Run["attrs"][number]> = new Set([
+  "strike",
+  "overline",
+  "frame",
+  "encircle",
+]);
+
 function needsCurrentColor(run: Run): boolean {
-  if (run.underline && !run.underlineColor) return true;
-  const attrs = run.attrs;
-  if (!attrs) return false;
-  for (const attr of attrs)
-    if (
-      attr === "strike" ||
-      attr === "overline" ||
-      attr === "frame" ||
-      attr === "encircle"
-    )
-      return true;
-  return false;
+  return (
+    (isUnderlined(run) && !run.underlineColor) ||
+    run.attrs.some((attr) => CURRENT_COLOR_ATTRS.has(attr))
+  );
 }
 
 // A spinner can change text without moving a single painted boundary.
@@ -302,6 +298,19 @@ function samePaletteRow(
   return true;
 }
 
+// Why the canvas cannot paint a view. A bar with no size yet is `passing`: it
+// paints once laid out. The rest are `lasting`, until the view or the WebKit
+// underneath it changes.
+export type Unpainted =
+  | { readonly kind: "passing"; readonly why: "empty" }
+  | {
+      readonly kind: "lasting";
+      readonly why: "no-css-canvas" | "unmeasured" | "no-context" | "refused";
+    };
+const lasting = (
+  why: Extract<Unpainted, { kind: "lasting" }>["why"],
+): Unpainted => ({ kind: "lasting", why });
+
 export function preparePalette(
   bar: HTMLElement,
   view: PanelPaint,
@@ -310,9 +319,10 @@ export function preparePalette(
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
     height = bar.clientHeight;
-  if (!doc.getCSSCanvasContext || !width || !height) return;
+  if (!doc.getCSSCanvasContext) return lasting("no-css-canvas");
+  if (!width || !height) return { kind: "passing", why: "empty" } as const;
   const rows = measure(bar, view.rows);
-  if (!rows) return;
+  if (!rows) return lasting("unmeasured");
   const pixelsWide = Math.ceil(width * scale),
     pixelsHigh = Math.ceil(height * scale);
   function layer(name: string) {
@@ -335,7 +345,7 @@ export function preparePalette(
   // Build the complete palette offscreen before publishing it to those runs.
   const foreground = layer("candybar-ink"),
     background = layer("candybar-paper");
-  if (!foreground || !background) return;
+  if (!foreground || !background) return lasting("no-context");
   const ink = foreground.ink,
     paper = background.ink;
   bar.style.setProperty("--palette-size", width + "px " + height + "px");
@@ -396,9 +406,7 @@ export function preparePalette(
           right = position.edges[to]!;
         while (position.runs[index] && position.runs[index]!.until <= from)
           index++;
-        const reverse = run.attrs?.includes("reverse");
-        const color = runForeground(run, reverse);
-        const backgroundColor = runBackground(run, reverse);
+        const { color, backgroundColor } = runColors(run);
         const currentColorSensitive = needsCurrentColor(run);
         if (backgroundColor !== "transparent")
           paper.fillStyle = resolve(backgroundColor);
@@ -437,9 +445,10 @@ export function preparePalette(
     published = next.rows;
     return true;
   };
-  if (!paint(view)) return;
+  if (!paint(view)) return lasting("refused");
   bar.classList.add("painted");
   return {
+    kind: "painter" as const,
     paint,
     restore() {
       // React owns the semantic tree. Give it its last committed text before

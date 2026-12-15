@@ -2,6 +2,8 @@ import { locations } from "../../src/daemon/paths";
 import type { Host, World } from "../../src/host";
 import { HOST } from "../../scripts/lib/host";
 import { systemLauncher } from "../../src/proc/system-launcher";
+import { UNMETERED } from "../../src/proc/stats-handle";
+import { PROCESS_MAIN } from "./process-main";
 import type { LaunchOwner, TestableLauncher } from "../../src/proc/launch";
 import { systemProbe } from "../../src/proc/process-fingerprint";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -24,10 +26,25 @@ const fixtureLaunchers: TestableLauncher[] = [];
 // [LAW:single-enforcer] The one way a test gets a real launcher it does not
 // end itself.
 export function fixtureLauncher(
-  scope: Omit<LaunchOwner, "signal">,
+  scope: Pick<LaunchOwner, "inherited">,
   clock: Timekeeper = systemTimekeeper,
 ) {
-  const launcher = systemLauncher({ ...scope, signal: fileEnd.signal }, clock);
+  return meteredFixtureLauncher({ ...scope, stats: UNMETERED }, clock);
+}
+
+// A fixture launcher whose launches the case counts.
+export function meteredFixtureLauncher(
+  scope: Pick<LaunchOwner, "inherited" | "stats">,
+  clock: Timekeeper = systemTimekeeper,
+) {
+  const launcher = systemLauncher(
+    {
+      ...scope,
+      signal: fileEnd.signal,
+      observeWarnings: PROCESS_MAIN.observeWarnings,
+    },
+    clock,
+  );
   fixtureLaunchers.push(launcher);
   return launcher;
 }

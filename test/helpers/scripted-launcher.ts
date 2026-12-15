@@ -1,4 +1,5 @@
 import type { Timekeeper } from "../../src/time";
+import { PROCESS_MAIN } from "./process-main";
 import {
   fakeLauncher,
   turns,
@@ -12,7 +13,7 @@ export function fixtureFakeLauncher(
   inherited: NodeJS.ProcessEnv,
 ) {
   const owner = new AbortController();
-  const fixture = fakeLauncher(clock, { inherited, signal: owner.signal });
+  const fixture = fakeLauncher(clock, { ...PROCESS_MAIN, inherited, signal: owner.signal });
   const close = async () => {
     owner.abort();
     let finished = false;

@@ -1,10 +1,13 @@
 import { isPlainObject } from "../config/loader/validate-core.js";
 import {
   CLIENT_LAYOUT,
+  CLIENT_LAYOUT_FIELDS,
   PANE_LAYOUT,
   PANE_LAYOUT_FIELDS,
   count,
+  readClientLayout,
   readPaneLayout,
+  type ClientLayout,
   type PaneLayout,
 } from "../tmux-layout.js";
 import { PANE_ID } from "../tmux-hint.js";
@@ -32,6 +35,13 @@ interface LayoutResult {
 interface PaneRow {
   readonly layout: PaneLayout;
   readonly windowLayout: string;
+}
+
+// One row of the follower's client read: the client and how recently it was
+// active.
+interface ClientRow {
+  readonly layout: ClientLayout;
+  readonly activity: number;
 }
 
 class ServerEnded extends Error {}
@@ -157,6 +167,19 @@ export class WindowLayout {
     });
   }
 
+  private async clients(): Promise<ClientRow[]> {
+    return fields(await this.tmux(["list-clients", "-F", CLIENTS])).map(
+      (row) => {
+        if (row.length !== CLIENT_LAYOUT_FIELDS + 1)
+          throw new Error("tmux returned an incomplete client row");
+        return {
+          layout: readClientLayout(row.slice(0, CLIENT_LAYOUT_FIELDS)),
+          activity: count(row[CLIENT_LAYOUT_FIELDS]),
+        };
+      },
+    );
+  }
+
   async locate(
     height: number,
     preferred: Client | undefined,
@@ -180,42 +203,42 @@ export class WindowLayout {
   ): Promise<LayoutResult> {
     const [panes, clientRows] = await Promise.all([
       this.panes(),
-      this.tmux(["list-clients", "-F", CLIENTS]).then(fields),
+      this.clients(),
     ]);
     // Both reads are on the target's server, so a replacement between them
     // fails the later one and the two never describe different servers.
-    const source = panes.filter((row) => row.layout.pane === this.target.pane);
+    // A window linked into several sessions lists its panes once in each,
+    // with one window id.
+    const original = panes.find((row) => row.layout.pane === this.target.pane);
     const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
     // A pane kept after Claude's process exited holds no Claude.
-    if (source[0]?.layout.running !== true) return closed;
+    if (original === undefined || !original.layout.running) return closed;
+    const claude = original.layout;
     const attached = clientRows
       .filter(
-        (row) =>
-          row[4] === "0" &&
-          row[0]?.startsWith("/dev/") &&
-          source.some(
-            ({ layout }) =>
-              layout.session === row[2] && layout.window === row[3],
-          ),
+        ({ layout }) =>
+          !layout.control &&
+          layout.tty.startsWith("/dev/") &&
+          layout.window === claude.window,
       )
-      .map((row) => {
-        const client = { tty: row[0]!, pid: count(row[1]) };
-        return {
-          row,
-          client,
-          key: clientKey(client),
-          observation: observations.get(clientKey(client)),
+      .map(({ layout, activity }) => {
+        const client = { tty: layout.tty, pid: layout.pid };
+        const key = clientKey(client);
+        // A client whose terminal has not reported yet is still locating it.
+        const observation: Availability = observations.get(key) ?? {
+          ...client,
+          kind: "availability",
+          state: "locating",
         };
+        return { layout, activity, client, key, observation };
       });
     const preferredKey = preferred && clientKey(preferred);
     attached.sort(
       (a, b) =>
         Number(b.key === preferredKey) - Number(a.key === preferredKey) ||
-        count(b.row[9]) - count(a.row[9]),
+        b.activity - a.activity,
     );
     const clients = attached.map((a) => a.client);
-    const original = source[0];
-    const claude = original.layout;
     // Zoom hides every pane but the zoomed one, and the floating panes kept
     // above it, until the window unzooms.
     const floating = new Map(
@@ -242,12 +265,8 @@ export class WindowLayout {
     // [LAW:single-enforcer] The same client that supplies the viewport
     // supplies its pan offsets and status rows. Neither is portable to peers.
     let issue: string | undefined;
-    for (const { row, client, observation } of attached) {
-      if (
-        !observation ||
-        observation.state === "locating" ||
-        observation.state === "hidden"
-      )
+    for (const { layout: row, client, observation } of attached) {
+      if (observation.state === "locating" || observation.state === "hidden")
         continue;
       if (observation.state === "unavailable") {
         issue ??= observation.reason;
@@ -263,9 +282,9 @@ export class WindowLayout {
       // too short for Claude Code to show a statusline, there is nothing to
       // lay.
       if (statusline.rows < 1) continue;
-      const status = row[8] === "on" ? 1 : row[8] === "off" ? 0 : count(row[8]);
-      const xOffset = count(row[5] || "0");
-      const yOffset = count(row[6] || "0") - (row[7] === "top" ? status : 0);
+      const xOffset = row.offsetX;
+      const yOffset =
+        row.offsetY - (row.statusPosition === "top" ? row.statusRows : 0);
       const box = {
         column: left - xOffset,
         row: top - yOffset,

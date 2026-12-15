@@ -268,26 +268,31 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
             panel,
           );
         }
+        const { canvas } = view;
         return {
           ...view,
           commit(reason) {
             view.commit(reason);
             if (reason !== "press") present(view, "view");
           },
-          sample:
-            view.sample &&
-            (() => {
-              const sample = view.sample!();
-              return (
-                sample && {
-                  ...sample,
-                  commit() {
-                    sample.commit?.();
-                    present(sample, "paint");
+          canvas:
+            canvas.kind === "sampled"
+              ? {
+                  kind: "sampled",
+                  sample: () => {
+                    const sample = canvas.sample();
+                    return (
+                      sample && {
+                        ...sample,
+                        commit() {
+                          sample.commit?.();
+                          present(sample, "paint");
+                        },
+                      }
+                    );
                   },
                 }
-              );
-            }),
+              : canvas,
         };
       },
     };

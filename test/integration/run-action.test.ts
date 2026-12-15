@@ -1,3 +1,4 @@
+import { span, type Span } from "../../src/proc/launcher";
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -876,7 +877,7 @@ describe("the run owner", () => {
   // A run of `script` under /bin/sh, refreshing one source whose supersedes
   // and resumes are recorded.
   function owner(
-    timeoutMs?: number,
+    timeoutMs?: Span,
     launch: Launcher["launch"] = processLauncher.launch,
   ) {
     const held: string[] = [];
@@ -959,7 +960,7 @@ describe("the run owner", () => {
   });
 
   test("a timeout fails with the reason, resumes its sources, and counts as timed out", async () => {
-    const o = owner(200);
+    const o = owner(span(200));
     const ended = o.runs.start(o.run("sleep 5"));
     const result = await testAnswer(ended, "the timeout");
     expect(o.runs.stats().running).toBe(0);
@@ -1074,7 +1075,7 @@ describe("the session's process environment", () => {
       from: Record<string, string> = reported,
     ): Promise<Record<string, string>> => {
       const ran = await launcher.launch({ cwd: INHERIT_FROM_OWNER,
-        bin: "/usr/bin/env",
+        bin: "/usr/bin/env", args: [],
         environment: sessionEnvironment(from, facts, agent.sessionVariables),
         category: "click.run",
       });

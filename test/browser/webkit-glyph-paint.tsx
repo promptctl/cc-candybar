@@ -73,7 +73,8 @@ function mountRows(
     initial,
     doc.defaultView!.devicePixelRatio,
   );
-  if (!palette) throw Error("Glyph fixture did not measure its initial rows");
+  if (palette.kind !== "painter")
+    throw Error(`Glyph fixture cannot paint: ${palette.why}`);
   const buttons = Array.from(
     bar.querySelectorAll<HTMLElement>("[role=button]"),
   );
@@ -103,6 +104,14 @@ function mountRows(
       } finally {
         observer.disconnect();
       }
+    },
+    // Why the canvas would not paint a bar not laid out yet, and one whose
+    // drawn rows are not the view's.
+    outcomes(next: PanelPaint) {
+      const scale = doc.defaultView!.devicePixelRatio;
+      const unlaid = preparePalette(doc.createElement("main"), next, scale);
+      const extra = { ...next, rows: [...next.rows, ...next.rows] };
+      return [unlaid, preparePalette(bar, extra, scale)];
     },
     reference(next: PanelPaint) {
       palette.restore();

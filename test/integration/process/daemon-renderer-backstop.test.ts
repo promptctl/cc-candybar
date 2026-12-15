@@ -1,3 +1,4 @@
+import { PROCESS_MAIN } from "../../helpers/process-main";
 // [LAW:verifiable-goals] A host in this worker whose renderers run in real
 // processes of the built bundle: a renderer past the memory limit is recorded
 // and ended alone, and started again, while the other keeps drawing; the stats
@@ -84,7 +85,7 @@ test("a renderer past its memory limit is ended alone and started again, and eve
   // its lifeline ends with this signal.
   const ending = new AbortController();
   const launcher = systemLauncher(
-    { inherited: process.env, signal: ending.signal },
+    { ...PROCESS_MAIN, inherited: process.env, signal: ending.signal },
     systemTimekeeper,
   );
   const { daemon, daemonLog } = buildDaemon({

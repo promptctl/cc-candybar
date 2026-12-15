@@ -39,22 +39,22 @@ extension WindowCell {
         run = try fields.windowInteger(forKey: .run)
     }
 }
+enum WindowRunAttrs: String, Codable { case reverse, frame, bold, dim, italic, blink, rapidBlink, conceal, strike, encircle, overline }
 enum WindowRunUnderline: String, Codable { case single, double, curly, dotted, dashed }
 struct WindowRun: Codable, Equatable {
     let text: String
     let clickable: Bool
+    let attrs: [WindowRunAttrs]
     let fg: String?
     let bg: String?
-    let attrs: [String]?
     let underline: WindowRunUnderline?
     let underlineColor: String?
     let action: String?
-    enum CodingKeys: String, CodingKey { case text, clickable, fg, bg, attrs, underline, underlineColor, action }
+    enum CodingKeys: String, CodingKey { case text, clickable, attrs, fg, bg, underline, underlineColor, action }
     var webFields: [String: Any] {
-        var fields: [String: Any] = ["text": text, "clickable": clickable]
+        var fields: [String: Any] = ["text": text, "clickable": clickable, "attrs": attrs.map { $0.rawValue }]
         if let fg { fields["fg"] = fg }
         if let bg { fields["bg"] = bg }
-        if let attrs { fields["attrs"] = attrs }
         if let underline { fields["underline"] = underline.rawValue }
         if let underlineColor { fields["underlineColor"] = underlineColor }
         if let action { fields["action"] = action }
@@ -66,9 +66,9 @@ extension WindowRun {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         text = try fields.decode(String.self, forKey: .text)
         clickable = try fields.decode(Bool.self, forKey: .clickable)
+        attrs = try fields.decode([WindowRunAttrs].self, forKey: .attrs)
         fg = fields.contains(.fg) ? try fields.decode(String.self, forKey: .fg) : nil
         bg = fields.contains(.bg) ? try fields.decode(String.self, forKey: .bg) : nil
-        attrs = fields.contains(.attrs) ? try fields.decode([String].self, forKey: .attrs) : nil
         underline = fields.contains(.underline) ? try fields.decode(WindowRunUnderline.self, forKey: .underline) : nil
         underlineColor = fields.contains(.underlineColor) ? try fields.decode(String.self, forKey: .underlineColor) : nil
         action = fields.contains(.action) ? try fields.decode(String.self, forKey: .action) : nil

@@ -144,6 +144,7 @@ export class Acts {
           deps.programsFor(act.session).launch,
           {
             bin: "/usr/bin/pbcopy",
+            args: [],
             stdinInput: act.text,
             category: "click.pbcopy",
           },
