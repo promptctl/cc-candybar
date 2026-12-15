@@ -23,10 +23,10 @@
 // when the file already authors it.
 
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
-import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
-import { loadSnapshot, type LoadedChain } from "../config/dsl-loader.js";
+import type { LoadedChain } from "../config/dsl-loader.js";
 import {
   chainAt,
+  contentOfText,
   layerForRole,
   writable,
   type ConfigSnapshot,
@@ -41,7 +41,7 @@ import {
   type WholeBar,
 } from "../config/view-level.js";
 import { ConfigError } from "../config/loader/diagnostics.js";
-import { writeRefusal } from "../config/write-rule.js";
+import { loadForWrite, writeRefusal } from "../config/write-rule.js";
 import type {
   DslConfig,
   ValidatedConfig,
@@ -503,17 +503,16 @@ function seenBy(layer: WriteLayer, read: (file: string) => LayerContent): Seen {
     ...layer,
     below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
     above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
-    before: () =>
-      (before ??= chainOver(seen, own.kind === "text" ? own.text : null)),
+    before: () => (before ??= chainOver(seen, own)),
   };
   return seen;
 }
 
-function heldLayer(layer: Layer, text: string): HeldLayer {
+function heldLayer(layer: Layer, content: LayerContent): HeldLayer {
   return {
     role: layer.role,
     path: layer.path,
-    content: { kind: "text", text },
+    content,
     listed: layer.listed,
   };
 }
@@ -540,7 +539,7 @@ function commit<Bar>(
   after: string,
   promise: ClickPromise<Bar>,
 ): Bar {
-  const will = chainOver(into, after);
+  const will = chainOver(into, contentOfText(after));
   // [LAW:one-source-of-truth] Every refusal judges against the one load of
   // the chain before the click.
   const was: Was = into.before;
@@ -659,27 +658,20 @@ function inheritedOf(into: Seen): DslConfig {
 // file is a layer whatever it holds. The written text keeps the definitions
 // discovery read for its layer, so a `plugins` entry discovery did not read
 // for it refuses the write, naming the entry, until discovery has read it.
-function chainOver(into: Seen, text: string | null): LoadedChain {
-  return loadLayers(into, layersOver(into, text));
+// [LAW:types-are-the-program] The written file as a chain holds it: its text,
+// absent, or unreadable, as its neighbours are.
+function chainOver(into: Seen, content: LayerContent): LoadedChain {
+  return loadLayers(into, layersOver(into, content));
 }
 
-function layersOver(into: Seen, text: string | null): readonly HeldLayer[] {
-  return [
-    ...into.below,
-    ...(text !== null ? [heldLayer(into, text)] : []),
-    ...into.above,
-  ];
+function layersOver(into: Seen, content: LayerContent): readonly HeldLayer[] {
+  return [...into.below, heldLayer(into, content), ...into.above];
 }
 
 // A write's load proves its text; the advisories it would collect are the
 // bar's own load's to show, which reads the same files.
 function loadLayers(into: Seen, layers: readonly Layer[]): LoadedChain {
-  return loadSnapshot(
-    heldSnapshot(into, layers),
-    into.home,
-    DEFAULT_DSL_CONFIG,
-    { warned: () => {} },
-  );
+  return loadForWrite(heldSnapshot(into, layers), into.home);
 }
 
 // The chain merged up to the written layer: each loaded layer is merged over
@@ -730,7 +722,7 @@ export function proveLoads(
   read: (file: string) => LayerContent,
 ): DslConfig {
   const into = seenBy(layer, read);
-  const will = chainOver(into, text);
+  const will = chainOver(into, contentOfText(text));
   refuseBreaking(into, into.before, will);
   return topConfig(will);
 }
@@ -867,7 +859,8 @@ function barOver(
   text: string | null,
   at: ViewLevel,
 ): ValidatedConfig {
-  return loadLayers(into, chainAt(layersOver(into, text), at)).config;
+  return loadLayers(into, chainAt(layersOver(into, contentOfText(text)), at))
+    .config;
 }
 
 const levelName = (at: ViewLevel): string =>
@@ -1141,7 +1134,7 @@ export function writePreset(
   const own: ConfigPath = ["presets", name];
   // [LAW:one-source-of-truth] A copy reads its layout and permanent cells
   // from the same visible chain. The write target decides only their address.
-  const source = chainOver(into, before);
+  const source = chainOver(into, contentOfText(before));
   const visible = topConfig(source);
   const preset = visible.presets[from];
   requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
@@ -1286,7 +1279,7 @@ export function applyLayoutOp(
       // [LAW:no-ambient-temporal-coupling] Minted over the text this click
       // splices, never a cached render of it: a hand edit, or a click an
       // instant earlier, is in the text before any watcher reloads it.
-      const config = chainOver(into, authored).config;
+      const config = chainOver(into, contentOfText(authored)).config;
       return presetNames(config.presets).map(
         (preset) => presetRoot(config, preset).node,
       );

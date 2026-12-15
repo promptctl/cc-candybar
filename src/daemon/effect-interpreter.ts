@@ -31,9 +31,7 @@ import {
   type Layer,
   type LayerContent,
 } from "../config/config-snapshot.js";
-import { loadSnapshot } from "../config/dsl-loader.js";
-import { writeRefusal } from "../config/write-rule.js";
-import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
+import { loadForWrite, writeRefusal } from "../config/write-rule.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import { answeredBook } from "./config-discovery/repo-configs.js";
 import type { RendererConfigs } from "./config-discovery/config-discovery.js";
@@ -233,13 +231,8 @@ export function performChanges(
             written: rewrite !== undefined,
           };
         });
-        // [LAW:single-enforcer] The landing judges the write and nothing
-        // else: the advisories of either chain are the renderer's to show,
-        // from the load that draws it.
         const load = (chain: readonly Layer[]) =>
-          loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
-            warned: () => {},
-          });
+          loadForWrite({ ...snapshot, chain }, home);
         const refusal = writeRefusal(
           load(sides.map((side) => side.before)),
           load(sides.map((side) => side.after)),

@@ -229,6 +229,7 @@ async function readySample(
       return {
         rendered: frame,
         failures: [
+          ...prepared.brokenFiles,
           ...prepared.droppedPlacements,
           ...warnings.map((warning) => warning.message),
         ],

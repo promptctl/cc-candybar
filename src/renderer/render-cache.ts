@@ -43,6 +43,7 @@ import {
   type Advisory,
   type DroppedFileError,
   type BrokenFile,
+  unreadableFile,
 } from "../config/dsl-loader.js";
 import type { LayerRole } from "../config/layer-role.js";
 import {
@@ -1148,18 +1149,12 @@ export type ConfigAccess =
       readonly roles: readonly LayerRole[];
       // Each file of the chain the host cannot read now, which the bar
       // names whatever the view draws from.
-      readonly unreadable: readonly UnreadFile[];
+      readonly unreadable: readonly BrokenFile[];
     }
   | { readonly kind: "unavailable"; readonly error: string };
 
 export function writableRoles(access: ConfigAccess): readonly LayerRole[] {
   return access.kind === "available" ? access.roles : NO_WRITABLE_LAYERS;
-}
-
-// A file of the chain the host cannot read now.
-export interface UnreadFile {
-  readonly path: string;
-  readonly message: string;
 }
 
 // Why a new preset cannot be saved, "" where it can: its name must avoid
@@ -1168,7 +1163,7 @@ export interface UnreadFile {
 export function presetSaveIssue(access: ConfigAccess): string {
   if (access.kind === "unavailable") return access.error;
   const [unread] = access.unreadable;
-  return unread === undefined ? "" : unreadNeighbourWithholds(unread.path);
+  return unread === undefined ? "" : unreadNeighbourWithholds(unread.file);
 }
 
 // [LAW:one-source-of-truth] A session's view of one entry's state: the
@@ -2145,7 +2140,7 @@ export class RenderCache<
         .map(({ role }) => role),
       unreadable: chain.flatMap(({ path, content }) =>
         content.kind === "unreadable"
-          ? [{ path, message: `${path} could not be read: ${content.error}` }]
+          ? [unreadableFile(path, content.error)]
           : [],
       ),
     };

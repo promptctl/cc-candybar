@@ -9,7 +9,6 @@ import type {
 } from "../dsl-types.js";
 import { walkNodePaths } from "../dsl-types.js";
 import { presetNames, presetRoot } from "../presets.js";
-import type { ConfigIssue } from "./diagnostics.js";
 import { SEGMENT_TEMPLATE_FIELDS } from "./plugins.js";
 import { type AuthoredRule, authoredRules } from "./projections.js";
 import type { ValidatedConfig } from "../dsl-types.js";
@@ -64,7 +63,14 @@ export interface TemplateTable<T> {
 
 export type CompiledTemplates<T> =
   | { readonly kind: "compiled"; readonly table: TemplateTable<T> }
-  | { readonly kind: "failed"; readonly issues: readonly ConfigIssue[] };
+  | { readonly kind: "failed"; readonly issues: readonly TemplateIssue[] };
+
+// [LAW:types-are-the-program] A template that does not parse, at its config
+// path as keys, so a key holding a "." locates as itself.
+export interface TemplateIssue {
+  readonly at: readonly string[];
+  readonly message: string;
+}
 
 // [LAW:single-enforcer] The templates a layout node draws on its own: its
 // `when`, and a segment placement's disclosure gate, lead and trail. Children
@@ -91,23 +97,26 @@ const messageOf = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
 /**
- * Parse every template a config holds with `engine`: the helpers as one set,
+ * Parse every template the build compiles with `engine`: the helpers as one set,
  * each segment's partials over them, every segment field, every node template
  * of every preset's tree, every action's text and every globals rule. Returns
  * the parsed table, or the issue of every template that does not parse, each
  * at its config path.
  *
- * [LAW:single-enforcer] The one judge of whether a config's templates build.
- * The loader runs it over the config it validates, with the parse-only engine,
- * and refuses the file it fails; the build runs it with the bar's engine and
- * looks every template up from it, so it has no parser of its own to reach
- * for. Parsing looks no function up, so the two engines reach one verdict.
+ * [LAW:single-enforcer] The one judge of whether the templates the build
+ * compiles from the table build. The loader runs it over the config it
+ * validates, with the parse-only engine, and refuses the file it fails; the
+ * build runs it with the bar's engine and looks every template up from it, so
+ * it has no parser of its own to reach for. Parsing looks no function up, so
+ * the two engines reach one verdict. A template variable is not among them:
+ * it declares through the source registry, and one that does not parse fails
+ * alone, as an advisory.
  */
 export function compileTemplates<T>(
   engine: Engine<T>,
   { config, rules }: TemplateInput,
 ): CompiledTemplates<T> {
-  const issues: ConfigIssue[] = [];
+  const issues: TemplateIssue[] = [];
   const sources = new Map<Template<T>, string>();
   // [LAW:no-silent-failure] A helper set that fails parses nothing over it:
   // every template could reach any helper, so none is judged over a scope
@@ -120,7 +129,7 @@ export function compileTemplates<T>(
   } catch (e) {
     return {
       kind: "failed",
-      issues: [{ path: "helpers", message: messageOf(e) }],
+      issues: [{ at: ["helpers"], message: messageOf(e) }],
     };
   }
   // Parsed once per distinct text in a scope: a parsed template holds no
@@ -129,7 +138,7 @@ export function compileTemplates<T>(
     const parsed = new Map<string, Template<T>>();
     return {
       parsed,
-      parse(source: string, path: string): void {
+      parse(source: string, at: readonly string[]): void {
         if (parsed.has(source)) return;
         try {
           const template = parseInScope(engine, source, scope);
@@ -137,8 +146,8 @@ export function compileTemplates<T>(
           sources.set(template, source);
         } catch (e) {
           issues.push({
-            path,
-            message: `Template parse error in ${path}: ${messageOf(e)}`,
+            at,
+            message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`,
           });
         }
       },
@@ -147,36 +156,36 @@ export function compileTemplates<T>(
   const shared = scoped(helpers);
   const segments = new Map<string, Map<string, Template<T>>>();
   for (const [name, seg] of Object.entries(config.segments)) {
-    const path = `segments.${name}`;
+    const at = ["segments", name];
     // [LAW:one-source-of-truth] A segment's partials chain onto the helpers,
     // never the reverse, so no other segment's templates can reach them.
     let scope = shared;
     if (ownsPartials(seg)) {
       try {
         scope = scoped(
-          compileHelpers(seg.partials, `${path}.partials`, helpers),
+          compileHelpers(seg.partials, [...at, "partials"].join("."), helpers),
         );
       } catch (e) {
-        issues.push({ path: `${path}.partials`, message: messageOf(e) });
+        issues.push({ at: [...at, "partials"], message: messageOf(e) });
         continue;
       }
     }
     segments.set(name, scope.parsed);
     for (const field of SEGMENT_TEMPLATE_FIELDS) {
       const source = seg[field];
-      if (source !== undefined) scope.parse(source, `${path}.${field}`);
+      if (source !== undefined) scope.parse(source, [...at, field]);
     }
   }
   for (const name of presetNames(config.presets)) {
     const { node: root, path: rootPath } = presetRoot(config, name);
     for (const [node, path] of walkNodePaths(root, rootPath))
       for (const [field, source] of nodeTemplates(node))
-        shared.parse(source, `${path}.${field}`);
+        shared.parse(source, [...path.split("."), field]);
   }
   for (const [name, action] of Object.entries(config.actions))
     for (const [field, source] of actionTemplates(action))
-      shared.parse(source, `actions.${name}.${field}`);
-  for (const { at, rule } of rules) shared.parse(rule, at.join("."));
+      shared.parse(source, ["actions", name, ...field.split(".")]);
+  for (const { at, rule } of rules) shared.parse(rule, at);
 
   if (issues.length > 0) return { kind: "failed", issues };
   const lookup = (parsed: ReadonlyMap<string, Template<T>>, source: string) => {

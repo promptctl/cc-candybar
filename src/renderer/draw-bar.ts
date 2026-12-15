@@ -687,18 +687,17 @@ export function drawRender(
     // (above), and no list from an earlier load stands in for it.
     ...(configAccess.kind === "available"
       ? [
-          ...state.broken.map(({ file, message }) => ({
-            path: file,
-            message,
-          })),
-          ...configAccess.unreadable.filter(
-            ({ path }) => !state.broken.some((b) => b.file === path),
+          // [LAW:one-source-of-truth] What the host reads now wins over
+          // what the drawn load read, which a draft can predate.
+          ...configAccess.unreadable,
+          ...state.broken.filter(
+            ({ file }) => !configAccess.unreadable.some((u) => u.file === file),
           ),
         ]
       : []
     ).map(
-      ({ path, message }): DrawError => ({
-        about: aboutSubject("broken", path),
+      ({ file, message }): DrawError => ({
+        about: aboutSubject("broken", file),
         text: message,
         copy: message,
       }),

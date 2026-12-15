@@ -6,13 +6,24 @@
 import { reportingClock } from "../../src/daemon/task-throws";
 import type { RequestId } from "../../src/renderer-interface/interface";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { hostOf } from "../../scripts/lib/host";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 
-import { effectsUrl, VERB_COPY, VERB_OPEN_VSCODE, VERB_SET_STATE } from "../../src/click/wire";
+import {
+  effectsUrl,
+  VERB_COPY,
+  VERB_OPEN_VSCODE,
+  VERB_SET_STATE,
+} from "../../src/click/wire";
 import { CLICK_ERROR_HOLD_S } from "../../src/daemon/foundations/click-error";
 import { daemonClock } from "../../src/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -25,7 +36,10 @@ import {
 } from "../../src/utils/event-hold";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import { hearingEvents } from "../helpers/renderers";
-import { fakeLauncher, type FakeLauncher } from "../../scripts/lib/draw-fixtures/fake-launcher";
+import {
+  fakeLauncher,
+  type FakeLauncher,
+} from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
 import { TEST_ENV } from "../helpers/session-environment";
 import { logLines } from "../../src/daemon/log";
@@ -54,10 +68,7 @@ import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
 import { drawnRenders } from "../../scripts/lib/daemon/log";
 import { linkUrls } from "../helpers/frame";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { heldClock } from "../helpers/held-clock";
 import { openedOn } from "../helpers/opened-connection";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
@@ -145,35 +156,43 @@ describe("a daemon in this worker", () => {
   test.each([
     { verb: VERB_COPY, bin: "/usr/bin/pbcopy" },
     { verb: VERB_OPEN_VSCODE, bin: "/usr/bin/open" },
-  ] as const)("the bar swallows a repeated $verb click without a warning", async ({ verb, bin }) => {
-    const sid = "rate-limited-desktop-click";
-    // The launcher measures both clicks in the same interval. Its fake child
-    // exits on the normal event loop, while the daemon's request clock runs.
-    const startedAt = systemTimekeeper.monotonic();
-    let fake: FakeLauncher | undefined;
-    daemon = startDaemon(env, {
-      launcher: (own) => {
-        const launcher = fakeLauncher(
-          { ...systemTimekeeper, monotonic: () => startedAt },
-          own,
-        );
-        launcher.spawner.program((program) => program === bin, exits());
-        fake = launcher;
-        return launcher.launcher;
-      },
-    });
-    await render(daemon, sid, projectDir);
-    const url = drawnLink(daemon, effectsUrl([
-      { verb, args: ["fixture"] },
-      { verb: VERB_SET_STATE, args: [sid, "padding", "4"] },
-    ]));
-    await click(daemon, url);
-    await click(daemon, url);
+  ] as const)(
+    "the bar swallows a repeated $verb click without a warning",
+    async ({ verb, bin }) => {
+      const sid = "rate-limited-desktop-click";
+      // The launcher measures both clicks in the same interval. Its fake child
+      // exits on the normal event loop, while the daemon's request clock runs.
+      const startedAt = systemTimekeeper.monotonic();
+      let fake: FakeLauncher | undefined;
+      daemon = startDaemon(env, {
+        launcher: (own) => {
+          const launcher = fakeLauncher(
+            { ...systemTimekeeper, monotonic: () => startedAt },
+            own,
+          );
+          launcher.spawner.program((program) => program === bin, exits());
+          fake = launcher;
+          return launcher.launcher;
+        },
+      });
+      await render(daemon, sid, projectDir);
+      const url = drawnLink(
+        daemon,
+        effectsUrl([
+          { verb, args: ["fixture"] },
+          { verb: VERB_SET_STATE, args: [sid, "padding", "4"] },
+        ]),
+      );
+      await click(daemon, url);
+      await click(daemon, url);
 
-    const after = await render(daemon, sid, projectDir);
-    expect(indicatorOf(after)).toBeNull();
-    expect(fake?.started().filter((item) => item.bin === bin)).toHaveLength(1);
-  });
+      const after = await render(daemon, sid, projectDir);
+      expect(indicatorOf(after)).toBeNull();
+      expect(fake?.started().filter((item) => item.bin === bin)).toHaveLength(
+        1,
+      );
+    },
+  );
 
   // [LAW:verifiable-goals] An answer carries a failed click's error only once
   // it has flushed. Past the hold, an error an answer carried is over, and one
@@ -187,7 +206,10 @@ describe("a daemon in this worker", () => {
     await render(daemon, sid, projectDir);
     await refusedClick(
       daemon,
-      drawnLink(daemon, effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "no-such-key", "x"] }])),
+      drawnLink(
+        daemon,
+        effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "no-such-key", "x"] }]),
+      ),
       "bad-request",
     );
     await render(daemon, sid, projectDir);
@@ -477,14 +499,40 @@ describe("a daemon in this worker", () => {
     expect(asked).toBeGreaterThan(1);
   });
 
+  // [LAW:no-silent-failure] A file the load leaves out is drawn as a ⚠ beside
+  // the settings door, and the page it opens names the file and why.
+  test("a config file that does not load is the bar's ⚠, naming the file", async () => {
+    writeFileSync(userConfig, "{ not json5");
+    daemon = startDaemon(env);
+    const request = renderBody("broken-user-file", projectDir);
+    const bar = await frameRequest(daemon, request);
+    expect(indicatorOf(bar)).toBe("⚠ 1");
+    const pages = await readDiagnostics(
+      daemon,
+      "broken-user-file",
+      projectDir,
+      bar,
+    );
+    expect(pages.map((page) => page.text.replace(/\s+/g, " "))).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `${userConfig.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*JSON5 syntax error`,
+        ),
+      ),
+    ]);
+  });
+
   test("session fixtures report only their declared environment to the daemon", async () => {
-    writeFileSync(userConfig, `{
+    writeFileSync(
+      userConfig,
+      `{
       variables: {
         worker: { kind: "env", name: "JEST_WORKER_ID", default: "unset" },
       },
       segments: { probe: { template: 'session worker={{ .worker }}' } },
       root: "probe",
-    }`);
+    }`,
+    );
     // The daemon's own process has the variable, so `unset` is the session's.
     expect(process.env.JEST_WORKER_ID).toBeDefined();
     daemon = startDaemon(env);
@@ -540,11 +588,14 @@ describe("a daemon in this worker", () => {
     // the change was lost.
     await click(daemon, openOnMain);
     await eventually(
-      async () =>
-        indicatorOf(await frameRequest(daemon!, asOther)) === "⚠ 1",
+      async () => indicatorOf(await frameRequest(daemon!, asOther)) === "⚠ 1",
       "the lost write said on the bar",
     );
-    urlWriting(await frameRequest(daemon, asOther), SETTINGS_ANCHOR, SETTINGS_OPEN);
+    urlWriting(
+      await frameRequest(daemon, asOther),
+      SETTINGS_ANCHOR,
+      SETTINGS_OPEN,
+    );
     await eventually(
       () =>
         logLines(daemon!.log).some((line) =>
@@ -560,11 +611,14 @@ describe("a daemon in this worker", () => {
     const session = "desktop-worktree";
     const bundle = path.join(projectDir, "worktree.mjs");
     writeFileSync(bundle, "// in-process fixture bundle");
-    writeFileSync(userConfig, `{
+    writeFileSync(
+      userConfig,
+      `{
       actions: { readout: { copy: "drawn clipboard contents" } },
       segments: { readout: { template: '{{ action "readout" "copy" }}' } },
       root: { h: ["readout"] },
-    }`);
+    }`,
+    );
     let fake: FakeLauncher | undefined;
     daemon = startDaemon(env, {
       host: hostOf({ ...env, CANDYBAR_DESKTOP_PROOF: "daemon" }),
@@ -577,7 +631,11 @@ describe("a daemon in this worker", () => {
       },
     });
     const frame = await frameRequest(daemon, {
-      ...renderBody(session, projectDir, {}, ["cc-candybar", "--config", userConfig]),
+      ...renderBody(session, projectDir, {}, [
+        "cc-candybar",
+        "--config",
+        userConfig,
+      ]),
       env: {
         ...TEST_ENV,
         CC_CANDYBAR_NAME: "worktree",
@@ -588,29 +646,39 @@ describe("a daemon in this worker", () => {
     const copy = findUrl(linkUrls(frame), (effects) =>
       effects.some(({ verb }) => verb === VERB_COPY),
     );
-    if (copy === undefined) throw new Error("the named renderer drew no copy action");
+    if (copy === undefined)
+      throw new Error("the named renderer drew no copy action");
 
     const otherCwd = path.join(projectDir, "primary");
     mkdirSync(otherCwd);
     await frameRequest(daemon, {
-      ...renderBody("desktop-primary", otherCwd, {}, ["cc-candybar", "--config", userConfig]),
+      ...renderBody("desktop-primary", otherCwd, {}, [
+        "cc-candybar",
+        "--config",
+        userConfig,
+      ]),
       env: { ...TEST_ENV, CANDYBAR_DESKTOP_PROOF: "other-session" },
     });
     await click(daemon, copy);
 
-    const legacy = drawnLink(daemon, effectsUrl([
-      { verb: VERB_OPEN_VSCODE, args: ["legacy-target"] },
-    ]));
+    const legacy = drawnLink(
+      daemon,
+      effectsUrl([{ verb: VERB_OPEN_VSCODE, args: ["legacy-target"] }]),
+    );
     await click(daemon, legacy);
 
-    const desktop = fake?.started().filter(
-      ({ bin }) => bin === "/usr/bin/pbcopy" || bin === "/usr/bin/open",
-    );
-    expect(desktop?.map(({ bin, options }) => ({
-      bin,
-      cwd: options.cwd,
-      marker: options.env?.CANDYBAR_DESKTOP_PROOF,
-    }))).toEqual([
+    const desktop = fake
+      ?.started()
+      .filter(
+        ({ bin }) => bin === "/usr/bin/pbcopy" || bin === "/usr/bin/open",
+      );
+    expect(
+      desktop?.map(({ bin, options }) => ({
+        bin,
+        cwd: options.cwd,
+        marker: options.env?.CANDYBAR_DESKTOP_PROOF,
+      })),
+    ).toEqual([
       { bin: "/usr/bin/pbcopy", cwd: projectDir, marker: "session" },
       { bin: "/usr/bin/open", cwd: undefined, marker: "daemon" },
     ]);

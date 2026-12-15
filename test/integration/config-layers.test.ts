@@ -36,6 +36,7 @@ import { applyLayoutOp } from "../../src/renderer/config-file-store";
 import { walkNodes } from "../../src/config/dsl-types";
 import { fragmentNode } from "../../src/config/root";
 import { textOf, type Frame } from "../../src/render/frame";
+import { unreadNeighbourWithholds } from "../../src/config/presets";
 import { EDITS_IN_PLACE, layerNow } from "../helpers/history-step";
 
 let dir: string;
@@ -184,6 +185,33 @@ test("save-as-preset never mints a name a project layer declares", () => {
     [],
   );
   expect(name).toBe("custom-2");
+});
+
+// [LAW:no-silent-failure] A name minted beside a file nobody can read could be
+// one that file holds, so the save is refused, naming the file, and nothing
+// is written.
+test("save-as-preset beside a project layer that cannot be read is refused, naming it", () => {
+  const layer = projectLayer("user");
+  const project = layer.snapshot.chain.find(({ role }) => role === "project");
+  expect(project).toBeDefined();
+  const record = jest.fn();
+  expect(() =>
+    writePreset(
+      {
+        read: (file) =>
+          file === project?.path
+            ? { kind: "unreadable", error: "EACCES" }
+            : EDITS_IN_PLACE.read(file),
+        record,
+      },
+      layer,
+      "default",
+      {},
+      [],
+      [],
+    ),
+  ).toThrow(`refused: ${unreadNeighbourWithholds(project!.path)}`);
+  expect(record).not.toHaveBeenCalled();
 });
 
 // A file above the user's inherits what the user's file says: a structural

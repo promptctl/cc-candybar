@@ -328,7 +328,7 @@ describe("71o.1 — inline literal option domain (from: [...])", () => {
 // ─── Registry-backed domains are open (candybar-config-engine-71o.1) ───────────
 // Acceptance: adding a domain is DATA (a registerOptionDomain call), never a
 // touch to action.ts / loader/actions.ts / render/action.ts /
-// daemon/foundations/state-validators.ts — this test proves it by registering a
+// config/gates/state-validators.ts — this test proves it by registering a
 // brand-new domain and driving it through the exact same `from:` seam
 // "themes"/"endcaps" use, with zero special-casing anywhere in that path.
 

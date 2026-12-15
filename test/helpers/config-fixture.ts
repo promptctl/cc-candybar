@@ -87,7 +87,6 @@ export async function renderConfig(
     );
     warnings.push(...pending.map((name) => `source still pending: ${name}`));
     const errors = [
-      ...prepared.brokenFiles,
       ...failures,
       ...prepared.droppedPlugins.map(droppedPluginNotice),
     ];
