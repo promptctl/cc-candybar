@@ -680,8 +680,9 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     session.attach((execute,interrupt)=>{
       run=execute;
       stop=interrupt;
-      return {begin(){},close(){},write(text){output.push(text)}};
+      return {columns:36,begin(){},close(){},write(text){output.push(text)}};
     });
+    assert.match(output.join("\\n"),/hour\\.\\nNobody/);
     const first=view.source;
     const activate=async label=>{
       const f=await until(label);
@@ -786,7 +787,15 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.match(initial,/Server running/);
     assert.match(initial,/1 warn/);
     assert.match(initial,/2 pass · 2 fail/);
-    await until("0 tokens");
+    // [LAW:behavior-not-structure] At the large-font width, Tests and
+    // Context must fit beside the readings they describe.
+    size.width = 96;
+    const fitted = await until("0 tokens");
+    size.width = 120;
+    assert.equal(fitted.lines.length, 2, text(fitted));
+    const rows = fitted.lines.map(line => text({ lines: [line] }));
+    assert.match(rows[0], /Server running.*Boot · 1 warn.*Tests · 2 pass · 2 fail/);
+    assert.match(rows[1], /health 503.*0 tokens.*Context 0/);
     await until(/503 · (?!1\\/1 )([0-9]+)\\/\\1 failed/);
     const brokenZip = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),original);
@@ -794,8 +803,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(view.page.status,404);
     session.attach(execute=>{
       run=execute;
-      return { begin(){}, close(){}, write(line){output.push(line)}, submit:execute };
+      return { columns:96, begin(){}, close(){}, write(line){output.push(line)}, submit:execute };
     });
+    assert.match(output.join("\\n"),/hour\\. Nobody/);
     const action=async(label)=>{
       const frame=await until(label);
       const link=frame.lines.flat().find(c=>c.link?.label.includes(label))?.link;
@@ -857,7 +867,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(view.source,repaired);
     assert.equal(view.page.body,repaired);
     assert.equal(view.draft,undefined);
-    assert.match(text(await until("/health 200")),/4 pass · 0 fail/);
+    assert.match(text(await until("/health 200")),/Boot · Clean.*4 pass · 0 fail/);
     await action("/health");
     assert.match(output.at(-1),/200 .*ready/);
     await action("Tests ·");

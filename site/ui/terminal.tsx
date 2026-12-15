@@ -10,8 +10,15 @@ import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
 
+export interface WorkspaceOptions {
+  font: number | undefined;
+  light: boolean;
+  columns: number;
+  titlebar: (controls: ReactNode) => ReactNode;
+}
+
 interface Props {
-  children?: ReactNode | ((options: { font: number; light: boolean; columns: number }) => ReactNode);
+  children?: ReactNode | ((options: WorkspaceOptions) => ReactNode);
   copy: (s: string) => Promise<void>;
   title?: string;
   player: Player;
@@ -60,48 +67,56 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
     observer.observe(bounds.current!);
     return () => observer.disconnect();
   }, [player, columns, font, embedded]);
+  function titlebar(controls?: ReactNode) {
+    return (
+      <>
+        <div className="titlebar">
+          <div className="lights" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+          <span>
+            {title ?? (
+              <>
+                tidepool <b>/</b> Claude Code
+              </>
+            )}
+          </span>
+          {controls}
+          <button
+            type="button"
+            ref={button}
+            data-inspect
+            aria-controls="inspect"
+            aria-expanded={inspect}
+            onClick={() => {
+              if (picking) close();
+              else {
+                inspectBar(true);
+                pick(true);
+                select(undefined);
+              }
+            }}
+          >
+            <Icon name="builder" /> {picking ? "Cancel" : "Inspect"}
+          </button>
+        </div>
+        {picking && (
+          <div className="pick-help" role="status">
+            Pick a reading or workspace pane. Tab to focus, Enter to inspect, Esc to exit.
+          </div>
+        )}
+      </>
+    );
+  }
   return (
     <div className="terminal">
-      <div className="titlebar">
-        <div className="lights" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-        <span>
-          {title ?? (
-            <>
-              tidepool <b>/</b> Claude Code
-            </>
-          )}
-        </span>
-        <button
-          type="button"
-          ref={button}
-          data-inspect
-          aria-controls="inspect"
-          aria-expanded={inspect}
-          onClick={() => {
-            if (picking) close();
-            else {
-              inspectBar(true);
-              pick(true);
-              select(undefined);
-            }
-          }}
-        >
-          <Icon name="builder" /> {picking ? "Cancel" : "Inspect"}
-        </button>
-      </div>
-      {picking && (
-        <div className="pick-help" role="status">
-          Pick a reading or workspace pane. Tab to focus, Enter to inspect, Esc to exit.
-        </div>
-      )}
+      {!embedded && titlebar()}
       <Picker.Provider value={picking ? choose : null}>
         <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
           {embedded ? (
-            children({ font: font ?? 14, light, columns })
+            children({ font, light, columns, titlebar })
           ) : children ? (
             <>{children}</>
           ) : (

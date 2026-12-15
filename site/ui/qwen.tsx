@@ -7,7 +7,8 @@ import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Files, Guide } from "../guide-api";
 import { openSession, type Page, type View } from "./session";
 import { Target, Picker } from "./inspect";
-import { Tour } from "./tour";
+import { Pointer, useTour } from "./tour";
+import type { WorkspaceOptions } from "./terminal";
 import { Bar } from "./bar";
 import type { HitMap } from "./grid";
 import type { openConsole } from "./console";
@@ -41,6 +42,7 @@ function Editor({ source, draft, previous }: Pick<View, "draft" | "source" | "pr
   return (
     <Target area="editor" className="source-file">
       <div className="pane-heading">
+        <Pointer>Text view</Pointer>
         <b>index.html</b>
         <span>{draft !== undefined ? "Qwen writing…" : "Read only"}</span>
       </div>
@@ -89,6 +91,7 @@ function Preview({ page, styles, navigate }: { page: Page | null; styles: string
         <button onClick={() => navigate("/")} aria-label="Homepage" disabled={!page}>
           ⌂
         </button>
+        <Pointer>Web app</Pointer>
         <b>afterglow.local{page?.path ?? "/"}</b>
         <span>{page ? page.status : "Offline"}</span>
         <button onClick={() => navigate(page?.path ?? "/")} aria-label="Reload page" disabled={!page}>
@@ -116,18 +119,15 @@ function Preview({ page, styles, navigate }: { page: Page | null; styles: string
   );
 }
 
-interface Props {
+interface Props extends WorkspaceOptions {
   player: Player;
   screen: Screen | null;
-  columns: number;
-  font: number;
-  light: boolean;
   guide: Guide;
   files: Files;
   reset: () => void;
 }
 
-export function Qwen({ guide, files, reset, player, screen, font, light, columns }: Props) {
+export function Qwen({ guide, files, reset, player, screen, font, light, columns, titlebar }: Props) {
   const shell = useRef<ReturnType<typeof openConsole> | null>(null);
   const [map, present] = useState<HitMap | null>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -137,6 +137,7 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
   const [error, fail] = useState("");
   const [requirement, report] = useState("Checking WebGPU…");
   const [ready, setReady] = useState(false);
+  const tour = useTour(!!picking, { requirement, progress: view?.progress, loaded: view?.loaded });
   useLayoutEffect(() => {
     let disposed = false;
     let reason = "Checking WebGPU…";
@@ -167,64 +168,82 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
     };
   }, [guide, files, player]);
   useLayoutEffect(() => {
-    shell.current?.draw(screen, font, light, columns);
+    shell.current?.draw(screen, light, columns);
   }, [screen, ready, font, light, columns]);
+  useLayoutEffect(() => {
+    if (tour.map) shell.current?.showPrompt();
+  }, [tour.map]);
   return (
     <div className="lab">
-      <div className="lab-tools">
-        <strong>~/afterglow</strong>
-        <Tour
-          available={!!map && !picking}
-          model={requirement || view?.progress || (view?.loaded ? "Qwen is ready" : "")}
-        />
-        <Target area="model">
-          <button
-            className="load-model"
-            onClick={() => void session.current?.load()}
-            disabled={!ready || !!requirement || view?.loaded || !!view?.progress}
-          >
-            {requirement ? "Qwen unavailable" : view?.loaded ? "Qwen ready" : view?.progress || "Load Qwen"}
-          </button>
-        </Target>
-        <span className="model-note" role="status">
-          {requirement || (view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB")}
-        </span>
-        {!view?.progress && (
-          <Target area="reset">
-            <button onClick={reset} disabled={!view}>
-              Reset
+      {titlebar(
+        <div className="lab-tools">
+          {tour.control}
+          <Target area="model">
+            <button
+              className="load-model"
+              aria-describedby="qwen-requirements"
+              onClick={() => {
+                tour.dismiss();
+                void session.current?.load();
+              }}
+              disabled={!ready || !!requirement || view?.loaded || !!view?.progress}
+            >
+              {view?.loaded ? "Qwen ready" : view?.progress || "Load Qwen"}
             </button>
           </Target>
-        )}
-      </div>
-      <div className="studio">
-        <div className="agent-shell">
-          <Target area="prompt">
-            <div className="pane-heading">
-              <b>Terminal</b>
-              <span>Qwen2.5 Coder · local</span>
+          <span className="model-note" id="qwen-requirements" role="status">
+            {requirement || (view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB")}
+          </span>
+          {!view?.progress && (
+            <Target area="reset">
+              <button onClick={reset} disabled={!view}>
+                Reset
+              </button>
+            </Target>
+          )}
+        </div>,
+      )}
+      <div className="lab-body">
+        {tour.panel}
+        <div className="workspace">
+          {tour.invitation}
+          <div className="studio" inert={!!tour.invitation} data-map={tour.map || undefined}>
+            <div className="agent-shell">
+              <Target area="prompt">
+                <div className="pane-heading">
+                  <Pointer>Terminal</Pointer>
+                  <b>Terminal</b>
+                  <span>Qwen2.5 Coder · local</span>
+                </div>
+                <div
+                  ref={host}
+                  style={{ fontSize: font }}
+                  className="shell-host"
+                  aria-label="Qwen terminal"
+                />
+                {error && (
+                  <p className="error" role="alert">
+                    {error}
+                  </p>
+                )}
+              </Target>
+              <div className="bounds grid-links" style={map?.style}>
+                {map && <Pointer>Candybar</Pointer>}
+                {map && <Bar display={map.display} boxes={map.boxes} player={player} />}
+              </div>
             </div>
-            <div ref={host} className="shell-host" aria-label="Qwen terminal" />
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
+            {view && (
+              <>
+                <Preview
+                  page={view.page}
+                  styles={files["poster.css"]!}
+                  navigate={(path) => session.current?.navigate(path)}
+                />
+                <Editor source={view.source} previous={view.previous} draft={view.draft} />
+              </>
             )}
-          </Target>
-          <div className="bounds grid-links" style={map?.style}>
-            {map && <Bar display={map.display} boxes={map.boxes} player={player} />}
           </div>
         </div>
-        {view && (
-          <>
-            <Preview
-              page={view.page}
-              styles={files["poster.css"]!}
-              navigate={(path) => session.current?.navigate(path)}
-            />
-            <Editor source={view.source} previous={view.previous} draft={view.draft} />
-          </>
-        )}
       </div>
     </div>
   );

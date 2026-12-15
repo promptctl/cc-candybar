@@ -12,6 +12,7 @@ export function openConsole(
   resize: (cols: number) => void,
   present: (map: HitMap | null) => void,
 ) {
+  const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
   const terminal = new Terminal({
     allowProposedApi: true,
     theme: {
@@ -21,7 +22,7 @@ export function openConsole(
       selectionBackground: "#544576",
     },
     fontFamily: 'Powerline, Menlo, Consolas, "Liberation Mono", monospace',
-    fontSize: 14,
+    fontSize: fontSize(),
     lineHeight: 1.36,
     cursorBlink: true,
     cursorStyle: "bar",
@@ -48,10 +49,12 @@ export function openConsole(
   const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
   let columns = 0;
   function measure(screen: Screen | null) {
+    const font = fontSize();
+    if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
     const dims = fit.proposeDimensions();
     const cols = columns || dims?.cols || terminal.cols;
-    // Keep the initial ticket and prompt visible above even a wrapped bar.
-    const minimum = (screen?.width === cols ? screen.display.lines.length : 0) + 6;
+    // Reserve a heading, two ticket lines, the hint and the prompt above a wrapped bar.
+    const minimum = (screen?.width === cols ? screen.display.lines.length : 0) + 5;
     const rowHeight = grid.getBoundingClientRect().height / terminal.rows;
     host.style.minHeight = Math.ceil(rowHeight * minimum) + "px";
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
@@ -63,11 +66,14 @@ export function openConsole(
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);
   return {
+    get columns() {
+      return terminal.cols;
+    },
+    showPrompt: () => terminal.scrollToBottom(),
     begin: shell.begin,
     write: shell.write,
-    draw(next: Screen | null, font: number, light: boolean, width: number) {
+    draw(next: Screen | null, light: boolean, width: number) {
       columns = width;
-      if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
       const background = light ? "#fbf9f3" : "#191923";
       if (terminal.options.theme?.background !== background)
         terminal.options.theme = {

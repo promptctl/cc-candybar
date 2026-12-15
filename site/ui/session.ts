@@ -44,7 +44,7 @@ class Usage {
   }
 }
 
-type Shell = Pick<ReturnType<typeof openConsole>, "write" | "begin" | "close">;
+type Shell = Pick<ReturnType<typeof openConsole>, "columns" | "write" | "begin" | "close">;
 export interface Page {
   path: string;
   status: number;
@@ -311,9 +311,10 @@ export function openSession(
         console.write(message, "note");
       });
       unbind = guide.bindActions(actions);
-      console.write("INBOX   ·   Box office", "heading");
-      console.write("“" + incident + "”");
-      console.write("\nMessage Qwen or type /help.", "note");
+      console.write("INBOX · Box office", "heading");
+      const ticket = "“" + incident + "”";
+      console.write(ticket.length <= console.columns ? ticket.replaceAll("\n", " ") : ticket);
+      console.write("Message Qwen or type /help.", "note");
       console.begin();
     },
     close() {

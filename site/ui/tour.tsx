@@ -1,173 +1,181 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
 
-// [LAW:one-source-of-truth] Highlight the mounted panes and their actual
-// controls. The tour never drives the session to manufacture a screenshot.
-const stops = [
-  [
-    "[data-area=prompt]",
-    "A message from the box office",
-    "Doors open in an hour. Nobody can get tickets. Your job is to get the site working. This terminal is where you’ll see evidence and talk to Qwen.",
-  ],
-  [
-    ".bounds",
-    "Start with Candybar",
-    "The statusline already monitors the app, even with Qwen idle. Select a reading to see evidence in the terminal or reveal a related action.",
-  ],
-  [
-    "[data-area=preview]",
-    "Try the site",
-    "This is the running homepage. Follow a link and watch the address and response code. Use the house icon to come back.",
-  ],
-  [
-    "[data-area=editor]",
-    "Watch the file change",
-    "This read-only pane shows index.html. When Qwen edits it, you’ll see the draft. Each save changes what the server serves and checks.",
-  ],
-  [
-    "[data-area=model]",
-    "Bring in Qwen",
-    "Qwen runs locally with WebGPU and half-precision shaders. The first download is about 870 MB. Use Load Qwen or send a first request to begin. The tour won’t download anything.",
-  ],
-  [
-    "[data-area=prompt]",
-    "Ask your own question",
-    "Click the terminal, type a request at ❯ and press Enter. Watch Candybar for tool activity and usage. Ctrl+C interrupts the turn.",
-  ],
-  [
-    "[data-inspect]",
-    "Take a reading home",
-    "Use Inspect to pick any segment for its template, live inputs and working config. Pick a workspace control to learn what it does without activating it.",
-  ],
-] as const;
 const storageKey = "afterglow-tour:" + location.pathname;
-function firstVisit() {
+type Stage = "offer" | "closed" | 1 | 2 | 3;
+
+function firstVisit(): Stage {
   try {
-    return localStorage.getItem(storageKey) === null;
+    if (localStorage.getItem(storageKey)) return "closed";
   } catch {
-    return true;
+    /* The workspace still works without persistent storage. */
   }
+  return "offer";
 }
 
-export function Tour({ available, model }: { available: boolean; model: string }) {
-  const [step, go] = useState<number | null>(() => (firstVisit() ? 0 : null));
-  const modal = useRef<HTMLDialogElement>(null);
+interface Model {
+  requirement: string;
+  progress?: string;
+  loaded?: boolean;
+}
+
+function firstRequest({ requirement, progress, loaded }: Model) {
+  if (requirement)
+    return "Try buying a ticket, then open Tests in Candybar to see what failed. The site and its checks work without Qwen.";
+  if (progress)
+    return "Follow Qwen’s progress in Candybar. Try buying a ticket in the web app to check the result.";
+  return (
+    "Try buying a ticket. " +
+    (loaded ? "Type" : "Choose Load Qwen, then type") +
+    " a request in the terminal and press Enter. Check the result in the web app."
+  );
+}
+
+// [LAW:one-source-of-truth] A label moves with its pane. The Candybar
+// arrow uses the same box as the interactive cells, even after a reflow.
+export function Pointer({ children }: { children: string }) {
+  return (
+    <span className="tour-pointer" aria-hidden="true">
+      <svg
+        viewBox="0 0 46 28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M44 3 Q15 2 4 23 M3 12 L3 24 L15 23" />
+      </svg>
+      {children}
+    </span>
+  );
+}
+
+export function useTour(picking: boolean, model: Model) {
+  const [stage, set] = useState(firstVisit);
+  const panel = useRef<HTMLDivElement>(null);
   const replay = useRef<HTMLButtonElement>(null);
-  const stop = step === null || !available ? null : stops[step]!;
-  function finish() {
-    go(null);
+  const returnFocus = useRef(false);
+  const active = typeof stage === "number";
+
+  function dismiss() {
+    set("closed");
     try {
       localStorage.setItem(storageKey, "seen");
     } catch {
-      /* A private tab can replay without storage. */
+      /* Dismissal still lasts for this session. */
     }
-    modal.current?.close();
-    replay.current?.focus({ preventScroll: true });
+  }
+  function finish() {
+    returnFocus.current = true;
+    dismiss();
   }
   useLayoutEffect(() => {
-    if (!stop) return;
-    const card = modal.current!;
-    const target = card.closest(".terminal")!.querySelector<HTMLElement>(stop[0])!;
-    if (!card.open) card.showModal();
-    function place() {
-      const box = target.getBoundingClientRect();
-      const { innerWidth: w, innerHeight: h } = window;
-      const width = card.offsetWidth,
-        height = card.offsetHeight;
-      const side = box.right + width + 36 < w || box.left > width + 36;
-      const clamp = (v: number, max: number) => Math.max(10, Math.min(v, max - 10));
-      const x = side
-        ? box.right + width + 36 < w
-          ? box.right + 20
-          : box.left - width - 20
-        : box.left + (box.width - width) / 2;
-      const y = side
-        ? box.top + (box.height - height) / 2
-        : box.top > height + 28
-          ? box.top - height - 18
-          : box.bottom + 18;
-      card.style.left = clamp(x, w - width) + "px";
-      card.style.top = clamp(y, h - height) + "px";
-      const ring = card.querySelector<HTMLElement>(".spot")!;
-      Object.assign(ring.style, {
-        left: box.left - 3 + "px",
-        top: box.top - 3 + "px",
-        width: box.width + 6 + "px",
-        height: box.height + 6 + "px",
-      });
-    }
-    const frame = requestAnimationFrame(() => {
-      const rect = target.getBoundingClientRect();
-      if (
-        rect.top < 12 ||
-        rect.bottom > innerHeight - 12 ||
-        (rect.top < card.offsetHeight + 30 &&
-          innerHeight - rect.bottom < card.offsetHeight + 30 &&
-          rect.width + card.offsetWidth + 36 > innerWidth)
-      )
-        window.scrollBy({ top: rect.top - 16, behavior: "instant" });
-      place();
-      card.querySelector<HTMLElement>(".tour-next")!.focus({ preventScroll: true });
-    });
-    const observer = new ResizeObserver(place);
-    observer.observe(target);
-    observer.observe(card);
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-    };
-  }, [stop]);
+    if (picking && stage !== "closed") dismiss();
+  }, [picking, stage]);
 
-  const next = () => (step === stops.length - 1 ? finish() : go((step ?? 0) + 1));
-  return (
-    <>
-      <button type="button" ref={replay} onClick={() => go(0)} disabled={!available}>
-        Tour
+  useLayoutEffect(() => {
+    if (returnFocus.current) {
+      returnFocus.current = false;
+      replay.current?.focus({ preventScroll: true });
+    }
+    if (!active) return;
+    const card = panel.current!;
+    card.querySelector<HTMLButtonElement>(".tour-next")!.focus({ preventScroll: true });
+    // On a short display the map needs the space the tool row takes.
+    const lab = card.closest(".lab")!;
+    if (lab.clientHeight <= innerHeight) lab.scrollIntoView({ block: "nearest" });
+    else (stage === 2 ? card : lab).scrollIntoView({ block: "start" });
+  }, [active, stage]);
+
+  const next = () => (stage === 3 ? finish() : set(stage === 1 ? 2 : 3));
+  const back = () => set(stage === 3 ? 2 : 1);
+
+  return {
+    dismiss,
+    map: stage === 2,
+    control: !active && (
+      <button
+        ref={replay}
+        type="button"
+        onClick={stage === "closed" ? () => set(1) : finish}
+        disabled={picking}
+      >
+        {stage === "closed" ? "Tour" : "Skip tour"}
       </button>
-      <dialog
+    ),
+    // [LAW:effects-at-boundaries] A click inside the preview iframe cannot
+    // bubble out. One sibling button receives the first gesture over all panes.
+    invitation: stage === "offer" && (
+      <button className="tour-start" type="button" onClick={() => set(1)}>
+        <span>
+          Start tour <Icon name="next" />
+        </span>
+      </button>
+    ),
+    panel: active && (
+      <div
         className="tour"
-        ref={modal}
-        aria-labelledby="tour-title"
-        aria-describedby="tour-text"
-        onCancel={finish}
+        role="region"
+        aria-label="Workspace tour"
+        ref={panel}
         onKeyDown={(e) => {
-          if (e.key === "ArrowLeft" && step) go(step - 1);
+          if (e.key === "Escape") finish();
+          if (e.key === "ArrowLeft" && stage > 1) back();
           if (e.key === "ArrowRight") next();
         }}
       >
-        {stop && step !== null && (
-          <>
-            <div className="spot" aria-hidden="true" />
-            <div className="tour-body" aria-live="polite">
-              <div className="tour-count">
-                Afterglow · {step + 1} / {stops.length}
-              </div>
-              <h3 id="tour-title">{stop[1]}</h3>
-              <p id="tour-text">
-                {stop[0] === "[data-area=model]" && model
-                  ? model + ". You can explore the website, open readings and inspect the bar at any time."
-                  : stop[2]}
-              </p>
-              <div className="tour-controls">
-                <button type="button" onClick={finish}>
-                  Skip tour
-                </button>
-                {step > 0 && (
-                  <button type="button" onClick={() => go(step - 1)}>
-                    Back
-                  </button>
-                )}
-                <button className="tour-next" type="button" onClick={next}>
-                  {step === stops.length - 1 ? "Explore" : "Next →"}
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-      </dialog>
-    </>
-  );
+        <div aria-live="polite" aria-atomic="true">
+          <div className="tour-heading">
+            <span>{stage} / 3</span>
+            <h3>
+              {stage === 1
+                ? "Run a coding agent in your browser"
+                : stage === 2
+                  ? "Your workspace"
+                  : "Get ticket sales working"}
+            </h3>
+          </div>
+          {stage === 1 && (
+            <p>
+              Use Qwen and Candybar to work on this web app. After the first download (about 870 MB), Qwen
+              runs 100% offline in your browser.
+            </p>
+          )}
+          {stage === 2 && (
+            <p>
+              Only Qwen can edit the source. Use Candybar to track Qwen’s session, the app’s status and test
+              results. Select a reading to rerun tests or restart the server.
+            </p>
+          )}
+          {stage === 3 && (
+            <p>
+              {firstRequest(model)} Use <strong>Inspect</strong> to see how a reading works.
+            </p>
+          )}
+        </div>
+        <div className="tour-controls">
+          {stage < 3 && (
+            <button className="tour-skip" type="button" onClick={finish}>
+              Skip tour
+            </button>
+          )}
+          {stage > 1 && (
+            <button type="button" onClick={back}>
+              Back
+            </button>
+          )}
+          <button className="tour-next" type="button" onClick={next}>
+            {stage === 3 ? (
+              "Done"
+            ) : (
+              <>
+                Next <Icon name="next" />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    ),
+  };
 }
