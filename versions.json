@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1124",
+      "ref": "refs/pull/1124/merge",
+      "sha": "61bfe020769f49e16d012897849dde9c0eeabaaa",
+      "timestamp": "2026-12-15T09:50:11.378Z",
+      "commits": [
+        {
+          "sha": "61bfe020769f49e16d012897849dde9c0eeabaaa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:48:57-07:00",
+          "message": "Merge 159fafecc70ba1d34a26f5d5739f5a74425f0556 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "159fafecc70ba1d34a26f5d5739f5a74425f0556",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:48:46-07:00",
+          "message": "test(frame-feed): read 'no wake' and a click's wake from the feed's wake counts, not arrival gaps\n\nThe idle-warning test inferred that the frame counting the warning was no\nwake of its own from a >500 ms arrival gap; a late previous idle frame made\nan ordinary draw look like a wake (CI run 49508705441, gap 35 ms). It now\nasserts the feed's closing summary counts no wake of any cause. The\nstill-bar click test's frame-before-a-period check, the other cause\ninference, now reads the interaction wake count; its latency bound is\nmeasured from the first click's send like the second's.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1123",
       "ref": "refs/pull/1123/merge",
       "sha": "7f4d5812aafa78ebe309a3fbb71e1efe70acc967",
