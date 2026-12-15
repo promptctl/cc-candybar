@@ -203,3 +203,51 @@ test("a full history of unproven reports still admits a genuine new owner", asyn
   expect(inspected.at(-1)!.length).toBeLessThan(300);
   authority.close();
 });
+
+test("a session whose agent ended gives up the pane it owns and claims nothing, while another session's claims stand", async () => {
+  const { authority: a, confirmed } = fixture();
+  a.observed(source.socket, view(1));
+  await a.report(source, { sid: A, pid: 51 });
+  a.report(source, { sid: TOOL, pid: 91 });
+  expect(a.session(source)).toBe(A);
+  a.sessionsEnded(new Set([A]));
+  expect(a.session(source)).toBeNull();
+  expect(confirmed.mock.calls).toEqual([
+    [source, A],
+    [source, null],
+  ]);
+  expect(a.candidates(source)).toEqual(new Set([TOOL]));
+});
+
+test("a session's end reads again only the panes it claimed or owned", async () => {
+  const { authority: a, inspected } = fixture();
+  a.observed(source.socket, view(1));
+  a.observed(other.socket, view(1));
+  await a.report(source, { sid: A, pid: 51 });
+  await a.report(other, { sid: TOOL, pid: 51 });
+  const otherOwner = a.session(other);
+  expect(a.candidates(other)).toEqual(new Set([TOOL]));
+  inspected.length = 0;
+  a.sessionsEnded(new Set([A]));
+  expect(inspected).toEqual([]);
+  expect(a.session(other)).toBe(otherOwner);
+  expect(a.candidates(other)).toEqual(new Set([TOOL]));
+});
+
+test("a read under way when its session ended does not hand the pane to it", async () => {
+  const read =
+    Promise.withResolvers<Awaited<ReturnType<SourceEdges["inspect"]>>>();
+  const confirmed = jest.fn();
+  const a = new TmuxSourceAuthority({
+    confirmed,
+    log: jest.fn(),
+    inspect: () => read.promise,
+  });
+  a.observed(source.socket, view(1));
+  const reported = a.report(source, { sid: A, pid: 51 });
+  a.sessionsEnded(new Set([A]));
+  read.resolve({ kind: "confirmed", sid: A });
+  await reported;
+  expect(a.session(source)).toBeNull();
+  expect(confirmed).not.toHaveBeenCalled();
+});

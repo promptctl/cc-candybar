@@ -81,6 +81,9 @@ export const LAUNCH_CATEGORIES = [
   // every replacement counts in daemon-stats.
   "lifeline",
   "tmux-status-migration",
+  // `cc-candybar launch` (src/agent-launch): the coding agent a person starts
+  // under the bar, once per command, on their terminal. Never in the daemon.
+  "agent.launch",
 ] as const;
 
 export type LaunchCategory = (typeof LAUNCH_CATEGORIES)[number];
@@ -132,6 +135,78 @@ export interface AsyncLaunchOpts extends LaunchOpts {
   signal?: AbortSignal;
 }
 
+// [LAW:types-are-the-program] A child given the terminal: it runs in its
+// starter's own process group, which the terminal's foreground holds, so what
+// a person types and the terminal's signals (interrupt, suspend, resize) reach
+// it as if started alone. Its streams are the starter's own, so nothing
+// captures its output and nothing times it out.
+export type ForegroundOpts = Pick<
+  LaunchOpts,
+  "cwd" | "environment" | "envOverlay" | "bin" | "category"
+> & { readonly args: readonly string[] };
+
+// [LAW:types-are-the-program] How a foreground child ended: it exited with a
+// code, or a signal ended it. Exactly one, so its status is total.
+export type ForegroundEnd =
+  | { readonly kind: "exit"; readonly code: number }
+  | { readonly kind: "signal"; readonly signal: NodeJS.Signals };
+
+// [LAW:types-are-the-program] Why a child never started, as the OS's refusal
+// means it: no program by that name, a program found that cannot run, a
+// working directory that is not there, one that is there and refuses entry,
+// or another failure the OS worded. The cause is the fact; its words are
+// `spawnFailureText`'s (src/proc/launch.ts).
+export type SpawnFailure =
+  | { readonly kind: "not-found"; readonly program: string }
+  | {
+      readonly kind: "not-runnable";
+      readonly program: string;
+      readonly code: string;
+    }
+  | {
+      readonly kind: "no-directory";
+      readonly dir: string;
+      readonly problem: "does not exist" | "is not a directory";
+    }
+  | {
+      readonly kind: "directory-denied";
+      readonly dir: string;
+      // The errno the OS refused entry with (EACCES, EPERM).
+      readonly code: string;
+    }
+  | { readonly kind: "failed"; readonly message: string };
+
+// [LAW:types-are-the-program] A foreground start: the running child, the
+// launcher declining to start one (its owner closed, its category's interval),
+// or the OS refusing it, with why.
+export type ForegroundStart =
+  | {
+      readonly kind: "started";
+      readonly pid: number;
+      readonly ended: Promise<ForegroundEnd>;
+      signal(sig: NodeJS.Signals): void;
+    }
+  | { readonly kind: "declined"; readonly error: string }
+  | {
+      readonly kind: "failed";
+      readonly failure: SpawnFailure;
+      readonly error: string;
+    };
+
+// [LAW:single-enforcer] The one rule for a variable set over an environment:
+// a value sets it, null unsets it. A launch's overlay and an agent command's
+// variables (src/agent-command.ts) both apply through here.
+export function overlaid<V extends string | undefined>(
+  base: Readonly<Record<string, V>>,
+  overlay: Iterable<readonly [name: string, value: string | null]>,
+): Record<string, V | string> {
+  const env: Record<string, V | string> = { ...base };
+  for (const [name, value] of overlay)
+    if (value === null) delete env[name];
+    else env[name] = value;
+  return env;
+}
+
 // Fixed tools get a launcher already bound to the context their caller owns.
 export interface ContextualLauncher {
   readonly launch: (
@@ -155,8 +230,7 @@ export type LaunchResult =
       // scope's fired;
       // "signal" means the OS or external killer ended the child for some
       // other reason (SIGKILL/SIGINT/SIGPIPE/SIGHUP/...); "non-zero" is a
-      // clean exit with a non-zero code; "spawn-error" is a failure before
-      // the child started; "rate-limited" means the primitive refused to
+      // clean exit with a non-zero code; "rate-limited" means the primitive refused to
       // spawn because the per-category minimum interval was not yet elapsed
       // — no child process was launched. "signal-refused" means the OS
       // refused the termination signal (EPERM: the child changed its real
@@ -170,7 +244,6 @@ export type LaunchResult =
         | "timeout"
         | "aborted"
         | "signal"
-        | "spawn-error"
         | "non-zero"
         | "rate-limited"
         | "signal-refused"
@@ -181,6 +254,18 @@ export type LaunchResult =
       exitCode: number | null;
       signal: NodeJS.Signals | null;
       error?: string;
+    }
+  // [LAW:types-are-the-program] A failure before the child started, with why
+  // as a value (SpawnFailure) and as the text a person reads.
+  | {
+      ok: false;
+      reason: "spawn-error";
+      failure: SpawnFailure;
+      stdout: string;
+      stderr: string;
+      exitCode: null;
+      signal: null;
+      error: string;
     };
 
 export type Failed = Extract<LaunchResult, { ok: false }>;
@@ -352,6 +437,11 @@ export interface Launcher {
   launchChannel(opts: ChannelOpts): Channel;
   launchDetachedSync(opts: LaunchOpts): LaunchResult;
   launchJobSync(opts: LaunchOpts, files: JobFiles): JobLaunch;
+  // Starts a child on the terminal, settling once it has started or could
+  // not. It dies with nothing but its own end, a signal sent to it, or its
+  // owner's close: no lifeline holds it, since it belongs to the person's
+  // job, whose terminal ends it.
+  launchForeground(opts: ForegroundOpts): Promise<ForegroundStart>;
   // Whether anything of the job's process group the launcher can still signal is
   // running. The group outlives its leader while the program runs, so a sh killed
   // on its own does not read as an ended job.

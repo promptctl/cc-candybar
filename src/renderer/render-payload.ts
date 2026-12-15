@@ -29,8 +29,8 @@ import {
   type BuildLineOptions,
 } from "../render/strip.js";
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
-import { agentOf, relaunchDriverOf } from "../agents/registry.js";
-import { resumeLineOf } from "../agents/launch.js";
+import { agentOf } from "../agents/registry.js";
+import { relaunchOf, resumeLineOf } from "../agents/launch.js";
 import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
 import {
@@ -1055,7 +1055,7 @@ export function composePayload(
       attached: launcherFollows(hints),
       ...(tmuxPane &&
         !launcherFollows(hints) &&
-        relaunchDriverOf(sighting.agent) !== null &&
+        relaunchOf(agentOf(sighting.agent)) !== null &&
         hints.parentPid === sighting.pid &&
         sighting.pid && { relaunchPid: sighting.pid }),
     },

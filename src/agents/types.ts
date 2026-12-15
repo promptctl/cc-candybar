@@ -4,6 +4,7 @@
 // or keeps a per-agent table of its own.
 
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
+import type { SlashLine } from "../claude-input/slash-line.js";
 import type {
   Environment,
   SessionVariables,
@@ -112,10 +113,6 @@ export type AgentActions =
   | {
       readonly kind: "pane";
       readonly driver: PromptDriver;
-      // Whether the renderer picker may relaunch the session under the
-      // attach launcher, which is Claude Code's relaunch: true only for an
-      // agent that runs as Claude Code does.
-      readonly attachRelaunch: boolean;
     };
 
 // How the statusline client relates to the agent: spawned by the agent
@@ -156,21 +153,78 @@ export interface TodayTarget {
   transcripts(fs: TranscriptListing): Promise<readonly DiscoveredTranscript[]>;
 }
 
+// [LAW:types-are-the-program] How a session the agent starts is named before
+// it reports, so the bar that sights it at birth names the session the
+// agent's own reports will: an id candybar chooses, matching `idPattern`
+// the agent accepts, passed after `idArgs`; or the agent's own process id
+// after `prefix`, the id its hook names a session with no conversation yet.
+// Only an agent that starts under an id candybar chooses can restart a
+// session in place, since a restart that finds nothing saved starts the same
+// session again under its id: its `relaunch` says how, or is null. Read
+// through `birthOf` and `relaunchOf`
+// (src/agents/launch.ts).
+export type SessionBirth =
+  | {
+      readonly by: "candybar";
+      readonly idArgs: readonly string[];
+      // The ids it starts under, as a regular expression's source.
+      readonly idPattern: string;
+      readonly relaunch: AgentRelaunch | null;
+    }
+  | { readonly by: "process"; readonly prefix: string };
+
 // [LAW:types-are-the-program] The facts that start an agent, as values: its
 // program (a name on PATH, or a path), the variables it always starts with,
 // the arguments that start it afresh, the arguments that come before a
 // conversation's id to continue that conversation (null for an agent that
-// cannot continue one), and the flag that passes it one added directory
-// (null for an agent that takes none, which starts without them). Where it
-// starts, its data directory's variable (sessionVariables.dataDir) and the
-// order of it all are the core's to apply, once, for every agent
-// (src/agents/launch.ts).
+// cannot continue one), the flag that passes it one added directory (null
+// for an agent that takes none, which starts without them), and how a
+// session it starts is named at birth. Where it starts, its data directory's
+// variable (sessionVariables.dataDir) and the order of it all are the core's
+// to apply, once, for every agent (src/agents/launch.ts).
 export interface AgentLaunch {
   readonly program: string;
   readonly env: ReadonlyArray<readonly [name: string, value: string]>;
   readonly startArgs: readonly string[];
   readonly resumeArgs: readonly string[] | null;
   readonly addDirFlag: string | null;
+  readonly birth: SessionBirth;
+}
+
+// What the agent's own option parser takes after a flag: nothing, exactly one
+// token, one token when the next does not start with `-`, or every token up
+// to the next that does.
+export type FlagArity = "none" | "one" | "optional" | "variadic";
+
+// What a restart does with an option the running session was started with:
+// carries it (a runtime option such as the model), drops it (a one-shot
+// action, or a choice of session the restart makes itself), or refuses to
+// restart a session started with it.
+export interface CarriedFlag {
+  readonly arity: FlagArity;
+  readonly carry: "keep" | "drop" | "refuse";
+}
+
+// [LAW:types-are-the-program] The facts restarting a running session under
+// the attach launcher reads from the agent: the variable its runtime reads a
+// preload option from; every option it takes, each spelling a row, with what
+// a restart does with it (an option missing from the table refuses the
+// restart, since nothing says what it does); the arguments that make the
+// program print its version and what that answer looks like, which proves the
+// launcher's preload starts it; the variables of the running session a new
+// process must not inherit; the line typed at its prompt that ends it; and
+// the part of a directory's path that marks one the agent removes as it
+// exits, where a session cannot restart.
+export interface AgentRelaunch {
+  readonly preloadVariable: string;
+  readonly carriedFlags: ReadonlyMap<string, CarriedFlag>;
+  readonly versionProbe: {
+    readonly args: readonly string[];
+    readonly answer: RegExp;
+  };
+  readonly strippedVariables: readonly string[];
+  readonly exitLine: SlashLine;
+  readonly managedDirMarker: string;
 }
 
 export interface AgentDefinition<Id extends string = string> {

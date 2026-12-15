@@ -17,10 +17,12 @@ import {
   type LaunchContext,
 } from "../../src/proc/launcher.js";
 import {
+  cannotRun,
   exits,
   floods,
   hangs,
   ignoring,
+  program,
   runsFor,
   shell,
 } from "../../src/proc/spawner-fake";
@@ -133,8 +135,12 @@ describe("a launch over a scripted OS", () => {
   test("a program nobody scripted fails to start, as a missing binary does", async () => {
     const r = rig();
     const result = await settled(r, r.launcher.launch(sh("anything")));
-    expect(result).toMatchObject({ ok: false, reason: "spawn-error" });
-    expect((result as { error: string }).error).toMatch(/ENOENT/);
+    expect(result).toMatchObject({
+      ok: false,
+      reason: "spawn-error",
+      failure: { kind: "not-found", program: "/bin/sh" },
+      error: "/bin/sh does not exist",
+    });
   });
 
   test("a program that outlives its timeout is ended and the reason is the timeout", async () => {
@@ -343,7 +349,8 @@ describe("an owner's launcher over a scripted OS", () => {
     );
     const owner = new AbortController();
     const { spawner } = fakeLauncher(clock, {
-      ...PROCESS_MAIN, inherited: {},
+      ...PROCESS_MAIN,
+      inherited: {},
       signal: owner.signal,
     });
     spawner.program((bin) => bin === "/bin/sh", runsFor(1000, exits(0)));
@@ -451,7 +458,8 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1_000_000));
     const closing = new AbortController();
     const { launcher, spawner, started } = fakeLauncher(clock, {
-      ...PROCESS_MAIN, inherited: {},
+      ...PROCESS_MAIN,
+      inherited: {},
       signal: closing.signal,
     });
     spawner.program(shell("sleep 60"), hangs());
@@ -512,4 +520,92 @@ test("closing a scripted fixture reaps its TERM-ignoring child and lifeline whil
   expect(
     await settled(second, second.launcher.launch(sh("work"))),
   ).toMatchObject({ ok: true, stdout: "next" });
+});
+
+describe("a launch on the terminal", () => {
+  const agent = {
+    ...OWNER_CONTEXT,
+    bin: "agent",
+    args: ["--go"],
+    envOverlay: { GONE: null, SET: "yes" },
+    category: "agent.launch" as const,
+  };
+  function terminal() {
+    const clock = heldClock(new Date(0));
+    const owner = new AbortController();
+    const fake = fakeLauncher(clock, {
+      ...PROCESS_MAIN,
+      inherited: { GONE: "inherited", KEPT: "inherited" },
+      signal: owner.signal,
+    });
+    const advance = async () => {
+      clock.advance(0);
+      await turns();
+    };
+    return { ...fake, owner, advance };
+  }
+
+  test("starts in its starter's group with the terminal, and reports how it ended", async () => {
+    const t = terminal();
+    t.spawner.program(program("agent"), exits(3));
+    const start = await t.launcher.launchForeground(agent);
+    if (start.kind !== "started") throw new Error(start.error);
+    const [spawn] = t.started();
+    expect(spawn).toMatchObject({
+      bin: "agent",
+      args: ["--go"],
+      pid: start.pid,
+    });
+    expect(spawn!.options).toMatchObject({ detached: false, stdio: "inherit" });
+    expect(spawn!.options.env).toEqual({ KEPT: "inherited", SET: "yes" });
+    await t.advance();
+    expect(await start.ended).toEqual({ kind: "exit", code: 3 });
+  });
+
+  test("a program that is not there never starts, and says it is not on PATH", async () => {
+    const t = terminal();
+    const pending = t.launcher.launchForeground(agent);
+    await t.advance();
+    expect(await pending).toEqual({
+      kind: "failed",
+      failure: { kind: "not-found", program: "agent" },
+      error: "agent is not on PATH",
+    });
+  });
+
+  test("a program found that cannot run never starts, and says why", async () => {
+    const t = terminal();
+    t.spawner.program(program("agent"), cannotRun("EACCES"));
+    const pending = t.launcher.launchForeground(agent);
+    await t.advance();
+    expect(await pending).toEqual({
+      kind: "failed",
+      failure: { kind: "not-runnable", program: "agent", code: "EACCES" },
+      error: "agent cannot be run (EACCES)",
+    });
+  });
+
+  test("a signal sent to it reaches it, and its end names the signal", async () => {
+    const t = terminal();
+    t.spawner.program(program("agent"), hangs());
+    const start = await t.launcher.launchForeground(agent);
+    if (start.kind !== "started") throw new Error(start.error);
+    start.signal("SIGTERM");
+    await t.advance();
+    expect(await start.ended).toEqual({ kind: "signal", signal: "SIGTERM" });
+  });
+
+  test("its owner's close ends it, and a closed owner starts none", async () => {
+    const t = terminal();
+    t.spawner.program(program("agent"), hangs());
+    const start = await t.launcher.launchForeground(agent);
+    if (start.kind !== "started") throw new Error(start.error);
+    t.owner.abort(new Error("closing"));
+    await t.advance();
+    expect(await start.ended).toEqual({ kind: "signal", signal: "SIGTERM" });
+    expect(await t.launcher.launchForeground(agent)).toEqual({
+      kind: "declined",
+      error: "closing",
+    });
+  });
 });

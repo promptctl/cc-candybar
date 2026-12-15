@@ -1,9 +1,15 @@
-// The one crossing an untrusted render request makes into a checked one.
+// The one crossing an untrusted request makes into a checked session request
+// (VerifiedRender): a render's, from the statusline client, and a launch's
+// birth, from the launcher that started the agent. A launch is checked here
+// too, so the stamp stays this checkpoint's alone.
 
 import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
-import { agentForHook } from "../agents/registry.js";
+import { agentForHook, agentOf } from "../agents/registry.js";
+import { birthOf, launchableOf } from "../agents/launch.js";
+import type { AgentDefinition, LaunchableAgent } from "../agents/types.js";
+import type { LaunchFacts } from "./launched-sessions.js";
 import { environmentHints } from "../client-hints";
 import { paneHint } from "../tmux-hint";
 import {
@@ -17,9 +23,11 @@ import {
   type ClientHints,
   ENVIRONMENT_NEEDED,
   refusedHints,
+  type LaunchRequest,
   type ReaderRenderRequest,
   type SessionRenderRequest,
   type RefusedArg,
+  sanitizePid,
 } from "./foundations/protocol";
 import { RENDER_ENCODINGS, type RenderEncoding } from "../render/encodings";
 import { parseSessionId, type SessionId } from "./foundations/session-id";
@@ -30,7 +38,10 @@ import type {
   CheckedRenderRequest,
   CheckedRequestFields,
 } from "../renderer-interface/request-context.js";
-import { sightingOfHook } from "./foundations/session-sighting.js";
+import {
+  sightingOfHook,
+  sightingOfLaunch,
+} from "./foundations/session-sighting.js";
 import {
   parseClientDeadline,
   type ClientDeadline,
@@ -328,20 +339,13 @@ export function checkRenderRequest(
     reported = presented;
   }
   const { env } = sentOf(reported);
-  // HOME may be relative to the live client. If it is unset, expand a tilde
-  // using the account's home, independent of the shell that started the host.
-  const { HOME } = env;
-  const clientHome = (): string =>
-    HOME ? resolve(req.cwd, HOME) : lookup.accountHome();
-  // [LAW:parse-dont-validate] The reported environment is the source of the
-  // session's hints, beside the live observations.
-  const hints: ClientHints = {
-    ...environmentHints({ env, home: clientHome }, req.cwd),
-    ...observed,
-  };
-  // The agent's data directory as this session's environment names it, read
-  // once here and carried on the sighting for every later reader.
-  const dataDir = agent.dataDirOf(env, hints, req.cwd);
+  const { clientHome, hints, dataDir } = surroundingsOf(
+    agent,
+    env,
+    req.cwd,
+    observed,
+    lookup,
+  );
   // [LAW:dataflow-not-control-flow] The *request's* cwd, not the daemon's
   // process.cwd(), so config resolution depends only on request data — the
   // daemon's own working directory must not influence output.
@@ -437,6 +441,231 @@ export function checkRenderRequest(
   return verified as VerifiedRender;
 }
 
+// [LAW:one-source-of-truth] What a session's environment says of the
+// client's surroundings, for a render and a launch's birth alike: its home
+// (HOME may be relative to the live client; unset, a tilde expands to the
+// account's home, independent of the shell that started the host), its hints
+// with what the host observed of the client itself laid over them, and the
+// agent's data directory as the environment names it, read once here and
+// carried on the sighting for every later reader.
+function surroundingsOf(
+  agent: AgentDefinition,
+  env: Environment,
+  cwd: string,
+  observed: Partial<ClientHints>,
+  lookup: Pick<EnvironmentLookup, "accountHome">,
+): {
+  readonly clientHome: () => string;
+  readonly hints: ClientHints;
+  readonly dataDir: string | undefined;
+} {
+  const { HOME } = env;
+  const clientHome = (): string =>
+    HOME ? resolve(cwd, HOME) : lookup.accountHome();
+  // [LAW:parse-dont-validate] The reported environment is the source of the
+  // session's hints, beside the live observations.
+  const hints: ClientHints = {
+    ...environmentHints({ env, home: clientHome }, cwd),
+    ...observed,
+  };
+  return { clientHome, hints, dataDir: agent.dataDirOf(env, hints, cwd) };
+}
+
+// [LAW:types-are-the-program] A launch past its checkpoint: the launch the
+// host holds, and the session its agent is born as, which a birth sights and
+// a hold does not, since the host already heard of its sessions.
+export type CheckedLaunch =
+  | {
+      readonly ok: true;
+      readonly launch: LaunchFacts;
+      readonly birth: VerifiedRender | null;
+    }
+  | { readonly ok: false; readonly problems: string[] };
+
+const launchRefused = (problem: string): CheckedLaunch => ({
+  ok: false,
+  problems: [problem],
+});
+
+const isRecord = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+
+// [LAW:single-enforcer][LAW:parse-dont-validate] The checkpoint of a launch,
+// beside the render's. Its agent is the one the launcher names by id, and
+// must be one candybar can start; its process is the agent's. A birth's
+// session is stamped as the same checked request a render's is, so
+// everything downstream reads a launched session as it reads a reported one.
+// Every field is the type the wire says or the launch is refused: nothing is
+// coerced into a launch it did not send.
+export function checkLaunchRequest(
+  req: LaunchRequest,
+  lookup: Pick<EnvironmentLookup, "accountHome">,
+): CheckedLaunch {
+  const named: unknown = req.agent;
+  const agent = typeof named === "string" ? agentOf(named) : null;
+  const launchable = agent === null ? null : launchableOf(agent);
+  if (agent === null || launchable === null)
+    return launchRefused(
+      `launch names ${JSON.stringify(named)}, which is no agent candybar can start`,
+    );
+  const pid = sanitizePid(req.pid);
+  if (pid === undefined)
+    return launchRefused(
+      `launch 'pid' is not a process id: ${JSON.stringify(req.pid)}`,
+    );
+  const launchId: unknown = req.launchId;
+  if (typeof launchId !== "string" || launchId === "")
+    return launchRefused(
+      `launch 'launchId' is not an id: ${JSON.stringify(launchId)}`,
+    );
+  const launched: unknown = req.launched;
+  const kind = isRecord(launched) ? launched.kind : undefined;
+  if (!isRecord(launched) || (kind !== "hold" && kind !== "birth"))
+    return launchRefused(
+      `launch 'launched' is a birth or a hold: got ${JSON.stringify(launched)}`,
+    );
+  if (kind === "hold") {
+    const { sessions } = launched;
+    const parsed = Array.isArray(sessions)
+      ? sessions.map((id: unknown) =>
+          typeof id === "string" ? parseSessionId(id) : null,
+        )
+      : [];
+    const ids = parsed.flatMap((id) => (id?.ok ? [id.id] : []));
+    return ids.length === 0 || ids.length !== parsed.length
+      ? launchRefused(
+          `launch 'sessions' is a non-empty list of session ids: ${JSON.stringify(sessions)}`,
+        )
+      : {
+          ok: true,
+          launch: { agent: agent.id, pid, launchId, sessions: ids },
+          birth: null,
+        };
+  }
+  const birth = checkBirth(launched, agent, launchable, pid, launchId, lookup);
+  return "problem" in birth
+    ? launchRefused(birth.problem)
+    : {
+        ok: true,
+        launch: {
+          agent: agent.id,
+          pid,
+          launchId,
+          sessions: [birth.req.sighting.sessionId],
+        },
+        birth,
+      };
+}
+
+// The session an agent candybar started is at its birth: the one its launch
+// is born as (`birthOf`), so the agent's own reports land on it. An agent
+// that starts under an id candybar chooses refuses one of a shape it does not
+// take; one that names its session by its process names it so. The
+// environment it started with names its launch, which its reports then name
+// too.
+function checkBirth(
+  birth: Record<string, unknown>,
+  agent: AgentDefinition,
+  launchable: LaunchableAgent,
+  pid: number,
+  launchId: string,
+  lookup: Pick<EnvironmentLookup, "accountHome">,
+): VerifiedRender | { readonly problem: string } {
+  const { cwd, addedDirs, sessionId: offered } = birth;
+  if (typeof cwd !== "string" || !isAbsolute(cwd))
+    return {
+      problem: `launch 'cwd' is not an absolute path: ${JSON.stringify(cwd)}`,
+    };
+  if (
+    !Array.isArray(addedDirs) ||
+    !addedDirs.every(
+      (dir: unknown) => typeof dir === "string" && isAbsolute(dir),
+    )
+  )
+    return {
+      problem: `launch 'addedDirs' is not a list of absolute paths: ${JSON.stringify(addedDirs)}`,
+    };
+  if (typeof offered !== "string")
+    return {
+      problem: `launch 'sessionId' is not a string: ${JSON.stringify(offered)}`,
+    };
+  const born =
+    birthOf(launchable.launch.birth, offered)?.sessionOf(pid) ?? null;
+  if (born !== offered)
+    return {
+      problem:
+        born === null
+          ? `launch names session ${JSON.stringify(offered)}, which ${agent.displayName} cannot start under`
+          : `launch names session ${JSON.stringify(offered)}, but ${agent.displayName} started as process ${pid} names ${JSON.stringify(born)}`,
+    };
+  const sessionId = parseSessionId(born);
+  if (!sessionId.ok)
+    return { problem: `launch 'sessionId' ${sessionId.problem}` };
+  const presented = sentEnvironment(birth.envKey, birth.env);
+  if (presented.kind === "refused") return presented;
+  const { clientHome, hints, dataDir } = surroundingsOf(
+    agent,
+    presented.env,
+    cwd,
+    // [LAW:one-source-of-truth] The agent's process, where every reader that
+    // finds a child agent through its client's parent looks for it.
+    { parentPid: pid },
+    lookup,
+  );
+  if (hints.launchId !== launchId)
+    return {
+      problem: `launch ${launchId} started its agent in an environment that names ${hints.launchId === undefined ? "no launch" : `launch ${hints.launchId}`}`,
+    };
+  const place = { projectDir: cwd, addedDirs: addedDirs as string[] };
+  // A launch carries no statusline arguments: its config is the one its
+  // environment names, until the agent's own report says otherwise.
+  const args = parseRenderArgs([], cwd, clientHome, hints.configEnv);
+  if ("problem" in args) return args;
+  const tmuxPane = paneHint(hints.tmux);
+  const sighting = sightingOfLaunch(
+    agent,
+    { id: sessionId.id, dataDir },
+    place,
+    pid,
+    tmuxPane
+      ? {
+          socket: tmuxPane.socket,
+          server: tmuxPane.server,
+          paneId: tmuxPane.pane,
+        }
+      : undefined,
+  );
+  const checked: CheckedRequestFields = {
+    cwd,
+    sighting,
+    agentChosenBy: "named",
+    deadline: { kind: "unstated" },
+    encoding: "ansi",
+    hints,
+    // A launch observes nothing of a terminal itself, so only what its
+    // environment says can be refused.
+    refusedHints: refusedHints({}, hints),
+    requested: { projectDir: cwd, cwd, target: args.target },
+    refusedArgs: args.refusedArgs,
+  };
+  const verified: VerifiedRenderFields = {
+    ok: true,
+    registration: registrationFor(
+      presented,
+      {
+        sessionId: sessionId.id,
+        conversation: sighting.conversation,
+        projectDir: cwd,
+        dataDir,
+      },
+      agent.sessionVariables,
+    ),
+    processRecord: { kind: "none" },
+    req: checked as CheckedRenderRequest,
+  };
+  return verified as VerifiedRender;
+}
+
 // An environment a request sent whole, with the digest it is named by.
 interface SentEnvironment {
   readonly kind: "sent";
@@ -490,17 +719,23 @@ function registrationFor(
   };
 }
 
+const KEY_REFUSED = {
+  kind: "refused",
+  problem: "request 'envKey' is not a SHA-256 digest",
+} as const;
+
 function readEnvironment(
   req: ReaderRenderRequest | SessionRenderRequest,
 ): PresentedEnvironment | { kind: "reference"; key: string } {
+  if (req.kind === "render") return sentEnvironment(req.envKey, req.env);
   const key: unknown = req.envKey;
-  if (!validKey(key))
-    return {
-      kind: "refused",
-      problem: "request 'envKey' is not a SHA-256 digest",
-    };
-  if (req.kind !== "render") return { kind: "reference", key };
-  const raw: unknown = req.env;
+  return validKey(key) ? { kind: "reference", key } : KEY_REFUSED;
+}
+
+// [LAW:parse-dont-validate] An environment a request sent whole, and the
+// digest it names it by.
+function sentEnvironment(key: unknown, raw: unknown): PresentedEnvironment {
+  if (!validKey(key)) return KEY_REFUSED;
   if (raw === undefined)
     return {
       kind: "refused",

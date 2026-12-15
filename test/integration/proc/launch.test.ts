@@ -132,6 +132,37 @@ afterEach(async () => {
 });
 
 describe("launch (async)", () => {
+  // [LAW:no-silent-failure] A working directory the spawn cannot enter is
+  // classified, whatever stops it: its reason is the directory's, and the
+  // launch resolves with it rather than throwing out of the classification.
+  it("names a working directory it cannot enter, or one that is not a directory, as the reason it did not start", async () => {
+    const locked = path.join(scratch, "locked");
+    fs.mkdirSync(path.join(locked, "inside"), { recursive: true });
+    const file = path.join(scratch, "plain-file");
+    fs.writeFileSync(file, "");
+    fs.chmodSync(locked, 0o000);
+    try {
+      const inside = path.join(locked, "inside");
+      expect(
+        await launch({ ...OWNER_CONTEXT, cwd: inside, bin: "/bin/echo", args: [], category: "user-shell" }),
+      ).toMatchObject({
+        ok: false,
+        reason: "spawn-error",
+        failure: { kind: "directory-denied", dir: inside, code: "EACCES" },
+        error: `working directory cannot be entered (EACCES): ${inside}`,
+      });
+      expect(
+        await launch({ ...OWNER_CONTEXT, cwd: file, bin: "/bin/echo", args: [], category: "user-shell" }),
+      ).toMatchObject({
+        ok: false,
+        reason: "spawn-error",
+        failure: { kind: "no-directory", dir: file, problem: "is not a directory" },
+      });
+    } finally {
+      fs.chmodSync(locked, 0o755);
+    }
+  });
+
   it("captures stdout from a zero-exit binary", async () => {
     const r = await launch({
       ...OWNER_CONTEXT,

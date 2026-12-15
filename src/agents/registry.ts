@@ -5,13 +5,13 @@
 
 import { ANTIGRAVITY_AGENT_DEF } from "./antigravity.js";
 import { CLAUDE_CODE_AGENT } from "./claude-code.js";
+import { launchableOf } from "./launch.js";
 import {
   FEEDER_MARKER,
   MUSE_AGENT_DEF,
   externalFeederDefinition,
   feederOf,
 } from "./muse.js";
-import type { PromptDriver } from "../claude-input/prompt-screen.js";
 import type { AgentDefinition } from "./types.js";
 
 // [LAW:types-are-the-program] Each registered agent under its own id, which
@@ -31,6 +31,12 @@ export type RegisteredAgentId = keyof typeof REGISTERED;
 
 export const REGISTERED_AGENTS: readonly AgentDefinition[] =
   Object.values(REGISTERED);
+
+// [LAW:one-source-of-truth] The agents `cc-candybar launch` can start: those
+// whose definition says how.
+export const STARTABLE_AGENT_IDS: readonly string[] = REGISTERED_AGENTS.filter(
+  (agent) => launchableOf(agent) !== null,
+).map((agent) => agent.id);
 
 const BY_ID: ReadonlyMap<string, AgentDefinition> = new Map(
   REGISTERED_AGENTS.map((agent) => [agent.id, agent]),
@@ -91,13 +97,4 @@ export function agentForHook(raw: Record<string, unknown>): AgentChoice {
 // name alone, exactly as the checkpoint built it.
 export function agentOf(id: string): AgentDefinition {
   return BY_ID.get(id) ?? externalFeederDefinition(id);
-}
-
-// The prompt driver of an agent the renderer picker may relaunch under the
-// attach launcher; null for one it may not.
-export function relaunchDriverOf(id: string): PromptDriver | null {
-  const { actions } = agentOf(id);
-  return actions.kind === "pane" && actions.attachRelaunch
-    ? actions.driver
-    : null;
 }

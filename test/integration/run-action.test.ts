@@ -1033,7 +1033,7 @@ describe("the run owner", () => {
     expect(o.runs.stats().running).toBe(0);
     expect(result.outcome).toEqual({
       kind: "failed",
-      reason: expect.stringMatching(/ENOENT/),
+      reason: expect.stringMatching(/no-such-program does not exist$/),
     });
     expect(o.held).toContain(`resume /s ${SID}`);
     expect(o.runs.stats()).toMatchObject({ failed: 1 });

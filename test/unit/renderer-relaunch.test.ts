@@ -1,6 +1,6 @@
 import {
   attachRelaunch,
-  reportsAttachedClaude,
+  reportsRelaunchedSession,
 } from "../../src/daemon/attach-relaunch";
 import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
 import { heldClock } from "../helpers/held-clock";
@@ -11,7 +11,12 @@ import {
   VERB_ATTACH_RENDERER,
 } from "../../src/click/wire";
 import { parseClick } from "../../src/daemon/click-reading";
-import { relaunchArgs } from "../../src/daemon/claude-relaunch";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
+import {
+  carriedArgs,
+  relaunchCommandsOf,
+  relaunchOf,
+} from "../../src/agents/launch";
 import { publishLink } from "../../src/daemon/foundations/frame-publication";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -60,14 +65,18 @@ test("only a drawn restart for this session and exact process authorizes the hos
   }
 });
 
+const claude = relaunchOf(CLAUDE_CODE_AGENT)!;
+
 test("resume preserves exact option values without replaying a prompt or forking the saved conversation", () => {
   const config = "config with spaces and $(printf literal).json";
   expect(
-    relaunchArgs([
+    carriedArgs(claude, [
       "claude",
       "--model=sonnet",
       "--settings",
       config,
+      "--add-dir",
+      "/elsewhere",
       "--file",
       "file_test:startup.txt",
       "--fork-session",
@@ -86,7 +95,59 @@ test("resume preserves exact option values without replaying a prompt or forking
     "--worktree",
     "--settings",
   ])
-    expect(relaunchArgs(["claude", flag]).kind).toBe("refused");
+    expect(carriedArgs(claude, ["claude", flag]).kind).toBe("refused");
+});
+
+test("a restart resumes the saved session, or starts it under its own id, from Claude Code's own launch with the carried options in front, under its new launch", () => {
+  const place = { projectDir: "/work", addedDirs: ["/one", "/two"] };
+  const sid = "00000000-0000-4000-8000-000000000001";
+  const commands = relaunchCommandsOf(
+    claude,
+    place,
+    "/config",
+    sid,
+    ["--model", "opus"],
+    "launch-2",
+  );
+  const env = [
+    ["CLAUDE_CONFIG_DIR", "/config"],
+    ["CC_CANDYBAR_LAUNCH_ID", "launch-2"],
+  ];
+  expect(commands).toEqual({
+    resume: {
+      dir: "/work",
+      env,
+      program: "claude",
+      args: ["--model", "opus", "--resume", sid, "--add-dir", "/one", "--add-dir", "/two"],
+    },
+    start: {
+      dir: "/work",
+      env,
+      program: "claude",
+      args: ["--model", "opus", "--session-id", sid, "--add-dir", "/one", "--add-dir", "/two"],
+    },
+  });
+});
+
+test("an agent restarts in place by the facts its definition states", () => {
+  expect(claude).toMatchObject({ displayName: "Claude Code" });
+  // Antigravity CLI names a new session by its process, so a restart that
+  // found nothing saved could not start the same session.
+  expect(relaunchOf(ANTIGRAVITY_AGENT_DEF)).toBeNull();
+  expect(
+    relaunchOf({
+      ...CLAUDE_CODE_AGENT,
+      launch: {
+        ...CLAUDE_CODE_AGENT.launch,
+        birth: {
+          by: "candybar",
+          idArgs: ["--session-id"],
+          idPattern: "^.+$",
+          relaunch: null,
+        },
+      },
+    }),
+  ).toBeNull();
 });
 
 test("a replacement is confirmed by the new attached process in this pane and conversation", () => {
@@ -107,17 +168,17 @@ test("a replacement is confirmed by the new attached process in this pane and co
     },
     hints: { ...req.hints, tmux: pane, parentPid: 12, attachPid: 12 },
   };
-  expect(reportsAttachedClaude(null, session, 11, pane)).toBe(false);
-  expect(reportsAttachedClaude(fresh, session, 11, pane)).toBe(true);
-  expect(reportsAttachedClaude(fresh, session, 12, pane)).toBe(false);
+  expect(reportsRelaunchedSession(null, session, 11, pane)).toBe(false);
+  expect(reportsRelaunchedSession(fresh, session, 11, pane)).toBe(true);
+  expect(reportsRelaunchedSession(fresh, session, 12, pane)).toBe(false);
   expect(
-    reportsAttachedClaude(fresh, session, 11, { ...pane, pane: "%3" }),
+    reportsRelaunchedSession(fresh, session, 11, { ...pane, pane: "%3" }),
   ).toBe(false);
   expect(
-    reportsAttachedClaude(fresh, sessionIdOf("another-session"), 11, pane),
+    reportsRelaunchedSession(fresh, sessionIdOf("another-session"), 11, pane),
   ).toBe(false);
   expect(
-    reportsAttachedClaude(
+    reportsRelaunchedSession(
       { ...fresh, hints: { ...fresh.hints, attachPid: 11 } },
       session,
       11,
@@ -156,6 +217,10 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       home: "/nowhere/home",
       environment: {},
       launcher: { launch: unreached },
+      release: () => {
+        throw new Error("unreached");
+      },
+      launchId: "launch-2",
       input: { read: unreached, type: unreached },
       sources: { inspect: unreached },
       clock: heldClock(new Date(0)),

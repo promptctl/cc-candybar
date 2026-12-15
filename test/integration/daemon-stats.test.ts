@@ -142,6 +142,7 @@ const EXTRAS: Parameters<RuntimeStats["snapshot"]>[0] = {
       waiting: 0,
     },
   collector: { sessions: 1, retiring: 0 },
+  launches: 0,
   runs: { started: 3, failed: 1, timedOut: 1, refused: 0, running: 0 },
   frameFeeds: {
     feeds: 0,
@@ -617,6 +618,7 @@ describe("formatStats", () => {
       waiting: 0,
     },
       collector: { sessions: 1, retiring: 0 },
+      launches: 0,
       runs: { started: 3, failed: 1, timedOut: 1, refused: 0, running: 0 },
       frameFeeds: {
         feeds: 0,
@@ -930,6 +932,7 @@ describe("formatStats", () => {
       waiting: 0,
     },
       collector: { sessions: 1, retiring: 0 },
+      launches: 0,
       runs: { started: 0, failed: 0, timedOut: 0, refused: 0, running: 0 },
       frameFeeds: {
         feeds: 0,

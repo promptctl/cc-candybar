@@ -1,30 +1,34 @@
 // Single process-launch boundary for the Rust client (kz8.2).
 //
 // [LAW:single-enforcer] One file owns `std::process::Command` in the Rust
-// runtime. Two operations live here because they are different acts, not
-// flags on one act:
+// runtime. Three operations live here because they are different acts, each
+// with its own lifetime, not flags on one act:
 //
 //   - `exec_node_replace(argv)` — execvp(2)-style: the current process image
 //     is replaced by node. Returns only on error.
 //   - `spawn_node_detached_daemon(script)` — fork(2) + setsid(2) detached
 //     child that outlives the parent. Caller does not wait.
+//   - `spawn_restarted_agent(program)` — the attach helper's agent, a child
+//     the helper waits on for its whole life: the helper is the pane's
+//     process, not a render frame, and exits with its agent's status.
 //
-// [LAW:one-type-per-behavior] Detaching is its own behavior (different
-// post-conditions, different fd handling, different lifetime), not a flag
-// on "run a command." Two functions, not one with a `detached: bool`.
+// [LAW:one-type-per-behavior] Detaching and waiting are their own behaviors
+// (different post-conditions, different fd handling, different lifetime),
+// not flags on "run a command." Three functions, not one with a mode.
 //
-// [LAW:types-are-the-program] (kz8.6) This closed two-operation surface *is*
-// the "no helper outlives a render frame" guarantee. The client's third
+// [LAW:types-are-the-program] (kz8.6) This closed three-operation surface
+// *is* the "no helper outlives a render frame" guarantee. The client's third
 // constraint — a stale child must never survive the frame that spawned it —
 // holds by construction, not by review vigilance: there is deliberately NO
 // general spawn-and-continue operation here. `exec_node_replace` consumes the
-// process image (nothing survives the frame; the frame becomes node), and
+// process image (nothing survives the frame; the frame becomes node),
 // `spawn_node_detached_daemon` is the single sanctioned orphan (the
 // daemon-handoff escape hatch, the *only* spawn permitted to outlive its
-// caller). A future regression that wanted to spawn an unwaited helper would
-// have to add a third operation — which the guard test below forbids by
-// asserting no Command construction (a `Command::new(` call or a
-// `process::Command` import under any alias) appears outside this file.
+// caller), and `spawn_restarted_agent` returns a child only the attach
+// helper takes, which waits on it and runs no frame. The guard tests below
+// forbid the rest: no Command construction (a `Command::new(` call or a
+// `process::Command` import under any alias) outside this file, and no call
+// of the waited spawn outside the attach helper.
 // [LAW:single-enforcer]
 //
 // No metering: the client process is single-frame and short-lived. Daemon
@@ -147,18 +151,30 @@ pub fn spawn_node_detached_daemon(node_script: &Path) -> bool {
     cmd.spawn().is_ok()
 }
 
-/// Replace the prepared tmux pane with its verified Claude executable and
-/// session environment. The original Claude has already saved and exited.
-pub fn exec_resumed_claude(
+/// Start the restarted agent in the prepared tmux pane from its verified
+/// executable and its session's environment, on this process's terminal.
+/// The original has already saved and exited. `mask` is the signal mask the
+/// agent starts with: the caller blocks the terminal's signals across the
+/// spawn, and the agent must not inherit that block.
+pub fn spawn_restarted_agent(
     program: &Path,
     argv: &[String],
     env: std::collections::BTreeMap<String, String>,
-) -> io::Error {
-    Command::new(program)
-        .args(argv)
-        .env_clear()
-        .envs(env)
-        .exec()
+    mask: libc::sigset_t,
+) -> io::Result<std::process::Child> {
+    let mut cmd = Command::new(program);
+    cmd.args(argv).env_clear().envs(env);
+    // SAFETY: pthread_sigmask is async-signal-safe, and the closure touches
+    // only its own copy of the mask.
+    unsafe {
+        cmd.pre_exec(move || {
+            match libc::pthread_sigmask(libc::SIG_SETMASK, &mask, std::ptr::null_mut()) {
+                0 => Ok(()),
+                errno => Err(io::Error::from_raw_os_error(errno)),
+            }
+        });
+    }
+    cmd.spawn()
 }
 
 #[cfg(test)]
@@ -260,6 +276,31 @@ mod tests {
             "Command construction found outside launch.rs: {offenders:?}. Route \
              every spawn through launch.rs (exec_node_replace / \
              spawn_node_detached_daemon). [LAW:single-enforcer]"
+        );
+    }
+
+    // [LAW:single-enforcer] The waited spawn's child lives as long as its
+    // caller waits, which only the attach helper does for its whole life; a
+    // render frame that called it would leave a running agent behind.
+    #[test]
+    fn the_waited_spawn_is_called_only_by_the_attach_helper() {
+        let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let allowed = [src_dir.join("launch.rs"), src_dir.join("attach_session.rs")];
+        let mut files = Vec::new();
+        rs_files(&src_dir, &mut files);
+        let offenders: Vec<String> = files
+            .iter()
+            .filter(|p| !allowed.contains(p))
+            .filter(|p| {
+                fs::read_to_string(p)
+                    .expect("read source")
+                    .contains("spawn_restarted_agent")
+            })
+            .map(|p| p.display().to_string())
+            .collect();
+        assert!(
+            offenders.is_empty(),
+            "spawn_restarted_agent called outside the attach helper: {offenders:?}"
         );
     }
 }

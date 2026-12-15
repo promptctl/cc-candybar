@@ -21,6 +21,20 @@ export function executableOn(
   return null;
 }
 
+// A command's program as a shell runs it: an absolute path is that file,
+// and a name is searched for on `pathVariable`.
+export function programOn(
+  program: string,
+  pathVariable: string | undefined,
+  isExecutable: (file: string) => boolean,
+): string | null {
+  return path.isAbsolute(program)
+    ? isExecutable(program)
+      ? program
+      : null
+    : executableOn(program, pathVariable, isExecutable);
+}
+
 // [LAW:one-source-of-truth] Whether `file` is a regular file this user may
 // open in `mode` (`fs.constants.X_OK`: run it, as a PATH search takes one —
 // a directory carries the execute bit and is no command).

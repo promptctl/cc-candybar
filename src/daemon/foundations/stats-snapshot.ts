@@ -161,6 +161,8 @@ export interface StatsSnapshot {
   // to the renderer: `sessions` climbing with no requests is a session the
   // sweep never retires.
   collector: CollectorStats;
+  // Agents candybar started whose launcher's connection stands now.
+  launches: number;
   // `run` acts (src/daemon/runs.ts): programs started, those that failed
   // (a non-zero exit or no start), timed out, and runs in flight now.
   runs: RunStats;

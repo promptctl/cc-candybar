@@ -2,6 +2,7 @@ import { DOOR_GLYPH } from "./config/disclosure";
 import { HELP_GLYPH_CLOSED } from "./config/help";
 import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "./config/edit-glyphs";
 import { NODE_FLAGS } from "./cli-flags";
+import { STARTABLE_AGENT_IDS } from "./agents/registry";
 import {
   TABS,
   TAB_LABEL,
@@ -153,6 +154,10 @@ Subcommands:
                            asked which bundle its client runs, names this one.
                            \`install\` does this; a checkout that is its own
                            install runs it after a build (\`just deploy\`).
+  launch AGENT [DIR]       Start a coding agent (${STARTABLE_AGENT_IDS.join(", ")})
+                           in DIR, or here, on this terminal, under the bar: its
+                           session shows from the start and ends the moment
+                           the agent exits. Exits with the agent's status.
   url-handle URL           Send a cc-candybar:// link to the daemon as a
                            click. Terminal links use the URL handler app.
   tmux-clicks              Print a tmux mouse binding for plain clicks on

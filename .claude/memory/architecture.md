@@ -59,7 +59,7 @@ Restarts are normal, and every cache rebuilds cold. There is no idle or age shut
 
 A waited launch keeps a bounded capture per stream and ends the child past the bound, because a child that writes without end grows the capture string until V8 throws inside the data listener, and the uncaught exception takes the daemon down. The result then names the limit as its error while its streams hold the first bytes of the flood, so a message built from a failed launch takes the error before the program's own words.
 
-A child a process waits on dies with that process, however it ends. A daemon's SIGKILL runs no cleanup, and neither does a terminal's Ctrl-C, which ends a CLI by default and never reaches the child's own group. So the end comes from a second process, the lifeline, which reads a pipe only the launcher holds and, at EOF, signals every child group still in flight.
+A child a process waits on dies with that process, however it ends. A daemon's SIGKILL runs no cleanup, and neither does a terminal's Ctrl-C, which ends a CLI by default and never reaches the child's own group. So the end comes from a second process, the lifeline, which reads a pipe only the launcher holds and, at EOF, signals every child group still in flight. The one exception is an agent started on the person's terminal: it shares its starter's group, which the terminal's foreground holds, so the terminal's own signals reach it, and a lifeline would kill the agent the person is working in whenever its starter died first.
 
 
 ## The daemon is a value inside a process

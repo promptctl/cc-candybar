@@ -1,6 +1,8 @@
 // The terminal half of a renderer click. Launch data stays in memory between
 // the daemon and this prepared pane. Only the kernel-confirmed controller
-// can commit the handoff, and only the original Claude executable can run.
+// can commit the handoff, and only the original agent executable can run. It
+// runs as this process's child, held as a launch (crate::lifeline) until it
+// exits, and this process exits with its status.
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::env;
@@ -12,7 +14,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const CAPABILITY: &str = "candybar-attach-session-v2";
+const CAPABILITY: &str = "candybar-attach-session-v3";
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const LEASE: Duration = Duration::from_secs(20);
 
@@ -155,14 +157,41 @@ fn controller(socket: &UnixStream) -> io::Result<i32> {
     }
 }
 
+// [LAW:one-source-of-truth] Mirrors the plan src/daemon/attach-relaunch.ts
+// writes: the agent and its session, where and with what variables it starts,
+// and the arguments that resume the saved session or, with nothing saved,
+// start it afresh under its id. The daemon builds both from the agent's
+// definition, so this process spells no agent's arguments.
 #[derive(Deserialize)]
 struct Plan {
+    agent: String,
     session: String,
     cwd: PathBuf,
     env: BTreeMap<String, String>,
-    args: Vec<String>,
     transcript: PathBuf,
     had_transcript: bool,
+    resume: Vec<String>,
+    start: Vec<String>,
+    // The id of the launch this process holds the restarted agent as, which
+    // the plan's `env` already names to the agent.
+    launch_id: String,
+}
+
+// [LAW:one-source-of-truth] Mirror the word src/daemon/attach-relaunch.ts
+// waits for: the restarted agent has spawned, so the restart can no longer
+// be called off.
+const READY: &[u8] = b"ready\n";
+const STARTING: &[u8] = b"starting\n";
+const SPAWNED: &[u8] = b"spawned\n";
+
+// The arguments the restart runs with: the saved session's resume once the
+// agent saved it, else its fresh start.
+fn restart_args(plan: Plan, saved: bool) -> Vec<String> {
+    if saved {
+        plan.resume
+    } else {
+        plan.start
+    }
 }
 
 fn line(reader: &mut impl BufRead, max: usize) -> io::Result<Vec<u8>> {
@@ -174,7 +203,9 @@ fn line(reader: &mut impl BufRead, max: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Result<()> {
+// What became of a restart this process was handed: the agent's exit status,
+// or none, when the controller cancelled it or the running binary changed.
+fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Result<Option<Ended>> {
     let dir = fs::symlink_metadata(directory)?;
     if !dir.is_dir() || dir.mode() & 0o077 != 0 || dir.uid() != unsafe { libc::getuid() } {
         return Err(invalid(
@@ -203,7 +234,7 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     let (exe, argv) = image(pid)?;
     if fs::canonicalize(&exe)? != expected {
         socket.write_all(b"{\"error\":\"executable-changed\"}\n")?;
-        return Ok(());
+        return Ok(None);
     }
     let original = fs::metadata(&exe)?;
     let pane = env::var("TMUX_PANE").map_err(|_| invalid("missing tmux pane"))?;
@@ -213,8 +244,12 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     )?;
     socket.write_all(b"\n")?;
     let mut reader = BufReader::new(socket.try_clone()?);
-    let plan: Plan = serde_json::from_slice(&line(&mut reader, MAX_BYTES)?)?;
-    if plan.args.iter().any(|arg| arg.contains('\0'))
+    let mut plan: Plan = serde_json::from_slice(&line(&mut reader, MAX_BYTES)?)?;
+    if plan
+        .resume
+        .iter()
+        .chain(&plan.start)
+        .any(|arg| arg.contains('\0'))
         || plan
             .env
             .iter()
@@ -222,10 +257,10 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
         || !plan.cwd.is_absolute()
         || !plan.transcript.is_absolute()
     {
-        return Err(invalid("invalid Claude startup data"));
+        return Err(invalid("invalid agent startup data"));
     }
-    env::set_current_dir(plan.cwd)?;
-    let mut environment = plan.env;
+    env::set_current_dir(&plan.cwd)?;
+    let mut environment = std::mem::take(&mut plan.env);
     for name in [
         "TMUX",
         "TMUX_PANE",
@@ -249,7 +284,7 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
             .ok_or_else(|| invalid("invalid working directory"))?
             .into(),
     );
-    socket.write_all(b"ready\n")?;
+    socket.write_all(READY)?;
     if line(&mut reader, 32)? != b"arm" {
         return Err(invalid("resume was not armed"));
     }
@@ -262,16 +297,16 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     loop {
         let mut cancel = [0; 1];
         if matches!(reader.read(&mut cancel), Ok(1)) {
-            return Ok(());
+            return Ok(None);
         }
         if unsafe { libc::kill(pid, 0) } != 0 {
             if io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH) {
-                return Err(invalid("cannot confirm Claude exited"));
+                return Err(invalid("cannot confirm the agent exited"));
             }
             break;
         }
         if Instant::now() >= exit_deadline {
-            return Err(invalid("Claude did not exit before the resume deadline"));
+            return Err(invalid("the agent did not exit before the resume deadline"));
         }
         std::thread::sleep(Duration::from_millis(40));
     }
@@ -286,17 +321,129 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     }
     let current = fs::metadata(&exe)?;
     if (original.dev(), original.ino()) != (current.dev(), current.ino()) {
-        return Err(invalid("Claude changed before resume"));
+        return Err(invalid("the agent changed before resume"));
     }
-    let mut args = plan.args;
-    args.push(if saved { "--resume" } else { "--session-id" }.into());
-    args.push(plan.session);
-    // The socket closes on successful exec. The daemon can leave after
-    // committing. Reporting progress to a departed controller is optional.
-    let _ = socket.write_all(b"starting\n");
-    let error = crate::launch::exec_resumed_claude(&exe, &args, environment);
-    let _ = socket.write_all(b"failed\n");
-    Err(error)
+    let (agent, session, launch_id) = (
+        plan.agent.clone(),
+        plan.session.clone(),
+        plan.launch_id.clone(),
+    );
+    let args = restart_args(plan, saved);
+    // [LAW:no-silent-failure] exception: the daemon can leave after
+    // committing, and reporting progress to a departed controller is
+    // optional: it reads the loss as the stream's end.
+    let _ = socket.write_all(STARTING);
+    // [LAW:no-ambient-temporal-coupling] From before the spawn until this
+    // process's dispositions are the agent's, the terminal's signals wait
+    // blocked: one sent in between is handled as the agent's, never by the
+    // default that would end this process and leave the agent unheld.
+    let unblocked = block_terminal_signals();
+    let mut child = match crate::launch::spawn_restarted_agent(&exe, &args, environment, unblocked)
+    {
+        Ok(child) => child,
+        Err(error) => {
+            restore_mask(&unblocked);
+            let _ = socket.write_all(b"failed\n");
+            return Err(error);
+        }
+    };
+    // [LAW:no-silent-failure] exception: the controller is this word's only
+    // reader, and a write fails only when it has gone, which it reads as the
+    // stream's end. Nothing here can tell it otherwise.
+    let _ = socket.write_all(SPAWNED);
+    drop(reader);
+    drop(socket);
+    share_terminal_with(child.id() as i32, &unblocked);
+    let lifeline = crate::lifeline::hold(&agent, &launch_id, child.id(), &[session]);
+    let status = child.wait();
+    // [LAW:no-ambient-temporal-coupling] The agent is reaped, so its pid is
+    // no longer its own: every signal is this process's again before the
+    // lifeline's close, which can wait on a daemon, and none is forwarded to a
+    // pid the kernel may have handed to another process.
+    take_terminal_back();
+    let status = status?;
+    Ok(Some(Ended {
+        status: exit_status_of(status),
+        said: lifeline.close(),
+    }))
+}
+
+// How the restarted agent ended: the status this process exits with, and what
+// the person hears once the agent no longer owns the terminal.
+struct Ended {
+    status: i32,
+    said: Vec<String>,
+}
+
+// [LAW:types-are-the-program] A waited child ended by an exit or by a signal,
+// and the status a shell reports for it: its code, or 128 and the signal.
+fn exit_status_of(status: std::process::ExitStatus) -> i32 {
+    use std::os::unix::process::ExitStatusExt;
+    match (status.code(), status.signal()) {
+        (Some(code), _) => code,
+        (None, Some(signal)) => 128 + signal,
+        (None, None) => unreachable!("wait(2) reports a child that exited or was signalled"),
+    }
+}
+
+const TERMINAL_SIGNALS: [libc::c_int; 4] =
+    [libc::SIGINT, libc::SIGQUIT, libc::SIGHUP, libc::SIGTERM];
+
+// Blocks the terminal's signals and the termination, returning the mask
+// before, which the agent starts with and this process restores.
+fn block_terminal_signals() -> libc::sigset_t {
+    unsafe {
+        let mut block: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut block);
+        for signal in TERMINAL_SIGNALS {
+            libc::sigaddset(&mut block, signal);
+        }
+        let mut before: libc::sigset_t = std::mem::zeroed();
+        libc::pthread_sigmask(libc::SIG_BLOCK, &block, &mut before);
+        before
+    }
+}
+
+fn restore_mask(mask: &libc::sigset_t) {
+    unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, mask, std::ptr::null_mut()) };
+}
+
+static CHILD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+extern "C" fn forward(signal: libc::c_int) {
+    let child = CHILD.load(std::sync::atomic::Ordering::Relaxed);
+    // kill is async-signal-safe, and the pid was stored before the handler.
+    unsafe { libc::kill(child, signal) };
+}
+
+// The agent has the terminal as if it were started alone: what the terminal
+// sends (Ctrl-C, Ctrl-\\, a hangup) reaches it, and this process outlasts it
+// to report its exit. A termination sent to this process is the agent's. Set
+// only after the spawn, since an ignored disposition survives exec into the
+// child; the signals that arrived since the block are delivered as the mask
+// lifts, to these dispositions.
+fn share_terminal_with(child: i32, unblocked: &libc::sigset_t) {
+    CHILD.store(child, std::sync::atomic::Ordering::Relaxed);
+    unsafe {
+        for signal in [libc::SIGINT, libc::SIGQUIT, libc::SIGHUP] {
+            libc::signal(signal, libc::SIG_IGN);
+        }
+        libc::signal(
+            libc::SIGTERM,
+            forward as extern "C" fn(libc::c_int) as libc::sighandler_t,
+        );
+    }
+    restore_mask(unblocked);
+}
+
+// Every terminal signal back at its default, once the agent no longer has
+// the terminal.
+fn take_terminal_back() {
+    unsafe {
+        for signal in TERMINAL_SIGNALS {
+            libc::signal(signal, libc::SIG_DFL);
+        }
+    }
 }
 
 pub fn run(args: &[String]) -> ! {
@@ -309,20 +456,64 @@ pub fn run(args: &[String]) -> ! {
             (Ok(owner), Ok(pid)) if owner > 0 && pid > 0 => {
                 receive(Path::new(directory), owner, pid, Path::new(exe))
             }
-            _ => Err(invalid("invalid Claude or controller PID")),
+            _ => Err(invalid("invalid agent or controller PID")),
         },
         _ => Err(invalid("start the relaunch from the renderer picker")),
     };
-    if let Err(e) = result {
-        eprintln!("cc-candybar: could not resume Claude: {e}");
-        std::process::exit(1);
+    match result {
+        Err(e) => {
+            eprintln!("cc-candybar: could not resume the session: {e}");
+            std::process::exit(1);
+        }
+        Ok(None) => std::process::exit(0),
+        Ok(Some(ended)) => {
+            // [LAW:no-silent-failure] Said after the agent exits, so nothing
+            // is written over its screen.
+            for line in ended.said {
+                eprintln!("cc-candybar: {line}");
+            }
+            std::process::exit(ended.status)
+        }
     }
-    std::process::exit(0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Once the agent is reaped, no terminal signal is ignored or forwarded:
+    // each is this process's own again.
+    #[test]
+    fn a_reaped_agent_hands_every_terminal_signal_back() {
+        unsafe {
+            for signal in [libc::SIGINT, libc::SIGQUIT, libc::SIGHUP] {
+                libc::signal(signal, libc::SIG_IGN);
+            }
+            libc::signal(
+                libc::SIGTERM,
+                forward as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            );
+        }
+        take_terminal_back();
+        for signal in TERMINAL_SIGNALS {
+            let mut now: libc::sigaction = unsafe { std::mem::zeroed() };
+            unsafe { libc::sigaction(signal, std::ptr::null(), &mut now) };
+            assert_eq!(now.sa_sigaction, libc::SIG_DFL, "signal {signal}");
+        }
+    }
+
+    // A shell's status for each way a child ends: its own code, or 128 and
+    // the signal that ended it. The raw wait(2) word: the code in its second
+    // byte, or the signal in its low bits.
+    #[test]
+    fn the_status_is_the_childs_code_or_128_and_its_signal() {
+        use std::os::unix::process::ExitStatusExt;
+        let waited = std::process::ExitStatus::from_raw;
+        assert_eq!(exit_status_of(waited(3 << 8)), 3);
+        assert_eq!(exit_status_of(waited(0)), 0);
+        assert_eq!(exit_status_of(waited(libc::SIGTERM)), 128 + libc::SIGTERM);
+        assert_eq!(exit_status_of(waited(libc::SIGINT)), 128 + libc::SIGINT);
+    }
 
     #[test]
     fn reads_only_the_current_process_arguments() {
@@ -332,6 +523,33 @@ mod tests {
             fs::canonicalize(env::current_exe().unwrap()).unwrap()
         );
         assert_eq!(argv, env::args().collect::<Vec<_>>());
+    }
+
+    fn plan() -> Plan {
+        serde_json::from_value(serde_json::json!({
+            "agent": "claude-code",
+            "session": "sid",
+            "cwd": "/work",
+            "env": {},
+            "transcript": "/t/sid.jsonl",
+            "had_transcript": true,
+            "resume": ["--model", "opus", "--resume", "sid"],
+            "start": ["--model", "opus", "--session-id", "sid"],
+            "launch_id": "L1",
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_saved_session_resumes_and_an_unsaved_one_starts_under_its_id() {
+        assert_eq!(
+            restart_args(plan(), true),
+            ["--model", "opus", "--resume", "sid"]
+        );
+        assert_eq!(
+            restart_args(plan(), false),
+            ["--model", "opus", "--session-id", "sid"]
+        );
     }
 
     #[test]
