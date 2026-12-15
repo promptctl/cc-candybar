@@ -902,8 +902,8 @@ function writeSettings<Bar>(
       // placed the node the bar wears, else by its address, never in a row
       // copied down from another level.
       placement.arrangedAt === into.role
-        ? onNode(text, under, into.path, placement.preset, placement)
-        : byAddress(text, into.path, placement),
+        ? onNode(text, under, into.path, placement.preset, placement, inPlace)
+        : byAddress(text, placement),
     valued,
   );
   return commit(store, into, before, after, promise);
@@ -911,39 +911,20 @@ function writeSettings<Bar>(
 
 // A placement setting written by address, which ranks at the file's level
 // over every layout placing that address.
-// [LAW:no-silent-failure] An entry the file holds at that id for another
-// segment is refused, never overwritten: its settings are the author's for
-// that segment.
 function byAddress(
   text: string,
-  file: string,
   { id, segment, setting, value }: PlacementValue,
 ): string {
-  const doc = parseDocument(text);
-  const entry = nodeAt(doc, ["placements", id]);
-  const seg = nodeAt(doc, ["placements", id, "seg"]);
-  const held =
-    entry === undefined ? segment : seg?.kind === "string" ? seg.value : id;
-  if (held !== segment)
-    throw new BadVerbArgs(
-      `placements.${id} in ${file} holds settings for segment "${held}", not "${segment}": remove that entry to save these`,
-    );
-  const addressed =
-    segment === id
-      ? text
-      : setValue(
-          text,
-          ["placements", id, "seg"],
-          json5Text(segment),
-          JSON5_DIALECT,
-        );
   return setValue(
-    addressed,
-    ["placements", id, "settings", setting],
+    text,
+    ["placements", id, segment, setting],
     json5Text(value),
     JSON5_DIALECT,
   );
 }
+
+// A save leaves the row where the file authored it.
+const inPlace = (text: string): string => text;
 
 // A placement setting written on its node in the row of `preset`'s layout
 // that holds it. `own` runs first and decides which layer that row is in: a
@@ -957,12 +938,7 @@ function onNode(
   file: string,
   preset: string,
   { id, setting, value }: Pick<PlacementValue, "id" | "setting" | "value">,
-  own: (
-    text: string,
-    under: DslConfig,
-    preset: string,
-    id: string,
-  ) => string = (text) => text,
+  own: (text: string, under: DslConfig, preset: string, id: string) => string,
 ): string {
   const acc = own(text, under, preset, id);
   const placement = layoutPlacementOf(parseDocument(acc), under, preset, id);
@@ -972,7 +948,7 @@ function onNode(
       : null;
   if (set === null) {
     throw new BadVerbArgs(
-      `${placement.path.join(".")} in ${file} has no placement "${id}" of its own — the bar you clicked is stale (it reloads on the next render)`,
+      `${placement.path.join(".")} in ${file} has no placement "${id}" in a row of its own, so a value written there would land in a row another file supplies`,
     );
   }
   return set;

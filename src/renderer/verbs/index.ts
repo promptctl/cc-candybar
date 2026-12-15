@@ -135,8 +135,10 @@ import {
   isSettingKey,
   isEditModeKey,
 } from "../../config/session-key";
-import { isPlacementSettingKey } from "../../config/placement-identity";
-import { presetOf } from "../../config/effective-globals";
+import {
+  isPlacementSettingKey,
+  placementSettingKey,
+} from "../../config/placement-identity";
 import {
   durableLanding,
   renderedGlobals,
@@ -519,12 +521,7 @@ function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
             `(expected <sessionId>/<key>/<value>[/<key>/<value>...] segments)`,
         );
       }
-      if (
-        !explicit &&
-        isPlacementSettingKey(key) &&
-        ctx.edits.draft(sid) === null
-      )
-        throw staleEdit([key]);
+      if (!explicit) refuseStalePlacement(ctx, sid, key);
       if (
         explicit &&
         ctx.settingsTransactions === false &&
@@ -622,6 +619,18 @@ function stepWithin(
 // carries ONLY the irreducible intent `[sessionId, key, by]` (no `current`
 // snapshot), so the SAME link string fires every render and N rapid clicks each
 // re-read live state and accumulate — the idempotent absolute-write bug is gone.
+// [LAW:single-enforcer] A placement's setting is changed only inside an
+// edit: a click on one with no edit open is from a bar drawn before the edit
+// closed.
+function refuseStalePlacement(
+  ctx: VerbContext,
+  sid: SessionId,
+  key: string,
+): void {
+  if (isPlacementSettingKey(key) && ctx.edits.draft(sid) === null)
+    throw staleEdit([key]);
+}
+
 // The absolute target is computed HERE: read the live value (an unset key
 // steps from what the session's config shows, NOT silently from min), wrap by
 // the signed delta against the bounds the session's own config declares, then
@@ -630,8 +639,7 @@ function stepWithin(
 const stepState: VerbHandler = (args, ctx) => {
   const [key = "", byRaw = ""] = args;
   const sid = ctx.session;
-  if (isPlacementSettingKey(key) && ctx.edits.draft(sid) === null)
-    throw staleEdit([key]);
+  refuseStalePlacement(ctx, sid, key);
   if (!key) {
     throw new BadVerbArgs(
       "step-state: <key> is required (shape: <sessionId>/<key>/<by>)",
@@ -1586,24 +1594,17 @@ function releaseSaved(
   const holdable = (key: string, raw: string): boolean =>
     domain.get(key)?.parse(raw) != null;
   const table = settingTable(written);
-  const onBar = table.placementsIn(presetOf(written, pick).value);
   // [LAW:nothing-unseen] A release that lets go of a stale pick, and a pick
-  // kept because only a level above can hold it or because no placement the
-  // bar draws wears it, are decisions the save made for the user: the log
-  // names them.
+  // kept because only a level above can hold it, are decisions the save made
+  // for the user: the log names them. A placement pick is a draft on every
+  // preset placing its address (`placementDrafts`), so the save wrote it
+  // wherever it is placed, and it lets go here like any other.
   const settles = [...table.rows].flatMap(([key, row]) => {
     const raw = pick(key);
     if (drafted.has(key) || raw === null) return [];
     const held = row.parse(raw) !== null;
-    // A placement pick is held by address across every preset placing it,
-    // so one whose address the bar in force does not place is the session's
-    // for the preset that does: it is no draft here, and no save lets it go.
     const kept =
-      held && isPlacementSettingKey(key) && !onBar.has(key)
-        ? "not on the bar in force"
-        : !held && holdable(key, raw)
-          ? "a level above declares the value"
-          : null;
+      !held && holdable(key, raw) ? "a level above declares the value" : null;
     return [{ key, stale: !held, kept }];
   });
   const released = settles.filter((s) => s.kept === null);
@@ -2269,7 +2270,7 @@ function journaled<C extends DaemonContext>(
         .placementSettings) {
         const floor = rangeOf(row.decl)?.atLeast;
         if (floor === undefined) continue;
-        const floorKey = row.key.slice(0, -row.setting.length) + floor;
+        const floorKey = placementSettingKey(row, floor);
         if (touched.has(row.key) && !touched.has(floorKey))
           guards.add(floorKey);
         if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);

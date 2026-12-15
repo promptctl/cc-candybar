@@ -169,16 +169,16 @@ export interface SegmentNode {
   readonly insertedBy?: InsertedBy;
 }
 
-// [LAW:types-are-the-program] One address's settings, as a level holds them:
-// the segment the placement places (its id when the file names none, as for
-// a bare placement) and the values.
-export interface AddressedSettings {
-  readonly seg: string;
-  readonly settings: Readonly<Record<string, SettingValue>>;
-}
-
-// By placement id.
-export type PlacementsDecl = Readonly<Record<string, AddressedSettings>>;
+// [LAW:types-are-the-program] A level's per-segment settings by address:
+// placement id, then the segment it places, then the values. The segment is
+// part of the key, as it is of the session key, because a kept id can come
+// to name another segment, and one file then holds both segments' settings.
+export type PlacementsDecl = Readonly<
+  Record<
+    string,
+    Readonly<Record<string, Readonly<Record<string, SettingValue>>>>
+  >
+>;
 
 // A file's addresses and the level they rank at, stamped at parse as an
 // insert cell's file is: null for a file of no level (one judged alone).
@@ -1226,14 +1226,16 @@ export function settingSpelling(value: SettingValue): string {
   return String(value);
 }
 
-// [LAW:one-source-of-truth] The value a file holds for a pick, read with no
-// declaration: the inverse of `settingSpelling` for every spelling, so a
-// pick written to a file and read back is the pick it was. A word that reads
-// as a flag or an integer is held as one, and spelled back the same.
+// The value a session's file holds for a placement pick. Every reader of
+// that file reads a value back as its spelling (`settingSpelling`) and parses
+// the spelling against the declaration, so the JSON type is how the file
+// reads to a person, not what it means: a word that reads as a flag or an
+// integer is written as one, and `settingSpelling` of the result is always
+// the spelling it was made from, which a test holds.
 export function settingOfSpelling(spelling: string): SettingValue {
   if (spelling === BOOLEAN_TRUE || spelling === BOOLEAN_FALSE)
     return spelling === BOOLEAN_TRUE;
-  return /^-?(?:0|[1-9][0-9]{0,14})$/.test(spelling)
+  return /^(?:0|-?[1-9][0-9]{0,14})$/.test(spelling)
     ? Number(spelling)
     : spelling;
 }

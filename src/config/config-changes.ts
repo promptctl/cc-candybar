@@ -299,17 +299,12 @@ export function diffChanges(
 }
 
 // A config write may create several levels above a per-segment setting held
-// by address (`placements.<id>.settings.<setting>`). Replay that branch down
-// to each setting, leaving sibling writes (the entry's `seg`) at their
-// ordinary addresses. Keep this representation only if it preserves both
-// byte images.
+// by address (`placements.<id>.<segment>.<setting>`). Replay that branch down
+// to each setting, so a first pin addresses the same setting its next edit
+// does. Keep this representation only if it preserves both byte images.
 const SETTING_DEPTH = 4;
-function onAddressPath(path: Address): boolean {
-  return (
-    (path.length < 1 || path[0] === "placements") &&
-    (path.length < 3 || path[2] === "settings")
-  );
-}
+const onAddressPath = (path: Address): boolean =>
+  path.length < 1 || path[0] === "placements";
 
 function addressLeafInsertions(
   before: string,

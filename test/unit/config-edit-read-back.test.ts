@@ -286,7 +286,7 @@ describe("an insert into an object whose only content is a comment", () => {
 });
 
 const addressed = (id: string, settings: object) =>
-  JSON.stringify({ placements: { [id]: { settings } } });
+  JSON.stringify({ placements: { [id]: { [id]: settings } } });
 
 // The settings a loaded bar resolves for the placement `id` in `preset`.
 const settingsAt = (
@@ -396,11 +396,11 @@ test.each([
   null,
   "{}",
   "{placements:{}}",
-  `{placements:{"${SETTINGS_ANCHOR}":{settings:{}}}}`,
+  `{placements:{"${SETTINGS_ANCHOR}": { "${SETTINGS_ANCHOR}": {} }}}`,
 ])(
   "the first addressed pin in %s undoes independently of later edits",
   (before) => {
-    const at: Path = ["placements", SETTINGS_ANCHOR, "settings", "shade"];
+    const at: Path = ["placements", SETTINGS_ANCHOR, SETTINGS_ANCHOR, "shade"];
     const saved = setValue(
       before ?? EMPTY_DOCUMENT,
       at,
@@ -418,7 +418,7 @@ test.each([
       text: before,
     });
     const edit = (text: string, id: string, key: string) =>
-      setValue(text, ["placements", id, "settings", key], '"nord"', JSON5_DIALECT);
+      setValue(text, ["placements", id, id, key], '"nord"', JSON5_DIALECT);
     for (const id of [SETTINGS_ANCHOR, FPS_SEG]) {
       const later = edit(saved, id, "theme");
       const undo = applyChanges(later, invertChanges(changes));
@@ -473,13 +473,13 @@ test("a save with global and addressed drafts keeps separate guards for both cel
   const changes = diffChanges(before, saved);
   expect(changes.map((c) => c.at)).toEqual(
     expect.arrayContaining([
-      ["placements", SETTINGS_ANCHOR, "settings", "shade"],
-      ["placements", FPS_SEG, "settings", "shade"],
+      ["placements", SETTINGS_ANCHOR, SETTINGS_ANCHOR, "shade"],
+      ["placements", FPS_SEG, FPS_SEG, "shade"],
     ]),
   );
   const later = setValue(
     saved,
-    ["placements", FPS_SEG, "settings", "theme"],
+    ["placements", FPS_SEG, FPS_SEG, "theme"],
     '"nord"',
     JSON5_DIALECT,
   );
@@ -487,7 +487,7 @@ test("a save with global and addressed drafts keeps separate guards for both cel
   if (undo.kind !== "applied" || undo.text === null)
     throw Error(JSON.stringify(undo));
   expect(JSON5.parse(undo.text)).toEqual({
-    placements: { [FPS_SEG]: { settings: { theme: "nord" } } },
+    placements: { [FPS_SEG]: { [FPS_SEG]: { theme: "nord" } } },
   });
 });
 
@@ -576,7 +576,7 @@ test("a save under a project's row writes by address, not a copied row", () => {
     settles,
   );
   expect(JSON5.parse(saved.recorded[0]![1])).toEqual({
-    placements: { dir: { seg: "directory", settings: { theme: "nord" } } },
+    placements: { dir: { "directory": { theme: "nord" } } },
   });
   expect(settingsAt(bar, "dir")).toEqual({ shade: "muted", theme: "nord" });
 });

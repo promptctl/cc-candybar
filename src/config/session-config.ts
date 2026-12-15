@@ -8,13 +8,9 @@
 // need a compile of its own for every session that had one, and compiles are
 // shared because their memory is not there to spend per session.
 
-import {
-  placementSettingKey,
-  settingOfKey,
-  type PlacementAddress,
-} from "./placement-identity.js";
+import { placementSettingKey, settingOfKey } from "./placement-identity.js";
 import { settingOfSpelling, settingSpelling } from "./dsl-types.js";
-import { validatePlacements } from "./loader/placements.js";
+import { addressesOf, validatePlacements } from "./loader/placements.js";
 import {
   CONTROLLED_FIELDS,
   liftToFile,
@@ -33,7 +29,11 @@ import {
 } from "./json5-edit.js";
 import { parseJson5Syntax, type ConfigIssue } from "./loader/diagnostics.js";
 import { isPlainObject } from "./loader/validate-core.js";
-import { BOOLEAN_FALSE, BOOLEAN_TRUE } from "../themes/policy.js";
+import {
+  BOOLEAN_FALSE,
+  BOOLEAN_TRUE,
+  listResolvablePaletteNames,
+} from "../themes/policy.js";
 
 type FileValue = string | number | boolean;
 
@@ -182,19 +182,33 @@ export function readSessionConfig(text: string | null): SessionConfig {
     if (!(e instanceof Json5EditError)) throw e;
     return unreadable(text, e.message);
   }
+  // What an edit cannot write into is refused here, as a `globals` that is
+  // no object is: a click must never meet it.
+  const block = "placements" in doc ? doc.placements : {};
+  if (!isPlainObject(block))
+    return unreadable(text, "`placements` is not an object");
+  // [LAW:no-silent-failure] An earlier build held a pick here as a string
+  // under its full key. No address can be read off it, so it is said as what
+  // it is, and the rest of the block is read.
+  const earlier = Object.keys(block).filter(
+    (key) => typeof block[key] === "string",
+  );
   // [LAW:single-enforcer] The block is read by the parse every level's file
-  // is read by; what it refuses is said, and the rest is read.
+  // is read by, in the context the loader reads a file in; what it refuses is
+  // said, and the rest is read.
   const issues: ConfigIssue[] = [];
   const placements = validatePlacements(
     {
       source: text,
       issues,
-      allowedPalettes: new Set(),
+      allowedPalettes: new Set(listResolvablePaletteNames()),
       groups: [],
       unplaced: [],
       inherited: [],
     },
-    "placements" in doc ? doc.placements : {},
+    Object.fromEntries(
+      Object.entries(block).filter(([key]) => !earlier.includes(key)),
+    ),
   );
   const picks = new Map<string, string>();
   const problems = Object.keys(doc)
@@ -215,11 +229,17 @@ export function readSessionConfig(text: string | null): SessionConfig {
     if ("pick" in read) picks.set(key, read.pick);
     else problems.push(`\`globals.${field}\` ${read.problem}`);
   }
-  problems.push(...issues.map((i) => `\`${i.path}\` ${i.message}`));
-  for (const [id, { seg, settings }] of Object.entries(placements))
+  problems.push(
+    ...earlier.map(
+      (key) =>
+        `\`placements.${key}\` is a pick an earlier build wrote, which this one cannot place: pick it again`,
+    ),
+    ...issues.map((i) => `\`${i.path}\` ${i.message}`),
+  );
+  for (const { id, segment, settings } of addressesOf(placements))
     for (const [setting, value] of Object.entries(settings))
       picks.set(
-        placementSettingKey({ id, segment: seg }, setting),
+        placementSettingKey({ id, segment }, setting),
         settingSpelling(value),
       );
   return { kind: "layer", text, picks: settingPicksOf(picks), problems };
@@ -241,25 +261,10 @@ export function sessionConfigWith(
   // [LAW:single-enforcer] Both kinds of session setting are edited by their
   // address. Keep existing comments and fields that this build cannot read.
   let text = config.text ?? "{}\n";
-  for (const key of config.picks.keys()) {
-    // An addressed entry whose last setting goes is let go whole: its `seg`
-    // holds nothing once nothing is set for it.
-    const at = settingOfKey(key)?.address;
-    if (!settings.has(key))
-      text = deleteValue(text, pathOf(key), at === undefined ? 1 : 0);
-    if (at !== undefined && emptyAddress(text, at))
-      text = deleteValue(text, ["placements", at.id]);
-  }
+  for (const key of config.picks.keys())
+    if (!settings.has(key)) text = deleteValue(text, pathOf(key), keptOf(key));
   for (const [key, pick] of settings) {
     const was = config.picks.get(key);
-    const at = settingOfKey(key)?.address;
-    if (at !== undefined && at.segment !== at.id)
-      text = setValue(
-        text,
-        ["placements", at.id, "seg"],
-        json5Text(at.segment),
-        JSON5_DIALECT,
-      );
     if (was === undefined || !sameValue(key, was, pick))
       text = setValue(
         text,
@@ -268,32 +273,28 @@ export function sessionConfigWith(
         JSON5_DIALECT,
       );
   }
-  if (config.text === null) return holdsNothing(text) ? null : text;
-  if (text === config.text) return text;
-  return holdsNothing(text) ? null : text;
+  return text === config.text ? text : holdsNothing(text) ? null : text;
 }
 
-// Where a setting's pick is held in a session's file: a globals setting at
-// its field, a placement's under its address.
-function pathOf(key: string): Path {
+// [LAW:one-source-of-truth] Where a setting's pick is held in a session's
+// file, and how many maps above it stay once it is the last they hold
+// (`deleteValue`'s keep): a globals setting at its field, keeping `globals`;
+// a placement's under its address, letting go every map it empties.
+const pathOf = (key: string): Path => heldAt(key).path;
+const keptOf = (key: string): number => heldAt(key).keep;
+function heldAt(key: string): { readonly path: Path; readonly keep: number } {
   const field = FIELD_OF_KEY.get(key);
-  if (field !== undefined) return ["globals", field];
-  const { address, setting } = settingOfKey(key)!;
-  return ["placements", address.id, "settings", setting];
-}
-
-function emptyAddress(text: string, { id }: PlacementAddress): boolean {
-  const syntax = parseJson5Syntax(text);
-  const entry =
-    syntax.kind === "parsed" && isPlainObject(syntax.value)
-      ? (syntax.value.placements as Record<string, unknown> | undefined)?.[id]
-      : undefined;
-  return (
-    isPlainObject(entry) &&
-    (entry.settings === undefined ||
-      (isPlainObject(entry.settings) &&
-        Object.keys(entry.settings).length === 0))
-  );
+  if (field !== undefined) return { path: ["globals", field], keep: 1 };
+  const held = settingOfKey(key);
+  if (held === undefined)
+    throw new Error(
+      `${JSON.stringify(key)} is no setting a session's config holds`,
+    );
+  const { address, setting } = held;
+  return {
+    path: ["placements", address.id, address.segment, setting],
+    keep: 0,
+  };
 }
 
 // [LAW:single-enforcer] The one edit of a layer by a writer of picks (a bar's
@@ -312,7 +313,7 @@ export function sessionConfigTaking(
       refused: `this session's config cannot take a setting until it reads: ${refusal}`,
     };
   for (const [key, pick] of settings) {
-    const refused = refusedPick(key, pick) ?? addressTaken(config, key);
+    const refused = refusedPick(key, pick);
     if (refused !== null) return { refused };
   }
   return {
@@ -321,19 +322,6 @@ export function sessionConfigTaking(
       settingPicksOf([...picksOf(config), ...settings]),
     ),
   };
-}
-
-// [LAW:no-silent-failure] A file holds one segment's settings at an id, so a
-// pick for another segment at that id is refused while the file holds any.
-function addressTaken(config: SessionConfig, key: string): string | null {
-  const at = settingOfKey(key)?.address;
-  if (at === undefined) return null;
-  const other = [...picksOf(config).keys()]
-    .map((k) => settingOfKey(k)?.address)
-    .find((a) => a?.id === at.id && a.segment !== at.segment);
-  return other === undefined
-    ? null
-    : `this session's config holds placement "${at.id}" for segment "${other.segment}", not "${at.segment}": reset those settings first`;
 }
 
 // [LAW:single-enforcer] A bar's write of a layer, landed on the layer's file

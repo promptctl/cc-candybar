@@ -34,7 +34,8 @@ export function stateKeyShown(
   if (setting !== undefined) {
     return sessionSettingValue(config, sessionPick, setting);
   }
-  // A placement's value is read where the bar in force places it.
+  // [LAW:one-source-of-truth] A placement's value is read where the bar in
+  // force places it: the row the draw folds the same pick over.
   const placement = settingTable(config)
     .placementsIn(presetOf(config, sessionPick).value)
     .get(key);

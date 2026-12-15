@@ -479,9 +479,9 @@ test("fixed-cell wrenches save by address, and a preset copied from the bar keep
       root: { h: ["tile", SETTINGS_ANCHOR] },
       presets: { [from]: {} },
       placements: {
-        [SETTINGS_ANCHOR]: { settings: { theme: "nord" } },
-        [FPS_SEG]: { settings: { theme: "dracula" } },
-        [CLICK_MODE_KEY]: { settings: { theme: "gruvbox" } },
+        [SETTINGS_ANCHOR]: { [SETTINGS_ANCHOR]: { theme: "nord" } },
+        [FPS_SEG]: { [FPS_SEG]: { theme: "dracula" } },
+        [CLICK_MODE_KEY]: { [CLICK_MODE_KEY]: { theme: "gruvbox" } },
       },
     }),
   );
@@ -534,9 +534,9 @@ test("fixed-cell wrenches save by address, and a preset copied from the bar keep
   // The bar's own cells are no preset's: one address holds each look for
   // every arrangement, the copy included.
   expect(file.placements).toEqual({
-    [SETTINGS_ANCHOR]: { settings: { theme: "nord", shade: "deepest" } },
-    [FPS_SEG]: { settings: { theme: "dracula", shade: "brightest" } },
-    [CLICK_MODE_KEY]: { settings: { theme: "gruvbox", shade: "deepest" } },
+    [SETTINGS_ANCHOR]: { [SETTINGS_ANCHOR]: { theme: "nord", shade: "deepest" } },
+    [FPS_SEG]: { [FPS_SEG]: { theme: "dracula", shade: "brightest" } },
+    [CLICK_MODE_KEY]: { [CLICK_MODE_KEY]: { theme: "gruvbox", shade: "deepest" } },
   });
   expect(file.presets.concert).toEqual({});
   expect(file.presets["custom-1"]).toBeDefined();

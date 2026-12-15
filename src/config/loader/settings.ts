@@ -287,6 +287,15 @@ export function settingsDeclSpec(): FieldSpec<
 const RESERVED_ID_JSON = RESERVED_NAMESPACES.map((ns) =>
   ns.replace(/\./g, "\\."),
 ).join("|");
+// [LAW:single-enforcer] The one rule for a placement id, on a layout node
+// and as an address's key: why `v` is none, or null for one that is.
+export const placementIdProblem = (v: unknown): string | null =>
+  typeof v === "string" &&
+  layoutComponent.parse(v) !== null &&
+  !isReservedName(v)
+    ? null
+    : `a placement "id" ${layoutComponent.rule}, outside the reserved ${RESERVED_NAMESPACES.map((ns) => `"${ns}"`).join(", ")} namespaces, got ${describeValue(v)}`;
+
 export function placementIdSpec(): FieldSpec<string> {
   return {
     required: false,
@@ -297,17 +306,10 @@ export function placementIdSpec(): FieldSpec<string> {
     parse: (ctx, path, field, raw) => {
       const v = raw[field];
       if (v === undefined) return undefined;
-      if (
-        typeof v === "string" &&
-        layoutComponent.parse(v) !== null &&
-        !isReservedName(v)
-      )
-        return v;
-      return issue(
-        ctx,
-        `${path}.${field}`,
-        `a placement "id" ${layoutComponent.rule}, outside the reserved ${RESERVED_NAMESPACES.map((ns) => `"${ns}"`).join(", ")} namespaces, got ${describeValue(v)}`,
-      );
+      const problem = placementIdProblem(v);
+      return problem === null
+        ? (v as string)
+        : issue(ctx, `${path}.${field}`, problem);
     },
   };
 }
@@ -367,6 +369,20 @@ export function placementSettingsSpec(): FieldSpec<
       }
       const out = Object.create(null) as Record<string, SettingValue>;
       for (const [name, value] of Object.entries(v)) {
+        // [LAW:single-enforcer] A setting's name is checked here, for a
+        // node's settings and an address's alike, so a name no key can
+        // spell is said wherever it is written, never dropped.
+        if (
+          !SETTING_NAME.test(name) &&
+          !Object.values(QUALIFIED_LOOK).some((look) => look === name)
+        ) {
+          issue(
+            ctx,
+            `${at}.${name}`,
+            `"${name}" is no setting name: a setting is named ${SETTING_NAME.source} or ${Object.values(QUALIFIED_LOOK).join(", ")}`,
+          );
+          continue;
+        }
         if (name === EFFECT_SETTING) {
           const selection = effectValue(ctx, `${at}.${name}`, value);
           if (selection !== undefined) out[name] = selection;

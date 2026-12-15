@@ -100,21 +100,24 @@ function addressOfScope(scope: string): PlacementAddress | undefined {
     : { id: parts[0]!, segment: parts[1]! };
 }
 
-// [LAW:one-source-of-truth] The session key a per-segment setting's pick is
-// held under, by its address. The wrench, authored actions, deals and the
-// session's own file all spell it here.
-export function placementSettingKey(
-  address: PlacementAddress,
-  setting: string,
-): string {
-  // A separate branch keeps the key apart from a segment's own setting
-  // literally named "look".
-  const scope = addressScope(address);
+// [LAW:one-source-of-truth] The one spelling of a placement setting's name
+// under a namespace and scope. A built-in look gets a branch of its own, so
+// it never meets a segment's own setting literally named "look".
+const LOOK_BRANCH = "look.";
+function settingName(ns: string, scope: string, setting: string): string {
   const name = setting.slice("look:".length);
   return setting === qualifiedLook(name)
-    ? `${PLACEMENT_SETTING_NS}look.${scope}.${name}`
-    : `${PLACEMENT_SETTING_NS}${scope}.${setting}`;
+    ? `${ns}${LOOK_BRANCH}${scope}.${name}`
+    : `${ns}${scope}.${setting}`;
 }
+
+// The session key a per-segment setting's pick is held under, by its
+// address. The wrench, authored actions, deals and the session's own file
+// all spell it here.
+export const placementSettingKey = (
+  address: PlacementAddress,
+  setting: string,
+): string => settingName(PLACEMENT_SETTING_NS, addressScope(address), setting);
 
 // [LAW:parse-dont-validate] The address and setting a key spells, or
 // undefined for a key `placementSettingKey` never makes.
@@ -127,8 +130,10 @@ export function settingOfKey(
   const end = key.lastIndexOf(".");
   const scope = key.slice(PLACEMENT_SETTING_NS.length, end);
   const name = key.slice(end + 1);
-  const look = scope.startsWith("look.");
-  const address = addressOfScope(look ? scope.slice("look.".length) : scope);
+  const look = scope.startsWith(LOOK_BRANCH);
+  const address = addressOfScope(
+    look ? scope.slice(LOOK_BRANCH.length) : scope,
+  );
   const setting = look ? qualifiedLook(name) : name;
   return address === undefined ||
     setting === undefined ||
@@ -144,13 +149,8 @@ export const isPlacementSettingKey = (key: string): boolean =>
 // arrangements can place one address over different saved values, and every
 // arrangement's variables share one map, so the variable is filed under the
 // full identity while the key it reads is the address's.
-export function placementSettingVariable(
+export const placementSettingVariable = (
   placement: PlacementIdentity,
   setting: string,
-): string {
-  const scope = placementKeyScope(placement);
-  const name = setting.slice("look:".length);
-  return setting === qualifiedLook(name)
-    ? `${PLACEMENT_VARIABLE_NS}look.${scope}.${name}`
-    : `${PLACEMENT_VARIABLE_NS}${scope}.${setting}`;
-}
+): string =>
+  settingName(PLACEMENT_VARIABLE_NS, placementKeyScope(placement), setting);

@@ -1670,7 +1670,8 @@ stays on the bar while the menu is open. Beside it sits the click-mode toggle
 The door (`candybar.menu`), rate indicator (`candybar.fps`), and click-mode
 toggle (`candybar.clickMode`) each have their own wrench in **Arrange**.
 **🎰 deal** spins their looks alongside the authored placements. Save keeps
-their settings by address under `placements`, keyed by the cell's name, so
+their settings by address under `placements`, keyed by the cell's name twice
+(its id, and the segment it places, which is itself), so
 they follow the cell into every preset, even when the bar uses the default
 door position. This example gives the door and toggle different themes and
 the polled cell a muted shade.
@@ -1678,9 +1679,9 @@ the polled cell a muted shade.
 ```json5 check:pass
 {
   placements: {
-    "candybar.menu": { settings: { theme: "nord" } },
-    "candybar.fps": { settings: { shade: "muted" } },
-    "candybar.clickMode": { settings: { theme: "gruvbox" } },
+    "candybar.menu": { "candybar.menu": { theme: "nord" } },
+    "candybar.fps": { "candybar.fps": { shade: "muted" } },
+    "candybar.clickMode": { "candybar.clickMode": { theme: "gruvbox" } },
   },
 }
 ```

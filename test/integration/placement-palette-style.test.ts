@@ -227,7 +227,12 @@ test("the wrench saves a literal style named bar on the active preset alongside 
   await click(choices, "style:bar");
   await click(await draw(), "✓ save");
   const saved = JSON5.parse(fs.readFileSync(file, "utf8"));
-  expect(saved.root).toEqual(authored.root);
+  // The pick is held by its address, which the default preset's root places
+  // too: the save writes it there as well, so neither preset draws another
+  // value once it is released.
+  expect(saved.root).toEqual({
+    h: [{ seg: "meter", id: "one", settings: { paletteStyle: "style:bar" } }],
+  });
   expect(saved.presets.concert.root.v[0].h).toEqual([
     {
       ...placements[0],
@@ -278,7 +283,7 @@ test("legacy seam and paletteStyle picks coexist with the dealt and saved looks 
     },
   };
   const { draw, click, follow, file } = fixture(config, {
-    one: { seg: "meter", settings: { seam: "ends", paletteStyle: true } },
+    one: { "meter": { seam: "ends", paletteStyle: true } },
   });
   const before = await draw();
   expect(textOf(before)).toContain("M[ends/true|ends/bar|");
@@ -308,7 +313,8 @@ test("legacy seam and paletteStyle picks coexist with the dealt and saved looks 
   await choose("palette style", "style:bar");
   await click(wrench, "✓ save");
   const saved = JSON5.parse(fs.readFileSync(file, "utf8"));
-  expect(saved.root).toEqual(root);
+  // Both presets place the same rows, so the save writes each pick on both.
+  expect(saved.root).toEqual(saved.presets.concert.root);
   expect(saved.presets.concert.root.h[0].settings).toMatchObject({
     seam: "ends",
     paletteStyle: true,

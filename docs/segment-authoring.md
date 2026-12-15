@@ -945,9 +945,9 @@ by address, as below, and leaves the layout where it is. One placement is
 configured at a time.
 
 A file can set a placement's settings without placing it. List them under
-`placements`, keyed by the placement's id: `{ seg, settings: { … } }`, where
-`seg` names the placement's segment and may be left out when it is the id, as
-for a bare placement. A project file retunes a placement your own layout
+`placements`, keyed by the placement's id and then by the segment it places:
+`placements.<id>.<segment>` holds that segment's settings at that id. A bare
+placement's segment is its id, so it reads `block: { block: { … } }`. A project file retunes a placement your own layout
 places this way, without copying the layout, and so do a local file and the
 session's own picks. Whichever level holds a setting most specifically wins:
 an address in a file above the one whose layout places the placement beats
@@ -961,7 +961,7 @@ lays over a placement must still keep its declared relations, such as
 ```json5 check:pass
 {
   placements: {
-    block: { settings: { warnAt: 70, errorAt: 95 } },
+    block: { block: { warnAt: 70, errorAt: 95 } },
   },
 }
 ```
@@ -973,7 +973,7 @@ stepper click that would break it is refused in the bar with both names, so
 the ramp never sees a descending pair. The bundled `block`, `weekly`,
 `burnrate`, `session` and `today` segments declare their thresholds and
 budgets this way — `{ seg: "block", settings: { warnAt: 60, errorAt: 90 } }`
-retunes one copy.
+in a layout retunes one copy.
 
 ```json5 check:pass
 {

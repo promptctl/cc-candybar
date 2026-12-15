@@ -328,7 +328,7 @@ test("persisted thresholds fall back together after a hand edit and recover on c
   const read = placementReader(config,store);
   const file = (high: string) =>
     JSON.stringify({
-      placements: { block: { settings: { warnAt: 75, errorAt: Number(high) } } },
+      placements: { block: { block: { warnAt: 75, errorAt: Number(high) } } },
     });
   store.configured(SID,file("55"));
   expect(read.get(SID,warn)).toBeNull();

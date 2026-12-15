@@ -49,7 +49,7 @@ import {
   themeDefaultKey,
   type ConfigPath,
 } from "../config/loader/persist-target.js";
-import { presetByName, presetGlobals } from "../config/presets.js";
+import { presetByName, presetGlobals, presetNames } from "../config/presets.js";
 import { BUNDLED_PRESETS } from "./bundled-presets.js";
 import {
   SETTINGS,
@@ -313,19 +313,17 @@ export function placementDraftsIn(
 }
 
 // [LAW:one-source-of-truth] A pick is held by address, so it is one value
-// across every preset placing that address: its draft is judged in the
-// layout the session renders, the bar the pick is seen on. A pick for an
-// address that layout does not place is no draft and is kept (see the
-// save's release): it is the session's, and shows again with the preset
-// that places it.
+// across every preset placing that address, and it is a draft on each of them
+// whose levels give that placement another value: a save writes it on every
+// one, so no preset the session can switch to draws something else once the
+// pick is released. A pick for an address no preset places is no draft and is
+// kept (see the save's release).
 export function placementDrafts(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
-  return placementDraftsIn(
-    config,
-    presetOf(config, sessionPick).value,
-    sessionPick,
+  return presetNames(config.presets).flatMap((preset) =>
+    placementDraftsIn(config, preset, sessionPick),
   );
 }
 
@@ -351,29 +349,19 @@ export function placementPickProblems(
 
 // The ranged settings of each placement one preset's layout holds, grouped
 // by address, where one of them must stay at least another.
-const orders = new WeakMap<
-  DslConfig,
-  Map<string, ReadonlyArray<readonly PlacementRow[]>>
->();
 function orderedGroups(
   config: DslConfig,
   preset: string,
 ): ReadonlyArray<readonly PlacementRow[]> {
-  const byPreset = orders.get(config) ?? new Map();
-  orders.set(config, byPreset);
-  const known = byPreset.get(preset);
-  if (known) return known;
   const ranges = new Map<string, PlacementRow[]>();
   for (const row of slotsOf(config, preset).filter((r) => rangeOf(r.decl)))
     ranges.set(addressScope(row), [
       ...(ranges.get(addressScope(row)) ?? []),
       row,
     ]);
-  const groups = [...ranges.values()].filter((group) =>
+  return [...ranges.values()].filter((group) =>
     group.some((r) => rangeOf(r.decl)?.atLeast),
   );
-  byPreset.set(preset, groups);
-  return groups;
 }
 
 function placementOrder(
@@ -484,6 +472,8 @@ export function presetSnapshot(
     // The copy is of the preset the session is in. The bar's own cells are
     // in no row a copy could own: their drafts stay the session's, by
     // address, for a save to write.
+    // [LAW:one-source-of-truth] Which cells are the bar's own is the one
+    // list in the door.
     placements: placementDraftsIn(config, session.preset, sessionPick).filter(
       (draft) => !isFixedPlacement(draft.id),
     ),
@@ -618,7 +608,7 @@ export function draftKeys(
 ): readonly string[] {
   return [
     ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
-    ...placementDrafts(config, sessionPick).map((p) => p.key),
+    ...new Set(placementDrafts(config, sessionPick).map((p) => p.key)),
   ];
 }
 

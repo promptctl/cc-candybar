@@ -782,7 +782,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     );
     r.sessionState.configured(
       SID,
-      `{ globals: { autoWrap: false, padding: 4 }, placements: { clock: { settings: { n: 7 } } } }`,
+      `{ globals: { autoWrap: false, padding: 4 }, placements: { clock: { clock: { n: 7 } } } }`,
     );
     await showTab(r, "config");
     expect(textOf(r.render())).toContain("padding 4");

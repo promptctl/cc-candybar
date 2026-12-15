@@ -72,7 +72,7 @@ test("the settings a session picks are what its layer holds, whoever wrote them"
   // session can pick, which decides nothing and so is no pick.
   state.configured(
     S1,
-    `{ globals: { palette: "nord", padding: 4, nope: 1 }, placements: { clock: { settings: { n: 7 } } } }`,
+    `{ globals: { palette: "nord", padding: 4, nope: 1 }, placements: { clock: { clock: { n: 7 } } } }`,
   );
   expect([...state.picked(S1)].sort()).toEqual(
     ["padding", "theme", placed].sort(),

@@ -209,11 +209,13 @@ export function settingTable(config: SettingConfig): SettingTable {
       ),
     ]),
   );
-  // Two arrangements placing one address share its key, parse and domain;
-  // the first preset placing it stands for them all.
-  const placementSettings = new Map<string, PlacementSetting>(
-    [...byPreset.values()].flatMap((rows) => [...rows]).reverse(),
-  );
+  // [LAW:one-source-of-truth] A key names an address, whose segment's one
+  // declaration gives every arrangement placing it the same parse and
+  // domain, so any of its rows stands for them all: the first is kept.
+  const placementSettings = new Map<string, PlacementSetting>();
+  for (const rows of byPreset.values())
+    for (const [key, row] of rows)
+      if (!placementSettings.has(key)) placementSettings.set(key, row);
   const table: SettingTable = {
     rows: new Map<string, SettingRow | PlacementSetting>([
       ...Object.values(globals).map((row) => [row.key, row] as const),

@@ -28,6 +28,7 @@
 
 import nodePath from "path-browserify";
 import {
+  addressesOf,
   arrangedBy,
   refuseDoubleHolds,
   resolvePlacementSettings,
@@ -48,6 +49,8 @@ import {
   type InsertCell,
   type LevelPlacements,
   type RawDslConfig,
+  type SegmentDecl,
+  type SettingValue,
   type ValidatedConfig,
 } from "./dsl-types.js";
 import { isFixedPlacement } from "./door.js";
@@ -1105,56 +1108,63 @@ function layerAddresses(
     );
   const judged = layers.map(({ layer, placements }) => {
     const lineOf = keyLocator(layer.source);
-    const filed = (id: string, message: string): FiledIssue => ({
+    const filed = (
+      id: string,
+      segment: string,
+      message: string,
+    ): FiledIssue => ({
       file: layer.path,
       issue: {
-        path: `placements.${id}`,
+        path: `placements.${id}.${segment}`,
         message,
-        line: lineOf(["placements", id]),
+        line: lineOf(["placements", id, segment]),
       },
     });
-    const entries = Object.entries(placements.byId).map(([id, at]) => {
-      // The bar's own cells are declared by the bar, and take the settings
-      // every placement has.
-      const here: SegmentPresence = isFixedPlacement(id)
-        ? { kind: "declared" }
-        : presence(at.seg);
+    const entries = addressesOf(placements.byId).map((at) => {
+      const { id, segment, settings } = at;
+      const decl = declarationOf(segments, segment);
       const declared =
-        here.kind !== "declared"
-          ? undefined
-          : settingsOf(isFixedPlacement(id) ? {} : segments[at.seg]!, styles);
+        decl === undefined ? undefined : settingsOf(decl, styles);
+      const here = presence(segment);
       return {
-        id,
         at,
         declared,
-        dropped: reportable(here)
-          ? [
-              filed(
-                id,
-                unplacedMessage(`placements.${id}`, at.seg, segments, here),
-              ),
-            ]
-          : [],
+        dropped:
+          decl === undefined && reportable(here)
+            ? [
+                filed(
+                  id,
+                  segment,
+                  unplacedMessage(
+                    `placements.${id}.${segment}`,
+                    segment,
+                    segments,
+                    here,
+                  ),
+                ),
+              ]
+            : [],
         refused: (declared === undefined
           ? []
-          : settingValueProblems(declared, at.seg, at.settings)
+          : settingValueProblems(declared, segment, settings)
         ).map((problem) =>
           filed(
             id,
-            `placements.${id}: placement "${id}" of segment "${at.seg}" ${problem}`,
+            segment,
+            `placements.${id}.${segment}: placement "${id}" of segment "${segment}" ${problem}`,
           ),
         ),
       };
     });
+    const byId: Record<
+      string,
+      Record<string, Readonly<Record<string, SettingValue>>>
+    > = {};
+    for (const { at, declared } of entries)
+      if (declared !== undefined)
+        (byId[at.id] ??= {})[at.segment] = at.settings;
     return {
-      level: {
-        level: placements.level,
-        byId: Object.fromEntries(
-          entries.flatMap(({ id, at, declared }) =>
-            declared === undefined ? [] : [[id, at] as const],
-          ),
-        ),
-      },
+      level: { level: placements.level, byId },
       dropped: entries.flatMap(({ dropped }) => dropped),
       refused: entries.flatMap(({ refused }) => refused),
     };
@@ -1166,6 +1176,17 @@ function layerAddresses(
   };
 }
 
+// [LAW:one-source-of-truth] The declaration a placed segment's settings are
+// judged by: the config's own, or for one of the bar's fixed cells (declared
+// by the bar, never by a config) none of its own, so it takes the settings
+// every placement has. Undefined for a segment the config does not declare.
+function declarationOf(
+  segments: DslConfig["segments"],
+  name: string,
+): Partial<SegmentDecl> | undefined {
+  return isFixedPlacement(name) ? {} : segments[name];
+}
+
 // [LAW:no-silent-failure] The relations a placement's settings break once
 // every level's addresses are laid over its layout: each level's values may
 // be legal alone and break a relation together, which only the resolved
@@ -1175,19 +1196,20 @@ function addressedRelationIssues(
   levels: readonly LevelPlacements[],
 ): readonly ConfigIssue[] {
   const addressed = (id: string, seg: string): boolean =>
-    levels.some(({ byId }) => byId[id]?.seg === seg);
+    levels.some(({ byId }) => byId[id]?.[seg] !== undefined);
   const messages = new Set(
     presetNames(config.presets).flatMap((preset) =>
       [...walkNodes(presetRoot(config, preset).node)].flatMap((node) => {
         if (node.kind !== "segment") return [];
         const id = placementId(node);
-        if (!addressed(id, node.name)) return [];
-        const declared = isFixedPlacement(id)
-          ? settingsOf({}, config.styles)
-          : settingsOf(config.segments[node.name]!, config.styles);
-        return settingRelationProblems(declared, node).map(
+        const decl = declarationOf(config.segments, node.name);
+        if (decl === undefined || !addressed(id, node.name)) return [];
+        return settingRelationProblems(
+          settingsOf(decl, config.styles),
+          node,
+        ).map(
           (problem) =>
-            `placements.${id}: placement "${id}" of segment "${node.name}", with every level's settings laid over it: ${problem}`,
+            `placements.${id}.${node.name}: placement "${id}" of segment "${node.name}", with every level's settings laid over it: ${problem}`,
         );
       }),
     ),
@@ -1460,8 +1482,9 @@ function validateTopLevel(
   );
   pluginScopeCollisions(ctx, out, inheritedSegments);
   refuseDoubleHolds(ctx, out);
-  arrangedBy(out, level);
-  return out;
+  // [LAW:no-ambient-temporal-coupling] The level stamp is what the parse
+  // returns, so no pass above can add a node it misses.
+  return arrangedBy(out, level);
 }
 
 const TOP_LEVEL_KEYS = new Set([

@@ -829,7 +829,7 @@
     },
     "placements": {
       "type": "object",
-      "description": "Per-segment settings by address: a placement id, and the segment it places (its id when absent), with the settings this file sets for it on whichever arrangement is drawn.",
+      "description": "Per-segment settings by address: a placement id, then the segment it places, then the settings this file sets for it on whichever arrangement is drawn.",
       "propertyNames": {
         "anyOf": [
           {
@@ -851,84 +851,74 @@
       },
       "additionalProperties": {
         "type": "object",
-        "properties": {
-          "seg": {
-            "type": "string",
-            "minLength": 1
-          },
-          "settings": {
-            "type": "object",
-            "propertyNames": {
-              "anyOf": [
-                {
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
-                },
-                {
-                  "enum": [
-                    "look:seam",
-                    "look:paletteStyle"
-                  ]
-                }
-              ]
-            },
-            "properties": {
-              "look:paletteStyle": {
-                "type": "string",
-                "minLength": 1,
-                "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
-                "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
-                "examples": [
-                  "bar",
-                  "vivid",
-                  "style:bar"
-                ]
+        "additionalProperties": {
+          "type": "object",
+          "propertyNames": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
               },
-              "effect": {
-                "type": "string",
-                "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
-                "examples": [
-                  "bar",
-                  "wheel+shimmer"
-                ],
-                "anyOf": [
-                  {
-                    "enum": [
-                      "bar",
-                      "none",
-                      "shimmer",
-                      "pulse",
-                      "sparkle",
-                      "wheel",
-                      "tide",
-                      "ember",
-                      "dapple"
-                    ]
-                  },
-                  {
-                    "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
-                  }
+              {
+                "enum": [
+                  "look:seam",
+                  "look:paletteStyle"
                 ]
               }
+            ]
+          },
+          "properties": {
+            "look:paletteStyle": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+              "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+              "examples": [
+                "bar",
+                "vivid",
+                "style:bar"
+              ]
             },
-            "additionalProperties": {
+            "effect": {
+              "type": "string",
+              "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+              "examples": [
+                "bar",
+                "wheel+shimmer"
+              ],
               "anyOf": [
                 {
-                  "type": "boolean"
+                  "enum": [
+                    "bar",
+                    "none",
+                    "shimmer",
+                    "pulse",
+                    "sparkle",
+                    "wheel",
+                    "tide",
+                    "ember",
+                    "dapple"
+                  ]
                 },
                 {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
+                  "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
                 }
               ]
             }
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
           }
-        },
-        "required": [
-          "settings"
-        ],
-        "additionalProperties": false
+        }
       }
     },
     "actions": {

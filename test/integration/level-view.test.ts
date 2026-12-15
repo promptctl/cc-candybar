@@ -161,7 +161,7 @@ describe("a session's bar at one saved level", () => {
     const gauge = `{ seg: "gauge", settings: { tone: "a" } }`;
     const segments = `segments: { gauge: { template: "{{ .settings.tone }}", settings: { tone: { label: "tone", domain: ["a", "b", "c"], default: "a" } } } }`;
     const addressed = (tone: string) =>
-      `{ placements: { gauge: { settings: { tone: "${tone}" } } } }`;
+      `{ placements: { gauge: { gauge: { tone: "${tone}" } } } }`;
     const toneOf = (entry: CacheEntry) =>
       [...walkNodes(rootNode(entry.state.config.root))].flatMap((node) =>
         node.kind === "segment" && node.name === "gauge" ? [node.settings] : [],

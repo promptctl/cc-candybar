@@ -60,6 +60,10 @@ const presetGlobalsSpec: FieldSpec<NonNullable<PresetDecl["globals"]>> = {
 
 const PRESET_SCHEMA: RecordSchema<PresetDecl> = {
   noun: "preset key",
+  moved: {
+    fixedPlacements:
+      "A fixed cell's settings now live under the top-level `placements`, by its id: `placements: { <id>: { <id>: { <setting>: <value> } } }`, and reach it on every preset.",
+  },
   fields: {
     root: presetRootSpec,
     globals: presetGlobalsSpec,

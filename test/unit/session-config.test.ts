@@ -14,6 +14,7 @@ import {
   settingPicksOf,
 } from "../../src/config/session-config";
 import { placementSettingKey } from "../../src/config/placement-identity";
+import { SETTINGS_ANCHOR } from "../../src/config/door";
 
 const read = (text: string) =>
   Object.fromEntries(picksOf(readSessionConfig(text)));
@@ -179,7 +180,7 @@ describe("a placement's setting in the session's layer", () => {
 
   test("is read by its address, each value spelled as the pick a click writes", () => {
     const config = readSessionConfig(
-      `{ placements: { dir: { seg: "directory", settings: { shade: "muted", n: 3, on: true } } } }`,
+      `{ placements: { dir: { directory: { shade: "muted", n: 3, on: true } } } }`,
     );
     expect(Object.fromEntries(picksOf(config))).toEqual({
       [dir("shade")]: "muted",
@@ -190,11 +191,15 @@ describe("a placement's setting in the session's layer", () => {
   });
 
   test("is written under its address, and reads back as the pick it was", () => {
-    const picks = { [dir("n")]: "3", [dir("word")]: "03", [dir("on")]: "false" };
+    const picks = {
+      [dir("n")]: "3",
+      [dir("word")]: "03",
+      [dir("on")]: "false",
+    };
     const text = sessionConfigWith(NO_SESSION_CONFIG, settings(picks));
     expect(JSON5.parse(text!)).toEqual({
       placements: {
-        dir: { seg: "directory", settings: { n: 3, word: "03", on: false } },
+        dir: { directory: { n: 3, word: "03", on: false } },
       },
     });
     expect(read(text!)).toEqual(picks);
@@ -202,31 +207,91 @@ describe("a placement's setting in the session's layer", () => {
 
   test("leaves the layer with its address once its last setting goes", () => {
     const config = readSessionConfig(
-      `{ globals: { padding: 2 }, placements: { dir: { seg: "directory", settings: { n: 3 } } } }`,
+      `{ globals: { padding: 2 }, placements: { dir: { directory: { n: 3 } } } }`,
     );
     const left = sessionConfigWith(config, settings({ padding: "2" }));
     expect(JSON5.parse(left!)).toEqual({ globals: { padding: 2 } });
   });
 
-  test("is refused for another segment at an id the layer holds", () => {
+  test("holds two segments' settings at one id, each read back by its own address", () => {
     const config = readSessionConfig(
-      `{ placements: { dir: { seg: "directory", settings: { n: 3 } } } }`,
+      `{ placements: { dir: { directory: { n: 3 } } } }`,
     );
     const other = placementSettingKey({ id: "dir", segment: "git" }, "n");
-    expect(sessionConfigTaking(config, [[other, "4"]])).toEqual({
-      refused: expect.stringMatching(
-        /holds placement "dir" for segment "directory", not "git"/,
-      ),
+    const taken = sessionConfigTaking(config, [[other, "4"]]);
+    if (!("text" in taken)) throw new Error(taken.refused);
+    expect(JSON5.parse(taken.text!)).toEqual({
+      placements: { dir: { directory: { n: 3 }, git: { n: 4 } } },
     });
+    expect(read(taken.text!)).toEqual({ [dir("n")]: "3", [other]: "4" });
+  });
+
+  test("every spelling a pick can have reads back as itself", () => {
+    const spellings = [
+      "2",
+      "-0",
+      "0",
+      "-7",
+      "007",
+      "1e3",
+      "true",
+      "false",
+      "True",
+      "x",
+    ];
+    const picks = Object.fromEntries(
+      spellings.map((v, i) => [dir(`s${i}`), v]),
+    );
+    const text = sessionConfigWith(NO_SESSION_CONFIG, settings(picks));
+    expect(read(text!)).toEqual(picks);
+  });
+
+  test("a placements block that is no object leaves the layer unreadable", () => {
+    expect(refusalOf(readSessionConfig(`{ placements: "x" }`))).toMatch(
+      /`placements` is not an object/,
+    );
+  });
+
+  test("an address of the settings anchor as a segment is said, and the rest is read", () => {
+    const config = readSessionConfig(
+      `{ placements: { dir: { "${SETTINGS_ANCHOR}": { n: 1 }, directory: { n: 3 } } } }`,
+    );
+    expect(Object.fromEntries(picksOf(config))).toEqual({ [dir("n")]: "3" });
+    expect(problemsOf(config)).toEqual([
+      expect.stringMatching(/is the bar's own name/),
+    ]);
+  });
+
+  test("a setting name no key can spell is said, not dropped", () => {
+    const config = readSessionConfig(
+      `{ placements: { dir: { directory: { "warn-x": 1 } } } }`,
+    );
+    expect(problemsOf(config)).toEqual([
+      expect.stringMatching(/"warn-x" is no setting name/),
+    ]);
   });
 
   test("an entry the block's parse refuses is said, and the rest is read", () => {
     const config = readSessionConfig(
-      `{ placements: { "edit.done": { settings: { n: 1 } }, dir: { seg: "directory", settings: { n: 3 } } } }`,
+      `{ placements: { "edit.done": { "edit.done": { n: 1 } }, dir: { directory: { n: 3 } } } }`,
     );
     expect(Object.fromEntries(picksOf(config))).toEqual({ [dir("n")]: "3" });
     expect(problemsOf(config)).toEqual([
-      expect.stringMatching(/^`placements\.edit\.done` "edit\.done" is not a placement id/),
+      expect.stringMatching(
+        /^`placements\.edit\.done` "edit\.done" is not a placement id/,
+      ),
     ]);
   });
+});
+
+test("a placement pick an earlier build wrote is said, and the rest of the layer is read", () => {
+  const config = readSessionConfig(
+    `{ globals: { padding: 2 }, placements: { "edit.draft.pdefault.ddir.sdirectory.n": "3" } }`,
+  );
+  expect(read(JSON.stringify({ globals: { padding: 2 } }))).toEqual(
+    Object.fromEntries(picksOf(config)),
+  );
+  expect(problemsOf(config)).toEqual([
+    expect.stringMatching(/an earlier build wrote[^]*pick it again/),
+  ]);
 });

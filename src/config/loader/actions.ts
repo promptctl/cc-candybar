@@ -382,7 +382,7 @@ const settingsWrites = required<readonly SettingWrite[]>(
     const writes: SettingWrite[] = [];
     for (const [index, item] of raw.entries()) {
       const invalid = {
-        error: `settings[${index}] needs a key, or a placement, a setting and optionally the placement's segment, and a string value`,
+        error: `settings[${index}] needs a key, or a placement, a setting and optionally the placement's segment, and a string value${isPlainObject(item) && "preset" in item ? ` (a placement's setting no longer names a preset: it reaches the placement on every preset, as \`placements\` does)` : ""}`,
       };
       if (!isPlainObject(item) || typeof item.value !== "string")
         return invalid;

@@ -56,11 +56,11 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
   ["empty config", `{}`],
   [
     "a look by address on the bar's own cell",
-    `{placements:{"candybar.menu":{settings:{shade:"muted",paletteStyle:"bar"}}}}`,
+    `{placements:{"candybar.menu": { "candybar.menu": {shade:"muted",paletteStyle:"bar"} }}}`,
   ],
   [
     "a setting by address on a placement of another segment",
-    `{placements:{dir:{seg:"directory",settings:{shade:"muted"}}}}`,
+    `{placements:{dir: { "directory": {shade:"muted"} }}}`,
   ],
   [
     "WebKit terminals and window",
@@ -353,8 +353,8 @@ describe("config JSON Schema", () => {
   // in its domain, is a question about the merged config, as it is for the
   // same setting on a layout node.
   it.each([
-    ["misspelled", `{placements:{"candybar.menu":{settings:{shdae:"muted"}}}}`],
-    ["out of its domain", `{placements:{"candybar.fps":{settings:{shade:7}}}}`],
+    ["misspelled", `{placements:{"candybar.menu": { "candybar.menu": {shdae:"muted"} }}}`],
+    ["out of its domain", `{placements:{"candybar.fps": { "candybar.fps": {shade:7} }}}`],
   ])("schema accepts but loader rejects an addressed setting %s", (_, source) => {
     expect(schemaAccepts(source)).toBe(true);
     expect(loaderAccepts(source)).toBe(false);

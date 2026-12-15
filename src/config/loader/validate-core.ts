@@ -222,6 +222,9 @@ export interface RecordSchema<T> {
   // key", …) — the one phrasing that varies per record; everything else is shared.
   readonly noun: string;
   readonly fields: FieldSpecMap<T>;
+  // A key this record no longer reads, and where what it held lives now: its
+  // unknown-key message says so, so an old config points at its fix.
+  readonly moved?: Readonly<Record<string, string>>;
 }
 
 // [LAW:dataflow-not-control-flow] The record interpreter: the same unconditional
@@ -254,6 +257,8 @@ export function record<T>(
     raw,
     schema.noun,
     new Set(Object.keys(schema.fields)),
+    EMPTY_PATHS,
+    schema.moved,
   );
   return fields(ctx, schema.fields, path, raw);
 }
@@ -301,12 +306,14 @@ function rejectUnknownKeys(
   noun: string,
   allowed: ReadonlySet<string>,
   spokenFor: ReadonlySet<string> = EMPTY_PATHS,
+  moved: Readonly<Record<string, string>> = {},
 ): void {
   for (const key of Object.keys(raw)) {
     if (!allowed.has(key) && !spokenFor.has(`${path}.${key}`)) {
+      const now = Object.hasOwn(moved, key) ? `. ${moved[key]}` : "";
       ctx.issues.push({
         path: `${path}.${key}`,
-        message: `Unknown ${noun} "${key}". Expected one of: ${[...allowed].join(", ")}`,
+        message: `Unknown ${noun} "${key}". Expected one of: ${[...allowed].join(", ")}${now}`,
         line: findKeyLine(ctx.source, [...path.split("."), key]),
       });
     }

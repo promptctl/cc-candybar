@@ -3,7 +3,7 @@
 // the node its own layout places or by the placement's address. The load is
 // what decides, so these read the bar a chain of files loads as.
 
-import { FPS_SEG } from "../../src/config/door";
+import { FPS_SEG, SETTINGS_ANCHOR } from "../../src/config/door";
 import { contentOfText, type Layer } from "../../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { loadSnapshot } from "../../src/config/dsl-loader";
@@ -66,9 +66,9 @@ const settingsOf = (files: Partial<Record<LayerRole, string>>, id = "gauge") =>
 test("the most specific level holding a setting wins, whichever way it holds it", () => {
   const user = `{ ${GAUGE}, ${placed("{ warn: 1, error: 7 }")} }`;
   expect(settingsOf({ user })).toEqual({ warn: 1, error: 7 });
-  const project = `{ placements: { gauge: { settings: { warn: 2 } } } }`;
+  const project = `{ placements: { gauge: { gauge: { warn: 2 } } } }`;
   expect(settingsOf({ user, project })).toEqual({ warn: 2, error: 7 });
-  const local = `{ placements: { gauge: { settings: { warn: 4, tone: "c" } } } }`;
+  const local = `{ placements: { gauge: { gauge: { warn: 4, tone: "c" } } } }`;
   expect(settingsOf({ user, project, local })).toEqual({
     warn: 4,
     error: 7,
@@ -77,25 +77,25 @@ test("the most specific level holding a setting wins, whichever way it holds it"
 });
 
 test("an address ranks under a layout a more specific level arranged", () => {
-  const user = `{ ${GAUGE}, root: "model", placements: { gauge: { settings: { warn: 2, tone: "b" } } } }`;
+  const user = `{ ${GAUGE}, root: "model", placements: { gauge: { gauge: { warn: 2, tone: "b" } } } }`;
   const project = `{ ${placed("{ warn: 5 }")} }`;
   expect(settingsOf({ user, project })).toEqual({ warn: 5, tone: "b" });
-  const local = `{ placements: { gauge: { settings: { warn: 1 } } } }`;
+  const local = `{ placements: { gauge: { gauge: { warn: 1 } } } }`;
   expect(settingsOf({ user, project, local })).toEqual({ warn: 1, tone: "b" });
 });
 
 test("an address reaches only the segment it names at that id", () => {
-  const user = `{ ${GAUGE}, ${placed("{}")}, placements: { gauge: { seg: "clock", settings: { format: "24h" } } } }`;
+  const user = `{ ${GAUGE}, ${placed("{}")}, placements: { gauge: { "clock": { format: "24h" } } } }`;
   expect(settingsOf({ user })).toEqual({});
 });
 
 test("the bar's own cell takes a setting by address, as no layout places it", () => {
-  const user = `{ placements: { "${FPS_SEG}": { settings: { shade: "muted" } } } }`;
+  const user = `{ placements: { "${FPS_SEG}": { "${FPS_SEG}": { shade: "muted" } } } }`;
   expect(settingsOf({ user }, FPS_SEG)).toEqual({ shade: "muted" });
 });
 
 test("one file holding one setting both ways is left out of the chain", () => {
-  const user = `{ ${GAUGE}, ${placed("{ warn: 1 }")}, placements: { gauge: { settings: { warn: 2 } } } }`;
+  const user = `{ ${GAUGE}, ${placed("{ warn: 1 }")}, placements: { gauge: { gauge: { warn: 2 } } } }`;
   expect(brokenBy({ user })).toEqual([
     [
       PATHS.user,
@@ -106,7 +106,7 @@ test("one file holding one setting both ways is left out of the chain", () => {
 
 test("an address of a segment nothing declares is dropped and reported against its file", () => {
   const user = `{ ${GAUGE}, ${placed("{}")} }`;
-  const project = `{ placements: { mine: { seg: "nothing", settings: { n: 1 } } } }`;
+  const project = `{ placements: { mine: { "nothing": { n: 1 } } } }`;
   const { dropped } = load({ user, project });
   expect(dropped.map((d) => [d.file, d.message])).toEqual([
     [PATHS.project, expect.stringMatching(/placements\.mine.*"nothing"/)],
@@ -114,7 +114,7 @@ test("an address of a segment nothing declares is dropped and reported against i
 });
 
 test("a value its setting does not take leaves out the file that wrote it", () => {
-  const user = `{ ${GAUGE}, ${placed("{}")}, placements: { other: { seg: "gauge", settings: { warn: 12 } } } }`;
+  const user = `{ ${GAUGE}, ${placed("{}")}, placements: { other: { "gauge": { warn: 12 } } } }`;
   const project = `{ globals: { padding: 1 } }`;
   expect(brokenBy({ user, project })).toEqual([
     [PATHS.user, expect.stringMatching(/placements\.other[^]*"warn" to 12/)],
@@ -123,7 +123,7 @@ test("a value its setting does not take leaves out the file that wrote it", () =
 
 test("values each level may hold alone leave out the file that breaks a relation over them", () => {
   const user = `{ ${GAUGE}, ${placed("{ error: 4 }")} }`;
-  const project = `{ placements: { gauge: { settings: { warn: 6 } } } }`;
+  const project = `{ placements: { gauge: { gauge: { warn: 6 } } } }`;
   expect(brokenBy({ user, project })).toEqual([
     [
       PATHS.project,
@@ -137,14 +137,14 @@ test("values each level may hold alone leave out the file that breaks a relation
 test.each(LAYER_ROLES)(
   "a %s file holding only an address retunes a placement the bundled layout places",
   (role) => {
-    const file = `{ placements: { block: { settings: { warnAt: 70 } } } }`;
+    const file = `{ placements: { block: { block: { warnAt: 70 } } } }`;
     expect(settingsOf({ [role]: file }, "block")).toMatchObject({ warnAt: 70 });
   },
 );
 
 test("an address of an id no layout places changes nothing and reports nothing", () => {
   const user = `{ ${GAUGE}, ${placed("{ warn: 1 }")} }`;
-  const project = `{ placements: { ghost: { seg: "gauge", settings: { warn: 2 } } } }`;
+  const project = `{ placements: { ghost: { "gauge": { warn: 2 } } } }`;
   const loaded = load({ user, project });
   expect(loaded.dropped).toEqual([]);
   expect(settingsOf({ user, project })).toEqual({ warn: 1 });
@@ -152,8 +152,31 @@ test("an address of an id no layout places changes nothing and reports nothing",
 
 test("an address of an absent plugin's segment is data, like its placement", () => {
   const user = `{ ${GAUGE}, ${placed("{}")} }`;
-  const project = `{ placements: { ticket: { seg: "repo.lit.ticket", settings: { n: 1 } } } }`;
+  const project = `{ placements: { ticket: { "repo.lit.ticket": { n: 1 } } } }`;
   const loaded = load({ user, project });
   expect(loaded.dropped).toEqual([]);
   expect(settingsOf({ user, project })).toEqual({});
+});
+
+test("an address naming the settings anchor as its segment leaves out its file, and the bar loads", () => {
+  const user = `{ ${GAUGE}, ${placed("{}")}, placements: { gauge: { "${SETTINGS_ANCHOR}": { shade: "muted" } } } }`;
+  expect(brokenBy({ user })).toEqual([
+    [PATHS.user, expect.stringMatching(/is the bar's own name/)],
+  ]);
+});
+
+test("one file holds two segments' settings at one id, each reaching only its own", () => {
+  const user = `{ ${GAUGE}, ${placed("{}")}, placements: { gauge: { gauge: { warn: 2 }, clock: { format: "24h" } } } }`;
+  expect(brokenBy({ user })).toEqual([]);
+  expect(settingsOf({ user })).toEqual({ warn: 2 });
+});
+
+test("a preset's fixedPlacements points at the placements that replace it", () => {
+  const user = `{ presets: { default: { fixedPlacements: {} } } }`;
+  expect(brokenBy({ user })).toEqual([
+    [
+      PATHS.user,
+      expect.stringMatching(/fixedPlacements[^]*top-level `placements`/),
+    ],
+  ]);
 });
