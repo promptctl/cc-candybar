@@ -6,7 +6,6 @@ import { decodeAnsi } from "@promptctl/rich-js";
 
 import { parseResponse } from "../../src/daemon/foundations/protocol";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { plainEnvironment } from "../../src/daemon/foundations/session-env";
 import { exits, shell } from "../../src/proc/spawner-fake";
 import { textOf } from "../../src/render/frame";
 import { FEED_PERIODS } from "../../src/renderer/feeds";
@@ -88,7 +87,7 @@ test("a moving pane reads the same source until its host period refreshes it", a
       await clock.settle(0);
     };
     const [first] = await Promise.all([
-      frameRequest(daemon, { ...request, env: plainEnvironment({}) }),
+      frameRequest(daemon, request),
       firstRead(),
     ]);
     expect(textOf(first)).toContain(FIRST);
