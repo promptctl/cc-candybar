@@ -88,7 +88,7 @@ export const STEPS: readonly Step[] = [
       ["Reproduce the flake", "Reproducing the flake", "in_progress"],
       ["Find the race", "Finding the race", "pending"],
       ["Fix it and re-run the tests", "Fixing it", "pending"])] }, { kind: "results", ids: ["todo-ipp"] }] },
-  { at: 7, turn: 1, caption: "…and reads two files at once", hook: { context: 26_000, costUsd: 0.12 },
+  { at: 7, turn: 1, caption: "Claude reads the source and test together", hook: { context: 26_000, costUsd: 0.12 },
     transcript: [{ kind: "tools", output: 90, calls: [
       { id: "read-1", name: "Read", input: { file_path: "src/cache.ts" } },
       { id: "read-2", name: "Read", input: { file_path: "test/cache.test.ts" } }] }] },
@@ -129,7 +129,7 @@ export const STEPS: readonly Step[] = [
     transcript: [{ kind: "user", text: "Commit it and push." }] },
   { at: 49, turn: 3, caption: "Claude commits", hook: { context: 17_000, costUsd: 0.66 },
     transcript: [{ kind: "tools", output: 80, calls: [{ id: "bash-3", name: "Bash", input: { command: "git commit -am 'fix(cache): read the clock once'" } }] }] },
-  { at: 52, turn: 3, caption: "Clean, one commit ahead of origin", hook: { context: 18_000, costUsd: 0.68 },
+  { at: 52, turn: 3, caption: "One commit ahead of origin. notes.md is still untracked", hook: { context: 18_000, costUsd: 0.68 },
     transcript: [{ kind: "results", ids: ["bash-3"] }],
     repo: { modified: [], ahead: 1, head: "9b1e3d5f7a2c4e6b8d0f1a3c5e7b9d2f4a6c8e01", headAt: 50 } },
   { at: 54, turn: 3, caption: "Claude pushes", transcript: [{ kind: "tools", output: 60, calls: [{ id: "bash-4", name: "Bash", input: { command: "git push" } }] }] },
@@ -150,7 +150,7 @@ export const STEPS: readonly Step[] = [
     repo: { modified: ["src/storage/index.ts", "src/storage/disk.ts", "src/cache.ts"] } },
   { at: 80, turn: 4, caption: "Context is nearly full: time to /compact again", hook: { context: 176_000, costUsd: 3.4, fiveHour: 91, sevenDay: 55, linesAdded: 214, linesRemoved: 167 },
     transcript: [{ kind: "results", ids: ["edit-2", "edit-3", "edit-4", "edit-5"] }] },
-  { at: 86, turn: 4, caption: "The end. Replay, or click around the bar", hook: { context: 178_000, costUsd: 3.5 },
+  { at: 86, turn: 4, caption: "The refactor is done. Check the remaining context before the next task", hook: { context: 178_000, costUsd: 3.5 },
     transcript: [{ kind: "reply", output: 700, text: "The storage layer now uses the new cache." }] },
 ];
 

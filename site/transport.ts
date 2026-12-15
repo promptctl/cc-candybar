@@ -52,11 +52,17 @@ import {
   REPO,
   appendTranscript,
   forgetWrites,
+  installPlugin,
+  deployment,
+  currentConfig,
+  writeConfig,
   newTranscript,
   seedWorld,
   updateRepo,
   type RepoState,
 } from "./world";
+import type { Guide, Meter, Playback } from "./guide-api";
+import { cells, changeRow, inspectConfig, row, segments, themes } from "./preview";
 import { TAKEN } from "../src/daemon/foundations/delivery";
 
 // Where the deploy publishes the landscape explorer, relative to this page; null outside the deploy.
@@ -84,6 +90,15 @@ const PAUSE_AT_END_MS = 6000;
 let sessionId = crypto.randomUUID();
 let transcript = "";
 let moment: Required<Moment> = INITIAL_MOMENT;
+// A what-if reading lasts until the visitor resumes or seeks. The transcript
+// stays intact while the Status hook reports the value under investigation.
+let trial: Partial<Record<Meter, number>> | null = null;
+const usageNow = () => ({
+  context: Math.round(moment.context * 100 / CONTEXT_WINDOW),
+  fiveHour: moment.fiveHour,
+  ...trial,
+});
+let prompt = "";
 let applied = 0; // how many STEPS have happened
 let t = 0; // scenario seconds
 let speed = 1;
@@ -229,6 +244,10 @@ function lines(entry: Entry, at: number): object[] {
 }
 
 function happen(step: Step): void {
+  for (const event of step.transcript ?? []) {
+    if (event.kind === "user") prompt = event.text;
+    if (event.kind === "command") prompt = event.name;
+  }
   moment = { ...moment, ...step.hook };
   if (step.repo) updateRepo(onClock(step.repo));
   appendTranscript(
@@ -242,6 +261,7 @@ function startAt(seconds: number): void {
   endedAt = null;
   transcript = newTranscript(sessionId);
   moment = INITIAL_MOMENT;
+  prompt = "";
   applied = 0;
   t = seconds;
   updateRepo(onClock(INITIAL_REPO));
@@ -251,7 +271,8 @@ function startAt(seconds: number): void {
 
 function hookData(): ClaudeHookData {
   const now = Math.floor(nowSec());
-  const used = Math.round((moment.context / CONTEXT_WINDOW) * 100);
+  const { context: used, fiveHour } = usageNow();
+  const tokens = trial?.context === undefined ? moment.context : used * CONTEXT_WINDOW / 100;
   return {
     hook_event_name: "Status",
     session_id: sessionId,
@@ -274,12 +295,12 @@ function hookData(): ClaudeHookData {
       current_usage: {
         input_tokens: 2000,
         cache_creation_input_tokens: 4000,
-        cache_read_input_tokens: moment.context - 6000,
+        cache_read_input_tokens: tokens - 6000,
       },
     },
     rate_limits: {
       five_hour: {
-        used_percentage: moment.fiveHour,
+        used_percentage: fiveHour,
         resets_at: now + 2 * 3600 + 17 * 60,
       },
       seven_day: {
@@ -356,7 +377,7 @@ function copy(text: string): Promise<string | null> {
 // A click carrying a verb that acts on the machine (HOST_VERBS) is never sent
 // to the daemon, as on any bar driven outside a real session. A click that only
 // copies is the page's own to do: its clipboard.
-async function click(url: string, size: Size) {
+async function activate(url: string): Promise<string | null> {
   const effects = effectsOf(url);
   const host = effects.filter((e) => HOST_VERBS.has(e.verb));
   if (host.length > 0) {
@@ -364,7 +385,7 @@ async function click(url: string, size: Size) {
     const refused = copiesOnly
       ? await copy(effects.map((e) => e.args.join("/")).join("\n"))
       : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
-    return { ...(await render(size)), refused };
+    return refused;
   }
   let refused: string | null = null;
   try {
@@ -372,19 +393,35 @@ async function click(url: string, size: Size) {
   } catch (e) {
     refused = e instanceof Error ? e.message : String(e);
   }
-  return { ...(await render(size)), refused };
+  return refused;
 }
 
+function clickThrough<T>(draw: (size: Size) => Promise<T>) {
+  return async (url: string, size: Size) => {
+    const refused = await activate(url);
+    return { ...(await draw(size)), refused };
+  };
+}
+
+const display = async (size: Size) => ({
+  lines: cells(await frame(size), sessionId),
+  source: currentConfig(),
+  refused: null as string | null,
+});
+
 // ── The player ──
-type Listener = (state: {
+type Listener = (state: Playback & {
   index: number;
-  playing: boolean;
   progress: number;
 }) => void;
-const listeners: Listener[] = [];
+const listeners = new Set<Listener>();
 const notify = (): void => {
+  const index = Math.max(0, applied - 1);
+  const { turn, caption } = STEPS[index]!;
   const state = {
-    index: Math.max(0, applied - 1),
+    index, prompt, turn, seconds: t, speed,
+    caption: trial ? "Testing a different usage level. Play to resume the sample." : caption,
+    usage: usageNow(), adjusting: trial !== null,
     playing,
     progress: Math.min(1, t / DURATION),
   };
@@ -416,10 +453,9 @@ setInterval(() => {
   const elapsed = (Date.now() - lastTick) / 1000;
   lastTick = Date.now();
   const stepped = playing && advance(elapsed);
-  // A step is drawn at once; while playing, the progress moves each second. The bar's own
-  // per-second redraw — its clocks, and what the daemon's watchers see a moment after a step
-  // or a seek — is the page's, at Claude Code's cadence, whether or not anything plays.
-  if (stepped || (playing && Date.now() - lastNotified > 1000)) {
+  // [LAW:no-ambient-temporal-coupling] One cadence for the player and the
+  // daemon's own clocks and watchers. They keep reporting while replay is paused.
+  if (stepped || Date.now() - lastNotified >= 1000) {
     lastNotified = Date.now();
     notify();
   }
@@ -427,22 +463,28 @@ setInterval(() => {
 
 startAt(0);
 
+// A replacement starts with no menu or unsaved picks that could mask a file
+// setting. Seeking a different step in the same session preserves both.
+function newSession(): void {
+  pageDaemon.rediscover();
+  sessionId = crypto.randomUUID();
+  startAt(t);
+  notify();
+}
+
 export const transport = {
   about:
-    'This is <a href="https://github.com/promptctl/cc-candybar">cc-candybar</a>\'s own daemon, compiled for the browser and running in this page against a simulated machine. ' +
+    '<a href="./">← Examples and setup</a> · This is <a href="https://github.com/promptctl/cc-candybar">cc-candybar</a>\'s own daemon, compiled for the browser and running in this page against a simulated machine. ' +
     "The bar replays a few turns of a Claude Code session. Every click is real: open the 🍫 menu, switch themes, arrange segments.",
   landscape: __LANDSCAPE__,
   frame,
   render,
-  click,
+  click: clickThrough(render),
   // A new session over the bundled config: what the visitor's clicks wrote is
   // undone, and the daemon re-reads the config now, as a save's click does after it writes.
   restart: async (size: Size) => {
     forgetWrites();
-    pageDaemon.rediscover();
-    sessionId = crypto.randomUUID();
-    startAt(t);
-    notify();
+    newSession();
     return render(size);
   },
   scenario: {
@@ -452,11 +494,13 @@ export const transport = {
       at: s.at / DURATION,
     })),
     subscribe: (l: Listener) => {
-      listeners.push(l);
+      listeners.add(l);
       notify();
+      return () => listeners.delete(l);
     },
     playing: () => playing,
     play: () => {
+      trial = null;
       playing = true;
       notify();
     },
@@ -465,16 +509,46 @@ export const transport = {
       notify();
     },
     replay: () => {
+      trial = null;
       startAt(0);
       playing = true;
       notify();
     },
     seek: (fraction: number) => {
+      trial = null;
       startAt(fraction * DURATION);
+      notify();
+    },
+    // Fractions lose event boundaries: (52 / 90) * 90 lands before the commit.
+    seekSeconds: (seconds: number) => {
+      playing = false;
+      trial = null;
+      startAt(seconds);
+      notify();
+    },
+    adjust(field: Meter, used: number) {
+      playing = false;
+      trial = { [field]: used };
       notify();
     },
     setSpeed: (n: number) => {
       speed = n;
+      notify();
     },
+  },
+};
+
+export const guide: Guide = {
+  landscape: transport.landscape,
+  duration: DURATION,
+  scenario: transport.scenario,
+  render: display, click: clickThrough(display),
+  themes, segments, row, changeRow,
+  installPlugin, deployment,
+  apply(text) {
+    const warnings = inspectConfig(text, WORLD);
+    writeConfig(text);
+    newSession();
+    return warnings;
   },
 };

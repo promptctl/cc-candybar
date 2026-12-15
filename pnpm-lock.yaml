@@ -36,6 +36,9 @@ importers:
       '@eslint/plugin-kit':
         specifier: 0.4.1
         version: 0.4.1
+      '@fontsource-variable/space-grotesk':
+        specifier: 5.3.1
+        version: 5.3.1
       '@formatjs/intl-datetimeformat':
         specifier: 8.2.2
         version: 8.2.2(patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2)
@@ -105,6 +108,9 @@ importers:
       events:
         specifier: 3.3.0
         version: 3.3.0
+      fflate:
+        specifier: 0.8.2
+        version: 0.8.2
       globals:
         specifier: ^14.0.0
         version: 14.0.0
@@ -734,6 +740,9 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fontsource-variable/space-grotesk@5.3.1':
+    resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -2072,6 +2081,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.2:
+    resolution: {integrity: sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A==}
 
   figures@2.0.0:
     resolution: {integrity: sha512-Oa2M9atig69ZkfwiApY8F2Yy+tzMbazyvqv21R0NsSC8floSOC09BbT1ITWAdoMGQvJ/aZnR1KMwdx9tvHnTNA==}
@@ -4142,6 +4154,8 @@ snapshots:
       '@eslint/core': 0.17.0
       levn: 0.4.1
 
+  '@fontsource-variable/space-grotesk@5.3.1': {}
+
   '@formatjs/fast-memoize@3.1.8': {}
 
   '@formatjs/intl-datetimeformat@8.2.2(patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2)':
@@ -5634,6 +5648,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.4):
     optionalDependencies:
       picomatch: 4.0.4
+
+  fflate@0.8.2: {}
 
   figures@2.0.0:
     dependencies:

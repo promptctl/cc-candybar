@@ -122,7 +122,8 @@ test("the built site renders, clicks, and seeks its scenario with no server", ()
 // [LAW:verifiable-goals] `pnpm site:dev` promises the page as it is on disk, served to this machine
 // alone, that reloads itself when the build changes; a plain build promises none of that.
 describe("the dev server", () => {
-  const PAGE = path.join(ROOT, "scripts/bar-web/index.html");
+  const PAGE = path.join(ROOT, "site/index.html");
+  const TERMINAL = path.join(ROOT, "scripts/bar-web/index.html");
   const RELOADS = 'new EventSource("/esbuild")';
 
   // What a test makes is removed when it ends, passed or not; the server dies before its directory goes.
@@ -154,11 +155,17 @@ describe("the dev server", () => {
     const url = serving.slice("serving ".length);
     expect(await (await fetch(url + "index.html")).text()).toBe(fs.readFileSync(PAGE, "utf8"));
     expect(await (await fetch(url + "transport.js")).text()).toContain(RELOADS);
+    expect(await (await fetch(url + "live.html")).text()).toBe(fs.readFileSync(TERMINAL, "utf8"));
 
     const built = tmpDir();
     buildSite([built]);
     expect(fs.readFileSync(path.join(built, "transport.js"), "utf8")).not.toContain(RELOADS);
     expect(fs.readFileSync(path.join(built, "index.html"), "utf8")).toBe(fs.readFileSync(PAGE, "utf8"));
+    const links = fs.readFileSync(path.join(built, "llms.txt"), "utf8").matchAll(/\]\(\.\/([^)]*)\)/g);
+    const documents = Array.from(links, match => match[1]!);
+    expect(documents).toContain("schema/cc-candybar.schema.json");
+    for (const asset of ["guide.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
+      expect(fs.statSync(path.join(built, asset)).size).toBeGreaterThan(0);
   });
 
   test("refuses a flag it does not know, a port that is not one, and a port with nothing to serve, and builds nothing", () => {
@@ -174,4 +181,95 @@ describe("the dev server", () => {
     for (const [args, said] of refused) expect(() => buildSite([...args, out])).toThrow(said);
     expect(fs.existsSync(out)).toBe(false);
   });
+});
+
+// [LAW:behavior-not-structure] Drive the public guide against the actual
+// downloads. A page may serve the right JSON5 and still show the previous bar.
+test("a visitor can compare sessions, edit and export the running guide's configuration", () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-guide-"));
+  try {
+    buildSite([out]);
+    probed(`
+      import assert from "node:assert/strict";
+      import { readFileSync } from "node:fs";
+      const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
+      const example = name => readFileSync(${JSON.stringify(path.join(out, "examples") + "/")} + name, "utf8");
+      const size = { width: 120, rows: 40 };
+      const text = display => display.lines.flat(2).flatMap(c => c.runs.map(r => r.text)).join("");
+      const draw = () => guide.render(size);
+      const until = async value => {
+        console.error("waiting for " + value);
+        for (;;) {
+          const result = await draw();
+          if (text(result).includes(value)) return result;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+      };
+      const click = async (display, name) => {
+        const item = display.lines.flat().find(c => c.link && c.runs.map(r => r.text).join("").trim() === name);
+        assert.ok(item, "no " + name + " on " + text(display));
+        const result = await guide.click(item.link.url, size);
+        assert.equal(result.refused, null);
+        return result;
+      };
+      const use = (name, time) => {
+        guide.scenario.seekSeconds(time);
+        assert.deepEqual(guide.apply(example("recipes/" + name + ".json5")), []);
+      };
+      use("session", 27);
+      const opened = await click(await until("Finding the race"), "🍫");
+      assert.match(text(opened), /🎨 look/);
+
+      use("git", 52);
+      const ahead = await until("+1 ?");
+      assert.ok(!text(ahead).includes("🎨 look"));
+      const detail = await click(ahead, "▸");
+      assert.match(text(detail), /9b1e3d5/);
+      await click(detail, "◂");
+      guide.scenario.seekSeconds(58);
+      assert.ok(!text(await until("fix-cache-timer ?")).includes("+1"));
+
+      use("context", 80);
+      const warning = await until("save a checkpoint");
+      assert.match(text(warning), /12% left/);
+      guide.scenario.adjust("context", 79);
+      assert.ok(!text(await until("21% left")).includes("save a checkpoint"));
+      guide.scenario.seekSeconds(43);
+      assert.match(text(await draw()), /13,000/);
+      for (const broken of ["{bad:", "{root:{h:['missing']}}", "{segments:{x:{template:'{{ if }}'}}}"]) {
+        assert.throws(() => guide.apply(broken));
+        assert.equal((await draw()).source, warning.source);
+      }
+      const edit = warning.source.replace("left", "available");
+      guide.apply(edit);
+      const exported = (await until("available")).source;
+      assert.equal(exported, edit);
+
+      const custom = "// My bar\\n{globals:{palette:'dracula', endcaps:'plain'}, root:{h:['model','context']}}";
+      const themed = guide.changeRow(custom, {palette:"gruvbox"});
+      const moved = guide.changeRow(themed, {names:["context", "model"]});
+      guide.apply(moved);
+      const bar = await until("13,000");
+      assert.deepEqual(guide.row(bar.source), {names:["context", "model"], palette:"gruvbox"});
+      assert.ok(bar.source.includes("// My bar") && bar.source.includes("endcaps:'plain'"));
+      assert.equal(guide.row(example("recipes/limits.json5")), null);
+
+      use("limits", 80);
+      await until("91%");
+      guide.scenario.adjust("fiveHour", 72);
+      assert.match(text(await draw()), /72%/);
+      use("narrow", 27);
+      await until("75% left");
+      guide.installPlugin(example("plugins/deploy/plugin.json5"), example("plugins/deploy/deploy.json"));
+      assert.deepEqual(guide.apply(example("plugin-deploy.json5")), []);
+      await until("staging … rolling");
+      guide.deployment(JSON.stringify({env:"production",state:"live"}));
+      await until("production ✓ live");
+      guide.apply(exported);
+      assert.match(text(await draw()), /available/);
+      process.exit(0);
+    `);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
 });

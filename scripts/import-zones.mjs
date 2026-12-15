@@ -12,6 +12,7 @@ import { isBuiltin } from "node:module";
 // never loads a tool's entry. The tests may import the tools they test.
 // Jest's packages are the test zone's too (packageZoneOf).
 const PANEL_ROOT = "src/window-app/";
+const SITE_UI = "site/ui/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
 const ZONE_ROWS = {
   "src/renderer/": "renderer",
@@ -124,6 +125,7 @@ export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 export const BROWSER_FILES = [
   PANEL_ROOT + CODE_GLOB,
+  SITE_UI + CODE_GLOB,
   BAR_WEB_ROOT + JS_GLOB,
   `${BAR_WEB_ROOT}**/*.d.{${DECLARATION_EXTENSIONS.join(",")}}`,
 ];
@@ -163,7 +165,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
-  if (file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
+  if (file.startsWith(SITE_UI) || file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";

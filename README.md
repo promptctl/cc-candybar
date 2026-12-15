@@ -12,7 +12,7 @@
 
 </div>
 
-**[Try the live bar in your browser →](https://promptctl.github.io/cc-candybar/main/)** The real daemon, compiled for the page, replays a few turns of a Claude Code session; every click in the bar is real.
+**[Try cc-candybar in your browser →](https://promptctl.github.io/cc-candybar/main/)** Replay a simulated Claude Code session with the real daemon. [Compare working recipes](https://promptctl.github.io/cc-candybar/main/#recipes), [build a bar](https://promptctl.github.io/cc-candybar/main/?recipe=builder#demo) and download the JSON5 for your terminal. [Agent guide and source files](https://promptctl.github.io/cc-candybar/main/llms.txt)
 
 ## What it is
 
@@ -241,7 +241,7 @@ The debugger stays connected while the interactive statusline is active so it ca
 
 `just deploy` builds `dist/index.mjs` and stages the native binary at `bin/cc-candybar-native` — point your statusline command at that path. On a machine without cargo, `pnpm install && pnpm build` builds only the bundle — point your statusline at the committed `bin/cc-candybar` node entry instead. Either way the bar renders HEAD once the statusline command reaches this checkout's client (directly, or through a launcher script) and its bundle is recorded: `just deploy` records it, and on a machine without cargo run `node dist/index.mjs record-host-bundle` after the build. Running `install` from a checkout prefers its locally built native client, then a matching platform package installed in that checkout, and falls back to its Node.js client. Recording runs the statusline command once, with nothing on stdin, to ask its client which bundle it runs. The daemon watches the built bundle and the record, and respawns itself on a rebuild.
 
-`pnpm bar:web` serves the bar at http://127.0.0.1:7317/ in a browser terminal you can click: an isolated daemon (`--config my.json5` starts it from a copy of your config, `--ssh` shows the host segment). `pnpm site:build` builds the GitHub Pages version into `site/dist`, the same page with the daemon running inside it against a simulated machine (`site/`). `pnpm site:dev` serves that page at http://127.0.0.1:8931/ (`--port` picks another) and reloads it whenever the sources or the page change.
+`pnpm bar:web` serves the bar at http://127.0.0.1:7317/ in a browser terminal you can click: an isolated daemon (`--config my.json5` starts it from a copy of your config, `--ssh` shows the host segment). `pnpm site:build` builds the GitHub Pages version into `site/dist`, the interactive guide and the full terminal (`live.html`). Both run the daemon in the browser against a simulated machine (`site/`). `pnpm site:dev` serves that page at http://127.0.0.1:8931/ (`--port` picks another) and reloads it whenever the sources or the page change.
 
 ### Config file
 

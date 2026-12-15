@@ -1,5 +1,5 @@
 // Build the Pages site into site/dist (or the directory given as the first argument):
-// `pnpm bar:web`'s page and font, with a
+// the guide and the full `pnpm bar:web` terminal use the same
 // transport (site/transport.ts) that runs the daemon's own modules in the page
 // over a simulated Node (site/shims).
 import { context } from "esbuild";
@@ -53,16 +53,45 @@ const page = path.join(here, "..", "scripts", "bar-web");
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
+const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
+// [LAW:one-source-of-truth] The workbench reads the downloadable files. Give the
+// two JSON assets the copy loader without changing how dependencies import JSON.
+const files = [
+  "examples/recipes/session.json5", "examples/recipes/context.json5", "examples/recipes/git.json5",
+  "examples/recipes/limits.json5", "examples/recipes/narrow.json5", "examples/plugin-deploy.json5",
+  "examples/plugins/deploy/plugin.json5", "examples/plugins/deploy/deploy.json",
+  "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
+  "docs/feeder-authoring.md", "docs/harmony.md",
+];
 const ctx = await context({
   entryPoints: {
     transport: path.join(here, "transport.ts"),
     // The page and its font are entry points copied as they are, so the watch sees an edit to them as it sees one to the sources.
-    index: path.join(page, "index.html"),
+    index: path.join(here, "index.html"),
+    guide: path.join(here, "ui", "index.tsx"),
+    style: path.join(here, "style.css"),
+    candy: path.join(here, "candy.svg"),
+    icon: path.join(here, "icon.svg"),
+    llms: path.join(here, "llms.txt"),
+    live: path.join(page, "index.html"),
+    "space-grotesk": path.join(font, "files", "space-grotesk-latin-wght-normal.woff2"),
+    "FFLATE-LICENSE": path.join(here, "..", "node_modules", "fflate", "LICENSE"),
+    "SPACE-GROTESK-LICENSE": path.join(font, "LICENSE"),
+    ...Object.fromEntries(files.map(f => [f.slice(0, -path.extname(f).length), path.join(here, "..", f) + "?download"])),
     "rich-powerline": path.join(page, "rich-powerline.woff2"),
     "FONT-LICENSE": path.join(page, "FONT-LICENSE"),
   },
-  loader: { ".html": "copy", ".woff2": "copy", "": "copy" },
+  plugins: [{
+    name: "downloads",
+    setup(build) {
+      build.onLoad({ filter: /\.(json5?|md)$/ }, ({ path: file, suffix }) =>
+        suffix === "?download" ? { contents: readFileSync(file), loader: "copy" } : undefined);
+    },
+  }],
+  loader: { ".css": "copy", ".svg": "copy", ".txt": "copy", ".html": "copy", ".woff2": "copy", "": "copy" },
   bundle: true,
+  jsx: "automatic",
+  minify: !serving,
   format: "esm",
   platform: "browser",
   target: "es2022",
@@ -70,7 +99,7 @@ const ctx = await context({
   banner: { js: serving ? `new EventSource("/esbuild").addEventListener("change", () => location.reload());` : "" },
   alias,
   inject: [shim("globals.ts")],
-  define: { global: "globalThis", __SOURCE_DIGEST__: "undefined",
+  define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __SOURCE_DIGEST__: "undefined",
     __LANDSCAPE__: JSON.stringify(landscape),
     __PACKAGE_VERSION__: JSON.stringify(JSON.parse(readFileSync(path.join(here, "..", "package.json"), "utf8")).version) },
   logLevel: "warning",

@@ -125,3 +125,24 @@ export function appendTranscript(file: string, entries: readonly object[]): void
   if (entries.length === 0) return;
   vol.appendFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
 }
+
+const DEPLOY = `${HOME}/.config/cc-candybar/plugins/deploy`;
+export function installPlugin(definition: string, data: string): void {
+  vol.mkdirSync(DEPLOY, { recursive: true });
+  vol.writeFileSync(`${DEPLOY}/plugin.json5`, definition);
+  deployment(data);
+}
+export function deployment(data: string): void {
+  vol.writeFileSync(`${DEPLOY}/deploy.json`, data);
+}
+
+export function currentConfig(): string {
+  return vol.existsSync(CONFIG_FILE) ? String(vol.readFileSync(CONFIG_FILE, "utf8")) : "{}\n";
+}
+
+export function writeConfig(text: string): void {
+  // A fresh inode makes even two same-length edits in one clock tick distinct.
+  vol.writeFileSync(`${CONFIG_FILE}.next`, text);
+  vol.renameSync(`${CONFIG_FILE}.next`, CONFIG_FILE);
+  vol.writeFileSync(`${CLAUDE_DIR}/settings.json`, SETTINGS);
+}

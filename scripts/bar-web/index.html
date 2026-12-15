@@ -369,8 +369,8 @@ document.fonts.load(`${term.options.fontSize}px 'Rich Powerline'`, "").then((
     $("nav").hidden = false;
   }
   if (transport.scenario) mountScenario(transport.scenario);
+  else setInterval(redraw, REFRESH_MS);
   redraw();
-  setInterval(redraw, REFRESH_MS);
 });
 </script>
 </body>
