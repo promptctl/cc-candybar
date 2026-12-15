@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1120",
+      "ref": "refs/pull/1120/merge",
+      "sha": "9aaf7d5efe29d8cc743d0a28d7dee2456d12e3db",
+      "timestamp": "2026-12-15T10:19:01.357Z",
+      "commits": [
+        {
+          "sha": "9aaf7d5efe29d8cc743d0a28d7dee2456d12e3db",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T10:17:34Z",
+          "message": "Merge 43402163a889a4a1f82199351fc2425bc5d88870 into 709450cb67488df1554ef532ad627ac782f0331d\n"
+        },
+        {
+          "sha": "43402163a889a4a1f82199351fc2425bc5d88870",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:17:20-07:00",
+          "message": "fix(site): keep each recipe reproducible and verify the files it actually loads\n\nMake status snapshots distinguish missing probes, older releases, launch failures and signals. Restore each recipe’s own sample data and keep controls on one display. Resolve example plugins through real file discovery and give independent browser scenarios independent probes.\n"
+        },
+        {
+          "sha": "bad4b5d98f554fb5cb6230eae37f7422fa5e9985",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:02:45-07:00",
+          "message": "feat(site): inspect a single live bar, try release workflows and browse rendered guides\n\nRun the same browser daemon for frames, clicks, ANSI and portable file-backed examples. Build version-relative HTML and raw reference files from the checked Markdown. Reuse the new per-file diagnostics when preflighting edits.\n"
+        },
+        {
+          "sha": "afd80c71a0cc5b3d7f01f524f6eaf0562a69b1af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:47:31-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/candybar-guide\n"
+        },
+        {
+          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:19-07:00",
+          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
+        },
+        {
+          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:18-07:00",
+          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
+        },
+        {
+          "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:17:43-07:00",
+          "message": "fix(site): keep replay totals, row edits and exports tied to the applied configuration\n"
+        },
+        {
+          "sha": "e87ea577fc00ca858fab3f154ab744e49cc63b06",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:12:20-07:00",
+          "message": "test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n"
+        },
+        {
+          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:01:40-07:00",
+          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "9a062e9350fa55557f623b207d46baaec267a4ed",
@@ -85,70 +156,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-15T03:04:42-07:00",
           "message": "test(frame-feed): read 'no wake' and a click's wake from the feed's wake counts, not arrival gaps (#1124)\n\n* test(frame-feed): read 'no wake' and a click's wake from the feed's wake counts, not arrival gaps\n\nThe idle-warning test inferred that the frame counting the warning was no\nwake of its own from a >500 ms arrival gap; a late previous idle frame made\nan ordinary draw look like a wake (CI run 49508705441, gap 35 ms). It now\nasserts the feed's closing summary counts no wake of any cause. The\nstill-bar click test's frame-before-a-period check, the other cause\ninference, now reads the interaction wake count; its latency bound is\nmeasured from the first click's send like the second's.\n\n* test(frame-feed): assert both clicks' wakes and every wake cause at 0 without restating the cause list\n\n* test(frame-feed): match wake counts by name, not position, and name the interaction cause"
-        }
-      ]
-    },
-    {
-      "version": "pr-1120",
-      "ref": "refs/pull/1120/merge",
-      "sha": "700ea6b748c938af2749a08a3b6c7ec2e6c1069d",
-      "timestamp": "2026-12-15T10:04:08.295Z",
-      "commits": [
-        {
-          "sha": "700ea6b748c938af2749a08a3b6c7ec2e6c1069d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T10:03:02Z",
-          "message": "Merge bad4b5d98f554fb5cb6230eae37f7422fa5e9985 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
-        },
-        {
-          "sha": "bad4b5d98f554fb5cb6230eae37f7422fa5e9985",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:02:45-07:00",
-          "message": "feat(site): inspect a single live bar, try release workflows and browse rendered guides\n\nRun the same browser daemon for frames, clicks, ANSI and portable file-backed examples. Build version-relative HTML and raw reference files from the checked Markdown. Reuse the new per-file diagnostics when preflighting edits.\n"
-        },
-        {
-          "sha": "afd80c71a0cc5b3d7f01f524f6eaf0562a69b1af",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:47:31-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/candybar-guide\n"
-        },
-        {
-          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:23:19-07:00",
-          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
-        },
-        {
-          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:23:18-07:00",
-          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
-        },
-        {
-          "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:17:43-07:00",
-          "message": "fix(site): keep replay totals, row edits and exports tied to the applied configuration\n"
-        },
-        {
-          "sha": "e87ea577fc00ca858fab3f154ab744e49cc63b06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:12:20-07:00",
-          "message": "test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n"
-        },
-        {
-          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:01:40-07:00",
-          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
         }
       ]
     },

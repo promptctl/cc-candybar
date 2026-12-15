@@ -21,7 +21,7 @@ All paths here are relative to this file. The examples are complete JSON5 config
 
 Install with `npx @promptctl/cc-candybar@latest install` and restart the agent. An existing custom statusline command is preserved. The CLI and its short name `cndy` are available on PATH after `npm install -g @promptctl/cc-candybar`.
 
-Read the existing user config (`$XDG_CONFIG_HOME/cc-candybar/config.json5`, normally `~/.config/cc-candybar/config.json5`) before editing. Merge just the intended keys and keep unrelated settings and comments. Bundled defaults, user, approved project `.cc-candybar.json5` and personal project `.cc-candybar.local.json5` apply in that order. Inspect project definitions before approving them. Config can run commands.
+Read the existing user config (`$XDG_CONFIG_HOME/cc-candybar/config.json5`, normally `~/.config/cc-candybar/config.json5`) before editing. Merge just the intended keys and keep unrelated settings and comments. Bundled defaults, user, approved project `.cc-candybar.json5` and personal project `.cc-candybar.local.json5` apply in that order. When moving a kit to project scope, use repo.<name> in place of plugins.<name> in placements and template references. Keep the plugins list and its paths. Inspect project definitions before approving them. Config can run commands.
 
 Use `root.rows.status` or `root.rows.identity` to change one named row. A complete `root` tree replaces the layout. For example, `{root:{h:['directory','model','context']}}` places three built-in segments side by side. A segment's `when` can hide it until data arrives.
 

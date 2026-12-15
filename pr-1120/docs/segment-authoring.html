@@ -70,9 +70,9 @@ updates and the presets that place it.</p>
 <p>A user config merges onto the bundled default by name. Declare only what differs, including the variables and
 segments below, plus the row that places the segment. A row you name under
 <code>root.rows</code> replaces the bundled row of that name wholesale — the bundled
-<code>status</code> row is <code>model · context · cacheTimer · block · weekly</code> — so list
-every built-in you want kept beside yours; the short rows in the snippets
-below drop the last three on purpose.</p>
+<code>status</code> row is <code>model · context · autocompact · cacheTimer · block · weekly · activity</code>.
+List each built-in you want to keep beside your segment. The examples below
+use short rows so you can see the new segment in isolation.</p>
 <h2 id="the-decision-rule"><a href="#the-decision-rule">The decision rule</a></h2><ul>
 <li>The value is <strong>already in Claude Code&#39;s hook payload</strong> (model, context,
 cost, rate limits, git) → an <code>input</code> variable, or more likely a built-in

@@ -1,5 +1,6 @@
-// Run this from the project directory. The status file lives beside the plugin.
-import { spawnSync } from "node:child_process";
+// Run from the project directory. The status file lives beside the plugin.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { renameSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
@@ -15,10 +16,32 @@ function publish(result) {
 
 publish({ state: "running" });
 const start = performance.now();
-const child = spawnSync(command, args, { stdio: "inherit" });
+const child = spawn(command, args, { stdio: "inherit" });
+const interrupt = () => child.kill("SIGINT");
+const terminate = () => child.kill("SIGTERM");
+process.on("SIGINT", interrupt);
+process.on("SIGTERM", terminate);
+
+async function result() {
+  try {
+    return await once(child, "exit");
+  } catch (error) {
+    const reason = error instanceof Error && "code" in error ? error.code : String(error);
+    publish({ state: "error", reason });
+    throw error;
+  } finally {
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", terminate);
+  }
+}
+
+// Publish the child's actual outcome before propagating it to the caller.
+const [code, signal] = await result();
 const seconds = Math.round((performance.now() - start) / 1000);
-const code = child.status ?? 1;
-publish({ state: code === 0 ? "passed" : "failed", code, seconds });
-if (child.error) throw child.error;
-if (child.signal) process.kill(process.pid, child.signal);
-process.exitCode = code;
+if (signal) {
+  publish({ state: "stopped", signal, seconds });
+  process.kill(process.pid, signal);
+} else {
+  publish({ state: code === 0 ? "passed" : "failed", code, seconds });
+  process.exitCode = code;
+}
