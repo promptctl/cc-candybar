@@ -32,20 +32,22 @@ async function run({ system, user, max, grammar, document }: InferenceRequest) {
   });
   let content = "";
   let usage;
+  let truncated = false;
   for await (const chunk of stream) {
     const partial = chunk.choices[0];
-    if (partial?.finish_reason === "length" && document)
-      throw new Error("Qwen ran out of space. The incomplete edit was discarded.");
+    // WebLLM sends token counts after the finish reason, including at the limit.
+    if (partial?.finish_reason === "length") truncated = true;
     if (partial?.delta.content) {
       content += partial.delta.content;
       if (document) emit({ type: "chunk", text: content });
     }
     if (chunk.usage) usage = chunk.usage;
   }
-  if (!content.trim() || !usage) throw new Error("Qwen returned an incomplete response.");
+  if (!usage) throw new Error("Qwen returned an incomplete response.");
   emit({
     type: "done",
     content: content.trim(),
+    truncated,
     input: usage.prompt_tokens,
     output: usage.completion_tokens,
   });
