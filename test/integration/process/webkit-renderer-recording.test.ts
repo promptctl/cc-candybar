@@ -144,10 +144,9 @@ import { windowTerminal } from "../../helpers/window-terminal";
     );
     // Exercise the positive trail case on a locked or reduced-motion Mac.
     // The recording includes these display inputs and real canvas pixels.
-    // [LAW:no-ambient-temporal-coupling] A future color change can wait on a timer
-    // before WebKit queues RAF. Wait for and step that frame.
-    try {
-      const reducedMotion = await show(`
+    // [LAW:no-ambient-temporal-coupling] The trail can fade between native
+    // calls. Deliver the moves, step the pending frame and record it in one task.
+    const trail = await show(`
       // [LAW:locality-or-seam] The probe runs in the opener; patch the attached page's media API.
       const query = Object.getOwnPropertyDescriptor(window.MediaQueryList.prototype,"matches");
       const motionQuery = "(prefers-reduced-motion: reduce)";
@@ -155,61 +154,41 @@ import { windowTerminal } from "../../helpers/window-terminal";
         return this.media === motionQuery ? matches : query.get.call(this);
       }});
       const hidden = Object.getOwnPropertyDescriptor(document,"hidden");
-      window.restorePointerTrailProbe = () => {
+      try {
+        Object.defineProperty(document,"hidden",{configurable:true,value:false});
+        setReducedMotion(true);
+        if (!window.matchMedia(motionQuery).matches) throw Error("Could not enable the reduced-motion test precondition");
+        setReducedMotion(false);
+        document.dispatchEvent(new Event("visibilitychange"));
+        const canvas = document.querySelector("#prism-wake");
+        const bar = document.querySelector("main");
+        const bounds = canvas.getBoundingClientRect();
+        for (const x of [bounds.left+8,bounds.left+38]) {
+          bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:bounds.top+8}));
+        }
+        window.stepRecordedDisplay();
+        const checkpoint = opener.recordedSession("pointer-trail", window).events.at(-1);
+        const scale = window.devicePixelRatio || 1;
+        const x = Math.floor(4 * scale);
+        const width = Math.min(Math.ceil(48 * scale), canvas.width - x);
+        const height = Math.min(Math.ceil(24 * scale), canvas.height);
+        const pixels = canvas.getContext("2d").getImageData(x,0,width,height).data;
+        return {
+          reducedMotion: window.matchMedia(motionQuery).matches,
+          paintedAlongPath: pixels.some((v,i) => i % 4 === 3 && v > 0),
+          recorded: checkpoint.layout.trailPainted,
+        };
+      } finally {
         if(hidden)Object.defineProperty(document,"hidden",hidden);else delete document.hidden;
         Object.defineProperty(window.MediaQueryList.prototype,"matches",query);
         document.dispatchEvent(new Event("visibilitychange"));
-      };
-      const canvas = document.querySelector("#prism-wake");
-      window.pointerTrailProbe = () => {
-        if (!canvas || !canvas.width || !canvas.height)
-          return { painted: false, width: canvas?.width ?? 0, height: canvas?.height ?? 0,
-            clientWidth: canvas?.clientWidth ?? 0, clientHeight: canvas?.clientHeight ?? 0 };
-        const scale = window.devicePixelRatio || 1;
-        const x = Math.floor(4 * scale);
-        const y = 0;
-        const width = Math.min(Math.ceil(48 * scale), canvas.width - x);
-        const height = Math.min(Math.ceil(24 * scale), canvas.height - y);
-        const pixels = canvas.getContext("2d").getImageData(x,y,width,height).data;
-        let alphaPixels = 0;
-        for(let i=3;i<pixels.length;i+=4) if(pixels[i]>0) alphaPixels++;
-        return { painted: alphaPixels > 0, alphaPixels, width: canvas.width, height: canvas.height,
-          clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight,
-          hidden: document.hidden, reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-          pointers: opener.recordedSession().events.filter(e=>e.kind==="pointer").slice(window.pointerTrailEventBaseline).map(e=>({motion:e.motion,state:e.state})) };
-      };
-      Object.defineProperty(document,"hidden",{configurable:true,value:false});
-      setReducedMotion(true);
-      if (!window.matchMedia(motionQuery).matches) throw Error("Could not enable the reduced-motion test precondition");
-      setReducedMotion(false);
-      document.dispatchEvent(new Event("visibilitychange"));
-      const bar = document.querySelector("main");
-      const bounds = canvas.getBoundingClientRect();
-      window.pointerTrailEventBaseline = opener.recordedSession().events.filter(e=>e.kind==="pointer").length;
-      for(const x of [bounds.left+8,bounds.left+38]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:bounds.top+8}));
-      return window.matchMedia(motionQuery).matches;`);
-      // [LAW:verifiable-goals] Prove the child's animation precondition before waiting for paint.
-      expect(reducedMotion).toBe(false);
-      let lastTrailProbe: unknown;
-      await eventually(async () => {
-        await show("window.stepRecordedDisplay();");
-        lastTrailProbe = await show("return window.pointerTrailProbe();");
-        return (lastTrailProbe as { painted?: boolean }).painted === true;
-      }, () => "a positive pointer-trail paint; last=" + JSON.stringify(lastTrailProbe));
-      const trailPainted = await show(`
-        opener.recordedSession("pointer-trail");
-        return opener.recordedSession().events.at(-1).layout.trailPainted;
-      `);
-      expect(trailPainted).toBe(true);
-    } finally {
-      await show(`
-        const restore = window.restorePointerTrailProbe;
-        delete window.restorePointerTrailProbe;
-        delete window.pointerTrailProbe;
-        delete window.pointerTrailEventBaseline;
-        if (typeof restore === "function") restore();
-        return true;`);
-    }
+      }
+    `);
+    expect(trail).toEqual({
+      reducedMotion: false,
+      paintedAlongPath: true,
+      recorded: true,
+    });
     const answer = await sendRender(
       daemon.sockPath,
       request("pending"),
