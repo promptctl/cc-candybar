@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Cell, Guide } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
+import { download } from "./download";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
 
@@ -63,6 +64,9 @@ interface Props {
   setColumns: (width: number) => void;
 }
 export function Terminal({ player, guide, screen, columns, setColumns }: Props) {
+  const [inspect, inspectBar] = useState(() => new URLSearchParams(location.search).has("inspect"));
+  const [font, setFont] = useState<number>();
+  const [light, setLight] = useState(false);
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
   const time = screen?.time;
@@ -75,7 +79,7 @@ export function Terminal({ player, guide, screen, columns, setColumns }: Props) 
     });
     observer.observe(bounds.current!);
     return () => observer.disconnect();
-  }, [player, columns]);
+  }, [player, columns, font]);
   return (
     <div className="terminal">
       <div className="titlebar">
@@ -87,11 +91,16 @@ export function Terminal({ player, guide, screen, columns, setColumns }: Props) 
         <span>
           tidepool <b>/</b> Claude Code
         </span>
-        <a href="./live.html" target="_blank" rel="noopener" title="Open the full terminal in a new tab">
-          Full terminal <Icon name="out" />
-        </a>
+        <button
+          type="button"
+          aria-controls="inspect"
+          aria-expanded={inspect}
+          onClick={() => inspectBar(!inspect)}
+        >
+          <Icon name="builder" /> Inspect bar
+        </button>
       </div>
-      <div className="canvas">
+      <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
         <div className="conversation">
           <div>
             <b>❯</b> {time?.prompt || "Waiting for a task…"}
@@ -157,6 +166,78 @@ export function Terminal({ player, guide, screen, columns, setColumns }: Props) 
           ))}
         </select>
       </div>
+      <section hidden={!inspect} id="inspect" aria-label="Bar inspector">
+        {inspect && <Inspector {...{ player, screen, light, setLight, font, setFont }} />}
+      </section>
     </div>
+  );
+}
+
+function Inspector({
+  player,
+  screen,
+  light,
+  setLight,
+  font,
+  setFont,
+}: Pick<Props, "player" | "screen"> & {
+  light: boolean;
+  setLight: (next: boolean) => void;
+  font?: number;
+  setFont: (n: number | undefined) => void;
+}) {
+  const links =
+    screen?.display.lines.flatMap((line) => line.flatMap((cell) => (cell.link ? [cell.link] : []))) ?? [];
+  const keys = useKeys(links.map((link) => link.url));
+  return (
+    <>
+      <div className="tools">
+        <label>
+          Font size{" "}
+          <select value={font ?? ""} onChange={(e) => setFont(Number(e.target.value) || undefined)}>
+            <option value="">Auto</option>
+            {[11, 12, 13, 14, 15, 16, 18, 20, 24].map((n) => (
+              <option key={n} value={n}>
+                {n} px
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Background{" "}
+          <select value={light ? "light" : "dark"} onChange={(e) => setLight(e.target.value === "light")}>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+        <button onClick={() => player.refresh()}>Redraw</button>
+        <button
+          disabled={!screen}
+          onClick={() => {
+            if (screen)
+              download({
+                filename: "candybar.ansi",
+                type: "application/octet-stream",
+                bytes: new TextEncoder().encode(screen.display.ansi()).buffer,
+              });
+          }}
+        >
+          Save ANSI
+        </button>
+      </div>
+      <details>
+        <summary>Clickable areas ({links.length})</summary>
+        <p>
+          Each button runs the same action as the bar above. Menu changes stay in this preview. Actions that
+          need a local machine show a description.
+        </p>
+        {links.map((link, i) => (
+          <div className="destination" key={keys[i]}>
+            <button onClick={() => player.follow(link)}>{link.label || "Space"}</button>
+            <span>{link.description}</span>
+          </div>
+        ))}
+      </details>
+    </>
   );
 }

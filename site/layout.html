@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf9f3">
+  <link rel="icon" href="{{base}}icon.svg">
+  <link rel="preload" as="font" href="{{base}}space-grotesk.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{base}}style.css">
+{{head}}
+</head>
+<body>
+<a class="skip" href="#{{skip}}">Skip to main content</a>
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+</svg>
+<header class="wrap top">
+  <a class="brand" href="{{base}}"><img width="39" height="39" src="{{base}}icon.svg" alt="">cc-candybar</a>
+  <nav aria-label="Main">
+    <a href="{{home}}#demo">Live demo</a><a href="{{home}}#recipes">Recipes</a><a href="{{home}}?recipe=builder#demo" data-builder>Bar builder</a><a href="{{base}}docs/index.html">Docs</a>
+  </nav>
+  <a class="github" href="https://github.com/promptctl/cc-candybar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.9 1.3 1.9 1.3 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.1 0 0 1-.4 3.3 1.2a11.4 11.4 0 0 1 6 0c2.2-1.6 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.5.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>GitHub<svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+  </a>
+</header>
+{{body}}
+<footer class="wrap"><a class="brand" href="{{base}}"><img width="32" height="32" src="{{base}}icon.svg" alt="">cc-candybar</a>
+  <a href="https://github.com/promptctl/cc-candybar/blob/main/LICENSE">MIT license</a>
+  <a href="https://www.npmjs.com/package/@promptctl/cc-candybar">npm ↗</a>
+  <a href="https://github.com/promptctl/cc-candybar">GitHub ↗</a>
+  <a href="#top">Back to top ↑</a>
+</footer>
+<div role="status" id="notice"></div>
+</body>
+</html>

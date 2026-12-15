@@ -28,7 +28,7 @@
     "types": ["node"]
   },
   "include": [
-    "src/**/*", "site/**/*", "scripts/**/*", "proto-looks/**/*",
+    "src/**/*", "site/**/*", "examples/plugins/**/*", "scripts/**/*", "proto-looks/**/*",
     ".github/scripts/**/*", "tsdown.config.ts", "candybar-lite.mjs"
   ],
   "exclude": [

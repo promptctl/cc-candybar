@@ -76,6 +76,7 @@ const ZONE_ROWS = {
   [BAR_WEB_ROOT]: "tools",
   "scripts/": "tools",
   "site/": "tools",
+  "examples/plugins/": "tools",
   "proto-looks/": "tools",
 };
 const rendererDependencies = ["renderer", "start", "shared"];

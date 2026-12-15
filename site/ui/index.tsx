@@ -2,11 +2,12 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { diagnosticMessage as message } from "../../src/utils/describe-value";
 import type { Guide, RowChange } from "../guide-api";
+import { Feed, loadKits, type Library } from "./feeds";
 import { Builder } from "./builder";
 import { download } from "./download";
 import { Icon } from "./icons";
 import { Player, type Screen } from "./player";
-import { examples, keys, read, recipes, type Recipe } from "./recipes";
+import { examples, keys, recipes, type Recipe } from "./recipes";
 import { Terminal } from "./terminal";
 
 let noticeTimer: number;
@@ -31,8 +32,7 @@ async function copy(text: string) {
 interface Props {
   guide: Guide;
   files: Map<Recipe, string>;
-  definition: string;
-  data: string;
+  library: Library;
 }
 
 function requested(): Recipe {
@@ -44,13 +44,12 @@ function requested(): Recipe {
   return "session";
 }
 
-function App({ guide, files, definition, data }: Props) {
+function App({ guide, files, library }: Props) {
   const [key, setKey] = useState(requested);
   const recipe = recipes[key];
   const [screen, show] = useState<Screen | null>(null);
   const [columns, setColumns] = useState(0);
   const [player] = useState(() => new Player(guide, show, tell));
-  const [deploy, setDeploy] = useState(data);
   const [expanded, expand] = useState(false);
   useLayoutEffect(() => {
     if (expanded) document.getElementById("editor")!.scrollIntoView({ block: "nearest" });
@@ -62,7 +61,7 @@ function App({ guide, files, definition, data }: Props) {
   const active = useRef(key);
   const demo = useRef<HTMLElement>(null);
   const source = screen?.display.source ?? applied.current.get(key)!;
-  const { row: selection, deployment } = useMemo(() => guide.describe(source), [guide, source]);
+  const { row: selection, plugins } = useMemo(() => guide.describe(source), [guide, source]);
   const draft = drafts[key] ?? source;
   const dirty = draft !== source;
 
@@ -213,7 +212,11 @@ function App({ guide, files, definition, data }: Props) {
               }}
             >
               <Icon name="download" />
-              {deployment ? "Get deploy kit" : "Get config"}
+              {plugins.length
+                ? plugins.length === 1
+                  ? `Get ${plugins[0]} kit`
+                  : "Get plugin kit"
+                : "Get config"}
             </button>
           </div>
         </div>
@@ -286,39 +289,21 @@ function App({ guide, files, definition, data }: Props) {
             {note}
           </p>
         ))}
-        {deployment && (
-          <div className="deploy">
-            <div className="options">
-              <b>deploy.json</b>
-              {[
-                ["Staging", data],
-                ["Rolling out", '{"env":"production","state":"rolling"}\n'],
-                ["Go live", '{"env":"production","state":"live"}\n'],
-              ].map(([title, text]) => (
-                <button
-                  key={title}
-                  aria-pressed={text === deploy}
-                  onClick={() => {
-                    guide.deployment(text!);
-                    setDeploy(text!);
-                  }}
-                >
-                  {title}
-                </button>
-              ))}
-            </div>
-            <pre>{deploy.trim()}</pre>
-            <p>
-              <b>Get deploy kit</b> includes this data, the plugin and your config. Unpack it in a new folder.
-              Copy <code>plugins/deploy/</code> beside your user config and merge the settings. From that
-              directory your rollout script can update the bar with one line.
-            </p>
-            <pre>{`printf '%s\\n' '${deploy.trim()}' > plugins/deploy/deploy.json`}</pre>
-            <details>
-              <summary>How the plugin works</summary>
-              <pre>{definition}</pre>
-            </details>
-          </div>
+        {plugins.map((name) => (
+          <Feed key={name} guide={guide} name={name} files={library.get(name)!} copy={copy} />
+        ))}
+        {plugins.length > 0 && (
+          <p className="hint">
+            The ZIP includes the current sample data, plugin files and config. Unpack it in a new folder. Copy{" "}
+            {plugins.map((name) => (
+              <code key={name}>plugins/{name}/ </code>
+            ))}{" "}
+            beside your user config and merge the settings. Replace the samples with your own data before
+            relying on the readings.{" "}
+            <a href="./docs/segment-authoring.html#a-segment-another-program-ships-plugins">
+              Author a plugin →
+            </a>
+          </p>
         )}
         {key === "builder" && <Builder guide={guide} selection={selection} editing={dirty} preview={build} />}
       </section>
@@ -350,7 +335,8 @@ function App({ guide, files, definition, data }: Props) {
         </div>
         <p className="how">
           The real Candybar daemon runs in your browser. The transcript, Git repo and usage are samples. The
-          demo has no access to your terminal. <a href="./live.html">Open the full terminal ↗</a>
+          demo has no access to your terminal. Open <b>Inspect bar</b> to see what each click does, try a
+          lighter background or save the ANSI output.
         </p>
       </section>
     </>
@@ -363,19 +349,13 @@ export async function boot(loading: Promise<Guide>) {
   }
   const app = document.getElementById("app")!;
   try {
-    const [guide, files, definition, data] = await Promise.all([
-      loading,
-      examples(),
-      read("plugins/deploy/plugin.json5"),
-      read("plugins/deploy/deploy.json"),
-    ]);
+    const [guide, files, library] = await Promise.all([loading, examples(), loading.then(loadKits)]);
     if (guide.landscape) {
       const landscape = document.querySelector<HTMLAnchorElement>("#landscape")!;
       landscape.href = guide.landscape;
       landscape.hidden = false;
     }
-    guide.installPlugin(definition, data);
-    createRoot(app).render(<App {...{ guide, files, definition, data }} />);
+    createRoot(app).render(<App {...{ guide, files, library }} />);
   } catch (e) {
     app.querySelector("strong")!.textContent = "Could not start the demo. " + message(e);
   }

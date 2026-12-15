@@ -2,11 +2,14 @@
 // the host's Node types or the virtual filesystem that supplies them.
 import type { PanelFrame } from "../src/bar-window/panel-protocol";
 
+export type Plugin = keyof typeof import("./kits.json");
+export type Files = Record<string, string>;
 export interface Cell {
   readonly link?: { url: string; description: string; label: string; internal: boolean };
   readonly runs: PanelFrame["rows"][number]["runs"];
 }
 export interface Display {
+  ansi(): string;
   readonly lines: readonly (readonly Cell[])[];
   readonly source: string;
 }
@@ -37,7 +40,7 @@ export interface Download {
 }
 export interface Guide {
   download(): Download;
-  describe(source: string): { row: Row | null; deployment: boolean };
+  describe(source: string): { row: Row | null; plugins: Plugin[] };
   changeRow(source: string, change: RowChange): string;
   readonly landscape: string | null;
   readonly duration: number;
@@ -52,8 +55,9 @@ export interface Guide {
     adjust(field: Meter, used: number): void;
     setSpeed(speed: number): void;
   };
-  installPlugin(definition: string, data: string): void;
-  deployment(data: string): void;
+  installPlugin(name: Plugin, files: Files): void;
+  setData(name: Plugin, data: string): void;
+  data(name: Plugin): string;
   apply(source: string, start?: number): readonly string[];
   render(size: { width: number; rows: number }): Promise<Display>;
   activate(url: string): Promise<string | null>;

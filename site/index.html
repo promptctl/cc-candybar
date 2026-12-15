@@ -1,32 +1,3 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>cc-candybar · A clickable statusline for Claude Code</title>
-  <meta name="description" content="Follow Claude Code's tool calls, context, Git changes and usage. Try a live Candybar, build a layout and take the JSON5 configuration to your terminal.">
-  <meta name="theme-color" content="#fbf9f3">
-  <link rel="icon" href="./icon.svg">
-  <link rel="preload" as="font" href="./space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css">
-  <link rel="modulepreload" href="./transport.js">
-  <link rel="modulepreload" href="./guide.js">
-</head>
-<body>
-<a class="skip" href="#demo">Skip to the live demo</a>
-<svg hidden xmlns="http://www.w3.org/2000/svg">
-  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></symbol>
-  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-</svg>
-<header class="wrap top">
-  <a class="brand" href="./"><img width="39" height="39" src="./icon.svg" alt="">cc-candybar</a>
-  <nav aria-label="Main">
-    <a href="#demo">Live demo</a><a href="#recipes">Recipes</a><a href="?recipe=builder#demo" data-builder>Bar builder</a><a href="#guide">Guide</a>
-  </nav>
-  <a class="github" href="https://github.com/promptctl/cc-candybar">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.9 1.3 1.9 1.3 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.1 0 0 1-.4 3.3 1.2a11.4 11.4 0 0 1 6 0c2.2-1.6 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.5.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>GitHub<svg class="icon" aria-hidden="true"><use href="#out"/></svg>
-  </a>
-</header>
 <main>
   <section class="wrap hero">
     <div>
@@ -47,7 +18,7 @@
   <section id="guide" class="wrap split">
     <div><span class="eyebrow">Setup guide</span><h2>In your terminal.</h2>
       <p>You’ll need Git 2+ and Node.js 20.19+ on the 20.x line, or 22.12 or newer. A Nerd Font gives you the Powerline arrows.</p>
-      <a class="under" href="https://github.com/promptctl/cc-candybar#installation">Installation details ↗</a>
+      <a class="under" href="./docs/index.html#installation">Installation details →</a>
     </div>
     <ol class="steps">
       <li><h3>Install once, then restart Claude Code</h3>
@@ -65,11 +36,11 @@
         <details><summary>Plain clicks in tmux over SSH</summary>
           <p>On the machine running Claude Code, enable mouse mode in a tmux version that supports <code>mouse_hyperlink</code>. Run this inside tmux. If you customized <code>MouseDown1Pane</code>, inspect the binding first with <code>cndy tmux-clicks</code>.</p>
           <button type="button" class="command" data-copy aria-label="Copy tmux command"><code>cndy tmux-clicks | tmux source-file -</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
-          <p>Left-click the menu in the native statusline. Actions run on the remote host. For Cmd-click forwarding to a Mac, see the <a href="https://github.com/promptctl/cc-candybar#quick-start">SSH setup</a>.</p>
+          <p>Left-click the menu in the native statusline. Actions run on the remote host. For Cmd-click forwarding to a Mac, see the <a href="./docs/index.html#quick-start">SSH setup</a>.</p>
         </details>
         <details><summary>Animate the bar in a pane or a window</summary>
           <p>The native statusline updates when Claude Code polls. Inside tmux, choose <b>tmux pane</b> for a separate bar that can refresh up to 30 times per second. In a local macOS tmux session, <b>WebKit window</b> follows your terminal and animates on display callbacks. It needs Accessibility permission to measure the grid.</p>
-          <a href="https://github.com/promptctl/cc-candybar/blob/main/docs/harmony.md">Tune the colors and motion ↗</a>
+          <a href="./docs/harmony.html">Tune the colors and motion →</a>
         </details>
       </li>
     </ol>
@@ -80,11 +51,11 @@
       <a class="under" href="./llms.txt">Agent guide · llms.txt ↗</a>
     </div>
     <div class="reference">
-      <a href="https://github.com/promptctl/cc-candybar/blob/main/docs/segment-authoring.md">Add your own data source <span>Segments ↗</span></a>
-      <a href="https://github.com/promptctl/cc-candybar/blob/main/docs/interaction-authoring.md">Wire up a click or menu <span>Actions ↗</span></a>
-      <a href="https://github.com/promptctl/cc-candybar/blob/main/docs/feeder-authoring.md">Connect another coding agent <span>Feeders ↗</span></a>
+      <a href="./docs/segment-authoring.html">Add your own data source <span>Segments →</span></a>
+      <a href="./docs/interaction-authoring.html">Wire up a click or menu <span>Actions →</span></a>
+      <a href="./docs/feeder-authoring.html">Connect another coding agent <span>Feeders →</span></a>
       <a href="./schema/cc-candybar.schema.json">Get editor completion <span>JSON Schema ↗</span></a>
-      <a href="./live.html">Inspect links, fonts and exact widths <span>Full terminal ↗</span></a>
+      <a href="./docs/index.html#segments">Browse built-in segments and themes <span>Reference →</span></a>
       <a id="landscape" hidden>Explore other statuslines <span>Landscape ↗</span></a>
       <details><summary>Why is a segment missing?</summary>
         <p>With Claude Code running, compare the merged configuration with the last values and template output. These commands query the running daemon.</p>
@@ -98,21 +69,12 @@ cndy segments --json</pre>
         <pre>cndy record start ./bar.jsonl
 cndy record stop
 cndy replay ./bar.jsonl</pre>
-        <a href="https://github.com/promptctl/cc-candybar#record-and-replay-a-renderer">Recording details and limits ↗</a>
+        <a href="./docs/index.html#record-and-replay-a-renderer">Recording details and limits →</a>
       </details>
     </div>
   </section>
 </main>
-<footer class="wrap"><a class="brand" href="./"><img width="32" height="32" src="./icon.svg" alt="">cc-candybar</a>
-  <a href="https://github.com/promptctl/cc-candybar/blob/main/LICENSE">MIT license</a>
-  <a href="https://www.npmjs.com/package/@promptctl/cc-candybar">npm ↗</a>
-  <a href="https://github.com/promptctl/cc-candybar">GitHub ↗</a>
-  <a href="#top">Back to top ↑</a>
-</footer>
-<div role="status" id="notice"></div>
 <script type="module">
   import { boot } from "./guide.js";
   boot(import("./transport.js").then(module => module.guide));
 </script>
-</body>
-</html>

@@ -67,7 +67,7 @@ section{scroll-margin-top:22px}
 .loading p{color:#d7d4e8;margin-top:10px}
 .loading a{color:#cbb5ff}
 .demo-title{justify-content:space-between;margin-bottom:12px;gap:8px;font:600 15px var(--font)}
-.live,.titlebar,.titlebar a,.controls,.lights{display:flex;align-items:center}
+.live,.titlebar,.titlebar button,.controls,.lights{display:flex;align-items:center}
 .live{gap:10px}
 .live i{width:9px;height:9px;display:block;background:#13966b;box-shadow:0 0 0 4px #ddf4e8;border-radius:50%;margin:0 0 0 4px}
 .sim{font:400 13px var(--mono);color:var(--sub);border-left:1px solid #cecbd3;margin-left:14px;padding-left:14px}
@@ -79,8 +79,9 @@ section{scroll-margin-top:22px}
 .lights i+i{background:#ffd16c}
 .lights i+i+i{background:#60d3a0}
 .titlebar b{color:#8d899a}
-.titlebar a{justify-self:end;gap:6px;color:#d7d5e0;text-decoration:none;font:500 13px var(--font)}
-.titlebar a:hover{color:white;text-decoration:underline}
+.titlebar button{justify-self:end;background:none;border:none;padding:6px 0;gap:6px;color:#d7d5e0;text-decoration:none;font:500 13px var(--font)}
+.titlebar button[aria-expanded=true]{color:#cbb7ff;background:none}
+.titlebar button:hover{color:white;text-decoration:underline}
 .titlebar svg{width:14px;height:14px}
 .canvas{padding:22px 26px 18px;font:15px/1.55 var(--mono);font-variant-ligatures:none}
 .conversation{display:grid;gap:7px;padding-bottom:17px;border-bottom:1px dashed #454252;margin-bottom:18px}
@@ -110,6 +111,22 @@ section{scroll-margin-top:22px}
 .controls input{flex:1;min-width:65px;margin:0;background:linear-gradient(#bb9aff,#bb9aff) left / 0 100% no-repeat #4a495b;height:5px;appearance:none;cursor:pointer;border-radius:10px;accent-color:#c3a7ff}
 .controls input::-webkit-slider-thumb{appearance:none;background:#d1bcff;width:14px;height:14px;border-radius:50%}
 .controls input::-moz-range-thumb{background:#d1bcff;width:14px;height:14px;border-radius:50%;border:none}
+.canvas.light{background:#fbf9f3;color:#1e192a}
+.light .conversation div+div,.light .bar{color:#423852}
+.light .conversation b{color:#673cc4}
+.light .conversation div+div b{color:#9d3e12}
+.light .line button:is(:hover,:focus-visible){outline-color:#6031c0}
+#inspect{padding:17px 24px;background:#292737;border-top:1px solid var(--edge);font-size:14px}
+#inspect :is(select,button){background:#403c51;color:white;border-color:#635c79;font-size:13px;padding:6px 10px}
+#inspect :is(select,button):hover{background:#544b73}
+#inspect p{font-size:14px;color:#d4cee5;margin:9px 0 15px}
+#inspect details{max-height:280px;overflow:auto;scrollbar-color:#756d93 transparent}
+#inspect summary{font-size:15px;color:#d2bcff}
+.tools,.tools label,.destination{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tools label{margin-right:10px}
+.destination{padding:6px 0;border-top:1px solid var(--edge);font:13px/1.5 var(--mono);overflow-wrap:anywhere}
+.destination span{flex:1 1 150px}
+.destination button{max-width:100%;overflow-wrap:anywhere}
 .shelf{justify-content:space-between;gap:14px;padding:20px 0 14px}
 .file-buttons,.moments,.options{gap:8px}
 .moments>span{font:500 14px var(--font);color:var(--sub);margin-right:4px}
@@ -118,12 +135,12 @@ section{scroll-margin-top:22px}
 .moments button[aria-pressed=true]{background:var(--wash)}
 .lesson{align-items:baseline;flex-wrap:nowrap;gap:10px}
 .lesson span{color:var(--purple)}
-.lesson p,.hint,#editor p,.deploy p,.how,.builder .options span{font-size:14px}
+.lesson p,.hint,#editor p,.feed p,.how,.builder .options span{font-size:14px}
 .lesson strong{color:var(--ink)}
-#editor,.workbench .deploy,fieldset.builder{margin-top:22px;background:white;padding:22px;border-radius:14px;border:1px solid var(--line);min-width:0}
+#editor,.workbench .feed,fieldset.builder{margin-top:22px;background:white;padding:22px;border-radius:14px;border:1px solid var(--line);min-width:0}
 #editor label,legend{font:700 16px var(--font)}
 textarea{width:100%;padding:16px;margin:12px 0 4px;display:block;min-height:8em;resize:vertical;background:#201e2c;color:#f4edff;border:none;border-radius:8px;tab-size:2}
-#editor p,.deploy p,.hint{margin:10px 0 16px}
+#editor p,.feed p,.hint{margin:10px 0 16px}
 #editor a{margin-left:auto}
 .error{background:#ffede6;color:#862500}
 .builder legend{float:left;width:100%;margin:0 0 10px}
@@ -149,7 +166,7 @@ h3{font-size:22px;letter-spacing:-.04em}
 .cards a:is(:hover,:focus-visible){transform:translateY(-3px);border-color:#9383bf;box-shadow:0 4px 0 #d1c3ff}
 .stamp{width:46px;height:46px;display:grid;place-items:center;color:#352953;background:#e1d8ff;border-radius:10px;margin-bottom:24px}
 .stamp .icon{width:25px;height:25px}
-.git .stamp{background:#ffd8c5}.limits .stamp{background:#bfeeda}.deploy .stamp{background:#c9e0ff}.narrow .stamp{background:#ffe5a6}.cards .builder{background:#eeeaff;border-color:#d7cef8;margin:0}.builder .stamp{background:#6744d6;color:#fff}
+.checks .stamp{background:#ccf1ff}.health .stamp{background:#ffd4dc}.rollout .stamp{background:#c5eed7}.git .stamp{background:#ffd8c5}.limits .stamp{background:#bfeeda}.deploy .stamp{background:#c9e0ff}.narrow .stamp{background:#ffe5a6}.cards .builder{background:#eeeaff;border-color:#d7cef8;margin:0}.builder .stamp{background:#6744d6;color:#fff}
 .cards a p{font-size:15px;margin:11px 0 24px}
 .cards a span{display:flex;align-items:center;gap:8px;margin-top:auto;color:var(--purple);font:600 14px var(--font)}
 .split{display:grid;grid-template-columns:2fr 3fr;gap:9%;padding-bottom:12px}
@@ -221,7 +238,7 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
   .demo-title>div{display:grid;gap:2px}
   .demo-title select{font-size:14px;min-width:135px}
   .titlebar{height:40px;display:flex;justify-content:space-between;font-size:11px}
-  .titlebar a{font-size:12px}
+  .titlebar button{font-size:12px}
   .lights{display:none}
   .terminal{border-radius:12px}
   .canvas{padding:16px 12px 9px;font-size:12px}
@@ -250,7 +267,7 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
   h3{font-size:20px}
   .reference>a span{font-size:12px;white-space:normal;text-align:right}
   .reference>a{font-size:15px}
-  fieldset.builder,.workbench .deploy,#editor{padding:13px}
+  fieldset.builder,.workbench .feed,#editor{padding:13px}
   .options button{font-size:13px;padding:8px 10px}
   .builder input,textarea{font-size:16px}
   #editor a{margin-left:0}
@@ -263,3 +280,9 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .trial output{font:600 14px var(--mono);width:4ch}
 .trial span{font-size:14px;color:#5b526d;font-weight:400}
 @media(max-width:580px){.trial{gap:6px;padding:12px}.trial span{width:100%}.trial label{font-size:13px}}
+
+.feed .command{max-width:100%;text-align:left;justify-content:space-between}
+.feed .command code{white-space:pre-wrap;overflow-wrap:anywhere}
+.feed>pre{margin-bottom:0}
+.feed .options>b{font:600 15px var(--mono);margin-right:6px}
+.feed summary{font-size:15px}

@@ -37,14 +37,41 @@ export const recipes = {
     file: "recipes/limits.json5",
     moments: { "Early session": 33, "70% warning": 69, "90% alert": 80 },
   },
+  checks: {
+    label: "Test runner",
+    title: "Catch a failed check",
+    question: "Run your existing test command and keep its exit code beside the branch.",
+    lesson:
+      "Start a retry and finish it below. The wrapper runs any command from your project, leaves its output in the terminal and passes the exit code back to your script. The bar shows the most recent run and its folder.",
+    file: "plugin-checks.json5",
+    moments: { "Fix in progress": 24, "Run tests": 27, Committed: 52 },
+  },
+  health: {
+    label: "Service health",
+    title: "Spot a slow endpoint",
+    question: "See a latency spike before your health check starts failing.",
+    lesson:
+      "Try a slow response, a 503 and a timeout. The probe records one sample per invocation. At home, schedule it or run it after a release. Adjust the 300 and 800 ms thresholds in the plugin.",
+    file: "plugin-health.json5",
+    moments: { Investigating: 7, Refactoring: 64 },
+  },
   deploy: {
     label: "Deployments",
     title: "Watch a rollout",
     question: "Feed a deployment into the statusline from your own program.",
     lesson:
-      "Update the sample file below and watch ⇪ change. The plugin watches deploy.json. Your deployment script can write the same two fields without running a command on each redraw.",
+      "Update the sample file below and watch ⇪ change. The plugin watches deploy.json. Your deployment script can write the same fields without running a command on each redraw.",
     file: "plugin-deploy.json5",
     moments: { Pushing: 54, Pushed: 58 },
+  },
+  rollout: {
+    label: "Release verification",
+    title: "Verify the right environment",
+    question: "Catch a green staging check next to a production deploy.",
+    lesson:
+      "Choose Go live, then Old release. HTTP 200 can still mean the server is running r41. Compare Production OK to see the expected r42. The probe reads X-Release-ID from your endpoint. Run it after each rollout.",
+    file: "plugin-rollout.json5",
+    moments: { "Before push": 52, "After push": 58 },
   },
   narrow: {
     label: "Split pane",

@@ -8,12 +8,12 @@
 // copy the page cannot make says so, with its text, and menus run in the
 // page: the daemon it asks about is the page's own.
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createServer } from "node:http";
+import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
-
-import { textOf, type Frame } from "../../src/render/frame";
 
 jest.setTimeout(60_000);
 
@@ -45,8 +45,8 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-site-"));
   buildSite([out], { LANDSCAPE_DIR: "landscape" });
   const printed = probed(`
-    const { transport } = await import(${JSON.stringify(path.join(out, "transport.js"))});
-    console.log(JSON.stringify(transport.landscape));
+    const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
+    console.log(JSON.stringify(guide.landscape));
     process.exit(0);
   `);
   expect(JSON.parse(printed.trim().split("\n").pop()!)).toBe("landscape/");
@@ -60,12 +60,12 @@ test("the built site renders, clicks, and seeks its scenario with no server", ()
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-site-"));
   buildSite([out]);
   const probe = `
-    const { transport } = await import(${JSON.stringify(path.join(out, "transport.js"))});
-    if (transport.landscape !== null) throw new Error("a build outside the deploy links to an explorer: " + transport.landscape);
+    const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
+    if (guide.landscape !== null) throw new Error("a build outside the deploy links to an explorer: " + guide.landscape);
     // The scenario plays on the wall clock, so a moment the probe reads would
     // last only as long as the machine lets it. Held, it moves only when the
     // probe seeks it.
-    transport.scenario.pause();
+    guide.scenario.pause();
     const size = { width: 120, rows: 40 };
     // The page's first render compiles the config in its arrival turn, which
     // can spend its whole deadline, so what has not answered draws pending;
@@ -76,36 +76,33 @@ test("the built site renders, clicks, and seeks its scenario with no server", ()
     // on a count of redraws, which only a fast machine keeps, and for as long as
     // the probe is let run: the timeout that ends it is the one bound. Its pipes
     // close with the kill, so the wait is named before it starts.
-    const redrawUntil = async (text) => {
-      console.error("waiting for a frame showing " + JSON.stringify(text));
-      let frame = await transport.frame(size);
-      while (!JSON.stringify(frame).includes(text))
-        frame = await new Promise((r) => setTimeout(r, 50)).then(() => transport.frame(size));
+    const text = display => display.lines.flat().flatMap(cell => cell.runs.map(run => run.text)).join("");
+    const redrawUntil = async (want) => {
+      console.error("waiting for a frame showing " + JSON.stringify(want));
+      let frame = await guide.render(size);
+      while (!text(frame).includes(want))
+        frame = await new Promise((r) => setTimeout(r, 50)).then(() => guide.render(size));
       return frame;
     };
-    const cold = await transport.frame(size);
+    const cold = await guide.render(size);
     const first = await redrawUntil("fix-cache-timer");
-    const door = (await transport.render(size)).links.find((l) => l.text === "🍫");
-    const clicked = await transport.click(door.url, size);
-    const opened = await transport.frame(size);
-    const copy = clicked.links.find((l) => l.does.startsWith("copy "));
-    const copied = await transport.click(copy.url, size); // bare Node has no clipboard
-    transport.scenario.seek(27 / 90);
+    const door = first.lines.flat().find(c => c.link?.label === "🍫").link;
+    const refused = await guide.activate(door.url);
+    const opened = await guide.render(size);
+    const copy = opened.lines.flat().find(c => c.link?.description.startsWith("copy ")).link;
+    const copied = await guide.activate(copy.url); // bare Node has no clipboard
+    guide.scenario.seekSeconds(27);
     // A seek rewrites the transcript, and the daemon reads it when its watch
     // hears the write, not when a request arrives.
     const working = await redrawUntil("Finding the race");
-    const painted = await transport.render(size);
-    console.log(JSON.stringify({ frames: { cold, first, opened, working }, refused: clicked.refused, copied: copied.refused }));
+    console.log(JSON.stringify({cold:text(cold), first:text(first), opened:text(opened), working:text(working),
+       ansi:first.ansi(), refused, copied}));
     process.exit(0);
   `;
   const printed = probed(probe);
   fs.rmSync(out, { recursive: true, force: true });
-  const { frames, ...said } = JSON.parse(printed.trim().split("\n").pop()!) as {
-    frames: Record<"cold" | "first" | "opened" | "working", Pick<Frame, "rows">>;
-    refused: string | null;
-    copied: string | null;
-  };
-  const r = { ...said, cold: textOf(frames.cold), first: textOf(frames.first), opened: textOf(frames.opened), working: textOf(frames.working) };
+  const r = JSON.parse(printed.trim().split("\n").pop()!);
+  expect(r.ansi).toContain("fix-cache-timer");
   expect(r.cold).toContain("~/c/tidepool");
   expect(r.first).toContain("~/c/tidepool");
   expect(r.first).toContain("fix-cache-timer");
@@ -122,8 +119,6 @@ test("the built site renders, clicks, and seeks its scenario with no server", ()
 // [LAW:verifiable-goals] `pnpm site:dev` promises the page as it is on disk, served to this machine
 // alone, that reloads itself when the build changes; a plain build promises none of that.
 describe("the dev server", () => {
-  const PAGE = path.join(ROOT, "site/index.html");
-  const TERMINAL = path.join(ROOT, "scripts/bar-web/index.html");
   const RELOADS = 'new EventSource("/esbuild")';
 
   // What a test makes is removed when it ends, passed or not; the server dies before its directory goes.
@@ -153,15 +148,22 @@ describe("the dev server", () => {
     // It prints the addresses esbuild bound: loopback, and nothing else.
     expect(serving).toMatch(/^serving http:\/\/127\.0\.0\.1:\d+\/$/);
     const url = serving.slice("serving ".length);
-    expect(await (await fetch(url + "index.html")).text()).toBe(fs.readFileSync(PAGE, "utf8"));
+    const home = await (await fetch(url + "index.html")).text();
+    expect(home).toContain('href="./docs/segment-authoring.html"');
     expect(await (await fetch(url + "transport.js")).text()).toContain(RELOADS);
-    expect(await (await fetch(url + "live.html")).text()).toBe(fs.readFileSync(TERMINAL, "utf8"));
+    expect(await (await fetch(url + "live.html")).text()).toContain('url=./?inspect#demo');
 
     const built = tmpDir();
     buildSite([built]);
     expect(fs.readFileSync(path.join(built, "transport.js"), "utf8")).not.toContain(RELOADS);
-    expect(fs.readFileSync(path.join(built, "index.html"), "utf8")).toBe(fs.readFileSync(PAGE, "utf8"));
-    expect(fs.readFileSync(path.join(built, "live.html"), "utf8")).toBe(fs.readFileSync(TERMINAL, "utf8"));
+    expect(fs.readFileSync(path.join(built, "index.html"), "utf8")).toBe(home);
+    const segment = fs.readFileSync(path.join(built, "docs/segment-authoring.html"), "utf8");
+    expect(segment).toContain('href="./interaction-authoring.html"');
+    expect(segment).toContain('id="a-segment-another-program-ships-plugins"');
+    expect(segment).toContain('href="../?recipe=checks#demo"');
+    expect(segment).toContain("Expected error");
+    expect(segment).not.toContain("transport.js");
+    expect(fs.readFileSync(path.join(built, "live.html"), "utf8")).toContain('url=./?inspect#demo');
     const links = fs.readFileSync(path.join(built, "llms.txt"), "utf8").matchAll(/\]\(\.\/([^)]*)\)/g);
     const documents = Array.from(links, match => match[1]!);
     expect(documents).toContain("schema/cc-candybar.schema.json");
@@ -172,6 +174,48 @@ describe("the dev server", () => {
     }
     for (const asset of ["guide.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
       expect(fs.statSync(path.join(built, asset)).size).toBeGreaterThan(0);
+  });
+
+  // [LAW:behavior-not-structure] Run the exported programs from another
+  // directory, the way a project's test command and a release hook use them.
+  test("the test wrapper publishes the exit code beside the plugin and returns it to the caller", () => {
+    const kit = tmpDir();
+    const cwd = tmpDir();
+    const run = path.join(kit, "run.mjs");
+    fs.copyFileSync(path.join(ROOT, "examples/plugins/checks/run.mjs"), run);
+    const child = spawnSync(process.execPath, [run, process.execPath, "-e", "process.exit(17)"], {cwd});
+    expect(child.status).toBe(17);
+    expect(JSON.parse(fs.readFileSync(path.join(kit, "checks.json"), "utf8"))).toMatchObject({
+      project: path.basename(cwd), state: "failed", code: 17,
+    });
+  });
+
+  test("the release probe reports the server's actual revision and surfaces HTTP failure", async () => {
+    const kit = tmpDir();
+    const probe = path.join(kit, "probe.mjs");
+    fs.copyFileSync(path.join(ROOT, "examples/plugins/health/probe.mjs"), probe);
+    const endpoint = createServer((req,res)=>{
+      res.writeHead(req.url === "/ready" ? 200 : 503, { "X-Release-ID": "a1b2c3" });
+      res.end();
+    });
+    await new Promise<void>((resolve,reject)=>{
+      endpoint.once("error", reject);
+      endpoint.listen(0,"127.0.0.1",resolve);
+    });
+    try {
+      const address = endpoint.address();
+      if (!address || typeof address === "string") throw new Error("Missing HTTP port");
+      const run = (route: string)=>promisify(execFile)(process.execPath, [
+        probe, "staging", "http://127.0.0.1:" + address.port + route,
+      ]);
+      const result = ()=>JSON.parse(fs.readFileSync(path.join(kit,"health.json"),"utf8"));
+      await run("/ready");
+      expect(result()).toMatchObject({env:"staging", status:200, release:"a1b2c3", ms:expect.any(Number)});
+      await expect(run("/unavailable")).rejects.toMatchObject({code:1});
+      expect(result()).toMatchObject({env:"staging", status:503, release:"a1b2c3"});
+    } finally {
+      endpoint.close();
+    }
   });
 
   test("refuses a flag it does not know, a port that is not one, and a port with nothing to serve, and builds nothing", () => {
@@ -284,10 +328,13 @@ test("a visitor can compare sessions, edit and export the running guide's config
       assert.match(text(await draw()), /72%/);
       use("narrow", 27);
       await until("75% left");
-      guide.installPlugin(example("plugins/deploy/plugin.json5"), example("plugins/deploy/deploy.json"));
+      const kits = JSON.parse(readFileSync("site/kits.json","utf8"));
+      for (const [name, filenames] of Object.entries(kits)) {
+        guide.installPlugin(name, Object.fromEntries(filenames.map(file=>[file,example("plugins/"+name+"/"+file)])));
+      }
       assert.deepEqual(guide.apply(example("plugin-deploy.json5")), []);
-      await until("staging … rolling");
-      guide.deployment(JSON.stringify({env:"production",state:"live"}));
+      await until("staging r42 … rolling");
+      guide.setData("deploy",JSON.stringify({env:"production",state:"live"}));
       await until("production ✓ live");
       const recipe = example("plugin-deploy.json5");
       assert.throws(() => guide.apply(recipe.replace("./plugins/deploy", "./missing/deploy")), /missing/);
@@ -300,6 +347,37 @@ test("a visitor can compare sessions, edit and export the running guide's config
       assert.equal(strFromU8(files["config.json5"]), recipe);
       assert.equal(definition, example("plugins/deploy/plugin.json5"));
       assert.deepEqual(JSON.parse(data), {env:"production",state:"live"});
+      guide.apply(example("plugin-checks.json5"));
+      await until("failed · exit 1");
+      guide.setData("checks", JSON.stringify({project:"tidepool",state:"passed",code:0,seconds:19}));
+      await until("passed in 19s");
+      const checked = unzipSync(new Uint8Array(guide.download().bytes));
+      assert.equal(strFromU8(checked["plugins/checks/run.mjs"]),example("plugins/checks/run.mjs"));
+      guide.apply(example("plugin-health.json5"));
+      await until("86 ms");
+      guide.setData("health", JSON.stringify({env:"staging",status:0,ms:5000,release:""}));
+      assert.doesNotMatch(text(await until("unreachable")), /5000 ms/);
+
+      // [LAW:behavior-not-structure] The environment, server release and HTTP
+      // result are independent. A green result alone cannot confirm a rollout.
+      const release = example("plugin-rollout.json5");
+      guide.apply(release);
+      guide.setData("deploy",JSON.stringify({env:"production",state:"live",release:"r42"}));
+      await until("Probe production next");
+      const probe = (release, status=200) => guide.setData("health",JSON.stringify({env:"production",status,ms:93,release}));
+      probe("r41");
+      await until("Still serving r41");
+      probe("",503);
+      await until("HTTP 503");
+      probe("");
+      await until("Release unknown");
+      probe("r42");
+      await until("✓ HTTP 200 · 93 ms");
+      const bundle = unzipSync(new Uint8Array(guide.download().bytes));
+      assert.equal(strFromU8(bundle["plugins/health/probe.mjs"]),example("plugins/health/probe.mjs"));
+      assert.equal(strFromU8(bundle["plugins/health/health.json"]),guide.data("health"));
+      assert.equal(strFromU8(bundle["plugins/deploy/deploy.json"]),guide.data("deploy"));
+      assert.equal(bundle["plugins/checks/run.mjs"],undefined);
       guide.apply(exported);
       assert.match(text(await draw()), /available/);
       process.exit(0);

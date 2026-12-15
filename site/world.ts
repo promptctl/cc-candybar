@@ -4,6 +4,8 @@
 // the session's transcript; the daemon reads both exactly as it reads a real
 // machine, through node:fs and node:child_process (site/shims).
 
+import type { Files, Plugin } from "./guide-api";
+import kits from "./kits.json";
 import { vol } from "./shims/fs";
 import { HOME } from "./shims/os";
 import { programs, RESIDENT, type ProgramRun } from "./shims/child_process";
@@ -29,7 +31,8 @@ export interface RepoState {
 
 let repo: RepoState;
 
-export const CONFIG_FILE = `${HOME}/.config/cc-candybar/config.json5`;
+const CONFIG_DIR = `${HOME}/.config/cc-candybar`;
+export const CONFIG_FILE = `${CONFIG_DIR}/config.json5`;
 const SETTINGS = "{}\n";
 
 /**
@@ -97,14 +100,6 @@ programs.set("git", (args) => {
 });
 
 /**
- * Clear the config the settings menu saved. The next render uses the bundled default.
- */
-export function forgetWrites(): void {
-  if (vol.existsSync(CONFIG_FILE)) vol.unlinkSync(CONFIG_FILE);
-  vol.writeFileSync(`${CLAUDE_DIR}/settings.json`, SETTINGS);
-}
-
-/**
  * A session's transcript file, empty, ready to be appended to. A file the
  * session already has is replaced, as /compact replaces it: a new file renamed
  * over the old, so it has a new inode, which the daemon reads as a rewrite and
@@ -126,23 +121,31 @@ export function appendTranscript(file: string, entries: readonly object[]): void
   vol.appendFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
 }
 
-const DEPLOY_DIR = "plugins/deploy";
-const DEPLOY = `${HOME}/.config/cc-candybar/${DEPLOY_DIR}`;
+export const pluginPath = (name: Plugin) => `${CONFIG_DIR}/plugins/${name}`;
 
-// The kit ships the very files the simulated plugin reads, in place relative
-// to config.json5. A rollout chosen after Apply is part of the download too.
-export function deploymentFiles(): Record<string, string> {
-  return Object.fromEntries(["plugin.json5", "deploy.json"].map(name => [
-    `${DEPLOY_DIR}/${name}`, String(vol.readFileSync(`${DEPLOY}/${name}`, "utf8")),
-  ]));
+// The simulated filesystem is the source of the download, including data
+// updates made after the visitor applied a config.
+export function pluginFiles(names: Plugin[]): Files {
+  return Object.fromEntries(names.flatMap(name => kits[name].map(file => [
+    `plugins/${name}/${file}`, String(vol.readFileSync(`${pluginPath(name)}/${file}`, "utf8")),
+  ])));
 }
-export function installPlugin(definition: string, data: string): void {
-  vol.mkdirSync(DEPLOY, { recursive: true });
-  vol.writeFileSync(`${DEPLOY}/plugin.json5`, definition);
-  deployment(data);
+
+export function installPlugin(name: Plugin, files: Files) {
+  vol.mkdirSync(pluginPath(name), { recursive: true });
+  for (const file of kits[name]) vol.writeFileSync(`${pluginPath(name)}/${file}`, files[file]!);
 }
-export function deployment(data: string): void {
-  vol.writeFileSync(`${DEPLOY}/deploy.json`, data);
+
+const dataFile = (name: Plugin) => `${pluginPath(name)}/${name}.json`;
+
+export function data(name: Plugin) {
+  return String(vol.readFileSync(dataFile(name), "utf8"));
+}
+
+export function setData(name: Plugin, text: string) {
+  const file = dataFile(name);
+  vol.writeFileSync(file + ".next", text);
+  vol.renameSync(file + ".next", file);
 }
 
 export function currentConfig(): string {

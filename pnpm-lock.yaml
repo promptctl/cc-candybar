@@ -111,12 +111,18 @@ importers:
       fflate:
         specifier: 0.8.2
         version: 0.8.2
+      github-slugger:
+        specifier: 2.0.0
+        version: 2.0.0
       globals:
         specifier: ^14.0.0
         version: 14.0.0
       hdr-histogram-js:
         specifier: 3.0.1
         version: 3.0.1(patch_hash=8421c871f8720a94cbde7f91c4998e87f5d1fa5f499a1be5fc40a5913d649ca5)
+      highlight.js:
+        specifier: 11.11.1
+        version: 11.11.1
       jest:
         specifier: ^30.0.5
         version: 30.3.0(@types/node@20.19.39)
@@ -126,6 +132,9 @@ importers:
       json5:
         specifier: ^2.2.3
         version: 2.2.3
+      marked:
+        specifier: 15.0.12
+        version: 15.0.12
       memfs:
         specifier: 4.80.0
         version: 4.80.0
@@ -2189,6 +2198,9 @@ packages:
   git-log-parser@1.2.1:
     resolution: {integrity: sha512-PI+sPDvHXNPl5WNOErAK05s3j0lgwUzMN6o8cyQrDaKfT3qd7TmNJKeXX+SknI5I0QhG5fVPAEwSY4tRGDtYoQ==}
 
+  github-slugger@2.0.0:
+    resolution: {integrity: sha512-IaOQ9puYtjrkq7Y0Ygl9KDZnrf/aiUJYUpVf89y8kyaxbRG7Y1SrX/jaumrv81vc61+kiMempujsM3Yw7w5qcw==}
+
   glob-parent@6.0.2:
     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}
     engines: {node: '>=10.13.0'}
@@ -2237,6 +2249,10 @@ packages:
 
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
+
+  highlight.js@11.11.1:
+    resolution: {integrity: sha512-Xwwo44whKBVCYoliBQwaPvtd/2tYFkRQtXDWj1nackaV2JPXx3L0+Jvd8/qCJ2p+ML0/XVkJ2q+Mr+UVdpJK5w==}
+    engines: {node: '>=12.0.0'}
 
   hook-std@4.0.0:
     resolution: {integrity: sha512-IHI4bEVOt3vRUDJ+bFA9VUJlo7SzvFARPNLw75pqSmAOP2HmTWfFJtPvLBrDrlgjEYXY9zs7SFdHPQaJShkSCQ==}
@@ -5750,6 +5766,8 @@ snapshots:
       through2: 2.0.5
       traverse: 0.6.8
 
+  github-slugger@2.0.0: {}
+
   glob-parent@6.0.2:
     dependencies:
       is-glob: 4.0.3
@@ -5802,6 +5820,8 @@ snapshots:
       pako: 1.0.11
 
   highlight.js@10.7.3: {}
+
+  highlight.js@11.11.1: {}
 
   hook-std@4.0.0: {}
 

@@ -1,8 +1,7 @@
-// Build the Pages site into site/dist (or the directory given as the first argument):
-// the guide and the full `pnpm bar:web` terminal use the same
-// transport (site/transport.ts) that runs the daemon's own modules in the page
-// over a simulated Node (site/shims).
+// Build the static guide and the in-page daemon into site/dist (or the supplied directory).
 import { context } from "esbuild";
+import kits from "./kits.json" with { type: "json" };
+import { documentation } from "./documents.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -53,38 +52,45 @@ const page = path.join(here, "..", "scripts", "bar-web");
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
+const pages = documentation(here);
 const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
-// [LAW:one-source-of-truth] The workbench reads the downloadable files. Give the
-// two JSON assets the copy loader without changing how dependencies import JSON.
+// [LAW:one-source-of-truth] The same manifest drives the downloads, the
+// simulated filesystem and each ZIP. Copy assets without bundling them.
 const files = [
   "examples/recipes/builder.json5", "examples/recipes/session.json5", "examples/recipes/context.json5", "examples/recipes/git.json5",
   "examples/recipes/limits.json5", "examples/recipes/narrow.json5", "examples/plugin-deploy.json5",
-  "examples/plugins/deploy/plugin.json5", "examples/plugins/deploy/deploy.json",
+  "examples/plugin-checks.json5", "examples/plugin-health.json5", "examples/plugin-rollout.json5",
+  ...Object.entries(kits).flatMap(([name, assets]) => assets.map(file => `examples/plugins/${name}/${file}`)),
   "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
   "docs/feeder-authoring.md", "docs/harmony.md", "examples/harmony.json5", "src/config/shell-env.ts",
 ];
 const ctx = await context({
-  entryPoints: {
+  entryPoints: [
+    ...Object.entries({
     transport: path.join(here, "transport.ts"),
     // The page and its font are entry points copied as they are, so the watch sees an edit to them as it sees one to the sources.
-    index: path.join(here, "index.html"),
-    guide: path.join(here, "ui", "index.tsx"),
-    style: path.join(here, "style.css"),
-    candy: path.join(here, "candy.svg"),
-    icon: path.join(here, "icon.svg"),
-    llms: path.join(here, "llms.txt"),
-    live: path.join(page, "index.html"),
-    "space-grotesk": path.join(font, "files", "space-grotesk-latin-wght-normal.woff2"),
-    "FFLATE-LICENSE": path.join(here, "..", "node_modules", "fflate", "LICENSE"),
-    "SPACE-GROTESK-LICENSE": path.join(font, "LICENSE"),
-    ...Object.fromEntries(files.map(f => [f.slice(0, -path.extname(f).length), path.join(here, "..", f) + "?download"])),
-    "rich-powerline": path.join(page, "rich-powerline.woff2"),
-    "FONT-LICENSE": path.join(page, "FONT-LICENSE"),
-  },
-  plugins: [{
+      ...pages.entries,
+      reader: path.join(here, "ui", "reader.ts"),
+      article: path.join(here, "article.css"),
+      guide: path.join(here, "ui", "index.tsx"),
+      style: path.join(here, "style.css"),
+      candy: path.join(here, "candy.svg"),
+      icon: path.join(here, "icon.svg"),
+      llms: path.join(here, "llms.txt"),
+      live: path.join(here, "live.html"),
+      "space-grotesk": path.join(font, "files", "space-grotesk-latin-wght-normal.woff2"),
+      "FFLATE-LICENSE": path.join(here, "..", "node_modules", "fflate", "LICENSE"),
+      "SPACE-GROTESK-LICENSE": path.join(font, "LICENSE"),
+      "rich-powerline": path.join(page, "rich-powerline.woff2"),
+      "FONT-LICENSE": path.join(page, "FONT-LICENSE"),
+    }).map(([out, input]) => ({ out, in: input })),
+    // A guide and its source share the same stem with different extensions.
+    ...files.map(f => ({ out: f.slice(0, -path.extname(f).length), in: path.join(here, "..", f) + "?download" })),
+  ],
+  plugins: [pages.plugin, {
     name: "downloads",
     setup(build) {
-      build.onLoad({ filter: /\.(json5?|md|ts)$/ }, ({ path: file, suffix }) =>
+      build.onLoad({ filter: /\.(json5?|md|ts|mjs)$/ }, ({ path: file, suffix }) =>
         suffix === "?download" ? { contents: readFileSync(file), loader: "copy" } : undefined);
     },
   }],

@@ -12,7 +12,7 @@
       // A missing data file reads as no fields: the segment hides until the
       // app writes one.
       when: '{{ hasKey .plugins.deploy.data "env" }}',
-      template: '⇪ {{ .plugins.deploy.data.env }} {{ template "plugins.deploy.state" .plugins.deploy.data }}',
+      template: '⇪ {{ with .plugins.deploy.data }}{{ .env }} {{ if hasKey . "release" }}{{ .release }} {{ end }}{{ template "plugins.deploy.state" . }}{{ end }}',
     },
   },
   helpers: {

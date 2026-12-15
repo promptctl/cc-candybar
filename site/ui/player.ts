@@ -65,7 +65,7 @@ export class Player {
     );
   }
 
-  private refresh() {
+  refresh() {
     this.dirty = true;
     if (this.drawing) return;
     this.drawing = true;

@@ -16,10 +16,8 @@ import {
 import { VERB_COPY } from "../src/click/wire";
 import { daemonWorld } from "../src/host";
 import {
-  describeLink,
   effectsOf,
   HOST_VERBS,
-  linksOf,
 } from "../src/click/read";
 import { createDaemon } from "../src/daemon/daemon";
 import { memoryLimitBytes } from "../src/daemon/limits";
@@ -51,9 +49,9 @@ import {
   CLAUDE_DIR,
   REPO,
   appendTranscript,
-  forgetWrites,
   installPlugin,
-  deployment,
+  setData,
+  data,
   currentConfig,
   writeConfig,
   newTranscript,
@@ -345,18 +343,6 @@ async function frame(size: Size): Promise<Frame> {
   return parseFrame(resp.frame);
 }
 
-async function render(size: Size) {
-  const drawn = await frame(size);
-  return {
-    ansi: composeBar(drawn),
-    links: linksOf(drawn).map((l) => ({
-      ...l,
-      does: describeLink(l, sessionId),
-    })),
-    refused: null as string | null,
-  };
-}
-
 // The page's clipboard. The write starts before anything is awaited: a browser
 // copies only while the click's own gesture is live. [LAW:no-silent-failure] A
 // copy the browser refuses says so, with the text it would have copied.
@@ -396,30 +382,22 @@ async function activate(url: string): Promise<string | null> {
   return refused;
 }
 
-async function click(url: string, size: Size) {
-  const refused = await activate(url);
-  return { ...(await render(size)), refused };
-}
-
 async function display(size: Size) {
-  return { lines: cells(await frame(size), sessionId), source: currentConfig() };
+  const drawn = await frame(size);
+  return { lines: cells(drawn, sessionId), ansi: () => composeBar(drawn), source: currentConfig() };
 }
 
 // ── The player ──
-type Listener = (state: Playback & {
-  index: number;
-  progress: number;
-}) => void;
+type Listener = (state: Playback) => void;
 const listeners = new Set<Listener>();
 const notify = (): void => {
   const index = Math.max(0, applied - 1);
   const { turn, caption } = STEPS[index]!;
   const state = {
-    index, prompt, turn, seconds: t, speed,
+    prompt, turn, seconds: t, speed,
     caption: trial ? "Testing a different usage level. Play to resume the sample." : caption,
     usage: usageNow(), adjusting: trial !== null,
     playing,
-    progress: Math.min(1, t / DURATION),
   };
   for (const l of listeners) l(state);
 };
@@ -473,33 +451,15 @@ function newSession(start?: number): void {
   notify();
 }
 
-export const transport = {
-  about:
-    '<a href="./">← Examples and setup</a> · This is <a href="https://github.com/promptctl/cc-candybar">cc-candybar</a>\'s own daemon, compiled for the browser and running in this page against a simulated machine. ' +
-    "The bar replays a few turns of a Claude Code session. Every click is real: open the 🍫 menu, switch themes, arrange segments.",
+export const guide: Guide = {
   landscape: __LANDSCAPE__,
-  frame,
-  render,
-  click,
-  // A new session over the bundled config: what the visitor's clicks wrote is
-  // undone, and the daemon re-reads the config now, as a save's click does after it writes.
-  restart: async (size: Size) => {
-    forgetWrites();
-    newSession();
-    return render(size);
-  },
+  duration: DURATION,
   scenario: {
-    steps: STEPS.map((s) => ({
-      turn: s.turn,
-      caption: s.caption,
-      at: s.at / DURATION,
-    })),
     subscribe: (l: Listener) => {
       listeners.add(l);
       notify();
       return () => listeners.delete(l);
     },
-    playing: () => playing,
     play: () => {
       trial = null;
       playing = true;
@@ -513,11 +473,6 @@ export const transport = {
       trial = null;
       startAt(0);
       playing = true;
-      notify();
-    },
-    seek: (fraction: number) => {
-      trial = null;
-      startAt(fraction * DURATION);
       notify();
     },
     // Fractions lose event boundaries: (52 / 90) * 90 lands before the commit.
@@ -537,15 +492,9 @@ export const transport = {
       notify();
     },
   },
-};
-
-export const guide: Guide = {
-  landscape: transport.landscape,
-  duration: DURATION,
-  scenario: transport.scenario,
   render: display, activate,
   themes, segments, describe, changeRow, download,
-  installPlugin, deployment,
+  installPlugin, setData, data,
   apply(text, start) {
     const warnings = inspectConfig(text, current.world);
     writeConfig(text);

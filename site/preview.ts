@@ -6,7 +6,6 @@ import { revisionOf } from "../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { installedRoots, layerOf, sessionPlugins, snapshotOf } from "../src/daemon/config-discovery/discover";
 import { diskFiles } from "../src/daemon/config-discovery/discovery-files";
-import { createGates } from "../src/daemon/foundations/gates";
 import { locations } from "../src/daemon/paths";
 import type { World } from "../src/host";
 import type { Frame } from "../src/render/frame";
@@ -15,11 +14,12 @@ import { SessionState } from "../src/renderer/session-state";
 import { systemRegion } from "../src/utils/region";
 import { JSON5_DIALECT, insertSegmentRef, removeSegmentRef, setValue } from "../src/config/json5-edit";
 import { parseJson5Syntax } from "../src/config/loader/diagnostics";
-import { droppedPluginNotice, pluginList } from "../src/config/loader/plugins";
+import { droppedPluginNotice, listedPath, pluginList } from "../src/config/loader/plugins";
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { listResolvablePaletteNames } from "../src/themes/policy";
-import type { Cell, Download, Row, RowChange } from "./guide-api";
-import { CONFIG_FILE, HOME, REPO, currentConfig, deploymentFiles } from "./world";
+import type { Cell, Download, Plugin, Row, RowChange } from "./guide-api";
+import kits from "./kits.json";
+import { CONFIG_FILE, HOME, REPO, currentConfig, pluginFiles, pluginPath } from "./world";
 
 export const segments = Object.entries(DEFAULT_DSL_CONFIG.segments).flatMap(([name, segment]) =>
   segment.description ? [{ name, description: segment.description }] : [],
@@ -33,26 +33,28 @@ export function describe(source: string) {
   const parsed = parseJson5Syntax(source);
   if (parsed.kind === "invalid") throw new Error(parsed.issue.message);
   if (!isPlainObject(parsed.value)) throw new Error("Expected a config object.");
-  // The deployment is the only plugin available to this simulated machine.
-  // A successful load of a listed definition always needs its companion files.
-  const deployment = Boolean(pluginList(parsed.value.plugins)?.length);
-  return { row: editableRow(parsed.value), deployment };
+  const paths = (pluginList(parsed.value.plugins) ?? []).map((ref) => listedPath(ref, CONFIG_FILE, HOME));
+  const plugins = (Object.keys(kits) as Plugin[]).filter((name) =>
+    paths.includes(`${pluginPath(name)}/plugin.json5`),
+  );
+  return { row: editableRow(parsed.value), plugins };
 }
 
 // [LAW:one-source-of-truth] The applied file decides what travels with it.
 // Pasting a plugin recipe into any editor must yield the same working kit.
 export function download(): Download {
   const source = currentConfig();
-  if (!describe(source).deployment)
+  const { plugins } = describe(source);
+  if (!plugins.length)
     return {
       filename: "config.json5",
       bytes: strToU8(source).slice().buffer,
       type: "text/plain;charset=utf-8",
     };
-  const files = { "config.json5": source, ...deploymentFiles() };
+  const files = { "config.json5": source, ...pluginFiles(plugins) };
   const contents = Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)]));
   return {
-    filename: "cc-candybar-deploy.zip",
+    filename: `cc-candybar-${plugins.join("-")}.zip`,
     bytes: zipSync(contents, { level: 0 }).slice().buffer,
     type: "application/zip",
   };
@@ -106,7 +108,6 @@ export function inspectConfig(text: string, world: World): readonly string[] {
     locations: dirs,
     clock: world.clock,
     region: systemRegion(),
-    gates: createGates(),
     sessionState: new SessionState(),
   };
   const loaded = loadOrigin(REPO, revisionOf(snapshot), deps, null, new LoadTable(deps));
@@ -115,6 +116,7 @@ export function inspectConfig(text: string, world: World): readonly string[] {
     // A typo in a placement is recoverable on a running bar. A recipe silently
     // missing the very cell just added isn't ready to take home.
     const errors = [
+      ...loaded.state.broken.map((e) => e.message),
       ...loaded.state.dropped.map((e) => e.message),
       ...loaded.state.plugins.dropped.map(droppedPluginNotice),
     ];

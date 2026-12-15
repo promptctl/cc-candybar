@@ -13,6 +13,9 @@ All paths here are relative to this file. The examples are complete JSON5 config
 - [Fit a split pane](./examples/recipes/narrow.json5) uses a horizontal layout and plain separators.
 - [Build a personal bar](./examples/recipes/builder.json5) starts with one editable row. Set globals.palette and order the segment names in root.h.
 - [Watch a deployment](./examples/plugin-deploy.json5) loads [plugins/deploy/plugin.json5](./examples/plugins/deploy/plugin.json5). Put that definition and [plugins/deploy/deploy.json](./examples/plugins/deploy/deploy.json) in plugins/deploy/ beside config.json5. Update the JSON data file from the deployment tool. Candybar watches the file.
+- [Report local test results](./examples/plugin-checks.json5) uses [the checks plugin](./examples/plugins/checks/plugin.json5), [checks.json](./examples/plugins/checks/checks.json) and [run.mjs](./examples/plugins/checks/run.mjs). Place them in plugins/checks/ beside config.json5. From the project run `node /path/to/plugins/checks/run.mjs npm test`. It publishes the result and returns the command’s exit code.
+- [Measure service health](./examples/plugin-health.json5) uses [the health plugin](./examples/plugins/health/plugin.json5), [health.json](./examples/plugins/health/health.json) and [probe.mjs](./examples/plugins/health/probe.mjs). Place them in plugins/health/ beside config.json5. Run `node /path/to/plugins/health/probe.mjs staging http://localhost:3000/health` once per sample.
+- [Compare a deployment with the last probe](./examples/plugin-rollout.json5) uses both the deploy and health directories above. The verify segment compares the environment and intended release with the endpoint’s X-Release-ID header. Probe again after each rollout.
 
 ## Integrate
 
@@ -27,7 +30,7 @@ Use `root.rows.status` or `root.rows.identity` to change one named row. A comple
 - [Config schema](./schema/cc-candybar.schema.json) is also available via `cndy schema`. A schema check alone cannot tell you which segments will draw.
 - From a source checkout run `./plugin/bin/preview.sh --config-only=/absolute/path/to/config.json5` and read any diagnostics. Exercise clicks and environment-specific sources in the real agent.
 - With the daemon running, use `cndy config --json` for merged config, `cndy vars --json` for source values and errors and `cndy segments --json` for rendered text. These can contain private paths or data.
-- [Full terminal](./live.html) exposes individual link actions, exact widths, font size and terminal background.
+- The **Inspect bar** control on each recipe exposes individual link actions, exact widths, font size and terminal background.
 
 ## Authoring guides
 
@@ -35,4 +38,4 @@ Use `root.rows.status` or `root.rows.identity` to change one named row. A comple
 - [Actions, menus, groups and clickable controls](./docs/interaction-authoring.md)
 - [Feed another agent's sessions to Candybar](./docs/feeder-authoring.md)
 - [Tune harmony and effects](./docs/harmony.md)
-- [Project and installation reference](https://github.com/promptctl/cc-candybar#readme)
+- [Project and installation reference](./docs/index.html)
