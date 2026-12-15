@@ -276,7 +276,7 @@ export type ReloadedEntry = Readonly<
     CacheEntry,
     "origin" | "configLayers" | "revision" | "lastError" | "lastWarnings"
   >
-> & { readonly state: Readonly<Pick<DslRenderState, "config">> };
+> & { readonly state: Readonly<Pick<DslRenderState, "config" | "broken">> };
 
 // [LAW:types-are-the-program] The DSL render state for an entry is one
 // bundle, never null: an entry can ALWAYS render. It is seeded with the
@@ -435,8 +435,9 @@ export interface LoadCause {
 
 // [LAW:nothing-unseen] Every (re)load's outcome, success and failure alike:
 // why it ran, whether it built a state or kept the one served, the files it
-// resolved, what failed or warned, the repository the origin's directories
-// belong to and how it stands, and why its worktree link could not be proven.
+// resolved, the files the served state left out and why, what failed or
+// warned, the repository the origin's directories belong to and how it
+// stands, and why its worktree link could not be proven.
 export function configLoadedLine(
   entry: ReloadedEntry,
   cause: LoadCause,
@@ -444,7 +445,8 @@ export function configLoadedLine(
 ): string {
   const { repo } = entry.revision.snapshot;
   const { projectDir, cwd } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  const { broken } = entry.state;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ path, error }) => `${path}: ${error.message}`)))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 
 export function configDisposeLine(

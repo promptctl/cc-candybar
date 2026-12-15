@@ -15,6 +15,8 @@ import path from "node:path";
 
 import { renderConfig } from "../helpers/config-fixture";
 import { configResolutionNotice } from "../../src/config/dsl-loader";
+import { fieldOf } from "../../src/utils/logfmt";
+import { ConfigError } from "../../src/config/loader/diagnostics";
 import { resolutionOf } from "../helpers/config-search";
 import {
   repoUnreadNotice,
@@ -290,7 +292,7 @@ const loadedEntry: ReloadedEntry = {
   revision: revisionOf(NO_SNAPSHOT),
   lastError: null,
   lastWarnings: [],
-  state: undefined as never,
+  state: { config: undefined as never, broken: [] },
 };
 
 test.each<[LoadCause, string]>([
@@ -300,6 +302,22 @@ test.each<[LoadCause, string]>([
   expect(configLoadedLine(loadedEntry, cause, "built")).toContain(
     ` cwd=/p cause=${field} state=built files=`,
   );
+});
+
+test("the config loaded event names each file the served state left out, and why", () => {
+  const error = new ConfigError("/p/bad.json5", [
+    { path: "segments", message: "is not an object" },
+  ]);
+  const entry: ReloadedEntry = {
+    ...loadedEntry,
+    state: { ...loadedEntry.state, broken: [{ path: "/p/bad.json5", error }] },
+  };
+  expect(configLoadedLine(loadedEntry, { kind: "open" }, "built")).toContain(
+    " broken=none ",
+  );
+  expect(
+    fieldOf(configLoadedLine(entry, { kind: "open" }, "built"), "broken"),
+  ).toBe(JSON.stringify([`/p/bad.json5: ${error.message}`]));
 });
 
 test("the config loaded event names the repository's standing, and why its worktree is unproven", () => {
