@@ -61449,6 +61449,7 @@ function restages(fragment) {
 
 // src/config/presets.ts
 var PRESET_FLOOR = "default";
+var unreadNeighbourWithholds = (path42) => `${path42} could not be read, so a new preset's name could clash with one it holds`;
 var FLOOR_FRAGMENT = {};
 function presetNames(presets) {
   return [.../* @__PURE__ */ new Set([PRESET_FLOOR, ...Object.keys(presets)])];
@@ -69409,6 +69410,7 @@ var tabRef = (tab) => ({
 });
 var SAVE_SEG = `${SETTINGS_NS}save`;
 var PRESET_SAVE = `${SETTINGS_NS}preset.save`;
+var PRESET_SAVE_UNAVAILABLE = `${SETTINGS_NS}preset.saveUnavailable`;
 var PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
 var PRESET_DELETE_GLYPH = "\u{1F6AE}";
 var controlSeg = (name) => `${SETTINGS_NS}${name}`;
@@ -69870,7 +69872,7 @@ function settingsArtifacts(doorGlyph) {
       [BACK_STEP]: { back: true },
       [BACK_ACTION]: { do: [BACK_STEP, ...DOOR_DISARMS] },
       [REDO_ACTION]: { redo: true },
-      [PRESET_SAVE]: { preset: "save" },
+      [PRESET_SAVE]: { preset: "save", unavailable: PRESET_SAVE_UNAVAILABLE },
       [THEME_DEFAULT_SEG]: { themeDefault: "save" },
       [PRESET_DELETE]: {
         preset: "delete",
@@ -69951,6 +69953,11 @@ function settingsArtifacts(doorGlyph) {
     path: "navigation.back",
     type: "number",
     default: 0
+  };
+  artifacts.variables[PRESET_SAVE_UNAVAILABLE] = {
+    kind: "input",
+    path: "presetSave",
+    default: ""
   };
   for (const role of LAYER_ROLES) {
     artifacts.variables[layerVar(role)] = {
@@ -77895,17 +77902,22 @@ init_globals();
 
 // src/click/wire.ts
 init_globals();
+
+// src/config/write-verbs.ts
+init_globals();
+var VERB_SET_STATE = "set-state";
+var VERB_SET_CONFIG = "set-config";
+
+// src/click/wire.ts
 var URL_SCHEME = "cc-candybar";
 var isBarLink = (url) => url.startsWith(`${URL_SCHEME}://`);
 var VERB_DISPATCH = "dispatch";
-var VERB_SET_STATE = "set-state";
 var VERB_STEP_STATE = "step-state";
 var VERB_TOGGLE_MEMBER = "toggle-member";
 var VERB_RING_STATE = "ring-state";
 var VERB_TURN_PAGE = "turn-page";
 var VERB_COPY = "copy";
 var VERB_OPEN_VSCODE = "open-vscode";
-var VERB_SET_CONFIG = "set-config";
 var VERB_STEP_CONFIG = "step-config";
 var VERB_RING_CONFIG = "ring-config";
 var VERB_SAVE = "save";
@@ -83847,9 +83859,9 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   );
   return minted2;
 }
-function plainMessage({ about, text: message, copy: copy2 }, severity) {
+function plainMessage({ about: about2, text: message, copy: copy2 }, severity) {
   const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span2) => span2.text !== "").map((span2) => [span2]);
-  return first2 === void 0 ? [] : [{ severity, about, message, copy: copy2, lines: [first2, ...rest3] }];
+  return first2 === void 0 ? [] : [{ severity, about: about2, message, copy: copy2, lines: [first2, ...rest3] }];
 }
 function diagnosticCopies(list4) {
   return new Map(
@@ -84109,852 +84121,451 @@ init_globals();
 init_globals();
 var import_path_browserify11 = __toESM(require_path_browserify(), 1);
 
-// src/config/loader/merge.ts
+// src/config/gates/action-gates.ts
 init_globals();
-function mergeWithDefault(raw, dflt) {
-  return {
-    globals: { ...dflt.globals, ...raw.globals ?? {} },
-    // [LAW:single-enforcer] The daemon's payload inputs have the last word
-    // over every base and every layer, so no config reads another value.
-    variables: {
-      ...dflt.variables,
-      ...raw.variables ?? {},
-      ...PAYLOAD_INPUTS
-    },
-    segments: resolveSegments(
-      overlayByName(
-        dflt.segments,
-        segmentDeltas(dflt.segments, raw.segments ?? {})
-      )
-    ),
-    root: mergeRoot(raw.root ?? EMPTY_ROWS, dflt.root),
-    // [LAW:one-source-of-truth] actions merge by name, same cascade — a user
-    // declares only the actions that differ from the bundled default (which
-    // ships none).
-    actions: { ...dflt.actions, ...raw.actions ?? {} },
-    // [LAW:one-source-of-truth] styles merge by name, same cascade — a user
-    // overrides one adaptation by re-declaring its name; the default's floor
-    // survives every merge, as its type (StyleSet) says.
-    styles: { ...dflt.styles, ...raw.styles ?? {} },
-    // [LAW:one-source-of-truth] presets merge by name then by field, the
-    // segments overlay — a user retunes one arrangement's root without
-    // restating its globals; the bundled stdlib (incl. the "default"
-    // empty-fragment floor effectivePresetName collapses to) survives every
-    // merge by construction, exactly as styles' "none" does.
-    presets: overlayByName(
-      dflt.presets,
-      presetDeltas(dflt.presets, raw.presets ?? {})
-    ),
-    // [LAW:one-source-of-truth] themeDefaults merge by theme name then by
-    // field, the presets overlay — a file setting one theme's shade keeps the
-    // variation and style the bundled entry for that theme carries.
-    themeDefaults: overlayByName(dflt.themeDefaults, raw.themeDefaults ?? {}),
-    // [LAW:one-source-of-truth] helpers merge by name, same cascade — a user
-    // overrides one formatter helper by re-declaring its name; the rest inherit
-    // from the bundled default.
-    helpers: { ...dflt.helpers, ...raw.helpers ?? {} }
+
+// src/config/gates/config-validators.ts
+init_globals();
+
+// src/config/gates/validator-registry.ts
+init_globals();
+var ActionTableConflict = class extends Error {
+  name = "ActionTableConflict";
+};
+var INT_RE = /^-?\d+$/;
+function makeAllowListValidator(allowed, label3, wire = "set-state") {
+  const refused3 = allowed.filter((option) => clickValue.parse(option) === null);
+  if (refused3.length)
+    throw new ActionTableConflict(
+      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused3.map((option) => JSON.stringify(option)).join(", ")}`
+    );
+  const allowedSet = new Set(allowed);
+  const allowedList = [...allowed];
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
+    if (!allowedSet.has(raw)) {
+      return {
+        ok: false,
+        reason: `unknown ${label3} "${raw}" (have: ${allowedList.join(", ")})`
+      };
+    }
+    return { ok: true, value: raw };
   };
 }
-function segmentDeltas(base, over3) {
-  const byName = (name, field2, delta) => delta[field2] === void 0 ? delta : { ...delta, [field2]: { ...base[name]?.[field2], ...delta[field2] } };
-  return Object.fromEntries(
-    Object.entries(over3).map(([name, delta]) => [
-      name,
-      byName(name, "partials", byName(name, "settings", delta))
-    ])
-  );
+function makeIntValidator(label3) {
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
+    if (!INT_RE.test(raw)) {
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
+    }
+    const neg = raw[0] === "-";
+    const digits = (neg ? raw.slice(1) : raw).replace(/^0+/, "");
+    if (digits === "") return { ok: true, value: "0" };
+    return { ok: true, value: neg ? `-${digits}` : digits };
+  };
 }
-function presetDeltas(base, over3) {
-  return Object.fromEntries(
-    Object.entries(over3).map(([name, delta]) => [
-      name,
+function makeRangeValidator(min2, max2, label3) {
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
+    if (!INT_RE.test(raw)) {
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
+    }
+    const clamped = Math.max(min2, Math.min(max2, parseInt(raw, 10)));
+    return { ok: true, value: String(clamped) };
+  };
+}
+function mergeKeySpecs(key, specs, space) {
+  const ranges = specs.filter((s) => s.kind === "range");
+  const hasInt = specs.some((s) => s.kind === "int");
+  const allowed = specs.flatMap(
+    (s) => s.kind === "allow-list" ? s.allowed : []
+  );
+  const parsed2 = specs.find((s) => s.kind === "domain");
+  if (parsed2 !== void 0) {
+    const { domain: domain2 } = parsed2;
+    if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" is declared with incompatible value domains`
+      );
+    }
+    const outside = allowed.find(
+      (value) => clickValue.parse(value) === null || domain2.parse(value) === null
+    );
+    if (outside !== void 0) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
+      );
+    }
+    return parsed2;
+  }
+  if (ranges.length === 0 && !hasInt) {
+    return { kind: "allow-list", allowed: [...new Set(allowed)] };
+  }
+  const nonInt = allowed.filter((v) => !INT_RE.test(v));
+  if (nonInt.length > 0) {
+    throw new ActionTableConflict(
+      `${space.noun} action table: key "${key}" is an integer spec (a paged cursor or a bounded value) but a click writes non-integer value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key shape \u2014 point that click at a distinct key, or write an integer.`
+    );
+  }
+  if (hasInt && ranges.length > 0) {
+    throw new ActionTableConflict(
+      `${space.noun} action table: key "${key}" is declared as both a paged cursor (int) and a bounded value (range) \u2014 a ${space.noun} key has one key shape. Use distinct keys.`
+    );
+  }
+  if (ranges.length > 0) {
+    const min2 = Math.min(...ranges.map((r) => r.min));
+    const max2 = Math.max(...ranges.map((r) => r.max));
+    const outOfRange = allowed.filter((v) => {
+      const n = parseInt(v, 10);
+      return n < min2 || n > max2;
+    });
+    if (outOfRange.length > 0) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" is a bounded range [${min2},${max2}] but a click writes out-of-range value(s) to it (${outOfRange.join(", ")}). The range gate would clamp them, storing a different value than the click renders \u2014 write an in-range integer, or point that click at a distinct key.`
+      );
+    }
+    return { kind: "range", min: min2, max: max2 };
+  }
+  return { kind: "int" };
+}
+var STATE_KEYS = { noun: "state", wire: VERB_SET_STATE };
+var CONFIG_KEYS = { noun: "config", wire: VERB_SET_CONFIG };
+function validatorForSpec(key, spec, space) {
+  switch (spec.kind) {
+    case "domain":
+      return (raw) => {
+        const value = spec.domain.parse(raw);
+        return value === null ? {
+          ok: false,
+          reason: `${space.noun} "${key}" expects ${spec.domain.description}, got ${JSON.stringify(raw)}`
+        } : { ok: true, value };
+      };
+    case "int":
+      return makeIntValidator(`menu page "${key}"`);
+    case "range":
+      return makeRangeValidator(
+        spec.min,
+        spec.max,
+        `${space.noun} stepper "${key}"`
+      );
+    case "allow-list":
+      return makeAllowListValidator(
+        spec.allowed,
+        `${space.noun} "${key}"`,
+        space.wire
+      );
+  }
+}
+function mergeContributions(contributions, space) {
+  const byKey = /* @__PURE__ */ new Map();
+  for (const { key, spec } of contributions) {
+    const specs = byKey.get(key);
+    if (specs) specs.push(spec);
+    else byKey.set(key, [spec]);
+  }
+  return [...byKey].map(([key, specs]) => ({
+    key,
+    spec: mergeKeySpecs(key, specs, space)
+  }));
+}
+function createGate(baseline, derived3, space) {
+  const validators = new Map(Object.entries(baseline));
+  const ranges = /* @__PURE__ */ new Map();
+  for (const { key, spec } of mergeContributions(derived3, space)) {
+    if (clickValue.parse(key) === null)
+      throw new ActionTableConflict(
+        `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`
+      );
+    if (Object.hasOwn(baseline, key)) {
+      throw new ActionTableConflict(
+        `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`
+      );
+    }
+    validators.set(key, validatorForSpec(key, spec, space));
+    if (spec.kind === "range") {
+      ranges.set(key, { min: spec.min, max: spec.max });
+    }
+  }
+  return {
+    validate(key, rawValue) {
+      const validator = validators.get(key);
+      if (!validator) {
+        return {
+          ok: false,
+          reason: `unknown ${space.noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`
+        };
+      }
+      if (clickValue.parse(rawValue) === null)
+        return {
+          ok: false,
+          reason: `${space.noun} value is required and ${clickValue.rule}`
+        };
+      return validator(rawValue);
+    },
+    listKeys: () => [...validators.keys()],
+    rangeParamsFor: (key) => ranges.get(key) ?? null
+  };
+}
+
+// src/config/gates/config-validators.ts
+function configGateOf(config) {
+  return createGate({}, deriveConfigActionValidators(config), CONFIG_KEYS);
+}
+function actionKeySpecs(a, perConfigDomains) {
+  if (!("persist" in a)) return [];
+  if ("to" in a) {
+    return [{ key: a.persist, spec: { kind: "allow-list", allowed: [a.to] } }];
+  }
+  if ("from" in a) {
+    return [
       {
-        ...delta,
-        ...delta.globals && {
-          globals: { ...base[name]?.globals, ...delta.globals }
-        },
-        ...delta.fixedPlacements && {
-          fixedPlacements: overlayByName(
-            base[name]?.fixedPlacements ?? {},
-            delta.fixedPlacements
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: resolveOptionDomain(a.from, perConfigDomains).members
+        }
+      }
+    ];
+  }
+  if ("cycle" in a) {
+    return [{ key: a.persist, spec: { kind: "allow-list", allowed: a.cycle } }];
+  }
+  if ("removeSegment" in a) {
+    return [
+      {
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: [encodeLayoutOp({ op: "remove", target: a.removeSegment })]
+        }
+      }
+    ];
+  }
+  if ("insertSegment" in a) {
+    return [
+      {
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: [
+            encodeLayoutOp({
+              op: "insert",
+              segment: a.insertSegment,
+              anchor: a.anchor,
+              relation: a.relation
+            })
+          ]
+        }
+      }
+    ];
+  }
+  if ("insertSegmentFrom" in a) {
+    return [
+      {
+        key: a.persist,
+        spec: {
+          kind: "allow-list",
+          allowed: resolveOptionDomain(
+            a.insertSegmentFrom,
+            perConfigDomains
+          ).members.map(
+            (segment) => encodeLayoutOp({
+              op: "insert",
+              segment,
+              anchor: a.anchor,
+              relation: a.relation
+            })
           )
         }
       }
-    ])
-  );
+    ];
+  }
+  return [
+    {
+      key: a.persist,
+      spec: { kind: "range", min: a.min, max: a.max }
+    }
+  ];
 }
-function overlayByName(base, over3) {
-  return {
-    ...base,
-    ...Object.fromEntries(
-      Object.entries(over3).map(([name, delta]) => [
-        name,
-        { ...base[name], ...delta }
-      ])
+function clearableContributions(config) {
+  const keys3 = /* @__PURE__ */ new Set();
+  for (const a of Object.values(config.actions)) {
+    if ("reset" in a) keys3.add(a.reset);
+    const target = "persist" in a ? parsePersistTarget(a.persist) : null;
+    if (target?.scope === "preset-root") keys3.add(presetRootKey(target.preset));
+  }
+  return [...keys3].map((key) => ({
+    key,
+    spec: { kind: "allow-list", allowed: [] }
+  }));
+}
+function actionContributions(config) {
+  const perConfigDomains = configOptionDomains(config);
+  return [
+    ...clearableContributions(config),
+    ...Object.values(config.actions).flatMap(
+      (a) => actionKeySpecs(a, perConfigDomains)
     )
-  };
+  ];
+}
+function deriveConfigActionValidators(config) {
+  return mergeContributions(actionContributions(config), CONFIG_KEYS);
 }
 
-// src/config/loader/layout.ts
+// src/config/gates/state-validators.ts
 init_globals();
-var LAYOUT_NODE_REF = "#/definitions/LayoutNode";
-var ROOT_FRAGMENT_REF = "#/definitions/RootFragment";
-var EMPTY_VERTICAL_NODE = {
-  kind: "container",
-  direction: "vertical",
-  children: []
-};
-function literalSpec(value) {
-  return { required: true, json: { const: value }, parse: () => value };
-}
-function segmentNameSpec() {
-  return {
-    // Mandatory in the schema (a missing/empty name pushes an issue → throw); the
-    // parse recovers to "" so it's a no-op for `fields`. See `cellsSegmentsSpec`.
-    required: true,
-    json: { type: "string" },
-    parse: (ctx, path42, field2, raw) => {
-      const v = raw[field2];
-      if (typeof v === "string" && v.length > 0) return v;
-      ctx.issues.push({
-        path: `${path42}.${field2}`,
-        message: `a segment node must have a non-empty "name" (a segment name), got ${describeValue2(v)}`,
-        line: findKeyLine(ctx.source, ["root"])
-      });
-      return "";
-    }
-  };
-}
-function directionSpec() {
-  return {
-    // Mandatory in the schema (a missing/invalid direction pushes an issue →
-    // throw); the parse recovers to "vertical", a no-op for `fields`. See
-    // `cellsSegmentsSpec`.
-    required: true,
-    json: { enum: [...DIRECTIONS] },
-    parse: (ctx, path42, field2, raw) => {
-      const v = raw[field2];
-      if (typeof v === "string" && DIRECTIONS.includes(v)) {
-        return v;
-      }
-      ctx.issues.push({
-        path: `${path42}.${field2}`,
-        message: `a container "direction" must be one of: ${DIRECTIONS.join(", ")} (got ${JSON.stringify(v)})`,
-        line: findKeyLine(ctx.source, ["root"])
-      });
-      return "vertical";
-    }
-  };
-}
-function childrenSpec(node) {
-  return {
-    // Mandatory in the schema (a missing/non-array `children` pushes an issue →
-    // throw); the parse recovers to [], a no-op for `fields`. See `cellsSegmentsSpec`.
-    required: true,
-    // [LAW:one-source-of-truth] The recursive field points at the node definition
-    // via `$ref` — emit's analogue of the `lazy` thunk that defers the parse-time
-    // self-reference. The runtime recursion and the schema recursion break the
-    // same cycle, declared in one place.
-    json: { type: "array", items: { $ref: LAYOUT_NODE_REF } },
-    parse: (ctx, path42, field2, raw) => {
-      const v = raw[field2];
-      if (!Array.isArray(v)) {
-        ctx.issues.push({
-          path: `${path42}.${field2}`,
-          message: `a container must have a "children" array of layout nodes, got ${describeType(v)}`,
-          line: findKeyLine(ctx.source, ["root"])
-        });
-        return [];
-      }
-      return v.map((child, i) => node(ctx, `${path42}.${field2}[${i}]`, child));
-    }
-  };
-}
-var SEGMENT_NODE_SCHEMA = {
-  noun: "layout-node key",
-  fields: {
-    kind: literalSpec("segment"),
-    name: segmentNameSpec(),
-    when: optionalStringSpec(),
-    id: placementIdSpec(),
-    settings: placementSettingsSpec()
-  }
-};
-var distributionSpec = () => optionalEnumSpec(DISTRIBUTION_NAMES);
-var CONTAINER_SCHEMA = {
-  noun: "layout-node key",
-  fields: {
-    kind: literalSpec("container"),
-    direction: directionSpec(),
-    children: childrenSpec(lazy(() => validateRoot)),
-    when: optionalStringSpec(),
-    distribution: distributionSpec()
-  }
-};
-function segArmSpec() {
-  return {
-    required: true,
-    json: { type: "string" },
-    parse: (ctx, path42, field2, raw) => {
-      const v = raw[field2];
-      if (typeof v === "string" && v.length > 0) return v;
-      ctx.issues.push({
-        path: `${path42}.${field2}`,
-        message: `a "seg" node must have a non-empty segment name, got ${describeValue2(v)}`,
-        line: findKeyLine(ctx.source, [...path42.split("."), field2])
-      });
-      return "";
-    }
-  };
-}
-var SEG_ARM_SCHEMA = {
-  noun: "layout-node key",
-  fields: {
-    seg: segArmSpec(),
-    when: optionalStringSpec(),
-    id: placementIdSpec(),
-    settings: placementSettingsSpec()
-  }
-};
-var H_ARM_SCHEMA = {
-  noun: "layout-node key",
-  fields: {
-    h: childrenSpec(lazy(() => validateRoot)),
-    when: optionalStringSpec(),
-    distribution: distributionSpec()
-  }
-};
-var V_ARM_SCHEMA = {
-  noun: "layout-node key",
-  fields: {
-    v: childrenSpec(lazy(() => validateRoot)),
-    when: optionalStringSpec(),
-    distribution: distributionSpec()
-  }
-};
-var validateRoot = (ctx, path42, raw) => {
-  if (typeof raw === "string") {
-    if (raw.length === 0) {
-      ctx.issues.push({
-        path: path42,
-        message: `a bare-string layout node must be a non-empty segment name`,
-        line: findKeyLine(ctx.source, ["root"])
-      });
-      return EMPTY_VERTICAL_NODE;
-    }
-    return { kind: "segment", name: raw };
-  }
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: path42,
-      message: `a layout node must be a string (segment name) or an object with "kind" / "seg" / "h" / "v", got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["root"])
-    });
-    return EMPTY_VERTICAL_NODE;
-  }
-  if (raw.kind === "container") {
-    return record(ctx, CONTAINER_SCHEMA, path42, raw) ?? EMPTY_VERTICAL_NODE;
-  }
-  if (raw.kind === "segment") {
-    return record(ctx, SEGMENT_NODE_SCHEMA, path42, raw) ?? EMPTY_VERTICAL_NODE;
-  }
-  if (raw.kind === "group") {
-    const group = record(ctx, GROUP_SCHEMA, path42, raw);
-    if (group === null) return EMPTY_VERTICAL_NODE;
-    ctx.groups.push({
-      name: group.name,
-      label: group.label,
-      ...group.open !== void 0 && { open: group.open },
-      ...group.direction !== void 0 && { direction: group.direction },
-      ...group.key !== void 0 && { key: group.key },
-      ...group.level !== void 0 && { level: group.level },
-      ...group.bg !== void 0 && { bg: group.bg },
-      ...group.fg !== void 0 && { fg: group.fg },
-      ...group.when !== void 0 && { when: group.when },
-      path: path42
-    });
-    return lowerGroup(group);
-  }
-  const hasH = "h" in raw;
-  const hasV = "v" in raw;
-  const hasSeg = "seg" in raw;
-  const armCount = (hasH ? 1 : 0) + (hasV ? 1 : 0) + (hasSeg ? 1 : 0);
-  if (armCount > 1) {
-    const present = ["seg", "h", "v"].filter((k) => k in raw);
-    ctx.issues.push({
-      path: path42,
-      message: `a layout node may have exactly one of "seg", "h", or "v" \u2014 got ${present.map((k) => `"${k}"`).join(" and ")} together`,
-      line: findKeyLine(ctx.source, ["root"])
-    });
-    return EMPTY_VERTICAL_NODE;
-  }
-  if (hasSeg) {
-    const arm3 = record(ctx, SEG_ARM_SCHEMA, path42, raw);
-    if (arm3 === null) return EMPTY_VERTICAL_NODE;
+var RESOLVABLE_ENDCAPS = new Set(ENDCAPS_SHAPES);
+var validateTheme = (raw) => {
+  if (!raw) return { ok: false, reason: "theme name is required" };
+  if (installedTheme(raw) === null) {
     return {
-      kind: "segment",
-      name: arm3.seg,
-      ...arm3.when !== void 0 && { when: arm3.when },
-      ...arm3.id !== void 0 && { id: arm3.id },
-      ...arm3.settings !== void 0 && { settings: arm3.settings }
+      ok: false,
+      reason: `unknown theme "${raw}" (have ${installedThemesNote()})`
     };
   }
-  if (hasH) {
-    const arm3 = record(ctx, H_ARM_SCHEMA, path42, raw);
-    if (arm3 === null) return EMPTY_VERTICAL_NODE;
+  return { ok: true, value: raw };
+};
+var validateEndcaps = (raw) => {
+  if (!raw) return { ok: false, reason: "endcaps name is required" };
+  if (!RESOLVABLE_ENDCAPS.has(raw)) {
     return {
-      kind: "container",
-      direction: "horizontal",
-      children: arm3.h,
-      ...arm3.when !== void 0 && { when: arm3.when },
-      ...arm3.distribution !== void 0 && { distribution: arm3.distribution }
+      ok: false,
+      reason: `unknown endcaps "${raw}" (have: ${ENDCAPS_SHAPES.join(", ")})`
     };
   }
-  if (hasV) {
-    const arm3 = record(ctx, V_ARM_SCHEMA, path42, raw);
-    if (arm3 === null) return EMPTY_VERTICAL_NODE;
-    return {
-      kind: "container",
-      direction: "vertical",
-      children: arm3.v,
-      ...arm3.when !== void 0 && { when: arm3.when },
-      ...arm3.distribution !== void 0 && { distribution: arm3.distribution }
-    };
-  }
-  ctx.issues.push({
-    path: `${path42}.kind`,
-    message: `a layout node "kind" must be "container", "segment", or "group", or use the terse A-grammar: a bare string, or an object with "seg", "h", or "v" (got ${JSON.stringify(raw.kind)})`,
-    line: findKeyLine(ctx.source, ["root"])
-  });
-  return EMPTY_VERTICAL_NODE;
+  return { ok: true, value: raw };
 };
-function rowsSpec() {
-  return {
-    required: true,
-    json: {
-      type: "object",
-      propertyNames: { pattern: ROW_NAME_RE.source },
-      additionalProperties: { $ref: LAYOUT_NODE_REF }
-    },
-    parse: (ctx, path42, field2, raw) => {
-      const v = raw[field2];
-      if (!isPlainObject(v)) {
-        ctx.issues.push({
-          path: `${path42}.${field2}`,
-          message: `"rows" must be an object of row name \u2192 layout node, got ${describeType(v)}`,
-          line: findKeyLine(ctx.source, [...path42.split("."), field2])
-        });
-        return {};
-      }
-      const rows = {};
-      for (const [name, node] of Object.entries(v)) {
-        if (!ROW_NAME_RE.test(name)) {
-          ctx.issues.push({
-            path: `${path42}.${field2}.${name}`,
-            message: `row name "${name}" must be an identifier (letters, digits, _; not starting with a digit) \u2014 it names the row in the config file and merges by name over the bundled default's rows`,
-            line: findKeyLine(ctx.source, [...path42.split("."), field2, name])
-          });
-          continue;
-        }
-        rows[name] = validateRoot(ctx, `${path42}.${field2}.${name}`, node);
-      }
-      return rows;
-    }
-  };
+var BASELINE = {
+  endcaps: validateEndcaps,
+  theme: validateTheme
+};
+function stateGateOf(config) {
+  return createGate(BASELINE, deriveActionValidators(config), STATE_KEYS);
 }
-var ROWS_SCHEMA = {
-  noun: "root key",
-  fields: {
-    rows: rowsSpec(),
-    when: optionalStringSpec(),
-    distribution: distributionSpec()
+function actionKeySpecs2(a, perConfigDomains, config) {
+  if (!("set" in a)) return [];
+  if ("to" in a) {
+    return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];
   }
-};
-function validateRootFragment(ctx, path42, raw) {
-  if (isPlainObject(raw) && "rows" in raw) {
-    return record(ctx, ROWS_SCHEMA, path42, raw) ?? { rows: {} };
-  }
-  return validateRoot(ctx, path42, raw);
-}
-var INSERT_SCHEMA = {
-  noun: "insert key",
-  fields: {
-    seg: segArmSpec(),
-    id: placementIdSpec(),
-    before: optionalStringSpec(),
-    after: optionalStringSpec()
-  }
-};
-function validateInsert(ctx, raw, file) {
-  if (!Array.isArray(raw)) {
-    ctx.issues.push({
-      path: "insert",
-      message: `"insert" must be a list of cells like { seg: "name", after: "placement" }, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["insert"])
-    });
-    return [];
-  }
-  return raw.flatMap((entry, i) => {
-    const path42 = `insert.${i}`;
-    const arm3 = record(ctx, INSERT_SCHEMA, path42, entry);
-    if (arm3 === null) return [];
-    const sides = ["before", "after"].filter(
-      (side) => arm3[side] !== void 0
-    );
-    if (sides.length !== 1) {
-      ctx.issues.push({
-        path: path42,
-        message: `an insert cell names exactly one of "before" or "after" (the placement id it sits beside), got ${sides.length === 0 ? "neither" : "both"}`,
-        line: findKeyLine(ctx.source, path42.split("."))
-      });
-      return [];
-    }
-    if (isReservedName(arm3.seg)) {
-      ctx.issues.push({
-        path: `${path42}.seg`,
-        message: `an insert cell places a segment, and "${arm3.seg}" is the bar's own chrome \u2014 name a segment instead`,
-        line: findKeyLine(ctx.source, [...path42.split("."), "seg"])
-      });
-      return [];
-    }
-    const relation = sides[0];
-    const anchor = arm3[relation];
-    if (isReservedName(anchor)) {
-      ctx.issues.push({
-        path: `${path42}.${relation}`,
-        message: `an insert cell sits beside a placement, and "${anchor}" is the bar's own chrome \u2014 anchor on a placement id instead`,
-        line: findKeyLine(ctx.source, [...path42.split("."), relation])
-      });
-      return [];
-    }
+  if ("from" in a) {
     return [
       {
-        seg: arm3.seg,
-        ...arm3.id !== void 0 && { id: arm3.id },
-        anchor,
-        relation,
-        by: { file, entry: path42 }
+        key: a.set,
+        spec: {
+          kind: "allow-list",
+          allowed: resolveOptionDomain(a.from, perConfigDomains).members
+        }
       }
     ];
-  });
-}
-function groupNameSpec() {
-  return {
-    required: true,
-    json: { type: "string", pattern: ROW_NAME_RE.source },
-    parse: (ctx, path42, field2, raw) => {
-      const v = raw[field2];
-      if (typeof v !== "string" || !ROW_NAME_RE.test(v) || v === DISCLOSURE_CLOSED) {
-        ctx.issues.push({
-          path: `${path42}.${field2}`,
-          message: `a group "name" must be an identifier (letters, digits, _; not starting with a digit) and not the reserved "${DISCLOSURE_CLOSED}", got ${describeValue2(v)}`,
-          line: findKeyLine(ctx.source, ["root"])
-        });
-        return void 0;
-      }
-      return v;
-    }
-  };
-}
-function groupKeySpec() {
-  return {
-    required: false,
-    json: clickValue.json,
-    parse: (ctx, path42, field2, raw) => {
-      const v = raw[field2];
-      if (v === void 0) return void 0;
-      if (typeof v !== "string" || clickValue.parse(v) === null) {
-        ctx.issues.push({
-          path: `${path42}.${field2}`,
-          message: `a group "key" ${clickValue.rule} (a SessionState key), got ${describeValue2(v)}`,
-          line: findKeyLine(ctx.source, ["root"])
-        });
-        return void 0;
-      }
-      if (v === LEVEL_KEY) {
-        ctx.issues.push({
-          path: `${path42}.${field2}`,
-          message: `a group "key" cannot be the level key "${LEVEL_KEY}" \u2014 a group that asks for a level declares "level" instead`,
-          line: findKeyLine(ctx.source, ["root"])
-        });
-        return void 0;
-      }
-      return v;
-    }
-  };
-}
-function groupLabelSpec() {
-  return {
-    required: true,
-    json: { type: "string", pattern: "^[^\\n\\r]*$" },
-    parse: (ctx, path42, field2, raw) => {
-      const s = requireString(ctx, path42, raw, field2);
-      if (s === null) return void 0;
-      if (/[\n\r]/.test(s)) {
-        ctx.issues.push({
-          path: `${path42}.${field2}`,
-          message: `${path42}.${field2}: group label must not contain newlines`,
-          line: findKeyLine(ctx.source, [...path42.split("."), field2])
-        });
-        return void 0;
-      }
-      return s;
-    }
-  };
-}
-var GROUP_SCHEMA = {
-  noun: "layout-node key",
-  fields: {
-    kind: literalSpec("group"),
-    name: groupNameSpec(),
-    label: groupLabelSpec(),
-    open: optionalBooleanSpec(),
-    direction: optionalEnumSpec(DIRECTIONS),
-    key: groupKeySpec(),
-    level: optionalEnumSpec(LAYER_ROLES),
-    bg: optionalStringSpec(),
-    fg: optionalStringSpec(),
-    when: optionalStringSpec(),
-    distribution: distributionSpec(),
-    children: childrenSpec(lazy(() => validateRoot))
   }
-};
-function groupState(g) {
-  return g.level === void 0 ? { key: g.key ?? GROUP_NS + g.name, member: g.name } : { key: LEVEL_KEY, member: levelMember(g.level, g.name) };
-}
-function lowerGroup(g) {
-  const ref2 = GROUP_NS + g.name;
-  return disclosureNode(
-    ref2,
-    { variable: ref2, ...groupState(g) },
+  if ("toggleMember" in a) {
+    const domain2 = memberDomainOf(settingTable(config).rows.get(a.set));
+    if (domain2 === void 0)
+      throw new ActionTableConflict(`no multi-select setting at "${a.set}"`);
+    return [{ key: a.set, spec: { kind: "domain", domain: domain2 } }];
+  }
+  if ("int" in a) {
+    return [{ key: a.set, spec: { kind: "int" } }];
+  }
+  if ("cycle" in a) {
+    return [{ key: a.set, spec: { kind: "allow-list", allowed: a.cycle } }];
+  }
+  return [
     {
-      kind: "container",
-      direction: g.direction ?? "vertical",
-      children: g.children,
-      ...g.distribution !== void 0 && { distribution: g.distribution }
-    },
-    "drop",
-    g.when
+      key: a.set,
+      spec: { kind: "range", min: a.min, max: a.max }
+    }
+  ];
+}
+function dropBaselineAllowLists(contributions) {
+  return contributions.filter(
+    (c) => c.spec.kind !== "allow-list" || !Object.hasOwn(BASELINE, c.key)
   );
 }
-function groupIssue(ctx, path42, message) {
-  ctx.issues.push({
-    path: path42,
-    message,
-    line: findKeyLine(ctx.source, ["root"])
-  });
-}
-function synthesizeGroupDecls(ctx, out, file) {
-  reservedNamespaceCollisions(ctx, out, GROUP_NS, "group nodes");
-  const groups = ctx.groups;
-  if (groups.length === 0) return;
-  const seen = /* @__PURE__ */ new Set();
-  for (const g of groups) {
-    if (seen.has(g.name)) {
-      groupIssue(
-        ctx,
-        g.path,
-        `duplicate group name "${g.name}" \u2014 group names must be unique (they name the synthesized state var, action, and toggle segment)`
-      );
-    }
-    seen.add(g.name);
-  }
-  for (const inner of groups) {
-    for (const outer of groups) {
-      if (inner !== outer && inner.path.startsWith(`${outer.path}.`) && groupState(inner).key === groupState(outer).key) {
-        groupIssue(
-          ctx,
-          inner.path,
-          `group "${inner.name}" shares key "${groupState(inner).key}" with its ancestor group "${outer.name}" \u2014 a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`
-        );
-      }
-    }
-  }
-  const levelled = groups.flatMap(
-    (g) => g.level === void 0 ? [] : [{ ...g, level: g.level }]
+function actionContributions2(config) {
+  const perConfigDomains = configOptionDomains(config);
+  return dropBaselineAllowLists(
+    Object.values(config.actions).flatMap(
+      (a) => actionKeySpecs2(a, perConfigDomains, config)
+    )
   );
-  for (const { level, ...g } of levelled) {
-    if (g.key !== void 0)
-      groupIssue(
-        ctx,
-        g.path,
-        `group "${g.name}" declares both "level" and "key" \u2014 a level group holds the session's level key, so it names no key of its own`
-      );
-    if (g.open === true)
-      groupIssue(
-        ctx,
-        g.path,
-        `group "${g.name}" declares both "level" and open: true \u2014 a level group starts closed, so no session starts inside a level view nobody asked for`
-      );
-    if (file !== null && !draws2(level, file))
-      groupIssue(
-        ctx,
-        g.path,
-        `group "${g.name}" asks for the "${level}" level, which leaves out this ${file} file, so the view would hide the group that closes it \u2014 declare it in a file that level draws`
-      );
-  }
-  const openOn = /* @__PURE__ */ new Map();
-  for (const g of groups.filter((group) => group.open === true)) {
-    const { key } = groupState(g);
-    const prior = openOn.get(key);
-    if (prior !== void 0)
-      groupIssue(
-        ctx,
-        g.path,
-        `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
-      );
-    openOn.set(key, g);
-  }
-  const defaultOf = (key) => {
-    const open2 = openOn.get(key);
-    return open2 === void 0 ? DISCLOSURE_CLOSED : groupState(open2).member;
-  };
-  const variables = {};
-  const actions = {};
-  const segments = {};
-  for (const g of groups) {
-    const name = GROUP_NS + g.name;
-    const { key, member } = groupState(g);
-    const depth = groups.filter(
-      (other) => other !== g && g.path.startsWith(other.path + ".")
-    ).length;
-    const indent2 = "  ".repeat(depth);
-    variables[name] = disclosureStateVar(key, defaultOf(key));
-    actions[name] = disclosureCycleAction(key, member);
-    segments[name] = {
-      template: disclosureTrigger(
-        name,
-        `${indent2}${g.label} ${DISCLOSURE_GLYPH_CLOSED}`,
-        `${indent2}${g.label} ${DISCLOSURE_GLYPH_OPEN}`
-      ),
-      ...g.bg !== void 0 && { bg: g.bg },
-      ...g.fg !== void 0 && { fg: g.fg }
-    };
-  }
-  out.variables = { ...out.variables ?? {}, ...variables };
-  out.actions = { ...out.actions ?? {}, ...actions };
-  out.segments = { ...out.segments ?? {}, ...segments };
+}
+function deriveActionValidators(config) {
+  return mergeContributions(actionContributions2(config), STATE_KEYS);
 }
 
-// src/config/loader/menu-synth.ts
-init_globals();
-var MENU_FUNC = "menu";
-var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key)`;
-var isDictCall = (e) => e.kind === "call" && e.name === "dict";
-var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
-var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
-function analyzeMenuCall(call) {
-  const issue2 = (message) => ({ kind: "issue", message });
-  const [applyArg, ...tail] = call.argExprs;
-  if (applyArg === void 0) {
-    return issue2(
-      `with no arguments \u2014 it takes an apply-action name and its trigger text (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
-    );
-  }
-  if (applyArg.kind !== "literal" || typeof applyArg.value !== "string") {
-    return issue2(
-      `whose apply action is not a string literal \u2014 a menu's identity is its apply-action name, which must be a literal so it can be gated at load (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
-    );
-  }
-  const last2 = tail[tail.length - 1];
-  const optsArg = last2 !== void 0 && isDictCall(last2) ? last2 : void 0;
-  const displays = optsArg === void 0 ? tail : tail.slice(0, -1);
-  if (displays.some(isDictCall)) {
-    return issue2(
-      `whose options (dict \u2026) is not its last argument \u2014 ${MIGRATION}`
-    );
-  }
-  if (last2 !== void 0 && optsArg === void 0 && !isNonObjectLiteral(last2) && legalDisplayCount(displays.length - 1)) {
-    return issue2(
-      `whose last argument is neither a literal nor a literal (dict \u2026) \u2014 the renderer tells a display from the options dict by the value it evaluates to, so this call could be read as ${displays.length} displays or as ${displays.length - 1} plus options, and both are legal. Make the options explicit as a trailing (dict \u2026) \u2014 {{ menu "${applyArg.value}" (printf "\u2026") (printf "\u2026") (dict) }} binds dynamic displays unambiguously \u2014 or bind the trigger text as literals`
-    );
-  }
-  const arity = cycleDisplayIssue("whose trigger", displays.length, 2);
-  if (arity !== void 0) return issue2(`${arity} \u2014 ${MIGRATION}`);
-  const entries2 = optsArg === void 0 ? {} : staticDictEntries(optsArg);
-  if (entries2 === null) {
-    return issue2(
-      `whose options (dict \u2026) is not fully literal \u2014 every option value must be a literal so the menu can be gated at load (a dynamic entry like (dict "key" .x) cannot)`
-    );
-  }
-  let options;
+// src/config/gates/action-gates.ts
+function deriveActionGates(config) {
   try {
-    options = parseMenuOptions(entries2);
+    return {
+      kind: "derived",
+      gates: { state: stateGateOf(config), config: configGateOf(config) }
+    };
   } catch (e) {
-    return issue2(`with invalid options \u2014 ${e.message}`);
-  }
-  return { kind: "ok", apply: applyArg.value, options };
-}
-function parseCalls(template) {
-  const engine = createEngine({ fromString: (s) => s });
-  try {
-    return engine.parse(template).referencedCalls().filter((c) => c.name === MENU_FUNC).map(analyzeMenuCall);
-  } catch {
-    return "parse-failed";
+    if (!(e instanceof ActionTableConflict)) throw e;
+    return {
+      kind: "conflict",
+      issues: [{ path: "actions", message: e.message }]
+    };
   }
 }
-function hostedMenus(calls, placement) {
-  return calls === "parse-failed" ? [] : calls.flatMap(
-    (call) => call.kind === "ok" ? [
-      {
-        key: menuStateKey(placement, call.apply, call.options.key),
-        member: menuMember(call.apply)
-      }
-    ] : []
-  );
-}
-function segmentReferencesMenu(template) {
-  const engine = createEngine({ fromString: (s) => s });
-  try {
-    return engine.parse(template).referencedFunctions().has(MENU_FUNC);
-  } catch {
-    return false;
-  }
-}
-function menuIssue(ctx, path42, message) {
-  ctx.issues.push({ path: path42, message, line: findKeyLine(ctx.source, ["root"]) });
-}
-function checkMenuDecls(ctx, out) {
-  reservedNamespaceCollisions(ctx, out, MENU_NS, "{{ menu }} helpers");
-  reservedNamespaceCollisions(ctx, out, MENU_PAGE_NS, "{{ menu }} helpers");
-  for (const [name, body] of Object.entries(out.helpers ?? {})) {
-    if (segmentReferencesMenu(body)) {
-      ctx.issues.push({
-        path: `helpers.${name}`,
-        message: `helper "${name}" uses {{ menu }}, but a menu must live directly in a segment template \u2014 its identity is derived from the segment it sits in, which a shared helper does not have. Inline the {{ menu }} call into each segment that needs it.`,
-        line: findKeyLine(ctx.source, ["helpers", name])
-      });
-    }
-  }
-  const segments = out.segments ?? {};
-  for (const [segName, seg2] of Object.entries(segments)) {
-    for (const field2 of ["bg", "fg", "when"]) {
-      const tpl = seg2[field2];
-      if (typeof tpl === "string" && segmentReferencesMenu(tpl)) {
-        menuIssue(
-          ctx,
-          `segments.${segName}.${field2}`,
-          `segment "${segName}" uses {{ menu }} in its "${field2}" \u2014 a menu is only valid in a segment's "template" (its placement is published only there; "${field2}" needs a ${field2 === "when" ? "predicate" : "color"}). Move the {{ menu }} into the template.`
-        );
-      }
-    }
-    for (const [name, body] of Object.entries(seg2.partials ?? {})) {
-      if (segmentReferencesMenu(body)) {
-        ctx.issues.push({
-          path: `segments.${segName}.partials.${name}`,
-          message: `segments.${segName}.partials.${name} uses {{ menu }}, but a menu must live directly in a segment's "template" string \u2014 the synthesis pass that wires its state never follows a {{ template }} call into a partial. Inline the {{ menu }} call into the template itself.`,
-          line: findKeyLine(ctx.source, [
-            "segments",
-            segName,
-            "partials",
-            name
-          ])
-        });
-      }
-    }
-  }
-  if (out.root !== void 0) {
-    for (const node of walkNodes(fragmentNode(out.root))) {
-      if (typeof node.when === "string" && segmentReferencesMenu(node.when)) {
-        menuIssue(
-          ctx,
-          "root",
-          `a layout node's "when" predicate uses {{ menu }} \u2014 a menu is only valid in a segment's "template", not a node predicate. Move it into a segment.`
-        );
-      }
-    }
-  }
-  const keys3 = [];
-  for (const [segName, { template }] of Object.entries(segments)) {
-    if (template === void 0 || !segmentReferencesMenu(template)) continue;
-    const calls = parseCalls(template);
-    if (calls === "parse-failed") continue;
-    for (const call of calls) {
-      if (call.kind === "ok" && call.options.key !== void 0)
-        keys3.push({
-          path: `segments.${segName}.template`,
-          key: call.options.key
-        });
-      const message = call.kind === "issue" ? call.message : identityIssue(call.apply);
-      if (message !== void 0) {
-        menuIssue(
-          ctx,
-          `segments.${segName}`,
-          `segment "${segName}" has a {{ menu }} ${message}.`
-        );
-      }
-    }
-  }
-  return keys3;
-}
-function identityIssue(apply5) {
-  if (apply5 === "") {
-    return `with an empty apply-action name \u2014 an empty member aliases the absent-state sentinel ("") so the menu would render open before any click. Name the apply action`;
-  }
-  if (menuMember(apply5) === DISCLOSURE_CLOSED) {
-    return `whose apply action is named "${DISCLOSURE_CLOSED}", which collides with the menu's closed-state sentinel and leaves it unopenable. Rename the action`;
-  }
-  return void 0;
-}
-function synthesizePlacementMenus(config, issues) {
-  const variables = {};
-  const actions = {};
-  const callsOf = /* @__PURE__ */ new Map();
-  const reported2 = /* @__PURE__ */ new Set();
-  const issue2 = (segName, message) => {
-    const path42 = `segments.${segName}`;
-    if (reported2.has(`${path42}\0${message}`)) return;
-    reported2.add(`${path42}\0${message}`);
-    issues.push({ path: path42, message });
+
+// src/config/loader/largest-set.ts
+init_globals();
+function largestLoadingSet(files, judge2) {
+  const verdicts = /* @__PURE__ */ new Map();
+  const judged = (set2) => {
+    const inOrder = files.filter((f) => set2.includes(f));
+    const key = inOrder.map((f) => files.indexOf(f)).join(",");
+    const known2 = verdicts.get(key);
+    if (known2 !== void 0) return known2;
+    const verdict = judge2(inOrder);
+    verdicts.set(key, verdict);
+    return verdict;
   };
-  for (const preset of presetNames(config.presets)) {
-    const claimed = /* @__PURE__ */ new Map();
-    for (const node of walkNodes(presetRoot(config, preset).node)) {
-      if (node.kind !== "segment") continue;
-      const seg2 = config.segments[node.name];
-      if (seg2 === void 0) continue;
-      if (!callsOf.has(node.name)) {
-        callsOf.set(node.name, parseCalls(seg2.template));
-      }
-      const calls = callsOf.get(node.name);
-      if (calls === "parse-failed") continue;
-      const placement = placementIdentityOf(preset, node);
-      for (const [index, call] of calls.entries()) {
-        if (call.kind === "issue" || identityIssue(call.apply) !== void 0) {
-          continue;
-        }
-        const { apply: apply5, options } = call;
-        const member = menuMember(apply5);
-        const stateKey = menuStateKey(placement, apply5, options.key);
-        const pageKey = menuPageKey(stateKey);
-        const identity4 = menuActionName(stateKey, member);
-        const claimant = `${node.name}\0${index}`;
-        const prior = claimed.get(identity4);
-        if (prior !== void 0 && prior !== claimant) {
-          issue2(
-            node.name,
-            `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
-          );
-          continue;
-        }
-        claimed.set(identity4, claimant);
-        actions[identity4] = disclosureCycleAction(stateKey, member);
-        variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
-        variables[pageKey] = {
-          kind: "state",
-          key: pageKey,
-          default: FIRST_PAGE
-        };
-        actions[pageKey] = { set: pageKey, int: true };
-      }
-    }
+  for (const kept2 of setsLargestFirst(files)) {
+    const won = judged(kept2);
+    if (won.kind === "refused") continue;
+    const left = files.filter((f) => !kept2.includes(f)).map((file) => {
+      const below2 = kept2.filter(
+        (k) => files.indexOf(k) < files.indexOf(file)
+      );
+      const own = judged([...below2, file]);
+      const verdict = own.kind === "refused" ? own : judged([...kept2, file]);
+      if (verdict.kind === "loaded")
+        throw new Error(
+          "the search left out a file that loads with the set it kept"
+        );
+      return { file, refused: verdict.value };
+    });
+    return { kind: "chosen", loaded: won.value, left };
   }
-  return {
-    ...config,
-    variables: { ...config.variables, ...variables },
-    actions: { ...config.actions, ...actions }
-  };
+  const bottom = judged([]);
+  if (bottom.kind === "loaded")
+    throw new Error("the search passed over the empty set, which loads");
+  return { kind: "none", refused: bottom.value };
 }
+function* setsLargestFirst(files) {
+  for (let size = files.length; size >= 0; size--)
+    yield* combinations(files, size);
+}
+function* combinations(files, size, from = 0) {
+  if (size === 0) {
+    yield [];
+    return;
+  }
+  for (let i = from; i <= files.length - size; i++)
+    for (const rest3 of combinations(files, size - 1, i + 1))
+      yield [files[i], ...rest3];
+}
+
+// src/config/loader/compile-templates.ts
+init_globals();
+
+// src/config/loader/plugins.ts
+init_globals();
+var import_path_browserify8 = __toESM(require_path_browserify(), 1);
+var import_json53 = __toESM(require_dist(), 1);
 
 // src/config/loader/authored-keys.ts
 init_globals();
@@ -85459,6 +85070,339 @@ function refuseMintedKeys(ctx, out, accordions) {
         `names the settings menu's own accordion, in the "${ns}" namespace`
       );
   }
+}
+
+// src/config/loader/menu-synth.ts
+init_globals();
+var MENU_FUNC = "menu";
+var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key)`;
+var isDictCall = (e) => e.kind === "call" && e.name === "dict";
+var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
+var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
+function analyzeMenuCall(call) {
+  const issue2 = (message) => ({ kind: "issue", message });
+  const [applyArg, ...tail] = call.argExprs;
+  if (applyArg === void 0) {
+    return issue2(
+      `with no arguments \u2014 it takes an apply-action name and its trigger text (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
+    );
+  }
+  if (applyArg.kind !== "literal" || typeof applyArg.value !== "string") {
+    return issue2(
+      `whose apply action is not a string literal \u2014 a menu's identity is its apply-action name, which must be a literal so it can be gated at load (e.g. {{ menu "applyTheme" "\u25B8" "\u25BE" }})`
+    );
+  }
+  const last2 = tail[tail.length - 1];
+  const optsArg = last2 !== void 0 && isDictCall(last2) ? last2 : void 0;
+  const displays = optsArg === void 0 ? tail : tail.slice(0, -1);
+  if (displays.some(isDictCall)) {
+    return issue2(
+      `whose options (dict \u2026) is not its last argument \u2014 ${MIGRATION}`
+    );
+  }
+  if (last2 !== void 0 && optsArg === void 0 && !isNonObjectLiteral(last2) && legalDisplayCount(displays.length - 1)) {
+    return issue2(
+      `whose last argument is neither a literal nor a literal (dict \u2026) \u2014 the renderer tells a display from the options dict by the value it evaluates to, so this call could be read as ${displays.length} displays or as ${displays.length - 1} plus options, and both are legal. Make the options explicit as a trailing (dict \u2026) \u2014 {{ menu "${applyArg.value}" (printf "\u2026") (printf "\u2026") (dict) }} binds dynamic displays unambiguously \u2014 or bind the trigger text as literals`
+    );
+  }
+  const arity = cycleDisplayIssue("whose trigger", displays.length, 2);
+  if (arity !== void 0) return issue2(`${arity} \u2014 ${MIGRATION}`);
+  const entries2 = optsArg === void 0 ? {} : staticDictEntries(optsArg);
+  if (entries2 === null) {
+    return issue2(
+      `whose options (dict \u2026) is not fully literal \u2014 every option value must be a literal so the menu can be gated at load (a dynamic entry like (dict "key" .x) cannot)`
+    );
+  }
+  let options;
+  try {
+    options = parseMenuOptions(entries2);
+  } catch (e) {
+    return issue2(`with invalid options \u2014 ${e.message}`);
+  }
+  return { kind: "ok", apply: applyArg.value, options };
+}
+function parseCalls(template) {
+  const engine = createEngine({ fromString: (s) => s });
+  try {
+    return engine.parse(template).referencedCalls().filter((c) => c.name === MENU_FUNC).map(analyzeMenuCall);
+  } catch {
+    return "parse-failed";
+  }
+}
+function hostedMenus(calls, placement) {
+  return calls === "parse-failed" ? [] : calls.flatMap(
+    (call) => call.kind === "ok" ? [
+      {
+        key: menuStateKey(placement, call.apply, call.options.key),
+        member: menuMember(call.apply)
+      }
+    ] : []
+  );
+}
+function segmentReferencesMenu(template) {
+  const engine = createEngine({ fromString: (s) => s });
+  try {
+    return engine.parse(template).referencedFunctions().has(MENU_FUNC);
+  } catch {
+    return false;
+  }
+}
+function menuIssue(ctx, path42, message) {
+  ctx.issues.push({ path: path42, message, line: findKeyLine(ctx.source, ["root"]) });
+}
+function checkMenuDecls(ctx, out) {
+  reservedNamespaceCollisions(ctx, out, MENU_NS, "{{ menu }} helpers");
+  reservedNamespaceCollisions(ctx, out, MENU_PAGE_NS, "{{ menu }} helpers");
+  for (const [name, body] of Object.entries(out.helpers ?? {})) {
+    if (segmentReferencesMenu(body)) {
+      ctx.issues.push({
+        path: `helpers.${name}`,
+        message: `helper "${name}" uses {{ menu }}, but a menu must live directly in a segment template \u2014 its identity is derived from the segment it sits in, which a shared helper does not have. Inline the {{ menu }} call into each segment that needs it.`,
+        line: findKeyLine(ctx.source, ["helpers", name])
+      });
+    }
+  }
+  const segments = out.segments ?? {};
+  for (const [segName, seg2] of Object.entries(segments)) {
+    for (const field2 of ["bg", "fg", "when"]) {
+      const tpl = seg2[field2];
+      if (typeof tpl === "string" && segmentReferencesMenu(tpl)) {
+        menuIssue(
+          ctx,
+          `segments.${segName}.${field2}`,
+          `segment "${segName}" uses {{ menu }} in its "${field2}" \u2014 a menu is only valid in a segment's "template" (its placement is published only there; "${field2}" needs a ${field2 === "when" ? "predicate" : "color"}). Move the {{ menu }} into the template.`
+        );
+      }
+    }
+    for (const [name, body] of Object.entries(seg2.partials ?? {})) {
+      if (segmentReferencesMenu(body)) {
+        ctx.issues.push({
+          path: `segments.${segName}.partials.${name}`,
+          message: `segments.${segName}.partials.${name} uses {{ menu }}, but a menu must live directly in a segment's "template" string \u2014 the synthesis pass that wires its state never follows a {{ template }} call into a partial. Inline the {{ menu }} call into the template itself.`,
+          line: findKeyLine(ctx.source, [
+            "segments",
+            segName,
+            "partials",
+            name
+          ])
+        });
+      }
+    }
+  }
+  if (out.root !== void 0) {
+    for (const node of walkNodes(fragmentNode(out.root))) {
+      if (typeof node.when === "string" && segmentReferencesMenu(node.when)) {
+        menuIssue(
+          ctx,
+          "root",
+          `a layout node's "when" predicate uses {{ menu }} \u2014 a menu is only valid in a segment's "template", not a node predicate. Move it into a segment.`
+        );
+      }
+    }
+  }
+  const keys3 = [];
+  for (const [segName, { template }] of Object.entries(segments)) {
+    if (template === void 0 || !segmentReferencesMenu(template)) continue;
+    const calls = parseCalls(template);
+    if (calls === "parse-failed") continue;
+    for (const call of calls) {
+      if (call.kind === "ok" && call.options.key !== void 0)
+        keys3.push({
+          path: `segments.${segName}.template`,
+          key: call.options.key
+        });
+      const message = call.kind === "issue" ? call.message : identityIssue(call.apply);
+      if (message !== void 0) {
+        menuIssue(
+          ctx,
+          `segments.${segName}`,
+          `segment "${segName}" has a {{ menu }} ${message}.`
+        );
+      }
+    }
+  }
+  return keys3;
+}
+function identityIssue(apply5) {
+  if (apply5 === "") {
+    return `with an empty apply-action name \u2014 an empty member aliases the absent-state sentinel ("") so the menu would render open before any click. Name the apply action`;
+  }
+  if (menuMember(apply5) === DISCLOSURE_CLOSED) {
+    return `whose apply action is named "${DISCLOSURE_CLOSED}", which collides with the menu's closed-state sentinel and leaves it unopenable. Rename the action`;
+  }
+  return void 0;
+}
+function synthesizePlacementMenus(config, issues) {
+  const variables = {};
+  const actions = {};
+  const callsOf = /* @__PURE__ */ new Map();
+  const reported2 = /* @__PURE__ */ new Set();
+  const issue2 = (segName, message) => {
+    const path42 = `segments.${segName}`;
+    if (reported2.has(`${path42}\0${message}`)) return;
+    reported2.add(`${path42}\0${message}`);
+    issues.push({ path: path42, message });
+  };
+  for (const preset of presetNames(config.presets)) {
+    const claimed = /* @__PURE__ */ new Map();
+    for (const node of walkNodes(presetRoot(config, preset).node)) {
+      if (node.kind !== "segment") continue;
+      const seg2 = config.segments[node.name];
+      if (seg2 === void 0) continue;
+      if (!callsOf.has(node.name)) {
+        callsOf.set(node.name, parseCalls(seg2.template));
+      }
+      const calls = callsOf.get(node.name);
+      if (calls === "parse-failed") continue;
+      const placement = placementIdentityOf(preset, node);
+      for (const [index, call] of calls.entries()) {
+        if (call.kind === "issue" || identityIssue(call.apply) !== void 0) {
+          continue;
+        }
+        const { apply: apply5, options } = call;
+        const member = menuMember(apply5);
+        const stateKey = menuStateKey(placement, apply5, options.key);
+        const pageKey = menuPageKey(stateKey);
+        const identity4 = menuActionName(stateKey, member);
+        const claimant = `${node.name}\0${index}`;
+        const prior = claimed.get(identity4);
+        if (prior !== void 0 && prior !== claimant) {
+          issue2(
+            node.name,
+            `two {{ menu }} disclosures resolve to the same identity ("${identity4}") \u2014 ${options.key !== void 0 ? `menus sharing key "${options.key}" must have distinct apply actions` : `a segment cannot contain two menus over the same apply action "${apply5}"`}.`
+          );
+          continue;
+        }
+        claimed.set(identity4, claimant);
+        actions[identity4] = disclosureCycleAction(stateKey, member);
+        variables[stateKey] = disclosureStateVar(stateKey, DISCLOSURE_CLOSED);
+        variables[pageKey] = {
+          kind: "state",
+          key: pageKey,
+          default: FIRST_PAGE
+        };
+        actions[pageKey] = { set: pageKey, int: true };
+      }
+    }
+  }
+  return {
+    ...config,
+    variables: { ...config.variables, ...variables },
+    actions: { ...config.actions, ...actions }
+  };
+}
+
+// src/config/loader/merge.ts
+init_globals();
+function mergeWithDefault(raw, dflt) {
+  return {
+    globals: { ...dflt.globals, ...raw.globals ?? {} },
+    // [LAW:single-enforcer] The daemon's payload inputs have the last word
+    // over every base and every layer, so no config reads another value.
+    variables: {
+      ...dflt.variables,
+      ...raw.variables ?? {},
+      ...PAYLOAD_INPUTS
+    },
+    segments: resolveSegments(
+      overlayByName(
+        dflt.segments,
+        segmentDeltas(dflt.segments, raw.segments ?? {})
+      )
+    ),
+    root: mergeRoot(raw.root ?? EMPTY_ROWS, dflt.root),
+    // [LAW:one-source-of-truth] actions merge by name, same cascade — a user
+    // declares only the actions that differ from the bundled default (which
+    // ships none).
+    actions: { ...dflt.actions, ...raw.actions ?? {} },
+    // [LAW:one-source-of-truth] styles merge by name, same cascade — a user
+    // overrides one adaptation by re-declaring its name; the default's floor
+    // survives every merge, as its type (StyleSet) says.
+    styles: { ...dflt.styles, ...raw.styles ?? {} },
+    // [LAW:one-source-of-truth] presets merge by name then by field, the
+    // segments overlay — a user retunes one arrangement's root without
+    // restating its globals; the bundled stdlib (incl. the "default"
+    // empty-fragment floor effectivePresetName collapses to) survives every
+    // merge by construction, exactly as styles' "none" does.
+    presets: overlayByName(
+      dflt.presets,
+      presetDeltas(dflt.presets, raw.presets ?? {})
+    ),
+    // [LAW:one-source-of-truth] themeDefaults merge by theme name then by
+    // field, the presets overlay — a file setting one theme's shade keeps the
+    // variation and style the bundled entry for that theme carries.
+    themeDefaults: overlayByName(dflt.themeDefaults, raw.themeDefaults ?? {}),
+    // [LAW:one-source-of-truth] helpers merge by name, same cascade — a user
+    // overrides one formatter helper by re-declaring its name; the rest inherit
+    // from the bundled default.
+    helpers: { ...dflt.helpers, ...raw.helpers ?? {} }
+  };
+}
+function segmentDeltas(base, over3) {
+  const byName = (name, field2, delta) => delta[field2] === void 0 ? delta : { ...delta, [field2]: { ...base[name]?.[field2], ...delta[field2] } };
+  return Object.fromEntries(
+    Object.entries(over3).map(([name, delta]) => [
+      name,
+      byName(name, "partials", byName(name, "settings", delta))
+    ])
+  );
+}
+function presetDeltas(base, over3) {
+  return Object.fromEntries(
+    Object.entries(over3).map(([name, delta]) => [
+      name,
+      {
+        ...delta,
+        ...delta.globals && {
+          globals: { ...base[name]?.globals, ...delta.globals }
+        },
+        ...delta.fixedPlacements && {
+          fixedPlacements: overlayByName(
+            base[name]?.fixedPlacements ?? {},
+            delta.fixedPlacements
+          )
+        }
+      }
+    ])
+  );
+}
+function overlayByName(base, over3) {
+  return {
+    ...base,
+    ...Object.fromEntries(
+      Object.entries(over3).map(([name, delta]) => [
+        name,
+        { ...base[name], ...delta }
+      ])
+    )
+  };
+}
+
+// src/config/loader/helpers.ts
+init_globals();
+function validateHelpers(ctx, raw) {
+  if (raw === void 0) return {};
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: "helpers",
+      message: `helpers must be an object, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["helpers"])
+    });
+    return {};
+  }
+  const out = /* @__PURE__ */ Object.create(null);
+  for (const [name, body] of Object.entries(raw)) {
+    if (typeof body !== "string") {
+      ctx.issues.push({
+        path: `helpers.${name}`,
+        message: `helpers.${name} must be a string template body, got ${describeValue2(body)}`,
+        line: findKeyLine(ctx.source, ["helpers", name])
+      });
+      continue;
+    }
+    out[name] = body;
+  }
+  return out;
 }
 
 // src/config/loader/actions.ts
@@ -86027,210 +85971,731 @@ function validateActionDecl(ctx, path42, raw, home) {
   return selected2.parse(ctx, path42, source2, home);
 }
 
-// src/config/loader/styles.ts
-init_globals();
-var STYLE_SCHEMA = {
-  noun: "style key",
-  fields: {
-    hueShift: optionalNumberSpec(),
-    chromaScale: optionalNumberSpec({ min: 0 }),
-    lightnessScale: optionalNumberSpec(),
-    lightnessShift: optionalNumberSpec()
-  }
-};
-function validateStyles(ctx, raw) {
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: "styles",
-      message: `styles must be an object mapping style names to adaptation objects, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["styles"])
-    });
-    return {};
-  }
-  const out = {};
-  for (const [name, value] of Object.entries(raw)) {
-    if (clickValue.parse(name) === null) {
-      ctx.issues.push({
-        path: `styles.${name}`,
-        message: `style name ${JSON.stringify(name)} ${clickValue.rule} on the set-state wire`,
-        line: findKeyLine(ctx.source, ["styles", name])
-      });
-      continue;
-    }
-    const parsed2 = record(ctx, STYLE_SCHEMA, `styles.${name}`, value);
-    if (parsed2 !== null) out[name] = { ...IDENTITY, ...parsed2 };
-  }
-  return out;
+// src/config/loader/plugins.ts
+function droppedPluginNotice(d) {
+  return `plugin ${d.path} was not loaded: ${d.reason}`;
 }
-
-// src/config/loader/presets.ts
-init_globals();
-var presetRootSpec = {
-  required: false,
-  json: { $ref: ROOT_FRAGMENT_REF },
-  parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : validateRootFragment(ctx, `${path42}.${field2}`, raw[field2])
-};
-var presetGlobalsSpec = {
-  required: false,
-  json: presetGlobalsJson(),
-  parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : validatePresetGlobals(ctx, `${path42}.${field2}`, raw[field2])
-};
-var fixedSchema = {
-  noun: "fixed placement",
-  fields: Object.fromEntries(
-    FIXED_PLACEMENTS.map((id3) => [id3, fixedPlacementSettingsSpec()])
-  )
-};
-var PRESET_SCHEMA = {
-  noun: "preset key",
-  fields: {
-    root: presetRootSpec,
-    globals: presetGlobalsSpec,
-    fixedPlacements: {
-      required: false,
-      json: recordJson(fixedSchema),
-      parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : record(ctx, fixedSchema, `${path42}.${field2}`, raw[field2]) ?? void 0
-    }
-  }
-};
-function validatePresets(ctx, raw) {
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: "presets",
-      message: `presets must be an object mapping preset names to config fragments, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["presets"])
-    });
-    return {};
-  }
-  const out = {};
-  for (const [name, value] of Object.entries(raw)) {
-    if (clickValue.parse(name) === null) {
-      ctx.issues.push({
-        path: `presets.${name}`,
-        message: `preset name ${JSON.stringify(name)} ${clickValue.rule} on the set-state wire`,
-        line: findKeyLine(ctx.source, ["presets", name])
-      });
-      continue;
-    }
-    const parsed2 = record(ctx, PRESET_SCHEMA, `presets.${name}`, value);
-    if (parsed2 !== null) out[name] = parsed2;
-  }
-  return out;
+function droppedPluginAdvisory(d) {
+  return advisory(["dropped-plugin", d.path], droppedPluginNotice(d));
 }
-
-// src/config/loader/helpers.ts
-init_globals();
-function validateHelpers(ctx, raw) {
-  if (raw === void 0) return {};
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: "helpers",
-      message: `helpers must be an object, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["helpers"])
-    });
-    return {};
-  }
-  const out = /* @__PURE__ */ Object.create(null);
-  for (const [name, body] of Object.entries(raw)) {
-    if (typeof body !== "string") {
-      ctx.issues.push({
-        path: `helpers.${name}`,
-        message: `helpers.${name} must be a string template body, got ${describeValue2(body)}`,
-        line: findKeyLine(ctx.source, ["helpers", name])
-      });
-      continue;
-    }
-    out[name] = body;
-  }
-  return out;
+var DEFINITION_KEYS = /* @__PURE__ */ new Set([
+  "data",
+  "sources",
+  "variables",
+  "segments",
+  "helpers",
+  "actions"
+]);
+var DEFINITION_FILE = "plugin.json5";
+function pluginDefinitionProblem(file) {
+  return import_path_browserify8.default.basename(file) === DEFINITION_FILE ? null : `a plugin is a folder holding its ${DEFINITION_FILE}, and the folder's name is the plugin's: move this file to <dir>/<name>/${DEFINITION_FILE} and list that`;
 }
-
-// src/config/loader/cross-ref.ts
-init_globals();
-
-// src/config/loader/unplaced.ts
-init_globals();
-function presenceOf(segments, rendering) {
-  const owners = [...rendering].map(
-    ([ns, definition]) => [ownedBy(ns), definition]
+var PLUGIN_NAME = /^[a-z][a-z0-9_]*$/;
+function pluginDefinition(definition, scope) {
+  const name = import_path_browserify8.default.basename(import_path_browserify8.default.dirname(definition));
+  return PLUGIN_NAME.test(name) ? { path: definition, scope, name } : { path: definition, scope, name: void 0 };
+}
+function pluginDataVar(ns) {
+  return `${ns}.data`;
+}
+var STORAGE_FOLDER = "session";
+function sessionFileName(sessionId2) {
+  return `${sessionId2}.json`;
+}
+function attempt(run2) {
+  try {
+    return { ok: true, value: run2() };
+  } catch (err) {
+    return { ok: false, reason: reasonOf(err) };
+  }
+}
+function reasonOf(err) {
+  if (err instanceof ConfigError) {
+    return err.issues.map(
+      (i) => i.path === "" || i.message.includes(i.path) ? i.message : `${i.path}: ${i.message}`
+    ).join("; ");
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+function pluginList(raw) {
+  return Array.isArray(raw) && raw.every((p2) => typeof p2 === "string" && p2 !== "") ? raw : void 0;
+}
+function listedPath(ref2, from, home) {
+  return resolveUserPath(import_path_browserify8.default.dirname(from), ref2, home);
+}
+function listedPlugins(refs, from, listed) {
+  const unread3 = refs.filter((ref2) => !Object.hasOwn(listed, ref2));
+  if (unread3.length > 0) {
+    throw new ConfigError(
+      from,
+      unread3.map((ref2) => ({
+        path: "plugins",
+        message: `${JSON.stringify(ref2)} is listed, and its definition was not read with ${from}: the list changed since the config was discovered`
+      }))
+    );
+  }
+  return refs.map((ref2) => listed[ref2]);
+}
+function applyPlugins(files, ctx, base, validate) {
+  const taken2 = /* @__PURE__ */ new Map();
+  return files.reduce(
+    (layer, found3) => {
+      const definition = pluginDefinition(found3.path, found3.scope);
+      const file = definition.path;
+      const ns = definition.name === void 0 ? void 0 : pluginNs(definition);
+      const drop2 = (reason2, config) => {
+        const rendering = new Map(layer.rendering);
+        if (ns !== void 0 && config !== layer.config) rendering.delete(ns);
+        return {
+          ...layer,
+          config,
+          rendering,
+          dropped: [...layer.dropped, { ...definition, reason: reason2 }]
+        };
+      };
+      const reason = pluginDefinitionProblem(file);
+      if (reason !== null) {
+        return drop2(
+          reason,
+          ns === void 0 ? layer.config : tombstone(withoutPlugin(layer.config, ns), ns, {
+            ...definition,
+            reason
+          })
+        );
+      }
+      if (definition.name === void 0 || ns === void 0) {
+        return drop2(
+          `its folder "${import_path_browserify8.default.basename(import_path_browserify8.default.dirname(file))}" is not a plugin name (one matching ${PLUGIN_NAME}: it prefixes every name the plugin declares)`,
+          layer.config
+        );
+      }
+      const first2 = taken2.get(ns);
+      if (first2 !== void 0) {
+        return drop2(
+          `plugin "${definition.name}" is already listed, from ${first2}`,
+          layer.config
+        );
+      }
+      taken2.set(ns, file);
+      const under2 = withoutPlugin(layer.config, ns);
+      const read3 = found3.definition;
+      const merged = read3.kind === "unreadable" ? { ok: false, reason: read3.error } : attempt(() => {
+        const source2 = read3.text;
+        const config = mergeWithDefault(
+          fragmentOf(
+            file,
+            read3,
+            definition,
+            { source: source2, json: import_json53.default.parse(source2) },
+            ctx
+          ),
+          under2
+        );
+        requireOneSourcePerFile(file, ns, config);
+        validate(config, ns, under2 !== layer.config);
+        return config;
+      });
+      if (merged.ok) {
+        return {
+          ...layer,
+          config: merged.value,
+          loaded: [...layer.loaded, definition],
+          rendering: new Map([...layer.rendering, [ns, definition]])
+        };
+      }
+      const dropped2 = { ...definition, reason: merged.reason };
+      return drop2(merged.reason, tombstone(under2, ns, dropped2));
+    },
+    { config: base.config, rendering: base.rendering, loaded: [], dropped: [] }
+  );
+}
+function withoutPlugin(config, plugin) {
+  const owned = ownedBy(plugin);
+  const keep3 = (r) => Object.fromEntries(Object.entries(r).filter(([name]) => !owned(name)));
+  const held = [
+    config.variables,
+    config.segments,
+    config.helpers,
+    config.actions
+  ].some((r) => Object.keys(r).some(owned));
+  if (!held) return config;
+  return {
+    ...config,
+    variables: keep3(config.variables),
+    segments: keep3(config.segments),
+    helpers: keep3(config.helpers),
+    actions: keep3(config.actions)
+  };
+}
+function tombstone(config, ns, dropped2) {
+  return {
+    ...config,
+    variables: {
+      ...config.variables,
+      [ns]: {
+        kind: "dropped",
+        reason: droppedPluginNotice(dropped2),
+        definition: dropped2.path
+      }
+    }
+  };
+}
+function tombstonesOf(config) {
+  const tombstones = Object.entries(config.variables).flatMap(
+    ([ns, v]) => v.kind === "dropped" ? [{ ns, definition: v.definition, notice: v.reason }] : []
+  );
+  return (name) => tombstones.find(({ ns }) => ownedBy(ns)(name));
+}
+function dropsOwning(layer, beneath) {
+  const tombstoned = tombstonesOf(layer.config);
+  const rendering = [...layer.rendering.keys()].map(ownedBy);
+  const unnamed = [...beneath, ...layer.dropped].filter(
+    (d) => d.name === void 0
   );
   return (name) => {
-    if (isSettingsAnchor(name) || Object.hasOwn(segments, name))
-      return { kind: "declared" };
-    const owner2 = owners.find(([owns]) => owns(name));
-    if (owner2 !== void 0) return { kind: "plugin", definition: owner2[1] };
     const scope = scopeOf(name);
-    return scope !== void 0 && scope !== name ? { kind: "absent" } : { kind: "missing" };
+    if (scope === void 0) return [];
+    const cause = tombstoned(name);
+    if (cause !== void 0)
+      return [{ definition: cause.definition, notice: cause.notice }];
+    if (rendering.some((owns) => owns(name))) return [];
+    return unnamed.filter((d) => d.scope === scope).map((d) => ({ definition: d.path, notice: droppedPluginNotice(d) }));
   };
 }
-function reportable(presence2) {
-  return presence2.kind === "plugin" || presence2.kind === "missing";
-}
-function absentPlacement(config, cells, presence2) {
-  const placed3 = /* @__PURE__ */ new Map();
-  const add3 = (id3, at) => {
-    placed3.set(id3, [...placed3.get(id3) ?? [], at]);
+function withDroppedPlacements(config, owning, inserted) {
+  const placements = presetNames(config.presets).flatMap((preset) => [...walkNodes(presetRoot(config, preset).node)]).flatMap((node) => node.kind === "segment" ? [node] : []);
+  const names = /* @__PURE__ */ new Set([
+    ...placements.map((n) => n.name),
+    ...inserted,
+    ...Object.keys(config.segments)
+  ]);
+  const caused = [...names].map((name) => ({ name, cause: owning(name) })).filter(({ cause }) => cause.length > 0);
+  const standIns = Object.fromEntries(
+    caused.map(({ name, cause }) => [
+      name,
+      standIn3(
+        name,
+        cause.map((c) => c.notice),
+        placements.filter((n) => n.name === name)
+      )
+    ])
+  );
+  const tombstoned = tombstonesOf(config);
+  const anyTombstone = Object.values(config.variables).some(
+    (v) => v.kind === "dropped"
+  );
+  const templates = anyTombstone ? Object.values(config.segments).flatMap((seg2) => [
+    ...SEGMENT_TEMPLATE_FIELDS.flatMap(
+      (f) => seg2[f] === void 0 ? [] : [seg2[f]]
+    ),
+    // A partial can bind an action exactly as template/bg/fg/when can —
+    // its own calls must stand in for a dropped plugin's action too
+    // (candybar-templates-zh8b.53s).
+    ...Object.values(seg2.partials)
+  ]) : [];
+  const doMembers = anyTombstone ? Object.values(config.actions).flatMap(actionMembers) : [];
+  const missing = (names2, declared) => [...new Set(names2)].flatMap((name) => {
+    const cause = name in declared ? void 0 : tombstoned(name);
+    return cause === void 0 ? [] : [[name, cause]];
+  });
+  const actionStandIns = missing(
+    [
+      ...templates.flatMap(
+        (t2) => templateActionRefs(t2, config.helpers).map((r) => r.name)
+      ),
+      ...doMembers
+    ],
+    config.actions
+  );
+  const helperStandIns = missing(
+    templates.flatMap((t2) => [...templateHelperCalls(t2, config.helpers)]),
+    config.helpers
+  );
+  const lowered = Object.entries(config.actions).flatMap(([name, a]) => {
+    if (!("run" in a)) return [];
+    const gone = new Map(missing(a.refreshes, config.variables));
+    return gone.size === 0 ? [] : [
+      {
+        name,
+        action: {
+          ...a,
+          refreshes: a.refreshes.filter((r) => !gone.has(r))
+        },
+        causes: [...gone.values()]
+      }
+    ];
+  });
+  const reached = /* @__PURE__ */ new Set([
+    ...caused.flatMap(({ cause }) => cause.map((c) => c.definition)),
+    ...[...actionStandIns, ...helperStandIns].map(([, c]) => c.definition),
+    ...lowered.flatMap(({ causes }) => causes.map((c) => c.definition))
+  ]);
+  return {
+    config: {
+      ...config,
+      segments: { ...config.segments, ...resolveSegments(standIns) },
+      // An action's copy reads the tombstone: the cell binding it renders ⚠
+      // with the drop.
+      actions: {
+        ...config.actions,
+        ...Object.fromEntries(
+          lowered.map(({ name, action: action2 }) => [name, action2])
+        ),
+        ...Object.fromEntries(
+          actionStandIns.map(([name, { ns }]) => [
+            name,
+            { copy: `{{ .${ns} }}` }
+          ])
+        )
+      },
+      // A helper is called with the caller's dot, so its stand-in cannot
+      // read the tombstone by path: the drop's notice is baked in.
+      helpers: {
+        ...config.helpers,
+        ...Object.fromEntries(
+          helperStandIns.map(([name, c]) => [
+            name,
+            `{{ fail ${JSON.stringify(c.notice)} }}`
+          ])
+        )
+      }
+    },
+    reached
   };
-  const trees = (f) => isRowsFragment(f) ? Object.values(f.rows) : [f];
-  const fragments = [
-    config.root,
-    ...Object.values(config.presets).flatMap(
-      (p2) => p2.root === void 0 ? [] : [p2.root]
+}
+function standIn3(name, cause, placements) {
+  const text7 = `\u26A0 ${name}: ${cause.join("; ")}`;
+  const values2 = /* @__PURE__ */ new Map();
+  for (const n of placements) {
+    for (const [key, value] of Object.entries(n.settings ?? {})) {
+      const prev = values2.get(key);
+      values2.set(key, prev === void 0 ? [value] : [...prev, value]);
+    }
+  }
+  const settings = Object.fromEntries(
+    [...values2].map(([key, vs]) => [key, settingFor(key, vs)])
+  );
+  return {
+    template: `{{ ${JSON.stringify(text7)} }}`,
+    bg: "error",
+    description: "stands in for a segment whose plugin did not load",
+    settings
+  };
+}
+function settingFor(label3, values2) {
+  const [first2] = values2;
+  const numbers = values2.filter((v) => typeof v === "number");
+  return typeof first2 === "boolean" ? { label: label3, domain: { kind: "bool" }, default: first2 } : typeof first2 === "number" ? {
+    label: label3,
+    domain: {
+      kind: "range",
+      min: Math.min(...numbers),
+      max: Math.max(...numbers),
+      step: 1
+    },
+    default: first2
+  } : {
+    label: label3,
+    domain: { kind: "words", words: [...new Set(values2.map(String))] },
+    default: first2
+  };
+}
+function fragmentOf(file, { dir, storage }, id3, { source: source2, json: json2 }, { home }) {
+  const ns = pluginNs(id3);
+  const issues = [];
+  const fail2 = () => {
+    throw new ConfigError(file, issues);
+  };
+  if (!isPlainObject(json2)) {
+    issues.push({
+      path: "",
+      message: `a plugin definition must be an object, got ${describeType(json2)}`
+    });
+    return fail2();
+  }
+  for (const key of Object.keys(json2)) {
+    if (!DEFINITION_KEYS.has(key)) {
+      issues.push({
+        path: key,
+        message: key === "plugin" ? `a plugin definition does not name itself: its name is its folder's ("${import_path_browserify8.default.basename(import_path_browserify8.default.dirname(file))}") \u2014 remove "plugin"` : `a plugin definition may not declare "${key}". Expected only: ${[...DEFINITION_KEYS].join(", ")}`
+      });
+    }
+  }
+  const dataPath = json2.data === void 0 ? void 0 : dataPathOf(json2.data, file, home, issues);
+  const sources = json2.sources === void 0 ? {} : sourcesOf(json2.sources, storage, issues);
+  if (issues.length > 0) return fail2();
+  const ctx = {
+    source: source2,
+    issues,
+    allowedPalettes: new Set(listResolvablePaletteNames()),
+    groups: [],
+    unplaced: [],
+    inherited: []
+  };
+  const data = dataPath === void 0 ? {} : validateVariables(ctx, "data", {
+    [pluginDataVar(ns)]: {
+      kind: "file",
+      path: dataPath,
+      parse: { json: true },
+      cache: { watch_file: dataPath },
+      default: {}
+    }
+  });
+  const variables = validateVariables(ctx, "variables", json2.variables);
+  for (const [table, names] of [
+    ["variables", Object.keys(variables)],
+    ["sources", Object.keys(sources)]
+  ]) {
+    if (names.includes("data")) {
+      issues.push({
+        path: `${table}.data`,
+        message: `"data" names the plugin's data file (.${pluginDataVar(ns)}), declared by the definition's own "data" key: give this ${table === "sources" ? "source" : "variable"} another name`
+      });
+    }
+  }
+  for (const name of Object.keys(sources)) {
+    if (Object.hasOwn(variables, name)) {
+      issues.push({
+        path: `sources.${name}`,
+        message: `source "${name}" and variable "${name}" are one name (.${ns}.${name}): give one of them another name`
+      });
+    }
+  }
+  const authored = {
+    variables: {
+      ...data,
+      ...prefixed(ns, sources),
+      ...prefixed(
+        ns,
+        Object.fromEntries(
+          Object.entries(variables).map(([name, decl]) => [
+            name,
+            stateKeyUnder(ns, decl)
+          ])
+        )
+      )
+    },
+    segments: prefixed(
+      ns,
+      stateKeysUnder(ns, validateSegments(ctx, json2.segments, /* @__PURE__ */ new Set()))
+    ),
+    helpers: prefixed(ns, validateHelpers(ctx, json2.helpers)),
+    // [LAW:one-source-of-truth] A plugin's `run` runs in its folder, the
+    // real path its storage is resolved under.
+    actions: prefixed(
+      ns,
+      setKeysUnder(ns, validateActions(ctx, json2.actions, { dir }))
+    )
+  };
+  issues.push(...wrongScopeRefs(authored, id3));
+  const fragment = boundToSelf(ns, authored);
+  refuseMintedKeys(ctx, fragment, checkMenuDecls(ctx, fragment));
+  for (const [where, template] of fragmentTemplates(fragment)) {
+    try {
+      SYNTAX_ENGINE.parse(template);
+    } catch (e) {
+      issues.push({
+        path: where,
+        message: `Template parse error in ${where}: ${e.message}`
+      });
+    }
+  }
+  if (issues.length > 0) fail2();
+  return fragment;
+}
+function boundToSelf(ns, fragment) {
+  const bind3 = (template) => bindSelf(template, SELF, ns);
+  const bindBody = (body) => bindSelf(body, SELF, ns, true);
+  const named3 = (name) => ownedBy(SELF)(name) ? `${ns}${name.slice(SELF.length)}` : name;
+  const each = (table, f) => Object.fromEntries(
+    Object.entries(table ?? {}).map(([name, value]) => [name, f(value)])
+  );
+  return {
+    ...fragment,
+    variables: each(
+      fragment.variables,
+      (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
+    ),
+    segments: each(fragment.segments, (seg2) => ({
+      ...seg2,
+      ...Object.fromEntries(
+        SEGMENT_TEMPLATE_FIELDS.flatMap(
+          (f) => seg2[f] === void 0 ? [] : [[f, bind3(seg2[f])]]
+        )
+      ),
+      // A partial is a template surface of its segment, same as
+      // template/bg/fg/when — `self` binds inside one exactly as it does
+      // there (candybar-templates-zh8b.53s).
+      ...seg2.partials !== void 0 && {
+        partials: each(seg2.partials, bindBody)
+      },
+      ...seg2.vars !== void 0 && {
+        vars: each(
+          seg2.vars,
+          (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
+        )
+      }
+    })),
+    helpers: each(fragment.helpers, bindBody),
+    actions: each(
+      fragment.actions,
+      (a) => mapActionNames(mapActionTemplates(a, bind3), named3)
+    )
+  };
+}
+function selfDepends(v, named3) {
+  return hasCacheField(v) && v.cache.kind === "depends_on" ? {
+    ...v,
+    cache: {
+      kind: "depends_on",
+      depends_on: v.cache.depends_on.map(named3)
+    }
+  } : v;
+}
+function mapActionNames(a, f) {
+  const seg2 = "segments.";
+  const out = { ...a };
+  if ("do" in out)
+    out.do = out.do.map((m) => f(m, "do"));
+  if (out.on !== void 0)
+    out.on = Object.fromEntries(
+      Object.entries(out.on).map(([gesture, target]) => [
+        gesture,
+        f(target, "on")
+      ])
+    );
+  if (out.unavailable !== void 0)
+    out.unavailable = f(out.unavailable, "unavailable");
+  if ("removeSegment" in out)
+    out.removeSegment = f(out.removeSegment, "removeSegment");
+  if ("insertSegment" in out)
+    out.insertSegment = f(out.insertSegment, "insertSegment");
+  if ("anchor" in out) out.anchor = f(out.anchor, "anchor");
+  if ("persist" in out && out.persist.startsWith(seg2))
+    out.persist = seg2 + f(out.persist.slice(seg2.length), "persist");
+  return out;
+}
+var SEGMENT_TEMPLATE_FIELDS = [
+  "template",
+  "bg",
+  "fg",
+  "when"
+];
+function wrongScopeRefs(fragment, id3) {
+  const helpers = fragment.helpers ?? {};
+  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id3.scope).map(
+    (scope) => ({ scope, ns: pluginNs({ scope, name: id3.name }) })
+  );
+  const issues = /* @__PURE__ */ new Map();
+  const check = (where, ref2, read3) => {
+    const other = elsewhere.find(({ ns }) => ownedBy(ns)(ref2));
+    if (other === void 0) return;
+    const dot = read3 ? "." : "";
+    issues.set(`${where}\0${ref2}`, {
+      path: where,
+      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id3)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
+    });
+  };
+  const templates = [
+    ...[...fragmentTemplates(fragment)].filter(
+      ([where]) => !where.startsWith("helpers.")
+    ),
+    ...Object.entries(helpers).map(
+      ([name, body]) => [`helpers.${name}`, body]
     )
   ];
-  for (const tree of fragments.flatMap(trees))
-    for (const node of walkNodes(tree))
-      if (node.kind === "segment") add3(placementId(node), { seg: node.name });
-  for (const cell3 of cells)
-    add3(cell3.id ?? cell3.seg, { seg: cell3.seg, anchor: cell3.anchor });
-  const absent2 = /* @__PURE__ */ new Set();
-  const standsOnAbsent = (at) => presence2(at.seg).kind === "absent" || at.anchor !== void 0 && absent2.has(at.anchor);
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const [id3, at] of placed3)
-      if (!absent2.has(id3) && at.every(standsOnAbsent)) {
-        absent2.add(id3);
-        grew = true;
-      }
+  for (const [where, template] of templates) {
+    for (const [ref2, via] of templateReads(template, helpers))
+      if (via === null) check(where, ref2, true);
+    for (const { name, via } of templateActionRefs(template, helpers))
+      if (via === null) check(where, name, false);
+    for (const name of templateHelperCalls(template, {}))
+      check(where, name, false);
   }
-  return (id3) => absent2.has(id3);
-}
-function withoutUnplaced(config) {
-  let removed2 = 0;
-  const declared = presenceOf(config.segments, /* @__PURE__ */ new Map());
-  const placed3 = (name) => {
-    const keep3 = declared(name).kind === "declared";
-    if (!keep3) removed2 += 1;
-    return keep3;
-  };
-  const container = (node) => ({
-    ...node,
-    children: node.children.flatMap((child) => nodes(child))
-  });
-  const nodes = (node) => node.kind === "container" ? [container(node)] : placed3(node.name) ? [mapOpens(node, container)] : [];
-  const tree = (node) => nodes(node)[0] ?? EMPTY_ROW;
-  const root = (r) => ({
-    ...r,
-    rows: Object.fromEntries(
-      Object.entries(r.rows).map(([name, row]) => [name, tree(row)])
+  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
+    mapActionNames(a, (ref2, field2) => {
+      check(`actions.${name}.${field2}`, ref2, false);
+      return ref2;
+    });
+  }
+  const variables = [
+    ...Object.entries(fragment.variables ?? {}).map(
+      ([name, v]) => [`variables.${name}`, v]
+    ),
+    ...Object.entries(fragment.segments ?? {}).flatMap(
+      ([seg2, decl]) => Object.entries(decl.vars ?? {}).map(
+        ([name, v]) => [`segments.${seg2}.vars.${name}`, v]
+      )
     )
-  });
-  const fragment = (f) => isRowsFragment(f) ? root(f) : tree(f);
-  const preset = (p2) => p2.root === void 0 ? p2 : { ...p2, root: fragment(p2.root) };
-  const result = {
-    ...config,
-    root: root(config.root),
-    presets: Object.fromEntries(
-      Object.entries(config.presets).map(([name, p2]) => [name, preset(p2)])
-    )
-  };
-  return removed2 === 0 ? config : result;
+  ];
+  for (const [where, v] of variables) {
+    if (hasCacheField(v) && v.cache.kind === "depends_on")
+      for (const d of v.cache.depends_on)
+        check(`${where}.cache.depends_on`, d, false);
+  }
+  return [...issues.values()];
 }
-var EMPTY_ROW = {
-  kind: "container",
-  direction: "horizontal",
-  children: []
+function* fragmentTemplates(fragment) {
+  for (const [name, v] of Object.entries(fragment.variables ?? {})) {
+    for (const [field2, t2] of variableTemplates(v)) {
+      yield [`variables.${name}.${field2}`, t2];
+    }
+  }
+  for (const [name, seg2] of Object.entries(fragment.segments ?? {})) {
+    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
+      const t2 = seg2[field2];
+      if (t2 !== void 0) yield [`segments.${name}.${field2}`, t2];
+    }
+    for (const [partialName, body] of Object.entries(seg2.partials ?? {})) {
+      yield [`segments.${name}.partials.${partialName}`, body];
+    }
+    for (const [varName, v] of Object.entries(seg2.vars ?? {})) {
+      for (const [field2, t2] of variableTemplates(v)) {
+        yield [`segments.${name}.vars.${varName}.${field2}`, t2];
+      }
+    }
+  }
+  for (const [name, body] of Object.entries(fragment.helpers ?? {})) {
+    yield [`helpers.${name}`, `{{ define "${name}" }}${body}{{ end }}`];
+  }
+  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
+    for (const [field2, source2] of actionTemplates(a)) {
+      yield [`actions.${name}.${field2}`, source2];
+    }
+  }
+}
+function prefixed(ns, decls) {
+  return Object.fromEntries(
+    Object.entries(decls).map(([name, d]) => [`${ns}.${name}`, d])
+  );
+}
+function keyUnder(ns, key) {
+  return `${ns}.${key}`;
+}
+function stateKeyUnder(ns, decl) {
+  return decl.kind === "state" ? { ...decl, key: keyUnder(ns, decl.key) } : decl;
+}
+function stateKeysUnder(ns, segments) {
+  return Object.fromEntries(
+    Object.entries(segments).map(([name, seg2]) => [
+      name,
+      seg2.vars === void 0 ? seg2 : {
+        ...seg2,
+        vars: Object.fromEntries(
+          Object.entries(seg2.vars).map(([v, decl]) => [
+            v,
+            stateKeyUnder(ns, decl)
+          ])
+        )
+      }
+    ])
+  );
+}
+function setKeysUnder(ns, actions) {
+  return Object.fromEntries(
+    Object.entries(actions).map(([name, a]) => [
+      name,
+      "set" in a ? { ...a, set: keyUnder(ns, a.set) } : "run" in a ? { ...a, refreshes: a.refreshes.map((r) => keyUnder(ns, r)) } : a
+    ])
+  );
+}
+var SOURCE_NAME = PLUGIN_NAME;
+var BUILT_SOURCE = {
+  scope: "session",
+  refresh: { watch: true },
+  read: { file: { json: true } }
 };
+function sourcesOf(sources, storage, issues) {
+  if (!isPlainObject(sources)) {
+    issues.push({
+      path: "sources",
+      message: `"sources" must be an object of named sources, got ${describeType(sources)}`
+    });
+    return {};
+  }
+  const built = JSON.stringify(BUILT_SOURCE);
+  const lowered = {};
+  for (const [name, source2] of Object.entries(sources)) {
+    const at = `sources.${name}`;
+    if (!SOURCE_NAME.test(name)) {
+      issues.push({
+        path: at,
+        message: `source name "${name}" is not one identifier (one matching ${SOURCE_NAME}: it is the last segment of .<scope>.<plugin>.${name})`
+      });
+      continue;
+    }
+    const wrong = unbuilt(source2, BUILT_SOURCE, at);
+    for (const { field: field2, is: is2 } of wrong) {
+      issues.push({
+        path: field2,
+        message: `${field2} ${is2}: what is built is a source ${built} \u2014 a session's JSON file in the plugin's managed storage, re-read when it changes`
+      });
+    }
+    if (wrong.length === 0) lowered[name] = { kind: "source", storage };
+  }
+  return lowered;
+}
+function requireOneSourcePerFile(file, plugin, config) {
+  const readers2 = Object.entries(config.variables).reduce(
+    (byFile, [name, v]) => {
+      if (v.kind !== "source") return byFile;
+      const read3 = sourceFileOf(v);
+      return byFile.set(read3, [...byFile.get(read3) ?? [], name]);
+    },
+    /* @__PURE__ */ new Map()
+  );
+  const owned = ownedBy(plugin);
+  const issues = [...readers2].filter(([, names]) => names.length > 1 && names.some(owned)).map(([read3, names]) => ({
+    path: `sources.${names.find(owned).slice(`${plugin}.`.length)}`,
+    message: `sources ${names.map((n) => `.${n}`).join(" and ")} read the same file, ${read3}: a session's file is one document, read by one source`
+  }));
+  if (issues.length > 0) throw new ConfigError(file, issues);
+}
+function sourceFileOf(source2) {
+  return import_path_browserify8.default.join(source2.storage, sessionFileName("<session id>"));
+}
+function unbuilt(authored, built, at) {
+  if (!isPlainObject(built) || !isPlainObject(authored)) {
+    return JSON.stringify(authored) === JSON.stringify(built) ? [] : [{ field: at, is: `is ${JSON.stringify(authored)}` }];
+  }
+  return [
+    .../* @__PURE__ */ new Set([...Object.keys(built), ...Object.keys(authored)])
+  ].flatMap((key) => {
+    const field2 = `${at}.${key}`;
+    if (!Object.hasOwn(built, key)) return [{ field: field2, is: "is not built" }];
+    if (!Object.hasOwn(authored, key)) return [{ field: field2, is: "is missing" }];
+    return unbuilt(authored[key], built[key], field2);
+  });
+}
+function dataPathOf(data, file, home, issues) {
+  if (typeof data === "string" && data !== "") {
+    return resolveUserPath(import_path_browserify8.default.dirname(file), data, home);
+  }
+  if (isCheckoutForm(data)) {
+    const rel = data.checkout;
+    const checkout = checkoutPathOf(rel);
+    if (checkout === null) {
+      issues.push({
+        path: "data.checkout",
+        message: `data.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
+      });
+      return void 0;
+    }
+    return { checkout };
+  }
+  if (isPlainObject(data) && "project" in data) {
+    issues.push({
+      path: "data.project",
+      message: `data: { project } is now data: { checkout }: the same path, relative to the root of the git checkout the session works in (a linked worktree is its own checkout)`
+    });
+    return void 0;
+  }
+  issues.push({
+    path: "data",
+    message: `"data" must be the path of the plugin's JSON data file relative to this definition, or { checkout: "<path>" } relative to the root of the session's checkout`
+  });
+  return void 0;
+}
 
 // src/config/loader/projections.ts
 init_globals();
@@ -86630,7 +87095,7 @@ var FALLBACK_ERROR_STYLE = new Style({ color: "red", dim: true });
 
 // src/template-engine/funcs.ts
 init_globals();
-var import_path_browserify8 = __toESM(require_path_browserify(), 1);
+var import_path_browserify9 = __toESM(require_path_browserify(), 1);
 
 // src/config/commit-age.ts
 init_globals();
@@ -86881,12 +87346,12 @@ function ccCandybarFuncs() {
     },
     // Path operations absent from sprig in this package.
     basename: {
-      fn: (s) => import_path_browserify8.default.basename(s),
+      fn: (s) => import_path_browserify9.default.basename(s),
       argTypes: ["string"],
       arity: { kind: "exact" }
     },
     dirname: {
-      fn: (s) => import_path_browserify8.default.dirname(s),
+      fn: (s) => import_path_browserify9.default.dirname(s),
       argTypes: ["string"],
       arity: { kind: "exact" }
     },
@@ -87846,734 +88311,892 @@ function templateInstants(basis) {
   return (template) => instantRead(template, basis) !== null;
 }
 
-// src/config/loader/plugins.ts
+// src/config/loader/template-scope.ts
 init_globals();
-var import_path_browserify9 = __toESM(require_path_browserify(), 1);
-var import_json53 = __toESM(require_dist(), 1);
-function droppedPluginNotice(d) {
-  return `plugin ${d.path} was not loaded: ${d.reason}`;
-}
-function droppedPluginAdvisory(d) {
-  return advisory(["dropped-plugin", d.path], droppedPluginNotice(d));
-}
-var DEFINITION_KEYS = /* @__PURE__ */ new Set([
-  "data",
-  "sources",
-  "variables",
-  "segments",
-  "helpers",
-  "actions"
-]);
-var DEFINITION_FILE = "plugin.json5";
-function pluginDefinitionProblem(file) {
-  return import_path_browserify9.default.basename(file) === DEFINITION_FILE ? null : `a plugin is a folder holding its ${DEFINITION_FILE}, and the folder's name is the plugin's: move this file to <dir>/<name>/${DEFINITION_FILE} and list that`;
-}
-var PLUGIN_NAME = /^[a-z][a-z0-9_]*$/;
-function pluginDefinition(definition, scope) {
-  const name = import_path_browserify9.default.basename(import_path_browserify9.default.dirname(definition));
-  return PLUGIN_NAME.test(name) ? { path: definition, scope, name } : { path: definition, scope, name: void 0 };
-}
-function pluginDataVar(ns) {
-  return `${ns}.data`;
-}
-var STORAGE_FOLDER = "session";
-function sessionFileName(sessionId2) {
-  return `${sessionId2}.json`;
-}
-function attempt(run2) {
-  try {
-    return { ok: true, value: run2() };
-  } catch (err) {
-    return { ok: false, reason: reasonOf(err) };
-  }
-}
-function reasonOf(err) {
-  if (err instanceof ConfigError) {
-    return err.issues.map(
-      (i) => i.path === "" || i.message.includes(i.path) ? i.message : `${i.path}: ${i.message}`
-    ).join("; ");
-  }
-  return err instanceof Error ? err.message : String(err);
-}
-function pluginList(raw) {
-  return Array.isArray(raw) && raw.every((p2) => typeof p2 === "string" && p2 !== "") ? raw : void 0;
-}
-function listedPath(ref2, from, home) {
-  return resolveUserPath(import_path_browserify9.default.dirname(from), ref2, home);
-}
-function listedPlugins(refs, from, listed) {
-  const unread3 = refs.filter((ref2) => !Object.hasOwn(listed, ref2));
-  if (unread3.length > 0) {
-    throw new ConfigError(
-      from,
-      unread3.map((ref2) => ({
-        path: "plugins",
-        message: `${JSON.stringify(ref2)} is listed, and its definition was not read with ${from}: the list changed since the config was discovered`
-      }))
-    );
-  }
-  return refs.map((ref2) => listed[ref2]);
-}
-function applyPlugins(files, ctx, base, validate) {
-  const taken2 = /* @__PURE__ */ new Map();
-  return files.reduce(
-    (layer, found3) => {
-      const definition = pluginDefinition(found3.path, found3.scope);
-      const file = definition.path;
-      const ns = definition.name === void 0 ? void 0 : pluginNs(definition);
-      const drop2 = (reason2, config) => {
-        const rendering = new Map(layer.rendering);
-        if (ns !== void 0 && config !== layer.config) rendering.delete(ns);
-        return {
-          ...layer,
-          config,
-          rendering,
-          dropped: [...layer.dropped, { ...definition, reason: reason2 }]
-        };
-      };
-      const reason = pluginDefinitionProblem(file);
-      if (reason !== null) {
-        return drop2(
-          reason,
-          ns === void 0 ? layer.config : tombstone(withoutPlugin(layer.config, ns), ns, {
-            ...definition,
-            reason
-          })
-        );
-      }
-      if (definition.name === void 0 || ns === void 0) {
-        return drop2(
-          `its folder "${import_path_browserify9.default.basename(import_path_browserify9.default.dirname(file))}" is not a plugin name (one matching ${PLUGIN_NAME}: it prefixes every name the plugin declares)`,
-          layer.config
-        );
-      }
-      const first2 = taken2.get(ns);
-      if (first2 !== void 0) {
-        return drop2(
-          `plugin "${definition.name}" is already listed, from ${first2}`,
-          layer.config
-        );
-      }
-      taken2.set(ns, file);
-      const under2 = withoutPlugin(layer.config, ns);
-      const read3 = found3.definition;
-      const merged = read3.kind === "unreadable" ? { ok: false, reason: read3.error } : attempt(() => {
-        const source2 = read3.text;
-        const config = mergeWithDefault(
-          fragmentOf(
-            file,
-            read3,
-            definition,
-            { source: source2, json: import_json53.default.parse(source2) },
-            ctx
-          ),
-          under2
-        );
-        requireOneSourcePerFile(file, ns, config);
-        validate(config, ns, under2 !== layer.config);
-        return config;
-      });
-      if (merged.ok) {
-        return {
-          ...layer,
-          config: merged.value,
-          loaded: [...layer.loaded, definition],
-          rendering: new Map([...layer.rendering, [ns, definition]])
-        };
-      }
-      const dropped2 = { ...definition, reason: merged.reason };
-      return drop2(merged.reason, tombstone(under2, ns, dropped2));
-    },
-    { config: base.config, rendering: base.rendering, loaded: [], dropped: [] }
+function literalIncludes(template) {
+  return template.referencedCalls().flatMap(
+    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
   );
 }
-function withoutPlugin(config, plugin) {
-  const owned = ownedBy(plugin);
-  const keep3 = (r) => Object.fromEntries(Object.entries(r).filter(([name]) => !owned(name)));
-  const held = [
-    config.variables,
-    config.segments,
-    config.helpers,
-    config.actions
-  ].some((r) => Object.keys(r).some(owned));
-  if (!held) return config;
+function compileHelpers(bodies, errorPath, inherit) {
+  let defines = inherit?.defines ?? Defines.EMPTY;
+  const includes3 = new Map(inherit?.literalIncludes);
+  for (const [name, body] of Object.entries(bodies)) {
+    try {
+      const parsed2 = SYNTAX_ENGINE.parse(
+        `{{ define "${name}" }}${body}{{ end }}`,
+        defines
+      );
+      defines = parsed2.defines();
+      const names = literalIncludes(parsed2);
+      if (names.length)
+        includes3.set(name, { path: `${errorPath}.${name}`, names });
+    } catch (e) {
+      throw new Error(
+        `Template parse error in ${errorPath}.${name}: ${e.message}`,
+        { cause: e }
+      );
+    }
+  }
   return {
-    ...config,
-    variables: keep3(config.variables),
-    segments: keep3(config.segments),
-    helpers: keep3(config.helpers),
-    actions: keep3(config.actions)
+    defines,
+    localNames: inherit ? Object.keys(bodies) : [],
+    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
+    literalIncludes: includes3
   };
 }
-function tombstone(config, ns, dropped2) {
+var sharedScopes = /* @__PURE__ */ new WeakMap();
+function sharedHelpers(bodies) {
+  const known2 = sharedScopes.get(bodies);
+  if (known2) return known2;
+  const scope = compileHelpers(bodies, "helpers");
+  sharedScopes.set(bodies, scope);
+  return scope;
+}
+function parseInScope(engine, src, scope) {
+  const parsed2 = engine.parse(src, scope?.defines);
+  const defines = parsed2.defines();
+  const check = (names, via) => {
+    for (const name of names) {
+      if (!defines.has(name))
+        throw new Error(`include: template "${name}" is not defined${via}`);
+    }
+  };
+  check(literalIncludes(parsed2), "");
+  if (scope?.literalIncludes.size) {
+    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
+    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
+      const called = scope.literalIncludes.get(name);
+      if (called) check(called.names, ` in ${called.path}`);
+    }
+  }
+  return parsed2;
+}
+
+// src/config/loader/compile-templates.ts
+function templateInputOf(config) {
   return {
-    ...config,
-    variables: {
-      ...config.variables,
-      [ns]: {
-        kind: "dropped",
-        reason: droppedPluginNotice(dropped2),
-        definition: dropped2.path
+    config: { ...config, helpers: { ...config.helpers } },
+    rules: authoredRules(config)
+  };
+}
+var ownsPartials = (seg2) => Object.keys(seg2.partials).length > 0;
+function nodeTemplates(node) {
+  const own = node.when === void 0 ? [] : [["when", node.when]];
+  if (node.kind === "container") return own;
+  return [
+    ...own,
+    ...node.opens === void 0 ? [] : [["opens", disclosureGate(node.opens.ref)]],
+    ...node.lead === void 0 ? [] : [["lead", node.lead]],
+    ...node.trail === void 0 ? [] : [["trail", node.trail]]
+  ];
+}
+var messageOf = (e) => e instanceof Error ? e.message : String(e);
+function compileTemplates(engine, { config, rules }) {
+  const issues = [];
+  const sources = /* @__PURE__ */ new Map();
+  let helpers;
+  try {
+    helpers = compileHelpers(config.helpers, "helpers");
+  } catch (e) {
+    return {
+      kind: "failed",
+      issues: [{ at: ["helpers"], message: messageOf(e) }]
+    };
+  }
+  const scoped = (scope) => {
+    const parsed2 = /* @__PURE__ */ new Map();
+    return {
+      parsed: parsed2,
+      parse(source2, at) {
+        if (parsed2.has(source2)) return;
+        try {
+          const template = parseInScope(engine, source2, scope);
+          parsed2.set(source2, template);
+          sources.set(template, source2);
+        } catch (e) {
+          issues.push({
+            at,
+            message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`
+          });
+        }
       }
+    };
+  };
+  const shared = scoped(helpers);
+  const segments = /* @__PURE__ */ new Map();
+  for (const [name, seg2] of Object.entries(config.segments)) {
+    const at = ["segments", name];
+    let scope = shared;
+    if (ownsPartials(seg2)) {
+      try {
+        scope = scoped(
+          compileHelpers(seg2.partials, [...at, "partials"].join("."), helpers)
+        );
+      } catch (e) {
+        issues.push({ at: [...at, "partials"], message: messageOf(e) });
+        continue;
+      }
+    }
+    segments.set(name, scope.parsed);
+    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
+      const source2 = seg2[field2];
+      if (source2 !== void 0) scope.parse(source2, [...at, field2]);
+    }
+  }
+  for (const name of presetNames(config.presets)) {
+    const { node: root, path: rootPath } = presetRoot(config, name);
+    for (const [node, path42] of walkNodePaths(root, rootPath))
+      for (const [field2, source2] of nodeTemplates(node))
+        shared.parse(source2, [...path42.split("."), field2]);
+  }
+  for (const [name, action2] of Object.entries(config.actions))
+    for (const [field2, source2] of actionTemplates(action2))
+      shared.parse(source2, ["actions", name, ...field2.split(".")]);
+  for (const { at, rule } of rules) shared.parse(rule, at);
+  if (issues.length > 0) return { kind: "failed", issues };
+  const lookup = (parsed2, source2) => {
+    const template = parsed2.get(source2);
+    if (template === void 0)
+      throw new Error(
+        `the compile stage parsed no template ${JSON.stringify(source2)}`
+      );
+    return template;
+  };
+  return {
+    kind: "compiled",
+    table: {
+      helpers,
+      shared: (source2) => lookup(shared.parsed, source2),
+      segment: (name, source2) => {
+        const parsed2 = segments.get(name);
+        if (parsed2 === void 0)
+          throw new Error(`the compile stage parsed no segment "${name}"`);
+        return lookup(parsed2, source2);
+      },
+      sources
     }
   };
 }
-function tombstonesOf(config) {
-  const tombstones = Object.entries(config.variables).flatMap(
-    ([ns, v]) => v.kind === "dropped" ? [{ ns, definition: v.definition, notice: v.reason }] : []
-  );
-  return (name) => tombstones.find(({ ns }) => ownedBy(ns)(name));
+
+// src/config/loader/layout.ts
+init_globals();
+var LAYOUT_NODE_REF = "#/definitions/LayoutNode";
+var ROOT_FRAGMENT_REF = "#/definitions/RootFragment";
+var EMPTY_VERTICAL_NODE = {
+  kind: "container",
+  direction: "vertical",
+  children: []
+};
+function literalSpec(value) {
+  return { required: true, json: { const: value }, parse: () => value };
 }
-function dropsOwning(layer, beneath) {
-  const tombstoned = tombstonesOf(layer.config);
-  const rendering = [...layer.rendering.keys()].map(ownedBy);
-  const unnamed = [...beneath, ...layer.dropped].filter(
-    (d) => d.name === void 0
-  );
-  return (name) => {
-    const scope = scopeOf(name);
-    if (scope === void 0) return [];
-    const cause = tombstoned(name);
-    if (cause !== void 0)
-      return [{ definition: cause.definition, notice: cause.notice }];
-    if (rendering.some((owns) => owns(name))) return [];
-    return unnamed.filter((d) => d.scope === scope).map((d) => ({ definition: d.path, notice: droppedPluginNotice(d) }));
+function segmentNameSpec() {
+  return {
+    // Mandatory in the schema (a missing/empty name pushes an issue → throw); the
+    // parse recovers to "" so it's a no-op for `fields`. See `cellsSegmentsSpec`.
+    required: true,
+    json: { type: "string" },
+    parse: (ctx, path42, field2, raw) => {
+      const v = raw[field2];
+      if (typeof v === "string" && v.length > 0) return v;
+      ctx.issues.push({
+        path: `${path42}.${field2}`,
+        message: `a segment node must have a non-empty "name" (a segment name), got ${describeValue2(v)}`,
+        line: findKeyLine(ctx.source, ["root"])
+      });
+      return "";
+    }
   };
 }
-function withDroppedPlacements(config, owning, inserted) {
-  const placements = presetNames(config.presets).flatMap((preset) => [...walkNodes(presetRoot(config, preset).node)]).flatMap((node) => node.kind === "segment" ? [node] : []);
-  const names = /* @__PURE__ */ new Set([
-    ...placements.map((n) => n.name),
-    ...inserted,
-    ...Object.keys(config.segments)
-  ]);
-  const caused = [...names].map((name) => ({ name, cause: owning(name) })).filter(({ cause }) => cause.length > 0);
-  const standIns = Object.fromEntries(
-    caused.map(({ name, cause }) => [
-      name,
-      standIn3(
-        name,
-        cause.map((c) => c.notice),
-        placements.filter((n) => n.name === name)
-      )
-    ])
-  );
-  const tombstoned = tombstonesOf(config);
-  const anyTombstone = Object.values(config.variables).some(
-    (v) => v.kind === "dropped"
-  );
-  const templates = anyTombstone ? Object.values(config.segments).flatMap((seg2) => [
-    ...SEGMENT_TEMPLATE_FIELDS.flatMap(
-      (f) => seg2[f] === void 0 ? [] : [seg2[f]]
-    ),
-    // A partial can bind an action exactly as template/bg/fg/when can —
-    // its own calls must stand in for a dropped plugin's action too
-    // (candybar-templates-zh8b.53s).
-    ...Object.values(seg2.partials)
-  ]) : [];
-  const doMembers = anyTombstone ? Object.values(config.actions).flatMap(actionMembers) : [];
-  const missing = (names2, declared) => [...new Set(names2)].flatMap((name) => {
-    const cause = name in declared ? void 0 : tombstoned(name);
-    return cause === void 0 ? [] : [[name, cause]];
+function directionSpec() {
+  return {
+    // Mandatory in the schema (a missing/invalid direction pushes an issue →
+    // throw); the parse recovers to "vertical", a no-op for `fields`. See
+    // `cellsSegmentsSpec`.
+    required: true,
+    json: { enum: [...DIRECTIONS] },
+    parse: (ctx, path42, field2, raw) => {
+      const v = raw[field2];
+      if (typeof v === "string" && DIRECTIONS.includes(v)) {
+        return v;
+      }
+      ctx.issues.push({
+        path: `${path42}.${field2}`,
+        message: `a container "direction" must be one of: ${DIRECTIONS.join(", ")} (got ${JSON.stringify(v)})`,
+        line: findKeyLine(ctx.source, ["root"])
+      });
+      return "vertical";
+    }
+  };
+}
+function childrenSpec(node) {
+  return {
+    // Mandatory in the schema (a missing/non-array `children` pushes an issue →
+    // throw); the parse recovers to [], a no-op for `fields`. See `cellsSegmentsSpec`.
+    required: true,
+    // [LAW:one-source-of-truth] The recursive field points at the node definition
+    // via `$ref` — emit's analogue of the `lazy` thunk that defers the parse-time
+    // self-reference. The runtime recursion and the schema recursion break the
+    // same cycle, declared in one place.
+    json: { type: "array", items: { $ref: LAYOUT_NODE_REF } },
+    parse: (ctx, path42, field2, raw) => {
+      const v = raw[field2];
+      if (!Array.isArray(v)) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `a container must have a "children" array of layout nodes, got ${describeType(v)}`,
+          line: findKeyLine(ctx.source, ["root"])
+        });
+        return [];
+      }
+      return v.map((child, i) => node(ctx, `${path42}.${field2}[${i}]`, child));
+    }
+  };
+}
+var SEGMENT_NODE_SCHEMA = {
+  noun: "layout-node key",
+  fields: {
+    kind: literalSpec("segment"),
+    name: segmentNameSpec(),
+    when: optionalStringSpec(),
+    id: placementIdSpec(),
+    settings: placementSettingsSpec()
+  }
+};
+var distributionSpec = () => optionalEnumSpec(DISTRIBUTION_NAMES);
+var CONTAINER_SCHEMA = {
+  noun: "layout-node key",
+  fields: {
+    kind: literalSpec("container"),
+    direction: directionSpec(),
+    children: childrenSpec(lazy(() => validateRoot)),
+    when: optionalStringSpec(),
+    distribution: distributionSpec()
+  }
+};
+function segArmSpec() {
+  return {
+    required: true,
+    json: { type: "string" },
+    parse: (ctx, path42, field2, raw) => {
+      const v = raw[field2];
+      if (typeof v === "string" && v.length > 0) return v;
+      ctx.issues.push({
+        path: `${path42}.${field2}`,
+        message: `a "seg" node must have a non-empty segment name, got ${describeValue2(v)}`,
+        line: findKeyLine(ctx.source, [...path42.split("."), field2])
+      });
+      return "";
+    }
+  };
+}
+var SEG_ARM_SCHEMA = {
+  noun: "layout-node key",
+  fields: {
+    seg: segArmSpec(),
+    when: optionalStringSpec(),
+    id: placementIdSpec(),
+    settings: placementSettingsSpec()
+  }
+};
+var H_ARM_SCHEMA = {
+  noun: "layout-node key",
+  fields: {
+    h: childrenSpec(lazy(() => validateRoot)),
+    when: optionalStringSpec(),
+    distribution: distributionSpec()
+  }
+};
+var V_ARM_SCHEMA = {
+  noun: "layout-node key",
+  fields: {
+    v: childrenSpec(lazy(() => validateRoot)),
+    when: optionalStringSpec(),
+    distribution: distributionSpec()
+  }
+};
+var validateRoot = (ctx, path42, raw) => {
+  if (typeof raw === "string") {
+    if (raw.length === 0) {
+      ctx.issues.push({
+        path: path42,
+        message: `a bare-string layout node must be a non-empty segment name`,
+        line: findKeyLine(ctx.source, ["root"])
+      });
+      return EMPTY_VERTICAL_NODE;
+    }
+    return { kind: "segment", name: raw };
+  }
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: path42,
+      message: `a layout node must be a string (segment name) or an object with "kind" / "seg" / "h" / "v", got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["root"])
+    });
+    return EMPTY_VERTICAL_NODE;
+  }
+  if (raw.kind === "container") {
+    return record(ctx, CONTAINER_SCHEMA, path42, raw) ?? EMPTY_VERTICAL_NODE;
+  }
+  if (raw.kind === "segment") {
+    return record(ctx, SEGMENT_NODE_SCHEMA, path42, raw) ?? EMPTY_VERTICAL_NODE;
+  }
+  if (raw.kind === "group") {
+    const group = record(ctx, GROUP_SCHEMA, path42, raw);
+    if (group === null) return EMPTY_VERTICAL_NODE;
+    ctx.groups.push({
+      name: group.name,
+      label: group.label,
+      ...group.open !== void 0 && { open: group.open },
+      ...group.direction !== void 0 && { direction: group.direction },
+      ...group.key !== void 0 && { key: group.key },
+      ...group.level !== void 0 && { level: group.level },
+      ...group.bg !== void 0 && { bg: group.bg },
+      ...group.fg !== void 0 && { fg: group.fg },
+      ...group.when !== void 0 && { when: group.when },
+      path: path42
+    });
+    return lowerGroup(group);
+  }
+  const hasH = "h" in raw;
+  const hasV = "v" in raw;
+  const hasSeg = "seg" in raw;
+  const armCount = (hasH ? 1 : 0) + (hasV ? 1 : 0) + (hasSeg ? 1 : 0);
+  if (armCount > 1) {
+    const present = ["seg", "h", "v"].filter((k) => k in raw);
+    ctx.issues.push({
+      path: path42,
+      message: `a layout node may have exactly one of "seg", "h", or "v" \u2014 got ${present.map((k) => `"${k}"`).join(" and ")} together`,
+      line: findKeyLine(ctx.source, ["root"])
+    });
+    return EMPTY_VERTICAL_NODE;
+  }
+  if (hasSeg) {
+    const arm3 = record(ctx, SEG_ARM_SCHEMA, path42, raw);
+    if (arm3 === null) return EMPTY_VERTICAL_NODE;
+    return {
+      kind: "segment",
+      name: arm3.seg,
+      ...arm3.when !== void 0 && { when: arm3.when },
+      ...arm3.id !== void 0 && { id: arm3.id },
+      ...arm3.settings !== void 0 && { settings: arm3.settings }
+    };
+  }
+  if (hasH) {
+    const arm3 = record(ctx, H_ARM_SCHEMA, path42, raw);
+    if (arm3 === null) return EMPTY_VERTICAL_NODE;
+    return {
+      kind: "container",
+      direction: "horizontal",
+      children: arm3.h,
+      ...arm3.when !== void 0 && { when: arm3.when },
+      ...arm3.distribution !== void 0 && { distribution: arm3.distribution }
+    };
+  }
+  if (hasV) {
+    const arm3 = record(ctx, V_ARM_SCHEMA, path42, raw);
+    if (arm3 === null) return EMPTY_VERTICAL_NODE;
+    return {
+      kind: "container",
+      direction: "vertical",
+      children: arm3.v,
+      ...arm3.when !== void 0 && { when: arm3.when },
+      ...arm3.distribution !== void 0 && { distribution: arm3.distribution }
+    };
+  }
+  ctx.issues.push({
+    path: `${path42}.kind`,
+    message: `a layout node "kind" must be "container", "segment", or "group", or use the terse A-grammar: a bare string, or an object with "seg", "h", or "v" (got ${JSON.stringify(raw.kind)})`,
+    line: findKeyLine(ctx.source, ["root"])
   });
-  const actionStandIns = missing(
-    [
-      ...templates.flatMap(
-        (t2) => templateActionRefs(t2, config.helpers).map((r) => r.name)
-      ),
-      ...doMembers
-    ],
-    config.actions
-  );
-  const helperStandIns = missing(
-    templates.flatMap((t2) => [...templateHelperCalls(t2, config.helpers)]),
-    config.helpers
-  );
-  const lowered = Object.entries(config.actions).flatMap(([name, a]) => {
-    if (!("run" in a)) return [];
-    const gone = new Map(missing(a.refreshes, config.variables));
-    return gone.size === 0 ? [] : [
+  return EMPTY_VERTICAL_NODE;
+};
+function rowsSpec() {
+  return {
+    required: true,
+    json: {
+      type: "object",
+      propertyNames: { pattern: ROW_NAME_RE.source },
+      additionalProperties: { $ref: LAYOUT_NODE_REF }
+    },
+    parse: (ctx, path42, field2, raw) => {
+      const v = raw[field2];
+      if (!isPlainObject(v)) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `"rows" must be an object of row name \u2192 layout node, got ${describeType(v)}`,
+          line: findKeyLine(ctx.source, [...path42.split("."), field2])
+        });
+        return {};
+      }
+      const rows = {};
+      for (const [name, node] of Object.entries(v)) {
+        if (!ROW_NAME_RE.test(name)) {
+          ctx.issues.push({
+            path: `${path42}.${field2}.${name}`,
+            message: `row name "${name}" must be an identifier (letters, digits, _; not starting with a digit) \u2014 it names the row in the config file and merges by name over the bundled default's rows`,
+            line: findKeyLine(ctx.source, [...path42.split("."), field2, name])
+          });
+          continue;
+        }
+        rows[name] = validateRoot(ctx, `${path42}.${field2}.${name}`, node);
+      }
+      return rows;
+    }
+  };
+}
+var ROWS_SCHEMA = {
+  noun: "root key",
+  fields: {
+    rows: rowsSpec(),
+    when: optionalStringSpec(),
+    distribution: distributionSpec()
+  }
+};
+function validateRootFragment(ctx, path42, raw) {
+  if (isPlainObject(raw) && "rows" in raw) {
+    return record(ctx, ROWS_SCHEMA, path42, raw) ?? { rows: {} };
+  }
+  return validateRoot(ctx, path42, raw);
+}
+var INSERT_SCHEMA = {
+  noun: "insert key",
+  fields: {
+    seg: segArmSpec(),
+    id: placementIdSpec(),
+    before: optionalStringSpec(),
+    after: optionalStringSpec()
+  }
+};
+function validateInsert(ctx, raw, file) {
+  if (!Array.isArray(raw)) {
+    ctx.issues.push({
+      path: "insert",
+      message: `"insert" must be a list of cells like { seg: "name", after: "placement" }, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["insert"])
+    });
+    return [];
+  }
+  return raw.flatMap((entry, i) => {
+    const path42 = `insert.${i}`;
+    const arm3 = record(ctx, INSERT_SCHEMA, path42, entry);
+    if (arm3 === null) return [];
+    const sides = ["before", "after"].filter(
+      (side) => arm3[side] !== void 0
+    );
+    if (sides.length !== 1) {
+      ctx.issues.push({
+        path: path42,
+        message: `an insert cell names exactly one of "before" or "after" (the placement id it sits beside), got ${sides.length === 0 ? "neither" : "both"}`,
+        line: findKeyLine(ctx.source, path42.split("."))
+      });
+      return [];
+    }
+    if (isReservedName(arm3.seg)) {
+      ctx.issues.push({
+        path: `${path42}.seg`,
+        message: `an insert cell places a segment, and "${arm3.seg}" is the bar's own chrome \u2014 name a segment instead`,
+        line: findKeyLine(ctx.source, [...path42.split("."), "seg"])
+      });
+      return [];
+    }
+    const relation = sides[0];
+    const anchor = arm3[relation];
+    if (isReservedName(anchor)) {
+      ctx.issues.push({
+        path: `${path42}.${relation}`,
+        message: `an insert cell sits beside a placement, and "${anchor}" is the bar's own chrome \u2014 anchor on a placement id instead`,
+        line: findKeyLine(ctx.source, [...path42.split("."), relation])
+      });
+      return [];
+    }
+    return [
       {
-        name,
-        action: {
-          ...a,
-          refreshes: a.refreshes.filter((r) => !gone.has(r))
-        },
-        causes: [...gone.values()]
+        seg: arm3.seg,
+        ...arm3.id !== void 0 && { id: arm3.id },
+        anchor,
+        relation,
+        by: { file, entry: path42 }
       }
     ];
   });
-  const reached = /* @__PURE__ */ new Set([
-    ...caused.flatMap(({ cause }) => cause.map((c) => c.definition)),
-    ...[...actionStandIns, ...helperStandIns].map(([, c]) => c.definition),
-    ...lowered.flatMap(({ causes }) => causes.map((c) => c.definition))
-  ]);
+}
+function groupNameSpec() {
   return {
-    config: {
-      ...config,
-      segments: { ...config.segments, ...resolveSegments(standIns) },
-      // An action's copy reads the tombstone: the cell binding it renders ⚠
-      // with the drop.
-      actions: {
-        ...config.actions,
-        ...Object.fromEntries(
-          lowered.map(({ name, action: action2 }) => [name, action2])
-        ),
-        ...Object.fromEntries(
-          actionStandIns.map(([name, { ns }]) => [
-            name,
-            { copy: `{{ .${ns} }}` }
-          ])
-        )
-      },
-      // A helper is called with the caller's dot, so its stand-in cannot
-      // read the tombstone by path: the drop's notice is baked in.
-      helpers: {
-        ...config.helpers,
-        ...Object.fromEntries(
-          helperStandIns.map(([name, c]) => [
-            name,
-            `{{ fail ${JSON.stringify(c.notice)} }}`
-          ])
-        )
+    required: true,
+    json: { type: "string", pattern: ROW_NAME_RE.source },
+    parse: (ctx, path42, field2, raw) => {
+      const v = raw[field2];
+      if (typeof v !== "string" || !ROW_NAME_RE.test(v) || v === DISCLOSURE_CLOSED) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `a group "name" must be an identifier (letters, digits, _; not starting with a digit) and not the reserved "${DISCLOSURE_CLOSED}", got ${describeValue2(v)}`,
+          line: findKeyLine(ctx.source, ["root"])
+        });
+        return void 0;
       }
-    },
-    reached
+      return v;
+    }
   };
 }
-function standIn3(name, cause, placements) {
-  const text7 = `\u26A0 ${name}: ${cause.join("; ")}`;
-  const values2 = /* @__PURE__ */ new Map();
-  for (const n of placements) {
-    for (const [key, value] of Object.entries(n.settings ?? {})) {
-      const prev = values2.get(key);
-      values2.set(key, prev === void 0 ? [value] : [...prev, value]);
-    }
-  }
-  const settings = Object.fromEntries(
-    [...values2].map(([key, vs]) => [key, settingFor(key, vs)])
-  );
+function groupKeySpec() {
   return {
-    template: `{{ ${JSON.stringify(text7)} }}`,
-    bg: "error",
-    description: "stands in for a segment whose plugin did not load",
-    settings
+    required: false,
+    json: clickValue.json,
+    parse: (ctx, path42, field2, raw) => {
+      const v = raw[field2];
+      if (v === void 0) return void 0;
+      if (typeof v !== "string" || clickValue.parse(v) === null) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `a group "key" ${clickValue.rule} (a SessionState key), got ${describeValue2(v)}`,
+          line: findKeyLine(ctx.source, ["root"])
+        });
+        return void 0;
+      }
+      if (v === LEVEL_KEY) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `a group "key" cannot be the level key "${LEVEL_KEY}" \u2014 a group that asks for a level declares "level" instead`,
+          line: findKeyLine(ctx.source, ["root"])
+        });
+        return void 0;
+      }
+      return v;
+    }
   };
 }
-function settingFor(label3, values2) {
-  const [first2] = values2;
-  const numbers = values2.filter((v) => typeof v === "number");
-  return typeof first2 === "boolean" ? { label: label3, domain: { kind: "bool" }, default: first2 } : typeof first2 === "number" ? {
-    label: label3,
-    domain: {
-      kind: "range",
-      min: Math.min(...numbers),
-      max: Math.max(...numbers),
-      step: 1
-    },
-    default: first2
-  } : {
-    label: label3,
-    domain: { kind: "words", words: [...new Set(values2.map(String))] },
-    default: first2
-  };
-}
-function fragmentOf(file, { dir, storage }, id3, { source: source2, json: json2 }, { home }) {
-  const ns = pluginNs(id3);
-  const issues = [];
-  const fail2 = () => {
-    throw new ConfigError(file, issues);
-  };
-  if (!isPlainObject(json2)) {
-    issues.push({
-      path: "",
-      message: `a plugin definition must be an object, got ${describeType(json2)}`
-    });
-    return fail2();
-  }
-  for (const key of Object.keys(json2)) {
-    if (!DEFINITION_KEYS.has(key)) {
-      issues.push({
-        path: key,
-        message: key === "plugin" ? `a plugin definition does not name itself: its name is its folder's ("${import_path_browserify9.default.basename(import_path_browserify9.default.dirname(file))}") \u2014 remove "plugin"` : `a plugin definition may not declare "${key}". Expected only: ${[...DEFINITION_KEYS].join(", ")}`
-      });
-    }
-  }
-  const dataPath = json2.data === void 0 ? void 0 : dataPathOf(json2.data, file, home, issues);
-  const sources = json2.sources === void 0 ? {} : sourcesOf(json2.sources, storage, issues);
-  if (issues.length > 0) return fail2();
-  const ctx = {
-    source: source2,
-    issues,
-    allowedPalettes: new Set(listResolvablePaletteNames()),
-    groups: [],
-    unplaced: [],
-    inherited: []
-  };
-  const data = dataPath === void 0 ? {} : validateVariables(ctx, "data", {
-    [pluginDataVar(ns)]: {
-      kind: "file",
-      path: dataPath,
-      parse: { json: true },
-      cache: { watch_file: dataPath },
-      default: {}
-    }
-  });
-  const variables = validateVariables(ctx, "variables", json2.variables);
-  for (const [table, names] of [
-    ["variables", Object.keys(variables)],
-    ["sources", Object.keys(sources)]
-  ]) {
-    if (names.includes("data")) {
-      issues.push({
-        path: `${table}.data`,
-        message: `"data" names the plugin's data file (.${pluginDataVar(ns)}), declared by the definition's own "data" key: give this ${table === "sources" ? "source" : "variable"} another name`
-      });
-    }
-  }
-  for (const name of Object.keys(sources)) {
-    if (Object.hasOwn(variables, name)) {
-      issues.push({
-        path: `sources.${name}`,
-        message: `source "${name}" and variable "${name}" are one name (.${ns}.${name}): give one of them another name`
-      });
-    }
-  }
-  const authored = {
-    variables: {
-      ...data,
-      ...prefixed(ns, sources),
-      ...prefixed(
-        ns,
-        Object.fromEntries(
-          Object.entries(variables).map(([name, decl]) => [
-            name,
-            stateKeyUnder(ns, decl)
-          ])
-        )
-      )
-    },
-    segments: prefixed(
-      ns,
-      stateKeysUnder(ns, validateSegments(ctx, json2.segments, /* @__PURE__ */ new Set()))
-    ),
-    helpers: prefixed(ns, validateHelpers(ctx, json2.helpers)),
-    // [LAW:one-source-of-truth] A plugin's `run` runs in its folder, the
-    // real path its storage is resolved under.
-    actions: prefixed(
-      ns,
-      setKeysUnder(ns, validateActions(ctx, json2.actions, { dir }))
-    )
-  };
-  issues.push(...wrongScopeRefs(authored, id3));
-  const fragment = boundToSelf(ns, authored);
-  refuseMintedKeys(ctx, fragment, checkMenuDecls(ctx, fragment));
-  for (const [where, template] of fragmentTemplates(fragment)) {
-    try {
-      SYNTAX_ENGINE.parse(template);
-    } catch (e) {
-      issues.push({
-        path: where,
-        message: `Template parse error in ${where}: ${e.message}`
-      });
-    }
-  }
-  if (issues.length > 0) fail2();
-  return fragment;
-}
-function boundToSelf(ns, fragment) {
-  const bind3 = (template) => bindSelf(template, SELF, ns);
-  const bindBody = (body) => bindSelf(body, SELF, ns, true);
-  const named3 = (name) => ownedBy(SELF)(name) ? `${ns}${name.slice(SELF.length)}` : name;
-  const each = (table, f) => Object.fromEntries(
-    Object.entries(table ?? {}).map(([name, value]) => [name, f(value)])
-  );
+function groupLabelSpec() {
   return {
-    ...fragment,
-    variables: each(
-      fragment.variables,
-      (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
-    ),
-    segments: each(fragment.segments, (seg2) => ({
-      ...seg2,
-      ...Object.fromEntries(
-        SEGMENT_TEMPLATE_FIELDS.flatMap(
-          (f) => seg2[f] === void 0 ? [] : [[f, bind3(seg2[f])]]
-        )
-      ),
-      // A partial is a template surface of its segment, same as
-      // template/bg/fg/when — `self` binds inside one exactly as it does
-      // there (candybar-templates-zh8b.53s).
-      ...seg2.partials !== void 0 && {
-        partials: each(seg2.partials, bindBody)
-      },
-      ...seg2.vars !== void 0 && {
-        vars: each(
-          seg2.vars,
-          (v) => selfDepends(mapVariableTemplates(v, bind3), named3)
-        )
+    required: true,
+    json: { type: "string", pattern: "^[^\\n\\r]*$" },
+    parse: (ctx, path42, field2, raw) => {
+      const s = requireString(ctx, path42, raw, field2);
+      if (s === null) return void 0;
+      if (/[\n\r]/.test(s)) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `${path42}.${field2}: group label must not contain newlines`,
+          line: findKeyLine(ctx.source, [...path42.split("."), field2])
+        });
+        return void 0;
       }
-    })),
-    helpers: each(fragment.helpers, bindBody),
-    actions: each(
-      fragment.actions,
-      (a) => mapActionNames(mapActionTemplates(a, bind3), named3)
-    )
+      return s;
+    }
   };
 }
-function selfDepends(v, named3) {
-  return hasCacheField(v) && v.cache.kind === "depends_on" ? {
-    ...v,
-    cache: {
-      kind: "depends_on",
-      depends_on: v.cache.depends_on.map(named3)
-    }
-  } : v;
-}
-function mapActionNames(a, f) {
-  const seg2 = "segments.";
-  const out = { ...a };
-  if ("do" in out)
-    out.do = out.do.map((m) => f(m, "do"));
-  if (out.on !== void 0)
-    out.on = Object.fromEntries(
-      Object.entries(out.on).map(([gesture, target]) => [
-        gesture,
-        f(target, "on")
-      ])
-    );
-  if (out.unavailable !== void 0)
-    out.unavailable = f(out.unavailable, "unavailable");
-  if ("removeSegment" in out)
-    out.removeSegment = f(out.removeSegment, "removeSegment");
-  if ("insertSegment" in out)
-    out.insertSegment = f(out.insertSegment, "insertSegment");
-  if ("anchor" in out) out.anchor = f(out.anchor, "anchor");
-  if ("persist" in out && out.persist.startsWith(seg2))
-    out.persist = seg2 + f(out.persist.slice(seg2.length), "persist");
-  return out;
-}
-var SEGMENT_TEMPLATE_FIELDS = [
-  "template",
-  "bg",
-  "fg",
-  "when"
-];
-function wrongScopeRefs(fragment, id3) {
-  const helpers = fragment.helpers ?? {};
-  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id3.scope).map(
-    (scope) => ({ scope, ns: pluginNs({ scope, name: id3.name }) })
-  );
-  const issues = /* @__PURE__ */ new Map();
-  const check = (where, ref2, read3) => {
-    const other = elsewhere.find(({ ns }) => ownedBy(ns)(ref2));
-    if (other === void 0) return;
-    const dot = read3 ? "." : "";
-    issues.set(`${where}\0${ref2}`, {
-      path: where,
-      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id3)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
-    });
-  };
-  const templates = [
-    ...[...fragmentTemplates(fragment)].filter(
-      ([where]) => !where.startsWith("helpers.")
-    ),
-    ...Object.entries(helpers).map(
-      ([name, body]) => [`helpers.${name}`, body]
-    )
-  ];
-  for (const [where, template] of templates) {
-    for (const [ref2, via] of templateReads(template, helpers))
-      if (via === null) check(where, ref2, true);
-    for (const { name, via } of templateActionRefs(template, helpers))
-      if (via === null) check(where, name, false);
-    for (const name of templateHelperCalls(template, {}))
-      check(where, name, false);
+var GROUP_SCHEMA = {
+  noun: "layout-node key",
+  fields: {
+    kind: literalSpec("group"),
+    name: groupNameSpec(),
+    label: groupLabelSpec(),
+    open: optionalBooleanSpec(),
+    direction: optionalEnumSpec(DIRECTIONS),
+    key: groupKeySpec(),
+    level: optionalEnumSpec(LAYER_ROLES),
+    bg: optionalStringSpec(),
+    fg: optionalStringSpec(),
+    when: optionalStringSpec(),
+    distribution: distributionSpec(),
+    children: childrenSpec(lazy(() => validateRoot))
   }
-  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
-    mapActionNames(a, (ref2, field2) => {
-      check(`actions.${name}.${field2}`, ref2, false);
-      return ref2;
-    });
-  }
-  const variables = [
-    ...Object.entries(fragment.variables ?? {}).map(
-      ([name, v]) => [`variables.${name}`, v]
-    ),
-    ...Object.entries(fragment.segments ?? {}).flatMap(
-      ([seg2, decl]) => Object.entries(decl.vars ?? {}).map(
-        ([name, v]) => [`segments.${seg2}.vars.${name}`, v]
-      )
-    )
-  ];
-  for (const [where, v] of variables) {
-    if (hasCacheField(v) && v.cache.kind === "depends_on")
-      for (const d of v.cache.depends_on)
-        check(`${where}.cache.depends_on`, d, false);
-  }
-  return [...issues.values()];
-}
-function* fragmentTemplates(fragment) {
-  for (const [name, v] of Object.entries(fragment.variables ?? {})) {
-    for (const [field2, t2] of variableTemplates(v)) {
-      yield [`variables.${name}.${field2}`, t2];
-    }
-  }
-  for (const [name, seg2] of Object.entries(fragment.segments ?? {})) {
-    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
-      const t2 = seg2[field2];
-      if (t2 !== void 0) yield [`segments.${name}.${field2}`, t2];
-    }
-    for (const [partialName, body] of Object.entries(seg2.partials ?? {})) {
-      yield [`segments.${name}.partials.${partialName}`, body];
-    }
-    for (const [varName, v] of Object.entries(seg2.vars ?? {})) {
-      for (const [field2, t2] of variableTemplates(v)) {
-        yield [`segments.${name}.vars.${varName}.${field2}`, t2];
-      }
-    }
-  }
-  for (const [name, body] of Object.entries(fragment.helpers ?? {})) {
-    yield [`helpers.${name}`, `{{ define "${name}" }}${body}{{ end }}`];
-  }
-  for (const [name, a] of Object.entries(fragment.actions ?? {})) {
-    for (const [field2, source2] of actionTemplates(a)) {
-      yield [`actions.${name}.${field2}`, source2];
-    }
-  }
-}
-function prefixed(ns, decls) {
-  return Object.fromEntries(
-    Object.entries(decls).map(([name, d]) => [`${ns}.${name}`, d])
-  );
-}
-function keyUnder(ns, key) {
-  return `${ns}.${key}`;
-}
-function stateKeyUnder(ns, decl) {
-  return decl.kind === "state" ? { ...decl, key: keyUnder(ns, decl.key) } : decl;
-}
-function stateKeysUnder(ns, segments) {
-  return Object.fromEntries(
-    Object.entries(segments).map(([name, seg2]) => [
-      name,
-      seg2.vars === void 0 ? seg2 : {
-        ...seg2,
-        vars: Object.fromEntries(
-          Object.entries(seg2.vars).map(([v, decl]) => [
-            v,
-            stateKeyUnder(ns, decl)
-          ])
-        )
-      }
-    ])
-  );
-}
-function setKeysUnder(ns, actions) {
-  return Object.fromEntries(
-    Object.entries(actions).map(([name, a]) => [
-      name,
-      "set" in a ? { ...a, set: keyUnder(ns, a.set) } : "run" in a ? { ...a, refreshes: a.refreshes.map((r) => keyUnder(ns, r)) } : a
-    ])
-  );
-}
-var SOURCE_NAME = PLUGIN_NAME;
-var BUILT_SOURCE = {
-  scope: "session",
-  refresh: { watch: true },
-  read: { file: { json: true } }
 };
-function sourcesOf(sources, storage, issues) {
-  if (!isPlainObject(sources)) {
-    issues.push({
-      path: "sources",
-      message: `"sources" must be an object of named sources, got ${describeType(sources)}`
+function groupState(g) {
+  return g.level === void 0 ? { key: g.key ?? GROUP_NS + g.name, member: g.name } : { key: LEVEL_KEY, member: levelMember(g.level, g.name) };
+}
+function lowerGroup(g) {
+  const ref2 = GROUP_NS + g.name;
+  return disclosureNode(
+    ref2,
+    { variable: ref2, ...groupState(g) },
+    {
+      kind: "container",
+      direction: g.direction ?? "vertical",
+      children: g.children,
+      ...g.distribution !== void 0 && { distribution: g.distribution }
+    },
+    "drop",
+    g.when
+  );
+}
+function groupIssue(ctx, path42, message) {
+  ctx.issues.push({
+    path: path42,
+    message,
+    line: findKeyLine(ctx.source, ["root"])
+  });
+}
+function synthesizeGroupDecls(ctx, out, file) {
+  reservedNamespaceCollisions(ctx, out, GROUP_NS, "group nodes");
+  const groups = ctx.groups;
+  if (groups.length === 0) return;
+  const seen = /* @__PURE__ */ new Set();
+  for (const g of groups) {
+    if (seen.has(g.name)) {
+      groupIssue(
+        ctx,
+        g.path,
+        `duplicate group name "${g.name}" \u2014 group names must be unique (they name the synthesized state var, action, and toggle segment)`
+      );
+    }
+    seen.add(g.name);
+  }
+  for (const inner of groups) {
+    for (const outer of groups) {
+      if (inner !== outer && inner.path.startsWith(`${outer.path}.`) && groupState(inner).key === groupState(outer).key) {
+        groupIssue(
+          ctx,
+          inner.path,
+          `group "${inner.name}" shares key "${groupState(inner).key}" with its ancestor group "${outer.name}" \u2014 a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`
+        );
+      }
+    }
+  }
+  const levelled = groups.flatMap(
+    (g) => g.level === void 0 ? [] : [{ ...g, level: g.level }]
+  );
+  for (const { level, ...g } of levelled) {
+    if (g.key !== void 0)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and "key" \u2014 a level group holds the session's level key, so it names no key of its own`
+      );
+    if (g.open === true)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and open: true \u2014 a level group starts closed, so no session starts inside a level view nobody asked for`
+      );
+    if (file !== null && !draws2(level, file))
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" asks for the "${level}" level, which leaves out this ${file} file, so the view would hide the group that closes it \u2014 declare it in a file that level draws`
+      );
+  }
+  const openOn = /* @__PURE__ */ new Map();
+  for (const g of groups.filter((group) => group.open === true)) {
+    const { key } = groupState(g);
+    const prior = openOn.get(key);
+    if (prior !== void 0)
+      groupIssue(
+        ctx,
+        g.path,
+        `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
+      );
+    openOn.set(key, g);
+  }
+  const defaultOf = (key) => {
+    const open2 = openOn.get(key);
+    return open2 === void 0 ? DISCLOSURE_CLOSED : groupState(open2).member;
+  };
+  const variables = {};
+  const actions = {};
+  const segments = {};
+  for (const g of groups) {
+    const name = GROUP_NS + g.name;
+    const { key, member } = groupState(g);
+    const depth = groups.filter(
+      (other) => other !== g && g.path.startsWith(other.path + ".")
+    ).length;
+    const indent2 = "  ".repeat(depth);
+    variables[name] = disclosureStateVar(key, defaultOf(key));
+    actions[name] = disclosureCycleAction(key, member);
+    segments[name] = {
+      template: disclosureTrigger(
+        name,
+        `${indent2}${g.label} ${DISCLOSURE_GLYPH_CLOSED}`,
+        `${indent2}${g.label} ${DISCLOSURE_GLYPH_OPEN}`
+      ),
+      ...g.bg !== void 0 && { bg: g.bg },
+      ...g.fg !== void 0 && { fg: g.fg }
+    };
+  }
+  out.variables = { ...out.variables ?? {}, ...variables };
+  out.actions = { ...out.actions ?? {}, ...actions };
+  out.segments = { ...out.segments ?? {}, ...segments };
+}
+
+// src/config/loader/styles.ts
+init_globals();
+var STYLE_SCHEMA = {
+  noun: "style key",
+  fields: {
+    hueShift: optionalNumberSpec(),
+    chromaScale: optionalNumberSpec({ min: 0 }),
+    lightnessScale: optionalNumberSpec(),
+    lightnessShift: optionalNumberSpec()
+  }
+};
+function validateStyles(ctx, raw) {
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: "styles",
+      message: `styles must be an object mapping style names to adaptation objects, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["styles"])
     });
     return {};
   }
-  const built = JSON.stringify(BUILT_SOURCE);
-  const lowered = {};
-  for (const [name, source2] of Object.entries(sources)) {
-    const at = `sources.${name}`;
-    if (!SOURCE_NAME.test(name)) {
-      issues.push({
-        path: at,
-        message: `source name "${name}" is not one identifier (one matching ${SOURCE_NAME}: it is the last segment of .<scope>.<plugin>.${name})`
+  const out = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (clickValue.parse(name) === null) {
+      ctx.issues.push({
+        path: `styles.${name}`,
+        message: `style name ${JSON.stringify(name)} ${clickValue.rule} on the set-state wire`,
+        line: findKeyLine(ctx.source, ["styles", name])
       });
       continue;
     }
-    const wrong = unbuilt(source2, BUILT_SOURCE, at);
-    for (const { field: field2, is: is2 } of wrong) {
-      issues.push({
-        path: field2,
-        message: `${field2} ${is2}: what is built is a source ${built} \u2014 a session's JSON file in the plugin's managed storage, re-read when it changes`
-      });
+    const parsed2 = record(ctx, STYLE_SCHEMA, `styles.${name}`, value);
+    if (parsed2 !== null) out[name] = { ...IDENTITY, ...parsed2 };
+  }
+  return out;
+}
+
+// src/config/loader/presets.ts
+init_globals();
+var presetRootSpec = {
+  required: false,
+  json: { $ref: ROOT_FRAGMENT_REF },
+  parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : validateRootFragment(ctx, `${path42}.${field2}`, raw[field2])
+};
+var presetGlobalsSpec = {
+  required: false,
+  json: presetGlobalsJson(),
+  parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : validatePresetGlobals(ctx, `${path42}.${field2}`, raw[field2])
+};
+var fixedSchema = {
+  noun: "fixed placement",
+  fields: Object.fromEntries(
+    FIXED_PLACEMENTS.map((id3) => [id3, fixedPlacementSettingsSpec()])
+  )
+};
+var PRESET_SCHEMA = {
+  noun: "preset key",
+  fields: {
+    root: presetRootSpec,
+    globals: presetGlobalsSpec,
+    fixedPlacements: {
+      required: false,
+      json: recordJson(fixedSchema),
+      parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : record(ctx, fixedSchema, `${path42}.${field2}`, raw[field2]) ?? void 0
     }
-    if (wrong.length === 0) lowered[name] = { kind: "source", storage };
   }
-  return lowered;
-}
-function requireOneSourcePerFile(file, plugin, config) {
-  const readers2 = Object.entries(config.variables).reduce(
-    (byFile, [name, v]) => {
-      if (v.kind !== "source") return byFile;
-      const read3 = sourceFileOf(v);
-      return byFile.set(read3, [...byFile.get(read3) ?? [], name]);
-    },
-    /* @__PURE__ */ new Map()
-  );
-  const owned = ownedBy(plugin);
-  const issues = [...readers2].filter(([, names]) => names.length > 1 && names.some(owned)).map(([read3, names]) => ({
-    path: `sources.${names.find(owned).slice(`${plugin}.`.length)}`,
-    message: `sources ${names.map((n) => `.${n}`).join(" and ")} read the same file, ${read3}: a session's file is one document, read by one source`
-  }));
-  if (issues.length > 0) throw new ConfigError(file, issues);
-}
-function sourceFileOf(source2) {
-  return import_path_browserify9.default.join(source2.storage, sessionFileName("<session id>"));
-}
-function unbuilt(authored, built, at) {
-  if (!isPlainObject(built) || !isPlainObject(authored)) {
-    return JSON.stringify(authored) === JSON.stringify(built) ? [] : [{ field: at, is: `is ${JSON.stringify(authored)}` }];
-  }
-  return [
-    .../* @__PURE__ */ new Set([...Object.keys(built), ...Object.keys(authored)])
-  ].flatMap((key) => {
-    const field2 = `${at}.${key}`;
-    if (!Object.hasOwn(built, key)) return [{ field: field2, is: "is not built" }];
-    if (!Object.hasOwn(authored, key)) return [{ field: field2, is: "is missing" }];
-    return unbuilt(authored[key], built[key], field2);
-  });
-}
-function dataPathOf(data, file, home, issues) {
-  if (typeof data === "string" && data !== "") {
-    return resolveUserPath(import_path_browserify9.default.dirname(file), data, home);
-  }
-  if (isCheckoutForm(data)) {
-    const rel = data.checkout;
-    const checkout = checkoutPathOf(rel);
-    if (checkout === null) {
-      issues.push({
-        path: "data.checkout",
-        message: `data.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
-      });
-      return void 0;
-    }
-    return { checkout };
-  }
-  if (isPlainObject(data) && "project" in data) {
-    issues.push({
-      path: "data.project",
-      message: `data: { project } is now data: { checkout }: the same path, relative to the root of the git checkout the session works in (a linked worktree is its own checkout)`
+};
+function validatePresets(ctx, raw) {
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: "presets",
+      message: `presets must be an object mapping preset names to config fragments, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["presets"])
     });
-    return void 0;
+    return {};
   }
-  issues.push({
-    path: "data",
-    message: `"data" must be the path of the plugin's JSON data file relative to this definition, or { checkout: "<path>" } relative to the root of the session's checkout`
-  });
-  return void 0;
+  const out = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (clickValue.parse(name) === null) {
+      ctx.issues.push({
+        path: `presets.${name}`,
+        message: `preset name ${JSON.stringify(name)} ${clickValue.rule} on the set-state wire`,
+        line: findKeyLine(ctx.source, ["presets", name])
+      });
+      continue;
+    }
+    const parsed2 = record(ctx, PRESET_SCHEMA, `presets.${name}`, value);
+    if (parsed2 !== null) out[name] = parsed2;
+  }
+  return out;
 }
+
+// src/config/loader/cross-ref.ts
+init_globals();
+
+// src/config/loader/unplaced.ts
+init_globals();
+function presenceOf(segments, rendering) {
+  const owners = [...rendering].map(
+    ([ns, definition]) => [ownedBy(ns), definition]
+  );
+  return (name) => {
+    if (isSettingsAnchor(name) || Object.hasOwn(segments, name))
+      return { kind: "declared" };
+    const owner2 = owners.find(([owns]) => owns(name));
+    if (owner2 !== void 0) return { kind: "plugin", definition: owner2[1] };
+    const scope = scopeOf(name);
+    return scope !== void 0 && scope !== name ? { kind: "absent" } : { kind: "missing" };
+  };
+}
+function reportable(presence2) {
+  return presence2.kind === "plugin" || presence2.kind === "missing";
+}
+function absentPlacement(config, cells, presence2) {
+  const placed3 = /* @__PURE__ */ new Map();
+  const add3 = (id3, at) => {
+    placed3.set(id3, [...placed3.get(id3) ?? [], at]);
+  };
+  const trees = (f) => isRowsFragment(f) ? Object.values(f.rows) : [f];
+  const fragments = [
+    config.root,
+    ...Object.values(config.presets).flatMap(
+      (p2) => p2.root === void 0 ? [] : [p2.root]
+    )
+  ];
+  for (const tree of fragments.flatMap(trees))
+    for (const node of walkNodes(tree))
+      if (node.kind === "segment") add3(placementId(node), { seg: node.name });
+  for (const cell3 of cells)
+    add3(cell3.id ?? cell3.seg, { seg: cell3.seg, anchor: cell3.anchor });
+  const absent2 = /* @__PURE__ */ new Set();
+  const standsOnAbsent = (at) => presence2(at.seg).kind === "absent" || at.anchor !== void 0 && absent2.has(at.anchor);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [id3, at] of placed3)
+      if (!absent2.has(id3) && at.every(standsOnAbsent)) {
+        absent2.add(id3);
+        grew = true;
+      }
+  }
+  return (id3) => absent2.has(id3);
+}
+function withoutUnplaced(config) {
+  let removed2 = 0;
+  const declared = presenceOf(config.segments, /* @__PURE__ */ new Map());
+  const placed3 = (name) => {
+    const keep3 = declared(name).kind === "declared";
+    if (!keep3) removed2 += 1;
+    return keep3;
+  };
+  const container = (node) => ({
+    ...node,
+    children: node.children.flatMap((child) => nodes(child))
+  });
+  const nodes = (node) => node.kind === "container" ? [container(node)] : placed3(node.name) ? [mapOpens(node, container)] : [];
+  const tree = (node) => nodes(node)[0] ?? EMPTY_ROW;
+  const root = (r) => ({
+    ...r,
+    rows: Object.fromEntries(
+      Object.entries(r.rows).map(([name, row]) => [name, tree(row)])
+    )
+  });
+  const fragment = (f) => isRowsFragment(f) ? root(f) : tree(f);
+  const preset = (p2) => p2.root === void 0 ? p2 : { ...p2, root: fragment(p2.root) };
+  const result = {
+    ...config,
+    root: root(config.root),
+    presets: Object.fromEntries(
+      Object.entries(config.presets).map(([name, p2]) => [name, preset(p2)])
+    )
+  };
+  return removed2 === 0 ? config : result;
+}
+var EMPTY_ROW = {
+  kind: "container",
+  direction: "horizontal",
+  children: []
+};
 
 // src/config/loader/cross-ref.ts
 var UNREAD_DISTRIBUTION = {
@@ -89680,21 +90303,64 @@ function strayDrop({ path: file, scope }) {
   };
 }
 function loadSnapshot(snapshot, home, dflt, trace, allowedPalettes) {
-  const { plugins: plugins2, base, layers } = mergeChain(
-    snapshot,
-    home,
-    dflt,
-    trace,
-    allowedPalettes
-  );
-  return validateChain(plugins2, base, layers, trace, allowedPalettes);
-}
-function inheritedConfig(snapshot, home, dflt) {
-  const { base, layers } = mergeChain(snapshot, home, dflt, {
-    warned: () => {
+  const files = snapshot.chain.filter((l) => l.content.kind !== "absent");
+  const judge2 = (taken2) => {
+    const heard2 = [];
+    const hears = { warned: (w) => heard2.push(...w) };
+    try {
+      const { plugins: plugins2, base, layers } = mergeChain(
+        { ...snapshot, chain: taken2 },
+        home,
+        dflt,
+        hears,
+        allowedPalettes
+      );
+      const loaded2 = validateChain(
+        plugins2,
+        base,
+        layers,
+        hears,
+        allowedPalettes
+      );
+      return { kind: "loaded", value: { loaded: loaded2, heard: heard2 } };
+    } catch (e) {
+      if (!(e instanceof ConfigError)) throw e;
+      return {
+        kind: "refused",
+        value: { error: e, heard: [...heard2, ...e.warnings] }
+      };
     }
-  });
-  return layers.at(-1)?.config ?? base;
+  };
+  const chosen = largestLoadingSet(files, judge2);
+  if (chosen.kind === "none") throw chosen.refused.error;
+  const { loaded, heard } = chosen.loaded;
+  const said3 = new Set(heard.map((a) => JSON.stringify(a)));
+  trace.warned([
+    ...heard,
+    ...chosen.left.flatMap(
+      ({ refused: refused3 }) => refused3.heard.filter((a) => {
+        const key = JSON.stringify(a);
+        if (said3.has(key)) return false;
+        said3.add(key);
+        return true;
+      })
+    )
+  ]);
+  return {
+    ...loaded,
+    broken: chosen.left.map(
+      ({ file, refused: refused3 }) => about(file.path, refused3.error)
+    )
+  };
+}
+var unreadableFile = (path42, error) => new ConfigError(path42, [{ path: "", message: `could not be read: ${error}` }]);
+function about(file, error) {
+  return error.file === file ? error : new ConfigError(file, [
+    {
+      path: "",
+      message: `the chain does not load with this file \u2014 ${error.message}`
+    }
+  ]);
 }
 function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   const ctx = { home };
@@ -89708,9 +90374,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   for (const { path: path42, role, content, listed } of snapshot.chain) {
     if (content.kind === "absent") continue;
     if (content.kind === "unreadable")
-      throw new ConfigError(path42, [
-        { path: "", message: `could not be read: ${content.error}` }
-      ]);
+      throw unreadableFile(path42, content.error);
     const below2 = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path42,
@@ -89774,32 +90438,20 @@ function validateChain(plugins2, base, layers, trace, allowedPalettes) {
       )
     };
   }
-  try {
-    return {
-      layers,
-      base,
-      installed,
-      ...renderable(
-        validateRenderable(
-          top,
-          rendering,
-          top.path,
-          allowedPalettes,
-          layers.slice(0, -1).reverse()
-        )
-      )
-    };
-  } catch (e) {
-    for (const [i, layer] of layers.slice(0, -1).entries())
+  return {
+    layers,
+    base,
+    installed,
+    ...renderable(
       validateRenderable(
-        layer,
-        layer.plugins.rendering,
-        layer.path,
+        top,
+        rendering,
+        top.path,
         allowedPalettes,
-        layers.slice(0, i).reverse()
-      );
-    throw e;
-  }
+        layers.slice(0, -1).reverse()
+      )
+    )
+  };
 }
 function checkPlugin(config, ns, replaces, filePath2, allowedPalettes) {
   if (replaces) {
@@ -89910,14 +90562,15 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
     unplaced: [],
     inherited: []
   };
+  const refuse5 = () => {
+    throw new ConfigError(
+      filePath2,
+      [...issues, ...ctx.unplaced, ...ctx.inherited],
+      notices
+    );
+  };
   const refuseIfIssues = () => {
-    if (issues.length > 0) {
-      throw new ConfigError(
-        filePath2,
-        [...issues, ...ctx.unplaced, ...ctx.inherited],
-        notices
-      );
-    }
+    if (issues.length > 0) refuse5();
   };
   validateCrossReferences(ctx, merged, raw, presence2);
   validateNoCycles(ctx, merged);
@@ -89954,12 +90607,31 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
       resolveActionLayer(action2)
     ])
   );
+  const resolved = {
+    ...withChrome,
+    ...resolveVariableTypes(withChrome),
+    actions
+  };
+  const derived3 = deriveActionGates(resolved);
+  if (derived3.kind === "conflict") {
+    issues.push(...derived3.issues);
+    return refuse5();
+  }
+  const validated = { ...resolved, gates: derived3.gates };
+  const built = compileTemplates(SYNTAX_ENGINE, templateInputOf(validated));
+  if (built.kind === "failed") {
+    const lineOf4 = keyLocator(source2);
+    issues.push(
+      ...built.issues.map(({ at, message }) => ({
+        path: at.join("."),
+        message,
+        line: lineOf4(at)
+      }))
+    );
+  }
+  refuseIfIssues();
   return {
-    config: {
-      ...withChrome,
-      ...resolveVariableTypes(withChrome),
-      actions
-    },
+    config: validated,
     dropped: dropped2,
     placed: merged,
     warnings: notices
@@ -92247,68 +92919,6 @@ var PresentedFrames = class {
 
 // src/dsl/render.ts
 init_globals();
-
-// src/config/loader/template-scope.ts
-init_globals();
-function literalIncludes(template) {
-  return template.referencedCalls().flatMap(
-    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
-  );
-}
-function compileHelpers(bodies, errorPath, inherit) {
-  let defines = inherit?.defines ?? Defines.EMPTY;
-  const includes3 = new Map(inherit?.literalIncludes);
-  for (const [name, body] of Object.entries(bodies)) {
-    try {
-      const parsed2 = SYNTAX_ENGINE.parse(
-        `{{ define "${name}" }}${body}{{ end }}`,
-        defines
-      );
-      defines = parsed2.defines();
-      const names = literalIncludes(parsed2);
-      if (names.length)
-        includes3.set(name, { path: `${errorPath}.${name}`, names });
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${errorPath}.${name}: ${e.message}`,
-        { cause: e }
-      );
-    }
-  }
-  return {
-    defines,
-    localNames: inherit ? Object.keys(bodies) : [],
-    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
-    literalIncludes: includes3
-  };
-}
-var sharedScopes = /* @__PURE__ */ new WeakMap();
-function sharedHelpers(bodies) {
-  const known2 = sharedScopes.get(bodies);
-  if (known2) return known2;
-  const scope = compileHelpers(bodies, "helpers");
-  sharedScopes.set(bodies, scope);
-  return scope;
-}
-function parseInScope(engine, src, scope) {
-  const parsed2 = engine.parse(src, scope?.defines);
-  const defines = parsed2.defines();
-  const check = (names, via) => {
-    for (const name of names) {
-      if (!defines.has(name))
-        throw new Error(`include: template "${name}" is not defined${via}`);
-    }
-  };
-  check(literalIncludes(parsed2), "");
-  if (scope?.literalIncludes.size) {
-    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
-    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
-      const called = scope.literalIncludes.get(name);
-      if (called) check(called.names, ` in ${called.path}`);
-    }
-  }
-  return parsed2;
-}
 
 // src/template-engine/layout.ts
 init_globals();
@@ -96931,7 +97541,6 @@ function sourcePathAt(source2, at) {
     );
   return joined2;
 }
-var ownsPartials = (seg2) => Object.keys(seg2.partials).length > 0;
 var CACHE_POLICY = {
   ttl: (cache2) => ({ kind: "ttl", durationMs: parseDuration(cache2.ttl) }),
   watch_file: (cache2, _helpers, at) => ({
@@ -97147,22 +97756,14 @@ function compileDslConfig({
     },
     drawnAt
   });
-  const helpers = sharedHelpers(config.helpers);
-  const sources = /* @__PURE__ */ new Map();
-  const parse3 = (src, scope = helpers) => {
-    const parsed2 = parseInScope(engine, src, scope);
-    sources.set(parsed2, src);
-    return parsed2;
-  };
-  const sharedTemplates = /* @__PURE__ */ new Map();
-  const parseShared = (src) => {
-    const known2 = sharedTemplates.get(src);
-    if (known2 !== void 0) return known2;
-    const parsed2 = parse3(src);
-    sharedTemplates.set(src, parsed2);
-    return parsed2;
-  };
-  const parseIn = (scope) => (src) => parse3(src, scope);
+  const built = compileTemplates(engine, { config, rules });
+  if (built.kind === "failed")
+    throw new Error(
+      `a validated config failed the compile stage: ${built.issues.map((i) => i.message).join("; ")}`
+    );
+  const { table } = built;
+  const sources = table.sources;
+  const parseShared = table.shared;
   const stateKeyToVar = new Map(stateReads);
   actionRuntime.compiled = compileActions(
     parseShared,
@@ -97175,36 +97776,14 @@ function compileDslConfig({
     null
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
-    const read3 = ownsPartials(seg2) ? parseIn(
-      compileHelpers(seg2.partials, `segments.${segName}.partials`, helpers)
-    ) : parseShared;
-    const parseField = (src, field2) => {
-      try {
-        return read3(src);
-      } catch (e) {
-        throw new Error(
-          `Template parse error in segments.${segName}.${field2}: ${e.message}`,
-          { cause: e }
-        );
-      }
-    };
+    const read3 = (src) => src === void 0 ? void 0 : table.segment(segName, src);
     compiled2[segName] = {
-      when: seg2.when !== void 0 ? parseField(seg2.when, "when") : void 0,
-      template: parseField(seg2.template, "template"),
-      bg: seg2.bg !== void 0 ? parseField(seg2.bg, "bg") : void 0,
-      fg: seg2.fg !== void 0 ? parseField(seg2.fg, "fg") : void 0
+      when: read3(seg2.when),
+      template: table.segment(segName, seg2.template),
+      bg: read3(seg2.bg),
+      fg: read3(seg2.fg)
     };
   }
-  const parseNodeField = (src, path42, field2) => {
-    try {
-      return parseShared(src);
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${path42}.${field2}: ${e.message}`,
-        { cause: e }
-      );
-    }
-  };
   const implied = /* @__PURE__ */ new Map();
   const resolvedSettings = (node) => {
     const segment = config.segments[node.name];
@@ -97263,8 +97842,8 @@ function compileDslConfig({
         path: path42,
         at,
         preset,
-        when: node.when === void 0 ? void 0 : parseNodeField(node.when, path42, "when"),
-        parse: (src, field2) => parseNodeField(src, path42, field2),
+        when: node.when === void 0 ? void 0 : parseShared(node.when),
+        parse: parseShared,
         compileChild: compileNode,
         placementSettings: resolvedSettings
       };
@@ -97286,7 +97865,7 @@ function compileDslConfig({
     const seen = slotRules.get(authored);
     slotRules.set(
       authored,
-      seen === void 0 ? { where, template: parseExpressionSlot(parse3, where, authored) } : { where: `${seen.where}, ${where}`, template: seen.template }
+      seen === void 0 ? { where, template: parseShared(authored) } : { where: `${seen.where}, ${where}`, template: seen.template }
     );
   }
   const instantNames = new Set(projections.map(([name]) => name));
@@ -97359,15 +97938,6 @@ var layoutGates = (segments) => (root) => {
     ...node.kind === "segment" && segments[node.name].when !== void 0 ? [segments[node.name].when] : []
   ]);
 };
-function parseExpressionSlot(parse3, path42, source2) {
-  try {
-    return parse3(source2);
-  } catch (e) {
-    throw new Error(
-      `${path42} is not a valid template: ${e instanceof Error ? e.message : String(e)}`
-    );
-  }
-}
 function placementsUnder(node) {
   return segmentsUnder(node).filter((segment) => !isEditNamespaced(segment.name)).map((segment) => segment.placement.id);
 }
@@ -97718,436 +98288,6 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
   } finally {
     __callDispose(_stack, _error, _hasError);
   }
-}
-
-// src/daemon/foundations/gates.ts
-init_globals();
-
-// src/daemon/foundations/config-validators.ts
-init_globals();
-
-// src/daemon/foundations/validator-registry.ts
-init_globals();
-var INT_RE = /^-?\d+$/;
-function makeAllowListValidator(allowed, label3, wire = "set-state") {
-  const refused3 = allowed.filter((option) => clickValue.parse(option) === null);
-  if (refused3.length)
-    throw new Error(
-      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused3.map((option) => JSON.stringify(option)).join(", ")}`
-    );
-  const allowedSet = new Set(allowed);
-  const allowedList = [...allowed];
-  return (raw) => {
-    if (!raw) return { ok: false, reason: `${label3} value is required` };
-    if (!allowedSet.has(raw)) {
-      return {
-        ok: false,
-        reason: `unknown ${label3} "${raw}" (have: ${allowedList.join(", ")})`
-      };
-    }
-    return { ok: true, value: raw };
-  };
-}
-function makeIntValidator(label3) {
-  return (raw) => {
-    if (!raw) return { ok: false, reason: `${label3} value is required` };
-    if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
-    }
-    const neg = raw[0] === "-";
-    const digits = (neg ? raw.slice(1) : raw).replace(/^0+/, "");
-    if (digits === "") return { ok: true, value: "0" };
-    return { ok: true, value: neg ? `-${digits}` : digits };
-  };
-}
-function makeRangeValidator(min2, max2, label3) {
-  return (raw) => {
-    if (!raw) return { ok: false, reason: `${label3} value is required` };
-    if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
-    }
-    const clamped = Math.max(min2, Math.min(max2, parseInt(raw, 10)));
-    return { ok: true, value: String(clamped) };
-  };
-}
-function mergeKeySpecs(key, specs, space) {
-  const ranges = specs.filter((s) => s.kind === "range");
-  const hasInt = specs.some((s) => s.kind === "int");
-  const allowed = specs.flatMap(
-    (s) => s.kind === "allow-list" ? s.allowed : []
-  );
-  const parsed2 = specs.find((s) => s.kind === "domain");
-  if (parsed2 !== void 0) {
-    const { domain: domain2 } = parsed2;
-    if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
-      throw new Error(
-        `${space.noun} action table: key "${key}" is declared with incompatible value domains`
-      );
-    }
-    const outside = allowed.find(
-      (value) => clickValue.parse(value) === null || domain2.parse(value) === null
-    );
-    if (outside !== void 0) {
-      throw new Error(
-        `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
-      );
-    }
-    return parsed2;
-  }
-  if (ranges.length === 0 && !hasInt) {
-    return { kind: "allow-list", allowed: [...new Set(allowed)] };
-  }
-  const nonInt = allowed.filter((v) => !INT_RE.test(v));
-  if (nonInt.length > 0) {
-    throw new Error(
-      `${space.noun} action table: key "${key}" is an integer spec (a paged cursor or a bounded value) but a click writes non-integer value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key shape \u2014 point that click at a distinct key, or write an integer.`
-    );
-  }
-  if (hasInt && ranges.length > 0) {
-    throw new Error(
-      `${space.noun} action table: key "${key}" is declared as both a paged cursor (int) and a bounded value (range) \u2014 a ${space.noun} key has one key shape. Use distinct keys.`
-    );
-  }
-  if (ranges.length > 0) {
-    const min2 = Math.min(...ranges.map((r) => r.min));
-    const max2 = Math.max(...ranges.map((r) => r.max));
-    const outOfRange = allowed.filter((v) => {
-      const n = parseInt(v, 10);
-      return n < min2 || n > max2;
-    });
-    if (outOfRange.length > 0) {
-      throw new Error(
-        `${space.noun} action table: key "${key}" is a bounded range [${min2},${max2}] but a click writes out-of-range value(s) to it (${outOfRange.join(", ")}). The range gate would clamp them, storing a different value than the click renders \u2014 write an in-range integer, or point that click at a distinct key.`
-      );
-    }
-    return { kind: "range", min: min2, max: max2 };
-  }
-  return { kind: "int" };
-}
-var STATE_KEYS = { noun: "state", wire: VERB_SET_STATE };
-var CONFIG_KEYS = { noun: "config", wire: VERB_SET_CONFIG };
-function validatorForSpec(key, spec, space) {
-  switch (spec.kind) {
-    case "domain":
-      return (raw) => {
-        const value = spec.domain.parse(raw);
-        return value === null ? {
-          ok: false,
-          reason: `${space.noun} "${key}" expects ${spec.domain.description}, got ${JSON.stringify(raw)}`
-        } : { ok: true, value };
-      };
-    case "int":
-      return makeIntValidator(`menu page "${key}"`);
-    case "range":
-      return makeRangeValidator(
-        spec.min,
-        spec.max,
-        `${space.noun} stepper "${key}"`
-      );
-    case "allow-list":
-      return makeAllowListValidator(
-        spec.allowed,
-        `${space.noun} "${key}"`,
-        space.wire
-      );
-  }
-}
-function mergeContributions(contributions, space) {
-  const byKey = /* @__PURE__ */ new Map();
-  for (const { key, spec } of contributions) {
-    const specs = byKey.get(key);
-    if (specs) specs.push(spec);
-    else byKey.set(key, [spec]);
-  }
-  return [...byKey].map(([key, specs]) => ({
-    key,
-    spec: mergeKeySpecs(key, specs, space)
-  }));
-}
-function createGate(baseline, daemonWide, derived3, space) {
-  const validators = new Map(Object.entries(baseline));
-  const ranges = /* @__PURE__ */ new Map();
-  const daemonKeys = new Set(daemonWide.map((d) => d.key));
-  const domain2 = {
-    int: "a paged cursor (int)",
-    range: "a bounded value (range)",
-    domain: "a parsed value domain"
-  };
-  for (const { key, spec } of derived3) {
-    if (daemonKeys.has(key) && spec.kind !== "allow-list") {
-      throw new Error(
-        `${space.noun} gate: key "${key}" is written by the daemon's own links as one of a list of values, and cannot be declared as ${domain2[spec.kind]}. Use a distinct key.`
-      );
-    }
-  }
-  const contributions = [
-    ...daemonWide.map(({ key, allowed }) => ({
-      key,
-      spec: { kind: "allow-list", allowed }
-    })),
-    ...derived3
-  ];
-  for (const { key, spec } of mergeContributions(contributions, space)) {
-    if (clickValue.parse(key) === null)
-      throw new Error(
-        `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`
-      );
-    if (Object.hasOwn(baseline, key)) {
-      throw new Error(
-        `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`
-      );
-    }
-    validators.set(key, validatorForSpec(key, spec, space));
-    if (spec.kind === "range") {
-      ranges.set(key, { min: spec.min, max: spec.max });
-    }
-  }
-  return {
-    validate(key, rawValue) {
-      const validator = validators.get(key);
-      if (!validator) {
-        return {
-          ok: false,
-          reason: `unknown ${space.noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`
-        };
-      }
-      if (clickValue.parse(rawValue) === null)
-        return {
-          ok: false,
-          reason: `${space.noun} value is required and ${clickValue.rule}`
-        };
-      return validator(rawValue);
-    },
-    listKeys: () => [...validators.keys()],
-    rangeParamsFor: (key) => ranges.get(key) ?? null
-  };
-}
-function createKeyspace(baseline, space, derive) {
-  const daemonWide = [];
-  let epoch = 0;
-  const gates = /* @__PURE__ */ new WeakMap();
-  return {
-    register(key, allowed) {
-      const contribution = { key, allowed };
-      createGate(baseline, [contribution], [], space);
-      daemonWide.push(contribution);
-      epoch++;
-      let active2 = true;
-      return () => {
-        if (!active2) return;
-        active2 = false;
-        daemonWide.splice(daemonWide.indexOf(contribution), 1);
-        epoch++;
-      };
-    },
-    gateFor(config) {
-      const held = gates.get(config);
-      if (held?.epoch === epoch) return held.gate;
-      const gate2 = createGate(baseline, daemonWide, derive(config), space);
-      gates.set(config, { epoch, gate: gate2 });
-      return gate2;
-    }
-  };
-}
-
-// src/daemon/foundations/config-validators.ts
-function makeConfigKeyspace() {
-  return createKeyspace({}, CONFIG_KEYS, deriveConfigActionValidators);
-}
-function actionKeySpecs(a, perConfigDomains) {
-  if (!("persist" in a)) return [];
-  if ("to" in a) {
-    return [{ key: a.persist, spec: { kind: "allow-list", allowed: [a.to] } }];
-  }
-  if ("from" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: resolveOptionDomain(a.from, perConfigDomains).members
-        }
-      }
-    ];
-  }
-  if ("cycle" in a) {
-    return [{ key: a.persist, spec: { kind: "allow-list", allowed: a.cycle } }];
-  }
-  if ("removeSegment" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: [encodeLayoutOp({ op: "remove", target: a.removeSegment })]
-        }
-      }
-    ];
-  }
-  if ("insertSegment" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: [
-            encodeLayoutOp({
-              op: "insert",
-              segment: a.insertSegment,
-              anchor: a.anchor,
-              relation: a.relation
-            })
-          ]
-        }
-      }
-    ];
-  }
-  if ("insertSegmentFrom" in a) {
-    return [
-      {
-        key: a.persist,
-        spec: {
-          kind: "allow-list",
-          allowed: resolveOptionDomain(
-            a.insertSegmentFrom,
-            perConfigDomains
-          ).members.map(
-            (segment) => encodeLayoutOp({
-              op: "insert",
-              segment,
-              anchor: a.anchor,
-              relation: a.relation
-            })
-          )
-        }
-      }
-    ];
-  }
-  return [
-    {
-      key: a.persist,
-      spec: { kind: "range", min: a.min, max: a.max }
-    }
-  ];
-}
-function clearableContributions(config) {
-  const keys3 = /* @__PURE__ */ new Set();
-  for (const a of Object.values(config.actions)) {
-    if ("reset" in a) keys3.add(a.reset);
-    const target = "persist" in a ? parsePersistTarget(a.persist) : null;
-    if (target?.scope === "preset-root") keys3.add(presetRootKey(target.preset));
-  }
-  return [...keys3].map((key) => ({
-    key,
-    spec: { kind: "allow-list", allowed: [] }
-  }));
-}
-function actionContributions(config) {
-  const perConfigDomains = configOptionDomains(config);
-  return [
-    ...clearableContributions(config),
-    ...Object.values(config.actions).flatMap(
-      (a) => actionKeySpecs(a, perConfigDomains)
-    )
-  ];
-}
-function deriveConfigActionValidators(config) {
-  return mergeContributions(actionContributions(config), CONFIG_KEYS);
-}
-
-// src/daemon/foundations/state-validators.ts
-init_globals();
-var RESOLVABLE_ENDCAPS = new Set(ENDCAPS_SHAPES);
-var validateTheme = (raw) => {
-  if (!raw) return { ok: false, reason: "theme name is required" };
-  if (installedTheme(raw) === null) {
-    return {
-      ok: false,
-      reason: `unknown theme "${raw}" (have ${installedThemesNote()})`
-    };
-  }
-  return { ok: true, value: raw };
-};
-var validateEndcaps = (raw) => {
-  if (!raw) return { ok: false, reason: "endcaps name is required" };
-  if (!RESOLVABLE_ENDCAPS.has(raw)) {
-    return {
-      ok: false,
-      reason: `unknown endcaps "${raw}" (have: ${ENDCAPS_SHAPES.join(", ")})`
-    };
-  }
-  return { ok: true, value: raw };
-};
-var BASELINE = {
-  endcaps: validateEndcaps,
-  theme: validateTheme
-};
-function makeStateKeyspace() {
-  return createKeyspace(BASELINE, STATE_KEYS, deriveActionValidators);
-}
-function actionKeySpecs2(a, perConfigDomains, config) {
-  if (!("set" in a)) return [];
-  if ("to" in a) {
-    return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];
-  }
-  if ("from" in a) {
-    return [
-      {
-        key: a.set,
-        spec: {
-          kind: "allow-list",
-          allowed: resolveOptionDomain(a.from, perConfigDomains).members
-        }
-      }
-    ];
-  }
-  if ("toggleMember" in a) {
-    const domain2 = memberDomainOf(settingTable(config).rows.get(a.set));
-    if (domain2 === void 0)
-      throw new Error(`no multi-select setting at "${a.set}"`);
-    return [{ key: a.set, spec: { kind: "domain", domain: domain2 } }];
-  }
-  if ("int" in a) {
-    return [{ key: a.set, spec: { kind: "int" } }];
-  }
-  if ("cycle" in a) {
-    return [{ key: a.set, spec: { kind: "allow-list", allowed: a.cycle } }];
-  }
-  return [
-    {
-      key: a.set,
-      spec: { kind: "range", min: a.min, max: a.max }
-    }
-  ];
-}
-function dropBaselineAllowLists(contributions) {
-  return contributions.filter(
-    (c) => c.spec.kind !== "allow-list" || !Object.hasOwn(BASELINE, c.key)
-  );
-}
-function actionContributions2(config) {
-  const perConfigDomains = configOptionDomains(config);
-  return dropBaselineAllowLists(
-    Object.values(config.actions).flatMap(
-      (a) => actionKeySpecs2(a, perConfigDomains, config)
-    )
-  );
-}
-function deriveActionValidators(config) {
-  return mergeContributions(actionContributions2(config), STATE_KEYS);
-}
-
-// src/daemon/foundations/gates.ts
-function deriveActionGates(gates, config) {
-  gates.state.gateFor(config);
-  gates.config.gateFor(config);
-}
-function createGates(held = { state: [], config: [] }) {
-  const state = makeStateKeyspace();
-  const config = makeConfigKeyspace();
-  for (const { key, allowed } of held.state) state.register(key, allowed);
-  for (const { key, allowed } of held.config) config.register(key, allowed);
-  return { state, config };
 }
 
 // src/dsl/view-source.ts
@@ -98703,7 +98843,8 @@ function pluginLoadLine(layers, {
 function configLoadedLine(entry, cause, settled) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  const { broken } = entry.state;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
@@ -98752,11 +98893,14 @@ function loadKey({ loaded, files, sources }) {
         ...plugins(loaded.installed),
         unreached: loaded.installed.unreached
       },
-      config: loaded.config,
+      // Gates not keyed: derived from the rest of the config, keyed here.
+      config: { ...loaded.config, gates: null },
       // [LAW:one-source-of-truth] Keyed by message: unlike a layer's own
       // diagnostics the drops ride the state, positions and all, so a state
       // kept across an edit that moved a drop would name the old line.
       dropped: loaded.dropped.map((e) => e.message),
+      // Keyed by message, as the drops are: they ride the state.
+      broken: loaded.broken.map((b) => b.message),
       // Not keyed: placed from the layers' own configs and inserts, keyed
       // above.
       placed: null
@@ -98873,12 +99017,13 @@ var LoadTable = class {
   }
 };
 function loadFacts({ loaded, files, sources }) {
-  const { layers, config, installed, dropped: dropped2 } = loaded;
+  const { layers, config, installed, dropped: dropped2, broken } = loaded;
   const userRaw = layers.find(({ path: path42 }) => path42 === files.user)?.raw ?? {};
   const projectRaw = layers.find(({ path: path42 }) => path42 === files.project)?.raw;
   return {
     config,
     dropped: dropped2,
+    broken,
     // What the menu's resets clear is the user layer's: they name no other.
     authoredRoots: userAuthoredRoots(layers, files.user),
     fileHeldSettings: fileHeldSettings(userRaw),
@@ -98928,7 +99073,6 @@ function buildRenderState(load, at, deps) {
     const probe2 = registry2.view();
     warnings.push(...declareDslVariables(config, probe2, at, VIEW_SCOPE));
     probe2.dispose();
-    deriveActionGates(deps.gates, config);
   } catch (err) {
     registry2.dispose();
     if (err instanceof ConfigError) warnings.push(...err.warnings);
@@ -99005,6 +99149,11 @@ var NO_WRITABLE_LAYERS = [];
 function writableRoles(access2) {
   return access2.kind === "available" ? access2.roles : NO_WRITABLE_LAYERS;
 }
+function presetSaveIssue(access2) {
+  if (access2.kind === "unavailable") return access2.error;
+  const [unread3] = access2.unreadable;
+  return unread3 === void 0 ? "" : unreadNeighbourWithholds(unread3.file);
+}
 function standaloneRequest(facts) {
   const requested = observable.box(facts, { deep: false });
   return {
@@ -99018,7 +99167,11 @@ function openView(state, facts, {
   source: sourceOf,
   changed,
   log,
-  configAccess = () => ({ kind: "available", roles: state.writable }),
+  configAccess = () => ({
+    kind: "available",
+    roles: state.writable,
+    unreadable: []
+  }),
   whole: whole2
 }, currentRequest) {
   const sessionId2 = facts.sighting.sessionId;
@@ -99624,13 +99777,14 @@ var RenderCache = class {
       };
     const error = [whole2, drawn].map((entry) => entry.fault ?? entry.lastError).find((thrown2) => thrown2 !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
-    for (const { role, path: path42, content } of held.snapshot.chain)
-      if (content.kind === "unreadable")
-        return {
-          kind: "unavailable",
-          error: `The ${role} config layer at ${path42} could not be read: ${content.error}`
-        };
-    return { kind: "available", roles: whole2.state.writable };
+    const { chain } = held.snapshot;
+    return {
+      kind: "available",
+      roles: chain.filter(({ content }) => writable(content)).map(({ role }) => role),
+      unreadable: chain.flatMap(
+        ({ path: path42, content }) => content.kind === "unreadable" ? [unreadableFile(path42, content.error)] : []
+      )
+    };
   }
   leaseOf(view) {
     const lease = this.viewReferences.get(view);
@@ -101332,6 +101486,7 @@ var DAEMON_KEYS = /* @__PURE__ */ new Set([
     themeDefault: true,
     configPath: true,
     layers: true,
+    presetSave: true,
     resumeCommand: true,
     term: true,
     session: true,
@@ -102255,6 +102410,26 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
         copy: configAccess.error
       }
     ] : [],
+    // A file the load left out, about that file: the bar draws the others.
+    // A file the host cannot read now is named too when the state drawn
+    // predates it (an edit's draft holds the files it was opened over).
+    // [LAW:no-silent-failure] While the latest load threw before judging any
+    // file, which files are broken is unknown: the bar shows that defect
+    // (above), and no list from an earlier load stands in for it.
+    ...(configAccess.kind === "available" ? [
+      // [LAW:one-source-of-truth] What the host reads now wins over
+      // what the drawn load read, which a draft can predate.
+      ...configAccess.unreadable,
+      ...state.broken.filter(
+        ({ file }) => !configAccess.unreadable.some((u) => u.file === file)
+      )
+    ] : []).map(
+      ({ file, message }) => ({
+        about: aboutSubject("broken", file),
+        text: message,
+        copy: message
+      })
+    ),
     ...state.dropped.map(
       (e) => ({
         about: aboutSubject("dropped", e.file),
@@ -102373,9 +102548,9 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
       ...said4,
       level: "unclassified"
     })),
-    ...standing2.map(({ about, warning }) => ({
+    ...standing2.map(({ about: about2, warning }) => ({
       level: "warning",
-      about,
+      about: about2,
       text: warning.message,
       copy: warning.message
     })),
@@ -102512,12 +102687,12 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
     ...warnings.map(({ tag: tag2 }) => tag2)
   ].join(",") || "-";
   const faults = [
-    ...errors2.map(({ about, text: text7 }) => faultAbout("error", about, text7)),
+    ...errors2.map(({ about: about2, text: text7 }) => faultAbout("error", about2, text7)),
     ...unclassified.map(
-      ({ about, text: text7 }) => faultAbout("unclassified", about, text7)
+      ({ about: about2, text: text7 }) => faultAbout("unclassified", about2, text7)
     ),
     ...standing2.map(
-      ({ about, warning }) => faultAbout("warning", about, warning.message)
+      ({ about: about2, warning }) => faultAbout("warning", about2, warning.message)
     ),
     ...warnings.map(
       ({ warning, subject }) => faultOf("warning", warning.kind, warning.message, subject)
@@ -102628,11 +102803,11 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
   };
 }
 var faultOf = (level, kind, message, subject) => ({ level, kind, subject, message });
-var faultAbout = (level, about, message) => faultOf(
+var faultAbout = (level, about2, message) => faultOf(
   level,
-  about.kind,
+  about2.kind,
   message,
-  about.rule === "subject" ? about.subject : void 0
+  about2.rule === "subject" ? about2.subject : void 0
 );
 var sessionConfigName = (session) => `sessions/${session}/${SESSION_FILES.config}`;
 var DAEMON_EVENT_LEVELS = {
@@ -105725,6 +105900,23 @@ function closingView(store, nestOf2, log) {
 
 // src/renderer/config-file-store.ts
 init_globals();
+
+// src/config/write-rule.ts
+init_globals();
+var loadForWrite = (source2, home) => loadSnapshot(source2, home, DEFAULT_DSL_CONFIG, { warned: () => {
+} });
+function writeRefusal(before, after, written2) {
+  const took = new Set(before.layers.map((l) => l.path));
+  const blamed = after.broken.filter(
+    (b) => written2.has(b.file) || took.has(b.file)
+  );
+  if (blamed.length === 0) return null;
+  return `refused: ${blamed.map(
+    ({ file, message }) => written2.has(file) ? `${file} would not load after this write \u2014 ${message}` : `this write would leave ${file} out of the bar \u2014 ${message}`
+  ).join("\n")}`;
+}
+
+// src/renderer/config-file-store.ts
 function persistValueText(key, raw) {
   const lifted = persistedValueOf(requireValueTarget(key), raw);
   if ("reason" in lifted) {
@@ -105908,33 +106100,36 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
 }
 function seenBy(layer, read3) {
   const held = (layers) => layers.flatMap((l) => {
-    const text7 = requireLayerText(l.path, read3(l.path));
-    return text7 === null ? [] : [heldLayer(l, text7)];
+    const content = read3(l.path);
+    return content.kind === "absent" ? [] : [{ ...l, content }];
   });
   const { chain } = layer.snapshot;
-  return {
+  const own = read3(layer.path);
+  let before;
+  const seen = {
     ...layer,
     below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
-    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role)))
+    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
+    before: () => before ??= chainOver(seen, own)
   };
+  return seen;
 }
-function heldLayer(layer, text7) {
+function heldLayer(layer, content) {
   return {
     role: layer.role,
     path: layer.path,
-    content: { kind: "text", text: text7 },
-    listed: layer.listed,
-    text: text7
+    content,
+    listed: layer.listed
   };
 }
 function heldSnapshot(into, layers) {
   return { ...into.snapshot, chain: layers };
 }
 function commit2(store, into, before, after, promise) {
-  const will = loadOrRefuse(into, after);
-  let held;
-  const was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
-  refuseNewDrops(into, was, will);
+  const will = chainOver(into, contentOfText(after));
+  const was = into.before;
+  refuseBreaking(into, was, will);
+  refuseNewDrops(was, will);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
@@ -105973,53 +106168,26 @@ function writtenOnly(into, read3) {
   }
 }
 function hiddenBy(into, was, will) {
-  if (was === null) return [];
+  if (leftOut(was, into.path)) return [];
   const drawn = new Set(changedPaths(topConfig(was), topConfig(will)));
   return changedPaths(
     writtenConfig(into, was),
     writtenConfig(into, will)
   ).filter((p2) => !drawn.has(p2));
 }
-function loadedOrNull(into, text7) {
-  try {
-    return chainOver(into, text7);
-  } catch (e) {
-    if (e instanceof ConfigError) return null;
-    throw e;
-  }
-}
 function inheritedOf(into) {
-  try {
-    return inheritedConfig(
-      heldSnapshot(into, into.below),
-      into.home,
-      DEFAULT_DSL_CONFIG
-    );
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: a layer beneath ${into.path} does not load \u2014 ${e.message}`
-    );
-  }
+  const before = into.before();
+  const beneath = new Set(into.below.map((l) => l.path));
+  return before.layers.filter((l) => beneath.has(l.path)).at(-1)?.config ?? before.base;
 }
-function chainOver(into, text7) {
-  return loadLayers(into, layersOver(into, text7));
+function chainOver(into, content) {
+  return loadLayers(into, layersOver(into, content));
 }
-function layersOver(into, text7) {
-  return [
-    ...into.below,
-    ...text7 !== null ? [heldLayer(into, text7)] : [],
-    ...into.above
-  ];
+function layersOver(into, content) {
+  return [...into.below, heldLayer(into, content), ...into.above];
 }
 function loadLayers(into, layers) {
-  return loadSnapshot(
-    heldSnapshot(into, layers),
-    into.home,
-    DEFAULT_DSL_CONFIG,
-    { warned: () => {
-    } }
-  );
+  return loadForWrite(heldSnapshot(into, layers), into.home);
 }
 function writtenConfig(into, chain) {
   const upTo = /* @__PURE__ */ new Set([...into.below.map((l) => l.path), into.path]);
@@ -106044,27 +106212,26 @@ function isPlainObject4(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 function proveLoads(layer, text7, read3) {
-  return topConfig(loadOrRefuse(seenBy(layer, read3), text7));
+  const into = seenBy(layer, read3);
+  const will = chainOver(into, contentOfText(text7));
+  refuseBreaking(into, into.before, will);
+  return topConfig(will);
 }
-function loadOrRefuse(into, text7) {
-  try {
-    return chainOver(into, text7);
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: the config file would not load after this click \u2014 ${e.message}`
-    );
-  }
+var leftOut = (chain, file) => chain.broken.some((b) => b.file === file);
+function refuseBreaking(into, was, will) {
+  const refusal2 = writeRefusal(was(), will, /* @__PURE__ */ new Set([into.path]));
+  if (refusal2 !== null) throw new BadVerbArgs(refusal2);
 }
-function refuseNewDrops(into, was, will) {
-  if (will.dropped.length === 0) return;
+function refuseNewDrops(was, will) {
   const prior = was();
-  if (prior === null) return;
   const issuesOf = (chain) => chain.dropped.flatMap(
     (e) => e.issues.map((issue2) => ({ file: e.file, issue: issue2 }))
   );
   const held = new Set(
-    issuesOf(prior).map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
+    [
+      ...issuesOf(prior),
+      ...issuesOf(will).filter(({ file }) => leftOut(prior, file))
+    ].map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
   );
   const added = issuesOf(will).filter(
     ({ file, issue: issue2 }) => !held.has(`${file}\0${issue2.message}`)
@@ -106102,14 +106269,7 @@ function barAt(store, layer, at) {
   return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
 }
 function barOver(into, text7, at) {
-  try {
-    return loadLayers(into, chainAt(layersOver(into, text7), at)).config;
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    throw new BadVerbArgs(
-      `refused: the files up to ${levelName(at)} do not load \u2014 ${e.message}`
-    );
-  }
+  return loadLayers(into, chainAt(layersOver(into, contentOfText(text7)), at)).config;
 }
 var levelName = (at) => at === "every" ? "every level" : `the ${at} level`;
 function writeSettings(store, layer, pairs3, placements, promise) {
@@ -106209,6 +106369,7 @@ function deleteValues(store, layer, keys3) {
   commit2(store, into, before, after, layerLetsGo);
 }
 var SAVED_PRESET_PREFIX = "custom-";
+var MINTED_NAME = new RegExp(`${SAVED_PRESET_PREFIX}\\d+`, "g");
 function presetKeys(doc) {
   const declared = nodeAt(doc, ["presets"]);
   return declared?.kind === "object" ? declared.entries.map((e) => e.key) : [];
@@ -106217,16 +106378,13 @@ function freePresetName(doc, under2, into) {
   const taken2 = /* @__PURE__ */ new Set([
     ...Object.keys(under2.presets),
     ...presetKeys(doc),
-    // Each layer above as the loader reads it (duplicate keys and all): the
-    // editor refuses files the loader renders.
-    ...into.above.flatMap((l) => {
-      const syntax = parseJson5Syntax(l.text);
-      if (syntax.kind === "invalid")
-        throw new BadVerbArgs(
-          `refused: ${l.path}, above ${into.path}, does not load \u2014 ${new ConfigError(l.path, [syntax.issue]).message}`
-        );
-      const presets = isPlainObject4(syntax.value) ? syntax.value.presets : void 0;
-      return isPlainObject4(presets) ? Object.keys(presets) : [];
+    // [LAW:single-enforcer] Every name a neighbour could declare, read off
+    // its text whether or not it loads: a minted name is never one a file
+    // holds, so fixing a broken file never merges two presets.
+    ...[...into.below, ...into.above].flatMap((l) => {
+      if (l.content.kind !== "text")
+        throw new BadVerbArgs(`refused: ${unreadNeighbourWithholds(l.path)}`);
+      return [...l.content.text.matchAll(MINTED_NAME)].map(([name]) => name);
     })
   ]);
   return Array.from(
@@ -106270,7 +106428,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const under2 = inheritedOf(into);
   const name = freePresetName(doc, under2, into);
   const own = ["presets", name];
-  const source2 = loadOrRefuse(into, before);
+  const source2 = chainOver(into, contentOfText(before));
   const visible = topConfig(source2);
   const preset = visible.presets[from];
   requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
@@ -106365,7 +106523,7 @@ function applyLayoutOp(store, layer, key, op, suffix) {
     op,
     suffix,
     () => {
-      const config = loadOrRefuse(into, authored).config;
+      const config = chainOver(into, contentOfText(authored)).config;
       return presetNames(config.presets).map(
         (preset) => presetRoot(config, preset).node
       );
@@ -106498,7 +106656,7 @@ var setState = (rest3, ctx) => writeState([{ pairs: rest3 }], ctx);
 function writeState(batches, ctx) {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = config.gates.state;
   const validated = [];
   const finalWrites = /* @__PURE__ */ new Map();
   const explicitWrites = /* @__PURE__ */ new Set();
@@ -106594,7 +106752,7 @@ var stepState = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const config = sessionConfig(ctx);
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = config.gates.state;
   const params = gate2.rangeParamsFor(key);
   if (!params) {
     throw new BadVerbArgs(
@@ -106753,7 +106911,7 @@ function sessionConfig(ctx) {
 }
 function menuContext(ctx, sid, config) {
   return {
-    gate: ctx.gates.state.gateFor(config)
+    gate: config.gates.state
   };
 }
 function nestOf(origin, config) {
@@ -106798,7 +106956,7 @@ var setConfig = (args, ctx) => {
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate2 = ctx.gates.config.gateFor(config);
+  const gate2 = config.gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `set-config: <key>/<value> is required (have keys: ${gate2.listKeys().join(", ")})`
@@ -106839,7 +106997,7 @@ var stepConfig = (args, ctx) => {
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin, ctx.session);
-  const gate2 = ctx.gates.config.gateFor(config);
+  const gate2 = config.gates.config;
   const params = gate2.rangeParamsFor(key);
   if (!params) {
     throw new BadVerbArgs(
@@ -107117,7 +107275,7 @@ var save = (args, ctx) => {
     ctx.finishEdit("save");
     return;
   }
-  const gate2 = ctx.gates.state.gateFor(drawn);
+  const gate2 = drawn.gates.state;
   const pairs3 = drafts.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
@@ -107184,7 +107342,7 @@ var savePreset = (args, ctx) => {
     config,
     (key) => ctx.sessionState.get(sid, key)
   );
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = config.gates.state;
   const picks = snapshot.picks.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save-preset: ${result.reason}`);
@@ -107256,7 +107414,7 @@ var resetConfig = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys3 } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known2 = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session)).listKeys();
+  const known2 = ctx.configFor(origin, ctx.session).gates.config.listKeys();
   const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known2.includes(k));
   if (unknown2.length > 0) {
     throw new BadVerbArgs(
@@ -107281,7 +107439,7 @@ var applyLayoutOp2 = (args, ctx) => {
     args: [key = "", opToken = ""]
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
+  const gate2 = ctx.configFor(origin, ctx.session).gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate2.listKeys().join(", ")})`
@@ -108175,7 +108333,8 @@ function sessionSource(deps) {
           ),
           picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
-          layers: layerFlags(writableRoles(configAccess()))
+          layers: layerFlags(writableRoles(configAccess())),
+          presetSave: presetSaveIssue(configAccess())
         },
         history: deps.history(sessionId2),
         back: deps.navigation(sessionId2, state.config)
@@ -108368,7 +108527,8 @@ function legacyGlobals(globals) {
 }
 function introspectConfig(state, settingsAnimation = true, settingsSchema) {
   if (!state) return null;
-  const config = authoredConfig(state.config);
+  const { gates: _gates, ...merged } = state.config;
+  const config = authoredConfig(merged);
   const projected = supportsHarmonySettings(settingsSchema) ? config : {
     ...config,
     globals: legacyGlobals(config.globals),
@@ -108886,7 +109046,6 @@ function bootedOf(boot) {
 function build(booted, attached, settingsChanged) {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
-  const gates = createGates();
   const time = new TurnTime();
   const now3 = () => time.at;
   const log = turnLog.add;
@@ -108908,7 +109067,6 @@ function build(booted, attached, settingsChanged) {
       editRevision: (origin, sid) => edits.revision(origin, sid),
       currentRequest: (session) => worldStates.requestOf(session),
       log,
-      gates,
       // [LAW:single-enforcer] What every session's view draws from: its payload
       // composed over its world state, its request, its picks and its
       // histories' depths.
@@ -108923,7 +109081,7 @@ function build(booted, attached, settingsChanged) {
           sessionId2,
           sessionState,
           {
-            gate: gates.state.gateFor(config)
+            gate: config.gates.state
           }
         )
       })
@@ -108994,7 +109152,6 @@ function build(booted, attached, settingsChanged) {
   );
   const verbCtx = {
     tick: () => time.tick,
-    gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
     locations: booted.locations,
@@ -118827,12 +118984,12 @@ init_globals();
 // src/claude-settings-read.ts
 init_globals();
 var import_node_path19 = __toESM(require_path_browserify(), 1);
-var cannotRead = (settingsPath, e) => new Error(`cannot read ${settingsPath}: ${messageOf(e)}`, { cause: e });
+var cannotRead = (settingsPath, e) => new Error(`cannot read ${settingsPath}: ${messageOf2(e)}`, { cause: e });
 function readClaudeSettingsText(settingsPath) {
   try {
     return readTextIfPresent(settingsPath);
   } catch (error) {
-    throw new Error(`cannot read ${messageOf(error)}`, { cause: error });
+    throw new Error(`cannot read ${messageOf2(error)}`, { cause: error });
   }
 }
 function parseClaudeSettings(settingsPath, text7) {
@@ -118853,15 +119010,15 @@ function readClaudeSettingsOutcome(settingsPath) {
   try {
     text7 = readClaudeSettingsText(settingsPath);
   } catch (e) {
-    return failed(messageOf(e), "read");
+    return failed(messageOf2(e), "read");
   }
   try {
     return ok(parseClaudeSettings(settingsPath, text7).document);
   } catch (e) {
-    return failed(messageOf(e), "parse");
+    return failed(messageOf2(e), "parse");
   }
 }
-var messageOf = (e) => types.isNativeError(e) ? e.message : String(e);
+var messageOf2 = (e) => types.isNativeError(e) ? e.message : String(e);
 
 // src/daemon/cache/autocompact.ts
 var MAX_FILES = 64;
@@ -124257,19 +124414,27 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)
           return refused2("the configuration for this edit is no longer held");
-        const chain = snapshot.chain.map((layer) => {
+        const sides = snapshot.chain.map((layer) => {
           const rewrite = rewrites.get(entryOf4(resolvedTarget(layer.path)));
+          const now3 = contentAt(files.readText, layer.path);
           return {
-            ...layer,
-            content: contentOfText(
-              rewrite ? rewrite.will : files.readText(layer.path)
-            )
+            before: { ...layer, content: now3 },
+            after: {
+              ...layer,
+              content: rewrite ? contentOfText(rewrite.will) : now3
+            },
+            written: rewrite !== void 0
           };
         });
-        loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
-          warned: () => {
-          }
-        });
+        const load = (chain) => loadForWrite({ ...snapshot, chain }, home);
+        const refusal2 = writeRefusal(
+          load(sides.map((side) => side.before)),
+          load(sides.map((side) => side.after)),
+          new Set(
+            sides.flatMap((side) => side.written ? [side.after.path] : [])
+          )
+        );
+        if (refusal2 !== null) return refused2(refusal2);
       }
     for (const [entry, { file, was, will }] of [...rewrites]) {
       if (was !== null || will === null || !local.has(entry)) continue;
@@ -124364,6 +124529,16 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
     will: `${text7}${lead}${entry}
 `
   });
+}
+function contentAt(readText, file) {
+  try {
+    return contentOfText(readText(file));
+  } catch (e) {
+    return {
+      kind: "unreadable",
+      error: e instanceof Error ? e.message : String(e)
+    };
+  }
 }
 
 // src/daemon/renderer-wake.ts
@@ -125121,14 +125296,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     sayUnsettled(effect, outcome, deliveredOf(turn));
     return { settled: settled.then(() => outcome) };
   };
-  const record3 = (event, about, delivered) => {
+  const record3 = (event, about2, delivered) => {
     const head2 = [
       ["renderer", name],
       ...event === null ? [["input", "-"]] : [
         ["input", event.kind],
         ...factOf("sid", sessionOfEvent(event))
       ],
-      ...about,
+      ...about2,
       ...factOf("took", tookOf(delivered.turnMs))
     ];
     switch (delivered.kind) {
@@ -125249,13 +125424,13 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     });
     return { ...turn, stages: stages() };
   };
-  const recorded3 = async (at, make, about) => {
+  const recorded3 = async (at, make, about2) => {
     const taking = await taken2(make, daemonInput(at));
-    record3(taking.event, about, taking.turn);
+    record3(taking.event, about2, taking.turn);
     return taking;
   };
-  const deliver2 = async (make, about) => {
-    const { event, turn } = await recorded3("last", make, about);
+  const deliver2 = async (make, about2) => {
+    const { event, turn } = await recorded3("last", make, about2);
     faultOnBars(event, turn);
     return deliveredOf(turn);
   };
@@ -125339,7 +125514,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     answerClick,
     deliver: deliver2,
     // Its caller holds its outcome, and ends the renderer on its fault.
-    start: async (make, about) => (await recorded3("first", make, about)).turn,
+    start: async (make, about2) => (await recorded3("first", make, about2)).turn,
     command: command2,
     moved: moved2,
     stats,
@@ -126447,7 +126622,7 @@ var bundledJudge;
 var judge = () => bundledJudge ??= judgeOfBundled();
 function judgeOfBundled() {
   const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
-  const gate2 = makeStateKeyspace().gateFor(bundled);
+  const gate2 = stateGateOf(bundled);
   return {
     gate: gate2,
     keys: /* @__PURE__ */ new Set([...gate2.listKeys(), HOVER_KEY]),
@@ -126732,10 +126907,10 @@ var RendererRecordings = class {
 // src/daemon/held-slot.ts
 init_globals();
 var HeldSlot = class _HeldSlot {
-  constructor(clock, kind, about, left) {
+  constructor(clock, kind, about2, left) {
     this.clock = clock;
     this.kind = kind;
-    this.about = about;
+    this.about = about2;
     this.left = left;
   }
   clock;
@@ -126749,8 +126924,8 @@ var HeldSlot = class _HeldSlot {
     return new _HeldSlot(clock, kind, kind, left);
   }
   // One subject's slot among a kind's many.
-  static about(clock, kind, about, left) {
-    return new _HeldSlot(clock, kind, about, left);
+  static about(clock, kind, about2, left) {
+    return new _HeldSlot(clock, kind, about2, left);
   }
   event() {
     return typeof this.state === "string" ? null : this.state.event;
@@ -126822,10 +126997,10 @@ var HeldSlot = class _HeldSlot {
   }
 };
 var RecurringEvents = class {
-  constructor(clock, kind, about, shown, changed) {
+  constructor(clock, kind, about2, shown, changed) {
     this.clock = clock;
     this.kind = kind;
-    this.about = about;
+    this.about = about2;
     this.shown = shown;
     this.changed = changed;
   }
@@ -126842,9 +127017,9 @@ var RecurringEvents = class {
   // an event, so a closed family takes none, as a disposed slot takes none.
   occur(occurrence) {
     if (this.closed) return;
-    const about = this.about(occurrence);
-    const subject = this.subjects.get(about);
-    if (subject === void 0) return this.show(about, occurrence, 0);
+    const about2 = this.about(occurrence);
+    const subject = this.subjects.get(about2);
+    if (subject === void 0) return this.show(about2, occurrence, 0);
     subject.recurred++;
     subject.latest = occurrence;
   }
@@ -126863,28 +127038,28 @@ var RecurringEvents = class {
     this.closed = true;
     for (const { slot } of this.subjects.values()) slot.dispose();
   }
-  show(about, occurrence, more) {
+  show(about2, occurrence, more) {
     const event = this.shown(occurrence, more, instantAt(this.clock));
     if (this.closed) return;
     const subject = {
       slot: HeldSlot.about(
         this.clock,
         this.kind,
-        about,
-        () => this.left(about, subject)
+        about2,
+        () => this.left(about2, subject)
       ),
       recurred: 0,
       latest: occurrence
     };
-    this.subjects.set(about, subject);
+    this.subjects.set(about2, subject);
     subject.slot.hold(event);
     this.changed();
   }
   // With none counted since it was shown, the subject leaves every bar.
-  left(about, subject) {
+  left(about2, subject) {
     if (subject.recurred > 0)
-      return this.show(about, subject.latest, subject.recurred);
-    this.subjects.delete(about);
+      return this.show(about2, subject.latest, subject.recurred);
+    this.subjects.delete(about2);
     this.changed();
   }
 };
@@ -127252,7 +127427,7 @@ function discover(query, shared) {
     files
   );
   const places = chainPlaces(resolution, locations2).map(
-    (place) => contentAt(search, place, files)
+    (place) => contentAt2(search, place, files)
   );
   const chain = places.map(
     (at) => layerOf(at.role, at.path, at.content, locs.home, shared)
@@ -127286,7 +127461,7 @@ function discover(query, shared) {
     }
   };
 }
-function contentAt({ resolution, locations: locations2 }, place, files) {
+function contentAt2({ resolution, locations: locations2 }, place, files) {
   const at = (path42, content) => ({
     role: place.role,
     path: path42,
@@ -127853,7 +128028,7 @@ function createDaemon(inputs) {
   const unclassified = new RecurringEvents(
     clock,
     "unclassified",
-    ({ about }) => about,
+    ({ about: about2 }) => about2,
     ({ text: text7 }, more, at) => environmentOutput(
       joinedEvent(null, `${text7}${recurrence(more)}`, at),
       true
@@ -128344,9 +128519,9 @@ function createDaemon(inputs) {
     frameFeeds.switched(lanes);
     reconcileTmux();
   };
-  const retireFrom = (runtime, session, about) => runtime.renderer.deliver(
+  const retireFrom = (runtime, session, about2) => runtime.renderer.deliver(
     () => ({ kind: "event", event: { kind: "retire", session } }),
-    about
+    about2
   );
   function prepareRenderer(name, reported2, entry, engine = "node", bundleName = name) {
     const stores = new RendererStores(name, sessionStores, {
@@ -128553,7 +128728,7 @@ function createDaemon(inputs) {
           );
           restateFaults();
         },
-        unclassified: (about, text7) => unclassified.occur({ about, text: text7 })
+        unclassified: (about2, text7) => unclassified.occur({ about: about2, text: text7 })
       }
     );
     stores.connect({
@@ -130390,7 +130565,7 @@ var ObserverServer = class {
 };
 
 // src/daemon/tmux-server-observer.ts
-var messageOf2 = (err) => err instanceof Error ? err.message : String(err);
+var messageOf3 = (err) => err instanceof Error ? err.message : String(err);
 function productionTmuxServerObserver(launcher, node, bundle, tmp) {
   return {
     observe(socket, events2) {
@@ -130400,7 +130575,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
         directory = mkdtempSync((0, import_node_path35.join)(tmp, "ccb-o-"));
       } catch (err) {
         events2.lost(
-          "could not create the tmux observer lifeline: " + messageOf2(err)
+          "could not create the tmux observer lifeline: " + messageOf3(err)
         );
         return () => {
         };
@@ -130420,7 +130595,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
           crlfDelay: Infinity
         });
         reader.on("error", (err) => {
-          if (candidate === peer) finish(messageOf2(err));
+          if (candidate === peer) finish(messageOf3(err));
         });
         candidate.on("close", () => {
           waiting.delete(candidate);
@@ -130455,7 +130630,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
               finish(event[1] || "tmux guardian ended");
             } else throw new Error("unknown tmux guardian event");
           } catch (err) {
-            finish(messageOf2(err));
+            finish(messageOf3(err));
           }
         });
       });
@@ -130487,7 +130662,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
             () => lease.retire()
           );
       }
-      host.on("error", (err) => finish(messageOf2(err)));
+      host.on("error", (err) => finish(messageOf3(err)));
       host.listen(endpoint, () => {
         if (retired || ended) {
           stopListening();
