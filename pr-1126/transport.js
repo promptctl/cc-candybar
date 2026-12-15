@@ -117,7 +117,7 @@ var require_events = __commonJS({
       EventEmitter3.init.call(this);
     }
     module.exports = EventEmitter3;
-    module.exports.once = once2;
+    module.exports.once = once3;
     EventEmitter3.EventEmitter = EventEmitter3;
     EventEmitter3.prototype._events = void 0;
     EventEmitter3.prototype._eventsCount = 0;
@@ -262,7 +262,7 @@ var require_events = __commonJS({
       state.wrapFn = wrapped2;
       return wrapped2;
     }
-    EventEmitter3.prototype.once = function once3(type3, listener) {
+    EventEmitter3.prototype.once = function once4(type3, listener) {
       checkListener(listener);
       this.on(type3, _onceWrap(this, type3, listener));
       return this;
@@ -411,7 +411,7 @@ var require_events = __commonJS({
       }
       return ret;
     }
-    function once2(emitter2, name) {
+    function once3(emitter2, name) {
       return new Promise(function(resolve2, reject2) {
         function errorListener(err) {
           emitter2.removeListener(name, resolver);
@@ -13111,8 +13111,8 @@ var require_lib = __commonJS({
       const more = guard2 ? altsSource(alts, extglob, nodot, tail, false) : body;
       if (more === body)
         return "(?:" + body + ")" + (type3 === 42 ? "*" : "+");
-      const once2 = "(?:" + body + ")(?:" + more + ")*";
-      return type3 === 42 ? "(?:" + once2 + ")?" : once2;
+      const once3 = "(?:" + body + ")(?:" + more + ")*";
+      return type3 === 42 ? "(?:" + once3 + ")?" : once3;
     };
     var compile = (pattern2, extglob, nodot, tail, segStart) => {
       const length = pattern2.length;
@@ -17760,7 +17760,7 @@ var require_end_of_stream = __commonJS({
     var process = (init_process(), __toCommonJS(process_exports));
     var { AbortError, codes } = require_errors3();
     var { ERR_INVALID_ARG_TYPE, ERR_STREAM_PREMATURE_CLOSE } = codes;
-    var { kEmptyObject, once: once2 } = require_util4();
+    var { kEmptyObject, once: once3 } = require_util4();
     var { validateAbortSignal, validateFunction, validateObject, validateBoolean } = require_validators3();
     var { Promise: Promise2, PromisePrototypeThen, SymbolDispose } = require_primordials2();
     var {
@@ -17797,7 +17797,7 @@ var require_end_of_stream = __commonJS({
       }
       validateFunction(callback, "callback");
       validateAbortSignal(options.signal, "options.signal");
-      callback = once2(callback);
+      callback = once3(callback);
       if (isReadableStream(stream) || isWritableStream(stream)) {
         return eosWeb(stream, options, callback);
       }
@@ -17936,7 +17936,7 @@ var require_end_of_stream = __commonJS({
           addAbortListener = addAbortListener || require_util4().addAbortListener;
           const disposable = addAbortListener(options.signal, abort);
           const originalCallback = callback;
-          callback = once2((...args) => {
+          callback = once3((...args) => {
             disposable[SymbolDispose]();
             originalCallback.apply(stream, args);
           });
@@ -17963,7 +17963,7 @@ var require_end_of_stream = __commonJS({
           addAbortListener = addAbortListener || require_util4().addAbortListener;
           const disposable = addAbortListener(options.signal, abort);
           const originalCallback = callback;
-          callback = once2((...args) => {
+          callback = once3((...args) => {
             disposable[SymbolDispose]();
             originalCallback.apply(stream, args);
           });
@@ -21180,7 +21180,7 @@ var require_pipeline = __commonJS({
     var process = (init_process(), __toCommonJS(process_exports));
     var { ArrayIsArray, Promise: Promise2, SymbolAsyncIterator, SymbolDispose } = require_primordials2();
     var eos = require_end_of_stream();
-    var { once: once2 } = require_util4();
+    var { once: once3 } = require_util4();
     var destroyImpl = require_destroy();
     var Duplex = require_duplex();
     var {
@@ -21332,7 +21332,7 @@ var require_pipeline = __commonJS({
       }
     }
     function pipeline(...streams) {
-      return pipelineImpl(streams, once2(popCallback(streams)));
+      return pipelineImpl(streams, once3(popCallback(streams)));
     }
     function pipelineImpl(streams, callback, opts) {
       if (streams.length === 1 && ArrayIsArray(streams[0])) {
@@ -39856,17 +39856,17 @@ var USAGE_KEYS = [
   "cache_read_input_tokens"
 ];
 function tokenCountsOf(count2) {
-  const counts = { ...NO_TOKENS };
+  const counts2 = { ...NO_TOKENS };
   let written2 = false;
   for (const key of USAGE_KEYS) {
     const value = count2(key);
     if (value === void 0 || value === null) continue;
     if (typeof value !== "number" || !Number.isFinite(value))
       return MALFORMED_USAGE;
-    counts[key] = value;
+    counts2[key] = value;
     written2 = true;
   }
-  return written2 ? counts : void 0;
+  return written2 ? counts2 : void 0;
 }
 var NO_TOKENS = {
   input_tokens: 0,
@@ -57262,8 +57262,8 @@ function shows(frame2, cell3) {
   return text7;
 }
 var seamCounts = new WeakMemo();
-function standsApart(placed3, shown, counts) {
-  const count2 = (text7) => counts.get(text7, (value) => graphemes(value).length);
+function standsApart(placed3, shown, counts2) {
+  const count2 = (text7) => counts2.get(text7, (value) => graphemes(value).length);
   const fuse = (left, right) => count2(left + right) < count2(left) + count2(right);
   const seams = (texts, i) => {
     const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
@@ -70881,7 +70881,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     return ANIMATION_SPEEDS[globals.nativeSpeed];
   });
   const start = Timeline.at(clock, wall);
-  const alive = [
+  const alive2 = [
     ...previous2?.tracks ?? [],
     ...oldDeal?.origin === scope ? oldDeal.tracks : []
   ].filter((track2) => {
@@ -70892,7 +70892,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
   const sessionHold = clock.playing ? clock.rate / frames.drawingFps(session) : 0;
   return (change, values2, reselected, dealt) => {
     const transitions = values2.get("transitions") === "true";
-    const tracks = new Map(transitions ? alive.map((t2) => [t2.key, t2]) : []);
+    const tracks = new Map(transitions ? alive2.map((t2) => [t2.key, t2]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
       const value = values2.get(key) ?? null;
@@ -86806,49 +86806,80 @@ var parseIssue = (at, e) => ({
   at,
   message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`
 });
-function compileTemplates(engine, input) {
+var once2 = (make) => {
+  let made;
+  return () => (made ??= { value: make() }).value;
+};
+function foldSites(input, fold) {
   const { config } = input;
   const issues = [];
-  const sources = /* @__PURE__ */ new Map();
-  let helpers;
+  const helpers = once2(() => compileHelpers(config.helpers, "helpers"));
+  let shared;
   try {
-    helpers = compileHelpers(config.helpers, "helpers");
+    shared = {
+      state: fold.open({ bodies: [config.helpers], compile: helpers }),
+      sources: /* @__PURE__ */ new Set()
+    };
   } catch (e) {
     return {
       kind: "failed",
       issues: [{ at: ["helpers"], message: messageOf(e) }]
     };
   }
-  const shared = /* @__PURE__ */ new Map();
-  const segments = /* @__PURE__ */ new Map();
-  const scopes = /* @__PURE__ */ new Map();
+  const scopes = /* @__PURE__ */ new Map([
+    [null, shared]
+  ]);
   for (const [name, seg2] of Object.entries(config.segments)) {
     if (!ownsPartials(seg2)) {
-      segments.set(name, shared);
+      scopes.set(name, shared);
       continue;
     }
     const at = ["segments", name, "partials"];
+    const compile = once2(
+      () => compileHelpers(seg2.partials, at.join("."), helpers())
+    );
     try {
-      scopes.set(name, compileHelpers(seg2.partials, at.join("."), helpers));
-      segments.set(name, /* @__PURE__ */ new Map());
+      scopes.set(name, {
+        state: fold.open({ bodies: [config.helpers, seg2.partials], compile }),
+        sources: /* @__PURE__ */ new Set()
+      });
     } catch (e) {
       issues.push({ at, message: messageOf(e) });
     }
   }
   for (const { segment, source: source2, at } of templateSites(input)) {
-    const scope = segment === null ? helpers : scopes.get(segment);
-    if (scope === void 0) continue;
-    const parsed2 = segment === null ? shared : segments.get(segment);
-    if (parsed2.has(source2)) continue;
+    const scope = scopes.get(segment);
+    if (scope === void 0 || scope.sources.has(source2)) continue;
     try {
-      const template = parseInScope(engine, source2, scope);
-      parsed2.set(source2, template);
-      sources.set(template, source2);
+      fold.parse(scope.state, source2);
+      scope.sources.add(source2);
     } catch (e) {
       issues.push(parseIssue(at, e));
     }
   }
-  if (issues.length > 0) return { kind: "failed", issues };
+  return issues.length > 0 ? { kind: "failed", issues } : { kind: "folded", scopes };
+}
+function compileTemplates(engine, input) {
+  const sources = /* @__PURE__ */ new Map();
+  const folded2 = foldSites(input, {
+    open: ({ compile }) => ({
+      helpers: compile(),
+      parsed: /* @__PURE__ */ new Map()
+    }),
+    parse: ({ helpers, parsed: parsed2 }, source2) => {
+      const template = parseInScope(engine, source2, helpers);
+      parsed2.set(source2, template);
+      sources.set(template, source2);
+    }
+  });
+  if (folded2.kind === "failed") return folded2;
+  const scopeOf3 = (segment) => {
+    const scope = folded2.scopes.get(segment);
+    if (scope === void 0)
+      throw new Error(`the compile stage parsed no segment "${segment}"`);
+    return scope.state;
+  };
+  const shared = scopeOf3(null);
   const lookup = (parsed2, source2) => {
     const template = parsed2.get(source2);
     if (template === void 0)
@@ -86860,14 +86891,9 @@ function compileTemplates(engine, input) {
   return {
     kind: "compiled",
     table: {
-      helpers,
-      shared: (source2) => lookup(shared, source2),
-      segment: (name, source2) => {
-        const parsed2 = segments.get(name);
-        if (parsed2 === void 0)
-          throw new Error(`the compile stage parsed no segment "${name}"`);
-        return lookup(parsed2, source2);
-      },
+      helpers: shared.helpers,
+      shared: (source2) => lookup(shared.parsed, source2),
+      segment: (name, source2) => lookup(scopeOf3(name).parsed, source2),
       sources
     }
   };
@@ -88489,81 +88515,48 @@ function templateInstants(basis) {
 
 // src/config/loader/judge-templates.ts
 var live = /* @__PURE__ */ new Map();
+var alive = (key) => (live.get(key) ?? []).filter((ref2) => ref2.deref() !== void 0);
 var forget = new FinalizationRegistry((key) => {
-  const refs = live.get(key)?.filter((ref2) => ref2.deref() !== void 0);
-  if (refs === void 0 || refs.length > 0) live.set(key, refs ?? []);
+  const refs = alive(key);
+  if (refs.length > 0) live.set(key, refs);
   else live.delete(key);
 });
 var held = /* @__PURE__ */ new WeakMap();
-var passedLive = (key) => (live.get(key) ?? []).flatMap((ref2) => ref2.deref() ?? []);
-var keyOf = (...bodies) => JSON.stringify(bodies.map((b) => Object.entries(b)));
-function scopeOver(key, compile) {
-  let helpers;
-  return {
-    key,
-    known: passedLive(key),
-    passed: /* @__PURE__ */ new Set(),
-    helpers: () => helpers ??= compile()
-  };
-}
+var counts = { parsed: 0, reused: 0 };
+var templateJudgement = () => ({ ...counts, scopes: live.size });
+var keyOf = (bodies) => JSON.stringify(bodies.map((b) => Object.entries(b)));
 function judgeTemplates(config) {
-  const bodies = { ...config.helpers };
-  const helpersKey = keyOf(bodies);
-  const shared = scopeOver(helpersKey, () => compileHelpers(bodies, "helpers"));
-  if (shared.known.length === 0) {
-    try {
-      shared.helpers();
-    } catch (e) {
-      return [{ at: ["helpers"], message: messageOf(e) }];
-    }
-  }
-  const issues = [];
-  const scopes = /* @__PURE__ */ new Map([[null, shared]]);
-  for (const [name, seg2] of Object.entries(config.segments)) {
-    if (!ownsPartials(seg2)) continue;
-    const at = ["segments", name, "partials"];
-    const scope = scopeOver(
-      keyOf(bodies, seg2.partials),
-      () => compileHelpers(seg2.partials, at.join("."), shared.helpers())
-    );
-    if (scope.known.length === 0) {
-      try {
-        scope.helpers();
-      } catch (e) {
-        issues.push({ at, message: messageOf(e) });
-        continue;
+  const helpers = { ...config.helpers };
+  const folded2 = foldSites(
+    { config: { ...config, helpers }, rules: authoredRules(config) },
+    {
+      // A scope a live config passed in holds those very bodies, which
+      // compiled; one no live config holds compiles before any text in it.
+      open: ({ bodies, compile }) => {
+        const key = keyOf(bodies);
+        const known2 = alive(key).flatMap((ref2) => ref2.deref() ?? []);
+        if (known2.length === 0) compile();
+        return { key, known: known2, helpers: compile };
+      },
+      parse: ({ known: known2, helpers: helpers2 }, source2) => {
+        if (known2.some((passed) => passed.has(source2))) {
+          counts.reused++;
+          return;
+        }
+        counts.parsed++;
+        parseInScope(SYNTAX_ENGINE, source2, helpers2());
       }
     }
-    scopes.set(name, scope);
-  }
-  for (const { segment, source: source2, at } of templateSites({
-    config,
-    rules: authoredRules(config)
-  })) {
-    const scope = scopes.get(segment);
-    if (scope === void 0 || scope.passed.has(source2)) continue;
-    if (!scope.known.some((passed2) => passed2.has(source2))) {
-      try {
-        parseInScope(SYNTAX_ENGINE, source2, scope.helpers());
-      } catch (e) {
-        issues.push(parseIssue(at, e));
-        continue;
-      }
-    }
-    scope.passed.add(source2);
-  }
-  if (issues.length > 0) return issues;
-  const passed = [...scopes.values()];
+  );
+  if (folded2.kind === "failed") return folded2.issues;
+  const scopes = [...new Set(folded2.scopes.values())];
   held.set(
     config,
-    passed.map((s) => s.passed)
+    scopes.map((s) => s.sources)
   );
-  for (const scope of passed) {
-    live.set(scope.key, [
-      ...(live.get(scope.key) ?? []).filter((ref2) => ref2.deref() !== void 0),
-      new WeakRef(scope.passed)
-    ]);
-    forget.register(scope.passed, scope.key);
+  for (const { state, sources } of scopes) {
+    live.set(state.key, [...alive(state.key), new WeakRef(sources)]);
+    forget.register(sources, state.key);
   }
   return [];
 }
@@ -98930,8 +98923,13 @@ function configLoadedLine(entry, cause, settled) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
   const { broken } = entry.state;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)} templates=${templatesOf(templateJudgement())}`;
 }
+var templatesOf = ({
+  parsed: parsed2,
+  reused,
+  scopes
+}) => `parsed:${parsed2},reused:${reused},scopes:${scopes}`;
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
 }
@@ -109575,7 +109573,7 @@ function clockOver(source2, report2) {
     if (remaining > 0) rearm(remaining);
     else arrived2();
   };
-  function once2(task, ms, fire, options) {
+  function once3(task, ms, fire, options) {
     finite2(task, ms);
     const callback = run2(task, fire);
     const deadline = source2.monotonic() + Math.max(0, ms);
@@ -109618,7 +109616,7 @@ function clockOver(source2, report2) {
   return {
     now: () => source2.now(),
     monotonic: () => source2.monotonic(),
-    after: once2,
+    after: once3,
     every: every2,
     defer: (task, fire) => source2.turn(run2(task, fire)),
     detach: (task, fire) => {
@@ -115043,8 +115041,8 @@ var TranscriptWindows = class {
     waiting: 0
   };
   stats() {
-    const { own, ...counts } = this.counts;
-    return { ...counts, shared: counts.reads - own };
+    const { own, ...counts2 } = this.counts;
+    return { ...counts2, shared: counts2.reads - own };
   }
   // The whole lines from `from.offset` (the start when `from` is undefined)
   // up to `end.size` (the end of the file when `end` is undefined), as
@@ -117285,12 +117283,12 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     const charge = { cost: price ?? 0, unpriced: price === null ? 1 : 0 };
     const model = entry.message.model ?? null;
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
-    const counts = tokenCounts(u);
+    const counts2 = tokenCounts(u);
     cost += charge.cost;
-    addBreakdown(breakdown, counts);
+    addBreakdown(breakdown, counts2);
     const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep3) continue;
-    days.record(key, response, { ...charge, ...counts });
+    days.record(key, response, { ...charge, ...counts2 });
   }
   return {
     entries: count2,
