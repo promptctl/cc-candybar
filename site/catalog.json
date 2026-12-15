@@ -1,0 +1,30 @@
+{
+  "recipes": {
+    "session": "recipes/session.json5",
+    "context": "recipes/context.json5",
+    "git": "recipes/git.json5",
+    "limits": "recipes/limits.json5",
+    "checks": "plugin-checks.json5",
+    "health": "plugin-health.json5",
+    "deploy": "plugin-deploy.json5",
+    "rollout": "plugin-rollout.json5",
+    "narrow": "recipes/narrow.json5",
+    "builder": "recipes/builder.json5"
+  },
+  "plugins": {
+    "deploy": {
+      "definition": "plugin.json5",
+      "data": "deploy.json"
+    },
+    "checks": {
+      "definition": "plugin.json5",
+      "data": "checks.json",
+      "program": "run.mjs"
+    },
+    "health": {
+      "definition": "plugin.json5",
+      "data": "health.json",
+      "program": "probe.mjs"
+    }
+  }
+}

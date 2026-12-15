@@ -1,7 +1,5 @@
-import { useState } from "react";
-import type { Files, Guide, Plugin } from "../guide-api";
-import kits from "../kits.json";
-import { read } from "./recipes";
+import type { Files, Plugin } from "../guide-api";
+import catalog from "../catalog.json";
 import { Icon } from "./icons";
 
 type Sample = Record<string, string | number>;
@@ -27,6 +25,7 @@ const examples: Record<
     initial: "Failed",
     choices: {
       "Start retry": { project: "tidepool", state: "running" },
+      Interrupted: { project: "tidepool", state: "stopped", signal: "SIGINT", seconds: 4 },
       "Tests passed": { project: "tidepool", state: "passed", code: 0, seconds: 19 },
     },
     run: () => 'node "${XDG_CONFIG_HOME:-$HOME/.config}/cc-candybar/plugins/checks/run.mjs" npm test',
@@ -47,33 +46,17 @@ const examples: Record<
   },
 };
 
-export type Library = Map<Plugin, Files>;
-export async function loadKits(guide: Guide): Promise<Library> {
-  return new Map(
-    await Promise.all(
-      (Object.keys(kits) as Plugin[]).map(async (name) => {
-        const entries = await Promise.all(
-          kits[name].map(async (file) => [file, await read(`plugins/${name}/${file}`)]),
-        );
-        const files: Files = Object.fromEntries(entries);
-        guide.installPlugin(name, files);
-        return [name, files] as const;
-      }),
-    ),
-  );
-}
-
 interface Props {
-  guide: Guide;
+  data: string;
+  change: (value: string) => void;
   name: Plugin;
   files: Files;
   copy: (text: string) => Promise<void>;
 }
 
-export function Feed({ guide, name, files, copy }: Props) {
-  const filename = name + ".json";
+export function Feed({ data, change, name, files, copy }: Props) {
+  const filename = catalog.plugins[name].data;
   const { initial, choices, run, use } = examples[name];
-  const [data, update] = useState(() => guide.data(name));
   const command = run(data.trim());
   const samples = [
     [initial, files[filename]!] as const,
@@ -84,14 +67,7 @@ export function Feed({ guide, name, files, copy }: Props) {
       <div className="options">
         <b>{filename}</b>
         {samples.map(([label, text]) => (
-          <button
-            key={label}
-            aria-pressed={text === data}
-            onClick={() => {
-              guide.setData(name, text);
-              update(text);
-            }}
-          >
+          <button key={label} aria-pressed={text === data} onClick={() => change(text)}>
             {label}
           </button>
         ))}

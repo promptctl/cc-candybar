@@ -51,7 +51,6 @@ import {
   appendTranscript,
   installPlugin,
   setData,
-  data,
   currentConfig,
   writeConfig,
   newTranscript,
@@ -100,7 +99,7 @@ let t = 0; // scenario seconds
 let speed = 1;
 let playing = true;
 let serial = 0;
-let endedAt: number | null = null; // when the scenario reached its end, while it holds the last frame
+let endHold = 0; // milliseconds spent playing the final frame
 
 const nowSec = (): number => Date.now() / 1000;
 // A moment of the scenario on the clock: `at` seconds into it is `t - at` seconds ago.
@@ -119,6 +118,7 @@ seedWorld(onClock(INITIAL_REPO) as RepoState);
 // [LAW:effects-at-boundaries] Each preview owns its daemon, session picks,
 // watchers and ephemeral stores. Seeking within a recording keeps them alive.
 function preview() {
+  // [LAW:single-enforcer] The daemon and clock report failures to the same inbox.
   const world = daemonWorld(
     (host, clock) => new DaemonLog(daemonPaths(host).log, clock),
   );
@@ -255,7 +255,7 @@ function happen(step: Step): void {
 
 /** Put the session at `seconds` into the scenario: everything before it has happened. */
 function startAt(seconds: number): void {
-  endedAt = null;
+  endHold = 0;
   transcript = newTranscript(sessionId);
   moment = INITIAL_MOMENT;
   prompt = "";
@@ -290,9 +290,9 @@ function hookData(): ClaudeHookData {
       used_percentage: used,
       remaining_percentage: 100 - used,
       current_usage: {
-        input_tokens: 2000,
-        cache_creation_input_tokens: 4000,
-        cache_read_input_tokens: tokens - 6000,
+        input_tokens: Math.min(tokens, 2000),
+        cache_creation_input_tokens: Math.min(4000, Math.max(0, tokens - 2000)),
+        cache_read_input_tokens: Math.max(0, tokens - 6000),
       },
     },
     rate_limits: {
@@ -392,9 +392,9 @@ type Listener = (state: Playback) => void;
 const listeners = new Set<Listener>();
 const notify = (): void => {
   const index = Math.max(0, applied - 1);
-  const { turn, caption } = STEPS[index]!;
+  const { caption } = STEPS[index]!;
   const state = {
-    prompt, turn, seconds: t, speed,
+    prompt, seconds: t, speed,
     caption: trial ? "Testing a different usage level. Play to resume the sample." : caption,
     usage: usageNow(), adjusting: trial !== null,
     playing,
@@ -405,14 +405,13 @@ const notify = (): void => {
 let lastNotified = 0;
 // The scenario moves by the time that actually passed (a background tab's timers
 // are throttled), at the chosen speed; paused, it does not move.
-let lastTick = Date.now();
+let lastTick = performance.now();
 // Playing, the scenario advances; at the end it holds the last frame, then goes round again.
 // Returns whether a step happened.
 function advance(elapsed: number): boolean {
   if (t >= DURATION) {
-    endedAt ??= Date.now();
-    if (Date.now() - endedAt < PAUSE_AT_END_MS) return false;
-    endedAt = null;
+    endHold += elapsed * 1000;
+    if (endHold < PAUSE_AT_END_MS) return false;
     startAt(0);
     return true;
   }
@@ -423,10 +422,17 @@ function advance(elapsed: number): boolean {
   return applied !== before;
 }
 
+// Settle elapsed time at the old speed before changing playback state.
+// A throttled timer must not charge the next play for a long pause.
+function tick(): boolean {
+  const now = performance.now();
+  const elapsed = (now - lastTick) / 1000;
+  lastTick = now;
+  return playing && advance(elapsed);
+}
+
 setInterval(() => {
-  const elapsed = (Date.now() - lastTick) / 1000;
-  lastTick = Date.now();
-  const stepped = playing && advance(elapsed);
+  const stepped = tick();
   // [LAW:no-ambient-temporal-coupling] One cadence for the player and the
   // daemon's own clocks and watchers. They keep reporting while replay is paused.
   if (stepped || Date.now() - lastNotified >= 1000) {
@@ -446,8 +452,8 @@ function newSession(start?: number): void {
   if (start !== undefined) {
     playing = false;
     trial = null;
+    startAt(start);
   }
-  startAt(start ?? t);
   notify();
 }
 
@@ -461,15 +467,18 @@ export const guide: Guide = {
       return () => listeners.delete(l);
     },
     play: () => {
+      tick();
       trial = null;
       playing = true;
       notify();
     },
     pause: () => {
+      tick();
       playing = false;
       notify();
     },
     replay: () => {
+      lastTick = performance.now();
       trial = null;
       startAt(0);
       playing = true;
@@ -488,13 +497,14 @@ export const guide: Guide = {
       notify();
     },
     setSpeed: (n: number) => {
+      tick();
       speed = n;
       notify();
     },
   },
   render: display, activate,
   themes, segments, describe, changeRow, download,
-  installPlugin, setData, data,
+  installPlugin, setData,
   apply(text, start) {
     const warnings = inspectConfig(text, current.world);
     writeConfig(text);

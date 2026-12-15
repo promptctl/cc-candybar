@@ -21,7 +21,7 @@ export class Player {
   constructor(
     private guide: Guide,
     private show: (screen: Screen) => void,
-    private tell: (message: string) => void,
+    private tell: (message: string, persistent?: boolean) => void,
   ) {}
 
   listen() {
@@ -56,9 +56,9 @@ export class Player {
     const generation = this.generation;
     void this.guide.activate(url).then(
       (refused) => {
+        if (refused) this.tell(refused, true);
         if (generation !== this.generation) return;
-        if (refused) this.tell(refused);
-        else this.tell("Activated " + label);
+        if (!refused) this.tell("Activated " + label);
         this.refresh();
       },
       (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),

@@ -1,5 +1,0 @@
-{
-  "deploy": ["plugin.json5", "deploy.json"],
-  "checks": ["plugin.json5", "checks.json", "run.mjs"],
-  "health": ["plugin.json5", "health.json", "probe.mjs"]
-}

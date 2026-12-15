@@ -42,9 +42,9 @@ updates and the presets that place it.
 A user config merges onto the bundled default by name. Declare only what differs, including the variables and
 segments below, plus the row that places the segment. A row you name under
 `root.rows` replaces the bundled row of that name wholesale — the bundled
-`status` row is `model · context · cacheTimer · block · weekly` — so list
-every built-in you want kept beside yours; the short rows in the snippets
-below drop the last three on purpose.
+`status` row is `model · context · autocompact · cacheTimer · block · weekly · activity`.
+List each built-in you want to keep beside your segment. The examples below
+use short rows so you can see the new segment in isolation.
 
 ## The decision rule
 

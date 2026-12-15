@@ -3,10 +3,9 @@
 // whatever the config holds; a read nothing declares is named
 // (brandon-settings-menu-d6f.6j4). Which names they mint follows the config:
 // its presets, its placements, a segment's own settings, its `{{ menu }}`
-// calls. So the cases are every shipped example plus an authored config that
-// declares each of those.
+// calls. File-backed examples also exercise plugin discovery in the integration tier.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { DslConfig } from "../../src/config/dsl-types";
@@ -36,21 +35,11 @@ const AUTHORED = `{
 
 const dir = (...parts: string[]): string =>
   join(__dirname, "..", "..", ...parts);
-const examples = readdirSync(dir("examples"))
-  .filter((name) => name.endsWith(".json5"))
-  .map((name) => join("examples", name));
-
 const cases: [string, string, DslConfig][] = [
   ["{} over the bundled default", "{}", DEFAULT_DSL_CONFIG],
   ["{} over a default that declares nothing", "{}", EMPTY_DEFAULT],
   ["authored presets and settings", AUTHORED, DEFAULT_DSL_CONFIG],
-  ...[...examples, "test/fixtures/steel-thread.json5"].map(
-    (path): [string, string, DslConfig] => [
-      path,
-      readFileSync(dir(path), "utf8"),
-      DEFAULT_DSL_CONFIG,
-    ],
-  ),
+  ["steel thread", readFileSync(dir("test/fixtures/steel-thread.json5"), "utf8"), DEFAULT_DSL_CONFIG],
 ];
 
 describe("unresolvedReads", () => {

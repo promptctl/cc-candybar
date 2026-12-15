@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Cell, Guide } from "../guide-api";
+import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { styleOf, useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
 import { Icon } from "./icons";
@@ -65,7 +66,7 @@ interface Props {
 }
 export function Terminal({ player, guide, screen, columns, setColumns }: Props) {
   const [inspect, inspectBar] = useState(() => new URLSearchParams(location.search).has("inspect"));
-  const [font, setFont] = useState<number>();
+  const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
@@ -194,9 +195,16 @@ function Inspector({
       <div className="tools">
         <label>
           Font size{" "}
-          <select value={font ?? ""} onChange={(e) => setFont(Number(e.target.value) || undefined)}>
+          <select
+            value={font ?? ""}
+            onChange={(e) => {
+              const size = Number(e.target.value) || undefined;
+              setFont(size);
+              rememberFontSize(size);
+            }}
+          >
             <option value="">Auto</option>
-            {[11, 12, 13, 14, 15, 16, 18, 20, 24].map((n) => (
+            {fontSizes.map((n) => (
               <option key={n} value={n}>
                 {n} px
               </option>

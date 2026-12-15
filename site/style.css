@@ -113,6 +113,7 @@ section{scroll-margin-top:22px}
 .controls input::-moz-range-thumb{background:#d1bcff;width:14px;height:14px;border-radius:50%;border:none}
 .canvas.light{background:#fbf9f3;color:#1e192a}
 .light .conversation div+div,.light .bar{color:#423852}
+.light .bar{color-scheme:light}
 .light .conversation b{color:#673cc4}
 .light .conversation div+div b{color:#9d3e12}
 .light .line button:is(:hover,:focus-visible){outline-color:#6031c0}
@@ -283,6 +284,11 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 
 .feed .command{max-width:100%;text-align:left;justify-content:space-between}
 .feed .command code{white-space:pre-wrap;overflow-wrap:anywhere}
-.feed>pre{margin-bottom:0}
+.feed>pre{margin-bottom:0;font-size:13px}
 .feed .options>b{font:600 15px var(--mono);margin-right:6px}
 .feed summary{font-size:15px}
+
+#notice button{display:block;color:var(--ink);margin-top:12px;padding:5px 10px}
+@media(min-width:960px){
+  .feeds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:18px;align-items:start}
+}

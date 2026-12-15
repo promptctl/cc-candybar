@@ -188,6 +188,16 @@ describe("the dev server", () => {
     expect(JSON.parse(fs.readFileSync(path.join(kit, "checks.json"), "utf8"))).toMatchObject({
       project: path.basename(cwd), state: "failed", code: 17,
     });
+    const stopped = spawnSync(process.execPath, [run, process.execPath, "-e","process.kill(process.pid, 'SIGTERM')"], {cwd});
+    expect(stopped.signal).toBe("SIGTERM");
+    expect(JSON.parse(fs.readFileSync(path.join(kit,"checks.json"),"utf8"))).toMatchObject({
+      state:"stopped",signal:"SIGTERM",
+    });
+    const missing = spawnSync(process.execPath, [run,path.join(kit,"no-such-command")], {cwd});
+    expect(missing.status).not.toBe(0);
+    expect(JSON.parse(fs.readFileSync(path.join(kit,"checks.json"),"utf8"))).toMatchObject({
+      state:"error",reason:"ENOENT",
+    });
   });
 
   test("the release probe reports the server's actual revision and surfaces HTTP failure", async () => {
@@ -235,7 +245,7 @@ describe("the dev server", () => {
 
 // [LAW:behavior-not-structure] Drive the public guide against the actual
 // downloads. A page may serve the right JSON5 and still show the previous bar.
-test("a visitor can compare sessions, edit and export the running guide's configuration", () => {
+function probeGuide(scenario: string) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-guide-"));
   try {
     buildSite([out]);
@@ -244,6 +254,7 @@ test("a visitor can compare sessions, edit and export the running guide's config
       import { unzipSync, strFromU8 } from "fflate";
       import { readFileSync } from "node:fs";
       const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
+      const examples = JSON.parse(readFileSync(${JSON.stringify(path.join(out, "examples.json"))}, "utf8"));
       const example = name => readFileSync(${JSON.stringify(path.join(out, "examples") + "/")} + name, "utf8");
       const size = { width: 120, rows: 40 };
       const text = display => display.lines.flat(2).flatMap(c => c.runs.map(r => r.text)).join("");
@@ -256,6 +267,17 @@ test("a visitor can compare sessions, edit and export the running guide's config
           await new Promise(resolve => setTimeout(resolve, 50));
         }
       };
+      guide.scenario.pause();
+      ${scenario}
+      process.exit(0);
+    `);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+}
+
+test("a visitor can compare sessions, edit and export the running guide's configuration", () => {
+  probeGuide(`
       const click = async (display, name) => {
         const item = display.lines.flat().find(c => c.link && c.runs.map(r => r.text).join("").trim() === name);
         assert.ok(item, "no " + name + " on " + text(display));
@@ -328,9 +350,16 @@ test("a visitor can compare sessions, edit and export the running guide's config
       assert.match(text(await draw()), /72%/);
       use("narrow", 27);
       await until("75% left");
-      const kits = JSON.parse(readFileSync("site/kits.json","utf8"));
-      for (const [name, filenames] of Object.entries(kits)) {
-        guide.installPlugin(name, Object.fromEntries(filenames.map(file=>[file,example("plugins/"+name+"/"+file)])));
+      guide.apply(exported);
+      assert.match(text(await draw()), /available/);
+  `);
+});
+
+test("plugin files update the bar and travel with the applied configuration", () => {
+  probeGuide(`
+      for (const [name, files] of Object.entries(examples.plugins)) {
+        guide.installPlugin(name, files);
+        for (const [filename, text] of Object.entries(files)) assert.equal(text, example("plugins/"+name+"/"+filename));
       }
       assert.deepEqual(guide.apply(example("plugin-deploy.json5")), []);
       await until("staging r42 … rolling");
@@ -349,6 +378,8 @@ test("a visitor can compare sessions, edit and export the running guide's config
       assert.deepEqual(JSON.parse(data), {env:"production",state:"live"});
       guide.apply(example("plugin-checks.json5"));
       await until("failed · exit 1");
+      guide.setData("checks",JSON.stringify({project:"tidepool",state:"stopped",signal:"SIGINT"}));
+      await until("Stopped · SIGINT");
       guide.setData("checks", JSON.stringify({project:"tidepool",state:"passed",code:0,seconds:19}));
       await until("passed in 19s");
       const checked = unzipSync(new Uint8Array(guide.download().bytes));
@@ -362,8 +393,11 @@ test("a visitor can compare sessions, edit and export the running guide's config
       // result are independent. A green result alone cannot confirm a rollout.
       const release = example("plugin-rollout.json5");
       guide.apply(release);
-      guide.setData("deploy",JSON.stringify({env:"production",state:"live",release:"r42"}));
+      guide.setData("health","{}");
       await until("Probe production next");
+      guide.setData("health", JSON.stringify({env:"production",status:200,ms:93}));
+      await until("Release unknown");
+      guide.setData("deploy",JSON.stringify({env:"production",state:"live",release:"r42"}));
       const probe = (release, status=200) => guide.setData("health",JSON.stringify({env:"production",status,ms:93,release}));
       probe("r41");
       await until("Still serving r41");
@@ -375,14 +409,8 @@ test("a visitor can compare sessions, edit and export the running guide's config
       await until("✓ HTTP 200 · 93 ms");
       const bundle = unzipSync(new Uint8Array(guide.download().bytes));
       assert.equal(strFromU8(bundle["plugins/health/probe.mjs"]),example("plugins/health/probe.mjs"));
-      assert.equal(strFromU8(bundle["plugins/health/health.json"]),guide.data("health"));
-      assert.equal(strFromU8(bundle["plugins/deploy/deploy.json"]),guide.data("deploy"));
+      assert.equal(JSON.parse(strFromU8(bundle["plugins/health/health.json"])).release,"r42");
+      assert.equal(JSON.parse(strFromU8(bundle["plugins/deploy/deploy.json"])).env,"production");
       assert.equal(bundle["plugins/checks/run.mjs"],undefined);
-      guide.apply(exported);
-      assert.match(text(await draw()), /available/);
-      process.exit(0);
-    `);
-  } finally {
-    fs.rmSync(out, { recursive: true, force: true });
-  }
+  `);
 });

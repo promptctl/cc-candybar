@@ -2,7 +2,12 @@
 // the host's Node types or the virtual filesystem that supplies them.
 import type { PanelFrame } from "../src/bar-window/panel-protocol";
 
-export type Plugin = keyof typeof import("./kits.json");
+type Catalog = typeof import("./catalog.json");
+export type Plugin = keyof Catalog["plugins"];
+export interface Examples {
+  recipes: Catalog["recipes"];
+  plugins: Record<Plugin, Files>;
+}
 export type Files = Record<string, string>;
 export interface Cell {
   readonly link?: { url: string; description: string; label: string; internal: boolean };
@@ -22,7 +27,6 @@ export interface Playback {
   readonly speed: number;
   readonly prompt: string;
   readonly caption: string;
-  readonly turn: number;
 }
 export interface Row {
   readonly palette: string;
@@ -57,7 +61,6 @@ export interface Guide {
   };
   installPlugin(name: Plugin, files: Files): void;
   setData(name: Plugin, data: string): void;
-  data(name: Plugin): string;
   apply(source: string, start?: number): readonly string[];
   render(size: { width: number; rows: number }): Promise<Display>;
   activate(url: string): Promise<string | null>;

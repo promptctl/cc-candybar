@@ -18,7 +18,7 @@ import { droppedPluginNotice, listedPath, pluginList } from "../src/config/loade
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { listResolvablePaletteNames } from "../src/themes/policy";
 import type { Cell, Download, Plugin, Row, RowChange } from "./guide-api";
-import kits from "./kits.json";
+import catalog from "./catalog.json";
 import { CONFIG_FILE, HOME, REPO, currentConfig, pluginFiles, pluginPath } from "./world";
 
 export const segments = Object.entries(DEFAULT_DSL_CONFIG.segments).flatMap(([name, segment]) =>
@@ -34,7 +34,7 @@ export function describe(source: string) {
   if (parsed.kind === "invalid") throw new Error(parsed.issue.message);
   if (!isPlainObject(parsed.value)) throw new Error("Expected a config object.");
   const paths = (pluginList(parsed.value.plugins) ?? []).map((ref) => listedPath(ref, CONFIG_FILE, HOME));
-  const plugins = (Object.keys(kits) as Plugin[]).filter((name) =>
+  const plugins = (Object.keys(catalog.plugins) as Plugin[]).filter((name) =>
     paths.includes(`${pluginPath(name)}/plugin.json5`),
   );
   return { row: editableRow(parsed.value), plugins };

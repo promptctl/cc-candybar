@@ -1,20 +1,28 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { diagnosticMessage as message } from "../../src/utils/describe-value";
-import type { Guide, RowChange } from "../guide-api";
-import { Feed, loadKits, type Library } from "./feeds";
+import catalog from "../catalog.json";
+import type { Guide, Plugin, Examples, RowChange } from "../guide-api";
+import { Feed } from "./feeds";
 import { Builder } from "./builder";
 import { download } from "./download";
 import { Icon } from "./icons";
 import { Player, type Screen } from "./player";
-import { examples, keys, recipes, type Recipe } from "./recipes";
+import { keys, recipes, type Recipe } from "./recipes";
 import { Terminal } from "./terminal";
 
 let noticeTimer: number;
-function tell(text: string) {
+function tell(text: string, persistent = false) {
   const notice = document.getElementById("notice")!;
   notice.textContent = text;
   window.clearTimeout(noticeTimer);
+  if (persistent) {
+    const close = document.createElement("button");
+    close.textContent = "Dismiss";
+    close.onclick = () => notice.replaceChildren();
+    notice.append(close);
+    return;
+  }
   noticeTimer = window.setTimeout(() => {
     notice.textContent = "";
   }, 3800);
@@ -32,7 +40,7 @@ async function copy(text: string) {
 interface Props {
   guide: Guide;
   files: Map<Recipe, string>;
-  library: Library;
+  library: Examples["plugins"];
 }
 
 function requested(): Recipe {
@@ -57,6 +65,15 @@ function App({ guide, files, library }: Props) {
   const [warnings, setWarnings] = useState<readonly string[]>([]);
   const [error, setError] = useState("");
   const [drafts, edit] = useState<Partial<Record<Recipe, string>>>({});
+  // [LAW:one-source-of-truth] Each recipe owns its chosen samples. The daemon
+  // sees only the active recipe's files, even when two use the same plugin.
+  const [samples, setSamples] = useState<Partial<Record<Recipe, Partial<Record<Plugin, string>>>>>({});
+  const originalData = (name: Plugin) => library[name][catalog.plugins[name].data]!;
+  const reading = (recipe: Recipe, name: Plugin) => samples[recipe]?.[name] ?? originalData(name);
+  function changeSample(name: Plugin, value: string) {
+    guide.setData(name, value);
+    setSamples((old) => ({ ...old, [key]: { ...old[key], [name]: value } }));
+  }
   const applied = useRef(new Map(files));
   const active = useRef(key);
   const demo = useRef<HTMLElement>(null);
@@ -75,6 +92,7 @@ function App({ guide, files, library }: Props) {
   function apply(text: string, target = key, start?: number) {
     try {
       const notes = player.apply(text, start);
+      for (const name of guide.describe(text).plugins) guide.setData(name, reading(target, name));
       applied.current.set(target, text);
       setWarnings(notes);
       setError("");
@@ -139,6 +157,13 @@ function App({ guide, files, library }: Props) {
     if (!apply(text)) return;
     edit((old) => ({ ...old, [key]: undefined }));
     tell("Applied to the preview");
+  }
+
+  function reset() {
+    const original = files.get(key)!;
+    commit(original);
+    setSamples((old) => ({ ...old, [key]: undefined }));
+    for (const name of guide.describe(original).plugins) guide.setData(name, originalData(name));
   }
 
   function build(change: RowChange) {
@@ -233,7 +258,7 @@ function App({ guide, files, library }: Props) {
             <input
               id="trial"
               type="range"
-              min={meter === "context" ? 3 : 0}
+              min={0}
               max={100}
               value={screen.time.usage[meter]}
               onChange={(e) => guide.scenario.adjust(meter, e.target.valueAsNumber)}
@@ -268,7 +293,7 @@ function App({ guide, files, library }: Props) {
               <Icon name="copy" />
               Copy text
             </button>
-            <button onClick={() => commit(files.get(key)!)}>Reset recipe</button>
+            <button onClick={reset}>Reset recipe</button>
             <a className="under" href="#guide">
               Where does this go? ↓
             </a>
@@ -289,9 +314,18 @@ function App({ guide, files, library }: Props) {
             {note}
           </p>
         ))}
-        {plugins.map((name) => (
-          <Feed key={name} guide={guide} name={name} files={library.get(name)!} copy={copy} />
-        ))}
+        <div className="feeds">
+          {plugins.map((name) => (
+            <Feed
+              key={name}
+              name={name}
+              files={library[name]}
+              data={reading(key, name)}
+              change={(value) => changeSample(name, value)}
+              copy={copy}
+            />
+          ))}
+        </div>
         {plugins.length > 0 && (
           <p className="hint">
             The ZIP includes the current sample data, plugin files and config. Unpack it in a new folder. Copy{" "}
@@ -349,7 +383,16 @@ export async function boot(loading: Promise<Guide>) {
   }
   const app = document.getElementById("app")!;
   try {
-    const [guide, files, library] = await Promise.all([loading, examples(), loading.then(loadKits)]);
+    const [guide, response] = await Promise.all([loading, fetch("./examples.json")]);
+    if (!response.ok) throw new Error(`Examples returned HTTP ${response.status}`);
+    const { recipes: sources, plugins: library } = (await response.json()) as Examples;
+    const files = new Map(
+      keys.map((key) => {
+        guide.describe(sources[key]);
+        return [key, sources[key]] as const;
+      }),
+    );
+    for (const name of Object.keys(library) as Plugin[]) guide.installPlugin(name, library[name]);
     if (guide.landscape) {
       const landscape = document.querySelector<HTMLAnchorElement>("#landscape")!;
       landscape.href = guide.landscape;

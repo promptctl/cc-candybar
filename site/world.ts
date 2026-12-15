@@ -5,7 +5,7 @@
 // machine, through node:fs and node:child_process (site/shims).
 
 import type { Files, Plugin } from "./guide-api";
-import kits from "./kits.json";
+import catalog from "./catalog.json";
 import { vol } from "./shims/fs";
 import { HOME } from "./shims/os";
 import { programs, RESIDENT, type ProgramRun } from "./shims/child_process";
@@ -50,7 +50,7 @@ export function seedWorld(state: RepoState): void {
     [`${GIT}/refs/heads/${state.branch}`]: `${state.head}\n`,
     [`${GIT}/logs/refs/stash`]: "0000 1111 demo <demo@example.com> 1759000000 +0000\tWIP on main: try a bigger TTL\n",
     [`${CLAUDE_DIR}/settings.json`]: SETTINGS,
-    [`${HOME}/.config/cc-candybar/.keep`]: "",
+    [`${CONFIG_DIR}/.keep`]: "",
     [`${HOME}/.local/state/.keep`]: "",
     "/tmp/.keep": "",
   });
@@ -126,26 +126,24 @@ export const pluginPath = (name: Plugin) => `${CONFIG_DIR}/plugins/${name}`;
 // The simulated filesystem is the source of the download, including data
 // updates made after the visitor applied a config.
 export function pluginFiles(names: Plugin[]): Files {
-  return Object.fromEntries(names.flatMap(name => kits[name].map(file => [
+  return Object.fromEntries(names.flatMap(name => Object.values(catalog.plugins[name]).map(file => [
     `plugins/${name}/${file}`, String(vol.readFileSync(`${pluginPath(name)}/${file}`, "utf8")),
   ])));
 }
 
 export function installPlugin(name: Plugin, files: Files) {
   vol.mkdirSync(pluginPath(name), { recursive: true });
-  for (const file of kits[name]) vol.writeFileSync(`${pluginPath(name)}/${file}`, files[file]!);
+  for (const file of Object.values(catalog.plugins[name])) vol.writeFileSync(`${pluginPath(name)}/${file}`, files[file]!);
 }
 
-const dataFile = (name: Plugin) => `${pluginPath(name)}/${name}.json`;
-
-export function data(name: Plugin) {
-  return String(vol.readFileSync(dataFile(name), "utf8"));
+// A fresh inode makes even two same-length edits in one tick distinct.
+function replaceFile(file: string, text: string) {
+  vol.writeFileSync(file + ".next", text);
+  vol.renameSync(file + ".next", file);
 }
 
 export function setData(name: Plugin, text: string) {
-  const file = dataFile(name);
-  vol.writeFileSync(file + ".next", text);
-  vol.renameSync(file + ".next", file);
+  replaceFile(`${pluginPath(name)}/${catalog.plugins[name].data}`, text);
 }
 
 export function currentConfig(): string {
@@ -153,8 +151,6 @@ export function currentConfig(): string {
 }
 
 export function writeConfig(text: string): void {
-  // [LAW:no-ambient-temporal-coupling] A fresh inode makes even two same-length edits in one clock tick distinct.
-  vol.writeFileSync(`${CONFIG_FILE}.next`, text);
-  vol.renameSync(`${CONFIG_FILE}.next`, CONFIG_FILE);
+  replaceFile(CONFIG_FILE,text);
   vol.writeFileSync(`${CLAUDE_DIR}/settings.json`, SETTINGS);
 }

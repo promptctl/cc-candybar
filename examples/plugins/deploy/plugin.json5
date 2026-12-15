@@ -11,8 +11,8 @@
       description: "The current deploy: its environment and state",
       // A missing data file reads as no fields: the segment hides until the
       // app writes one.
-      when: '{{ hasKey .plugins.deploy.data "env" }}',
-      template: '⇪ {{ with .plugins.deploy.data }}{{ .env }} {{ if hasKey . "release" }}{{ .release }} {{ end }}{{ template "plugins.deploy.state" . }}{{ end }}',
+      when: '{{ hasKey .self.data "env" }}',
+      template: '⇪ {{ with .self.data }}{{ .env }} {{ if hasKey . "release" }}{{ .release }} {{ end }}{{ template "self.state" . }}{{ end }}',
     },
   },
   helpers: {

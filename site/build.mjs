@@ -1,6 +1,6 @@
 // Build the static guide and the in-page daemon into site/dist (or the supplied directory).
 import { context } from "esbuild";
-import kits from "./kits.json" with { type: "json" };
+import catalog from "./catalog.json" with { type: "json" };
 import { documentation } from "./documents.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { readFileSync, rmSync } from "node:fs";
@@ -57,10 +57,9 @@ const font = path.join(here, "..", "node_modules", "@fontsource-variable", "spac
 // [LAW:one-source-of-truth] The same manifest drives the downloads, the
 // simulated filesystem and each ZIP. Copy assets without bundling them.
 const files = [
-  "examples/recipes/builder.json5", "examples/recipes/session.json5", "examples/recipes/context.json5", "examples/recipes/git.json5",
-  "examples/recipes/limits.json5", "examples/recipes/narrow.json5", "examples/plugin-deploy.json5",
-  "examples/plugin-checks.json5", "examples/plugin-health.json5", "examples/plugin-rollout.json5",
-  ...Object.entries(kits).flatMap(([name, assets]) => assets.map(file => `examples/plugins/${name}/${file}`)),
+  ...Object.values(catalog.recipes).map(file => `examples/${file}`),
+  ...Object.entries(catalog.plugins).flatMap(([name, assets]) =>
+    Object.values(assets).map(file => `examples/plugins/${name}/${file}`)),
   "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
   "docs/feeder-authoring.md", "docs/harmony.md", "examples/harmony.json5", "src/config/shell-env.ts",
 ];
@@ -70,6 +69,7 @@ const ctx = await context({
     transport: path.join(here, "transport.ts"),
     // The page and its font are entry points copied as they are, so the watch sees an edit to them as it sees one to the sources.
       ...pages.entries,
+      examples: path.join(here, "catalog.json") + "?examples",
       reader: path.join(here, "ui", "reader.ts"),
       article: path.join(here, "article.css"),
       guide: path.join(here, "ui", "index.tsx"),
@@ -90,6 +90,22 @@ const ctx = await context({
   plugins: [pages.plugin, {
     name: "downloads",
     setup(build) {
+      // The editor reads one copy of the same sources. The individual public
+      // files remain addressable from the reference pages and llms.txt.
+      build.onLoad({ filter: /catalog\.json$/ }, ({ suffix }) => {
+        if (suffix !== "?examples") return;
+        const watchFiles = [];
+        const read = name => {
+          const file = path.join(here, "..", "examples", name);
+          watchFiles.push(file);
+          return readFileSync(file, "utf8");
+        };
+        const recipes = Object.fromEntries(Object.entries(catalog.recipes).map(([key, file]) => [key, read(file)]));
+        const plugins = Object.fromEntries(Object.entries(catalog.plugins).map(([name, assets]) => [
+          name, Object.fromEntries(Object.values(assets).map(file => [file, read(`plugins/${name}/${file}`)])),
+        ]));
+        return { loader: "copy", contents: JSON.stringify({ recipes, plugins }), watchFiles };
+      });
       build.onLoad({ filter: /\.(json5?|md|ts|mjs)$/ }, ({ path: file, suffix }) =>
         suffix === "?download" ? { contents: readFileSync(file), loader: "copy" } : undefined);
     },
