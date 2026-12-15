@@ -4,8 +4,11 @@
   segments: {
     headroom: {
       when: '{{ gt .context.maxTokens 0 }}',
-      template: '{{ .context.contextLeft }}% left{{ if le .context.contextLeft 20 }} · save a checkpoint{{ end }}',
-      bg: '{{ ramp .context.contextLeft "step" 0 "error" 21 "success" }}',
+      settings: {
+        warnAt: { label: 'Warn when % left reaches', domain: { min: 0, max: 100, step: 1 }, default: 20 },
+      },
+      template: '{{ .context.contextLeft }}% left{{ if le .context.contextLeft .settings.warnAt }} · save a checkpoint{{ end }}',
+      bg: '{{ if le .context.contextLeft .settings.warnAt }}error{{ else }}success{{ end }}',
     },
   },
   root: { rows: { status: { h: ['model', 'context', 'headroom', 'cacheTimer', 'activity'] } } },
