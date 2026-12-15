@@ -58936,7 +58936,12 @@ function authoredSetting(decl) {
     return { ...decl, domain: range };
   }
   const { domain: domain2 } = decl;
-  return { ...decl, domain: domain2.kind === "theme" ? "theme" : domain2.name };
+  switch (domain2.kind) {
+    case "theme":
+      return { ...decl, domain: "theme" };
+    case "implied":
+      return { ...decl, domain: domain2.name };
+  }
 }
 function authoredConfig(config) {
   return {
