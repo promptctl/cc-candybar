@@ -264,14 +264,16 @@ describe("a write to a layer above the user's", () => {
       userFile,
       `{ segments: { mine: { template: "W={{ .settings.word }}", settings: { word: { label: "Word", domain: ["a", "b", "c"], default: "a" } } } }, presets: { own: { root: { h: [{ seg: "mine", id: "m" }] } } } }`,
     );
-    const pick = [{ id: "m", setting: "word", value: "c" }];
+    const pick = [
+      { address: { id: "m", segment: "mine" }, setting: "word", value: "c" },
+    ];
     writePreset(EDITS_IN_PLACE, projectLayer("local"), "own", {}, [], pick);
     expect(fs.readFileSync(localFile(), "utf8")).toContain('word: "c"');
     const held = `{ placements: { m: { mine: { word: "b" } } } }`;
     fs.writeFileSync(localFile(), held);
     expect(() =>
       writePreset(EDITS_IN_PLACE, projectLayer("local"), "own", {}, [], pick),
-    ).toThrow("m.word");
+    ).toThrow("m.mine.word");
     expect(fs.readFileSync(localFile(), "utf8")).toBe(held);
   });
 

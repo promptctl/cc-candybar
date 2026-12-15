@@ -523,7 +523,13 @@ test("a preset saved below an inherited project row carries its placement and it
     "concert",
     {},
     [],
-    [{ id: "dir", setting: "theme", value: "nord" }],
+    [
+      {
+        address: { id: "dir", segment: "directory" },
+        setting: "theme",
+        value: "nord",
+      },
+    ],
   );
   const text = recorded[0]![1];
   const config = load(text).config;

@@ -47,7 +47,7 @@ import {
   themeDefaultKey,
   type ConfigPath,
 } from "../config/loader/persist-target.js";
-import { presetByName, presetGlobals, presetNames } from "../config/presets.js";
+import { presetByName, presetGlobals } from "../config/presets.js";
 import { BUNDLED_PRESETS } from "./bundled-presets.js";
 import {
   SETTINGS,
@@ -313,12 +313,21 @@ export function placementDrafts(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
-  const byKey = new Map(
-    presetNames(config.presets)
-      .flatMap((preset) => placementDraftsIn(config, preset, sessionPick))
-      .map((draft) => [draft.key, draft] as const),
+  const byAddress = Map.groupBy(
+    settingTable(config).placements,
+    (row) => row.key,
   );
-  return [...byKey.values()];
+  return [...byAddress].flatMap(([key, rows]) => {
+    const pick = sessionPick(key);
+    const differing = rows.find(
+      (row) =>
+        settingSpelling(placementFold(row, pick).value) !==
+        settingSpelling(row.beneath),
+    );
+    return differing === undefined
+      ? []
+      : [draftOf(differing, placementFold(differing, pick).value)];
+  });
 }
 
 // [LAW:single-enforcer] What unsaved picks about to land would break between

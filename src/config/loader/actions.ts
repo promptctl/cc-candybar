@@ -1,6 +1,7 @@
 // [LAW:one-source-of-truth] An authored action is a closed record. Its fields
 // determine parsing, the editor schema and the keys offered in diagnostics.
 import { placementSettingKey } from "../placement-identity.js";
+import { advisory, keyLocator, type Advisory } from "./diagnostics.js";
 import nodePath from "path-browserify";
 import {
   LAYER_CHOICES,
@@ -871,4 +872,37 @@ export function actionsJson(): JsonNode {
       anyOf: Object.values(registry).flatMap((f) => f.arms.map((a) => a.json)),
     },
   };
+}
+
+// [LAW:no-silent-failure] A settings write's `preset` once kept it to one
+// preset. Per-segment settings are now held by address, so such a write
+// reaches every preset placing it. The config still loads, and the bar says
+// which action's write widened.
+export function unscopedPresetNotices(
+  filePath: string,
+  source: string,
+  json: unknown,
+): readonly Advisory[] {
+  const actions =
+    isPlainObject(json) && isPlainObject(json.actions) ? json.actions : {};
+  const lineOf = keyLocator(source);
+  return Object.entries(actions).flatMap(([name, action]) => {
+    const writes =
+      isPlainObject(action) && Array.isArray(action.settings)
+        ? action.settings
+        : [];
+    const scoped = writes.filter(
+      (w): w is Record<string, unknown> =>
+        isPlainObject(w) && w.preset !== undefined,
+    );
+    if (scoped.length === 0) return [];
+    const line = lineOf(["actions", name]);
+    const at = line === undefined ? filePath : `${filePath}:${line}`;
+    return [
+      advisory(
+        ["unscoped-preset", filePath, name],
+        `${at}: action "${name}" names a preset (${[...new Set(scoped.map((w) => JSON.stringify(w.preset)))].join(", ")}) on a per-segment settings write, which no longer limits it: the write reaches every preset placing that placement and segment — remove \`preset\``,
+      ),
+    ];
+  });
 }

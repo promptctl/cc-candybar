@@ -22,7 +22,10 @@
 // (`presets.<name>.root`) the edit lands in — and that step is the identity
 // when the file already authors it.
 
-import type { PlacementAddress } from "../config/placement-identity.js";
+import {
+  placementSettingKey,
+  type PlacementAddress,
+} from "../config/placement-identity.js";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import type { LoadedChain } from "../config/dsl-loader.js";
 import {
@@ -608,17 +611,17 @@ const drawnHolds =
 const presetDraws =
   (
     preset: string,
-    placements: readonly PlacementValue[],
+    placements: readonly AddressedValue[],
   ): ClickPromise<WholeBar> =>
   (into, was, will, after) => {
     const bar = barChanges(into, was, will, after);
     const drawn = new Map(
       settingTable(bar)
         .placements.filter((row) => row.preset === preset)
-        .map((row) => [`${row.id}\0${row.setting}`, row.beneath] as const),
+        .map((row) => [row.key, row.beneath] as const),
     );
-    const overridden = placements.filter(({ id, setting, value }) => {
-      const beneath = drawn.get(`${id}\0${setting}`);
+    const overridden = placements.filter(({ address, setting, value }) => {
+      const beneath = drawn.get(placementSettingKey(address, setting));
       return (
         beneath === undefined ||
         settingSpelling(beneath) !== settingSpelling(value)
@@ -626,7 +629,7 @@ const presetDraws =
     });
     if (overridden.length > 0)
       throw new BadVerbArgs(
-        `refused: a per-segment setting held by address over the new preset "${preset}" would draw instead of ${overridden.map(({ id, setting }) => `${id}.${setting}`).join(", ")} — save the picks to that level, or reset the address there first`,
+        `refused: a per-segment setting held by address over the new preset "${preset}" would draw instead of ${overridden.map(({ address, setting }) => `${address.id}.${address.segment}.${setting}`).join(", ")} — save the picks to that level, or reset the address there first`,
       );
     return bar;
   };
@@ -841,17 +844,9 @@ export function writeValues(
   writeSettings(store, layer, pairs, [], barChanges);
 }
 
-// One placement's setting as save-as-preset writes it into the preset it
-// creates: the value, and the placement `id` in the preset's layout.
-export interface PlacementValue {
-  readonly id: string;
-  readonly setting: string;
-  readonly value: SettingValue;
-}
-
 // [LAW:one-source-of-truth] A per-segment setting as a save writes it: at its
 // address in the written file, `placements.<id>.<segment>.<setting>`, never
-// on a layout node. The value is the setting's own, parsed by its
+// on a layout node. Save-as-preset writes the same value on its copy's node. The value is the setting's own, parsed by its
 // declaration, so a words value "2" stays a string.
 export interface AddressedValue {
   readonly address: PlacementAddress;
@@ -960,9 +955,9 @@ function withPlacements(
   under: DslConfig,
   file: string,
   preset: string,
-  placements: readonly PlacementValue[],
+  placements: readonly AddressedValue[],
 ): string {
-  return placements.reduce((prior, { id, setting, value }) => {
+  return placements.reduce((prior, { address: { id }, setting, value }) => {
     // [LAW:locality-or-seam] The permanent items have no authored row to
     // materialize. Only the destination of their ordinary placement write differs.
     if (isFixedPlacement(id))
@@ -1160,7 +1155,7 @@ export function writePreset(
   from: string,
   globals: Globals,
   picks: ReadonlyArray<readonly [field: keyof Globals, raw: string]>,
-  placements: readonly PlacementValue[],
+  placements: readonly AddressedValue[],
 ): { readonly name: string; readonly config: WholeBar } {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));

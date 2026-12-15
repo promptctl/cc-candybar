@@ -9,6 +9,8 @@ import { payloadDeclarationNotices } from "../../src/config/loader/reserved-name
 import { droppedPluginAdvisory } from "../../src/config/loader/plugins";
 import { insertNotice, type Miss } from "../../src/config/presets";
 import type { InsertCell } from "../../src/config/dsl-types";
+import { unscopedPresetNotices } from "../../src/config/loader/actions";
+import JSON5 from "json5";
 
 const FILE = "/home/u/.cc-candybar.json5";
 
@@ -124,5 +126,22 @@ describe("an insert cell's advisory", () => {
         { cause: { kind: "refused", why: "w" }, tree: null },
       ]).subject,
     );
+  });
+});
+
+describe("a settings write that names the preset it once scoped to", () => {
+  const SRC = `{
+  actions: {
+    look: { settings: [{ preset: "work", placement: "d1", segment: "git", setting: "style", value: "full" }] },
+    plain: { settings: [{ placement: "d1", segment: "git", setting: "style", value: "full" }] },
+  },
+}
+`;
+  test("is one advisory per action naming the preset, and none for a write without one", () => {
+    const notices = unscopedPresetNotices(FILE, SRC, JSON5.parse(SRC));
+    expect(notices.map((n) => n.subject)).toEqual([
+      ["unscoped-preset", FILE, "look"],
+    ]);
+    expect(notices[0]!.message).toContain('"work"');
   });
 });

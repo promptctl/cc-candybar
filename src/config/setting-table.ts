@@ -93,8 +93,11 @@ export interface PlacementRow extends SettingRow, PlacementSlot {
 }
 
 export interface SettingTable {
-  // Every setting's row by its session key.
-  readonly rows: ReadonlyMap<string, SettingRow | PlacementRow>;
+  // Every setting's row by its session key: what parses and offers its
+  // values. A per-segment key is shared by every preset placing the address,
+  // and the value beneath its pick is each preset's own, so that lives only
+  // on the preset's row in `placements`.
+  readonly rows: ReadonlyMap<string, SettingRow>;
   // The globals settings, each by its name — which is its session key.
   readonly globals: Readonly<Record<SettingName, SettingRow>>;
   // The placement settings of every preset's layout, each once per preset.
@@ -204,10 +207,10 @@ export function settingTable(config: SettingConfig): SettingTable {
   const table: SettingTable = {
     // One row per key: every preset's row of an address parses its pick by
     // the one segment's declaration.
-    rows: new Map<string, SettingRow | PlacementRow>([
+    rows: new Map<string, SettingRow>([
       ...Object.values(globals).map((row) => [row.key, row] as const),
-      // The first preset's row stands for the key, the floor's when it places
-      // the address.
+      // Every preset's row of a key parses by the one declaration, so any
+      // stands for it.
       ...placements.toReversed().map((row) => [row.key, row] as const),
     ]),
     globals,

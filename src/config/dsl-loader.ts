@@ -90,6 +90,7 @@ import {
 import { SETTINGS_NS } from "./reserved-names.js";
 import {
   actionHomeOf,
+  unscopedPresetNotices,
   validateActions,
   type ActionHome,
 } from "./loader/actions.js";
@@ -1143,6 +1144,7 @@ function parseDslFile<L>(
   // Named before structural validation, so a refusal carries them too.
   const warnings = [
     ...(notice === null ? [] : [notice]),
+    ...unscopedPresetNotices(filePath, source, json),
     ...payloadDeclarationNotices(
       filePath,
       source,

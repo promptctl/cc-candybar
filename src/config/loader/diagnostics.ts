@@ -62,6 +62,7 @@ export function parseJson5Syntax(source: string): Json5Syntax {
 export type LoadSubject =
   | readonly ["editability", file: string]
   | readonly ["payload-declaration", file: string, variable: string]
+  | readonly ["unscoped-preset", file: string, action: string]
   | readonly ["variable-declaration", variable: string]
   | readonly ["dropped-plugin", path: string]
   | readonly ["plugin-folder", path: string]

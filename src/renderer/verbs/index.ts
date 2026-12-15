@@ -1558,9 +1558,11 @@ const save: VerbHandler = (args, ctx) => {
 // which is `written` for a write the whole bar judges) is never written and
 // never a draft, so a save releases it too, and the bar keeps what was saved
 // when its domain returns. A pick only `written` cannot hold is the person's
-// to save at a level that can, so it stays. `movedOn` are the drafts the write put somewhere else
-// (save as preset lays a preset's drafts into its copy), which stay drafts
-// against the file they came from and are released all the same. Only a pick
+// to save at a level that can, so it stays. `movedOn` are the drafts the
+// write put somewhere else: save as preset takes the look into its copy, which
+// is the person's choice not to change the presets they had, so a
+// per-segment pick it wrote there is released though every other preset
+// placing the address goes back to the files. Only a pick
 // the session holds is released: letting go of nothing writes nothing, which
 // matters for an edit mode key with no edit open.
 //
@@ -1660,11 +1662,7 @@ const savePreset: VerbHandler = (args, ctx) => {
     // A new preset is a copy of a layout, so the settings its placements
     // take are written on the copy's nodes: an address would reach every
     // preset placing it, not the one being made.
-    snapshot.placements.map(({ address, setting, value }) => ({
-      id: address.id,
-      setting,
-      value,
-    })),
+    snapshot.placements,
   );
   ctx.sessionState.set(sid, SETTINGS.preset.sessionKey, name);
   releaseSaved(ctx, written, {
