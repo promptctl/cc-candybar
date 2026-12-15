@@ -128,7 +128,7 @@ function serve(path: string) {
     res.end(Buffer.from(guideFiles[file]!, "base64"));
   });
   // [LAW:effects-at-boundaries] Unrelated sites can open sockets to loopback.
-  // Only this copy of the guide can subscribe to the selected activity.
+  // Require the browser's Origin to match this copy of the guide.
   server.on("upgrade", (req, socket, head) => {
     if (req.headers.host !== host || req.headers.origin !== "http://" + host || req.url !== "/activity") {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");

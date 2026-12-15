@@ -1,12 +1,12 @@
 import type { ClaudeHookData } from "../src/utils/claude";
 import { qwen, type LiveSource, type Observation } from "./activity";
-import { appendTranscript, newTranscript } from "./world";
+import { appendTranscript, observedProject } from "./world";
 
 // [LAW:one-source-of-truth] Bind a live feed to its own workspace and status
 // hook. The replay's Git repository, quota and synthetic costs never apply.
 export class LiveSession {
   readonly id = crypto.randomUUID();
-  readonly path = newTranscript(this.id);
+  readonly project = observedProject(this.id);
   private model: string;
   private context?: ClaudeHookData["context_window"];
 
@@ -19,7 +19,7 @@ export class LiveSession {
     return {
       hook_event_name: "Status",
       session_id: this.id,
-      transcript_path: this.path,
+      transcript_path: this.project.path,
       cwd,
       workspace: { current_dir: cwd, project_dir: cwd },
       model: { id: this.model, display_name: this.model },
@@ -65,6 +65,6 @@ export class LiveSession {
             : "Prompt";
       return { ...base, type: "user", message: { role: "user", content } };
     });
-    appendTranscript(this.path, records);
+    appendTranscript(this.project.path, records);
   }
 }
