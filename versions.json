@@ -2,45 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1119",
-      "ref": "refs/pull/1119/merge",
-      "sha": "4e7489eb74f553e1b288f7c15dd5905426ebbae4",
-      "timestamp": "2026-12-15T07:34:32.487Z",
+      "version": "pr-1123",
+      "ref": "refs/pull/1123/merge",
+      "sha": "224eda23bdbe1b60d84416c0b094c86e553d5f9a",
+      "timestamp": "2026-12-15T08:22:51.817Z",
       "commits": [
         {
-          "sha": "4e7489eb74f553e1b288f7c15dd5905426ebbae4",
+          "sha": "224eda23bdbe1b60d84416c0b094c86e553d5f9a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T07:33:11Z",
-          "message": "Merge e92a1a754de27e38fd244ab68b5277bee71fcabb into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+          "timestamp": "2026-12-15T01:20:26-07:00",
+          "message": "Merge d4884a79dec3b7a3d454629063f37114ca2ef68a into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
         },
         {
-          "sha": "e92a1a754de27e38fd244ab68b5277bee71fcabb",
+          "sha": "d4884a79dec3b7a3d454629063f37114ca2ef68a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T00:32:59-07:00",
-          "message": "fix(settings): a save decides one form per address in the file it writes\n\nLaw-review pass 3 on the per-segment settings levels.\n\nA placement draft is now one per address: one value, and the presets that\nplace that address with another value, each with the level that arranged\nits node. The save decides the form once per address and file:\n- on the nodes, when this file arranged every node the value must reach;\n- by address otherwise, with the setting cleared from this file's own nodes\n  of that address.\n\nSo one save can no longer write a setting both ways, and a node write can\nno longer erase the address that another preset's write just made. The\nearlier per-preset branch is gone, and so is the key dedupe in the save\ncount.\n\nTests cover a pick whose address two levels arrange (it lands by address,\nand both presets draw it) and one whose address only the written file\narranges (it lands on the node). The relation check over a node whose gap a\nhigher level fills already loaded. Its test stays as a guard.\n"
-        },
-        {
-          "sha": "9c70dee2c7f3fea7968ffeaa240b217395934443",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T00:16:06-07:00",
-          "message": "fix(settings): prototype-free addresses, explicit segments, one scope spelling\n\nLaw-review pass 2 on the per-segment settings levels.\n\n- Addresses are held in prototype-free maps and read through one own-key\n  read, so an id or segment named `__proto__`, `constructor` or `valueOf` is\n  an ordinary name. It is dropped and reported like any other, and never\n  writes onto Object.prototype.\n- An action's placement write names its segment. A layout derives an id from\n  a segment, never a segment from an id, so a default could have named a\n  segment nothing places.\n- The bar's own cells have a declaration table that the one declaration\n  lookup reads beside the config's segments.\n- A save that writes a setting on the node removes the same file's address\n  for that setting, so the file never holds one setting both ways and still\n  loads.\n- onNode's two refusals now each say their own cause.\n- One scope spelling and parse serves both the placement identity and the\n  address. One authored-roots walk serves both loader checks. The session\n  read goes through a narrow placements seam.\n- A WebKit process-tier fixture no longer names a removed `preset` member.\n  The host-and-renderer design note and a memory line are updated.\n"
-        },
-        {
-          "sha": "ceea00d3f659f26d0d23e4ce8c71eb3ce9fbdc2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T23:50:28-07:00",
-          "message": "fix(settings): key a per-segment setting by id and segment in every file\n\nLaw-review pass 1 on the per-segment settings levels.\n\nThe `placements` block is now `placements.<id>.<segment>.<setting>`. The\nsession key already carried both id and segment, but a file held only one\nsegment per id, so the session writer, the config writer and the session's\nown refusal each patched that gap a different way (re-pointed `seg`,\nrefused the save, refused the pick). Making the segment part of the file's\naddress was chosen over \"one id means one segment everywhere\": ids are\nunique only within one preset's tree, so that rule would refuse configs that\nare legal today. With the segment in the key, all three patches go, along\nwith the `seg` default and the seg-sibling case in change diffing.\n\n- A pick on an address is a draft on every preset that places it. A save\n  writes it on each of them and releases it, so no preset the session can\n  switch to draws a different value. The kept-off-bar branch is removed.\n- The address parse refuses a reserved name as a segment, such as the\n  settings anchor. The loader reads a declaration through one lookup that\n  knows the bar's own cells, so no config can make the load throw.\n- A setting name no key can spell is refused by the one settings parse,\n  at every level.\n- The placement id rule has one home. One walk serves the level stamp and\n  the resolution. The stamp is now the parse's return value.\n- A session file whose `placements` is not an object is unreadable again.\n  An earlier build's flat picks are named as such.\n- Removed keys point at `placements` in their errors (`fixedPlacements`,\n  an action's `preset`).\n- One spelling for setting keys and setting variables. One stale-edit\n  check for both verbs. The unowned memo map is removed. First-wins in the\n  setting table is now explicit.\n"
-        },
-        {
-          "sha": "a720150577e7bd64ce853b4988b43ed8576fb432",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:55:46-07:00",
-          "message": "feat(settings): hold a per-segment setting by its address at every level\n\nA per-segment setting could be held only on a layout node, so a file that\nwanted one segment's setting had to carry part of the arrangement, and the\nsession's own file could not hold one. Every level, the session's file\nincluded, now holds a placement's settings by address:\n\n    placements: { <id>: { seg?, settings: { … } } }\n\n`seg` defaults to the id, as for a bare placement. The bar's own cells\n(door, rate indicator, click-mode toggle) are addresses like any other.\n\n- Resolution: settings on a node rank at the level of the file whose\n  layout placed it; an address below that level gives way to them, one at\n  or above wins. One file holding one setting both ways is refused. An\n  address of a segment nothing declares is dropped with a warning naming\n  its file; one under an absent plugin, or of an id no layout places, is\n  data. Domain and relation checks run per file and over the laid stack.\n- Session keys drop the preset: one pick reaches the placement on every\n  preset that places it, judged against the preset in force. A save from a\n  bar that does not place it keeps it, unwritten and unreleased.\n- Save writes on the node when the saved file's layout placed it, else by\n  address; it never copies a lower level's row up. The commit gate is\n  unchanged.\n- `presets.<p>.fixedPlacements` and the settings action's `preset` member\n  are gone; the address replaces both.\n- Docs, schema, memory and tests follow.\n"
+          "timestamp": "2026-12-15T01:20:06-07:00",
+          "message": "feat(settings): a per-segment setting is held by address at every level\n\nA file sets one segment's setting at `placements.<id>.<segment>.<setting>`,\nbeside its layout rather than in it, so a repository or a session can set a\nsegment's setting without holding any part of the arrangement.\n\n- The merge settles every address into the trees as each file is laid over\n  the ones beneath: a more specific level wins whichever form each level\n  used, and within one file the address outranks the layout node.\n- The session key spells the address with no preset, so every preset placing\n  it draws the pick; the session's own file holds it at the same address.\n- Save writes each unsaved per-segment setting at its address and never edits\n  a layout node; save-as-preset keeps writing on the copy it makes.\n- The bar's own cells answer the same declaration lookup, and\n  `presets.<p>.fixedPlacements` keeps loading.\n- Schema and authoring docs describe the addressed form.\n"
         }
       ]
     },

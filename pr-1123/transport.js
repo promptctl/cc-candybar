@@ -40201,8 +40201,7 @@ var CLICK_ERROR_KEY = `${SETTINGS_NS}clickError`;
 var SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
 var DEAL_TRANSITION_KEY = `${SETTINGS_NS}dealTransition`;
 var EDIT_MODE_KEY = `${EDIT_NS}mode`;
-var PLACEMENT_VARIABLE_NS = `${EDIT_NS}draft.`;
-var PLACEMENT_SETTING_NS = `${SETTINGS_NS}placement.`;
+var PLACEMENT_DRAFT_NS = `${EDIT_NS}draft.`;
 var RESERVED_NAMESPACES = [
   GROUP_NS,
   MENU_NS,
@@ -40231,57 +40230,50 @@ var QUALIFIED_LOOK = {
 function qualifiedLook(name) {
   return Object.hasOwn(QUALIFIED_LOOK, name) ? QUALIFIED_LOOK[name] : void 0;
 }
-var PRESET = "p";
-var ID = "d";
-var SEGMENT = "s";
-var spellScope = (parts) => parts.map(([letter, part]) => `${letter}${escapedIdent(part)}`).join(".");
-function readScope(scope, letters) {
-  const parts = scope.split(".");
-  if (parts.length !== letters.length) return void 0;
-  const read3 = parts.map(
-    (part, i) => part.startsWith(letters[i]) ? unescapedIdent(part.slice(1)) : void 0
-  );
-  return read3.includes(void 0) ? void 0 : read3;
-}
 function placementKeyScope(identity4) {
-  return spellScope([
-    [PRESET, identity4.preset],
-    [ID, identity4.id],
-    [SEGMENT, identity4.segment]
-  ]);
+  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
 }
 function placementOfKeyScope(scope) {
-  const read3 = readScope(scope, [PRESET, ID, SEGMENT]);
-  return read3 && { preset: read3[0], id: read3[1], segment: read3[2] };
-}
-var addressScope = (address) => spellScope([
-  [ID, address.id],
-  [SEGMENT, address.segment]
-]);
-function addressOfScope(scope) {
-  const read3 = readScope(scope, [ID, SEGMENT]);
-  return read3 && { id: read3[0], segment: read3[1] };
-}
-var LOOK_BRANCH = "look.";
-function settingName(ns, scope, setting) {
-  const name = setting.slice("look:".length);
-  return setting === qualifiedLook(name) ? `${ns}${LOOK_BRANCH}${scope}.${name}` : `${ns}${scope}.${setting}`;
-}
-var placementSettingKey = (address, setting) => settingName(PLACEMENT_SETTING_NS, addressScope(address), setting);
-function settingOfKey(key) {
-  if (!key.startsWith(PLACEMENT_SETTING_NS)) return void 0;
-  const end = key.lastIndexOf(".");
-  const scope = key.slice(PLACEMENT_SETTING_NS.length, end);
-  const name = key.slice(end + 1);
-  const look = scope.startsWith(LOOK_BRANCH);
-  const address = addressOfScope(
-    look ? scope.slice(LOOK_BRANCH.length) : scope
+  const [preset, id3, segment, ...more] = scope.split(".");
+  if (preset === void 0 || id3 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id3.startsWith("d") || !segment.startsWith("s"))
+    return void 0;
+  const parts = [preset, id3, segment].map(
+    (part) => unescapedIdent(part.slice(1))
   );
-  const setting = look ? qualifiedLook(name) : name;
-  return address === void 0 || setting === void 0 || !IDENTIFIER.test(name) ? void 0 : { address, setting };
+  return parts.includes(void 0) ? void 0 : {
+    preset: parts[0],
+    id: parts[1],
+    segment: parts[2]
+  };
 }
-var isPlacementSettingKey = (key) => settingOfKey(key) !== void 0;
-var placementSettingVariable = (placement, setting) => settingName(PLACEMENT_VARIABLE_NS, placementKeyScope(placement), setting);
+var addressScope = ({ id: id3, segment }) => `d${escapedIdent(id3)}.s${escapedIdent(segment)}`;
+function addressOfScope(scope) {
+  const [id3, segment, ...more] = scope.split(".");
+  if (id3 === void 0 || segment === void 0 || more.length > 0 || !id3.startsWith("d") || !segment.startsWith("s"))
+    return void 0;
+  const parsedId = unescapedIdent(id3.slice(1));
+  const parsedSegment = unescapedIdent(segment.slice(1));
+  return parsedId === void 0 || parsedSegment === void 0 ? void 0 : { id: parsedId, segment: parsedSegment };
+}
+function placementSettingKey(address, setting) {
+  const scope = addressScope(address);
+  const name = setting.slice("look:".length);
+  return setting === qualifiedLook(name) ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}` : `${PLACEMENT_DRAFT_NS}${scope}.${setting}`;
+}
+function placementSettingOfKey(key) {
+  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return void 0;
+  const end = key.lastIndexOf(".");
+  const scope = key.slice(PLACEMENT_DRAFT_NS.length, end);
+  const name = key.slice(end + 1);
+  if (scope.startsWith("look.")) {
+    const setting = qualifiedLook(name);
+    const address2 = addressOfScope(scope.slice("look.".length));
+    return setting === void 0 || address2 === void 0 ? void 0 : { address: address2, setting };
+  }
+  const address = addressOfScope(scope);
+  return IDENTIFIER.test(name) && address !== void 0 ? { address, setting: name } : void 0;
+}
+var isPlacementSetting = (key) => placementSettingOfKey(key) !== void 0;
 
 // src/themes/policy.ts
 init_globals();
@@ -54196,8 +54188,8 @@ function spliced(draft, start, end, insert, cover) {
 }
 function cropped(draft, width) {
   const kept2 = cellFitFrom(draft.text, asCodePoint(0), asCellCol(Math.max(width, 0)));
-  const blank2 = Math.max(width, 0) - cellLen(draft.text.slice(0, kept2));
-  return kept2 === draft.text.length ? draft : trimmed(draft, kept2, " ".repeat(blank2));
+  const blank3 = Math.max(width, 0) - cellLen(draft.text.slice(0, kept2));
+  return kept2 === draft.text.length ? draft : trimmed(draft, kept2, " ".repeat(blank3));
 }
 function fitted(draft, maxWidth, overflow, ellipsis) {
   const width = cellLen(draft.text);
@@ -54206,8 +54198,8 @@ function fitted(draft, maxWidth, overflow, ellipsis) {
   const marker2 = overflow === "ellipsis" && maxWidth > 0 ? ellipsis : "";
   const room = maxWidth - cellLen(marker2);
   const kept2 = cellFitFrom(draft.text, asCodePoint(0), asCellCol(room));
-  const blank2 = room - cellLen(draft.text.slice(0, kept2));
-  return trimmed(draft, kept2, " ".repeat(blank2) + marker2);
+  const blank3 = room - cellLen(draft.text.slice(0, kept2));
+  return trimmed(draft, kept2, " ".repeat(blank3) + marker2);
 }
 function trimmed(draft, kept2, tail) {
   const text7 = draft.text.slice(0, kept2) + tail;
@@ -56430,7 +56422,7 @@ function shares({ pairs: pairs3, depth, terminal }, colors, touch) {
     const hex3 = own(pair, side);
     return hex3 === void 0 ? [] : [[hex3, pair[side]]];
   })));
-  const settled = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
+  const settled2 = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
   const lightness2 = (hex3) => Oklch.fromRgba(rgba.get(hex3)).l;
   for (const hex3 of [...colors].filter((hex4) => rgba.has(hex4)).sort((a, b) => lightness2(b) - lightness2(a))) {
     const facing2 = pairs3.flatMap((pair) => {
@@ -56438,7 +56430,7 @@ function shares({ pairs: pairs3, depth, terminal }, colors, touch) {
       if (mine === void 0)
         return [];
       const partner = own(pair, mine === "fg" ? "bg" : "fg");
-      return [[pair, mine, partner === void 0 ? 0 : settled.get(partner) ?? 0]];
+      return [[pair, mine, partner === void 0 ? 0 : settled2.get(partner) ?? 0]];
     });
     const holds3 = (share) => facing2.every(([pair, mine, theirs]) => {
       const floor3 = floorOf(pair, depth);
@@ -56453,17 +56445,17 @@ function shares({ pairs: pairs3, depth, terminal }, colors, touch) {
       const mid = (lo + hi) / 2;
       [lo, hi] = holds3(mid) ? [mid, hi] : [lo, mid];
     }
-    settled.set(hex3, lo);
+    settled2.set(hex3, lo);
   }
-  return settled;
+  return settled2;
 }
 function onColors(loop, colors) {
-  const settled = new WeakMemo();
+  const settled2 = new WeakMemo();
   const litIn = (drawn) => colors ?? drawn.colors;
   const settle3 = (drawn) => {
     const lit = litIn(drawn);
     const key = [drawnKey(drawn), "|", ...lit].join(" ");
-    return settled.get(drawn.terminal, () => new Memo(1)).get(key, () => shares(drawn, lit, loop.touch));
+    return settled2.get(drawn.terminal, () => new Memo(1)).get(key, () => shares(drawn, lit, loop.touch));
   };
   return staticWhereUnchanged(SIDES, litIn, atShares(loop, settle3));
 }
@@ -56996,7 +56988,7 @@ function wheel(curve, z) {
     return noise(t2 / STRAY_PERIODS[0], y, w) + 0.5 * noise(t2 / STRAY_PERIODS[1], y + NOISE_PERIOD / 2, w);
   };
   const turned = (seed, t2) => 360 * t2 / P2 + curve.swing * STRAY * ((stray(seed, t2) - stray(seed, 0)) / 1.5);
-  const settled = new WeakMemo();
+  const settled2 = new WeakMemo();
   const regions = new WeakMemo();
   const palette = new Memo();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
@@ -57007,7 +56999,7 @@ function wheel(curve, z) {
       const other = side === "fg" ? "bg" : "fg";
       return own(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own(pair, other))}` : void 0;
     };
-    const bounds2 = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, boundsKey));
+    const bounds2 = settled2.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, boundsKey));
     const keys3 = new WeakMemo();
     const indexed = measuredIndexed(depth, terminal);
     const seedAt = regions.get(drawn, segmentsOf);
@@ -57145,10 +57137,10 @@ function groundBounds(pairs3, depth, terminal) {
   return bounds2;
 }
 function layered(...effects) {
-  const settled = new WeakMemo();
+  const settled2 = new WeakMemo();
   return (drawn) => {
     const { depth, terminal } = drawn;
-    const { grounds, landed: landed2 } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
+    const { grounds, landed } = settled2.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
     const words3 = new Set(drawn.pairs.map(pairKey));
     const limits = new WeakMemo();
     const limitsOf = (pair) => limits.get(pair, () => ({
@@ -57190,7 +57182,7 @@ function layered(...effects) {
           return moved2;
       }
       const key = `${pairKey(cell3.pair)}:${colorKey(moved2.fg)}:${colorKey(moved2.bg)}`;
-      const colors = landed2.get(key, () => floored(cell3.pair, moved2));
+      const colors = landed.get(key, () => floored(cell3.pair, moved2));
       return { ...moved2, ...colors };
     });
   };
@@ -58891,11 +58883,6 @@ function inSettingDomain(decl, value) {
 function settingSpelling(value) {
   return String(value);
 }
-function settingOfSpelling(spelling) {
-  if (spelling === BOOLEAN_TRUE || spelling === BOOLEAN_FALSE)
-    return spelling === BOOLEAN_TRUE;
-  return /^(?:0|-?[1-9][0-9]{0,14})$/.test(spelling) ? Number(spelling) : spelling;
-}
 function parseSettingSpelling(decl, raw) {
   const arm3 = decl.domain;
   switch (arm3.kind) {
@@ -59587,19 +59574,6 @@ function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
   const pair = relation === "before" ? `${newText}, ${refText}` : `${refText}, ${newText}`;
   return splice(src, ref2.span.start, ref2.span.end, pair);
 }
-function clearPlacementSetting(text7, rootPath, id3, setting) {
-  const root = nodeAt(parseDocument(text7), rootPath);
-  if (root === void 0) return null;
-  const ref2 = [...nodesIn(root, rootPath)].map(({ node }) => node).find(
-    (node) => (node.kind === "string" || node.kind === "object") && placementIdOf(node) === id3
-  );
-  if (ref2 === void 0) return null;
-  const settings = ref2.kind === "object" ? entryOf3(ref2, "settings") : void 0;
-  const entry = settings?.value.kind === "object" ? entryOf3(settings.value, setting) : void 0;
-  if (entry === void 0) return text7;
-  const only = settings.value.kind === "object" && settings.value.entries.length === 1;
-  return removeMember(text7, only ? settings.span : entry.span);
-}
 function setPlacementSetting(text7, rootPath, id3, setting, valueText) {
   const hit = refAt(text7, rootPath, id3);
   if (hit === null) return null;
@@ -60235,9 +60209,7 @@ function record(ctx, schema, path42, raw) {
     path42,
     raw,
     schema.noun,
-    new Set(Object.keys(schema.fields)),
-    EMPTY_PATHS,
-    schema.moved
+    new Set(Object.keys(schema.fields))
   );
   return fields3(ctx, schema.fields, path42, raw);
 }
@@ -60253,13 +60225,12 @@ function fields3(ctx, fieldMap, path42, raw) {
   return ok3 ? out : null;
 }
 var EMPTY_PATHS = /* @__PURE__ */ new Set();
-function rejectUnknownKeys(ctx, path42, raw, noun, allowed, spokenFor = EMPTY_PATHS, moved2 = {}) {
+function rejectUnknownKeys(ctx, path42, raw, noun, allowed, spokenFor = EMPTY_PATHS) {
   for (const key of Object.keys(raw)) {
     if (!allowed.has(key) && !spokenFor.has(`${path42}.${key}`)) {
-      const now3 = Object.hasOwn(moved2, key) ? `. ${moved2[key]}` : "";
       ctx.issues.push({
         path: `${path42}.${key}`,
-        message: `Unknown ${noun} "${key}". Expected one of: ${[...allowed].join(", ")}${now3}`,
+        message: `Unknown ${noun} "${key}". Expected one of: ${[...allowed].join(", ")}`,
         line: findKeyLine(ctx.source, [...path42.split("."), key])
       });
     }
@@ -61390,20 +61361,6 @@ function* fragmentNodePaths(fragment, key) {
     yield* walkNodePaths(row, `${key}.rows.${name}`);
   }
 }
-function mapSegments(node, f) {
-  return node.kind === "container" ? { ...node, children: node.children.map((child) => mapSegments(child, f)) } : f(mapOpens(node, (body) => mapSegments(body, f)));
-}
-function mapFragmentSegments(fragment, f) {
-  return isRowsFragment(fragment) ? {
-    ...fragment,
-    rows: Object.fromEntries(
-      Object.entries(fragment.rows).map(([name, row]) => [
-        name,
-        mapSegments(row, f)
-      ])
-    )
-  } : mapSegments(fragment, f);
-}
 function mergeRoot(fragment, base) {
   return isRowsFragment(fragment) ? { ...base, ...fragment, rows: { ...base.rows, ...fragment.rows } } : rootOf2(fragment);
 }
@@ -61502,14 +61459,6 @@ function restages(fragment) {
   if (!isRowsFragment(fragment)) return true;
   const { rows, ...own } = fragment;
   return Object.values(own).some((v) => v !== void 0) || Object.keys(rows).length > 0;
-}
-function authoredRoots(config) {
-  return [
-    ...config.root === void 0 ? [] : [[config.root, "root"]],
-    ...Object.entries(config.presets ?? {}).flatMap(
-      ([name, preset]) => preset.root === void 0 ? [] : [[preset.root, `presets.${name}.root`]]
-    )
-  ];
 }
 
 // src/config/presets.ts
@@ -62163,33 +62112,27 @@ function settingTable(config) {
       return [name, row];
     })
   );
-  const byPreset = new Map(
-    presetNames(config.presets).map((preset) => [
-      preset,
-      new Map(
-        [...walkNodes(presetRoot(config, preset).node)].flatMap(
-          (node) => node.kind === "segment" && node.drafts ? placementRows(node.drafts).map((row) => [row.key, row]) : []
-        )
+  const placementsByTree = new Map(
+    presetNames(config.presets).flatMap(
+      (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
+        (node) => node.kind === "segment" && node.drafts ? placementRows(node.drafts).map(
+          (row) => [`${preset}\0${row.key}`, row]
+        ) : []
       )
-    ])
+    )
   );
-  const placementSettings = /* @__PURE__ */ new Map();
-  for (const rows of byPreset.values())
-    for (const [key, row] of rows)
-      if (!placementSettings.has(key)) placementSettings.set(key, row);
+  const placements = [...placementsByTree.values()];
   const table = {
+    // One row per key: every preset's row of an address parses its pick by
+    // the one segment's declaration.
     rows: new Map([
       ...Object.values(globals).map((row) => [row.key, row]),
-      ...placementSettings
+      // The first preset's row stands for the key, the floor's when it places
+      // the address.
+      ...placements.toReversed().map((row) => [row.key, row])
     ]),
     globals,
-    placementSettings: [...placementSettings.values()],
-    placementsIn: (preset) => {
-      const rows = byPreset.get(preset);
-      if (rows === void 0)
-        throw new Error(`no arrangement for preset ${JSON.stringify(preset)}`);
-      return rows;
-    }
+    placements
   };
   TABLES.set(config, table);
   return table;
@@ -62299,7 +62242,6 @@ var FIXED_PLACEMENTS = [
   CLICK_MODE_KEY
 ];
 var isFixedPlacement = (id3) => FIXED_PLACEMENTS.some((name) => name === id3);
-var BAR_CELL_DECLARATIONS = Object.fromEntries(FIXED_PLACEMENTS.map((name) => [name, {}]));
 var SETTINGS_OPEN = DISCLOSURE_OPEN;
 var SETTINGS_REF = {
   variable: SETTINGS_ANCHOR,
@@ -63106,7 +63048,6 @@ function settingsDeclSpec() {
 var RESERVED_ID_JSON = RESERVED_NAMESPACES.map(
   (ns) => ns.replace(/\./g, "\\.")
 ).join("|");
-var placementIdProblem = (v) => typeof v === "string" && layoutComponent.parse(v) !== null && !isReservedName(v) ? null : `a placement "id" ${layoutComponent.rule}, outside the reserved ${RESERVED_NAMESPACES.map((ns) => `"${ns}"`).join(", ")} namespaces, got ${describeValue2(v)}`;
 function placementIdSpec() {
   return {
     required: false,
@@ -63117,8 +63058,13 @@ function placementIdSpec() {
     parse: (ctx, path42, field2, raw) => {
       const v = raw[field2];
       if (v === void 0) return void 0;
-      const problem = placementIdProblem(v);
-      return problem === null ? v : issue(ctx, `${path42}.${field2}`, problem);
+      if (typeof v === "string" && layoutComponent.parse(v) !== null && !isReservedName(v))
+        return v;
+      return issue(
+        ctx,
+        `${path42}.${field2}`,
+        `a placement "id" ${layoutComponent.rule}, outside the reserved ${RESERVED_NAMESPACES.map((ns) => `"${ns}"`).join(", ")} namespaces, got ${describeValue2(v)}`
+      );
     }
   };
 }
@@ -63135,11 +63081,47 @@ var impliedProperties = {
     anyOf: EFFECT_DOMAIN.placement.schema
   }
 };
+var fixedFields = {
+  ...impliedProperties,
+  variation: { type: "string", enum: PLACEMENT_VARIATIONS },
+  shade: { type: "string", enum: PLACEMENT_SHADES },
+  leftEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
+  rightEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
+  seam: { type: "string", enum: PLACEMENT_SEAMS },
+  theme: { type: "string" }
+};
 var effectValue = (ctx, path42, value) => (typeof value === "string" ? placementEffect(value) : null) ?? issue(
   ctx,
   path42,
   `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue2(value)}`
 );
+function fixedPlacementSettingsSpec() {
+  const schema = {
+    noun: "fixed placement setting",
+    fields: Object.fromEntries(
+      IMPLIED_SETTINGS.map((name) => [
+        name,
+        {
+          ...optionalStringSpec(),
+          json: fixedFields[name],
+          ...name === EFFECT_SETTING && {
+            parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : effectValue(ctx, `${path42}.${field2}`, raw[field2])
+          }
+        }
+      ])
+    )
+  };
+  return {
+    required: false,
+    json: recordJson(schema),
+    parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : record(
+      ctx,
+      schema,
+      `${path42}.${field2}`,
+      raw[field2]
+    ) ?? void 0
+  };
+}
 function placementSettingsSpec() {
   return {
     required: false,
@@ -63167,14 +63149,6 @@ function placementSettingsSpec() {
       }
       const out = /* @__PURE__ */ Object.create(null);
       for (const [name, value] of Object.entries(v)) {
-        if (!SETTING_NAME.test(name) && !Object.values(QUALIFIED_LOOK).some((look) => look === name)) {
-          issue(
-            ctx,
-            `${at}.${name}`,
-            `"${name}" is no setting name: a setting is named ${SETTING_NAME.source} or ${Object.values(QUALIFIED_LOOK).join(", ")}`
-          );
-          continue;
-        }
         if (name === EFFECT_SETTING) {
           const selection2 = effectValue(ctx, `${at}.${name}`, value);
           if (selection2 !== void 0) out[name] = selection2;
@@ -69824,22 +69798,23 @@ function placeBody(place) {
     ]
   };
 }
-function expandAnchor(node) {
+function expandAnchor(node, fixed2) {
   if (node.kind === "segment") {
     return isSettingsAnchor(node.name) ? {
       kind: "container",
       direction: "horizontal",
-      // [LAW:one-source-of-truth] Each preset's permanent cells, placed
-      // before the levels' addresses resolve their settings, so they take
-      // theirs as every other placement does (loader/placements.ts).
-      children: FIXED_PLACEMENTS.map(
-        (name) => name === SETTINGS_ANCHOR ? disclosureNode(name, SETTINGS_REF, DOOR_BODY, "above") : seg(name)
-      )
+      // [LAW:one-source-of-truth] Materialize each preset's permanent
+      // cells with their settings before the editor and render read them.
+      children: FIXED_PLACEMENTS.map((name) => {
+        const cell3 = name === SETTINGS_ANCHOR ? disclosureNode(name, SETTINGS_REF, DOOR_BODY, "above") : seg(name);
+        const settings = fixed2?.[name];
+        return settings ? { ...cell3, settings } : cell3;
+      })
     } : node;
   }
   return {
     ...node,
-    children: node.children.map(expandAnchor)
+    children: node.children.map((child) => expandAnchor(child, fixed2))
   };
 }
 function doorBody() {
@@ -70134,7 +70109,7 @@ function synthesizeSettingsMenu(config) {
   for (const name of presetNames(config.presets)) {
     const { node } = presetRoot(config, name);
     const preset = presetByName(config.presets, name);
-    const root = expandAnchor(withAnchor(node));
+    const root = expandAnchor(withAnchor(node), preset.fixedPlacements);
     presets[name] = { ...preset, root };
   }
   return {
@@ -70259,14 +70234,14 @@ function configureParts(ctx, node, decls) {
   const drafts = {};
   const controls = Object.entries(decls).map(([name, decl]) => {
     const key = placementSettingKey(identity4, name);
-    const variable = placementSettingVariable(identity4, name);
+    const variable = `${PLACEMENT_DRAFT_NS}p${ctx.presetIdent}.${key.slice(PLACEMENT_DRAFT_NS.length)}`;
     const slot = {
-      ...identity4,
+      preset: ctx.preset,
+      id: id3,
       setting: name,
       decl,
       key,
-      beneath: settingBeneath(node, name, decl),
-      arrangedAt: node.arrangedAt ?? null
+      beneath: settingBeneath(node, name, decl)
     };
     ctx.artifacts.variables[variable] = { kind: "setting", slot };
     drafts[name] = { ...slot, variable };
@@ -70860,15 +70835,15 @@ function stillSpinning(record3, time) {
   }
   return time < end.at || time === end.at && end.roundedDown;
 }
-function shownGlobals(settled, shown, resolve2) {
+function shownGlobals(settled2, shown, resolve2) {
   const keys3 = [...shown.keys()].flatMap((key) => {
     const name = SESSION_KEY_TO_SETTING.get(key);
     return name === void 0 ? [] : [name];
   });
-  if (!keys3.length) return settled;
+  if (!keys3.length) return settled2;
   const sampled = resolve2();
   return {
-    ...settled,
+    ...settled2,
     ...Object.fromEntries(keys3.map((key) => [key, sampled[key]])),
     ...keys3.includes("preset") && {
       presetCustomized: sampled.presetCustomized
@@ -71425,9 +71400,9 @@ var Landings = class {
   listen(listener) {
     this.listeners.push(listener);
   }
-  tell(landed2) {
-    for (const listener of this.listeners) listener(landed2);
-    return landed2;
+  tell(landed) {
+    for (const listener of this.listeners) listener(landed);
+    return landed;
   }
 };
 var behindText = (store, file, error) => `${store} (${file}) is behind what this daemon holds: the file keeps what it last saved, and a restart loses the difference \u2014 ${error.message}`;
@@ -71477,10 +71452,13 @@ function droppedText(dropped2, shown) {
 // src/config/session-key.ts
 init_globals();
 function sessionKeyKind(key) {
-  if (SESSION_KEY_TO_SETTING.has(key) || isPlacementSettingKey(key))
+  if (SESSION_KEY_TO_SETTING.has(key) || isPlacementSetting(key))
     return { kind: "setting" };
   if (isEditNamespaced(key))
-    return { kind: "edit", part: key === EDIT_MODE_KEY ? "mode" : "view" };
+    return {
+      kind: "edit",
+      part: key === EDIT_MODE_KEY ? "mode" : key.startsWith(PLACEMENT_DRAFT_NS) ? "draft" : "view"
+    };
   if (isMenuStateKey(key)) return { kind: "menu" };
   if (key.endsWith(CONFIRM_KEY_SUFFIX)) return { kind: "confirm" };
   if (key === DIAGNOSTICS_VIEWING) return { kind: "viewer" };
@@ -71491,6 +71469,7 @@ function sessionKeyKind(key) {
 }
 var isEditModeKey = (key) => sessionKeyKind(key).kind === "edit";
 var isSettingKey = (key) => sessionKeyKind(key).kind === "setting";
+var isPlacementDraftKey = isPlacementSetting;
 var isHeldByEdit = (key) => {
   const { kind } = sessionKeyKind(key);
   return kind !== "record" && kind !== "pointer";
@@ -71734,7 +71713,6 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "arg",
   "args",
   "armed",
-  "arrangedAt",
   "at",
   "atLeast",
   "atMs",
@@ -71762,6 +71740,9 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "cacheRead",
   "cacheReadInputTokens",
   "calculatedCost",
+  "candybar.clickMode",
+  "candybar.fps",
+  "candybar.menu",
   "capture",
   "chain",
   "changes",
@@ -71856,6 +71837,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "fileEvents",
   "files",
   "fiveHour",
+  "fixedPlacements",
   "folder",
   "frame",
   "frames",
@@ -71913,6 +71895,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "layers",
   "layout",
   "lead",
+  "leftEndcap",
   "level",
   "lightnessScale",
   "lightnessShift",
@@ -71968,6 +71951,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "own",
   "padding",
   "palette",
+  "paletteStyle",
   "pane",
   "paneId",
   "parentPid",
@@ -72037,6 +72021,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "revert",
   "revision",
   "rewind",
+  "rightEndcap",
   "role",
   "root",
   "rows",
@@ -72048,8 +72033,8 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "samples",
   "save",
   "scope",
+  "seam",
   "secondary",
-  "segment",
   "segments",
   "sent",
   "server",
@@ -72112,6 +72097,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "terminalEnv",
   "terminalWidth",
   "text",
+  "theme",
   "themeDefault",
   "themeDefaults",
   "tick",
@@ -72771,6 +72757,7 @@ var C290 = /* @__PURE__ */ new Set([
   "presets",
   "themeDefaults",
   "helpers",
+  "placements",
   "variables",
   "segments"
 ]);
@@ -72888,7 +72875,6 @@ var C304 = /* @__PURE__ */ new Set([
   "lead",
   "trail",
   "drafts",
-  "arrangedAt",
   "insertedBy"
 ]);
 var C305 = literal("segment");
@@ -72897,14 +72883,12 @@ var C307 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
 var C308 = oneOf2("drop", "above");
 var C309 = /* @__PURE__ */ new Set([
   "variable",
+  "preset",
+  "id",
   "setting",
   "decl",
   "key",
-  "beneath",
-  "arrangedAt",
-  "preset",
-  "id",
-  "segment"
+  "beneath"
 ]);
 var C310 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
 var C311 = literal("bool");
@@ -73036,49 +73020,51 @@ var C356 = /* @__PURE__ */ new Set([
   "lightnessScale",
   "lightnessShift"
 ]);
-var C357 = /* @__PURE__ */ new Set(["root", "globals"]);
-var C358 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C359 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
-var C360 = literal("literal");
-var C361 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
-var C362 = oneOf2("string", "number", "boolean");
-var C363 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
-var C364 = literal("env");
-var C365 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
-var C366 = literal("template");
-var C367 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
-var C368 = literal("time");
-var C369 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
-var C370 = literal("state");
-var C371 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
-var C372 = literal("dropped");
-var C373 = /* @__PURE__ */ new Set(["kind", "storage"]);
-var C374 = literal("source");
-var C375 = /* @__PURE__ */ new Set(["kind", "slot"]);
-var C376 = literal("setting");
-var C377 = /* @__PURE__ */ new Set([
-  "setting",
-  "decl",
-  "key",
-  "beneath",
-  "arrangedAt",
-  "preset",
-  "id",
-  "segment"
+var C357 = /* @__PURE__ */ new Set(["fixedPlacements", "root", "globals"]);
+var C358 = /* @__PURE__ */ new Set(["candybar.menu", "candybar.fps", "candybar.clickMode"]);
+var C359 = /* @__PURE__ */ new Set([
+  "theme",
+  "effect",
+  "variation",
+  "shade",
+  "paletteStyle",
+  "leftEndcap",
+  "rightEndcap",
+  "seam"
 ]);
-var C378 = /* @__PURE__ */ new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
-var C379 = /* @__PURE__ */ new Set(["regex"]);
-var C380 = /* @__PURE__ */ new Set(["json"]);
-var C381 = /* @__PURE__ */ new Set(["checkout"]);
-var C382 = oneOf2("whole", "first-line");
-var C383 = /* @__PURE__ */ new Set(["ttl"]);
-var C384 = /* @__PURE__ */ new Set(["watch_file"]);
-var C385 = /* @__PURE__ */ new Set(["depends_on"]);
-var C386 = /* @__PURE__ */ new Set(["key"]);
-var C387 = /* @__PURE__ */ new Set(["never"]);
-var C388 = /* @__PURE__ */ new Set(["default", "parse", "kind", "env", "command", "cache"]);
-var C389 = literal("shell");
-var C390 = /* @__PURE__ */ new Set([
+var C360 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C361 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
+var C362 = literal("literal");
+var C363 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
+var C364 = oneOf2("string", "number", "boolean");
+var C365 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
+var C366 = literal("env");
+var C367 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
+var C368 = literal("template");
+var C369 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
+var C370 = literal("time");
+var C371 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
+var C372 = literal("state");
+var C373 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
+var C374 = literal("dropped");
+var C375 = /* @__PURE__ */ new Set(["kind", "storage"]);
+var C376 = literal("source");
+var C377 = /* @__PURE__ */ new Set(["kind", "slot"]);
+var C378 = literal("setting");
+var C379 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+var C380 = /* @__PURE__ */ new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
+var C381 = /* @__PURE__ */ new Set(["regex"]);
+var C382 = /* @__PURE__ */ new Set(["json"]);
+var C383 = /* @__PURE__ */ new Set(["checkout"]);
+var C384 = oneOf2("whole", "first-line");
+var C385 = /* @__PURE__ */ new Set(["ttl"]);
+var C386 = /* @__PURE__ */ new Set(["watch_file"]);
+var C387 = /* @__PURE__ */ new Set(["depends_on"]);
+var C388 = /* @__PURE__ */ new Set(["key"]);
+var C389 = /* @__PURE__ */ new Set(["never"]);
+var C390 = /* @__PURE__ */ new Set(["default", "parse", "kind", "env", "command", "cache"]);
+var C391 = literal("shell");
+var C392 = /* @__PURE__ */ new Set([
   "template",
   "palette",
   "description",
@@ -73093,7 +73079,7 @@ var C390 = /* @__PURE__ */ new Set([
   "vars",
   "settings"
 ]);
-var C391 = oneOf2(
+var C393 = oneOf2(
   "location",
   "git",
   "model-context",
@@ -73101,52 +73087,52 @@ var C391 = oneOf2(
   "activity",
   "session-tools"
 );
-var C392 = oneOf2("fill", "auto");
-var C393 = oneOf2("left", "center", "right");
-var C394 = oneOf2("middle", "left", "right");
-var C395 = /* @__PURE__ */ new Set(["default", "label", "domain"]);
-var C396 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
-var C397 = oneOf2("effects", "theme");
-var C398 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C399 = literal("put");
-var C400 = literal("session-state");
-var C401 = literal("settings-history");
-var C402 = literal("navigation");
-var C403 = literal("edit");
-var C404 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C405 = /* @__PURE__ */ new Set(["level", "line"]);
-var C406 = oneOf2("info", "warn", "error");
-var C407 = /* @__PURE__ */ new Set([
+var C394 = oneOf2("fill", "auto");
+var C395 = oneOf2("left", "center", "right");
+var C396 = oneOf2("middle", "left", "right");
+var C397 = /* @__PURE__ */ new Set(["default", "label", "domain"]);
+var C398 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
+var C399 = oneOf2("effects", "theme");
+var C400 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C401 = literal("put");
+var C402 = literal("session-state");
+var C403 = literal("settings-history");
+var C404 = literal("navigation");
+var C405 = literal("edit");
+var C406 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C407 = /* @__PURE__ */ new Set(["level", "line"]);
+var C408 = oneOf2("info", "warn", "error");
+var C409 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C408 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C409 = literal("plugin");
-var C410 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C411 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C412 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C413 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C414 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C415 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C416 = literal("regex");
-var C417 = literal("json");
-var C418 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C419 = literal("ttl");
-var C420 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C421 = literal("watch_file");
-var C422 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C423 = literal("key");
-var C424 = literal("never");
-var C425 = /* @__PURE__ */ new Set(["lane", "engine"]);
-var C426 = oneOf2("statusline", "pane");
-var C427 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
-var C428 = literal("window");
-var C429 = oneOf2("inset", "docked");
-var C430 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C431 = /* @__PURE__ */ new Set([
+var C410 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C411 = literal("plugin");
+var C412 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C413 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C414 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C415 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C416 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C417 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C418 = literal("regex");
+var C419 = literal("json");
+var C420 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C421 = literal("ttl");
+var C422 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C423 = literal("watch_file");
+var C424 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C425 = literal("key");
+var C426 = literal("never");
+var C427 = /* @__PURE__ */ new Set(["lane", "engine"]);
+var C428 = oneOf2("statusline", "pane");
+var C429 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
+var C430 = literal("window");
+var C431 = oneOf2("inset", "docked");
+var C432 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C433 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -73159,9 +73145,9 @@ var C431 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C432 = literal("threw");
-var C433 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C434 = oneOf2(
+var C434 = literal("threw");
+var C435 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C436 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -73171,16 +73157,16 @@ var C434 = oneOf2(
   "edit",
   "release-subscriptions"
 );
-var C435 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C436 = literal("rejected");
-var C437 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C438 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C439 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C440 = literal("heap-chunk");
-var C441 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C443 = literal("built");
-var C445 = literal("turn");
-var C449 = literal("end");
+var C437 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C438 = literal("rejected");
+var C439 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C440 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C441 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C442 = literal("heap-chunk");
+var C443 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C445 = literal("built");
+var C447 = literal("turn");
+var C451 = literal("end");
 function read_SessionId(v) {
   return BRANDS.SessionId(v);
 }
@@ -76078,25 +76064,16 @@ function read_SettingDecl(v) {
     read_readonly_label_string_readonly_domain_Se
   )(v);
 }
-function read_user_project_local_null(v) {
-  if (v === null) return null;
-  if (typeof v === "string") return C133(v);
-  return unread(
-    `expected "user" | "project" | "local" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
-}
 function read_DraftSlot(v) {
   const o = closedFields(v, C309);
   return {
     variable: field(o, "variable", string),
+    preset: field(o, "preset", string),
+    id: field(o, "id", string),
     setting: field(o, "setting", string),
     decl: field(o, "decl", read_SettingDecl),
     key: field(o, "key", string),
-    beneath: field(o, "beneath", read_SettingValue),
-    arrangedAt: field(o, "arrangedAt", read_user_project_local_null),
-    preset: field(o, "preset", string),
-    id: field(o, "id", string),
-    segment: field(o, "segment", string)
+    beneath: field(o, "beneath", read_SettingValue)
   };
 }
 function read_Readonly_Record_string_DraftSlot(v) {
@@ -76124,7 +76101,6 @@ function read_SegmentNode(v) {
     ...optional(o, "lead", string),
     ...optional(o, "trail", string),
     ...optional(o, "drafts", read_Readonly_Record_string_DraftSlot),
-    ...optional(o, "arrangedAt", C133),
     ...optional(o, "insertedBy", read_InsertedBy)
   };
 }
@@ -76543,12 +76519,50 @@ function read_StyleSet(v) {
     none: field(o, "none", read_ColorAdjustment)
   };
 }
+function read_Readonly_Partial_Record_theme_effect_var(v) {
+  const o = closedFields(v, C359);
+  return {
+    ...optional(o, "theme", string),
+    ...optional(o, "effect", string),
+    ...optional(o, "variation", string),
+    ...optional(o, "shade", string),
+    ...optional(o, "paletteStyle", string),
+    ...optional(o, "leftEndcap", string),
+    ...optional(o, "rightEndcap", string),
+    ...optional(o, "seam", string)
+  };
+}
+function read_Readonly_Partial_Record_candybar_menu_ca(v) {
+  const o = closedFields(v, C358);
+  return {
+    ...optional(
+      o,
+      "candybar.menu",
+      read_Readonly_Partial_Record_theme_effect_var
+    ),
+    ...optional(
+      o,
+      "candybar.fps",
+      read_Readonly_Partial_Record_theme_effect_var
+    ),
+    ...optional(
+      o,
+      "candybar.clickMode",
+      read_Readonly_Partial_Record_theme_effect_var
+    )
+  };
+}
 function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
   const o = closedFields(v, C357);
   return {
+    ...optional(
+      o,
+      "fixedPlacements",
+      read_Readonly_Partial_Record_candybar_menu_ca
+    ),
     ...optional(o, "root", read_RootFragment_undefined),
     ...optional(o, "globals", read_GlobalsOf_readonly_nativeEngine_ConfigRo)
   };
@@ -76560,7 +76574,7 @@ function read_Readonly_Record_string_PresetDecl(v) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
-  const o = closedFields(v, C358);
+  const o = closedFields(v, C360);
   return {
     ...optional(o, "style", string),
     ...optional(o, "variation", C296),
@@ -76578,6 +76592,34 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
     )
   };
 }
+function read_Readonly_Record_string_SettingValue_2(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(o, C5, (k) => k, read_SettingValue)
+  };
+}
+function read_Readonly_Record_string_Readonly_Record_s_2(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(
+      o,
+      C5,
+      (k) => k,
+      read_Readonly_Record_string_SettingValue_2
+    )
+  };
+}
+function read_Readonly_Record_string_Readonly_Record_s(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(
+      o,
+      C5,
+      (k) => k,
+      read_Readonly_Record_string_Readonly_Record_s_2
+    )
+  };
+}
 function read_string_number_boolean(v) {
   if (typeof v === "string") return string(v);
   if (typeof v === "number") return number(v);
@@ -76587,9 +76629,9 @@ function read_string_number_boolean(v) {
   );
 }
 function read_LiteralVarDecl(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C361);
   return {
-    kind: field(o, "kind", C360),
+    kind: field(o, "kind", C362),
     value: field(o, "value", read_string_number_boolean),
     ...optional(o, "default", string)
   };
@@ -76603,35 +76645,35 @@ function read_string_number_boolean_undefined(v) {
   );
 }
 function read_InputVarDecl(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C363);
   return {
     kind: field(o, "kind", C25),
     path: field(o, "path", string),
-    ...optional(o, "type", C362),
+    ...optional(o, "type", C364),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_EnvVarDecl(v) {
-  const o = closedFields(v, C363);
+  const o = closedFields(v, C365);
   return {
-    kind: field(o, "kind", C364),
+    kind: field(o, "kind", C366),
     name: field(o, "name", string),
     ...optional(o, "default", string)
   };
 }
 function read_TemplateVarDecl(v) {
-  const o = closedFields(v, C365);
+  const o = closedFields(v, C367);
   return {
-    kind: field(o, "kind", C366),
+    kind: field(o, "kind", C368),
     template: field(o, "template", string),
-    ...optional(o, "type", C362),
+    ...optional(o, "type", C364),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_TimeVarDecl(v) {
-  const o = closedFields(v, C367);
+  const o = closedFields(v, C369);
   return {
-    kind: field(o, "kind", C368),
+    kind: field(o, "kind", C370),
     layout: field(o, "layout", string),
     ...optional(o, "default", string)
   };
@@ -76640,46 +76682,44 @@ function read_readonly_DisclosureRef(v) {
   return list2(v, read_DisclosureRef);
 }
 function read_StateVarDecl(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C371);
   return {
-    kind: field(o, "kind", C370),
+    kind: field(o, "kind", C372),
     key: field(o, "key", string),
     ...optional(o, "default", string),
     ...optional(o, "within", read_readonly_DisclosureRef)
   };
 }
 function read_DroppedVarDecl(v) {
-  const o = closedFields(v, C371);
+  const o = closedFields(v, C373);
   return {
-    kind: field(o, "kind", C372),
+    kind: field(o, "kind", C374),
     reason: field(o, "reason", string),
     definition: field(o, "definition", string)
   };
 }
 function read_SourceVarDecl(v) {
-  const o = closedFields(v, C373);
+  const o = closedFields(v, C375);
   return {
-    kind: field(o, "kind", C374),
+    kind: field(o, "kind", C376),
     storage: field(o, "storage", string)
   };
 }
 function read_PlacementSlot(v) {
-  const o = closedFields(v, C377);
+  const o = closedFields(v, C379);
   return {
+    preset: field(o, "preset", string),
+    id: field(o, "id", string),
     setting: field(o, "setting", string),
     decl: field(o, "decl", read_SettingDecl),
     key: field(o, "key", string),
-    beneath: field(o, "beneath", read_SettingValue),
-    arrangedAt: field(o, "arrangedAt", read_user_project_local_null),
-    preset: field(o, "preset", string),
-    id: field(o, "id", string),
-    segment: field(o, "segment", string)
+    beneath: field(o, "beneath", read_SettingValue)
   };
 }
 function read_SettingVarDecl(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C377);
   return {
-    kind: field(o, "kind", C376),
+    kind: field(o, "kind", C378),
     slot: field(o, "slot", read_PlacementSlot)
   };
 }
@@ -76697,13 +76737,13 @@ function read_readonly_text_true(v) {
   };
 }
 function read_readonly_regex_string(v) {
-  const o = closedFields(v, C379);
+  const o = closedFields(v, C381);
   return {
     regex: field(o, "regex", string)
   };
 }
 function read_readonly_json_true(v) {
-  const o = closedFields(v, C380);
+  const o = closedFields(v, C382);
   return {
     json: field(o, "json", C20)
   };
@@ -76719,7 +76759,7 @@ function read_CheckoutPath(v) {
   return BRANDS.CheckoutPath(v);
 }
 function read_readonly_checkout_CheckoutPath(v) {
-  const o = closedFields(v, C381);
+  const o = closedFields(v, C383);
   return {
     checkout: field(o, "checkout", read_CheckoutPath)
   };
@@ -76729,31 +76769,31 @@ function read_SourcePath(v) {
   return read_readonly_checkout_CheckoutPath(v);
 }
 function read_readonly_ttl_string(v) {
-  const o = closedFields(v, C383);
+  const o = closedFields(v, C385);
   return {
     ttl: field(o, "ttl", string)
   };
 }
 function read_readonly_watch_file_SourcePath(v) {
-  const o = closedFields(v, C384);
+  const o = closedFields(v, C386);
   return {
     watch_file: field(o, "watch_file", read_SourcePath)
   };
 }
 function read_readonly_depends_on_readonly_string(v) {
-  const o = closedFields(v, C385);
+  const o = closedFields(v, C387);
   return {
     depends_on: field(o, "depends_on", read_readonly_string)
   };
 }
 function read_readonly_key_string(v) {
-  const o = closedFields(v, C386);
+  const o = closedFields(v, C388);
   return {
     key: field(o, "key", string)
   };
 }
 function read_readonly_never_true(v) {
-  const o = closedFields(v, C387);
+  const o = closedFields(v, C389);
   return {
     never: field(o, "never", C20)
   };
@@ -76768,22 +76808,22 @@ function read_AuthoredCacheDecl(v) {
   )(v);
 }
 function read_Omit_FileVarDecl_cache_readonly_cache_Au(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C380);
   return {
     ...optional(o, "default", read_SourceDefault_undefined),
     ...optional(o, "parse", read_ParseDecl_undefined),
     kind: field(o, "kind", C180),
     path: field(o, "path", read_SourcePath),
-    ...optional(o, "readMode", C382),
+    ...optional(o, "readMode", C384),
     cache: field(o, "cache", read_AuthoredCacheDecl)
   };
 }
 function read_Omit_ShellVarDecl_cache_readonly_cache_A(v) {
-  const o = closedFields(v, C388);
+  const o = closedFields(v, C390);
   return {
     ...optional(o, "default", read_SourceDefault_undefined),
     ...optional(o, "parse", read_ParseDecl_undefined),
-    kind: field(o, "kind", C389),
+    kind: field(o, "kind", C391),
     ...optional(o, "env", read_readonly_string),
     command: field(o, "command", string),
     cache: field(o, "cache", read_AuthoredCacheDecl)
@@ -76829,14 +76869,14 @@ function read_Readonly_Record_string_LiteralVarDecl_In(v) {
   };
 }
 function read_number_fill_auto_undefined(v) {
-  if (typeof v === "string") return C392(v);
+  if (typeof v === "string") return C394(v);
   if (typeof v === "number") return number(v);
   return unread(
     `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_Omit_readonly_label_string_readonly_doma_2(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C397);
   return {
     default: field(o, "default", boolean),
     label: field(o, "label", string),
@@ -76844,7 +76884,7 @@ function read_Omit_readonly_label_string_readonly_doma_2(v) {
   };
 }
 function read_Omit_readonly_label_string_readonly_doma_3(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C397);
   return {
     default: field(o, "default", string),
     label: field(o, "label", string),
@@ -76852,7 +76892,7 @@ function read_Omit_readonly_label_string_readonly_doma_3(v) {
   };
 }
 function read_SettingRange(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C398);
   return {
     min: field(o, "min", number),
     max: field(o, "max", number),
@@ -76861,7 +76901,7 @@ function read_SettingRange(v) {
   };
 }
 function read_Omit_readonly_label_string_readonly_doma_4(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C397);
   return {
     default: field(o, "default", number),
     label: field(o, "label", string),
@@ -76869,11 +76909,11 @@ function read_Omit_readonly_label_string_readonly_doma_4(v) {
   };
 }
 function read_Omit_readonly_label_string_readonly_doma_5(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C397);
   return {
     default: field(o, "default", string),
     label: field(o, "label", string),
-    domain: field(o, "domain", C397)
+    domain: field(o, "domain", C399)
   };
 }
 function read_Omit_readonly_label_string_readonly_doma(v) {
@@ -76896,18 +76936,18 @@ function read_Readonly_Record_string_Omit_readonly_lab(v) {
   };
 }
 function read_AuthoredSegmentDecl(v) {
-  const o = closedFields(v, C390);
+  const o = closedFields(v, C392);
   return {
     template: field(o, "template", string),
     ...optional(o, "palette", string),
     ...optional(o, "description", string),
-    ...optional(o, "group", C391),
+    ...optional(o, "group", C393),
     ...optional(o, "bg", string),
     ...optional(o, "fg", string),
     ...optional(o, "when", string),
     ...optional(o, "width", read_number_fill_auto_undefined),
-    ...optional(o, "justify", C393),
-    ...optional(o, "truncate", C394),
+    ...optional(o, "justify", C395),
+    ...optional(o, "truncate", C396),
     ...optional(o, "partials", read_Readonly_Record_string_string),
     ...optional(o, "vars", read_Readonly_Record_string_LiteralVarDecl_In),
     ...optional(o, "settings", read_Readonly_Record_string_Omit_readonly_lab)
@@ -76937,6 +76977,11 @@ function read_AuthoredDslConfig(v) {
       read_Readonly_Record_string_Partial_Pick_Glob
     ),
     helpers: field(o, "helpers", read_Readonly_Record_string_string),
+    ...optional(
+      o,
+      "placements",
+      read_Readonly_Record_string_Readonly_Record_s
+    ),
     variables: field(
       o,
       "variables",
@@ -77013,45 +77058,45 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C398);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C399),
-    store: field(o, "store", C400),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C402),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C398);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C399),
-    store: field(o, "store", C401),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C403),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_navigat(v) {
-  const o = closedFields(v, C398);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C399),
-    store: field(o, "store", C402),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C404),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredNavigation_null)
   };
 }
 function read_readonly_kind_put_readonly_store_edit_re(v) {
-  const o = closedFields(v, C398);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C399),
-    store: field(o, "store", C403),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C405),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredEdit_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C404);
+  const o = closedFields(v, C406);
   return {
-    kind: field(o, "kind", C399),
+    kind: field(o, "kind", C401),
     store: field(o, "store", C168),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
@@ -77086,8 +77131,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C405),
-    level: field(o, "level", C406),
+    ...unknownFields(o, C407),
+    level: field(o, "level", C408),
     line: field(o, "line", string)
   };
 }
@@ -77118,28 +77163,28 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C408);
+  const o = closedFields(v, C410);
   return {
-    kind: field(o, "kind", C409),
+    kind: field(o, "kind", C411),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C413);
+  const o = closedFields(v, C415);
   return {
-    kind: field(o, "kind", C389),
+    kind: field(o, "kind", C391),
     command: field(o, "command", string),
     cwd: field(o, "cwd", string),
     env: field(o, "env", read_readonly_string)
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C414);
+  const o = closedFields(v, C416);
   return {
     kind: field(o, "kind", C180),
     path: field(o, "path", string),
-    readMode: field(o, "readMode", C382)
+    readMode: field(o, "readMode", C384)
   };
 }
 function read_SourceRead(v) {
@@ -77159,16 +77204,16 @@ function read_readonly_kind_text(v) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C415);
+  const o = closedFields(v, C417);
   return {
-    kind: field(o, "kind", C416),
+    kind: field(o, "kind", C418),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C417)
+    kind: field(o, "kind", C419)
   };
 }
 function read_ParserId(v) {
@@ -77184,30 +77229,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C418);
+  const o = closedFields(v, C420);
   return {
-    kind: field(o, "kind", C419),
+    kind: field(o, "kind", C421),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C420);
+  const o = closedFields(v, C422);
   return {
-    kind: field(o, "kind", C421),
+    kind: field(o, "kind", C423),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C422);
+  const o = closedFields(v, C424);
   return {
-    kind: field(o, "kind", C423),
+    kind: field(o, "kind", C425),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C424)
+    kind: field(o, "kind", C426)
   };
 }
 function read_RunRefresh_2(v) {
@@ -77225,7 +77270,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C412);
+  const o = closedFields(v, C414);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -77233,7 +77278,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C411);
+  const o = closedFields(v, C413);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -77243,7 +77288,7 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C410);
+  const o = closedFields(v, C412);
   return {
     kind: field(o, "kind", C9),
     run: field(o, "run", read_Run)
@@ -77252,7 +77297,7 @@ function read_readonly_kind_run_readonly_run_Run(v) {
 function read_readonly_kind_env_readonly_name_string(v) {
   const o = closedFields(v, C317);
   return {
-    kind: field(o, "kind", C364),
+    kind: field(o, "kind", C366),
     name: field(o, "name", string)
   };
 }
@@ -77284,23 +77329,23 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C426(v);
+  if (typeof v === "string") return C428(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_lane_statusline_pane_null_reado(v) {
-  const o = closedFields(v, C425);
+  const o = closedFields(v, C427);
   return {
     lane: field(o, "lane", read_statusline_pane_null),
     ...optional(o, "engine", C292)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C427);
+  const o = closedFields(v, C429);
   return {
-    lane: field(o, "lane", C428),
-    ...optional(o, "windowPlacement", C429),
+    lane: field(o, "lane", C430),
+    ...optional(o, "windowPlacement", C431),
     ...optional(o, "engine", C293)
   };
 }
@@ -77320,7 +77365,7 @@ function read_readonly_RenderOrigin(v) {
   return list2(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C430);
+  const o = closedFields(v, C432);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -77330,7 +77375,7 @@ function read_readonly_ConfigSelection(v) {
   return list2(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C407);
+  const o = closedFields(v, C409);
   return {
     sources: field(
       o,
@@ -77363,9 +77408,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C433);
+  const o = closedFields(v, C435);
   return {
-    stage: field(o, "stage", C434),
+    stage: field(o, "stage", C436),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -77377,10 +77422,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C431);
+  const o = closedFields(v, C433);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C432),
+    kind: field(o, "kind", C434),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -77415,15 +77460,15 @@ function read_readonly_kind_output_readonly_n_number_r(v) {
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C435);
+  const o = closedFields(v, C437);
   return {
-    kind: field(o, "kind", C436),
+    kind: field(o, "kind", C438),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C438);
+  const o = closedFields(v, C440);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
@@ -77434,7 +77479,7 @@ function read_MemorySizes_null(v) {
   return read_MemorySizes(v);
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C437);
+  const o = closedFields(v, C439);
   return {
     kind: field(o, "kind", C226),
     n: field(o, "n", number),
@@ -77442,9 +77487,9 @@ function read_readonly_kind_ping_readonly_n_number_rea(v) {
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C439);
+  const o = closedFields(v, C441);
   return {
-    kind: field(o, "kind", C440),
+    kind: field(o, "kind", C442),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
@@ -77473,7 +77518,7 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C441);
+  const o = closedFields(v, C443);
   return {
     kind: field(o, "kind", C227),
     n: field(o, "n", number),
@@ -77779,10 +77824,10 @@ function parseResponse(frame2) {
 function sendOne(sock, req, deadline, clock) {
   return new Promise((resolve2, reject2) => {
     const out = encodeFrame(req);
-    let settled = false;
+    let settled2 = false;
     const finish = (fn) => {
-      if (settled) return;
-      settled = true;
+      if (settled2) return;
+      settled2 = true;
       clearTimer();
       sock.off("data", reader);
       sock.off("error", onError);
@@ -84127,142 +84172,125 @@ init_globals();
 // src/config/default-dsl-config.ts
 init_globals();
 
-// src/config/dsl-loader.ts
+// src/config/loader/addressed.ts
 init_globals();
-var import_path_browserify11 = __toESM(require_path_browserify(), 1);
-
-// src/config/loader/placements.ts
-init_globals();
-var settingsSpec = placementSettingsSpec();
-var idSpec = placementIdSpec();
-var idProblem = (id3) => isFixedPlacement(id3) ? null : placementIdProblem(id3);
-var segmentProblem = (id3, segment) => isFixedPlacement(id3) ? segment === id3 ? null : `${id3} is the bar's own cell and places only itself` : segment.length > 0 && !isReservedName(segment) ? null : `a placement places a segment, and ${JSON.stringify(segment)} is the bar's own name`;
-function validatePlacements(ctx, raw) {
-  if (!isPlainObject(raw)) {
-    issue(
-      ctx,
-      "placements",
-      `"placements" maps a placement id to the segments it places, each to its settings, got ${describeType(raw)}`
+var blank2 = () => /* @__PURE__ */ Object.create(null);
+var NO_ADDRESSED = Object.freeze(blank2());
+function settingsAt(held, { id: id3, segment }) {
+  const segments = Object.hasOwn(held, id3) ? held[id3] : void 0;
+  return segments !== void 0 && Object.hasOwn(segments, segment) ? segments[segment] : void 0;
+}
+function overlayAddressed(under2, over3) {
+  const out = blank2();
+  for (const held of [under2, over3])
+    for (const [id3, segments] of Object.entries(held)) {
+      const into = out[id3] ??= blank2();
+      for (const [segment, settings] of Object.entries(segments))
+        into[segment] = Object.assign(
+          blank2(),
+          into[segment],
+          settings
+        );
+    }
+  return out;
+}
+function settled(beneath, own, ownNode) {
+  const settings = Object.assign(blank2(), beneath, ownNode, own);
+  return Object.keys(settings).length === 0 ? void 0 : settings;
+}
+function settleAddressed(config, beneath, own) {
+  const at = (address, node2) => {
+    const under2 = settingsAt(beneath, address);
+    const over3 = settingsAt(own, address);
+    return {
+      moved: under2 !== void 0 || over3 !== void 0,
+      settings: settled(under2, over3, node2)
+    };
+  };
+  const node = (n) => {
+    if (n.kind === "container") {
+      const children2 = n.children.map(node);
+      return children2.every((c, i) => c === n.children[i]) ? n : { ...n, children: children2 };
+    }
+    const { moved: moved2, settings } = at(
+      { id: placementId(n), segment: n.name },
+      n.settings
     );
-    return {};
-  }
-  const out = /* @__PURE__ */ Object.create(null);
-  for (const [id3, entry] of Object.entries(raw)) {
-    const path42 = `placements.${id3}`;
-    const problem = idProblem(id3);
-    if (problem !== null) {
-      issue(
-        ctx,
-        path42,
-        `${JSON.stringify(id3)} is not a placement id: ${problem}`
+    if (!moved2) return n;
+    const { settings: _was, ...rest3 } = n;
+    return settings === void 0 ? rest3 : { ...rest3, settings };
+  };
+  const rows = (r) => Object.fromEntries(
+    Object.entries(r).map(([name, row]) => [name, node(row)])
+  );
+  const presets = { ...config.presets };
+  for (const [name, preset] of Object.entries(config.presets)) {
+    const fixed2 = blank2();
+    for (const cell3 of FIXED_PLACEMENTS) {
+      const { settings } = at(
+        { id: cell3, segment: cell3 },
+        preset.fixedPlacements?.[cell3]
       );
-      continue;
+      if (settings !== void 0) fixed2[cell3] = settings;
     }
-    if (!isPlainObject(entry)) {
-      issue(
-        ctx,
-        path42,
-        `a placement id maps each segment it places to that segment's settings, got ${describeType(entry)}`
-      );
-      continue;
-    }
-    for (const segment of Object.keys(entry)) {
-      const refused3 = segmentProblem(id3, segment);
-      if (refused3 !== null) {
-        issue(ctx, `${path42}.${segment}`, refused3);
-        continue;
+    const root = preset.root === void 0 ? void 0 : isRowsFragment(preset.root) ? { ...preset.root, rows: rows(preset.root.rows) } : node(preset.root);
+    presets[name] = {
+      ...preset,
+      ...root !== void 0 && { root },
+      ...Object.keys(fixed2).length > 0 && {
+        fixedPlacements: fixed2
       }
-      const settings = settingsSpec.parse(ctx, path42, segment, entry);
-      if (settings !== void 0)
-        (out[id3] ??= /* @__PURE__ */ Object.create(null))[segment] = settings;
+    };
+  }
+  return {
+    ...config,
+    root: { ...config.root, rows: rows(config.root.rows) },
+    presets,
+    placements: overlayAddressed(beneath, own)
+  };
+}
+var settingsSpec = placementSettingsSpec();
+function validatePlacements(ctx, raw) {
+  const out = blank2();
+  const at = (path42, message) => {
+    ctx.issues.push({
+      path: path42.join("."),
+      message,
+      line: findKeyLine(ctx.source, path42)
+    });
+  };
+  if (!isPlainObject(raw)) {
+    at(
+      ["placements"],
+      `placements must map placement ids to their segments' settings, got ${describeType(raw)}`
+    );
+    return out;
+  }
+  for (const [id3, segments] of Object.entries(raw)) {
+    if (!isPlainObject(segments)) {
+      at(
+        ["placements", id3],
+        `placements.${id3} must map the segment it places to its settings, got ${describeType(segments)}`
+      );
+      continue;
+    }
+    const into = out[id3] = blank2();
+    for (const segment of Object.keys(segments)) {
+      const settings = settingsSpec.parse(
+        ctx,
+        `placements.${id3}`,
+        segment,
+        segments
+      );
+      if (settings !== void 0) into[segment] = settings;
     }
   }
   return out;
 }
-function readPlacementsBlock(source2, raw) {
-  const issues = [];
-  const decl = validatePlacements(
-    {
-      source: source2,
-      issues,
-      allowedPalettes: new Set(listResolvablePaletteNames()),
-      groups: [],
-      unplaced: [],
-      inherited: []
-    },
-    raw
-  );
-  return { decl, issues };
-}
-function settingsAt(decl, id3, segment) {
-  const segments = Object.hasOwn(decl, id3) ? decl[id3] : void 0;
-  return segments !== void 0 && Object.hasOwn(segments, segment) ? segments[segment] : void 0;
-}
-var addressesOf = (decl) => Object.entries(decl).flatMap(
-  ([id3, segments]) => Object.entries(segments).map(([segment, settings]) => ({
-    id: id3,
-    segment,
-    settings
-  }))
-);
-function mapEverySegment(config, f) {
-  return {
-    ...config,
-    ...config.root === void 0 ? {} : { root: mapFragmentSegments(config.root, f) },
-    ...config.presets === void 0 ? {} : {
-      presets: Object.fromEntries(
-        Object.entries(config.presets).map(([name, preset]) => [
-          name,
-          preset.root === void 0 ? preset : { ...preset, root: mapFragmentSegments(preset.root, f) }
-        ])
-      )
-    }
-  };
-}
-function arrangedBy(config, level) {
-  return level === null ? config : mapEverySegment(config, (node) => ({ ...node, arrangedAt: level }));
-}
-function refuseDoubleHolds(ctx, out) {
-  const placements = out.placements?.byId ?? /* @__PURE__ */ Object.create(null);
-  for (const [fragment, key] of authoredRoots(out))
-    for (const [node, path42] of fragmentNodePaths(fragment, key)) {
-      if (node.kind !== "segment") continue;
-      const id3 = placementId(node);
-      const addressed = settingsAt(placements, id3, node.name) ?? {};
-      for (const name of Object.keys(node.settings ?? {}))
-        if (Object.hasOwn(addressed, name))
-          issue(
-            ctx,
-            `placements.${id3}.${node.name}.${name}`,
-            `this file sets "${name}" for placement "${id3}" twice: here and on the placement in its layout at ${path42}. Keep one`
-          );
-    }
-}
-var rankOf2 = (level) => level == null ? -1 : layerRank(level);
-function resolvedSettingsOf(levels, node) {
-  const own = rankOf2(node.arrangedAt);
-  const id3 = placementId(node);
-  const addressed = levels.flatMap(({ level, byId }) => {
-    const settings = settingsAt(byId, id3, node.name);
-    return settings === void 0 ? [] : [{ rank: rankOf2(level), settings }];
-  });
-  if (addressed.length === 0) return node.settings;
-  const below2 = addressed.filter(({ rank }) => rank < own);
-  const above = addressed.filter(({ rank }) => rank >= own);
-  return Object.assign(
-    {},
-    ...below2.map(({ settings }) => settings),
-    node.settings,
-    ...above.map(({ settings }) => settings)
-  );
-}
-function resolvePlacementSettings(config, levels) {
-  if (levels.length === 0) return config;
-  return mapEverySegment(config, (node) => {
-    const settings = resolvedSettingsOf(levels, node);
-    return settings === node.settings ? node : { ...node, settings };
-  });
-}
+
+// src/config/dsl-loader.ts
+init_globals();
+var import_path_browserify11 = __toESM(require_path_browserify(), 1);
 
 // src/config/gates/action-gates.ts
 init_globals();
@@ -85438,6 +85466,13 @@ function synthesizePlacementMenus(config, issues) {
 // src/config/loader/merge.ts
 init_globals();
 function mergeWithDefault(raw, dflt) {
+  return settleAddressed(
+    merged(raw, dflt),
+    dflt.placements,
+    raw.placements ?? NO_ADDRESSED
+  );
+}
+function merged(raw, dflt) {
   return {
     globals: { ...dflt.globals, ...raw.globals ?? {} },
     // [LAW:single-enforcer] The daemon's payload inputs have the last word
@@ -85498,6 +85533,12 @@ function presetDeltas(base, over3) {
         ...delta,
         ...delta.globals && {
           globals: { ...base[name]?.globals, ...delta.globals }
+        },
+        ...delta.fixedPlacements && {
+          fixedPlacements: overlayByName(
+            base[name]?.fixedPlacements ?? {},
+            delta.fixedPlacements
+          )
         }
       }
     ])
@@ -85746,6 +85787,12 @@ var refresh = required(
     error: `refreshes must list the names of the sources the program writes, got ${describeValue2(v)}`
   }
 );
+var placementWrite = {
+  placement: text3,
+  segment: text3,
+  setting: text3,
+  value: text3
+};
 var settingsWrites = required(
   {
     type: "array",
@@ -85753,12 +85800,8 @@ var settingsWrites = required(
     items: {
       oneOf: [
         objectJson({ key: text3, value: text3 }),
-        objectJson({
-          placement: text3,
-          segment: text3,
-          setting: text3,
-          value: text3
-        })
+        objectJson(placementWrite),
+        objectJson({ preset: text3, ...placementWrite })
       ]
     }
   },
@@ -85766,17 +85809,18 @@ var settingsWrites = required(
     if (!Array.isArray(raw) || raw.length === 0)
       return { error: "settings needs at least one write" };
     const writes2 = [];
+    const nonEmpty2 = (v) => typeof v === "string" && v !== "";
     for (const [index, item2] of raw.entries()) {
       const invalid = {
-        error: `settings[${index}] needs a key, or a placement, its segment and a setting, and a string value${isPlainObject(item2) && "preset" in item2 ? ` (a placement's setting no longer names a preset: it reaches the placement on every preset, as \`placements\` does)` : ""}`
+        error: `settings[${index}] needs a key or placement, segment and setting, and a string value`
       };
       if (!isPlainObject(item2) || typeof item2.value !== "string")
         return invalid;
-      const { key, placement, segment, setting, value, ...rest3 } = item2;
-      const named3 = (v) => typeof v === "string" && v.length > 0;
-      if (Object.keys(item2).length === 2 && named3(key)) {
+      const { key, preset, placement, segment, setting, value } = item2;
+      const fields4 = Object.keys(item2).length;
+      if (fields4 === 2 && nonEmpty2(key)) {
         writes2.push({ key, value });
-      } else if (Object.keys(rest3).length === 0 && key === void 0 && named3(placement) && named3(setting) && named3(segment)) {
+      } else if ((fields4 === 4 || fields4 === 5 && nonEmpty2(preset)) && nonEmpty2(placement) && nonEmpty2(segment) && nonEmpty2(setting)) {
         writes2.push({
           key: placementSettingKey({ id: placement, segment }, setting),
           value
@@ -86216,7 +86260,7 @@ function applyPlugins(files, ctx, base, validate) {
       taken2.set(ns, file);
       const under2 = withoutPlugin(layer.config, ns);
       const read3 = found3.definition;
-      const merged = read3.kind === "unreadable" ? { ok: false, reason: read3.error } : attempt(() => {
+      const merged2 = read3.kind === "unreadable" ? { ok: false, reason: read3.error } : attempt(() => {
         const source2 = read3.text;
         const config = mergeWithDefault(
           fragmentOf(
@@ -86232,16 +86276,16 @@ function applyPlugins(files, ctx, base, validate) {
         validate(config, ns, under2 !== layer.config);
         return config;
       });
-      if (merged.ok) {
+      if (merged2.ok) {
         return {
           ...layer,
-          config: merged.value,
+          config: merged2.value,
           loaded: [...layer.loaded, definition],
           rendering: new Map([...layer.rendering, [ns, definition]])
         };
       }
-      const dropped2 = { ...definition, reason: merged.reason };
-      return drop2(merged.reason, tombstone(under2, ns, dropped2));
+      const dropped2 = { ...definition, reason: merged2.reason };
+      return drop2(merged2.reason, tombstone(under2, ns, dropped2));
     },
     { config: base.config, rendering: base.rendering, loaded: [], dropped: [] }
   );
@@ -89205,14 +89249,22 @@ var presetGlobalsSpec = {
   json: presetGlobalsJson(),
   parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : validatePresetGlobals(ctx, `${path42}.${field2}`, raw[field2])
 };
+var fixedSchema = {
+  noun: "fixed placement",
+  fields: Object.fromEntries(
+    FIXED_PLACEMENTS.map((id3) => [id3, fixedPlacementSettingsSpec()])
+  )
+};
 var PRESET_SCHEMA = {
   noun: "preset key",
-  moved: {
-    fixedPlacements: "A fixed cell's settings now live under the top-level `placements`, by its id: `placements: { <id>: { <id>: { <setting>: <value> } } }`, and reach it on every preset."
-  },
   fields: {
     root: presetRootSpec,
-    globals: presetGlobalsSpec
+    globals: presetGlobalsSpec,
+    fixedPlacements: {
+      required: false,
+      json: recordJson(fixedSchema),
+      parse: (ctx, path42, field2, raw) => raw[field2] === void 0 ? void 0 : record(ctx, fixedSchema, `${path42}.${field2}`, raw[field2]) ?? void 0
+    }
   }
 };
 function validatePresets(ctx, raw) {
@@ -89250,7 +89302,7 @@ function presenceOf(segments, rendering) {
     ([ns, definition]) => [ownedBy(ns), definition]
   );
   return (name) => {
-    if (isSettingsAnchor(name) || Object.hasOwn(segments, name))
+    if (isFixedPlacement(name) || Object.hasOwn(segments, name))
       return { kind: "declared" };
     const owner2 = owners.find(([owns]) => owns(name));
     if (owner2 !== void 0) return { kind: "plugin", definition: owner2[1] };
@@ -89490,7 +89542,7 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
         if (node.id !== void 0 || node.settings !== void 0) {
           ctx.issues.push({
             path: path42,
-            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings \u2014 the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}" and give it settings by address, under \`placements\``,
+            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings \u2014 the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}" and put its settings under the preset's fixedPlacements`,
             line
           });
         }
@@ -89515,8 +89567,23 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
         );
     }
   };
-  for (const [fragment, key] of authoredRoots(authored))
-    checkLayoutTree(fragment, key);
+  if (authored.root !== void 0) checkLayoutTree(authored.root, "root");
+  for (const [name, preset] of Object.entries(authored.presets ?? {})) {
+    if (preset.root !== void 0)
+      checkLayoutTree(preset.root, `presets.${name}.root`);
+  }
+  for (const [name, preset] of Object.entries(cfg.presets)) {
+    for (const [id3, settings] of Object.entries(preset.fixedPlacements ?? {})) {
+      const path42 = ["presets", name, "fixedPlacements", id3];
+      checkPlacementSettings(
+        ctx,
+        settingsOf({}, cfg.styles),
+        { kind: "segment", name: id3, settings },
+        path42.join("."),
+        findKeyLine(ctx.source, path42)
+      );
+    }
+  }
   const rendered = /* @__PURE__ */ new Map([["root", rootNode(cfg.root)]]);
   for (const name of presetNames(cfg.presets)) {
     const { node, path: path42 } = presetRoot(cfg, name);
@@ -89525,6 +89592,7 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
   for (const [key, tree] of rendered) {
     checkPlacementCounts(tree, key, findKeyLine(ctx.source, key.split(".")));
   }
+  checkAddressedSettings(ctx, cfg, authored, presence2, rendered);
   for (const [key, tree] of rendered) {
     for (const [node] of walkNodePaths(tree, key)) {
       if (node.kind !== "segment" || reported2.has(node.name)) continue;
@@ -89651,16 +89719,15 @@ function rangeSettingNames(settings, except) {
 }
 function checkPlacementSettings(ctx, declared, node, layoutKey, line) {
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
-  for (const problem of settingValueProblems(
-    declared,
-    node.name,
-    node.settings ?? {}
-  ))
-    ctx.issues.push({ path: layoutKey, message: `${where} ${problem}`, line });
-  for (const problem of settingRelationProblems(declared, node))
-    ctx.issues.push({ path: layoutKey, message: `${where}: ${problem}`, line });
+  const report2 = (suffix) => {
+    ctx.issues.push({ path: layoutKey, message: `${where}${suffix}`, line });
+  };
+  settingDomainProblems(declared, node.name, node.settings ?? {}).forEach(
+    (m) => report2(` ${m}`)
+  );
+  settingRelationProblems(declared, node).forEach(report2);
 }
-function settingValueProblems(declared, segment, settings) {
+function settingDomainProblems(declared, segment, settings) {
   return Object.entries(settings).flatMap(([setting, value]) => {
     const decl = ownValue(declared, setting);
     return decl === void 0 ? [
@@ -89677,7 +89744,44 @@ function settingRelationProblems(declared, node) {
   const members = Object.entries(resolved).every(
     ([n, v]) => inSettingDomain(declared[n], v)
   );
-  return !members || relationsReported(declared) ? [] : settingOrderProblems(declared, resolved).map(({ message }) => message);
+  if (!members || relationsReported(declared)) return [];
+  return settingOrderProblems(declared, resolved).map(
+    ({ message }) => `: ${message}`
+  );
+}
+function checkAddressedSettings(ctx, cfg, authored, presence2, rendered) {
+  for (const [id3, segments] of Object.entries(authored.placements ?? {})) {
+    for (const [segment, settings] of Object.entries(segments)) {
+      const path42 = ["placements", id3, segment];
+      const at = path42.join(".");
+      const line = findKeyLine(ctx.source, path42);
+      const report2 = (message) => {
+        ctx.issues.push({ path: at, message, line });
+      };
+      const placed3 = presence2(segment);
+      if (placed3.kind !== "declared") {
+        if (reportable(placed3))
+          report2(
+            unplacedMessage(`placements.${id3}`, segment, cfg.segments, placed3)
+          );
+        continue;
+      }
+      const declared = settingsOf(
+        ownValue(cfg.segments, segment) ?? {},
+        cfg.styles
+      );
+      const where = `${at}: placement "${id3}" of segment "${segment}"`;
+      settingDomainProblems(declared, segment, settings).forEach(
+        (m) => report2(`${where} ${m}`)
+      );
+      for (const [key, tree] of rendered)
+        for (const node of walkNodes(tree))
+          if (node.kind === "segment" && node.name === segment && placementId(node) === id3)
+            settingRelationProblems(declared, node).forEach(
+              (m) => report2(`${where}, as placed in ${key}${m}`)
+            );
+    }
+  }
 }
 function checkVarRefs(ctx, declPath, v, scope, site) {
   for (const [field2, template] of variableTemplates(v)) {
@@ -90484,10 +90588,10 @@ function about(file, error) {
 }
 function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   const ctx = { home };
-  const merged = installedLayer(snapshot.plugins, ctx, dflt, allowedPalettes);
+  const merged2 = installedLayer(snapshot.plugins, ctx, dflt, allowedPalettes);
   const plugins2 = {
-    ...merged,
-    dropped: [...merged.dropped, ...snapshot.strays.map(strayDrop)]
+    ...merged2,
+    dropped: [...merged2.dropped, ...snapshot.strays.map(strayDrop)]
   };
   const base = plugins2.config;
   const layers = [];
@@ -90623,11 +90727,6 @@ function validateRenderable(authoredConfig2, rendering, filePath2 = "<config>", 
     beneath,
     presence2
   );
-  const addresses = layerAddresses(
-    { ...authoredConfig2, path: filePath2 },
-    beneath,
-    presence2
-  );
   const judge2 = (cells, refused3) => {
     const inserted = placeInserts(
       authoredConfig2.config,
@@ -90641,7 +90740,6 @@ function validateRenderable(authoredConfig2, rendering, filePath2 = "<config>", 
       beneath,
       inserted.config,
       presence2,
-      addresses,
       written2.dropped,
       [...inserted.notices, ...refused3]
     );
@@ -90678,7 +90776,7 @@ function validateRenderable(authoredConfig2, rendering, filePath2 = "<config>", 
     return judge2(taken2, refused3);
   }
 }
-function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, beneath, merged, presence2, addresses, filed, notices) {
+function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, beneath, merged2, presence2, filed, notices) {
   const issues = [];
   const ctx = {
     source: source2,
@@ -90698,28 +90796,21 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
   const refuseIfIssues = () => {
     if (issues.length > 0) refuse5();
   };
-  validateCrossReferences(ctx, merged, raw, presence2);
-  validateNoCycles(ctx, merged);
-  issues.push(...addresses.refused.map(({ issue: issue2 }) => issue2));
+  validateCrossReferences(ctx, merged2, raw, presence2);
+  validateNoCycles(ctx, merged2);
   refuseIfIssues();
   const dropped2 = droppedByFile(
     filePath2,
-    merged.segments,
+    merged2.segments,
     ctx,
     presence2,
     beneath,
-    [...filed, ...addresses.dropped]
+    filed
   );
-  const config = withoutUnplaced(merged);
+  const config = withoutUnplaced(merged2);
   const withMenus = synthesizePlacementMenus(config, issues);
   refuseIfIssues();
-  const settled = resolvePlacementSettings(
-    synthesizeSettingsMenu(withMenus),
-    addresses.levels
-  );
-  issues.push(...addressedRelationIssues(settled, addresses.levels));
-  refuseIfIssues();
-  const withChrome = synthesizeEditChrome(settled);
+  const withChrome = synthesizeEditChrome(synthesizeSettingsMenu(withMenus));
   const authored = new Set(
     [
       ...declarationsAt({
@@ -90766,7 +90857,7 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
   return {
     config: validated,
     dropped: dropped2,
-    placed: merged,
+    placed: merged2,
     warnings: notices
   };
 }
@@ -90807,96 +90898,6 @@ function layerInserts(top, beneath, presence2) {
       }));
     })
   };
-}
-function layerAddresses(top, beneath, presence2) {
-  const { segments, styles } = top.config;
-  const layers = [...beneath].reverse().concat(top).flatMap(
-    (layer) => layer.raw.placements === void 0 ? [] : [{ layer, placements: layer.raw.placements }]
-  );
-  const judged = layers.map(({ layer, placements }) => {
-    const lineOf4 = keyLocator(layer.source);
-    const filed = (id3, segment, message) => ({
-      file: layer.path,
-      issue: {
-        path: `placements.${id3}.${segment}`,
-        message,
-        line: lineOf4(["placements", id3, segment])
-      }
-    });
-    const entries2 = addressesOf(placements.byId).map((at) => {
-      const { id: id3, segment, settings } = at;
-      const decl = declarationOf(segments, segment);
-      const declared = decl === void 0 ? void 0 : settingsOf(decl, styles);
-      const here = presence2(segment);
-      return {
-        at,
-        declared,
-        dropped: decl === void 0 && reportable(here) ? [
-          filed(
-            id3,
-            segment,
-            unplacedMessage(
-              `placements.${id3}.${segment}`,
-              segment,
-              segments,
-              here
-            )
-          )
-        ] : [],
-        refused: (declared === void 0 ? [] : settingValueProblems(declared, segment, settings)).map(
-          (problem) => filed(
-            id3,
-            segment,
-            `placements.${id3}.${segment}: placement "${id3}" of segment "${segment}" ${problem}`
-          )
-        )
-      };
-    });
-    const byId = /* @__PURE__ */ Object.create(null);
-    for (const { at, declared } of entries2)
-      if (declared !== void 0)
-        (byId[at.id] ??= /* @__PURE__ */ Object.create(null))[at.segment] = at.settings;
-    return {
-      level: { level: placements.level, byId },
-      dropped: entries2.flatMap(({ dropped: dropped2 }) => dropped2),
-      refused: entries2.flatMap(({ refused: refused3 }) => refused3)
-    };
-  });
-  return {
-    levels: judged.map(({ level }) => level),
-    dropped: judged.flatMap(({ dropped: dropped2 }) => dropped2),
-    refused: judged.flatMap(({ refused: refused3 }) => refused3)
-  };
-}
-function declarationOf(segments, name) {
-  const declared = {
-    ...BAR_CELL_DECLARATIONS,
-    ...segments
-  };
-  return Object.hasOwn(declared, name) ? declared[name] : void 0;
-}
-function addressedRelationIssues(config, levels) {
-  const addressed = (id3, seg2) => levels.some(({ byId }) => settingsAt(byId, id3, seg2) !== void 0);
-  const messages = new Set(
-    presetNames(config.presets).flatMap(
-      (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap((node) => {
-        if (node.kind !== "segment") return [];
-        const id3 = placementId(node);
-        const decl = declarationOf(config.segments, node.name);
-        if (decl === void 0 || !addressed(id3, node.name)) return [];
-        return settingRelationProblems(
-          settingsOf(decl, config.styles),
-          node
-        ).map(
-          (problem) => `placements.${id3}.${node.name}: placement "${id3}" of segment "${node.name}", with every level's settings laid over it: ${problem}`
-        );
-      })
-    )
-  );
-  return [...messages].map((message) => ({
-    path: "placements",
-    message
-  }));
 }
 function droppedByFile(filePath2, segments, ctx, presence2, beneath, filed) {
   const byFile = /* @__PURE__ */ new Map();
@@ -91008,11 +91009,6 @@ function validateTopLevel(ctx, raw, inheritedSegments, home, file, level) {
     out.root = validateRootFragment(ctx, "root", raw.root);
   if (raw.insert !== void 0)
     out.insert = validateInsert(ctx, raw.insert, file);
-  if (raw.placements !== void 0)
-    out.placements = {
-      level,
-      byId: validatePlacements(ctx, raw.placements)
-    };
   if (raw.actions !== void 0)
     out.actions = validateActions(ctx, raw.actions, home);
   if (raw.styles !== void 0) out.styles = validateStyles(ctx, raw.styles);
@@ -91024,6 +91020,8 @@ function validateTopLevel(ctx, raw, inheritedSegments, home, file, level) {
     out.helpers = validateHelpers(ctx, raw.helpers);
   if (raw.plugins !== void 0)
     out.plugins = validatePluginRefs(ctx, raw.plugins);
+  if (raw.placements !== void 0)
+    out.placements = validatePlacements(ctx, raw.placements);
   refuseMintedKeys(ctx, out, checkMenuDecls(ctx, out));
   synthesizeGroupDecls(ctx, out, level);
   synthesizeEditModeToggle(ctx, out);
@@ -91034,8 +91032,7 @@ function validateTopLevel(ctx, raw, inheritedSegments, home, file, level) {
     "the global settings menu"
   );
   pluginScopeCollisions(ctx, out, inheritedSegments);
-  refuseDoubleHolds(ctx, out);
-  return arrangedBy(out, level);
+  return out;
 }
 var TOP_LEVEL_KEYS = /* @__PURE__ */ new Set([
   "globals",
@@ -91043,13 +91040,13 @@ var TOP_LEVEL_KEYS = /* @__PURE__ */ new Set([
   "segments",
   "root",
   "insert",
-  "placements",
   "actions",
   "styles",
   "themeDefaults",
   "presets",
   "helpers",
-  "plugins"
+  "plugins",
+  "placements"
 ]);
 function validatePluginRefs(ctx, raw) {
   const list4 = pluginList(raw);
@@ -92471,7 +92468,8 @@ var DEFAULT_DSL_CONFIG = mergeWithDefault(
     styles: RAW_DEFAULT_DSL_CONFIG.styles,
     presets: {},
     helpers: {},
-    themeDefaults: {}
+    themeDefaults: {},
+    placements: NO_ADDRESSED
   }
 );
 
@@ -92533,12 +92531,12 @@ function sessionSettingValue(config, sessionPick, name) {
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 function visibleSettings(config, pick2) {
+  const { blocked } = placementOrder(config, pick2);
   const globals = sessionGlobals(config, pick2);
-  const { blocked } = placementOrder(config, globals.preset, pick2);
   const values2 = /* @__PURE__ */ new Map();
   for (const [name, row] of SETTING_ROWS)
     values2.set(row.sessionKey, spelled(globals, name));
-  for (const row of slotsOf(config, globals.preset))
+  for (const row of settingTable(config).placements)
     values2.set(
       row.key,
       settingSpelling(
@@ -92566,53 +92564,52 @@ function durableLanding(whole2, sessionPick, key) {
 function renderedGlobals(config, sessionPick) {
   return presetGlobals(config, presetOf(config, sessionPick).value);
 }
+var draftOf = (row, value) => {
+  const { address, setting } = placementSettingOfKey(row.key);
+  return { address, setting, key: row.key, value };
+};
 function placementDraftsIn(config, preset, sessionPick) {
   return slotsOf(config, preset).flatMap((row) => {
     const { value } = placementFold(row, sessionPick(row.key));
-    return settingSpelling(value) === settingSpelling(row.beneath) ? [] : [
-      {
-        id: row.id,
-        segment: row.segment,
-        setting: row.setting,
-        key: row.key,
-        value,
-        places: [{ preset, arrangedAt: row.arrangedAt }]
-      }
-    ];
+    return settingSpelling(value) === settingSpelling(row.beneath) ? [] : [draftOf(row, value)];
   });
 }
 function placementDrafts(config, sessionPick) {
-  const byKey = /* @__PURE__ */ new Map();
-  for (const preset of presetNames(config.presets))
-    for (const draft of placementDraftsIn(config, preset, sessionPick)) {
-      const held = byKey.get(draft.key);
-      byKey.set(
-        draft.key,
-        held === void 0 ? draft : { ...held, places: [...held.places, ...draft.places] }
-      );
-    }
+  const byKey = new Map(
+    presetNames(config.presets).flatMap((preset) => placementDraftsIn(config, preset, sessionPick)).map((draft) => [draft.key, draft])
+  );
   return [...byKey.values()];
 }
 function placementPickProblems(config, sessionPick, writes2) {
   const written2 = new Map(writes2.map((w) => [w.key, w.value]));
-  const read3 = (k) => written2.has(k) ? written2.get(k) : sessionPick(k);
-  return placementOrder(config, presetOf(config, read3).value, read3, written2).problems;
+  return placementOrder(
+    config,
+    (k) => written2.has(k) ? written2.get(k) : sessionPick(k),
+    written2
+  ).problems;
 }
-function orderedGroups(config, preset) {
+var orders = /* @__PURE__ */ new WeakMap();
+function orderedGroups(config) {
+  const known2 = orders.get(config);
+  if (known2) return known2;
   const ranges = /* @__PURE__ */ new Map();
-  for (const row of slotsOf(config, preset).filter((r) => rangeOf(r.decl)))
-    ranges.set(addressScope(row), [
-      ...ranges.get(addressScope(row)) ?? [],
-      row
-    ]);
-  return [...ranges.values()].filter(
+  for (const row of settingTable(config).placements) {
+    if (!rangeOf(row.decl)) continue;
+    const id3 = `${row.preset}\0${row.key.slice(0, row.key.lastIndexOf("."))}`;
+    const group = ranges.get(id3) ?? [];
+    group.push(row);
+    ranges.set(id3, group);
+  }
+  const groups = [...ranges.values()].filter(
     (group) => group.some((r) => rangeOf(r.decl)?.atLeast)
   );
+  orders.set(config, groups);
+  return groups;
 }
-function placementOrder(config, preset, pick2, touched) {
+function placementOrder(config, pick2, touched) {
   const problems = [];
   const blocked = /* @__PURE__ */ new Set();
-  for (const group of orderedGroups(config, preset)) {
+  for (const group of orderedGroups(config)) {
     if (touched && !group.some((r) => touched.has(r.key))) continue;
     const values2 = Object.fromEntries(
       group.map((r) => [r.setting, placementFold(r, pick2(r.key)).value])
@@ -92629,7 +92626,6 @@ function placementOrder(config, preset, pick2, touched) {
   }
   return { problems, blocked };
 }
-var orderOf = (config, pick2) => placementOrder(config, presetOf(config, pick2).value, pick2);
 function placementReader(config, raw) {
   let held;
   const order3 = (sid) => {
@@ -92638,18 +92634,18 @@ function placementReader(config, raw) {
       held = {
         sid,
         revision,
-        order: orderOf(config, (key) => raw.get(sid, key))
+        order: placementOrder(config, (key) => raw.get(sid, key))
       };
     return held.order;
   };
   return {
     revision: (sid) => raw.revision(sid),
-    get: (sid, key) => isPlacementSettingKey(key) && order3(sid).blocked.has(key) ? null : raw.get(sid, key),
+    get: (sid, key) => isPlacementSetting(key) && order3(sid).blocked.has(key) ? null : raw.get(sid, key),
     problems: (sid) => order3(sid).problems
   };
 }
 function slotsOf(config, preset) {
-  return [...settingTable(config).placementsIn(preset).values()];
+  return settingTable(config).placements.filter((p2) => p2.preset === preset);
 }
 function presetSnapshot(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
@@ -92668,14 +92664,9 @@ function presetSnapshot(config, sessionPick) {
     // inherited palette here, including the source of a theme rule.
     globals: picks.some((pick2) => pick2.configKey === "palette") ? globals : { ...globals, palette },
     picks,
-    // The copy is of the preset the session is in. The bar's own cells are
-    // in no row a copy could own: their drafts stay the session's, by
-    // address, for a save to write.
-    // [LAW:one-source-of-truth] Which cells are the bar's own is the one
-    // list in the door.
-    placements: placementDraftsIn(config, session.preset, sessionPick).filter(
-      (draft) => !isFixedPlacement(draft.id)
-    )
+    // The copy is of the preset the session is in, so a draft filed under
+    // another preset is not part of it.
+    placements: placementDraftsIn(config, session.preset, sessionPick)
   };
 }
 function themeOwnLook(config, theme24) {
@@ -97230,8 +97221,8 @@ var ViewParts = class {
     );
     const rules = Array.from(this.fittedRules, ([slot, rule]) => {
       const read3 = () => this.slots[slot].worn(rule);
-      const settled = read3();
-      return () => settled === read3();
+      const settled2 = read3();
+      return () => settled2 === read3();
     });
     return (next3) => rules.every((current) => current()) && held.every(
       ([path42, prior]) => compareStructural(prior, resolvePath(next3, path42))
@@ -97319,15 +97310,15 @@ var ViewParts = class {
     const worn2 = (rule) => settledBy.get(rule) ?? unsettled;
     const draw3 = (rule) => {
       const previous2 = untracked(() => worn2(rule));
-      const settled = settleRule(
+      const settled2 = settleRule(
         domain2,
         rule.where,
         this.rule(rule.template),
         previous2
       );
-      if (sameSettled(previous2, settled)) return previous2;
-      runInAction(() => settledBy.set(rule, settled));
-      return settled;
+      if (sameSettled(previous2, settled2)) return previous2;
+      runInAction(() => settledBy.set(rule, settled2));
+      return settled2;
     };
     const settle3 = () => {
       const selection2 = slotSelections(this.selections())[slot];
@@ -98250,11 +98241,11 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
     const wear = (slot) => {
       const state = parts.slot(slot);
       if (state.kind !== "decided") rules.set(slot, state.kind);
-      const settled = state.kind === "per-draw" ? parts.drawSlot(slot, state.rule) : state.settled;
-      if (settled.warning !== null)
-        warn({ kind: "rule", slot, message: settled.warning });
-      if (settled.pending !== null) pendingReads.add(settled.pending.variable);
-      return settled.decided;
+      const settled2 = state.kind === "per-draw" ? parts.drawSlot(slot, state.rule) : state.settled;
+      if (settled2.warning !== null)
+        warn({ kind: "rule", slot, message: settled2.warning });
+      if (settled2.pending !== null) pendingReads.add(settled2.pending.variable);
+      return settled2.decided;
     };
     const theme24 = wear("palette");
     const style2 = wear("style");
@@ -99082,16 +99073,16 @@ function pluginLoadLine(layers, {
   const pluginVariables = declared.length - sources;
   return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled2).join(",") || "-"} instantTemplates=${compiled2.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
 }
-function configLoadedLine(entry, cause, settled) {
+function configLoadedLine(entry, cause, settled2) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
   const { broken } = entry.state;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled2} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
 }
-function authoredRoots2(config, raw) {
+function authoredRoots(config, raw) {
   return new Set(
     presetNames(config.presets).filter(
       (name) => presetRoot(config, name).path === "root" ? raw.root !== void 0 : raw.presets?.[name]?.root !== void 0
@@ -99099,7 +99090,7 @@ function authoredRoots2(config, raw) {
   );
 }
 function userAuthoredRoots(layers, userPath) {
-  return authoredRoots2(
+  return authoredRoots(
     layers.at(-1)?.config ?? DEFAULT_DSL_CONFIG,
     layers.find(({ path: path42 }) => path42 === userPath)?.raw ?? {}
   );
@@ -102459,12 +102450,12 @@ function viewLanes(parts, sessionId2, committed) {
     if (reference === null) return null;
     if (committed === null)
       return declaredLane(reference.view.source.wholeEffective());
-    const { config, authoredRoots: authoredRoots3 } = committed.state;
+    const { config, authoredRoots: authoredRoots2 } = committed.state;
     return declaredLane(
       resolveEffectiveGlobals(
         config,
         (key) => committed.settings.get(sessionId2, key),
-        (preset) => authoredRoots3.has(preset)
+        (preset) => authoredRoots2.has(preset)
       )
     );
   } catch (_) {
@@ -102571,20 +102562,20 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
   const idle = presentations.menuIdle.period(sessionId2, readings);
   const idleSince = idle?.wall ?? null;
   const payload = view.source.payload();
-  const settled = view.source.effective();
+  const settled2 = view.source.effective();
   const failure2 = view.source.failure();
   const document = view.source.facts();
   const declared = declaredLane(view.source.wholeEffective());
   const drawnBy2 = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy2);
-  const transition2 = settled.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
+  const transition2 = settled2.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
   const origin = originKey(entry.origin);
   const record3 = transition2?.session?.origin === origin ? transition2.session : null;
   const deal = transition2?.deal?.origin === dealOrigin(origin, parts.hostClock) ? transition2.deal : null;
   const held = presentations.effects(sessionId2, record3?.clock);
   const clock = held.clockAt(
     at,
-    ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy2)]]
+    ANIMATION_SPEEDS[settled2[speedSettingOf(drawnBy2)]]
   );
   const shown = (record3 || deal) && settingsFrame(
     state.config,
@@ -102594,14 +102585,14 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
     view.source.settingValues
   );
   const effective = shown ? shownGlobals(
-    settled,
+    settled2,
     shown.shown,
     () => resolveEffectiveGlobals(
       state.config,
       (key) => shown.shown.get(key) ?? sessionState.get(sessionId2, key),
       (preset) => state.authoredRoots.has(preset)
     )
-  ) : settled;
+  ) : settled2;
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
@@ -102859,7 +102850,7 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
     // fields read.
     {
       ...effective,
-      decidedBy: settled.decidedBy,
+      decidedBy: settled2.decidedBy,
       frameClock: clock,
       settingsHold: shown ?? void 0,
       settingsAnimation: parts.settingsAnimation,
@@ -103835,7 +103826,7 @@ function diffChanges(before, after) {
   if (before === after) return [];
   if (before === null || after === null) {
     const text7 = before ?? after;
-    const additions = parse2(text7).kind === "document" ? addressLeafInsertions(EMPTY_DOCUMENT, text7, []) : void 0;
+    const additions = parse2(text7).kind === "document" ? fixedLeafInsertions(EMPTY_DOCUMENT, text7, []) : void 0;
     const create6 = additions ? additions.map(
       (op, i) => i === 0 && op.op === "insert" ? { ...op, enclosing: { ...op.enclosing, depth: -1 } } : op
     ) : [{ op: "insert", at: [], text: text7, precedes: null }];
@@ -103853,24 +103844,28 @@ function diffChanges(before, after) {
   let current = before;
   return changes.flatMap((change) => {
     const next3 = applied(current, change, JSON5_DIALECT);
-    const additions = addressLeafInsertions(current, next3, change.at);
-    const removals = additions === void 0 ? addressLeafInsertions(next3, current, change.at) : void 0;
+    const additions = fixedLeafInsertions(current, next3, change.at);
+    const removals = additions === void 0 ? fixedLeafInsertions(next3, current, change.at) : void 0;
     current = next3;
     return additions ?? (removals ? invertChanges(removals) : [change]);
   });
 }
-var SETTING_DEPTH = 4;
-var onAddressPath = (path42) => path42.length < 1 || path42[0] === "placements";
-function addressLeafInsertions(before, after, at) {
-  if (at.length >= SETTING_DEPTH || !onAddressPath(at)) return void 0;
+function onFixedPath(path42) {
+  return (path42.length < 1 || path42[0] === "presets") && (path42.length < 3 || path42[2] === "fixedPlacements") && (path42.length < 4 || isFixedPlacement(path42[3]));
+}
+var onAddressedPath = (path42) => path42.length < 1 || path42[0] === "placements";
+var isSettingLeaf = (path42) => path42[0] === "placements" ? path42.length === 4 : path42.length === 5 && onFixedPath(path42);
+var aboveSetting = (path42) => path42[0] === "placements" ? onAddressedPath(path42) && path42.length < 4 : onFixedPath(path42) && path42.length < 5;
+function fixedLeafInsertions(before, after, at) {
+  if (!aboveSetting(at)) return void 0;
   const root = parseDocument(after);
   const branch = nodeAt(root, at);
   if (branch?.kind !== "object") return void 0;
   const changes = [];
   let current = before;
-  let setting = false;
+  let fixed2 = false;
   function visit(node, path42) {
-    if (onAddressPath(path42) && path42.length < SETTING_DEPTH && node.kind === "object") {
+    if (aboveSetting(path42) && node.kind === "object") {
       for (const { key, value } of node.entries) visit(value, [...path42, key]);
       return;
     }
@@ -103894,10 +103889,10 @@ function addressLeafInsertions(before, after, at) {
     };
     changes.push(change);
     current = applied(current, change, JSON5_DIALECT);
-    if (path42.length === SETTING_DEPTH && onAddressPath(path42)) setting = true;
+    if (isSettingLeaf(path42)) fixed2 = true;
   }
   visit(branch, at);
-  return setting && current === after && reversibly(before, changes) === after ? changes : void 0;
+  return fixed2 && current === after && reversibly(before, changes) === after ? changes : void 0;
 }
 function reversibly(text7, changes) {
   const forward2 = applyChanges(text7, changes);
@@ -104064,14 +104059,14 @@ function applyChanges(text7, changes, dialect = JSON5_DIALECT, proveRanges = fal
     const found3 = readAt(parsed2, change.at);
     if (!sameRead(found3, read3)) {
       if (change.op === "replace" && read3.kind === "value" && found3.kind === "value" && !change.at.includes("settings") && (change.at[0] === "root" || change.at[0] === "presets" && change.at[2] === "root")) {
-        const merged = mergePlacementSettings(
+        const merged2 = mergePlacementSettings(
           read3.text,
           change.text,
           found3.text,
           proveRanges
         );
-        if (merged !== null) {
-          current = applied(current, { ...change, text: merged }, dialect);
+        if (merged2 !== null) {
+          current = applied(current, { ...change, text: merged2 }, dialect);
           continue;
         }
       }
@@ -104515,8 +104510,7 @@ var KEY_OF_FIELD = new Map(
 );
 function fileValueOf(key, pick2) {
   const field2 = FIELD_OF_KEY.get(key);
-  if (field2 === void 0)
-    return settingOfKey(key) === void 0 ? void 0 : settingOfSpelling(pick2);
+  if (field2 === void 0) return isPlacementSetting(key) ? pick2 : void 0;
   const lifted = liftToFile(field2, pick2);
   return "value" in lifted ? lifted.value : void 0;
 }
@@ -104575,18 +104569,9 @@ function readSessionConfig(text7) {
     if (!(e instanceof Json5EditError)) throw e;
     return unreadable(text7, e.message);
   }
-  const block = "placements" in doc ? doc.placements : {};
-  if (!isPlainObject(block))
+  const placements = "placements" in doc ? doc.placements : {};
+  if (!isPlainObject(placements))
     return unreadable(text7, "`placements` is not an object");
-  const earlier = Object.keys(block).filter(
-    (key) => typeof block[key] === "string"
-  );
-  const { decl: placements, issues } = readPlacementsBlock(
-    text7,
-    Object.fromEntries(
-      Object.entries(block).filter(([key]) => !earlier.includes(key))
-    )
-  );
   const picks = /* @__PURE__ */ new Map();
   const problems = Object.keys(doc).filter(
     (key) => key !== "globals" && key !== "placements" && key !== "$schema"
@@ -104603,26 +104588,54 @@ function readSessionConfig(text7) {
     if ("pick" in read3) picks.set(key, read3.pick);
     else problems.push(`\`globals.${field2}\` ${read3.problem}`);
   }
-  problems.push(
-    ...earlier.map(
-      (key) => `\`placements.${key}\` is a pick an earlier build wrote, which this one cannot place: pick it again`
-    ),
-    ...issues.map((i) => `\`${i.path}\` ${i.message}`)
-  );
-  for (const { id: id3, segment, settings } of addressesOf(placements))
-    for (const [setting, value] of Object.entries(settings))
-      picks.set(
-        placementSettingKey({ id: id3, segment }, setting),
-        settingSpelling(value)
-      );
+  for (const [id3, segments] of Object.entries(placements)) {
+    if (!isPlainObject(segments)) {
+      problems.push(`placements.${id3} must map segments to their settings`);
+      continue;
+    }
+    for (const [segment, settings] of Object.entries(segments)) {
+      if (!isPlainObject(settings)) {
+        problems.push(
+          `placements.${id3}.${segment} must map settings to their values`
+        );
+        continue;
+      }
+      for (const [setting, value] of Object.entries(settings)) {
+        const key = placementSettingKey({ id: id3, segment }, setting);
+        if (isPlacementSetting(key) && (typeof value === "string" || typeof value === "number" || typeof value === "boolean"))
+          picks.set(key, String(value));
+        else
+          problems.push(
+            `placements.${id3}.${segment}.${setting} must name a setting and hold a string, number or boolean`
+          );
+      }
+    }
+  }
   return { kind: "layer", text: text7, picks: settingPicksOf(picks), problems };
 }
 var sameValue2 = (key, a, b) => fileValueOf(key, a) === fileValueOf(key, b);
 function sessionConfigWith(config, settings) {
   if (config.kind === "unreadable") return config.text;
-  let text7 = config.text ?? "{}\n";
-  for (const key of config.picks.keys())
-    if (!settings.has(key)) text7 = deleteValue(text7, pathOf(key), keptOf(key));
+  const pathOf = (key) => {
+    const field2 = FIELD_OF_KEY.get(key);
+    if (field2 !== void 0) return ["globals", field2];
+    const { address, setting } = placementSettingOfKey(key);
+    return ["placements", address.id, address.segment, setting];
+  };
+  if (config.text === null) {
+    if (settings.size === 0) return null;
+    const document = /* @__PURE__ */ Object.create(null);
+    for (const [key, pick2] of settings) {
+      const path42 = pathOf(key);
+      const parent = path42.slice(0, -1).reduce((at, part) => at[part] ??= /* @__PURE__ */ Object.create(null), document);
+      parent[path42.at(-1)] = fileValueOf(key, pick2);
+    }
+    return json5Text(document) + "\n";
+  }
+  let text7 = config.text;
+  for (const key of config.picks.keys()) {
+    if (!settings.has(key)) text7 = deleteValue(text7, pathOf(key), 1);
+  }
   for (const [key, pick2] of settings) {
     const was = config.picks.get(key);
     if (was === void 0 || !sameValue2(key, was, pick2))
@@ -104633,23 +104646,8 @@ function sessionConfigWith(config, settings) {
         JSON5_DIALECT
       );
   }
-  return text7 === config.text ? text7 : holdsNothing2(text7) ? null : text7;
-}
-var pathOf = (key) => heldAt2(key).path;
-var keptOf = (key) => heldAt2(key).keep;
-function heldAt2(key) {
-  const field2 = FIELD_OF_KEY.get(key);
-  if (field2 !== void 0) return { path: ["globals", field2], keep: 1 };
-  const held = settingOfKey(key);
-  if (held === void 0)
-    throw new Error(
-      `${JSON.stringify(key)} is no setting a session's config holds`
-    );
-  const { address, setting } = held;
-  return {
-    path: ["placements", address.id, address.segment, setting],
-    keep: 0
-  };
+  if (text7 === config.text) return text7;
+  return holdsNothing2(text7) ? null : text7;
 }
 function sessionConfigTaking(config, settings) {
   if (settings.length === 0) return { text: config.text };
@@ -104747,9 +104745,9 @@ var SessionState = class {
     for (const [key, raw] of entries2) {
       if (isHarmonySetting(key)) {
         const valid = GLOBAL_FIELDS[key].parse(raw) !== null;
-        const landed2 = picksOf(config).get(key);
-        if (valid && landed2 === raw) continue;
-        if (valid && landed2 !== void 0) {
+        const landed = picksOf(config).get(key);
+        if (valid && landed === raw) continue;
+        if (valid && landed !== void 0) {
           values2.set(`${LEGACY_CONFLICT}${key}.${raw}`, raw);
           continue;
         }
@@ -105182,8 +105180,8 @@ var NavigationHistory = class {
     });
     const next3 = /* @__PURE__ */ new Map();
     for (const [sid, visit] of visits) {
-      const landed2 = { from: outside(visit.from), to: outside(visit.to) };
-      next3.set(sid, followedBy(this.timelines.get(sid) ?? EMPTY, landed2));
+      const landed = { from: outside(visit.from), to: outside(visit.to) };
+      next3.set(sid, followedBy(this.timelines.get(sid) ?? EMPTY, landed));
     }
     this.publish(next3);
   }
@@ -105343,7 +105341,7 @@ var SettingsHistory = class {
         step4();
         const moved2 = new Map(working);
         working.clear();
-        const landed2 = held.flush();
+        const landed = held.flush();
         for (const [sessionId2, history] of moved2) {
           const materialize = (step5) => step5.map((c) => c.kind === "layer" ? current(c) : c);
           this.put(
@@ -105354,7 +105352,7 @@ var SettingsHistory = class {
             } : history
           );
         }
-        return landed2;
+        return landed;
       }
     };
   }
@@ -105527,7 +105525,7 @@ function heldWrites(store) {
     ),
     // One transaction, so no observer sees half a click.
     flush: () => {
-      const landed2 = new Map(held);
+      const landed = new Map(held);
       runInAction(() => {
         for (const [sessionId2, writes3] of held) {
           const sets = [...writes3].flatMap(
@@ -105539,15 +105537,15 @@ function heldWrites(store) {
         }
         held.clear();
       });
-      return landed2;
+      return landed;
     }
   };
 }
 
 // src/renderer/edit-transaction.ts
-function routedWrites(store, draftOf, unheld) {
+function routedWrites(store, draftOf2, unheld) {
   const write = (sid, pairs3) => {
-    const draft = draftOf(sid);
+    const draft = draftOf2(sid);
     const stored = [];
     const flush = () => {
       if (stored.length > 0) store.setBatch(sid, stored.splice(0));
@@ -105564,7 +105562,7 @@ function routedWrites(store, draftOf, unheld) {
     });
   };
   const get3 = (sid, key) => {
-    const draft = draftOf(sid);
+    const draft = draftOf2(sid);
     return draft !== null && isHeldByEdit(key) ? draft.read(key) : isEditModeKey(key) ? unheld.get(sid, key) : store.get(sid, key);
   };
   return {
@@ -105576,7 +105574,7 @@ function routedWrites(store, draftOf, unheld) {
     // With no edit open there is nothing written over the store.
     picked: (sid) => pickedThrough(
       store.picked(sid),
-      draftOf(sid)?.written() ?? [],
+      draftOf2(sid)?.written() ?? [],
       (key) => get3(sid, key)
     ),
     write
@@ -105797,7 +105795,7 @@ var EditDraft = class {
           committedJournal.sessionState,
           new Map(
             [...this.writes, ...journal.writes(this.session)].filter(
-              ([key]) => !isPlacementSettingKey(key) || settings === void 0 || settings.has(key)
+              ([key]) => !isPlacementDraftKey(key) || settings === void 0 || settings.has(key)
             )
           )
         );
@@ -105966,8 +105964,8 @@ function stateKeyShown(config, sessionPick, key) {
   if (setting !== void 0) {
     return sessionSettingValue(config, sessionPick, setting);
   }
-  const placement = settingTable(config).placementsIn(presetOf(config, sessionPick).value).get(key);
-  if (placement !== void 0) {
+  const placement = settingTable(config).rows.get(key);
+  if (placement && "setting" in placement) {
     return settingSpelling(placementFold(placement, sessionPick(key)).value);
   }
   for (const [, decl] of stateVarDecls(config)) {
@@ -106471,7 +106469,7 @@ function proveLoads(layer, text7, read3) {
   const into = seenBy(layer, read3);
   const will = chainOver(into, contentOfText(text7));
   refuseBreaking(into, into.before, will);
-  return will.config;
+  return topConfig(will);
 }
 var leftOut = (chain, file) => chain.broken.some((b) => b.file === file);
 function refuseBreaking(into, was, will) {
@@ -106543,68 +106541,51 @@ function writeSettings(store, layer, pairs3, placements, promise) {
     text7
   );
   const after = placements.reduce(
-    (text8, placement) => landed(text8, under2, into, placement),
+    (text8, { address, setting, value }) => setValue(
+      text8,
+      ["placements", address.id, address.segment, setting],
+      json5Text(value),
+      JSON5_DIALECT
+    ),
     valued
   );
   return commit2(store, into, before, after, promise);
 }
-function landed(text7, under2, into, placement) {
-  const ours = placement.places.filter((p2) => p2.arrangedAt === into.role);
-  return ours.length === placement.places.length ? ours.reduce(
-    (text8, { preset }) => onNode(text8, under2, into.path, preset, placement, inPlace),
-    deleteValue(text7, addressPath(placement))
-  ) : ours.reduce(
-    (text8, { preset }) => offNode(text8, under2, into.path, preset, placement),
-    byAddress(text7, placement)
-  );
-}
-function byAddress(text7, placement) {
-  return setValue(
-    text7,
-    addressPath(placement),
-    json5Text(placement.value),
-    JSON5_DIALECT
-  );
-}
-var addressPath = ({
-  id: id3,
-  segment,
-  setting
-}) => [
-  "placements",
-  id3,
-  segment,
-  setting
-];
-var inPlace = (text7) => text7;
-function onNode(text7, under2, file, preset, { id: id3, setting, value }, own) {
-  const acc = own(text7, under2, preset, id3);
-  const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
-  if (placement.unit !== null)
-    throw new BadVerbArgs(
-      `placement "${id3}" in ${file} sits in ${placement.path.join(".")}, a row another file supplies, so a value written there would land in that file's row`
+function withPlacements(text7, under2, file, placements, own) {
+  const landed = /* @__PURE__ */ new Map();
+  return placements.reduce((prior, { preset, id: id3, setting, value }) => {
+    if (isFixedPlacement(id3))
+      return setValue(
+        prior,
+        ["presets", preset, "fixedPlacements", id3, setting],
+        json5Text(value),
+        JSON5_DIALECT
+      );
+    const acc = own(prior, under2, preset, id3);
+    const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
+    const spelled3 = json5Text(value);
+    const slot = `${placement.path.join(".")}\0${id3}\0${setting}`;
+    const rival = landed.get(slot);
+    if (rival !== void 0 && rival.value !== spelled3) {
+      throw new BadVerbArgs(
+        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id3}.${setting}: reset one of the drafts`
+      );
+    }
+    landed.set(slot, { preset, value: spelled3 });
+    const set2 = setPlacementSetting(
+      ensureAuthored(acc, placement),
+      placement.path,
+      id3,
+      setting,
+      spelled3
     );
-  const set2 = setPlacementSetting(
-    acc,
-    placement.path,
-    id3,
-    setting,
-    json5Text(value)
-  );
-  if (set2 === null)
-    throw new BadVerbArgs(
-      `${placement.path.join(".")} in ${file} has no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render)`
-    );
-  return set2;
-}
-function offNode(text7, under2, file, preset, { id: id3, setting }) {
-  const placement = layoutPlacementOf(parseDocument(text7), under2, preset, id3);
-  const cleared = placement.unit === null ? clearPlacementSetting(text7, placement.path, id3, setting) : null;
-  if (cleared === null)
-    throw new BadVerbArgs(
-      `${placement.path.join(".")} in ${file} has no placement "${id3}" of its own \u2014 the bar you clicked is stale (it reloads on the next render)`
-    );
-  return cleared;
+    if (set2 === null) {
+      throw new BadVerbArgs(
+        `${placement.path.join(".")} in ${file} has no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render)`
+      );
+    }
+    return set2;
+  }, text7);
 }
 function ownRow(text7, under2, preset, id3) {
   const doc = parseDocument(text7);
@@ -106690,8 +106671,8 @@ function copiedRoot(chain, into, name) {
       { root: writtenConfig(into, chain).root, presets: visible.presets },
       name
     ).node;
-    const spelled3 = json5Text(authoredLayout(shown));
-    if (spelled3 !== json5Text(authoredLayout(copied3))) return spelled3;
+    if (JSON.stringify(shown) !== JSON.stringify(copied3))
+      return json5Text(authoredLayout(shown));
   }
   if (root === void 0 || !restages(root)) return void 0;
   const layer = chain.layers.findLast(
@@ -106710,9 +106691,11 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const visible = topConfig(source2);
   const preset = visible.presets[from];
   requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
+  const fixedPlacements = preset?.fixedPlacements;
   const rootText = copiedRoot(source2, into, from);
   const copied3 = [
     ...rootText === void 0 ? [] : [[[...own, "root"], rootText]],
+    ...fixedPlacements ? [[[...own, "fixedPlacements"], json5Text(fixedPlacements)]] : [],
     ...Object.keys(globals).length === 0 ? [] : [[[...own, "globals"], json5Text(globals)]]
   ];
   const pinned = picks.map(([field2, raw]) => {
@@ -106728,9 +106711,12 @@ function writePreset(store, layer, from, globals, picks, placements) {
   );
   const placed3 = writtenOnly(
     into,
-    () => placements.reduce(
-      (text8, placement) => onNode(text8, under2, into.path, name, placement, ownRow),
-      after
+    () => withPlacements(
+      after,
+      under2,
+      into.path,
+      placements.map((p2) => ({ ...p2, preset: name })),
+      ownRow
     )
   );
   return { name, config: commit2(store, into, before, placed3, barChanges) };
@@ -106858,7 +106844,9 @@ function dealSettings(config, scope, pick2, received, frame2) {
     if (!row) throw new BadVerbArgs(`deal: unknown global setting "${key}"`);
     return propose(row, frame2[2 * index], frame2[2 * index + 1]);
   });
-  const active2 = [...table.placementsIn(presetOf(config, pick2).value).values()];
+  const active2 = table.placements.filter(
+    (row) => row.preset === visible.get("preset")
+  );
   const selected2 = /* @__PURE__ */ new Set();
   for (const name of scope.placements ?? []) {
     const matching = active2.filter(
@@ -106947,8 +106935,9 @@ function writeState(batches, ctx) {
           `set-state: empty key at pair ${validated.length + 1} (expected <sessionId>/<key>/<value>[/<key>/<value>...] segments)`
         );
       }
-      if (!explicit) refuseStalePlacement(ctx, sid, key);
-      if (explicit && ctx.settingsTransactions === false && isPlacementSettingKey(key))
+      if (!explicit && isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
+        throw staleEdit([key]);
+      if (explicit && ctx.settingsTransactions === false && isPlacementDraftKey(key))
         throw new BadVerbArgs(
           "the host must support settings transactions to commit a placement setting"
         );
@@ -107005,14 +106994,11 @@ function stepWithin(current, by, min2, max2, domain2) {
   if (n < min2) return current === min2 ? max2 : min2;
   return n;
 }
-function refuseStalePlacement(ctx, sid, key) {
-  if (isPlacementSettingKey(key) && ctx.edits.draft(sid) === null)
-    throw staleEdit([key]);
-}
 var stepState = (args, ctx) => {
   const [key = "", byRaw = ""] = args;
   const sid = ctx.session;
-  refuseStalePlacement(ctx, sid, key);
+  if (isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
+    throw staleEdit([key]);
   if (!key) {
     throw new BadVerbArgs(
       "step-state: <key> is required (shape: <sessionId>/<key>/<by>)"
@@ -107111,7 +107097,7 @@ function proveSettingPicks(ctx, verb) {
         `${verb}: unknown setting or invalid value ${key}=${value} in the resulting configuration`
       );
   }
-  const picks = writes2.filter((w) => isPlacementSettingKey(w.key));
+  const picks = writes2.filter((w) => isPlacementDraftKey(w.key));
   if (!picks.length) return;
   const problems = placementPickProblems(
     config,
@@ -107143,9 +107129,9 @@ function sessionOrigin(ctx) {
   return ctx.context.durable.origin;
 }
 function changeDone(ctx, id3, outcome, effects) {
-  const landed2 = ctx.configWrites.settled(id3, outcome);
-  if (landed2 === void 0) return false;
-  if (landed2 !== "owed") runInAction(() => changeLanded(ctx, landed2, effects));
+  const landed = ctx.configWrites.settled(id3, outcome);
+  if (landed === void 0) return false;
+  if (landed !== "owed") runInAction(() => changeLanded(ctx, landed, effects));
   return true;
 }
 function changeLanded(ctx, { session, consequence, outcome, offer }, effects) {
@@ -107378,7 +107364,7 @@ function turnOf3(verb, raw, options) {
     );
   return { key, map: pageMapOfLink(verb, layout, options) };
 }
-var turnWrites = (turn, options, landed2) => turn === void 0 ? [] : [turn.key, String(pageHolding(turn.map, options.indexOf(landed2)))];
+var turnWrites = (turn, options, landed) => turn === void 0 ? [] : [turn.key, String(pageHolding(turn.map, options.indexOf(landed)))];
 function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...turnRaw], held) {
   if (stepRaw === void 0 || ruled === void 0 || unavailableRaw === void 0)
     throw new BadVerbArgs(
@@ -107538,13 +107524,13 @@ var save = (args, ctx) => {
   const pick2 = (key) => ctx.sessionState.get(sid, key);
   const drafts = settingDrafts(drawn, pick2);
   const placements = placementDrafts(drawn, pick2);
-  const settled = { domain: whole2 };
+  const settled2 = { domain: whole2 };
   if (drafts.length + placements.length === 0) {
     ctx.log(
       "info",
       `save: nothing unsaved at the ${role} level, drawn at ${at} (session=${sid})`
     );
-    releaseSaved(ctx, drawn, settled);
+    releaseSaved(ctx, drawn, settled2);
     ctx.finishEdit("save");
     return;
   }
@@ -107559,7 +107545,7 @@ var save = (args, ctx) => {
   releaseSaved(
     ctx,
     writeDrafts(store, into, pairs3, placements, at, unsettled),
-    settled
+    settled2
   );
   ctx.finishEdit("save");
   ctx.log(
@@ -107572,23 +107558,21 @@ var save = (args, ctx) => {
     )} \u2192 ${role} level, ${into.path}, drawn at ${at} (session=${sid})`
   );
 };
-function releaseSaved(ctx, written2, settled = {}) {
+function releaseSaved(ctx, written2, settled2 = {}) {
   const sid = ctx.session;
-  const pick2 = settled.read ?? ((key) => ctx.sessionState.get(sid, key));
+  const pick2 = settled2.read ?? ((key) => ctx.sessionState.get(sid, key));
   const drafted = new Set(draftKeys(written2, pick2));
-  for (const key of settled.movedOn ?? []) drafted.delete(key);
-  const domain2 = settingTable(settled.domain ?? written2).rows;
+  for (const key of settled2.movedOn ?? []) drafted.delete(key);
+  const domain2 = settingTable(settled2.domain ?? written2).rows;
   const holdable = (key, raw) => domain2.get(key)?.parse(raw) != null;
-  const table = settingTable(written2);
-  const settles = [...table.rows].flatMap(([key, row]) => {
+  const settles = [...settingTable(written2).rows].flatMap(([key, row]) => {
     const raw = pick2(key);
     if (drafted.has(key) || raw === null) return [];
     const held = row.parse(raw) !== null;
-    const kept3 = !held && holdable(key, raw) ? "a level above declares the value" : null;
-    return [{ key, stale: !held, kept: kept3 }];
+    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
   });
-  const released = settles.filter((s) => s.kept === null);
-  const kept2 = settles.filter((s) => s.kept !== null);
+  const released = settles.filter((s) => !s.kept);
+  const kept2 = settles.filter((s) => s.kept);
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
     ctx.log(
@@ -107598,10 +107582,10 @@ function releaseSaved(ctx, written2, settled = {}) {
   if (kept2.length > 0)
     ctx.log(
       "info",
-      `kept: ${kept2.map((k) => `${k.key} (${k.kept})`).join(" ")} (session=${sid})`
+      `kept: ${kept2.map((k) => k.key).join(" ")} (a level above declares the value, session=${sid})`
     );
 }
-var placementLog = (p2) => `${p2.id}:${p2.segment}.settings.${p2.setting}=${settingSpelling(p2.value)}`;
+var placementLog = (p2) => `placements.${p2.address.id}.${p2.address.segment}.${p2.setting}=${settingSpelling(p2.value)}`;
 function gatePlacements(verb, gate2, placements) {
   for (const p2 of placements) {
     const result = gate2.validate(p2.key, settingSpelling(p2.value));
@@ -107631,7 +107615,14 @@ var savePreset = (args, ctx) => {
     snapshot.from,
     snapshot.globals,
     picks,
-    snapshot.placements
+    // A new preset is a copy of a layout, so the settings its placements
+    // take are written on the copy's nodes: an address would reach every
+    // preset placing it, not the one being made.
+    snapshot.placements.map(({ address, setting, value }) => ({
+      id: address.id,
+      setting,
+      value
+    }))
   );
   ctx.sessionState.set(sid, SETTINGS.preset.sessionKey, name);
   releaseSaved(ctx, written2, {
@@ -108024,13 +108015,13 @@ function journaled(verb, sid, context2, ctx, effects, handler, received, animate
         return [{ key, before: before2, after }];
       }
     );
-    if (origin !== null && picks.some((p2) => isPlacementSettingKey(p2.key))) {
+    if (origin !== null && picks.some((p2) => isPlacementDraftKey(p2.key))) {
       const touched = new Set(picks.map((p2) => p2.key));
       const guards = /* @__PURE__ */ new Set();
-      for (const row of settingTable(scoped.wholeConfigFor(origin, sid)).placementSettings) {
+      for (const row of settingTable(scoped.wholeConfigFor(origin, sid)).placements) {
         const floor3 = rangeOf(row.decl)?.atLeast;
         if (floor3 === void 0) continue;
-        const floorKey = placementSettingKey(row, floor3);
+        const floorKey = row.key.slice(0, -row.setting.length) + floor3;
         if (touched.has(row.key) && !touched.has(floorKey))
           guards.add(floorKey);
         if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);
@@ -108556,11 +108547,11 @@ function sessionSource(deps) {
       "session.wholeEffective",
       "computed",
       () => {
-        const { config, authoredRoots: authoredRoots3 } = whole2();
+        const { config, authoredRoots: authoredRoots2 } = whole2();
         return resolveEffectiveGlobals(
           config,
           pick2,
-          (preset) => authoredRoots3.has(preset)
+          (preset) => authoredRoots2.has(preset)
         );
       }
     );
@@ -108802,8 +108793,8 @@ function legacyGlobals(globals) {
 }
 function introspectConfig(state, settingsAnimation = true, settingsSchema) {
   if (!state) return null;
-  const { gates: _gates, ...merged } = state.config;
-  const config = authoredConfig(merged);
+  const { gates: _gates, ...merged2 } = state.config;
+  const config = authoredConfig(merged2);
   const projected = supportsHarmonySettings(settingsSchema) ? config : {
     ...config,
     globals: legacyGlobals(config.globals),
@@ -109368,8 +109359,8 @@ function build(booted, attached, settingsChanged) {
         // daemon.log with its cause — the operator's only record of why a load
         // ran, and whether a save was picked up cleanly, kept rendering
         // last-known-good behind an error, or resolved to a different file.
-        onReload: (entry, sessions, cause, settled) => {
-          log("info", configLoadedLine(entry, cause, settled));
+        onReload: (entry, sessions, cause, settled2) => {
+          log("info", configLoadedLine(entry, cause, settled2));
           for (const sessionId2 of sessions)
             feeds.wake(sessionId2, "reload", time.tick);
         },
@@ -109742,18 +109733,18 @@ init_globals();
 init_timers();
 var MAX_TIMER_MS = 2 ** 31 - 1;
 function clockOver(source2, report2) {
-  const settle3 = (task, settled) => void Promise.resolve(settled).catch(
+  const settle3 = (task, settled2) => void Promise.resolve(settled2).catch(
     (thrown2) => report2(task, thrown2, source2.now())
   );
   const run2 = (task, fire) => () => {
-    let settled;
+    let settled2;
     try {
-      settled = fire();
+      settled2 = fire();
     } catch (thrown2) {
       report2(task, thrown2, source2.now());
       return;
     }
-    settle3(task, settled);
+    settle3(task, settled2);
   };
   const finite2 = (task, ms) => {
     if (!Number.isFinite(ms))
@@ -109811,13 +109802,13 @@ function clockOver(source2, report2) {
     every: every2,
     defer: (task, fire) => source2.turn(run2(task, fire)),
     detach: (task, fire) => {
-      let settled;
+      let settled2;
       try {
-        settled = fire();
+        settled2 = fire();
       } catch (thrown2) {
-        settled = Promise.reject(thrown2);
+        settled2 = Promise.reject(thrown2);
       }
-      settle3(task, settled);
+      settle3(task, settled2);
     },
     failed: (task, thrown2) => settle3(task, Promise.reject(thrown2))
   };
@@ -110484,7 +110475,7 @@ async function launchPiped(state, opts, pipes) {
       "stderr"
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
-    let settled = false;
+    let settled2 = false;
     let timer = nothing;
     let killTimer = nothing;
     let groupEndTimer = nothing;
@@ -110496,8 +110487,8 @@ async function launchPiped(state, opts, pipes) {
       state.inFlight.delete(onAbort);
     };
     const finish = (deliver2) => {
-      if (settled) return;
-      settled = true;
+      if (settled2) return;
+      settled2 = true;
       timer();
       killTimer();
       groupEndTimer();
@@ -110542,7 +110533,7 @@ async function launchPiped(state, opts, pipes) {
     };
     const concludeWithGroup = () => conclude(child.exitCode, child.signalCode);
     const concludeNextTurn = () => {
-      if (!settled)
+      if (!settled2)
         concludeTurn ??= clock.defer(tasks.conclude, concludeWithGroup);
     };
     const groupEnded = () => {
@@ -110553,7 +110544,7 @@ async function launchPiped(state, opts, pipes) {
     };
     if (group !== void 0) {
       const awaitGroupEnd = (delayMs) => {
-        if (settled || guarded === void 0) return;
+        if (settled2 || guarded === void 0) return;
         if (spawner.groupGone(group)) {
           groupEnded();
           return;
@@ -110565,7 +110556,7 @@ async function launchPiped(state, opts, pipes) {
         );
       };
       afterExit(tasks.groupEnd, () => {
-        if (settled) return;
+        if (settled2) return;
         if (terminated !== null) awaitGroupEnd(GROUP_END_POLL_MIN_MS);
         else
           groupEndTimer = clock.defer(
@@ -110796,14 +110787,14 @@ function endJob(spawner, clock, pid2, status, end) {
     }
     return signalled;
   };
-  let landed2;
+  let landed;
   try {
-    landed2 = landVerdict(status, end);
+    landed = landVerdict(status, end);
   } catch (err) {
     signal();
     throw err;
   }
-  return { ...landed2, signalled: signal() };
+  return { ...landed, signalled: signal() };
 }
 function landVerdict(status, end) {
   try {
@@ -112373,26 +112364,26 @@ var SessionFile = class {
   async flush() {
     this.clearTimer?.();
     this.clearTimer = null;
-    const landed2 = await this.write();
-    if (!landed2.ok) throw landed2.error;
+    const landed = await this.write();
+    if (!landed.ok) throw landed.error;
   }
 };
 var causeOf = (error) => error.code ?? error.message;
 function toldStanding(store, storage, told) {
   let cause = null;
-  storage.landed((landed2) => {
-    const now3 = landed2.ok ? null : causeOf(landed2.error);
+  storage.landed((landed) => {
+    const now3 = landed.ok ? null : causeOf(landed.error);
     if (now3 === cause) return;
     cause = now3;
     told({
       store,
       file: storage.file,
-      behind: landed2.ok ? null : landed2.error
+      behind: landed.ok ? null : landed.error
     });
   });
 }
-function landedFrom(pending, landed2) {
-  for (const [session, planned] of landed2)
+function landedFrom(pending, landed) {
+  for (const [session, planned] of landed)
     if (pending.get(session) === planned) pending.delete(session);
 }
 var boundTookText = (name, session) => `${name} write of session ${JSON.stringify(session)} was dropped: the bound removed its directory as it was held`;
@@ -112404,7 +112395,7 @@ function sessionFileAtOnce(name, disk, logger) {
   const write = () => {
     if (pending.size === 0) return LANDED;
     const planned = new Map(pending);
-    let landed2 = LANDED;
+    let landed = LANDED;
     try {
       const wrote = disk.writeNow(planned);
       landedFrom(pending, planned);
@@ -112415,9 +112406,9 @@ function sessionFileAtOnce(name, disk, logger) {
     } catch (e) {
       const error = asError(e);
       logger("warn", `${name} save failed: ${error.message}`);
-      landed2 = { ok: false, error };
+      landed = { ok: false, error };
     }
-    return landings.tell(landed2);
+    return landings.tell(landed);
   };
   return {
     file: disk.file,
@@ -112434,8 +112425,8 @@ function sessionFileAtOnce(name, disk, logger) {
     },
     landed: (listener) => landings.listen(listener),
     flush: async () => {
-      const landed2 = write();
-      if (!landed2.ok) throw landed2.error;
+      const landed = write();
+      if (!landed.ok) throw landed.error;
     }
   };
 }
@@ -115469,9 +115460,9 @@ var exitAfterFlush = (code) => ({
   perform: (exit2) => exit2(code),
   dropped: () => ["warn", "exit-after-flush"]
 });
-function replyOf(resp, afterFlush = STAY_UP, settled = NOTHING_TO_SETTLE) {
+function replyOf(resp, afterFlush = STAY_UP, settled2 = NOTHING_TO_SETTLE) {
   const { sent, frame: frame2, unsent } = framedResponse(resp);
-  return { resp: sent, frame: frame2, unsent, afterFlush, settled };
+  return { resp: sent, frame: frame2, unsent, afterFlush, settled: settled2 };
 }
 var stay = (resp) => replyOf(resp);
 function renderRecord(rendered) {
@@ -116165,10 +116156,10 @@ async function handleClick(parts, {
     desktop
   };
 }
-function apartDesktop(settled) {
+function apartDesktop(settled2) {
   const desktop = [];
   const answered = [];
-  for (const outcome of settled)
+  for (const outcome of settled2)
     if (outcome.kind === "desktop") desktop.push(outcome.act);
     else answered.push(outcome);
   return { desktop, answered };
@@ -117839,12 +117830,12 @@ var SessionUsageStore = class {
       transcriptStamp: mainStamp,
       transcriptPath: transcript2.path
     };
-    const landed2 = this.sessions.get(sessionId2)?.landed ?? 0;
-    if (landed2 === prior) {
+    const landed = this.sessions.get(sessionId2)?.landed ?? 0;
+    if (landed === prior) {
       this.stored(sessionId2, record3);
       return ok(record3);
     }
-    if (landed2 < prior) return ok(record3);
+    if (landed < prior) return ok(record3);
     return this.ingest(sessionId2, transcript2, { hits: 0, misses: 0 }, stamp);
   }
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
@@ -117854,9 +117845,9 @@ var SessionUsageStore = class {
   stored(sessionId2, record3) {
     const slot = this.hold(sessionId2);
     for (const line of lossLines(slot.record, record3)) this.log("warn", line);
-    const landed2 = ++this.landings;
+    const landed = ++this.landings;
     runInAction(
-      () => this.sessions.set(sessionId2, { ...slot, record: record3, landed: landed2 })
+      () => this.sessions.set(sessionId2, { ...slot, record: record3, landed })
     );
   }
   // The one write of `lastSeenAt`: the session's slot, refreshed as seen, or
@@ -122042,12 +122033,12 @@ var FrameFeeds = class {
   }
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
-  took(renderer, frames, settled) {
+  took(renderer, frames, settled2) {
     for (const pushed of frames) {
       const { session, frame: frame2 } = pushed;
       const watched = this.watched.get(session);
       if (watched === void 0) {
-        settled(pushed, false);
+        settled2(pushed, false);
         continue;
       }
       let encoded2;
@@ -122071,12 +122062,12 @@ var FrameFeeds = class {
         drawn = false;
       }
       watched.last = encoded2;
-      const done = (ok3) => settled(pushed, ok3);
+      const done = (ok3) => settled2(pushed, ok3);
       this.publish(session, watched, encoded2, drawn ? done : ignored);
       if (!drawn) done(false);
     }
   }
-  publish(session, watched, encoded2, settled) {
+  publish(session, watched, encoded2, settled2) {
     const subscribers = [...watched.followers.keys()];
     let remaining = subscribers.length;
     let complete = false;
@@ -122084,10 +122075,10 @@ var FrameFeeds = class {
       if (complete) return;
       if (delivered || --remaining === 0) {
         complete = true;
-        settled(delivered);
+        settled2(delivered);
       }
     };
-    if (remaining === 0) settled(false);
+    if (remaining === 0) settled2(false);
     for (const sub2 of subscribers)
       this.send(session, watched, sub2, encoded2, done);
   }
@@ -124600,12 +124591,12 @@ var unchanged = (file, read3) => {
   const text7 = read3(file);
   return { file, was: text7, will: text7 };
 };
-function configEffectOutcome(landed2) {
-  if (landed2.kind === "ok")
-    return { kind: "ok", ...landed2.rebased && { rebased: landed2.rebased } };
-  if (landed2.kind === "incomplete")
-    return { kind: "failed", reason: landed2.reason };
-  return landed2;
+function configEffectOutcome(landed) {
+  if (landed.kind === "ok")
+    return { kind: "ok", ...landed.rebased && { rebased: landed.rebased } };
+  if (landed.kind === "incomplete")
+    return { kind: "failed", reason: landed.reason };
+  return landed;
 }
 var refused2 = (reason) => ({
   kind: "refused",
@@ -124742,7 +124733,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
       reason: `config read failed: ${asError(e).message}`
     };
   }
-  const landed2 = writeRevisions(
+  const landed = writeRevisions(
     {
       rewrites: rewrites.values(),
       state: bookWrite,
@@ -124752,26 +124743,26 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
     },
     write
   );
-  if (landed2.kind === "failed") {
+  if (landed.kind === "failed") {
     return {
       kind: "failed",
-      reason: `config write failed: ${landed2.error.message} \u2014 no file changes kept`
+      reason: `config write failed: ${landed.error.message} \u2014 no file changes kept`
     };
   }
-  if (landed2.kind === "incomplete") {
+  if (landed.kind === "incomplete") {
     return {
       kind: "incomplete",
-      files: landed2.unrestored.map(({ file }) => file),
+      files: landed.unrestored.map(({ file }) => file),
       reason: [
-        `config write failed: ${landed2.error.message}`,
-        ...landed2.unrestored.map(
+        `config write failed: ${landed.error.message}`,
+        ...landed.unrestored.map(
           ({ file, error }) => `could not restore ${file}: ${error.message}`
         )
       ].join("\n")
     };
   }
   for (const line of answered) book.said(line);
-  const aside = landed2.setAside;
+  const aside = landed.setAside;
   const reports = aside === null ? [] : [
     {
       store: "Repository config answers",
@@ -124781,7 +124772,7 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
   ];
   return {
     kind: "ok",
-    files: landed2.files,
+    files: landed.files,
     reports,
     ...rebased.length && { rebased }
   };
@@ -125166,7 +125157,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
       );
     recordTaken("turn record", () => collector.recorded(turn.record));
-    const { settled, configFailure } = await landInSlot(
+    const { settled: settled2, configFailure } = await landInSlot(
       input.event,
       output,
       captures,
@@ -125180,29 +125171,29 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         ...turn,
         ...configFailure === null ? {} : { configFailure }
       },
-      settled: settled.finally(
+      settled: settled2.finally(
         () => void recordTaken("session release", release3)
       )
     };
   };
-  const landingFor = (landed2, actsOn) => {
+  const landingFor = (landed, actsOn) => {
     const skipped = (reason) => async () => ({
       kind: "skipped",
       reason: `not performed: ${reason}`
     });
-    switch (landed2.kind) {
+    switch (landed.kind) {
       case "ok":
         return {
-          files: landed2.files,
+          files: landed.files,
           perform: (act) => world.perform(act, actsOn)
         };
       case "incomplete":
-        return { files: landed2.files, perform: skipped(landed2.reason) };
+        return { files: landed.files, perform: skipped(landed.reason) };
       case "refused":
       case "failed":
-        return { files: [], perform: skipped(landed2.reason) };
+        return { files: [], perform: skipped(landed.reason) };
       case "closing":
-        return { files: [], perform: async () => landed2 };
+        return { files: [], perform: async () => landed };
     }
   };
   const landInSlot = async (event, output, captures, receipt, actsOn, stages) => {
@@ -125214,7 +125205,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     );
     const commits = output.effects.filter((e) => e.kind === "settings-commit");
     let sessionConfig2;
-    const landed2 = stages.time("land", () => {
+    const landed = stages.time("land", () => {
       const [commit3, ...others] = commits;
       if (commit3 === void 0) return landConfig(changes, answers, () => {
       });
@@ -125242,9 +125233,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         return { kind: "refused", reason: failureOf(error).message };
       }
     });
-    if (landed2.kind === "ok")
-      recordTaken("landed config report", () => world.reported(landed2.reports));
-    const configOutcome = configEffectOutcome(landed2);
+    if (landed.kind === "ok")
+      recordTaken("landed config report", () => world.reported(landed.reports));
+    const configOutcome = configEffectOutcome(landed);
     const requested = event.kind === "context" ? event.context.requested : null;
     const requestedKey = requested === null ? null : originKey(requested);
     const retryOrigin = event.kind === "click" && event.coldConfig !== void 0 ? event.context?.durable.origin ?? null : requested;
@@ -125263,7 +125254,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         waited.push(config.settled);
       }
     }
-    const afterLanding = landingFor(landed2, actsOn);
+    const afterLanding = landingFor(landed, actsOn);
     const moved3 = afterLanding.files.length === 0 ? [] : stages.time(
       "discovery",
       () => recordTaken(
@@ -125336,20 +125327,20 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           reason: failureOf(error).detail
         })
       );
-      const settled2 = acted.then((outcome) => settleAct(act, outcome));
-      if (outlives(act)) unawaited("act", () => settled2);
+      const settled3 = acted.then((outcome) => settleAct(act, outcome));
+      if (outlives(act)) unawaited("act", () => settled3);
       else {
-        owed.push(settled2);
+        owed.push(settled3);
         before = acted;
       }
     }
-    const settled = Promise.all([
+    const settled2 = Promise.all([
       Promise.all(waited),
       Promise.all(reloaded),
       Promise.all(owed)
     ]).then(([caused, , own]) => [...caused.flat(), ...own]);
     for (const origin of unreceived) markUnreceived(origin);
-    return { settled, configFailure };
+    return { settled: settled2, configFailure };
   };
   const landConfig = (changes, answers, finish) => {
     try {
@@ -125414,15 +125405,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           ({ frame: frame2 }) => frame2.kind === "drawn" ? [frame2.receipt] : []
         )
       );
-      const settled = ({ session, frame: frame2 }, delivered) => {
+      const settled2 = ({ session, frame: frame2 }, delivered) => {
         if (frame2.kind === "drawn" && owed.delete(frame2.receipt))
           receipt(
             { session, id: frame2.receipt },
             delivered ? null : "no subscriber took the frame"
           );
       };
-      if (recordTaken("frames", () => collector.frames(frames, settled)) === null)
-        for (const frame2 of frames) settled(frame2, false);
+      if (recordTaken("frames", () => collector.frames(frames, settled2)) === null)
+        for (const frame2 of frames) settled2(frame2, false);
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named3 = [];
@@ -125505,7 +125496,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         settled: Promise.resolve([{ kind: "failed", reason: made.message }])
       };
     const input = stamped(made);
-    const { received, turn, settled } = await inSlot(
+    const { received, turn, settled: settled2 } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
@@ -125514,7 +125505,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     record3(input.event, [["why", why]], turn);
     const failure2 = turn.kind === "threw" ? turn.failure : null;
     const threw2 = failure2 === null ? [] : [{ kind: THREW_AS[failure2.kind], reason: failure2.message }];
-    const outcomes = settled.then((outcomes2) => [...threw2, ...outcomes2]);
+    const outcomes = settled2.then((outcomes2) => [...threw2, ...outcomes2]);
     return received ? { kind: "received", failure: failure2, settled: outcomes } : { kind: "unreceived", failure: turn.failure, settled: outcomes };
   };
   const doneOf = (effect, outcome) => ({
@@ -125560,7 +125551,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const settleInSlot = async (effect, outcome, slot) => {
     const input = stamped(doneOf(effect, outcome));
-    const { turn, settled } = await inSlot(
+    const { turn, settled: settled2 } = await inSlot(
       input,
       0,
       ACTS_ON_DAEMON,
@@ -125569,7 +125560,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     record3(input.event, [["effect", String(effect.id)]], turn);
     faultOnBars(input.event, turn);
     sayUnsettled(effect, outcome, deliveredOf(turn));
-    return { settled: settled.then(() => outcome) };
+    return { settled: settled2.then(() => outcome) };
   };
   const record3 = (event, about2, delivered) => {
     const head2 = [
@@ -125755,7 +125746,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     due: async () => {
       const {
         event,
-        slotted: { turn, settled }
+        slotted: { turn, settled: settled2 }
       } = await throughSlot(
         () => wake.closed() ? {
           kind: "closing",
@@ -125770,7 +125761,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         },
         daemonInput("scheduled")
       );
-      unawaited("due acts", () => settled);
+      unawaited("due acts", () => settled2);
       record3(event, [], turn);
       return turn;
     },
@@ -126883,7 +126874,7 @@ function recordingOutputProblem(output) {
 function knownPick(gate2, unrestricted, key, value) {
   const keyKind = sessionKeyKind(key);
   const { kind } = keyKind;
-  if (kind === "plain" || kind === "record" || isPlacementSettingKey(key))
+  if (kind === "plain" || kind === "record" || keyKind.kind === "edit" && keyKind.part === "draft")
     return false;
   if (key === HOVER_KEY) return value === NO_HOVER;
   if (unrestricted.has(key)) {
@@ -128968,13 +128959,13 @@ function createDaemon(inputs) {
           }
           aggregate();
         },
-        frames: (frames, settled) => {
+        frames: (frames, settled2) => {
           const routed = frames.filter((frame2) => {
             if (nameOf4(frame2.session) === name) return true;
-            settled(frame2, false);
+            settled2(frame2, false);
             return false;
           });
-          frameFeeds.took(name, routed, settled);
+          frameFeeds.took(name, routed, settled2);
         },
         stores,
         referenceSession: (session) => collector.referenceSession(session),
@@ -131730,13 +131721,13 @@ function hookData() {
   };
 }
 async function daemon(request2) {
-  const { resp, settled } = await pageDaemon.reply(
+  const { resp, settled: settled2 } = await pageDaemon.reply(
     request2,
     () => false,
     pageDaemon.stats.accept(),
     () => false
   );
-  settled(TAKEN);
+  settled2(TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }
