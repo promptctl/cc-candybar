@@ -50239,10 +50239,10 @@ var ColorRamp = class _ColorRamp {
     }
     const first2 = this.stops[0].at;
     const last2 = this.stops[this.stops.length - 1].at;
-    const span = last2 - first2;
+    const span2 = last2 - first2;
     const inside = first2 <= value && value <= last2;
-    const moved2 = inside ? value - this.scroll * span : value;
-    const read3 = this.unmoved(inside && moved2 < first2 ? moved2 + span : moved2);
+    const moved2 = inside ? value - this.scroll * span2 : value;
+    const read3 = this.unmoved(inside && moved2 < first2 ? moved2 + span2 : moved2);
     return this.hue === 0 ? read3 : Oklch.fromRgba(read3).applyKey({ ...IDENTITY, hueShift: 360 * this.hue }).toRgba();
   }
   /** The color at `value` with the ramp unmoved: the stops and the ease alone. */
@@ -50405,8 +50405,8 @@ var Timeline = {
    */
   stagger(animations, delay) {
     finiteSeconds("Timeline.stagger delay", delay);
-    const span = finiteSeconds("Timeline.stagger delay times the last index", Math.max(0, animations.length - 1) * delay);
-    const earliest = Math.min(0, span);
+    const span2 = finiteSeconds("Timeline.stagger delay times the last index", Math.max(0, animations.length - 1) * delay);
+    const earliest = Math.min(0, span2);
     const cascade = Animation.all(animations.map((animation3, i) => Timeline.run(Timeline.play(i * delay - earliest), animation3)));
     return Animation.of({ ...cascade, reduced: () => Animation.all(animations.map((animation3) => animation3.reduced())) });
   }
@@ -53383,9 +53383,9 @@ var TextContent = class {
     const shown = edges(text7, options.textOrder ?? "plain", this._level());
     const pos = clusterStart(text7, asCodeUnit(side === "left" ? shown.left : shown.right));
     let result = base;
-    for (const span of this._spans.get()) {
-      if (span.start <= pos && pos < span.end) {
-        result = result.add(resolveStyle(options, span.style));
+    for (const span2 of this._spans.get()) {
+      if (span2.start <= pos && pos < span2.end) {
+        result = result.add(resolveStyle(options, span2.style));
       }
     }
     return result;
@@ -53398,11 +53398,11 @@ var TextContent = class {
       }
       const own2 = this._text.get() + closing(this._unclosed());
       const offset = own2.length;
-      const moved2 = content._spans.get().map((span) => span.move(offset));
+      const moved2 = content._spans.get().map((span2) => span2.move(offset));
       this._replaceText(own2 + closed(content._text.get()), "");
       this._addSpan(offset, this._text.get().length, content._format.get().style);
-      for (const span of moved2)
-        this._spans.push(span);
+      for (const span2 of moved2)
+        this._spans.push(span2);
       return this;
     }
     const clean2 = sanitized(content);
@@ -53435,11 +53435,11 @@ var TextContent = class {
     }
     const slicedText = text7.slice(resolvedStart, resolvedEnd);
     const result = this.blankCopy(slicedText);
-    for (const span of this._spans.get()) {
-      const spanStart = Math.max(span.start, resolvedStart) - resolvedStart;
-      const spanEnd = Math.min(span.end, resolvedEnd) - resolvedStart;
+    for (const span2 of this._spans.get()) {
+      const spanStart = Math.max(span2.start, resolvedStart) - resolvedStart;
+      const spanEnd = Math.min(span2.end, resolvedEnd) - resolvedStart;
       if (spanStart < spanEnd) {
-        result._spans.push(new Span(spanStart, spanEnd, span.style));
+        result._spans.push(new Span(spanStart, spanEnd, span2.style));
       }
     }
     return result;
@@ -53853,7 +53853,7 @@ var RichText = class _RichText extends TextContent {
     const format = this._format.get();
     const { text: text7, offsetOf } = expandTabs(this._text.get(), this._tabSize);
     const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text7.length));
-    const whole2 = { text: text7, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
+    const whole2 = { text: text7, spans: this._spans.get().map((span2) => new Span(clamp(span2.start), clamp(span2.end), span2.style)) };
     const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
     const overflow = format.overflow ?? options.overflow ?? "fold";
     const noWrap = format.noWrap || (options.noWrap ?? false);
@@ -53888,7 +53888,7 @@ var RichText = class _RichText extends TextContent {
         const source2 = line.text.slice(start, end);
         rows.push({
           // [LAW:single-enforcer] A span that adds nothing is no span, as `_addSpan` admits them.
-          draft: { text: opened2.text, spans: opened2.spans.filter((span) => !isEmptyStyle(span.style)) },
+          draft: { text: opened2.text, spans: opened2.spans.filter((span2) => !isEmptyStyle(span2.style)) },
           direction,
           startLevel,
           orient: ordered3 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered3.orient(segments, start, source2) })
@@ -54124,22 +54124,22 @@ function rowRanges(text7, breaks) {
 }
 function divided(draft, ranges) {
   const spans = ranges.map(() => []);
-  for (const span of draft.spans) {
+  for (const span2 of draft.spans) {
     let low = 0;
     let high = ranges.length;
     while (low < high) {
       const mid = low + high >> 1;
-      if (ranges[mid][1] <= span.start)
+      if (ranges[mid][1] <= span2.start)
         low = mid + 1;
       else
         high = mid;
     }
-    for (let piece = low; piece < ranges.length && ranges[piece][0] < span.end; piece += 1) {
+    for (let piece = low; piece < ranges.length && ranges[piece][0] < span2.end; piece += 1) {
       const [start, end] = ranges[piece];
-      const from = Math.max(span.start, start);
-      const to2 = Math.min(span.end, end);
+      const from = Math.max(span2.start, start);
+      const to2 = Math.min(span2.end, end);
       if (from < to2)
-        spans[piece].push(new Span(from - start, to2 - start, span.style));
+        spans[piece].push(new Span(from - start, to2 - start, span2.style));
     }
   }
   return ranges.map(([start, end], piece) => ({ text: draft.text.slice(start, end), spans: spans[piece] }));
@@ -54154,7 +54154,7 @@ function without(draft, drops) {
     for (let unit = 0; unit < character.length; unit += 1)
       gone.push(gone.at(-1) + (dropped2 ? 1 : 0));
   }
-  const spans = draft.spans.map((span) => new Span(span.start - gone[span.start], span.end - gone[span.end], span.style)).filter((span) => span.hasLength);
+  const spans = draft.spans.map((span2) => new Span(span2.start - gone[span2.start], span2.end - gone[span2.end], span2.style)).filter((span2) => span2.hasLength);
   return { text: text7, spans };
 }
 function spliced(draft, start, end, insert, cover) {
@@ -54162,14 +54162,14 @@ function spliced(draft, start, end, insert, cover) {
   const written2 = start + insert.length;
   const opening2 = (at) => at < start ? at : at >= end ? at + delta : start;
   const closing2 = (at) => at <= start ? at : at >= end ? at + delta : written2;
-  const moved2 = draft.spans.map((span) => new Span(opening2(span.start), closing2(span.end), span.style));
+  const moved2 = draft.spans.map((span2) => new Span(opening2(span2.start), closing2(span2.end), span2.style));
   const spans = cover === INHERIT ? moved2 : [
-    ...moved2.flatMap((span) => [new Span(span.start, Math.min(span.end, start), span.style), new Span(Math.max(span.start, written2), span.end, span.style)]),
+    ...moved2.flatMap((span2) => [new Span(span2.start, Math.min(span2.end, start), span2.style), new Span(Math.max(span2.start, written2), span2.end, span2.style)]),
     new Span(start, written2, cover)
   ];
   return {
     text: draft.text.slice(0, start) + insert + draft.text.slice(end),
-    spans: spans.filter((span) => span.hasLength)
+    spans: spans.filter((span2) => span2.hasLength)
   };
 }
 function cropped(draft, width) {
@@ -54189,7 +54189,7 @@ function fitted(draft, maxWidth, overflow, ellipsis) {
 }
 function trimmed(draft, kept2, tail) {
   const text7 = draft.text.slice(0, kept2) + tail;
-  const spans = draft.spans.filter((span) => span.start < text7.length).map((span) => new Span(span.start, Math.min(span.end, text7.length), span.style));
+  const spans = draft.spans.filter((span2) => span2.start < text7.length).map((span2) => new Span(span2.start, Math.min(span2.end, text7.length), span2.style));
   return { text: text7, spans };
 }
 function filled(draft, maxWidth, base, options) {
@@ -54213,7 +54213,7 @@ function filled(draft, maxWidth, base, options) {
   });
   const styleAt = (offset) => {
     const at = clusterStart(draft.text, asCodeUnit(offset));
-    return draft.spans.reduce((style2, span) => span.start <= at && at < span.end ? style2.add(resolveStyle(options, span.style)) : style2, base);
+    return draft.spans.reduce((style2, span2) => span2.start <= at && at < span2.end ? style2.add(resolveStyle(options, span2.style)) : style2, base);
   };
   let result = spliced(draft, end, draft.text.length, "", INHERIT);
   for (let gap = gaps - 1; gap >= 0; gap -= 1) {
@@ -54227,9 +54227,9 @@ function filled(draft, maxWidth, base, options) {
 function drawnSegments(draft, base, options) {
   const { text: text7, spans } = clustered(draft);
   const inner = /* @__PURE__ */ new Set();
-  for (const span of spans) {
-    inner.add(span.start);
-    inner.add(span.end);
+  for (const span2 of spans) {
+    inner.add(span2.start);
+    inner.add(span2.end);
   }
   inner.delete(0);
   inner.delete(text7.length);
@@ -54237,9 +54237,9 @@ function drawnSegments(draft, base, options) {
   const pieceAt = new Map(boundaries.map((position, piece) => [position, piece]).reverse());
   const styles = boundaries.slice(0, -1).map(() => base);
   const covered = styles.map(() => false);
-  for (const span of spans) {
-    const style2 = resolveStyle(options, span.style);
-    for (let piece = pieceAt.get(span.start); boundaries[piece] < span.end; piece++) {
+  for (const span2 of spans) {
+    const style2 = resolveStyle(options, span2.style);
+    for (let piece = pieceAt.get(span2.start); boundaries[piece] < span2.end; piece++) {
       styles[piece] = styles[piece].add(style2);
       covered[piece] = true;
     }
@@ -54253,9 +54253,9 @@ function clustered(draft) {
     return draft;
   const boundary = graphemeBoundaries(text7);
   const edge = (offset) => boundary(asCodeUnit(offset));
-  if (spans.every((span) => edge(span.start) === span.start && edge(span.end) === span.end))
+  if (spans.every((span2) => edge(span2.start) === span2.start && edge(span2.end) === span2.end))
     return draft;
-  return { text: text7, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
+  return { text: text7, spans: spans.map((span2) => new Span(edge(span2.start), edge(span2.end), span2.style)) };
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/strip.js
@@ -57246,8 +57246,8 @@ function rewritten2(text7, glyphs2, shown) {
     return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
   };
   const result = text7.blankCopy(plain).toBuilder();
-  for (const span of text7.spans)
-    result.stylize(span.style, moved2(span.start), moved2(span.end));
+  for (const span2 of text7.spans)
+    result.stylize(span2.style, moved2(span2.start), moved2(span2.end));
   return result.finish();
 }
 var BREAKS = pattern(/[\n\t]/);
@@ -57391,10 +57391,10 @@ function caseWave({ step: step4, width }, z) {
   const steps2 = stepped(step4);
   return ({ cells }) => {
     const columns = cells.reduce((most, cell3) => Math.max(most, cell3.col + cellLen(cell3.glyph)), 0);
-    const span = columns + width;
-    const start = Math.floor(hash(z, 2.3) * span);
+    const span2 = columns + width;
+    const start = Math.floor(hash(z, 2.3) * span2);
     return steps2((s) => {
-      const lead = wrapped(s + start, span);
+      const lead = wrapped(s + start, span2);
       return (cell3) => cell3.col < lead && cell3.col + cellLen(cell3.glyph) > lead - width ? swapCase(cell3.glyph) : cell3.glyph;
     }, AS_WRITTEN);
   };
@@ -58979,8 +58979,8 @@ var Scanner = class {
     if (c === "{") return this.object();
     if (c === "[") return this.array();
     if (c === '"' || c === "'") {
-      const span2 = this.stringSpan();
-      return { kind: "string", span: span2, value: this.decode(span2) };
+      const span3 = this.stringSpan();
+      return { kind: "string", span: span3, value: this.decode(span3) };
     }
     if (c === "") this.fail("unexpected end of input");
     const start = this.pos;
@@ -58988,23 +58988,23 @@ var Scanner = class {
       this.pos++;
     }
     if (this.pos === start) this.fail(`unexpected character "${c}"`);
-    const span = { start, end: this.pos };
-    const decoded = this.decode(span);
-    if (decoded === null) return { kind: "null", span };
+    const span2 = { start, end: this.pos };
+    const decoded = this.decode(span2);
+    if (decoded === null) return { kind: "null", span: span2 };
     if (typeof decoded === "boolean") {
-      return { kind: "boolean", span, value: decoded };
+      return { kind: "boolean", span: span2, value: decoded };
     }
     if (typeof decoded === "number") {
-      return { kind: "number", span, value: decoded };
+      return { kind: "number", span: span2, value: decoded };
     }
     return this.fail(`unexpected word "${this.text.slice(start, this.pos)}"`);
   }
   // [LAW:single-enforcer] JSON5 itself decodes every leaf slice.
-  decode(span) {
+  decode(span2) {
     try {
-      return import_json5.default.parse(this.text.slice(span.start, span.end));
+      return import_json5.default.parse(this.text.slice(span2.start, span2.end));
     } catch (e) {
-      throw new Json5EditError(e.message, span.start);
+      throw new Json5EditError(e.message, span2.start);
     }
   }
   stringSpan() {
@@ -59027,8 +59027,8 @@ var Scanner = class {
   key() {
     const c = this.peek();
     if (c === '"' || c === "'") {
-      const span = this.stringSpan();
-      return { key: this.decode(span), span };
+      const span2 = this.stringSpan();
+      return { key: this.decode(span2), span: span2 };
     }
     const start = this.pos;
     if (!IDENT_START.test(c)) this.fail("expected an object key");
@@ -59232,26 +59232,26 @@ function trailerAfter(text7, end) {
   const next3 = i + m[0].length;
   return { commaEnd, line: { at: next3 - m[1].length, next: next3 } };
 }
-function removeMember(text7, span) {
-  const { commaEnd, line } = trailerAfter(text7, span.end);
-  if (startsLine(text7, span.start) && line !== null) {
-    return splice(text7, lineStartOf(text7, span.start), line.next, "");
+function removeMember(text7, span2) {
+  const { commaEnd, line } = trailerAfter(text7, span2.end);
+  if (startsLine(text7, span2.start) && line !== null) {
+    return splice(text7, lineStartOf(text7, span2.start), line.next, "");
   }
   if (commaEnd !== -1) {
     let end = commaEnd;
     while (end < text7.length && text7[end] === " ") end++;
-    return splice(text7, span.start, end, "");
+    return splice(text7, span2.start, end, "");
   }
-  let start = span.start;
+  let start = span2.start;
   while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	")) {
     start--;
   }
-  if (text7[start - 1] === ",") return splice(text7, start - 1, span.end, "");
-  return splice(text7, span.start, span.end, "");
+  if (text7[start - 1] === ",") return splice(text7, start - 1, span2.end, "");
+  return splice(text7, span2.start, span2.end, "");
 }
-function insertLineAfter(text7, span, trailer, memberText, indent2) {
+function insertLineAfter(text7, span2, trailer, memberText, indent2) {
   const hasComma = trailer.commaEnd !== -1;
-  const withComma = hasComma ? text7 : splice(text7, span.end, span.end, ",");
+  const withComma = hasComma ? text7 : splice(text7, span2.end, span2.end, ",");
   const at = trailer.line.at + (hasComma ? 0 : 1);
   const eol = eolOf(text7);
   const line = `${eol}${indent2}${reindent(memberText, indent2, eol)}${hasComma ? "," : ""}`;
@@ -75306,7 +75306,7 @@ function read_readonly_kind_failed_readonly_message_st(v) {
     message: field(o, "message", string)
   };
 }
-function read_readonly_Attribute(v) {
+function read_readonly_reverse_frame_bold_dim_italic_b(v) {
   return list2(v, C244);
 }
 function read_DrawnLink_undefined(v) {
@@ -75337,7 +75337,7 @@ function read_Run_DrawnLink(v) {
     text: field(o, "text", string),
     ...optional(o, "fg", string),
     ...optional(o, "bg", string),
-    ...optional(o, "attrs", read_readonly_Attribute),
+    ...optional(o, "attrs", read_readonly_reverse_frame_bold_dim_italic_b),
     ...optional(o, "underline", C245),
     ...optional(o, "underlineColor", string),
     ...optional(o, "link", read_DrawnLink_undefined),
@@ -77823,8 +77823,15 @@ var SAYS = {
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
 };
 var spell = (text7) => encodeURIComponent(text7).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
+var SESSION_WRITES = /* @__PURE__ */ new Set([
+  VERB_SET_STATE,
+  VERB_STEP_STATE,
+  VERB_TOGGLE_MEMBER,
+  VERB_RING_STATE,
+  VERB_TURN_PAGE
+]);
 function saysOf(effects) {
-  const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_MEMBER || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
+  const writesSession = (e) => SESSION_WRITES.has(e.verb);
   return [
     ...effects.filter((e) => !writesSession(e)),
     ...effects.filter(writesSession)
@@ -77918,11 +77925,7 @@ function parseHandlerUrl(rawUrl) {
 }
 var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
   VERB_ATTACH_RENDERER,
-  VERB_SET_STATE,
-  VERB_STEP_STATE,
-  VERB_TOGGLE_MEMBER,
-  VERB_RING_STATE,
-  VERB_TURN_PAGE,
+  ...SESSION_WRITES,
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_RING_CONFIG,
@@ -77950,16 +77953,16 @@ function isEffectVerb(verb) {
 function admitClick(verb, value, signer) {
   if (verb !== VERB_DISPATCH && !isEffectVerb(verb))
     throw new BadVerbArgs(`unknown click verb: ${verb}`);
-  const params = verb === VERB_DISPATCH ? new URLSearchParams(value) : void 0;
-  const raw = params ? parseEffects(params) : [{ verb, value }];
-  const global2 = [];
+  const dispatch = verb === VERB_DISPATCH;
+  const params = new URLSearchParams(dispatch ? value : "");
+  const raw = dispatch ? parseEffects(params) : [{ verb, value }];
   const runEvidence = [];
   let relaunchPid;
-  let scoped;
+  let scope = { steps: [] };
   for (const step4 of batchAdjacentWrites(raw)) {
     const name = step4.verb;
     if (!isEffectVerb(name)) {
-      (scoped?.steps ?? global2).push({
+      scope.steps.push({
         kind: "invalid",
         reason: `unknown effect verb "${name}"`
       });
@@ -77967,17 +77970,14 @@ function admitClick(verb, value, signer) {
     }
     if (name === VERB_COPY || name === VERB_OPEN_VSCODE) {
       try {
-        (scoped?.steps ?? global2).push({
+        scope.steps.push({
           kind: "global",
           verb: name,
           value: decodeWire(() => decodeURIComponent(step4.value))
         });
       } catch (e) {
         if (!(e instanceof BadVerbArgs)) throw e;
-        (scoped?.steps ?? global2).push({
-          kind: "invalid",
-          reason: `${name}: ${e.message}`
-        });
+        scope.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
       }
       continue;
     }
@@ -77985,13 +77985,14 @@ function admitClick(verb, value, signer) {
     const claimed = decodeWire(
       () => segmented ? decodeFirstSegment(step4.value) : decodeURIComponent(step4.value)
     );
-    if (scoped === void 0) {
+    if (scope.id === void 0) {
       const parsed2 = parseSessionId(claimed);
       if (!parsed2.ok) throw new BadVerbArgs(`session id ${parsed2.problem}`);
-      scoped = { id: parsed2.id, steps: [...global2] };
-    } else if (scoped.id !== claimed) {
+      scope = { id: parsed2.id, steps: [...scope.steps] };
+    } else if (scope.id !== claimed) {
       throw new BadVerbArgs("a click cannot name more than one session");
     }
+    const scoped = scope;
     const separator = segmented ? step4.value.indexOf("/") : -1;
     try {
       const args = separator === -1 ? [] : decodeWire(
@@ -78038,13 +78039,13 @@ function admitClick(verb, value, signer) {
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
-  const reel = params?.get("animate") === "reel";
-  const seeds = reel && params ? [...params].filter(([key]) => key.startsWith("from.")).map(([key, value2]) => [key.slice(5), value2]) : [];
-  const click2 = scoped === void 0 ? { scope: "global", verb, steps: global2 } : {
+  const reel = params.get("animate") === "reel";
+  const seeds = reel ? [...params].filter(([key]) => key.startsWith("from.")).map(([key, value2]) => [key.slice(5), value2]) : [];
+  const click2 = scope.id === void 0 ? { scope: "global", verb, steps: scope.steps } : {
     scope: "session",
     verb,
-    session: scoped.id,
-    steps: scoped.steps,
+    session: scope.id,
+    steps: scope.steps,
     ...reel && { animate: "reel" },
     ...seeds.length > 0 && { ruleSeeds: Object.fromEntries(seeds) }
   };
@@ -78545,7 +78546,7 @@ var SpinnerStrip = class _SpinnerStrip {
   content;
   static place(strip2, cells) {
     const present = cells.some(
-      (cell3) => cell3.plain.includes(glyphs[0]) && (marked2(cell3.style) || cell3.spans.some((span) => marked2(span.style)))
+      (cell3) => cell3.plain.includes(glyphs[0]) && (marked2(cell3.style) || cell3.spans.some((span2) => marked2(span2.style)))
     );
     return present ? new _SpinnerStrip(strip2) : strip2;
   }
@@ -83184,6 +83185,22 @@ if (__MOBX_DEV__ && typeof __MOBX_DEVTOOLS_GLOBAL_HOOK__ === "object") {
 init_globals();
 var OPEN = `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}`;
 
+// src/render/attribute-names.ts
+init_globals();
+var ATTRIBUTE_NAMES2 = [
+  "reverse",
+  "frame",
+  "bold",
+  "dim",
+  "italic",
+  "blink",
+  "rapidBlink",
+  "conceal",
+  "strike",
+  "encircle",
+  "overline"
+];
+
 // src/render/frame.ts
 function parseFrame(wire) {
   return { ...wire, nextChange: wire.nextChange ?? Infinity };
@@ -83201,12 +83218,9 @@ function drawnColor2(spec) {
   if (spec.type === ColorDepth.TRUECOLOR) return spec.value.hex;
   return spec.number === void 0 ? spec.name : `color(${spec.number})`;
 }
-var ATTRIBUTES = Object.keys(new Style().attributes).filter(
-  (name) => name !== "underline"
-);
 function lookOf(style2, depth) {
   const { color, bgcolor, underlineColor } = style2.drawnColors(depth);
-  const attrs = ATTRIBUTES.filter((name) => style2[name] === true);
+  const attrs = ATTRIBUTE_NAMES2.filter((name) => style2[name] === true);
   return {
     ...color !== void 0 && { fg: drawnColor2(color) },
     ...bgcolor !== void 0 && { bg: drawnColor2(bgcolor) },
@@ -83608,7 +83622,7 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   return minted2;
 }
 function plainMessage({ about, text: message, copy: copy2 }, severity) {
-  const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span) => span.text !== "").map((span) => [span]);
+  const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span2) => span2.text !== "").map((span2) => [span2]);
   return first2 === void 0 ? [] : [{ severity, about, message, copy: copy2, lines: [first2, ...rest3] }];
 }
 function diagnosticCopies(list4) {
@@ -83724,9 +83738,9 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   );
   const content = shown.lines.map((line) => {
     const row = text7("").toBuilder();
-    line.forEach((span, j) => {
+    line.forEach((span2, j) => {
       if (j) row.append(" ");
-      row.append(text7(span.text, span.link));
+      row.append(text7(span2.text, span2.link));
     });
     return row.finish();
   });
@@ -83822,7 +83836,7 @@ function channelRows(message, opts, trailing) {
   return message.lines.flatMap((line, i) => {
     const prefix2 = cell(i === 0 ? message.severity.glyph : ISSUE_INDENT, base);
     const cells = line.flatMap(
-      (span) => span.text.split(" ").flatMap((w) => chopCells(w, fold)).map((w) => cell(w, styled(span.link)))
+      (span2) => span2.text.split(" ").flatMap((w) => chopCells(w, fold)).map((w) => cell(w, styled(span2.link)))
     );
     const after = i === 0 ? trailing : [];
     return drawnRows([prefix2, ...cells, ...after], opts);
@@ -86892,9 +86906,9 @@ function inputText(source2) {
     start = match.index + match[0].length;
   }
   text7.append(source2.slice(start), style2);
-  const [span] = text7.spans;
-  if (text7.spans.length === 1 && span?.start === 0 && span.end === text7.plain.length)
-    return new RichText(text7.plain, { style: span.style });
+  const [span2] = text7.spans;
+  if (text7.spans.length === 1 && span2?.start === 0 && span2.end === text7.plain.length)
+    return new RichText(text7.plain, { style: span2.style });
   return text7.finish();
 }
 
@@ -93619,11 +93633,11 @@ function linkOver(cell3, target, current = false) {
     overflow: "ignore",
     style: Style.combine([resolvedStyle(cell3.style), link])
   });
-  for (const span of cell3.spans) {
+  for (const span2 of cell3.spans) {
     linked.stylize(
-      Style.combine([resolvedStyle(span.style), link]),
-      span.start,
-      span.end
+      Style.combine([resolvedStyle(span2.style), link]),
+      span2.start,
+      span2.end
     );
   }
   return linked.finish();
@@ -95556,23 +95570,23 @@ function laidOut(node) {
   const spans = node.children.map(spanOf);
   const ownLine = (index) => node.direction === "vertical" && spans.slice(0, index).some(({ width }) => width > 0);
   if (node.direction === "vertical" || node.unit === true) {
-    return spans.map((span, i) => ({ start: 0, span, ownLine: ownLine(i) }));
+    return spans.map((span2, i) => ({ start: 0, span: span2, ownLine: ownLine(i) }));
   }
   let start = 0;
-  return spans.map((span, i) => {
+  return spans.map((span2, i) => {
     const at = start;
-    start += span.width;
-    return { start: at, span, ownLine: ownLine(i) };
+    start += span2.width;
+    return { start: at, span: span2, ownLine: ownLine(i) };
   });
 }
-var widthOf2 = (laid) => laid.reduce((sum, { span, ownLine }) => sum + (ownLine ? 0 : span.width), 0);
-var reachOf2 = (laid) => laid.reduce((most, { start, span }) => Math.max(most, start + span.reach), 0);
+var widthOf2 = (laid) => laid.reduce((sum, { span: span2, ownLine }) => sum + (ownLine ? 0 : span2.width), 0);
+var reachOf2 = (laid) => laid.reduce((most, { start, span: span2 }) => Math.max(most, start + span2.reach), 0);
 function placeChildren(node, at) {
   const laid = laidOut(node);
   if (at?.axis === "cell") {
-    return laid.map(({ start, span, ownLine }) => {
+    return laid.map(({ start, span: span2, ownLine }) => {
       const index = at.index + start;
-      return ownLine ? { ...at, index, lineStart: index, lineEnd: index + span.width - 1 } : { ...at, index };
+      return ownLine ? { ...at, index, lineStart: index, lineEnd: index + span2.width - 1 } : { ...at, index };
     });
   }
   const axis = AXIS_OF[node.direction];
@@ -100840,19 +100854,19 @@ function repoNameFromUrl(url) {
 function remoteWebUrl(raw) {
   const ref2 = parseRemoteRef(raw);
   if (!ref2) return null;
-  const web = (() => {
-    if (ref2.scheme === "https") return { scheme: "https", port: ref2.port };
-    if (ref2.scheme === "http") return { scheme: "http", port: ref2.port };
-    if (ref2.scheme === "ssh" || ref2.scheme === "git")
-      return { scheme: "https", port: "" };
-    return null;
-  })();
-  if (!web || !ref2.host) return null;
+  const web = WEB_PAGE_OF_SCHEME.get(ref2.scheme)?.(ref2.port);
+  if (web === void 0 || !ref2.host) return null;
   const repoPath = ref2.path.replace(/\.git$/, "");
   if (!repoPath) return null;
   const authority = web.port ? `${ref2.host}:${web.port}` : ref2.host;
   return `${web.scheme}://${authority}/${repoPath}`;
 }
+var WEB_PAGE_OF_SCHEME = /* @__PURE__ */ new Map([
+  ["https", (port) => ({ scheme: "https", port })],
+  ["http", (port) => ({ scheme: "http", port })],
+  ["ssh", () => ({ scheme: "https", port: "" })],
+  ["git", () => ({ scheme: "https", port: "" })]
+]);
 function repoWebUrl(remotes) {
   const url = repoRemoteUrl(remotes);
   return url === null ? null : remoteWebUrl(url);
@@ -100868,101 +100882,86 @@ function isRecord(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 function parseStatusV2(stdout2) {
-  let branch = "detached";
-  let oid = ABSENT;
-  let upstream = ABSENT;
-  let aheadBehind = ABSENT;
-  let staged = 0;
-  let unstaged = 0;
-  let untracked2 = 0;
-  let conflicts = 0;
-  for (const line of stdout2.split("\n")) {
-    if (!line) continue;
-    if (line.startsWith("# ")) {
-      const rest3 = line.slice(2);
-      if (rest3.startsWith("branch.oid ")) {
-        const v = rest3.slice("branch.oid ".length).trim();
-        oid = v === "(initial)" ? ABSENT : ok(v);
-      } else if (rest3.startsWith("branch.head ")) {
-        const v = rest3.slice("branch.head ".length).trim();
-        branch = v === "(detached)" ? "detached" : v;
-      } else if (rest3.startsWith("branch.upstream ")) {
-        upstream = ok(rest3.slice("branch.upstream ".length).trim());
-      } else if (rest3.startsWith("branch.ab ")) {
-        const m = rest3.slice("branch.ab ".length).trim().match(/^\+(\d+)\s+-(\d+)$/);
-        if (m) {
-          aheadBehind = ok({
-            ahead: parseInt(m[1], 10),
-            behind: parseInt(m[2], 10)
-          });
-        }
-      }
-      continue;
-    }
-    const kind = line[0];
-    if (kind === "1" || kind === "2") {
-      const xy = line.slice(2, 4);
-      if (xy[0] !== ".") staged++;
-      if (xy[1] !== ".") unstaged++;
-    } else if (kind === "u") {
-      conflicts++;
-    } else if (kind === "?") {
-      untracked2++;
-    }
-  }
-  let status = "clean";
-  if (conflicts > 0) status = "conflicts";
-  else if (staged || unstaged || untracked2) status = "dirty";
-  return {
-    branch,
-    status,
-    aheadBehind,
-    oid,
-    upstream,
-    workingTree: { staged, unstaged, untracked: untracked2, conflicts }
+  const read3 = {
+    branch: "detached",
+    oid: ABSENT,
+    upstream: ABSENT,
+    aheadBehind: ABSENT,
+    workingTree: { staged: 0, unstaged: 0, untracked: 0, conflicts: 0 }
   };
+  for (const line of stdout2.split("\n")) {
+    const header = /^# branch\.(\S+) ([\s\S]*)$/.exec(line);
+    if (header) BRANCH_HEADERS.get(header[1])?.(read3, header[2]);
+    else ENTRY_KINDS.get(line.charAt(0))?.(read3.workingTree, line);
+  }
+  const { staged, unstaged, untracked: untracked2, conflicts } = read3.workingTree;
+  const status = conflicts > 0 ? "conflicts" : staged + unstaged + untracked2 > 0 ? "dirty" : "clean";
+  return { ...read3, status };
 }
-function parseGithubPr(stdout2) {
+var BRANCH_HEADERS = new Map(
+  Object.entries({
+    oid: (read3, v) => {
+      read3.oid = v === "(initial)" ? ABSENT : ok(v);
+    },
+    head: (read3, v) => {
+      read3.branch = v === "(detached)" ? "detached" : v;
+    },
+    upstream: (read3, v) => {
+      read3.upstream = ok(v);
+    },
+    // Format is exactly "+<ahead> -<behind>"; a shape mismatch leaves
+    // aheadBehind absent rather than fabricating a count.
+    ab: (read3, v) => {
+      const m = /^\+(\d+)\s+-(\d+)$/.exec(v);
+      if (m)
+        read3.aheadBehind = ok({ ahead: Number(m[1]), behind: Number(m[2]) });
+    }
+  })
+);
+var countChange = (tree, line) => {
+  if (line[2] !== ".") tree.staged++;
+  if (line[3] !== ".") tree.unstaged++;
+};
+var ENTRY_KINDS = /* @__PURE__ */ new Map([
+  ["1", countChange],
+  ["2", countChange],
+  ["u", (tree) => void tree.conflicts++],
+  ["?", (tree) => void tree.untracked++]
+]);
+function parseForgePr({ cli, fields: fields4, states }, stdout2) {
   let json2;
   try {
     json2 = JSON.parse(stdout2);
   } catch (e) {
     return failed(
-      `gh pr view: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
+      `${cli}: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
       "parse"
     );
   }
-  if (!isRecord(json2))
-    return failed("gh pr view: JSON is not an object", "parse");
-  const { number: number3, state, url, headRefOid: head2 } = json2;
+  if (!isRecord(json2)) return failed(`${cli}: JSON is not an object`, "parse");
+  const number3 = json2[fields4.number];
+  const state = json2[fields4.state];
+  const url = json2[fields4.url];
+  const head2 = json2[fields4.head];
   if (typeof number3 !== "number" || typeof state !== "string" || typeof url !== "string" || typeof head2 !== "string") {
-    return failed("gh pr view: missing number/state/url/headRefOid", "parse");
+    const names = Object.values(fields4).join("/");
+    return failed(`${cli}: missing ${names}`, "parse");
   }
-  const prState = prStateOf("gh pr view", GITHUB_PR_STATES, state);
+  const prState = prStateOf(cli, states, state);
   return prState.kind === "ok" ? ok({ number: number3, state: prState.value, url, head: head2 }) : prState;
 }
-function parseGitlabMr(stdout2) {
-  let json2;
-  try {
-    json2 = JSON.parse(stdout2);
-  } catch (e) {
-    return failed(
-      `glab mr view: unparseable JSON (${e instanceof Error ? e.message : String(e)})`,
-      "parse"
-    );
-  }
-  if (!isRecord(json2))
-    return failed("glab mr view: JSON is not an object", "parse");
-  const iid = json2.iid;
-  const state = json2.state;
-  const url = json2.web_url;
-  const head2 = json2.sha;
-  if (typeof iid !== "number" || typeof state !== "string" || typeof url !== "string" || typeof head2 !== "string") {
-    return failed("glab mr view: missing iid/state/web_url/sha", "parse");
-  }
-  const mrState = prStateOf("glab mr view", GITLAB_MR_STATES, state);
-  return mrState.kind === "ok" ? ok({ number: iid, state: mrState.value, url, head: head2 }) : mrState;
-}
+var GITHUB_PR = {
+  cli: "gh pr view",
+  fields: { number: "number", state: "state", url: "url", head: "headRefOid" },
+  states: GITHUB_PR_STATES
+};
+var GITLAB_MR = {
+  cli: "glab mr view",
+  fields: { number: "iid", state: "state", url: "web_url", head: "sha" },
+  states: GITLAB_MR_STATES
+};
+var parseGithubPr = (stdout2) => parseForgePr(GITHUB_PR, stdout2);
+var parseGitlabMr = (stdout2) => parseForgePr(GITLAB_MR, stdout2);
 
 // src/daemon/foundations/today-facts.ts
 init_globals();
@@ -109023,6 +109022,11 @@ init_globals();
 // src/proc/launch.ts
 init_globals();
 
+// src/utils/nothing.ts
+init_globals();
+var nothing = () => {
+};
+
 // site/shims/fs.ts
 init_globals();
 var import_memfs = __toESM(require_lib8(), 1);
@@ -109092,43 +109096,60 @@ function clockOver(source2, report2) {
     }
     settle3(task, settled);
   };
-  function arm3(task, ms, fire, options, repeat2) {
+  const finite2 = (task, ms) => {
     if (!Number.isFinite(ms))
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
-    const delay = Math.max(repeat2 ? 1 : 0, ms);
+  };
+  const atDeadline = (deadline, rearm, arrived2) => () => {
+    const remaining = deadline() - source2.monotonic();
+    if (remaining > 0) rearm(remaining);
+    else arrived2();
+  };
+  function once2(task, ms, fire, options) {
+    finite2(task, ms);
     const callback = run2(task, fire);
-    let deadline = source2.monotonic() + delay;
+    const deadline = source2.monotonic() + Math.max(0, ms);
+    let cancel = nothing;
+    const wait = (span2) => {
+      cancel = source2.timer(Math.min(span2, MAX_TIMER_MS), due, options);
+    };
+    const due = atDeadline(() => deadline, wait, callback);
+    wait(Math.max(0, ms));
+    return () => cancel();
+  }
+  function every2(task, ms, fire, options) {
+    finite2(task, ms);
+    const period = Math.max(1, ms);
+    const callback = run2(task, fire);
+    let deadline = source2.monotonic() + period;
     let armedFor;
-    let cancel;
+    let cancel = nothing;
     function schedule(wait) {
-      const span = Math.min(wait, MAX_TIMER_MS);
-      if (repeat2 && span === armedFor) return;
-      if (repeat2) cancel?.();
-      armedFor = span;
-      cancel = repeat2 ? source2.interval(span, due, options) : source2.timer(span, due, options);
+      const span2 = Math.min(wait, MAX_TIMER_MS);
+      if (span2 === armedFor) return;
+      const next3 = source2.interval(span2, due, options);
+      cancel();
+      cancel = next3;
+      armedFor = span2;
     }
-    function due() {
-      const now3 = source2.monotonic();
-      const remaining = deadline - now3;
-      if (remaining > 0) {
-        schedule(remaining);
-        return;
+    const due = atDeadline(
+      () => deadline,
+      schedule,
+      () => {
+        deadline = source2.monotonic() + period;
+        schedule(period);
+        callback();
       }
-      if (repeat2) {
-        deadline = now3 + delay;
-        schedule(delay);
-      }
-      callback();
-    }
-    if (repeat2) Object.defineProperty(due, "name", { value: task });
-    schedule(delay);
-    return () => cancel?.();
+    );
+    Object.defineProperty(due, "name", { value: task });
+    schedule(period);
+    return () => cancel();
   }
   return {
     now: () => source2.now(),
     monotonic: () => source2.monotonic(),
-    after: (task, ms, fire, options) => arm3(task, ms, fire, options, false),
-    every: (task, ms, fire, options) => arm3(task, ms, fire, options, true),
+    after: once2,
+    every: every2,
     defer: (task, fire) => source2.turn(run2(task, fire)),
     detach: (task, fire) => {
       let settled;
@@ -109398,6 +109419,11 @@ var OWNER_CONTEXT = Object.freeze({
   cwd: INHERIT_FROM_OWNER,
   environment: INHERIT_FROM_OWNER
 });
+function span(ms) {
+  if (!(ms > 0 && ms < Infinity))
+    throw new RangeError(`a launch bound must be a positive span: ${ms}`);
+  return ms;
+}
 function launcherIn(launcher, context2) {
   return { launch: (opts) => launcher.launch({ ...opts, ...context2 }) };
 }
@@ -109479,26 +109505,23 @@ function childEnv(scope, opts) {
     env2[name] = value ?? void 0;
   return env2;
 }
-var refusedAsAborted = ({ reason }) => ({
+var unstarted = (reason, error) => ({
   ok: false,
-  reason: "aborted",
+  reason,
   stdout: "",
   stderr: "",
   exitCode: null,
   signal: null,
-  error: reason instanceof Error ? reason.message : String(reason)
+  error
 });
-function rateLimitedResult(category, minIntervalMs, sinceLastMs) {
-  return {
-    ok: false,
-    reason: "rate-limited",
-    stdout: "",
-    stderr: "",
-    exitCode: null,
-    signal: null,
-    error: `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
-  };
-}
+var refusedAsAborted = ({ reason }) => unstarted(
+  "aborted",
+  reason instanceof Error ? reason.message : String(reason)
+);
+var rateLimitedResult = (category, minIntervalMs, sinceLastMs) => unstarted(
+  "rate-limited",
+  `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
+);
 function track(state, work) {
   const entry = work.finally(() => state.ending.delete(entry));
   state.ending.add(entry);
@@ -109507,7 +109530,7 @@ function track(state, work) {
 function admit(state, category, signal) {
   const refusal2 = refusalOf3(state, category, signal);
   if (refusal2 !== null) {
-    state.scope.stats?.onRefused(category);
+    state.scope.stats.onRefused(category);
     if (refusal2.reason === "rate-limited")
       state.lastStartAt.set(category, state.scope.clock.monotonic());
     return refusal2;
@@ -109554,7 +109577,7 @@ function standing(state) {
 }
 function spawnLifeline(state) {
   const { stats, clock } = state.scope;
-  stats?.onStart("lifeline");
+  stats.onStart("lifeline");
   const t0 = clock.monotonic();
   let line;
   try {
@@ -109565,11 +109588,11 @@ function spawnLifeline(state) {
       detached: true
     });
   } catch (err) {
-    stats?.onEnd("lifeline", elapsedMs(clock, t0));
+    stats.onEnd("lifeline", elapsedMs(clock, t0));
     setFault(state, `did not start: ${spawnErrorText(err, OWNER_CONTEXT.cwd)}`);
     return null;
   }
-  stats?.onEnd("lifeline", elapsedMs(clock, t0));
+  stats.onEnd("lifeline", elapsedMs(clock, t0));
   const pipe = line.stdin;
   if (pipe === null || pipe === void 0) {
     line.once(
@@ -109624,15 +109647,11 @@ function capture3(state, category, stream, ends) {
   let dropped2 = 0;
   let onEnd = ends;
   let end = "closed";
-  stream?.on("error", (err) => {
-    stats?.onPipeError(category);
-    if (onEnd === null) pipeEvent(state, "read-error", category);
-    else onEnd.failed(err);
-  });
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk3) => {
     if (onEnd === null) {
       dropped2 += chunk3.length;
-      stats?.onDrainRead(category, chunk3.length);
+      stats.onDrainRead(category, chunk3.length);
       if (dropped2 <= MAX_CAPTURED_BYTES) return;
       end = "cut";
       stream.destroy();
@@ -109670,11 +109689,11 @@ function hold(state, category, pipe, end) {
   }
   pipe.once("close", () => {
     state.drains.delete(pipe);
-    stats?.onDrainClose(category, end());
+    stats.onDrainClose(category, end());
   });
   pipe.unref();
   state.drains.add(pipe);
-  stats?.onDrainOpen(category);
+  stats.onDrainOpen(category);
 }
 var inputEnd = () => "closed";
 function feed(input, text7) {
@@ -109688,18 +109707,25 @@ var captured = (stdinInput) => ({
     if (input !== null) feed(input, stdinInput);
   }
 });
+function reportReadErrors(state, category, stream, ends) {
+  stream?.on("error", (err) => {
+    state.scope.stats.onPipeError(category);
+    const live = ends();
+    if (live === null) pipeEvent(state, "read-error", category);
+    else live.failed(err);
+  });
+}
 function relay(state, category, stream, ends, heard) {
   const decoder = new import_node_string_decoder.StringDecoder("utf8");
-  stream?.on("error", (err) => {
-    state.scope.stats?.onPipeError(category);
-    ends.failed(err);
-  });
+  let onEnd = ends;
+  reportReadErrors(state, category, stream, () => onEnd);
   stream?.on("data", (chunk3) => {
     const text7 = decoder.write(chunk3);
     if (text7 !== "") heard(text7);
   });
   return {
     take: () => {
+      onEnd = null;
       const tail = decoder.end();
       if (tail !== "") heard(tail);
       return "";
@@ -109744,31 +109770,24 @@ function launchWaited(state, opts) {
 }
 async function launchPiped(state, opts, pipes) {
   const { stats, clock } = state.scope;
+  const deadline = opts.timeoutMs;
   const refused3 = admit(state, opts.category, opts.signal);
   if (refused3 !== null) return refused3;
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   return new Promise((resolve2) => {
     const { spawner } = state;
     let child;
     try {
-      child = spawner.spawn(opts.bin, opts.args ?? [], {
+      child = spawner.spawn(opts.bin, opts.args, {
         cwd: childDirectory(opts.cwd),
         env: childEnv(state.scope, opts),
         stdio: ["pipe", "pipe", "pipe"],
         detached: true
       });
     } catch (err) {
-      stats?.onEnd(opts.category, elapsedMs(clock, t0));
-      resolve2({
-        ok: false,
-        reason: "spawn-error",
-        stdout: "",
-        stderr: "",
-        exitCode: null,
-        signal: null,
-        error: spawnErrorText(err, opts.cwd)
-      });
+      stats.onEnd(opts.category, elapsedMs(clock, t0));
+      resolve2(unstarted("spawn-error", spawnErrorText(err, opts.cwd)));
       return;
     }
     const group = child.pid;
@@ -109782,12 +109801,13 @@ async function launchPiped(state, opts, pipes) {
     const exited = new Promise((end) => child.once("exit", end));
     const input = child.stdin;
     child.stdin = null;
-    let pipeError = null;
     const ends = {
-      full: () => terminate("output-limit"),
+      full: () => terminate({ reason: "output-limit", error: OUTPUT_LIMIT_ERROR }),
       failed: (err) => {
-        pipeError ??= err.message;
-        terminate("pipe-error");
+        terminate({
+          reason: "pipe-error",
+          error: `a pipe failed to read: ${err.message}`
+        });
       }
     };
     const stdout2 = pipes.read(
@@ -109806,12 +109826,12 @@ async function launchPiped(state, opts, pipes) {
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
     let settled = false;
-    let timer = null;
-    let killTimer = null;
-    let groupEndTimer = null;
+    let timer = nothing;
+    let killTimer = nothing;
+    let groupEndTimer = nothing;
     let concludeTurn = null;
     let terminated = null;
-    const onAbort = () => terminate("aborted");
+    const onAbort = () => terminate({ reason: "aborted" });
     const unlisten = () => {
       opts.signal?.removeEventListener("abort", onAbort);
       state.inFlight.delete(onAbort);
@@ -109819,13 +109839,13 @@ async function launchPiped(state, opts, pipes) {
     const finish = (deliver2) => {
       if (settled) return;
       settled = true;
-      timer?.();
-      killTimer?.();
-      groupEndTimer?.();
+      timer();
+      killTimer();
+      groupEndTimer();
       concludeTurn?.();
       unlisten();
       releaseGroup();
-      stats?.onEnd(opts.category, elapsedMs(clock, t0));
+      stats.onEnd(opts.category, elapsedMs(clock, t0));
       child.off("close", conclude);
       child.off("error", onError);
       stdout2.drain();
@@ -109868,7 +109888,7 @@ async function launchPiped(state, opts, pipes) {
     };
     const groupEnded = () => {
       releaseGroup();
-      killTimer?.();
+      killTimer();
       if (state.scope.signal.aborted) concludeWithGroup();
       else concludeNextTurn();
     };
@@ -109895,16 +109915,15 @@ async function launchPiped(state, opts, pipes) {
           );
       });
     }
+    const gone = () => (child.exitCode !== null || child.signalCode !== null) && (guarded === void 0 || spawner.groupGone(guarded));
     const terminate = (cause) => {
       if (terminated !== null) return;
-      const ended = child.exitCode !== null || child.signalCode !== null;
-      if (ended && (guarded === void 0 || spawner.groupGone(guarded))) {
-        terminated = cause === "timeout" ? null : cause;
+      terminated = cause;
+      if (gone()) {
         groupEnded();
         return;
       }
-      terminated = cause;
-      timer?.();
+      timer();
       unlisten();
       const pid2 = child.pid;
       if (pid2 !== void 0) {
@@ -109930,26 +109949,21 @@ async function launchPiped(state, opts, pipes) {
       if (terminated !== null) {
         settle3({
           ok: false,
-          reason: terminated,
           ...output(),
           exitCode: code,
           signal: signal2,
-          // [LAW:one-source-of-truth] The launcher enforced the bound, so it
-          // names it; callers never spell it from a constant of their own.
-          ...terminated === "timeout" ? { error: timedOutError(opts.timeoutMs ?? 0) } : terminated === "output-limit" ? { error: OUTPUT_LIMIT_ERROR } : terminated === "pipe-error" ? { error: `a pipe failed to read: ${pipeError}` } : {}
+          ...terminated
         });
         return;
       }
       settle3(childVerdict(code, signal2, output()));
     };
     child.on("close", conclude);
-    if (opts.timeoutMs && opts.timeoutMs > 0) {
-      timer = clock.after(
-        `${opts.category} launch timeout`,
-        opts.timeoutMs,
-        () => terminate("timeout")
-      );
-    }
+    if (deadline !== void 0)
+      timer = clock.after(`${opts.category} launch timeout`, deadline, () => {
+        if (gone()) groupEnded();
+        else terminate({ reason: "timeout", error: timedOutError(deadline) });
+      });
     opts.signal?.addEventListener("abort", onAbort, { once: true });
     state.inFlight.add(onAbort);
     pipes.opened(input, group ?? null);
@@ -109970,43 +109984,30 @@ function launchOrphan(state, opts) {
   const refused3 = admit(state, opts.category);
   if (refused3 !== null) return refused3;
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   const result = launchDetachedSyncInner(state, opts);
-  stats?.onEnd(opts.category, elapsedMs(clock, t0));
+  stats.onEnd(opts.category, elapsedMs(clock, t0));
   return result;
 }
 function launchDetachedSyncInner(state, opts) {
   let child;
   try {
-    child = state.spawner.spawn(opts.bin, opts.args ?? [], {
+    child = state.spawner.spawn(opts.bin, opts.args, {
       cwd: childDirectory(opts.cwd),
       env: childEnv(state.scope, opts),
       detached: true,
       stdio: "ignore"
     });
   } catch (err) {
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: spawnErrorText(err, opts.cwd)
-    };
+    return unstarted("spawn-error", spawnErrorText(err, opts.cwd));
   }
   child.once("error", () => {
   });
   if (child.pid === void 0) {
-    return {
-      ok: false,
-      reason: "spawn-error",
-      stdout: "",
-      stderr: "",
-      exitCode: null,
-      signal: null,
-      error: `spawn(${opts.bin}): no pid (binary not found or unexecutable)`
-    };
+    return unstarted(
+      "spawn-error",
+      `spawn(${opts.bin}): no pid (binary not found or unexecutable)`
+    );
   }
   child.unref();
   return { ok: true, stdout: "", stderr: "", exitCode: null };
@@ -110019,7 +110020,7 @@ function launchJob(state, opts, files) {
   if (refused3 !== null)
     return { ok: false, reason: refused3.reason, error: refused3.error };
   const t0 = clock.monotonic();
-  stats?.onStart(opts.category);
+  stats.onStart(opts.category);
   let child;
   try {
     child = state.spawner.spawn(
@@ -110032,7 +110033,7 @@ function launchJob(state, opts, files) {
         files.stderr,
         files.status,
         opts.bin,
-        ...opts.args ?? []
+        ...opts.args
       ],
       {
         cwd: childDirectory(opts.cwd),
@@ -110042,14 +110043,14 @@ function launchJob(state, opts, files) {
       }
     );
   } catch (err) {
-    stats?.onEnd(opts.category, elapsedMs(clock, t0));
+    stats.onEnd(opts.category, elapsedMs(clock, t0));
     return {
       ok: false,
       reason: "spawn-error",
       error: spawnErrorText(err, opts.cwd)
     };
   }
-  stats?.onEnd(opts.category, elapsedMs(clock, t0));
+  stats.onEnd(opts.category, elapsedMs(clock, t0));
   child.once("error", ignoreJobStreamError);
   const pid2 = child.pid;
   const gate2 = child.stdin;
@@ -110159,6 +110160,7 @@ function landVerdict(status, end) {
     throw err;
   }
 }
+var warningOf = (change) => change.kind === "job-signal-refused" ? { level: "warn", message: change.error.message } : change.kind === "launch-pipes" ? { level: "warn", message: change.text } : change.fault === null ? { level: "info", message: "launch lifeline running again" } : { level: "warn", message: lifelineMessage(change.fault) };
 function createLauncher(owner2, clock, spawner) {
   const launcher = {
     clock,
@@ -110187,17 +110189,10 @@ function createLauncher(owner2, clock, spawner) {
   const state = {
     spawner,
     scope: {
-      stats: null,
-      // A launcher with nobody to tell says the warning on stderr.
-      observeWarnings: (change) => {
-        if (change.kind === "job-signal-refused") {
-          process_default.emitWarning(change.error);
-          return;
-        }
-        const message = change.kind === "launch-pipes" ? change.text : change.fault === null ? null : lifelineMessage(change.fault);
-        if (message !== null) process_default.emitWarning(message);
-      },
-      ...owner2,
+      inherited: owner2.inherited,
+      signal: owner2.signal,
+      stats: owner2.stats,
+      observeWarnings: owner2.observeWarnings,
       clock
     },
     lastStartAt: /* @__PURE__ */ new Map(),
@@ -110337,8 +110332,28 @@ var systemSpawner = {
 // src/proc/system-launcher.ts
 var systemLauncher = (owner2, clock) => createLauncher(owner2, clock, systemSpawner);
 
+// src/proc/stats-handle.ts
+init_globals();
+var UNMETERED = {
+  onStart: () => {
+  },
+  onEnd: () => {
+  },
+  onRefused: () => {
+  },
+  onDrainOpen: () => {
+  },
+  onDrainRead: () => {
+  },
+  onDrainClose: () => {
+  },
+  onPipeError: () => {
+  }
+};
+
 // src/proc/process-fingerprint.ts
 init_globals();
+var PS_BOUND = span(2e3);
 var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
 function startTimeCommand(pid2) {
   return {
@@ -110346,7 +110361,7 @@ function startTimeCommand(pid2) {
     bin: "ps",
     args: ["-o", "lstart=", "-p", String(pid2)],
     category: "process-fingerprint",
-    timeoutMs: 2e3,
+    timeoutMs: PS_BOUND,
     // [FRAMING:representation] Pin BOTH locale and timezone so the token is
     // deterministic across daemons — the writer and reader must render the same
     // process identically for opaque string equality to be sound. LC_ALL=C fixes
@@ -110430,8 +110445,15 @@ function reportingClock(source2) {
 
 // src/host.ts
 var daemonClock = () => reportingClock(systemTimers);
-function daemonWorld() {
-  return worldOver(daemonClock());
+function daemonWorld(logOf) {
+  const clock = daemonClock();
+  const host = machineHost();
+  const log = logOf(host, clock);
+  const intoLog = (change) => {
+    const { level, message } = warningOf(change);
+    log.log(level, message);
+  };
+  return { ...worldOver(clock, host, intoLog), log };
 }
 var machineEnv = () => process_default.env;
 var machineHost = () => ({
@@ -110439,13 +110461,18 @@ var machineHost = () => ({
   home: os_default.homedir(),
   tmp: os_default.tmpdir()
 });
-function worldOver(clock) {
+function worldOver(clock, host, observeWarnings) {
   const launcher = systemLauncher(
-    { inherited: process_default.env, signal: AbortSignal.any([]) },
+    {
+      stats: UNMETERED,
+      inherited: process_default.env,
+      signal: AbortSignal.any([]),
+      observeWarnings
+    },
     clock
   );
   return {
-    host: machineHost(),
+    host,
     launcher,
     probe: systemProbe(launcher),
     clock
@@ -110777,6 +110804,7 @@ function regularFileWith(file, mode) {
 
 // src/proc/tmux.ts
 init_globals();
+var TMUX_BOUND = span(2e3);
 var serverObserverHookPrefix = "ccb_observer_";
 var GUARD_MISS = "ccb-server-replaced";
 var guardMissed = (stderr2) => stderr2.trim() === `unknown command: ${GUARD_MISS}`;
@@ -110792,7 +110820,7 @@ function invocation(socket, args, category, stdinInput) {
   return {
     bin: "tmux",
     args: ["-S", socket, ...args],
-    timeoutMs: 2e3,
+    timeoutMs: TMUX_BOUND,
     category,
     stdinInput
   };
@@ -110819,7 +110847,7 @@ async function tmuxExecutable(launcher, category) {
     bin: "/bin/sh",
     args: ["-c", "command -v tmux"],
     category,
-    timeoutMs: 2e3
+    timeoutMs: TMUX_BOUND
   });
   const binary = which.stdout.trim();
   if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
@@ -111099,7 +111127,7 @@ function createTmuxSourceEdges(launcher) {
           "pid=,ppid=,pgid=,tpgid=,tty=,lstart="
         ],
         category: "process-fingerprint",
-        timeoutMs: 2e3,
+        timeoutMs: PS_BOUND,
         envOverlay: PROCESS_START_ENV
       });
       if (!result.ok)
@@ -111116,6 +111144,8 @@ function createTmuxSourceEdges(launcher) {
 }
 
 // src/daemon/attach-relaunch.ts
+var CAPABILITY_BOUND = span(2e3);
+var ATTACH_CHECK_BOUND = span(5e3);
 var NATIVE_HANDOFF = "candybar-attach-session-v2";
 var REMAIN_ON_EXIT = ["on", "off", "failed"];
 function remainOnExitOf(said3) {
@@ -111246,7 +111276,7 @@ async function attachRelaunch(task) {
     bin: helper,
     args: ["attach-session", "--capability"],
     category: "lane.tmux",
-    timeoutMs: 2e3
+    timeoutMs: CAPABILITY_BOUND
   });
   if (!capability.ok || capability.stdout.trim() !== NATIVE_HANDOFF)
     refuse3(
@@ -111321,7 +111351,7 @@ async function attachRelaunch(task) {
         bin: executable,
         args: ["--print", "--version"],
         category: "lane.tmux",
-        timeoutMs: 5e3
+        timeoutMs: ATTACH_CHECK_BOUND
       });
       if (!probe2.ok || !/^\d+\.\d+\.\d+.*Claude Code/m.test(probe2.stdout))
         refuse3(
@@ -111338,7 +111368,7 @@ async function attachRelaunch(task) {
           executable
         ],
         category: "lane.tmux",
-        timeoutMs: 5e3
+        timeoutMs: ATTACH_CHECK_BOUND
       });
       if (!check.ok || check.stdout.trim() !== "supported")
         refuse3(
@@ -111924,7 +111954,7 @@ function isEnvironmentOutput(value) {
 }
 
 // src/daemon/runs.ts
-var RUN_TIMEOUT_MS = 1e4;
+var RUN_TIMEOUT_MS = span(1e4);
 function outcomeOf(result) {
   if (result.ok) return "ok";
   switch (result.reason) {
@@ -113125,7 +113155,7 @@ var Refreshes = class {
 };
 
 // src/daemon/source-runs.ts
-var SHELL_READ_TIMEOUT_MS = 1e4;
+var SHELL_READ_TIMEOUT_MS = span(1e4);
 var whereOf = (read3) => read3.kind === "shell" ? `output of "${read3.command}" in ${read3.cwd}` : `"${read3.path}"`;
 function shellReader(launcher, read3, env2, signal) {
   const { command: command2, cwd: cwd2 } = read3;
@@ -113651,8 +113681,7 @@ function clientEndsOf(deadline, arrival) {
 var latenessOf = (deadline, arrival) => deadline?.kind !== "stated" ? "unknown" : deadline.at <= arrival.epochMs ? "late" : "in-time";
 
 // src/daemon/statusline-answer.ts
-var NOTHING_TO_SETTLE = (_delivery) => {
-};
+var NOTHING_TO_SETTLE = nothing;
 var DRAW_ABANDONED = {
   kind: "abandoned",
   message: "the statusline reply has no recipient",
@@ -117555,6 +117584,8 @@ function checkoutLocation(dir, files = checkoutFiles) {
 }
 
 // src/daemon/cache/git-service.ts
+var GIT_BOUND = span(2e3);
+var FORGE_BOUND = span(5e3);
 function derived2(from, project) {
   if (from.kind !== "ok") return from;
   const value = project(from.value);
@@ -117824,7 +117855,7 @@ var GitService = class {
         "git log -1",
         await this.execGitAsync(["log", "-1", "--format=%ct", oid, "--"], {
           cwd: gitDir,
-          timeout: 2e3
+          timeout: GIT_BOUND
         }),
         "absent"
       )
@@ -117965,7 +117996,10 @@ var GitService = class {
   remotesByConfig = /* @__PURE__ */ new Map();
   async readRemotes(workingDir) {
     return remotesOf(
-      await this.execGitAsync(REMOTES_ARGS, { cwd: workingDir, timeout: 2e3 })
+      await this.execGitAsync(REMOTES_ARGS, {
+        cwd: workingDir,
+        timeout: GIT_BOUND
+      })
     );
   }
   // [LAW:effects-at-boundaries] Pure projection over remotes the caller already
@@ -118027,7 +118061,7 @@ var GitService = class {
         await this.execForgeAsync(
           FORGE_CLI.github.cli,
           ["pr", "view", "--json", "number,state,url,headRefOid"],
-          { cwd: workingDir, timeout: 5e3 }
+          { cwd: workingDir, timeout: FORGE_BOUND }
         ),
         /no (open )?pull requests? found/i,
         parseGithubPr
@@ -118041,7 +118075,7 @@ var GitService = class {
           ["mr", "view", "--output", "json"],
           {
             cwd: workingDir,
-            timeout: 5e3
+            timeout: FORGE_BOUND
           }
         ),
         /no (open )?merge requests? (found|available)/i,
@@ -118061,7 +118095,7 @@ var GitService = class {
       "git status --porcelain=v2 --branch",
       await this.execGitAsync(["status", "--porcelain=v2", "--branch"], {
         cwd: workingDir,
-        timeout: 2e3
+        timeout: GIT_BOUND
       }),
       // `git status` has no non-zero domain answer; any failure means the
       // core state is unknown — no fabricated "clean" on a fallback branch.
@@ -119667,7 +119701,7 @@ var unavailable2 = (reason) => ({
   reason
 });
 var answer3 = (text7, empty3) => text7.trim().length > 0 ? { kind: "text", text: text7 } : unavailable2(empty3);
-var PROBE_TIMEOUT_MS = 5e3;
+var PROBE_TIMEOUT_MS = span(5e3);
 async function memoryReport(probes) {
   const refusals = [];
   for (const probe2 of probes) {
@@ -121491,7 +121525,23 @@ var PANE_FIELDS = {
 };
 var PANE_KEYS = Object.keys(PANE_FIELDS);
 var PANE_LAYOUT = PANE_KEYS.map((key) => PANE_FIELDS[key]).join("|");
-var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+var CLIENT_FIELDS = {
+  tty: "#{client_tty}",
+  pid: "#{client_pid}",
+  session: "#{session_id}",
+  window: "#{window_id}",
+  control: "#{client_control_mode}",
+  // A client that has not panned prints no offset, and is panned by none.
+  offsetX: "#{?window_offset_x,#{window_offset_x},0}",
+  offsetY: "#{?window_offset_y,#{window_offset_y},0}",
+  statusPosition: "#{status-position}",
+  // The rows tmux's status line takes, spelt as its `status` option has them.
+  statusRows: "#{status}"
+};
+var CLIENT_KEYS = Object.keys(CLIENT_FIELDS);
+var CLIENT_LAYOUT = CLIENT_KEYS.map((key) => CLIENT_FIELDS[key]).join(
+  "|"
+);
 var PANE_LAYOUT_FIELDS = PANE_KEYS.length;
 var count = (word) => {
   if (word === void 0 || !/^\d+$/.test(word))
@@ -121528,6 +121578,7 @@ function readPaneLayout(fields4) {
     floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1
   };
 }
+var CLIENT_LAYOUT_FIELDS = CLIENT_KEYS.length;
 var WINDOW_LAYOUT = "#{window_id}|#{window_layout}";
 var invalidLayout = () => new Error("tmux returned an invalid window layout");
 function jsonCell(node) {
@@ -122046,10 +122097,10 @@ var TmuxSourceAuthority = class {
 
 // src/daemon/foundations/click-launch.ts
 init_globals();
-var CLICK_PROGRAM_TIMEOUT_MS = 5e3;
+var CLICK_PROGRAM_TIMEOUT_MS = span(5e3);
 var clickLaunchVia = (launcher) => (launch) => launcher.launch({
   ...launch,
-  args: launch.args?.slice(),
+  args: launch.args,
   timeoutMs: CLICK_PROGRAM_TIMEOUT_MS
 });
 async function clickLaunch(launch, opts, what, said3) {
@@ -122181,6 +122232,7 @@ var Acts = class {
         deps.programsFor(act.session).launch,
         {
           bin: "/usr/bin/pbcopy",
+          args: [],
           stdinInput: act.text,
           category: "click.pbcopy"
         },
@@ -122305,11 +122357,14 @@ var windowRecords = {
   Client: { properties: viewer },
   Cell: { properties: { row: integer2, run: integer2 } },
   Run: {
-    properties: { text: text6, clickable: bool },
+    properties: {
+      text: text6,
+      clickable: bool,
+      attrs: list3({ enum: ATTRIBUTE_NAMES2 })
+    },
     optionalProperties: {
       fg: text6,
       bg: text6,
-      attrs: list3(text6),
       underline: { enum: ["single", "double", "curly", "dotted", "dashed"] },
       underlineColor: text6,
       action: text6
@@ -127472,6 +127527,7 @@ function checkoutObservations(files, clock) {
 }
 
 // src/daemon/daemon.ts
+var OPEN_URL_BOUND = span(2e3);
 var RENDERS_JUDGED_WITHIN_MS = 100;
 function createDaemon(inputs) {
   const hostClock = randomUUID();
@@ -127618,17 +127674,10 @@ function createDaemon(inputs) {
         clock.failed("unreleased job termination", change.error);
         return;
       }
-      if (change.kind === "launch-pipes") {
-        log("warn", change.text);
-        launchPipes.occur(change.text);
-        return;
-      }
-      const said3 = change.fault === null ? ["info", "launch lifeline running again"] : [
-        "warn",
-        `launch lifeline ${change.fault}; the next launch starts another`
-      ];
-      log(...said3);
-      restateOnceBuilt();
+      const { level, message } = warningOf(change);
+      log(level, message);
+      if (change.kind === "launch-pipes") launchPipes.occur(change.text);
+      else restateOnceBuilt();
     }
   });
   const acknowledgeDisplayed = (shown) => {
@@ -128098,7 +128147,7 @@ function createDaemon(inputs) {
               bin: "/usr/bin/open",
               args: ["-u", url.href],
               category: "click.open",
-              timeoutMs: 2e3
+              timeoutMs: OPEN_URL_BOUND
             });
             if (!result.ok && result.reason !== "rate-limited")
               throw new Error(whyFailed(result));
@@ -130783,18 +130832,16 @@ var onClock = ({
   ...rest3
 }) => headAt === void 0 ? rest3 : { ...rest3, headTime: Math.floor(clockAt(headAt)) };
 seedWorld(onClock(INITIAL_REPO));
-var WORLD = daemonWorld();
+var WORLD = daemonWorld(
+  (host, clock) => new DaemonLog(daemonPaths(host).log, clock)
+);
 var HOST = WORLD.host;
 var SESSION_ENV = {
   ...plainEnvironment(HOST.env),
   CLAUDE_CONFIG_DIR: CLAUDE_DIR
 };
 var paths = daemonPaths(HOST);
-var adapters = productionAdapters(
-  paths,
-  new DaemonLog(paths.log, WORLD.clock),
-  WORLD.clock
-);
+var adapters = productionAdapters(paths, WORLD.log, WORLD.clock);
 var pageDaemon = createDaemon({
   region: systemRegion(),
   ...adapters,
