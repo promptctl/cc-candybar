@@ -353,12 +353,12 @@ function strayDrop({ path: file, scope }: Stray): DroppedPlugin {
  * so a layer may declare only what differs, a segment the user declared
  * included (brandon-plugins-ktag.8th).
  *
- * A broken file never takes the others down. A file that cannot be read, or
- * is not JSON5, is broken without a try. Of the rest the load takes the
- * largest set that loads, trying the whole chain first (a good chain pays one
- * judgement), and of one size the set that keeps lower files. Each file left
- * out is `broken`, with the error it says over the taken files beneath it, or,
- * when it loads there, the error the taken chain says with it added.
+ * A broken file never takes the others down. The load takes the largest set
+ * of the chain's files that loads, trying the whole chain first (a good chain
+ * pays one judgement), and of one size the set that keeps lower files. Each
+ * file left out is `broken`, with the error it says over the taken files
+ * beneath it, or, when it loads there, the error the taken chain says with it
+ * added.
  *
  * [LAW:effects-at-boundaries] Every text and every fact about the disk is the
  * snapshot's: the load opens no file, so a writer proves the text it is about
@@ -378,87 +378,72 @@ export function loadSnapshot(
   trace: ChainTrace,
   allowedPalettes?: ReadonlySet<string>,
 ): LoadedChain {
-  const unloadable: BrokenFile[] = [];
-  const candidates: Layer[] = [];
-  for (const layer of snapshot.chain) {
-    const { content } = layer;
-    if (content.kind === "absent") continue;
-    const syntax =
-      content.kind === "unreadable"
-        ? ({
-            kind: "invalid",
-            issue: { path: "", message: `could not be read: ${content.error}` },
-          } as const)
-        : parseJson5Syntax(content.text);
-    if (syntax.kind === "invalid")
-      unloadable.push({
-        path: layer.path,
-        error: new ConfigError(layer.path, [syntax.issue]),
-      });
-    else candidates.push(layer);
-  }
-  const attempt = (taken: readonly Layer[]) => {
+  const files = snapshot.chain.filter((l) => l.content.kind !== "absent");
+  const inChainOrder = (set: readonly Layer[]) =>
+    files.filter((f) => set.includes(f));
+  // [LAW:single-enforcer] The one judgement of a set of files, made once per
+  // set: the search and the blame both read it. A ConfigError is a verdict
+  // on the files tried, carrying the advisories their texts earned before
+  // it; anything else is a defect and propagates.
+  const judgements = new Map<string, Judgement>();
+  const judge = (taken: readonly Layer[]): Judgement => {
+    const key = taken.map((l) => files.indexOf(l)).join(",");
+    const known = judgements.get(key);
+    if (known !== undefined) return known;
     const heard: Advisory[] = [];
-    const quiet: ChainTrace = { warned: (w) => heard.push(...w) };
-    const { plugins, base, layers } = mergeChain(
-      { ...snapshot, chain: taken },
-      home,
-      dflt,
-      quiet,
-      allowedPalettes,
-    );
-    return {
-      loaded: validateChain(plugins, base, layers, quiet, allowedPalettes),
-      heard,
-    };
-  };
-  // [LAW:no-silent-failure] A ConfigError is a judgement of the files tried,
-  // with the advisories their texts earned before it; anything else is a
-  // defect and propagates.
-  const judged = (taken: readonly Layer[]) => {
-    const heard: Advisory[] = [];
+    const hears: ChainTrace = { warned: (w) => heard.push(...w) };
+    let judgement: Judgement;
     try {
       const { plugins, base, layers } = mergeChain(
         { ...snapshot, chain: taken },
         home,
         dflt,
-        { warned: (w) => heard.push(...w) },
+        hears,
         allowedPalettes,
       );
-      validateChain(plugins, base, layers, quietTrace, allowedPalettes);
-      return { error: null, heard };
+      const loaded = validateChain(
+        plugins,
+        base,
+        layers,
+        hears,
+        allowedPalettes,
+      );
+      judgement = { kind: "loaded", loaded, heard };
     } catch (e) {
       if (!(e instanceof ConfigError)) throw e;
-      return { error: e, heard: [...heard, ...e.warnings] };
+      judgement = {
+        kind: "refused",
+        error: e,
+        heard: [...heard, ...e.warnings],
+      };
     }
+    judgements.set(key, judgement);
+    return judgement;
   };
-  const inChainOrder = (files: readonly Layer[]) =>
-    candidates.filter((c) => files.includes(c));
-  for (const kept of setsLargestFirst(candidates)) {
-    let won: ReturnType<typeof attempt>;
-    try {
-      won = attempt(kept);
-    } catch (e) {
-      if (e instanceof ConfigError) continue;
-      throw e;
-    }
-    const below = (file: Layer) =>
-      kept.filter((k) => candidates.indexOf(k) < candidates.indexOf(file));
-    const blamed = candidates
-      .filter((c) => !kept.includes(c))
+  for (const kept of setsLargestFirst(files)) {
+    const won = judge(kept);
+    if (won.kind === "refused") continue;
+    const blamed = files
+      .filter((f) => !kept.includes(f))
       .map((file) => {
-        const own = judged([...below(file), file]);
-        // A larger set holding `file` was tried first, so it fails.
+        const below = kept.filter(
+          (k) => files.indexOf(k) < files.indexOf(file),
+        );
+        const own = judge([...below, file]);
         const verdict =
-          own.error === null ? judged(inChainOrder([...kept, file])) : own;
-        return { path: file.path, error: verdict.error!, heard: verdict.heard };
+          own.kind === "refused" ? own : judge(inChainOrder([...kept, file]));
+        // Every larger set holding `file` was judged before `kept`.
+        if (verdict.kind === "loaded")
+          throw new Error(
+            `the load left ${file.path} out of a chain that loads with it`,
+          );
+        return { error: about(file.path, verdict.error), heard: verdict.heard };
       });
     // [LAW:no-silent-failure] A file left out still says what its text
     // earned, once, beside its error.
     const said = new Set(won.heard.map((a) => JSON.stringify(a)));
     trace.warned([
       ...won.heard,
-      ...unloadable.flatMap((b) => b.error.warnings),
       ...blamed.flatMap(({ heard }) =>
         heard.filter((a) => {
           const key = JSON.stringify(a);
@@ -468,27 +453,42 @@ export function loadSnapshot(
         }),
       ),
     ]);
-    const leftOut: BrokenFile[] = blamed.map(({ path, error }) => ({
-      path,
-      error,
-    }));
-    const order = snapshot.chain.map((l) => l.path);
-    return {
-      ...won.loaded,
-      broken: [...unloadable, ...leftOut].sort(
-        (a, b) => order.indexOf(a.path) - order.indexOf(b.path),
-      ),
-    };
+    return { ...won.loaded, broken: blamed.map(({ error }) => error) };
   }
   // [LAW:no-silent-failure] The empty set is the bundled default with the
-  // installed plugins, each of which drops itself rather than failing it.
-  throw new Error("the bundled default did not load");
+  // installed plugins, each of which drops itself rather than failing it, so
+  // its refusal is a defect, said with its cause.
+  throw new Error("the bundled default did not load", { cause: judge([]) });
 }
 
-const quietTrace: ChainTrace = { warned: () => {} };
+type Judgement =
+  | {
+      readonly kind: "loaded";
+      readonly loaded: Omit<LoadedChain, "broken">;
+      readonly heard: readonly Advisory[];
+    }
+  | {
+      readonly kind: "refused";
+      readonly error: ConfigError;
+      readonly heard: readonly Advisory[];
+    };
+
+// [LAW:one-source-of-truth] A file left out is named by its error alone: one
+// whose chain's error names another file says that error as its own.
+function about(file: string, error: ConfigError): ConfigError {
+  return error.file === file
+    ? error
+    : new ConfigError(file, [
+        {
+          path: "",
+          message: `the chain does not load with this file — ${error.message}`,
+        },
+      ]);
+}
 
 // Every subset of `files`, largest first, and of one size in the order that
-// keeps lower files: each set in chain order.
+// keeps lower files: each set in chain order. The chain holds at most one
+// file per layer role, so the sets stay few.
 function* setsLargestFirst<T>(files: readonly T[]): Generator<readonly T[]> {
   for (let size = files.length; size >= 0; size--)
     yield* combinations(files, size);
@@ -533,10 +533,8 @@ function mergeChain(
     // [LAW:dataflow-not-control-flow] A layer not written yet is no layer of
     // the merge; a write creates it.
     if (content.kind === "absent") continue;
-    // [LAW:no-silent-failure] A layer that could not be read fails the load
-    // naming it, and the bar keeps its last good config: the chain without
-    // it is a config nobody wrote, which a read that fails for a moment
-    // would swap in under every setting the layer holds.
+    // [LAW:no-silent-failure] A layer that could not be read fails every set
+    // holding it, naming it, so the load leaves it out and says why.
     if (content.kind === "unreadable")
       throw new ConfigError(path, [
         { path: "", message: `could not be read: ${content.error}` },
@@ -669,11 +667,9 @@ export interface LoadedChain {
   readonly broken: readonly BrokenFile[];
 }
 
-// A file of the chain the load left out, and the error that left it out.
-export interface BrokenFile {
-  readonly path: string;
-  readonly error: ConfigError;
-}
+// A file of the chain the load left out: the error that left it out, which
+// names it (`file`).
+export type BrokenFile = ConfigError;
 
 export interface LoadedFile {
   readonly raw: RawDslConfig;

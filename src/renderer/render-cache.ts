@@ -80,7 +80,11 @@ import {
   type ByteCount,
 } from "../daemon/foundations/memory-limit.js";
 import { rendererFailureOf } from "../daemon/foundations/verb-error.js";
-import { presetNames, presetRoot } from "../config/presets.js";
+import {
+  presetNames,
+  presetRoot,
+  unreadNeighbourWithholds,
+} from "../config/presets.js";
 import { resolveEffectiveGlobals } from "../config/effective-globals.js";
 import {
   fixedSource,
@@ -446,7 +450,7 @@ export function configLoadedLine(
   const { repo } = entry.revision.snapshot;
   const { projectDir, cwd } = entry.origin;
   const { broken } = entry.state;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ path, error }) => `${path}: ${error.message}`)))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo === null ? "-" : valueOf(`${repo.standing}:${repo.dir}`)} unproven=${repo?.unproven == null ? "-" : JSON.stringify(repo.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 
 export function configDisposeLine(
@@ -750,7 +754,7 @@ function loadKey({ loaded, files, sources }: LoadOutput): string {
       // kept across an edit that moved a drop would name the old line.
       dropped: loaded.dropped.map((e) => e.message),
       // Keyed by message, as the drops are: they ride the state.
-      broken: loaded.broken.map((b) => b.error.message),
+      broken: loaded.broken.map((b) => b.message),
       // Not keyed: placed from the layers' own configs and inserts, keyed
       // above.
       placed: null,
@@ -1164,9 +1168,7 @@ export interface UnreadFile {
 export function presetSaveIssue(access: ConfigAccess): string {
   if (access.kind === "unavailable") return access.error;
   const [unread] = access.unreadable;
-  return unread === undefined
-    ? ""
-    : `${unread.path} could not be read, so a new preset's name could clash with one it holds`;
+  return unread === undefined ? "" : unreadNeighbourWithholds(unread.path);
 }
 
 // [LAW:one-source-of-truth] A session's view of one entry's state: the

@@ -233,23 +233,20 @@ export function performChanges(
             written: rewrite !== undefined,
           };
         });
+        // [LAW:single-enforcer] The landing judges the write and nothing
+        // else: the advisories of either chain are the renderer's to show,
+        // from the load that draws it.
         const load = (chain: readonly Layer[]) =>
           loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
             warned: () => {},
           });
-        const after = load(sides.map((side) => side.after));
-        const refusal =
-          after.broken.length === 0
-            ? null
-            : writeRefusal(
-                load(sides.map((side) => side.before)),
-                after,
-                new Set(
-                  sides.flatMap((side) =>
-                    side.written ? [side.after.path] : [],
-                  ),
-                ),
-              );
+        const refusal = writeRefusal(
+          load(sides.map((side) => side.before)),
+          load(sides.map((side) => side.after)),
+          new Set(
+            sides.flatMap((side) => (side.written ? [side.after.path] : [])),
+          ),
+        );
         if (refusal !== null) return refused(refusal);
       }
     // [LAW:single-enforcer] A local layer a change creates is one person's,

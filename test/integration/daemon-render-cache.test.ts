@@ -1,7 +1,10 @@
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
+import {
+  manualDirectoryWatches,
+  noCounters,
+} from "../../scripts/lib/draw-fixtures/directory-watches";
 import { refuseFile } from "../helpers/refuse-file";
 // [LAW:single-enforcer] Tests for the RenderCache invariants that bzh.2
 // changed: cache identity (projectDir+cwd, args ignored), last-known-good
@@ -439,7 +442,7 @@ describe("RenderCache", () => {
     }
   });
 
-  test("a hot reload that breaks the config file draws without it and names it", async () => {
+  test("a hot reload that breaks the config file draws without it and names it, and one that fixes it draws it again", async () => {
     const { dir, cleanup } = mkConfigDir();
     const { cache, originAt, cleanups, reloads } = makeCache();
     try {
@@ -476,6 +479,20 @@ describe("RenderCache", () => {
       expect(entry.state.config.segments.s).toBeUndefined();
       expect(brokenOf(entry.state)).toContain(cfg);
       expect(brokenOf(entry.state)).toContain("JSON5 syntax error");
+
+      // Step 3: a file left out is still watched, so fixing it draws it.
+      await reloads.after(entry, () =>
+        writeFileSync(
+          cfg,
+          JSON.stringify({
+            variables: { x: { kind: "literal", value: "fixed" } },
+            segments: { s: { template: " {{ .x }} " } },
+            root: { h: ["s"] },
+          }),
+        ),
+      );
+      expect(entry.state.broken).toEqual([]);
+      expect(entry.state.config.segments.s).toBeDefined();
     } finally {
       for (const fn of cleanups) fn();
       cleanup();
@@ -1465,7 +1482,10 @@ describe("RenderCache close", () => {
         sessionState: new SessionState(),
         source: SOURCES_NOTHING,
       },
-      { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES) },
+      {
+        observers: QUIET_OBSERVERS,
+        budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES),
+      },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1527,7 +1547,12 @@ describe("RenderCache frames and pins", () => {
       },
       // Room for four entries over one load and one compile, and the view of
       // one.
-      { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      {
+        observers: QUIET_OBSERVERS,
+        budgetBytes: byteCountOf(
+          4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES,
+        ),
+      },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1657,7 +1682,10 @@ describe("RenderCache frames and pins", () => {
           },
         },
         {
-          observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES),
+          observers: QUIET_OBSERVERS,
+          budgetBytes: byteCountOf(
+            4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES,
+          ),
           maxEntries: 1,
         },
       );
@@ -1764,7 +1792,12 @@ describe("RenderCache frames and pins", () => {
           return SOURCES_NOTHING(view);
         },
       },
-      { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      {
+        observers: QUIET_OBSERVERS,
+        budgetBytes: byteCountOf(
+          4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES,
+        ),
+      },
     );
     const configs = configHost(cache, {
       locations: locations(host),

@@ -45,6 +45,9 @@ import {
   type SessionId,
 } from "../daemon/foundations/session-id";
 import type { LinkSigner, SignedFields } from "./link-signer.js";
+import { VERB_SET_CONFIG, VERB_SET_STATE } from "../config/write-verbs.js";
+
+export { VERB_SET_CONFIG, VERB_SET_STATE };
 
 // [LAW:one-source-of-truth] The scheme string lives here, with the codec that
 // emits it; install/ (Launch Services registration) imports it.
@@ -64,7 +67,6 @@ export const APP_NAME = "CCCandybarURLHandler";
 // [LAW:one-source-of-truth] The verb vocabulary used by emitters, the host's
 // admission and the renderer's handler table.
 export const VERB_DISPATCH = "dispatch";
-export const VERB_SET_STATE = "set-state";
 // [LAW:types-are-the-program] A RELATIVE state nudge: its args are
 // `[sessionId, key, by]` where `by` is the signed integer delta. Distinct from
 // set-state because the click intent is "step from whatever the value IS now",
@@ -95,12 +97,6 @@ export const VERB_OPEN_VSCODE = "open-vscode";
 // Every config write's args begin `[sessionId, layer]`: the session whose
 // chain the write resolves in, and the role of the layer it writes there
 // (configWire, src/renderer/verbs/index.ts).
-// [LAW:one-source-of-truth] `persist`'s twin of set-state/step-state: writes
-// land in a config FILE of the session's chain (the one durable store),
-// spliced in place so comments survive, and reach the bar through the SAME
-// file-watcher path a hand edit already takes. Args: `[sessionId, layer, key,
-// value]`.
-export const VERB_SET_CONFIG = "set-config";
 // [LAW:types-are-the-program] A RELATIVE nudge to a bounded config-file
 // key (e.g. a padding stepper) — the config twin of step-state. Args:
 // `[sessionId, layer, key, by]`.

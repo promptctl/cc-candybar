@@ -687,12 +687,12 @@ export function drawRender(
     // (above), and no list from an earlier load stands in for it.
     ...(configAccess.kind === "available"
       ? [
-          ...state.broken.map(({ path, error }) => ({
-            path,
-            message: error.message,
+          ...state.broken.map(({ file, message }) => ({
+            path: file,
+            message,
           })),
           ...configAccess.unreadable.filter(
-            ({ path }) => !state.broken.some((b) => b.path === path),
+            ({ path }) => !state.broken.some((b) => b.file === path),
           ),
         ]
       : []

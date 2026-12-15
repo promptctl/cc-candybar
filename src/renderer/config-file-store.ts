@@ -59,7 +59,11 @@ import {
   ROW_NAME_RE,
   rootNode,
 } from "../config/root.js";
-import { presetNames, presetRoot } from "../config/presets.js";
+import {
+  presetNames,
+  presetRoot,
+  unreadNeighbourWithholds,
+} from "../config/presets.js";
 import {
   deleteValue,
   EMPTY_DOCUMENT,
@@ -541,7 +545,7 @@ function commit<Bar>(
   // the chain before the click.
   const was: Was = into.before;
   refuseBreaking(into, was, will);
-  refuseNewDrops(into, was, will);
+  refuseNewDrops(was, will);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
@@ -733,12 +737,11 @@ export function proveLoads(
 
 // Whether the load left `file` out.
 const leftOut = (chain: LoadedChain, file: string): boolean =>
-  chain.broken.some((b) => b.path === file);
+  chain.broken.some((b) => b.file === file);
 
 // [LAW:single-enforcer] A write the loader says breaks a file is refused by
 // the one write rule (write-rule.ts), before the file changes.
 function refuseBreaking(into: Seen, was: Was, will: LoadedChain): void {
-  if (will.broken.length === 0) return;
   const refusal = writeRefusal(was(), will, new Set([into.path]));
   if (refusal !== null) throw new BadVerbArgs(refusal);
 }
@@ -747,19 +750,20 @@ function refuseBreaking(into: Seen, was: Was, will: LoadedChain): void {
 // declares, but a click never writes one: a write whose result drops a
 // placement the file before it did not is refused with the loader's own
 // diagnosis. A drop the file already held is the author's, and refusing every
-// click over it would lock the bar's own controls. A file that does not load
-// now has drops nobody can know — the bar runs on its last good load, as
-// hiddenBy reads it — so a click that repairs it is not blamed for them.
-function refuseNewDrops(into: Seen, was: Was, will: LoadedChain): void {
-  if (will.dropped.length === 0) return;
+// click over it would lock the bar's own controls. A file the bar leaves out
+// now drew nothing, so its drops after a click that repairs it are its
+// author's too.
+function refuseNewDrops(was: Was, will: LoadedChain): void {
   const prior = was();
-  if (leftOut(prior, into.path)) return;
   const issuesOf = (chain: LoadedChain) =>
     chain.dropped.flatMap((e) =>
       e.issues.map((issue) => ({ file: e.file, issue })),
     );
   const held = new Set(
-    issuesOf(prior).map(({ file, issue }) => `${file}\0${issue.message}`),
+    [
+      ...issuesOf(prior),
+      ...issuesOf(will).filter(({ file }) => leftOut(prior, file)),
+    ].map(({ file, issue }) => `${file}\0${issue.message}`),
   );
   const added = issuesOf(will).filter(
     ({ file, issue }) => !held.has(`${file}\0${issue.message}`),
@@ -1057,9 +1061,7 @@ function freePresetName(doc: Node, under: DslConfig, into: Seen): string {
     // holds, so fixing a broken file never merges two presets.
     ...[...into.below, ...into.above].flatMap((l) => {
       if (l.content.kind !== "text")
-        throw new BadVerbArgs(
-          `refused: ${l.path} could not be read, so a new preset's name could clash with one it holds`,
-        );
+        throw new BadVerbArgs(`refused: ${unreadNeighbourWithholds(l.path)}`);
       return [...l.content.text.matchAll(MINTED_NAME)].map(([name]) => name);
     }),
   ]);

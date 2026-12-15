@@ -841,7 +841,7 @@ export function compileDslConfig({
       src === undefined ? undefined : table.segment(segName, src);
     compiled[segName] = {
       when: read(seg.when),
-      template: read(seg.template)!,
+      template: table.segment(segName, seg.template),
       bg: read(seg.bg),
       fg: read(seg.fg),
     };
@@ -939,7 +939,7 @@ export function compileDslConfig({
         at,
         preset,
         when: node.when === undefined ? undefined : parseShared(node.when),
-        parse: (src) => parseShared(src),
+        parse: parseShared,
         compileChild: compileNode,
         placementSettings: resolvedSettings,
       };

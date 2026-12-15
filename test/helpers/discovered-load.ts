@@ -74,15 +74,15 @@ export function brokenError(chain: LoadedChain, path?: string): ConfigError {
   const broken =
     path === undefined
       ? chain.broken
-      : chain.broken.filter((b) => b.path === path);
+      : chain.broken.filter((b) => b.file === path);
   if (broken.length !== 1)
     throw new Error(
-      `expected one broken file${path === undefined ? "" : ` at ${path}`}, got ${JSON.stringify(chain.broken.map((b) => b.path))}`,
+      `expected one broken file${path === undefined ? "" : ` at ${path}`}, got ${JSON.stringify(chain.broken.map((b) => b.file))}`,
     );
-  return broken[0]!.error;
+  return broken[0]!;
 }
 
 // What a state's bar names of the files its load left out.
 export const brokenOf = (state: {
-  readonly broken: readonly { readonly error: ConfigError }[];
-}): string => state.broken.map(({ error }) => error.message).join("\n");
+  readonly broken: readonly ConfigError[];
+}): string => state.broken.map(({ message }) => message).join("\n");

@@ -2746,12 +2746,12 @@ describe("loadDslConfig — every template the build compiles is judged at load"
     [
       "an action's copy text",
       `{ segments: { ${seg} }, actions: { c: { copy: "{{ if }}" } }, ${root} }`,
-      "actions.c",
+      "actions.c.copy",
     ],
     [
       "a run argument",
       `{ segments: { ${seg} }, actions: { r: { run: ["echo", "{{ if }}"] } }, ${root} }`,
-      "actions.r",
+      "actions.r.run.1",
     ],
     [
       "a helper",
@@ -2831,8 +2831,8 @@ describe("loadSnapshot — the largest set that loads", () => {
       ["project", PROJECT, "{ globals: { padding: 'wide' } }"],
       ["local", LOCAL, `{ globals: { menuGlyph: "L" } }`],
     ]);
-    expect(loaded.broken.map((b) => b.path)).toEqual([PROJECT]);
-    expect(loaded.broken[0]!.error.message).toContain("padding");
+    expect(loaded.broken.map((b) => b.file)).toEqual([PROJECT]);
+    expect(loaded.broken[0]!.message).toContain("padding");
     expect(loaded.config.segments.mine).toBeDefined();
     expect(loaded.config.globals.menuGlyph).toBe("L");
   });
@@ -2842,8 +2842,8 @@ describe("loadSnapshot — the largest set that loads", () => {
       ["user", USER, seg("mine")],
       ["project", PROJECT, "{ nope"],
     ]);
-    expect(loaded.broken.map((b) => b.path)).toEqual([PROJECT]);
-    expect(loaded.broken[0]!.error.message).toContain("JSON5 syntax error");
+    expect(loaded.broken.map((b) => b.file)).toEqual([PROJECT]);
+    expect(loaded.broken[0]!.message).toContain("JSON5 syntax error");
     expect(loaded.config.segments.mine).toBeDefined();
   });
 
@@ -2857,8 +2857,8 @@ describe("loadSnapshot — the largest set that loads", () => {
       ["project", PROJECT, `{ actions: { b: { set: "k", to: "x" } } }`],
       ["local", LOCAL, `{ actions: { c: { set: "k", to: "y" } } }`],
     ]);
-    expect(loaded.broken.map((b) => b.path)).toEqual([USER]);
-    expect(loaded.broken[0]!.error.message).toMatch(/key "k"/);
+    expect(loaded.broken.map((b) => b.file)).toEqual([USER]);
+    expect(loaded.broken[0]!.message).toMatch(/key "k"/);
   });
 
   test("of one size the set that keeps lower files is taken", () => {
@@ -2866,8 +2866,8 @@ describe("loadSnapshot — the largest set that loads", () => {
       ["user", USER, `{ actions: { a: { set: "k", to: "x" } } }`],
       ["project", PROJECT, `{ actions: { b: { set: "k", int: true } } }`],
     ]);
-    expect(loaded.broken.map((b) => b.path)).toEqual([PROJECT]);
-    expect(loaded.broken[0]!.error.message).toMatch(/key "k"/);
+    expect(loaded.broken.map((b) => b.file)).toEqual([PROJECT]);
+    expect(loaded.broken[0]!.message).toMatch(/key "k"/);
   });
 
   // [LAW:single-enforcer] The one write rule, judged from the chain before a
@@ -2910,7 +2910,7 @@ describe("loadSnapshot — the largest set that loads", () => {
         ["user", USER, user('to: "z"')],
         ["project", PROJECT, broken],
       ]);
-      expect(after.broken.map((b) => b.path)).toEqual([PROJECT]);
+      expect(after.broken.map((b) => b.file)).toEqual([PROJECT]);
       expect(writeRefusal(before, after, written)).toBeNull();
     });
   });

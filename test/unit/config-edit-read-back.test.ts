@@ -112,8 +112,8 @@ describe("a file that holds no value", () => {
     "%j: the loader leaves it out in the words the editor refuses it in",
     (text) => {
       const [broken] = brokenIn(text);
-      expect(broken?.error).toBeInstanceOf(ConfigError);
-      expect(broken?.error.message).toContain(HOLDS_NO_VALUE);
+      expect(broken).toBeInstanceOf(ConfigError);
+      expect(broken?.message).toContain(HOLDS_NO_VALUE);
       expect(() =>
         setValue(text, ["globals", "padding"], "3", JSON5_DIALECT),
       ).toThrow(HOLDS_NO_VALUE);
@@ -303,7 +303,7 @@ test("an inherited fixed style must exist in the final catalogue", () => {
       { warned: () => {} },
     );
   expect(
-    loaded("{}").broken.map(({ path, error }) => [path, error.message]),
+    loaded("{}").broken.map(({ file, message }) => [file, message]),
   ).toEqual([[USER, expect.stringMatching(/paletteStyle.*projectStyle/)]]);
   expect(loaded("{styles:{projectStyle:{}}}").broken).toEqual([]);
 });

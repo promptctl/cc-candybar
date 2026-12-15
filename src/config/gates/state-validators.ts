@@ -26,6 +26,7 @@ import { resolveOptionDomain, type ResolvedDomain } from "../option-domain";
 import type { DslConfig } from "../dsl-types";
 import { memberDomainOf, settingTable } from "../setting-table";
 import {
+  ActionTableConflict,
   STATE_KEYS,
   createGate,
   mergeContributions,
@@ -121,7 +122,7 @@ function actionKeySpecs(
   if ("toggleMember" in a) {
     const domain = memberDomainOf(settingTable(config).rows.get(a.set));
     if (domain === undefined)
-      throw new Error(`no multi-select setting at "${a.set}"`);
+      throw new ActionTableConflict(`no multi-select setting at "${a.set}"`);
     return [{ key: a.set, spec: { kind: "domain", domain } }];
   }
   if ("int" in a) {

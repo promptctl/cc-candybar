@@ -17,14 +17,14 @@ export function writeRefusal(
 ): string | null {
   const took = new Set(before.layers.map((l) => l.path));
   const blamed = after.broken.filter(
-    (b) => written.has(b.path) || took.has(b.path),
+    (b) => written.has(b.file) || took.has(b.file),
   );
   if (blamed.length === 0) return null;
   return `refused: ${blamed
-    .map(({ path, error }) =>
-      written.has(path)
-        ? `${path} would not load after this write — ${error.message}`
-        : `this write would leave ${path} out of the bar — ${error.message}`,
+    .map(({ file, message }) =>
+      written.has(file)
+        ? `${file} would not load after this write — ${message}`
+        : `this write would leave ${file} out of the bar — ${message}`,
     )
     .join("\n")}`;
 }

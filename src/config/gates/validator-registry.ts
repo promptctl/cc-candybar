@@ -1,5 +1,19 @@
-import { VERB_SET_CONFIG, VERB_SET_STATE } from "../../click/wire.js";
+import { VERB_SET_CONFIG, VERB_SET_STATE } from "../write-verbs.js";
 import { clickValue } from "../../click/wire-value.js";
+// [LAW:no-silent-failure] A config's action table that cannot gate its
+// writes says so with this, and only this: the loader refuses the config for
+// it, while any other throw from a derivation is a defect and propagates.
+export class ActionTableConflict extends Error {
+  override readonly name = "ActionTableConflict";
+}
+
+// The writes a config's clicks may make: SessionState (`set-state`,
+// `step-state`) and the config file (`persist`).
+export interface ActionGates {
+  readonly state: Gate;
+  readonly config: Gate;
+}
+
 // [LAW:one-type-per-behavior] The keyed-validator ALGEBRA, extracted from
 // state-validators.ts (candybar-config-engine-71o.2) so it has exactly ONE
 // implementation shared by two independent keyspaces: SessionState writes
@@ -90,7 +104,7 @@ export function makeAllowListValidator(
   // Check the list when the gate is built, before its first click.
   const refused = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused.length)
-    throw new Error(
+    throw new ActionTableConflict(
       `makeAllowListValidator(${label}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused.map((option) => JSON.stringify(option)).join(", ")}`,
     );
   const allowedSet: ReadonlySet<string> = new Set(allowed);
@@ -176,7 +190,7 @@ export function mergeKeySpecs(
       ranges.length ||
       specs.some((s) => s.kind === "domain" && s.domain.parse !== domain.parse)
     ) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" is declared with incompatible value domains`,
       );
     }
@@ -185,7 +199,7 @@ export function mergeKeySpecs(
         clickValue.parse(value) === null || domain.parse(value) === null,
     );
     if (outside !== undefined) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain.description})`,
       );
     }
@@ -196,7 +210,7 @@ export function mergeKeySpecs(
   }
   const nonInt = allowed.filter((v) => !INT_RE.test(v));
   if (nonInt.length > 0) {
-    throw new Error(
+    throw new ActionTableConflict(
       `${space.noun} action table: key "${key}" is an integer spec (a paged ` +
         `cursor or a bounded value) but a click writes non-integer ` +
         `value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key ` +
@@ -204,7 +218,7 @@ export function mergeKeySpecs(
     );
   }
   if (hasInt && ranges.length > 0) {
-    throw new Error(
+    throw new ActionTableConflict(
       `${space.noun} action table: key "${key}" is declared as both a paged ` +
         `cursor (int) and a bounded value (range) — a ${space.noun} key has one key ` +
         `shape. Use distinct keys.`,
@@ -218,7 +232,7 @@ export function mergeKeySpecs(
       return n < min || n > max;
     });
     if (outOfRange.length > 0) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" is a bounded range [${min},${max}] ` +
           `but a click writes out-of-range value(s) to it ` +
           `(${outOfRange.join(", ")}). The range gate would clamp them, storing a ` +
@@ -329,11 +343,11 @@ export function createGate(
   const ranges = new Map<string, RangeParams>();
   for (const { key, spec } of mergeContributions(derived, space)) {
     if (clickValue.parse(key) === null)
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`,
       );
     if (Object.hasOwn(baseline, key)) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be ` +
           `re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`,
       );

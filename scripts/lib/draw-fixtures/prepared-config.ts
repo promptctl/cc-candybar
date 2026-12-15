@@ -175,7 +175,7 @@ export function prepareSnapshot(
     return {
       layers,
       droppedPlacements: loaded.dropped.map((issue) => issue.message),
-      brokenFiles: loaded.broken.map(({ error }) => error.message),
+      brokenFiles: loaded.broken.map(({ message }) => message),
       droppedPlugins: [
         ...loaded.installed.dropped,
         ...loaded.layers.flatMap((l) => l.plugins.dropped),

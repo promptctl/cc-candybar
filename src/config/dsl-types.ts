@@ -545,7 +545,7 @@ export interface DslConfig {
 // callsite of `config as ValidatedConfig`). Renderer signatures require
 // ValidatedConfig; the type system therefore proves the validation step
 // ran before any render path consumed the config.
-import type { ActionGates } from "./gates/action-gates.js";
+import type { ActionGates } from "./gates/validator-registry.js";
 declare const __validated: unique symbol;
 export type ValidatedConfig = DslConfig & {
   readonly actions: Readonly<Record<string, ResolvedActionDecl>>;

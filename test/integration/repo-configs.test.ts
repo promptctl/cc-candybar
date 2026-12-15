@@ -310,14 +310,14 @@ test("the config loaded event names each file the served state left out, and why
   ]);
   const entry: ReloadedEntry = {
     ...loadedEntry,
-    state: { ...loadedEntry.state, broken: [{ path: "/p/bad.json5", error }] },
+    state: { ...loadedEntry.state, broken: [error] },
   };
   expect(configLoadedLine(loadedEntry, { kind: "open" }, "built")).toContain(
     " broken=none ",
   );
   expect(
     fieldOf(configLoadedLine(entry, { kind: "open" }, "built"), "broken"),
-  ).toBe(JSON.stringify([`/p/bad.json5: ${error.message}`]));
+  ).toBe(JSON.stringify([error.message]));
 });
 
 test("the config loaded event names the repository's standing, and why its worktree is unproven", () => {

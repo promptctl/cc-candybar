@@ -1,5 +1,5 @@
 import type { Engine, Template } from "@promptctl/go-template-js";
-import type { ResolvedActionDecl } from "../action.js";
+import { actionTemplates, type ResolvedActionDecl } from "../action.js";
 import { disclosureGate } from "../disclosure.js";
 import type {
   DslConfig,
@@ -66,18 +66,6 @@ export type CompiledTemplates<T> =
   | { readonly kind: "compiled"; readonly table: TemplateTable<T> }
   | { readonly kind: "failed"; readonly issues: readonly ConfigIssue[] };
 
-// [LAW:single-enforcer] The text of an action the build evaluates: what a click
-// copies, opens, runs (each argument and each environment value) or the preset
-// it deletes. The build compiles each from the table, so an action field that
-// holds a template and is missing here is a lookup the build cannot make.
-export function actionTemplates(action: ResolvedActionDecl): readonly string[] {
-  if ("copy" in action) return [action.copy];
-  if ("open" in action) return [action.open];
-  if ("run" in action) return [...action.run, ...Object.values(action.env)];
-  if ("preset" in action && action.preset === "delete") return [action.name];
-  return [];
-}
-
 // [LAW:single-enforcer] The templates a layout node draws on its own: its
 // `when`, and a segment placement's disclosure gate, lead and trail. Children
 // and a disclosure body are nodes of their own (walkNodePaths).
@@ -97,10 +85,10 @@ function nodeTemplates(
   ];
 }
 
-const parseIssue = (path: string, e: unknown): ConfigIssue => ({
-  path,
-  message: `Template parse error in ${path}: ${e instanceof Error ? e.message : String(e)}`,
-});
+// A helper set's own error already names the helper it is in; a template's
+// parse error is named by its path.
+const messageOf = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e);
 
 /**
  * Parse every template a config holds with `engine`: the helpers as one set,
@@ -130,7 +118,10 @@ export function compileTemplates<T>(
   try {
     helpers = compileHelpers(config.helpers, "helpers");
   } catch (e) {
-    return { kind: "failed", issues: [issueOf("helpers", e)] };
+    return {
+      kind: "failed",
+      issues: [{ path: "helpers", message: messageOf(e) }],
+    };
   }
   // Parsed once per distinct text in a scope: a parsed template holds no
   // evaluation state, so sharing one is sharing its AST.
@@ -145,7 +136,10 @@ export function compileTemplates<T>(
           parsed.set(source, template);
           sources.set(template, source);
         } catch (e) {
-          issues.push(parseIssue(path, e));
+          issues.push({
+            path,
+            message: `Template parse error in ${path}: ${messageOf(e)}`,
+          });
         }
       },
     };
@@ -163,7 +157,7 @@ export function compileTemplates<T>(
           compileHelpers(seg.partials, `${path}.partials`, helpers),
         );
       } catch (e) {
-        issues.push(issueOf(`${path}.partials`, e));
+        issues.push({ path: `${path}.partials`, message: messageOf(e) });
         continue;
       }
     }
@@ -180,8 +174,8 @@ export function compileTemplates<T>(
         shared.parse(source, `${path}.${field}`);
   }
   for (const [name, action] of Object.entries(config.actions))
-    for (const source of actionTemplates(action))
-      shared.parse(source, `actions.${name}`);
+    for (const [field, source] of actionTemplates(action))
+      shared.parse(source, `actions.${name}.${field}`);
   for (const { at, rule } of rules) shared.parse(rule, at.join("."));
 
   if (issues.length > 0) return { kind: "failed", issues };
@@ -200,14 +194,14 @@ export function compileTemplates<T>(
     table: {
       helpers,
       shared: (source) => lookup(shared.parsed, source),
-      segment: (name, source) => lookup(segments.get(name)!, source),
+      segment: (name, source) => {
+        const parsed = segments.get(name);
+        // [LAW:no-silent-failure] A defect of the build, as a source is.
+        if (parsed === undefined)
+          throw new Error(`the compile stage parsed no segment "${name}"`);
+        return lookup(parsed, source);
+      },
       sources,
     },
   };
 }
-
-// A helper set's own error already names the helper it is in.
-const issueOf = (path: string, e: unknown): ConfigIssue => ({
-  path,
-  message: e instanceof Error ? e.message : String(e),
-});

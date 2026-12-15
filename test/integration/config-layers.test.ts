@@ -813,8 +813,8 @@ test("a layer that could not be read is left out, naming it", () => {
     ]);
     expect(loaded.kind).toBe("built");
     const [broken] = loaded.state!.broken;
-    expect(broken?.path).toBe(projectFile);
-    expect(broken?.error.message).toContain("not a file");
+    expect(broken?.file).toBe(projectFile);
+    expect(broken?.message).toContain("not a file");
   } finally {
     loaded.state?.registry.dispose();
   }
