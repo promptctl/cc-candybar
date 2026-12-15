@@ -4,15 +4,22 @@
     {
       "version": "pr-1119",
       "ref": "refs/pull/1119/merge",
-      "sha": "83f14d32eb0a13dcf02f3461a739d9ed4dbf6ab8",
-      "timestamp": "2026-12-15T06:19:03.444Z",
+      "sha": "dc52be8811e69946ee28c529852ca83e6a959e8c",
+      "timestamp": "2026-12-15T06:55:29.903Z",
       "commits": [
         {
-          "sha": "83f14d32eb0a13dcf02f3461a739d9ed4dbf6ab8",
+          "sha": "dc52be8811e69946ee28c529852ca83e6a959e8c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T06:17:34Z",
-          "message": "Merge a720150577e7bd64ce853b4988b43ed8576fb432 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+          "timestamp": "2026-12-15T06:54:17Z",
+          "message": "Merge ceea00d3f659f26d0d23e4ce8c71eb3ce9fbdc2b into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "ceea00d3f659f26d0d23e4ce8c71eb3ce9fbdc2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T23:50:28-07:00",
+          "message": "fix(settings): key a per-segment setting by id and segment in every file\n\nLaw-review pass 1 on the per-segment settings levels.\n\nThe `placements` block is now `placements.<id>.<segment>.<setting>`. The\nsession key already carried both id and segment, but a file held only one\nsegment per id, so the session writer, the config writer and the session's\nown refusal each patched that gap a different way (re-pointed `seg`,\nrefused the save, refused the pick). Making the segment part of the file's\naddress was chosen over \"one id means one segment everywhere\": ids are\nunique only within one preset's tree, so that rule would refuse configs that\nare legal today. With the segment in the key, all three patches go, along\nwith the `seg` default and the seg-sibling case in change diffing.\n\n- A pick on an address is a draft on every preset that places it. A save\n  writes it on each of them and releases it, so no preset the session can\n  switch to draws a different value. The kept-off-bar branch is removed.\n- The address parse refuses a reserved name as a segment, such as the\n  settings anchor. The loader reads a declaration through one lookup that\n  knows the bar's own cells, so no config can make the load throw.\n- A setting name no key can spell is refused by the one settings parse,\n  at every level.\n- The placement id rule has one home. One walk serves the level stamp and\n  the resolution. The stamp is now the parse's return value.\n- A session file whose `placements` is not an object is unreadable again.\n  An earlier build's flat picks are named as such.\n- Removed keys point at `placements` in their errors (`fixedPlacements`,\n  an action's `preset`).\n- One spelling for setting keys and setting variables. One stale-edit\n  check for both verbs. The unowned memo map is removed. First-wins in the\n  setting table is now explicit.\n"
         },
         {
           "sha": "a720150577e7bd64ce853b4988b43ed8576fb432",
