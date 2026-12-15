@@ -4,15 +4,29 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "b972c004b2e649eab791894166e26576d869f89d",
-      "timestamp": "2026-12-15T02:19:26.589Z",
+      "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
+      "timestamp": "2026-12-15T02:24:39.321Z",
       "commits": [
         {
-          "sha": "b972c004b2e649eab791894166e26576d869f89d",
+          "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:17:59Z",
-          "message": "Merge 0809567fc6cf7065acce956adb695d48de360b1e into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
+          "timestamp": "2026-12-15T02:23:30Z",
+          "message": "Merge ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
+        },
+        {
+          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:19-07:00",
+          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
+        },
+        {
+          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:18-07:00",
+          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
         },
         {
           "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
