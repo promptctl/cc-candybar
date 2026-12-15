@@ -1,17 +1,16 @@
 // [LAW:single-enforcer] A gate is derived from ONE config: whether two
 // contributions may share a key is decided by mergeKeySpecs among that config's
-// own actions (and the daemon-wide keys), never across the configs the daemon
-// happens to hold at once (brandon-state-gates-lbs). Driven through the generic
-// keyspace with a config that is nothing but its contributions, so each case
-// states exactly what a config declares.
+// own actions, never across the configs the daemon happens to hold at once.
+// Driven through the generic gate builder with a config that is nothing but
+// its contributions, so each case states exactly what a config declares.
 
 import {
-  createKeyspace,
+  createGate,
   CONFIG_KEYS,
   STATE_KEYS,
   type KeySpace,
   type KeySpecContribution,
-} from "../../src/daemon/foundations/validator-registry";
+} from "../../src/config/gates/validator-registry";
 
 interface Declares {
   readonly contributions: readonly KeySpecContribution[];
@@ -22,9 +21,11 @@ const declares = (...contributions: KeySpecContribution[]): Declares => ({
 });
 
 const keyspace = (
-  baseline: Parameters<typeof createKeyspace>[0] = {},
+  baseline: Parameters<typeof createGate>[0] = {},
   space: KeySpace = CONFIG_KEYS,
-) => createKeyspace<Declares>(baseline, space, (c) => c.contributions);
+) => ({
+  gateFor: (c: Declares) => createGate(baseline, c.contributions, space),
+});
 
 describe("two configs declaring one key", () => {
   test("different ranges: each config's sessions are gated and bounded by their own", () => {
@@ -184,111 +185,5 @@ describe("one config's own contributions", () => {
     expect(() =>
       ks.gateFor(declares({ key: "a/b", spec: { kind: "int" } })),
     ).toThrow(/slash-free/);
-  });
-
-  test("a config's gate is derived once, and again for the object a reload makes", () => {
-    let derived = 0;
-    const ks = createKeyspace<Declares>({}, CONFIG_KEYS, (c) => {
-      derived++;
-      return c.contributions;
-    });
-    const config = declares({ key: "mode", spec: { kind: "int" } });
-    expect(ks.gateFor(config)).toBe(ks.gateFor(config));
-    expect(derived).toBe(1);
-    ks.gateFor(declares(...config.contributions));
-    expect(derived).toBe(2);
-  });
-});
-
-describe("a daemon-wide key", () => {
-  test("is writable in every config's sessions until it is disposed", () => {
-    const ks = keyspace();
-    const a = declares({ key: "mode", spec: { kind: "int" } });
-    const b = declares();
-    const dispose = ks.register("update.dismissed", ["1.2.3"]);
-    for (const config of [a, b]) {
-      expect(ks.gateFor(config).validate("update.dismissed", "1.2.3").ok).toBe(
-        true,
-      );
-    }
-    dispose();
-    for (const config of [a, b]) {
-      expect(ks.gateFor(config).listKeys()).not.toContain("update.dismissed");
-    }
-    // A config's own key is untouched by either.
-    expect(ks.gateFor(a).validate("mode", "4").ok).toBe(true);
-  });
-
-  test("unions with a config's own contribution to the same key", () => {
-    const ks = keyspace();
-    const config = declares({
-      key: "updateNotice",
-      spec: { kind: "allow-list", allowed: ["true"] },
-    });
-    const dispose = ks.register("updateNotice", ["false"]);
-    const gate = ks.gateFor(config);
-    expect(gate.validate("updateNotice", "true").ok).toBe(true);
-    expect(gate.validate("updateNotice", "false").ok).toBe(true);
-    dispose();
-    expect(ks.gateFor(config).validate("updateNotice", "false").ok).toBe(false);
-  });
-
-  test("two registrations of one key union, and each disposer removes only its own", () => {
-    const ks = keyspace();
-    const bare = declares();
-    const disposeRed = ks.register("mode", ["red"]);
-    const disposeBlue = ks.register("mode", ["blue"]);
-    expect(ks.gateFor(bare).validate("mode", "red").ok).toBe(true);
-    expect(ks.gateFor(bare).validate("mode", "blue").ok).toBe(true);
-    disposeRed();
-    // A second call removes nothing more.
-    disposeRed();
-    expect(ks.gateFor(bare).validate("mode", "red").ok).toBe(false);
-    expect(ks.gateFor(bare).validate("mode", "blue").ok).toBe(true);
-    disposeBlue();
-    expect(ks.gateFor(bare).listKeys()).toEqual([]);
-  });
-
-  test("a registration that cannot gate throws and leaves the keyspace as it was", () => {
-    const ks = keyspace(
-      { theme: (raw) => ({ ok: true, value: raw }) },
-      STATE_KEYS,
-    );
-    const bare = declares();
-    const dispose = ks.register("mode", ["red"]);
-    expect(() => ks.register("theme", ["x"])).toThrow(/built-in state key/);
-    expect(() => ks.register("", ["x"])).toThrow(/key is required/);
-    expect(() => ks.register("a/b", ["x"])).toThrow(/slash-free/);
-    expect(ks.gateFor(bare).listKeys()).toEqual(["theme", "mode"]);
-    expect(ks.gateFor(bare).validate("mode", "red").ok).toBe(true);
-    dispose();
-  });
-
-  // The members of a daemon-wide key change while configs stay loaded (the
-  // update notice's dismissal gains its identity when a newer build appears),
-  // so the refusal cannot wait for a member that contradicts the config.
-  test("a config giving it another shape is refused while it holds no member", () => {
-    const ks = keyspace({}, STATE_KEYS);
-    ks.register("update.dismissed", []);
-    for (const spec of [
-      { kind: "int" },
-      { kind: "range", min: 0, max: 3 },
-    ] as const) {
-      expect(() =>
-        ks.gateFor(declares({ key: "update.dismissed", spec })),
-      ).toThrow(/key "update.dismissed" is written by the daemon's own links/);
-    }
-    // A config's own values join the list, and a later member cannot clash.
-    const words = declares({
-      key: "update.dismissed",
-      spec: { kind: "allow-list", allowed: ["mine"] },
-    });
-    expect(ks.gateFor(words).validate("update.dismissed", "mine").ok).toBe(
-      true,
-    );
-    ks.register("update.dismissed", ["1.2.3"]);
-    expect(ks.gateFor(words).validate("update.dismissed", "1.2.3").ok).toBe(
-      true,
-    );
   });
 });

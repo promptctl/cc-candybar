@@ -24,6 +24,7 @@ import {
 } from "../helpers/click";
 import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import type { DslConfig } from "../../src/config/dsl-types";
+import { gated } from "../helpers/gates";
 import { NavigationHistory } from "../../src/renderer/navigation-history";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { readStoredNavigation } from "../../src/renderer-interface/wire-parse.generated";
@@ -53,7 +54,7 @@ function setup() {
   let config = configWithTabs("a", "b");
   recordRender(sessionState, S1);
   const ctx = verbContextWith(testVerbContext(sessionState), {
-    configFor: () => config,
+    configFor: () => gated(config),
   });
   const set = async (...pairs: string[]): Promise<void> =>
     await CLICK_VERBS.get(VERB_SET_STATE)!(
@@ -71,7 +72,7 @@ function setup() {
     // session renders now.
     depth: (): number =>
       ctx.navigation.depth(S1, sessionState, {
-        gate: ctx.gates.state.gateFor(config),
+        gate: gated(config).gates.state,
       }),
     // The session's config reloads as `next`.
     reload: (next: DslConfig): void => {

@@ -30,12 +30,18 @@ import {
   JSON5_DIALECT,
   setValue,
 } from "../../src/config/json5-edit";
-import { EMPTY_DEFAULT, parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import {
+  EMPTY_DEFAULT,
+  parseAndValidate,
+} from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import {
   validateVariables,
   variableDeclJson,
 } from "../../src/config/loader/variables";
-import { advisory, type ConfigIssue } from "../../src/config/loader/diagnostics";
+import {
+  advisory,
+  type ConfigIssue,
+} from "../../src/config/loader/diagnostics";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import type { DslConfig, LayoutNode } from "../../src/config/dsl-types";
@@ -479,7 +485,9 @@ describe("loadDslConfig — variable source kinds", () => {
       template: "static",
       type: "string",
     });
-    expect(parseDslConfig(FILE, source).variables?.cwd_short).not.toHaveProperty("type");
+    expect(
+      parseDslConfig(FILE, source).variables?.cwd_short,
+    ).not.toHaveProperty("type");
   });
 
   test("template: a type is one an input may have", () => {
@@ -545,7 +553,7 @@ describe("loadDslConfig — variable source kinds", () => {
       `{ variables: { now: { kind: "time", layout: "15:04", cache: { ttl: "5s" } } } }`,
     ).issues.filter((i) => i.path === "variables.now.cache");
     expect(refused.map((i) => i.message)).toEqual([
-      'Unknown time variable key "cache". Expected one of: kind, layout, default', 
+      'Unknown time variable key "cache". Expected one of: kind, layout, default',
     ]);
     const ok = parseAndValidate(
       FILE,
@@ -1024,8 +1032,10 @@ describe("loadDslConfig — cache policies", () => {
 
   test("watch_file: { checkout } names a path inside the session's checkout", () => {
     expect(
-      parseAndValidate(FILE, base(`{ watch_file: { checkout: ".lit/s.json" } }`))
-        .variables.x,
+      parseAndValidate(
+        FILE,
+        base(`{ watch_file: { checkout: ".lit/s.json" } }`),
+      ).variables.x,
     ).toMatchObject({ cache: { watch_file: { checkout: ".lit/s.json" } } });
     expectIssue(base(`{ watch_file: { checkout: "../s.json" } }`), {
       path: "variables.x.cache.watch_file.checkout",
@@ -1346,10 +1356,16 @@ describe("loadDslConfig — old built-in segment names", () => {
       `{ actions: { p: { persist: "segments.git.palette", to: "nord" } } }`,
     ],
   ])("%s naming an old segment names no declared segment", (_, src) => {
-    expect(errOf(src).issues.map((i) => i.message).join("\n")).toMatch(/git/);
-    expect(errOf(src).issues.map((i) => i.message).join("\n")).not.toMatch(
-      /renamed/,
-    );
+    expect(
+      errOf(src)
+        .issues.map((i) => i.message)
+        .join("\n"),
+    ).toMatch(/git/);
+    expect(
+      errOf(src)
+        .issues.map((i) => i.message)
+        .join("\n"),
+    ).not.toMatch(/renamed/);
   });
 
   test("a prototype key is not a rename", () => {
@@ -2263,12 +2279,15 @@ describe("templateReads", () => {
       '{{ $x := .git | include "h" }}',
     ])("a capture rebases the helper's field to its data: %s", (source) => {
       expect(readsOf(source, { h: "{{ .branch }}" })).toEqual({
-        git: null, "git.branch": "h",
+        git: null,
+        "git.branch": "h",
       });
     });
 
     test("data from a computed pipeline never claims its last argument as the helper's root", () => {
-      expect(readsOf('{{ dict "input" .git | include "h" }}', { h: "{{ .input }}" })).toEqual({ git: null });
+      expect(
+        readsOf('{{ dict "input" .git | include "h" }}', { h: "{{ .input }}" }),
+      ).toEqual({ git: null });
     });
 
     test("a dict argument reads the dict, not the root", () => {
@@ -2444,7 +2463,10 @@ describe("a file's load — editability advisory", () => {
     const { config, warnings } = loadFile(file, DEFAULT_DSL_CONFIG, NO_PROJECT);
     expect(config.globals.padding).toBe(2);
     expect(warnings).toEqual([
-      advisory(["editability", file], `${file}:4: duplicate key "padding" — the settings menu cannot edit this file until it is fixed`),
+      advisory(
+        ["editability", file],
+        `${file}:4: duplicate key "padding" — the settings menu cannot edit this file until it is fixed`,
+      ),
     ]);
   });
 
@@ -2471,7 +2493,9 @@ describe("a file's load — editability advisory", () => {
     // Every place but the shared data folders is under the home; their
     // default is the machine's own, which a plugin installed there would join.
     const { snapshot } = discoverFixture(
-      worldOf(hostOf({ XDG_DATA_DIRS: path.join(dir, "share") }, { home: dir })),
+      worldOf(
+        hostOf({ XDG_DATA_DIRS: path.join(dir, "share") }, { home: dir }),
+      ),
       undefined,
       dir,
     );
@@ -2523,7 +2547,10 @@ describe("a file's load — the advisory survives a structural failure", () => {
       throw new Error("expected ConfigError");
     expect(caught.message).toContain('Unknown top-level key "bogus"');
     expect(caught.warnings).toEqual([
-      advisory(["editability", file], `${file}:4: duplicate key "padding" — the settings menu cannot edit this file until it is fixed`),
+      advisory(
+        ["editability", file],
+        `${file}:4: duplicate key "padding" — the settings menu cannot edit this file until it is fixed`,
+      ),
     ]);
   });
 
@@ -2702,14 +2729,41 @@ describe("loadDslConfig — every template the build compiles is judged at load"
   const seg = `x: { template: "x" }`;
   const root = `root: { h: ["x"] }`;
   test.each([
-    ["a segment's template", `{ segments: { x: { template: "{{ if }}" } }, ${root} }`, "segments.x.template"],
-    ["a segment's bg", `{ segments: { x: { template: "x", bg: "{{ end }}" } }, ${root} }`, "segments.x.bg"],
-    ["a segment's partial", `{ segments: { x: { template: "x", partials: { p: "{{ if }}" } } }, ${root} }`, "segments.x.partials"],
-    ["an action's copy text", `{ segments: { ${seg} }, actions: { c: { copy: "{{ if }}" } }, ${root} }`, "actions.c"],
-    ["a run argument", `{ segments: { ${seg} }, actions: { r: { run: ["echo", "{{ if }}"] } }, ${root} }`, "actions.r"],
-    ["a helper", `{ helpers: { h: "{{ if }}" }, segments: { ${seg} }, ${root} }`, "helpers"],
+    [
+      "a segment's template",
+      `{ segments: { x: { template: "{{ if }}" } }, ${root} }`,
+      "segments.x.template",
+    ],
+    [
+      "a segment's bg",
+      `{ segments: { x: { template: "x", bg: "{{ end }}" } }, ${root} }`,
+      "segments.x.bg",
+    ],
+    [
+      "a segment's partial",
+      `{ segments: { x: { template: "x", partials: { p: "{{ if }}" } } }, ${root} }`,
+      "segments.x.partials",
+    ],
+    [
+      "an action's copy text",
+      `{ segments: { ${seg} }, actions: { c: { copy: "{{ if }}" } }, ${root} }`,
+      "actions.c",
+    ],
+    [
+      "a run argument",
+      `{ segments: { ${seg} }, actions: { r: { run: ["echo", "{{ if }}"] } }, ${root} }`,
+      "actions.r",
+    ],
+    [
+      "a helper",
+      `{ helpers: { h: "{{ if }}" }, segments: { ${seg} }, ${root} }`,
+      "helpers",
+    ],
   ])("%s that does not parse", (_what, source, path) => {
-    expectIssue(source, { path, message: /parse error|missing value|unexpected/ });
+    expectIssue(source, {
+      path,
+      message: /parse error|missing value|unexpected/,
+    });
   });
 
   test("a segment's partial whose include names no define", () => {
@@ -2717,5 +2771,29 @@ describe("loadDslConfig — every template the build compiles is judged at load"
       `{ segments: { x: { template: '{{ include "nope" . }}', partials: { p: "p" } } }, ${root} }`,
       { path: "segments.x.template", message: /"nope" is not defined/ },
     );
+  });
+});
+
+// [LAW:single-enforcer] Whether an action table can gate its clicks is the
+// load's judgement, so a file whose actions conflict is refused like any other
+// broken file, and a config that loads always carries its gates.
+describe("loadDslConfig — an action table that cannot gate", () => {
+  test("two actions declaring one key differently refuse the file", () => {
+    expectIssue(
+      `{ actions: { a: { set: "k", to: "x" }, b: { set: "k", int: true } } }`,
+      { path: "actions", message: /key "k"/ },
+    );
+  });
+
+  test("a config that loads carries the gates its actions derive", () => {
+    const config = parseAndValidate(
+      FILE,
+      `{ actions: { m: { set: "mode", cycle: ["a", "b"] } } }`,
+    );
+    expect(config.gates.state.validate("mode", "a")).toEqual({
+      ok: true,
+      value: "a",
+    });
+    expect(config.gates.state.validate("mode", "c").ok).toBe(false);
   });
 });

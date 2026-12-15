@@ -50,7 +50,6 @@ import {
   unknownsIn,
   type UnknownAt,
 } from "../renderer-interface/unknowns-in.js";
-import { createGates } from "../daemon/foundations/gates.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { ConfigSnapshot } from "../config/config-snapshot.js";
 import type {
@@ -804,8 +803,6 @@ function build(
 ): Renderer {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
-  // Configs compiled by this renderer determine which action values it accepts.
-  const gates = createGates();
   // [LAW:effects-at-boundaries] The renderer's one face of time: the readings
   // each input carries, and the work held for a later `due`.
   const time = new TurnTime();
@@ -834,7 +831,6 @@ function build(
       editRevision: (origin, sid) => edits.revision(origin, sid),
       currentRequest: (session) => worldStates.requestOf(session),
       log,
-      gates,
       // [LAW:single-enforcer] What every session's view draws from: its payload
       // composed over its world state, its request, its picks and its
       // histories' depths.
@@ -850,7 +846,7 @@ function build(
             sessionId,
             sessionState,
             {
-              gate: gates.state.gateFor(config),
+              gate: config.gates.state,
             },
           ),
       }),
@@ -939,7 +935,6 @@ function build(
   );
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
-    gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
     locations: booted.locations,

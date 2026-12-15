@@ -545,11 +545,15 @@ export interface DslConfig {
 // callsite of `config as ValidatedConfig`). Renderer signatures require
 // ValidatedConfig; the type system therefore proves the validation step
 // ran before any render path consumed the config.
+import type { ActionGates } from "./gates/action-gates.js";
 declare const __validated: unique symbol;
 export type ValidatedConfig = DslConfig & {
   readonly actions: Readonly<Record<string, ResolvedActionDecl>>;
   readonly variables: Readonly<Record<string, ResolvedVariableDecl>>;
   readonly segments: Readonly<Record<string, ResolvedSegmentDecl>>;
+  // [LAW:parse-dont-validate] The write gates its action table derives,
+  // judged when it loaded: a click reads them here and derives none.
+  readonly gates: ActionGates;
   readonly [__validated]: true;
 };
 

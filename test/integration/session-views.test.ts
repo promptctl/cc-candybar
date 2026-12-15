@@ -35,7 +35,6 @@ import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { type Launcher } from "../../src/proc/launcher";
 import { answerRepo } from "../helpers/repo-approval";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import {
@@ -74,7 +73,11 @@ afterEach(() => {
 
 // What references each view's runs, over the one owner the test's cache was made
 // with.
-let runFixture: { ledger: RefreshLedger; sourceRuns: SourceRuns; references: Map<SessionView, CollectedRuns> };
+let runFixture: {
+  ledger: RefreshLedger;
+  sourceRuns: SourceRuns;
+  references: Map<SessionView, CollectedRuns>;
+};
 const runsOf = (view: SessionView): CollectedRuns => {
   let reference = runFixture.references.get(view);
   if (reference === undefined) {
@@ -113,7 +116,6 @@ function makeCache(
       clock: systemTimekeeper,
       stateDir: stateDir(HOST),
       locations: locs(),
-      gates: bareGates(),
       sessionState: new SessionState(),
       watchers,
       source: SOURCES_NOTHING,
@@ -224,9 +226,9 @@ async function render(
     viewFacts(cwd, sid),
   );
   drawn(reference.view, sid, at);
-  expect(await runsOf(reference.view).settled(AbortSignal.timeout(5000))).toEqual(
-    [],
-  );
+  expect(
+    await runsOf(reference.view).settled(AbortSignal.timeout(5000)),
+  ).toEqual([]);
   return { text: drawn(reference.view, sid, at), view: reference.view };
 }
 
@@ -313,10 +315,15 @@ test("a kept view draws by each request referenceSession is given, inside a batc
   configure(dir);
   const { cache } = makeCache();
   const first = viewFacts(dir, "s-a");
-  cache.referenceSession(originOf(dir, dir, undefined), first)[Symbol.dispose]();
+  cache
+    .referenceSession(originOf(dir, dir, undefined), first)
+    [Symbol.dispose]();
   const next = viewFacts(dir, "s-a");
   runInAction(() => {
-    using reference = cache.referenceSession(originOf(dir, dir, undefined), next);
+    using reference = cache.referenceSession(
+      originOf(dir, dir, undefined),
+      next,
+    );
     expect(reference.view.facts()).toBe(next);
   });
 });
@@ -335,9 +342,9 @@ test("a view referenced by a render in flight is disposed only when the render r
   // sources answer is its own session's.
   expect(lines.some((l) => l.startsWith("session view closed"))).toBe(false);
   drawn(reference.view);
-  expect(await runsOf(reference.view).settled(AbortSignal.timeout(5000))).toEqual(
-    [],
-  );
+  expect(
+    await runsOf(reference.view).settled(AbortSignal.timeout(5000)),
+  ).toEqual([]);
   expect(drawn(reference.view)).toContain("who=s-a");
   reference[Symbol.dispose]();
   expect(cache.stats.retiredViews).toBe(0);
@@ -449,7 +456,10 @@ test("a view that fails to open releases the state reference it was opened under
     },
   });
   expect(() =>
-    cache.referenceSession(originOf(dir, dir, undefined), viewFacts(dir, "s-a")),
+    cache.referenceSession(
+      originOf(dir, dir, undefined),
+      viewFacts(dir, "s-a"),
+    ),
   ).toThrow("log boom");
   // Retired by the reload and referenced by nothing, the state is reclaimed now.
   configure(dir, 1);

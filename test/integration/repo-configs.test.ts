@@ -5,7 +5,6 @@
 
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { writeStatePlan } from "../helpers/state-file";
-import { bareGates } from "../helpers/gates";
 import { HOST, hostOf } from "../../scripts/lib/host";
 import { worldOf } from "../helpers/host";
 import type { Host, World } from "../../src/host";
@@ -45,7 +44,10 @@ import { SourceRuns } from "../../src/daemon/source-runs";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { loadDiscovered, originOf } from "../helpers/config-host";
-import { revisionOf, type ConfigSnapshot } from "../../src/config/config-snapshot";
+import {
+  revisionOf,
+  type ConfigSnapshot,
+} from "../../src/config/config-snapshot";
 
 const SID_1 = sessionIdOf("sid-1");
 
@@ -174,10 +176,9 @@ describe("the gate over a project's plugins", () => {
   test("a plugin folder awaits the directory's answer, and loads once approved", () => {
     write(".cc-candybar/plugins/deploy/plugin.json5", PLUGIN);
     const deps = {
-    region: SAMPLE_REGION,
+      region: SAMPLE_REGION,
       clock: systemTimekeeper,
       sessionState: new SessionState(),
-      gates: bareGates(),
       stateDir: stateDir(host),
       locations: locations(host),
       env: host.env,

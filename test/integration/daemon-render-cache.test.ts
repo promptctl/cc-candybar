@@ -63,11 +63,8 @@ import { SETTINGS_NS } from "../../src/config/reserved-names";
 import { PRESET_FLOOR, presetRoot } from "../../src/config/presets";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { answerRepo } from "../helpers/repo-approval";
-import {
-  repoConfigsPath,
-} from "../../src/daemon/config-discovery/repo-configs";
+import { repoConfigsPath } from "../../src/daemon/config-discovery/repo-configs";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { configHost, originOf, type ConfigHost } from "../helpers/config-host";
 import {
   revisionOf,
@@ -138,7 +135,6 @@ function makeCache(
       editRevision: () => null,
       clock: systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState,
       log,
       source: SOURCES_NOTHING,
@@ -207,37 +203,34 @@ describe("RenderCache", () => {
   // config, the bundled default before any loaded (liveness — the watcher
   // recovers when the directory opens). Never the `missing` notice claiming
   // a correct path was not found.
-  test(
-    "an explicit path behind an unsearchable directory fails its load naming the file, over the default",
-    () => {
-      const { cache, originAt, cleanups } = makeCache();
-      const { dir, cleanup } = mkConfigDir();
-      const locked = join(dir, "locked");
-      mkdirSync(locked);
-      const cfg = join(locked, "named.json5");
-      writeFileSync(
-        cfg,
-        JSON.stringify({
-          segments: { t: { template: "named" } },
-          root: { h: ["t"] },
-        }),
+  test("an explicit path behind an unsearchable directory fails its load naming the file, over the default", () => {
+    const { cache, originAt, cleanups } = makeCache();
+    const { dir, cleanup } = mkConfigDir();
+    const locked = join(dir, "locked");
+    mkdirSync(locked);
+    const cfg = join(locked, "named.json5");
+    writeFileSync(
+      cfg,
+      JSON.stringify({
+        segments: { t: { template: "named" } },
+        root: { h: ["t"] },
+      }),
+    );
+    using _denied = refuseFile({ below: locked }, "statSync", "lstatSync");
+    try {
+      const entry = cache.getOrCreate(originAt(dir, dir, cfg));
+      expect(entry.configLayers).toEqual([]);
+      expect(entry.lastError).toContain(cfg);
+      expect(entry.lastError).toContain("could not be read");
+      expect(entry.lastError).toContain("EACCES");
+      expect(messagesOf(entry.lastWarnings).join("\n")).not.toContain(
+        "Config file not found",
       );
-      using _denied = refuseFile({ below: locked }, "statSync", "lstatSync");
-      try {
-        const entry = cache.getOrCreate(originAt(dir, dir, cfg));
-        expect(entry.configLayers).toEqual([]);
-        expect(entry.lastError).toContain(cfg);
-        expect(entry.lastError).toContain("could not be read");
-        expect(entry.lastError).toContain("EACCES");
-        expect(messagesOf(entry.lastWarnings).join("\n")).not.toContain(
-          "Config file not found",
-        );
-      } finally {
-        for (const c of cleanups) c();
-        cleanup();
-      }
-    },
-  );
+    } finally {
+      for (const c of cleanups) c();
+      cleanup();
+    }
+  });
 
   // brandon-config-5g8: an explicit path to an absent file is the `missing`
   // resolution — the bundled default renders (liveness: a long-running bar
@@ -1008,44 +1001,6 @@ describe("RenderCache", () => {
     }
   });
 
-  test("a partial-load warning survives beside a validator-derivation throw", () => {
-    const { dir, cleanup } = mkConfigDir();
-    const { cache, originAt, cleanups } = makeCache();
-    try {
-      const cfg = join(dir, ".cc-candybar.json5");
-      // `s.v` declared twice — once top-level, once segment-local — is the
-      // register pass's partial-load warning; a non-integer literal aimed at
-      // a key another action bounds as a range throws in validator derivation
-      // AFTER the register pass, so the warning must already be on the strip.
-      writeFileSync(
-        cfg,
-        JSON.stringify({
-          variables: {
-            "s.v": { kind: "literal", value: "top" },
-            k: { kind: "state", key: "k", default: "0" },
-          },
-          actions: {
-            lit: { set: "k", to: "x" },
-            step: { set: "k", min: 0, max: 3, by: 1 },
-          },
-          segments: {
-            s: {
-              vars: { v: { kind: "literal", value: "local" } },
-              template: '{{ action "lit" "a" }} {{ action "step" "b" }}',
-            },
-          },
-          root: { h: ["s"] },
-        }),
-      );
-      const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain('key "k" is an integer spec');
-      expect(messagesOf(entry.lastWarnings).join("\n")).toContain('Variable "s.v"');
-    } finally {
-      for (const fn of cleanups) fn();
-      cleanup();
-    }
-  });
-
   test("an observer that throws during the first load leaves the entry reachable", () => {
     const { dir, cleanup } = mkConfigDir();
     const { cache, originAt, cleanups, watchers } = makeCache({
@@ -1187,9 +1142,7 @@ describe("RenderCache", () => {
       const declined = JSON.stringify({
         [realpathSync.native(dir)]: "declined",
       });
-      await reloads.after(entry, () =>
-        writeFileSync(book, declined),
-      );
+      await reloads.after(entry, () => writeFileSync(book, declined));
       expect(entry.configLayers).toEqual([]);
       expect(entry.revision.snapshot.repo?.standing).toBe("declined");
       expect(causes).toContain("config");
@@ -1239,7 +1192,10 @@ describe("RenderCache", () => {
     const fileOf = (i: number) => (i === 4 ? cfg.file : undefined);
     try {
       cache
-        .referenceSession(originAt("/p0", "/p0", undefined), viewFacts("/p0", "s0"))
+        .referenceSession(
+          originAt("/p0", "/p0", undefined),
+          viewFacts("/p0", "s0"),
+        )
         [Symbol.dispose]();
       for (let i = 0; i < 5; i++)
         cache.getOrCreate(originAt(`/p${i}`, `/p${i}`, fileOf(i)));
@@ -1500,7 +1456,6 @@ describe("RenderCache close", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         source: SOURCES_NOTHING,
       },
@@ -1560,7 +1515,6 @@ describe("RenderCache frames and pins", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         log: (_level, line) => logs.push(line),
         source,
@@ -1685,7 +1639,6 @@ describe("RenderCache frames and pins", () => {
           region: SAMPLE_REGION,
           clock: systemTimekeeper,
           locations: locations(host),
-          gates: bareGates(),
           sessionState: new SessionState(),
           currentRequest: () => latest,
           editRevision: (_origin, session) =>
@@ -1764,7 +1717,9 @@ describe("RenderCache frames and pins", () => {
         expect(opens).toBe(3);
         expect(cache.openFailure(S1)).toBeNull();
         unpin();
-        using _pressure = cache.reference(originAt(other.dir, other.dir, undefined));
+        using _pressure = cache.reference(
+          originAt(other.dir, other.dir, undefined),
+        );
         expect(cache.size).toBe(1);
         expect(cache.referenceView(S1)).toBeNull();
       } finally {
@@ -1795,7 +1750,6 @@ describe("RenderCache frames and pins", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         log: () => {},
         source: (view) => {
@@ -1815,7 +1769,10 @@ describe("RenderCache frames and pins", () => {
     const unpin = cache.pin(S1);
     try {
       expect(() =>
-        cache.referenceSession(originAt(dir, dir, undefined), viewFacts(dir, "s1")),
+        cache.referenceSession(
+          originAt(dir, dir, undefined),
+          viewFacts(dir, "s1"),
+        ),
       ).toThrow("the view broke");
       expect(cache.openFailure(S1)).not.toBeNull();
       cache.retireSession(S1);

@@ -81,7 +81,6 @@ import { throughout } from "../../scripts/lib/until";
 import { textOf } from "../../src/render/frame";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { PENDING } from "../../src/utils/outcome";
 import { SourceRuns } from "../../src/daemon/source-runs";
@@ -235,7 +234,8 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     logger: log,
   });
   const ledger = new RefreshLedger(log);
-  const providers = createPayloadProviders({ parser: inProcessParser(),
+  const providers = createPayloadProviders({
+    parser: inProcessParser(),
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
     clock: systemTimekeeper,
@@ -268,7 +268,6 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
       sessionState,
       watchers,
       reloaded: (folders) => providers.managedStorage.recheck(folders),
-      gates: bareGates(),
       log,
       source: sessionSource({
         sessionState,
@@ -292,7 +291,12 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
       kind: "ok",
       value: sessionEnvironment(
         TEST_ENV,
-        { sessionId: SID, conversation: "started", projectDir: dir, dataDir: "/u/.claude-x" },
+        {
+          sessionId: SID,
+          conversation: "started",
+          projectDir: dir,
+          dataDir: "/u/.claude-x",
+        },
         CLAUDE_CODE_AGENT.sessionVariables,
       ),
     }),
@@ -336,7 +340,11 @@ function draw(view: SessionView<SessionSource>): {
     view.state.compiled,
     view.store,
     view.registry,
-    { drawing: { by: "request", client: "statusline" } satisfies Drawing, feeds: UNFOLLOWED_FEEDS, today: undefined },
+    {
+      drawing: { by: "request", client: "statusline" } satisfies Drawing,
+      feeds: UNFOLLOWED_FEEDS,
+      today: undefined,
+    },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
     drawnSelection(effective),
@@ -464,7 +472,6 @@ describe("a run's declaration", () => {
       stateDir: stateDir(HOST),
       locations: locs(),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -492,7 +499,6 @@ describe("a run's declaration", () => {
       stateDir: stateDir(HOST),
       locations: locs(),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -1122,7 +1128,12 @@ describe("the session's process environment", () => {
     // directory, and the host writes none of Claude Code's. What its client
     // reported of an outer Claude Code session is left as it was.
     const agy = await childSees(
-      { sessionId: S9, conversation: "started", projectDir: "/p", dataDir: "/u/.agy" },
+      {
+        sessionId: S9,
+        conversation: "started",
+        projectDir: "/p",
+        dataDir: "/u/.agy",
+      },
       ANTIGRAVITY_AGENT_DEF,
     );
     expect(agy).toMatchObject({
@@ -1136,7 +1147,12 @@ describe("the session's process environment", () => {
     // CLI issued, so its programs are given no id to resume or key on, not
     // even one an outer Antigravity session left in its environment.
     const pending = await childSees(
-      { sessionId: S9, conversation: "pending", projectDir: "/p", dataDir: "/u/.agy" },
+      {
+        sessionId: S9,
+        conversation: "pending",
+        projectDir: "/p",
+        dataDir: "/u/.agy",
+      },
       ANTIGRAVITY_AGENT_DEF,
       { ...reported, ANTIGRAVITY_CONVERSATION_ID: "outer-conversation" },
     );

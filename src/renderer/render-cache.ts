@@ -79,7 +79,6 @@ import {
   type ByteCount,
 } from "../daemon/foundations/memory-limit.js";
 import { rendererFailureOf } from "../daemon/foundations/verb-error.js";
-import { deriveActionGates, type Gates } from "../daemon/foundations/gates.js";
 import { presetNames, presetRoot } from "../config/presets.js";
 import { resolveEffectiveGlobals } from "../config/effective-globals.js";
 import {
@@ -207,8 +206,6 @@ export interface RenderDeps<
     origin: RenderOrigin,
     session: SessionId,
   ) => ConfigRevision | null;
-  // The gates a load builds against (StateDeps).
-  gates: Gates;
   // What a view draws from (src/renderer/session-source.ts); a test drawing no
   // view's own payload passes SOURCES_NOTHING.
   source: SourceOf<S>;
@@ -230,9 +227,6 @@ export interface StateDeps {
   // Where the user's home is: a `~` in a plugin's data path names it.
   readonly locations: Locations;
   readonly sessionState: SessionStateRW;
-  // The gates a config's sessions click through, which a load builds once so a
-  // config that cannot gate fails there.
-  readonly gates: Gates;
   // The compile for a config's compile key. A cache shares one between every
   // entry whose config compiles alike (RenderCache's table); a one-shot load
   // has no other entry to share with and compiles its own.
@@ -742,7 +736,8 @@ function loadKey({ loaded, files, sources }: LoadOutput): string {
         ...plugins(loaded.installed),
         unreached: loaded.installed.unreached,
       } satisfies Projection<LoadedChain["installed"]>,
-      config: loaded.config,
+      // Gates not keyed: derived from the rest of the config, keyed here.
+      config: { ...loaded.config, gates: null },
       // [LAW:one-source-of-truth] Keyed by message: unlike a layer's own
       // diagnostics the drops ride the state, positions and all, so a state
       // kept across an edit that moved a drop would name the old line.
@@ -1004,13 +999,6 @@ function buildRenderState(
     const probe = registry.view();
     warnings.push(...declareDslVariables(config, probe, at, VIEW_SCOPE));
     probe.dispose();
-    // [LAW:no-silent-failure] The gates this config's sessions click through
-    // are derived from its action table on demand (`gates`),
-    // so nothing is installed here. They are built once now so an action
-    // table that cannot gate — a built-in key re-claimed, two actions that
-    // contradict each other on one key — fails this load, never the first
-    // click. Memoized on the config, so a load's later states pay nothing.
-    deriveActionGates(deps.gates, config);
   } catch (err) {
     registry.dispose();
     if (err instanceof ConfigError) warnings.push(...err.warnings);

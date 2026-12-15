@@ -26,7 +26,10 @@ import {
 } from "../../src/renderer/render-cache";
 import type { ViewSource } from "../../src/dsl/view-source";
 import { SessionState } from "../../src/renderer/session-state";
-import { sessionIdOf, type SessionId } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { locations } from "../../src/daemon/paths";
 import type { ConfigSnapshot, Layer } from "../../src/config/config-snapshot";
 import type { RenderOrigin } from "../../src/config-hint";
@@ -34,7 +37,6 @@ import type { LayerRole } from "../../src/config/layer-role";
 import { LEVEL_KEY } from "../../src/config/view-level";
 import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
-import { bareGates } from "../helpers/gates";
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { handedIn } from "../helpers/stored-state";
 
@@ -99,7 +101,6 @@ function levelCache(
       editRevision: () => null,
       clock: systemTimekeeper,
       locations: locations(HOST),
-      gates: bareGates(),
       sessionState,
       source,
       log: (_level, line) => {
@@ -289,7 +290,10 @@ describe("a session's bar at one saved level", () => {
         snapshot([
           padded("user", 1),
           padded("project", 2),
-          layer("local", { kind: "text", text: "{ globals: { padding: 'wide' } }" }),
+          layer("local", {
+            kind: "text",
+            text: "{ globals: { padding: 'wide' } }",
+          }),
         ]),
       );
       request(S1);
@@ -365,7 +369,11 @@ describe("a session's bar at one saved level", () => {
       request(S1);
       expect(cache.size).toBe(2);
       // A third entry evicts the oldest, the whole bar S1's view cuts.
-      const other = { projectDir: elsewhere, cwd: elsewhere, target: { source: "search" } } as const;
+      const other = {
+        projectDir: elsewhere,
+        cwd: elsewhere,
+        target: { source: "search" },
+      } as const;
       cache.configure(other, snapshot([padded("user", 1)]));
       cache.getOrCreate(other);
       expect(cache.size).toBe(1);
@@ -379,19 +387,28 @@ describe("a session's bar at one saved level", () => {
   // An open feed draws its session's level entry, and the access it shows
   // is read off the whole entry beneath it: pressure evicts neither.
   test("a pinned session keeps its level entry and the whole entry it cuts", () => {
-    const { cache, hold, request, drawn, logs } = levelCache(SOURCES_NOTHING, 2);
+    const { cache, hold, request, drawn, logs } = levelCache(
+      SOURCES_NOTHING,
+      2,
+    );
     const elsewhere = mkdtempSync(join(tmpdir(), "cc-candybar-level-"));
     try {
       cache.configure(origin(), THREE());
       hold(S1, "user");
       const level = request(S1);
       const unpin = cache.pin(S1);
-      const other = { projectDir: elsewhere, cwd: elsewhere, target: { source: "search" } } as const;
+      const other = {
+        projectDir: elsewhere,
+        cwd: elsewhere,
+        target: { source: "search" },
+      } as const;
       cache.configure(other, snapshot([padded("user", 1)]));
       cache.getOrCreate(other);
       expect(drawn(S1) === level).toBe(true);
       expect(cache.size).toBe(3);
-      expect(logs).toContainEqual(expect.stringMatching(/render-cache over budget/));
+      expect(logs).toContainEqual(
+        expect.stringMatching(/render-cache over budget/),
+      );
       unpin();
     } finally {
       cache.close();
@@ -464,7 +481,9 @@ describe("a session's bar at one saved level", () => {
       for (const _turn of [1, 2, 3]) cache.settleViews();
       expect(attempts).toBe(1);
       expect(
-        logs.filter((line) => line.startsWith('session view settle failed sid="s1"')),
+        logs.filter((line) =>
+          line.startsWith('session view settle failed sid="s1"'),
+        ),
       ).toHaveLength(1);
       expect(() => request(S1)).toThrow(/refused: render-cache compile built/);
       expect(attempts).toBe(2);

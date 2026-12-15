@@ -35,7 +35,6 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { instantOf } from "../../src/utils/instant";
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
-import { bareGates } from "./gates";
 import { locs } from "./host";
 import type { Locations } from "../../src/config/loader/chain-places";
 import {
@@ -178,7 +177,10 @@ export function sessionRig(
     readonly editRevision?: RenderDeps<SessionSource>["editRevision"];
   } = {},
 ) {
-  const providers = withTranscriptLanes({ ...fixedOwners(log, owners.ledger), ...owners });
+  const providers = withTranscriptLanes({
+    ...fixedOwners(log, owners.ledger),
+    ...owners,
+  });
   const sessionState = new SessionState();
   // The rig serves its one session, as a hand-off would.
   sessionState.take(SESSION, null, null);
@@ -201,7 +203,6 @@ export function sessionRig(
       locations,
       sessionState,
       watchers,
-      gates: bareGates(),
       log,
       source: sessionSource({
         sessionState,
@@ -231,28 +232,28 @@ export function rigHook(): ClaudeHookData {
   return {
     ...viewHook(PROJECT, SESSION),
     version: "1.15.0",
-      effort: { level: "xhigh" },
-      cost: {
-        total_cost_usd: 0.39,
-        total_duration_ms: 930_000,
-        total_api_duration_ms: 4_200,
-        total_lines_added: 512,
-        total_lines_removed: 88,
+    effort: { level: "xhigh" },
+    cost: {
+      total_cost_usd: 0.39,
+      total_duration_ms: 930_000,
+      total_api_duration_ms: 4_200,
+      total_lines_added: 512,
+      total_lines_removed: 88,
+    },
+    context_window: {
+      context_window_size: 1_000_000,
+      used_percentage: 76,
+      remaining_percentage: 24,
+      current_usage: {
+        input_tokens: 48_487,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
       },
-      context_window: {
-        context_window_size: 1_000_000,
-        used_percentage: 76,
-        remaining_percentage: 24,
-        current_usage: {
-          input_tokens: 48_487,
-          cache_creation_input_tokens: 0,
-          cache_read_input_tokens: 0,
-        },
-      },
-      rate_limits: {
-        five_hour: { used_percentage: 63, resets_at: NOW_SEC + 2 * 3600 },
-        seven_day: { used_percentage: 21, resets_at: NOW_SEC + 5 * 86400 },
-      },
+    },
+    rate_limits: {
+      five_hour: { used_percentage: 63, resets_at: NOW_SEC + 2 * 3600 },
+      seven_day: { used_percentage: 21, resets_at: NOW_SEC + 5 * 86400 },
+    },
   };
 }
 
@@ -274,13 +275,15 @@ export async function settledRequest(
   configFile: string,
   cleanups: Array<() => void>,
 ): Promise<SessionView<SessionSource>> {
-  const request = takenRequestOf(heardRequest(SESSION, PROJECT, {
-    hookData: rigHook(),
-    tmux: PANE,
-    // Fixed, so the payload the golden holds names no worker's directory.
-    env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: "/home/tester/.claude" },
-    args: ["cc-candybar", "--config", configFile],
-  }));
+  const request = takenRequestOf(
+    heardRequest(SESSION, PROJECT, {
+      hookData: rigHook(),
+      tmux: PANE,
+      // Fixed, so the payload the golden holds names no worker's directory.
+      env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: "/home/tester/.claude" },
+      args: ["cc-candybar", "--config", configFile],
+    }),
+  );
   const held = rig.served.config(request, () =>
     rig.cache.referenceSession(originOf(dir, dir, configFile), request),
   );

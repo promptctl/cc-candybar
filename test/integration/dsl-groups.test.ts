@@ -22,17 +22,14 @@ import { linkUrls } from "../helpers/frame";
 import { ownValidators } from "../helpers/ambient-chrome";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
+import { deriveActionValidators } from "../../src/config/gates/state-validators";
 import { ConfigError } from "../../src/config/dsl-loader";
 import { loadChain } from "../helpers/discovered-load";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { LayerRole } from "../../src/config/layer-role";
 import { effectsOf, landsAt } from "../helpers/click";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import {
-  LEVEL_KEY,
-  viewLevelOf,
-} from "../../src/config/view-level";
+import { LEVEL_KEY, viewLevelOf } from "../../src/config/view-level";
 
 const S1 = sessionIdOf("s1");
 
@@ -46,7 +43,11 @@ function groupsBar(source: string, sessionId = S1) {
   const { click } = rig;
   // Click the toggle whose URL writes `value` to `key` (a group toggle's
   // set-state), regardless of which row it rendered on.
-  const clickToggle = async (out: Frame, key: string, value: string): Promise<void> => {
+  const clickToggle = async (
+    out: Frame,
+    key: string,
+    value: string,
+  ): Promise<void> => {
     const url = linkUrls(out).find((u) =>
       effectsOf(u).some((e) => landsAt(rig.config, e, key, value)),
     );
@@ -82,8 +83,7 @@ describe("2de.4 — group sugar: toggle round trip", () => {
   });
 
   test("click opens: ▾ + body rendered; second click closes", async () => {
-    const { render, clickToggle, sessionState } =
-      groupsBar(DETAILS_SRC);
+    const { render, clickToggle, sessionState } = groupsBar(DETAILS_SRC);
     await clickToggle(render(), "groups.details", "details");
     expect(sessionState.get(S1, "groups.details")).toBe("details");
     const open = textOf(render());
@@ -414,7 +414,9 @@ describe("level groups", () => {
     const out = textOf(render());
     expect(out).toContain("OTHER-BODY");
     expect(out).not.toContain("CONFIRM-BODY");
-    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe("project");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe(
+      "project",
+    );
 
     await clickToggle(render(), "groups.saveMenu", "closed");
     expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe("every");
@@ -454,7 +456,10 @@ describe("level groups", () => {
         [{ role, path: `/${role}.json5` }],
         DEFAULT_DSL_CONFIG,
         { warned: () => {} },
-        { texts: () => levelGroup("").replace("level: 'user'", `level: '${level}'`) },
+        {
+          texts: () =>
+            levelGroup("").replace("level: 'user'", `level: '${level}'`),
+        },
       );
     expect(() => load("project", "user")).toThrow(
       /asks for the "user" level, which leaves out this project file/,

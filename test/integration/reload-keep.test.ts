@@ -18,7 +18,6 @@ import { SessionState } from "../../src/renderer/session-state";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { configHost } from "../helpers/config-host";
 import { type Timekeeper } from "../../src/time";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -79,7 +78,6 @@ function rig(
       editRevision: () => null,
       clock: opts.clock ?? systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
@@ -171,24 +169,26 @@ test("a kept state still carries the warning its build earned", () => {
   const r = rig();
   const text = `{ variables: { v: { kind: "template", template: "{{ if }}" } } }`;
   r.write(text);
-  expect(messagesOf(r.entry().lastWarnings).join("\n")).toContain(`Variable "v"`);
+  expect(messagesOf(r.entry().lastWarnings).join("\n")).toContain(
+    `Variable "v"`,
+  );
   r.write(`// a comment\n${text}`);
   expect(r.reload()).toBe("kept");
-  expect(messagesOf(r.entry().lastWarnings).join("\n")).toContain(`Variable "v"`);
+  expect(messagesOf(r.entry().lastWarnings).join("\n")).toContain(
+    `Variable "v"`,
+  );
 });
 
-test("a build that throws at its gates shows its own warning beside the error, and the old state stays", () => {
+test("a reload whose actions conflict is refused at load, and the old state stays", () => {
   const r = rig();
   r.write(CONFIG);
   const state = r.entry().state;
   r.write(`{
-  variables: { v: { kind: "template", template: "{{ if }}" } },
   actions: { a: { set: "k", to: "x" }, b: { set: "k", int: true } },
 }`);
   expect(r.reload()).toBe("failed");
   const entry = r.entry();
   expect(entry.lastError).toContain(`key "k"`);
-  expect(messagesOf(entry.lastWarnings).join("\n")).toContain(`Variable "v"`);
   expect(entry.state).toBe(state);
 });
 
@@ -250,7 +250,10 @@ test("a catch-up reloads the entry edited while its watch heard nothing, and lea
   r.write(CONFIG);
   r.open("s1");
   r.cache
-    .referenceSession(r.configs.at(other, other, otherFile), viewFacts(other, "s2"))
+    .referenceSession(
+      r.configs.at(other, other, otherFile),
+      viewFacts(other, "s2"),
+    )
     [Symbol.dispose]();
   const edited = r.entry().state;
   const kept = r.cache.getOrCreate(r.configs.at(other, other, otherFile)).state;

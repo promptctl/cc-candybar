@@ -25,9 +25,9 @@ import {
 import { mergeWithDefault } from "../../src/config/loader/merge";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import {
-  createKeyspace,
+  createGate,
   STATE_KEYS,
-} from "../../src/daemon/foundations/validator-registry";
+} from "../../src/config/gates/validator-registry";
 import { ConfigError } from "../../src/config/loader/diagnostics";
 
 const SCHEMA_PATH = path.resolve(
@@ -58,7 +58,10 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
     "fixed look",
     `{presets:{default:{fixedPlacements:{"candybar.menu":{shade:"muted",paletteStyle:"bar"}}}}}`,
   ],
-  ["WebKit terminals and window", `{globals:{nativeEngine:"webkit",juicedEngine:"webkit",tmuxEngine:"webkit",webEngine:"webkit"}}`],
+  [
+    "WebKit terminals and window",
+    `{globals:{nativeEngine:"webkit",juicedEngine:"webkit",tmuxEngine:"webkit",webEngine:"webkit"}}`,
+  ],
   [
     "rows-form root (merges by row name)",
     `{ segments: { a: { template: 'a' } }, root: { rows: { extra: { h: ['a'] } } } }`,
@@ -424,21 +427,27 @@ describe("authored picker values and their click destinations", () => {
           valid,
         ]);
       }
-      const keys = createKeyspace(
-        { unrestricted: (raw) => ({ ok: true, value: raw }) },
-        STATE_KEYS,
-        () => [],
-      );
-      expect(keys.gateFor({}).validate("unrestricted", value).ok).toBe(valid);
+      const unrestricted = {
+        unrestricted: (raw: string) => ({ ok: true as const, value: raw }),
+      };
+      const listing = (key: string, member: string) =>
+        createGate(
+          unrestricted,
+          [{ key, spec: { kind: "allow-list", allowed: [member] } }],
+          STATE_KEYS,
+        );
+      expect(
+        createGate(unrestricted, [], STATE_KEYS).validate("unrestricted", value)
+          .ok,
+      ).toBe(valid);
       if (valid) {
-        keys.register("picked", [value]);
-        expect(keys.gateFor({}).validate("picked", value)).toEqual({
+        expect(listing("picked", value).validate("picked", value)).toEqual({
           ok: true,
           value,
         });
       } else {
-        expect(() => keys.register("picked", [value])).toThrow();
-        expect(() => keys.register(value, ["chosen"])).toThrow();
+        expect(() => listing("picked", value)).toThrow();
+        expect(() => listing(value, "chosen")).toThrow();
       }
     },
   );

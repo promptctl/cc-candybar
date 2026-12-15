@@ -6,7 +6,7 @@ import { observable, runInAction } from "mobx";
 import { isEditModeKey, isNavigationKey } from "../config/session-key";
 import type { StateWrite } from "../config/disclosure-nest";
 import type { SessionStateRW } from "../renderer-interface/session-state";
-import type { Gate } from "../daemon/foundations/validator-registry";
+import type { Gate } from "../config/gates/validator-registry";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import type { SessionId } from "../daemon/foundations/session-id";
 import type { StoredMoves } from "./stored-moves";

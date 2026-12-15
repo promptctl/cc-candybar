@@ -37,6 +37,7 @@ import {
 } from "./dsl-types.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
 import { SYNTAX_ENGINE } from "./loader/syntax-engine.js";
+import { deriveActionGates } from "./gates/action-gates.js";
 import {
   compileTemplates,
   templateInputOf,
@@ -815,14 +816,15 @@ function judgeRenderable(
   };
   // [LAW:single-enforcer] The one refusal every stage throws through, so the
   // drops ride with whichever issue refuses the config.
+  const refuse = (): never => {
+    throw new ConfigError(
+      filePath,
+      [...issues, ...ctx.unplaced, ...ctx.inherited],
+      notices,
+    );
+  };
   const refuseIfIssues = (): void => {
-    if (issues.length > 0) {
-      throw new ConfigError(
-        filePath,
-        [...issues, ...ctx.unplaced, ...ctx.inherited],
-        notices,
-      );
-    }
+    if (issues.length > 0) refuse();
   };
   validateCrossReferences(ctx, merged, raw, presence);
   validateNoCycles(ctx, merged);
@@ -886,11 +888,17 @@ function judgeRenderable(
       resolveActionLayer(action),
     ]),
   );
-  const validated = {
+  const resolved = {
     ...withChrome,
     ...resolveVariableTypes(withChrome),
     actions,
-  } as ValidatedConfig;
+  };
+  const derived = deriveActionGates(resolved);
+  if (derived.kind === "conflict") {
+    issues.push(...derived.issues);
+    return refuse();
+  }
+  const validated = { ...resolved, gates: derived.gates } as ValidatedConfig;
   // [LAW:single-enforcer] Whether the config's templates build is the compile
   // stage's judgement, the very one the build runs: no text the loader takes
   // can make the build throw.

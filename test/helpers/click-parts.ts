@@ -35,7 +35,7 @@ import {
 import { bookedContext } from "./click";
 import { snapshotOf } from "./main-renderer";
 import { loadSnapshot } from "../../src/config/dsl-loader";
-import type { DslConfig } from "../../src/config/dsl-types";
+import type { DslConfig, ValidatedConfig } from "../../src/config/dsl-types";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { originKey } from "../../src/config-hint";
 import type { SessionBook } from "../../src/daemon/session-book";
@@ -51,8 +51,11 @@ function clickWorld(): HostWorld {
     ...NO_ACTS,
     configs: {
       ...NO_CONFIGS,
-      follow: (origins) => { followed = new Set(origins.map(originKey)); },
-      snapshotOf: (origin) => followed.has(originKey(origin)) ? fixture : null,
+      follow: (origins) => {
+        followed = new Set(origins.map(originKey));
+      },
+      snapshotOf: (origin) =>
+        followed.has(originKey(origin)) ? fixture : null,
     },
   };
 }
@@ -86,7 +89,7 @@ export function clickParts(
   const time = new TurnTime();
   const turnLog = new TurnLog();
   const menuIdle = new MenuIdle();
-  const delivered = new Map<string, DslConfig>();
+  const delivered = new Map<string, ValidatedConfig>();
   // A click's turn reads the verbs and, for its output, the open views'
   // subscriptions: this rig opens none.
   const parts = {
@@ -117,12 +120,15 @@ export function clickParts(
       managedFolders: () => [],
       referenceView: () => null,
       configure: (origin, snapshot) => {
-        const loaded = loadSnapshot(snapshot, HOST.home, DEFAULT_DSL_CONFIG, { warned: () => {} });
+        const loaded = loadSnapshot(snapshot, HOST.home, DEFAULT_DSL_CONFIG, {
+          warned: () => {},
+        });
         delivered.set(originKey(origin), loaded.config);
       },
       holdsConfig: (origin) => delivered.has(originKey(origin)),
       prune: (keep) => {
-        for (const key of delivered.keys()) if (!keep.has(key)) delivered.delete(key);
+        for (const key of delivered.keys())
+          if (!keep.has(key)) delivered.delete(key);
       },
       // No session renders here, so no view has anything to follow.
       settleViews: () => {},

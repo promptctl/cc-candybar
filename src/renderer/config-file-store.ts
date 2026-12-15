@@ -47,6 +47,7 @@ import {
 import { ConfigError, parseJson5Syntax } from "../config/loader/diagnostics.js";
 import type {
   DslConfig,
+  ValidatedConfig,
   Globals,
   LayoutNode,
   PresetDecl,
@@ -863,7 +864,7 @@ export function barAt(
   store: EditStore,
   layer: WriteLayer,
   at: ViewLevel,
-): DslConfig {
+): ValidatedConfig {
   const into = seenBy(layer, (file) => store.read(file));
   return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
 }
@@ -872,7 +873,11 @@ export function barAt(
 // view's own cut and loaded: the bar the view of that level draws.
 // [LAW:no-silent-failure] Files the bar at `at` draws that do not load refuse
 // the save, naming why, as that bar shows the same error.
-function barOver(into: Seen, text: string | null, at: ViewLevel): DslConfig {
+function barOver(
+  into: Seen,
+  text: string | null,
+  at: ViewLevel,
+): ValidatedConfig {
   try {
     return loadLayers(into, chainAt(layersOver(into, text), at)).config;
   } catch (e) {
