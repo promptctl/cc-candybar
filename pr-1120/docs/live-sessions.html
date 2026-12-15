@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf9f3">
+  <link rel="icon" href="../icon.svg">
+  <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+<title>Live sessions · cc-candybar</title>
+    <link rel="stylesheet" href="../article.css">
+    <script type="module" src="../reader.js"></script>
+</head>
+<body>
+<a class="skip" href="#article">Skip to main content</a>
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+</svg>
+<header class="wrap top">
+  <a class="brand" href="../"><img width="39" height="39" src="../icon.svg" alt="">cc-candybar</a>
+  <nav aria-label="Main">
+    <a href="../#demo">Live demo</a><a href="../#recipes">Recipes</a><a href="../?recipe=builder#demo" data-builder>Bar builder</a><a href="../docs/index.html">Docs</a>
+  </nav>
+  <a class="github" href="https://github.com/promptctl/cc-candybar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.9 1.3 1.9 1.3 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.1 0 0 1-.4 3.3 1.2a11.4 11.4 0 0 1 6 0c2.2-1.6 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.5.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>GitHub<svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+  </a>
+</header>
+<main class="wrap reading" id="article">
+    <aside>
+      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html" aria-current="page">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#fix-a-release-check-with-qwen">Fix a release check with Qwen</a><a href="#put-the-check-to-work">Put the check to work</a><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></nav>
+    </aside>
+    <article><div class="trail"><span class="eyebrow">Guide / Live sessions</span><a class="return" href="../?recipe=qwen#demo">Try the live example →</a></div>
+    <h1 id="live-sessions">Live sessions</h1><p>Watch Candybar respond to a coding agent in two ways. <a href="../?recipe=qwen#demo">Run Qwen</a> to fix a broken release check in this tab. <a href="../?recipe=claude#demo">Connect Claude Code</a> to follow a session you already have running on your computer.</p>
+<h2 id="fix-a-release-check-with-qwen"><a href="#fix-a-release-check-with-qwen">Fix a release check with Qwen</a></h2><p>A deploy script asked for <code>r42</code>. An HTTP probe returned 200, but the server still runs <code>r41</code>. The broken template compares the desired release to itself. A green bar can hide a failed rollout.</p>
+<ol>
+<li>Open <strong>Try Qwen</strong> and select <strong>Old release</strong>. Look at the HTTP result in the bar.</li>
+<li>Choose <strong>Run Qwen</strong>. The first run downloads roughly 870 MB of model weights, plus the runtime. <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> runs <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B</a> on your GPU. Browser caching can make later runs faster.</li>
+<li>Watch the tool calls, token counts and change to <code>config.json5</code>. After a successful run the bar should warn that the server still serves <code>r41</code>. Select <strong>Current</strong> to see a matching response, then <strong>No header</strong> to see an unknown release.</li>
+<li>Choose <strong>Get verified kit</strong>. Unpack the ZIP in a fresh directory. It contains the tested config, the deploy and health plugins, and the selected sample data. The seven checks cover the release rule on fixtures. They tell you nothing about the health of a real server.</li>
+</ol>
+<p>The model chooses among three tools. <strong>Read</strong> opens the release condition. <strong>Edit</strong> writes a comparison between a deployment field and a probe field. <strong>Test</strong> evaluates the current template with the same Go template library Candybar uses. Each result becomes input for the next decision. The model has seven calls and can fail. Give it a hint and try again, or inspect the <a href="../?recipe=rollout#demo">working release recipe</a>.</p>
+<p>The model and tools run locally in a worker. You need WebGPU with half-precision shader support, available GPU memory and access to the model downloads. No API key is required. Stop terminates the worker. Running again starts from the broken sample. Your hint and edits stay in the tab. The model can change only that comparison in the example.</p>
+<h2 id="put-the-check-to-work"><a href="#put-the-check-to-work">Put the check to work</a></h2><p>Set <code>env</code> and <code>release</code> in <code>plugins/deploy/deploy.json</code> from your deployment process. Configure your health endpoint to return its running version in the <code>X-Release-ID</code> header. From the unpacked directory, run the probe with your environment and endpoint.</p>
+<figure class="sample ">
+    <figcaption>bash<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>node plugins/health/probe.mjs production https://example.com/health</code></pre></figure>
+<p>The probe records one response. Run it again after each rollout. A staging response leaves a production check pending. A missing release ID leaves the release unknown. Use <a href="./segment-authoring.html#a-segment-another-program-ships-plugins">the plugin guide</a> to integrate the files with your existing layout.</p>
+<h2 id="follow-a-local-claude-code-session"><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a></h2><ol>
+<li>Start Claude Code and send a prompt so it has a transcript.</li>
+<li>Choose <strong>Connect Claude</strong> in the guide and download <code>candybar-connect.cjs</code>. You need Node.js 20.19 or newer. The file includes the viewer and its dependencies. You can <a href="../site/connector.ts">read the connector source</a> first.</li>
+<li>From the download directory, run the command below. Pick a session by number. You can also pass its ID, a unique ID prefix or a path ending in <code>.jsonl</code>.</li>
+</ol>
+<figure class="sample ">
+    <figcaption>bash<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>node candybar-connect.cjs</code></pre></figure>
+<ol start="4">
+<li>Open the printed <code>http://127.0.0.1</code> address and choose <strong>Connect</strong>. Work in Claude Code as usual. A tool appears while it is in flight and moves to the completed tally when Claude receives its result. A check mark on a tool means it returned, even if the command failed.</li>
+<li>Choose <strong>Disconnect</strong> to leave the last reading visible. Reconnect to read the selected session again. Use Ctrl+C in the connector terminal to stop the viewer. Run the command again to choose a different session.</li>
+</ol>
+<p>The connector follows one <a href="https://code.claude.com/docs/en/how-claude-code-works">Claude Code transcript</a> under <code>~/.claude/projects</code> or your configured <code>CLAUDE_CONFIG_DIR</code>. If the session is missing, check which directory Claude uses, or give the connector the file path. Sessions with transcript persistence disabled have no file to follow.</p>
+<p>The viewer is read-only. The socket carries model and usage information, timing, turn boundaries, tool names and IDs that associate responses and tool results. Prompt text, tool arguments, output, file contents and task descriptions stay out of the stream. The local page displays a layout based on the <a href="../examples/recipes/claude.json5">recorded fields</a>. It cannot send keystrokes, change Claude settings or establish current rate limits from a transcript. The hosted guide never connects to your machine.</p>
+<h2 id="trace-a-tool-from-call-to-cell"><a href="#trace-a-tool-from-call-to-cell">Trace a tool from call to cell</a></h2><p>The <a href="../site/ui/qwen.worker.ts">Qwen worker</a> runs the <a href="../site/repair.ts">tool loop</a>. The connector reads complete JSONL records and <a href="../site/activity.ts">selects activity fields</a> before sending them over the loopback socket. Both sources supply the same events to the <a href="../site/live-session.ts">browser session</a>.</p>
+<p>Pair every call with its result using the same ID. Two concurrent calls can complete in either order. Start a fresh turn on a prompt and keep tool completion separate from the outcome of a check. Candybar&#39;s ordinary activity segment reads this stream and draws the tally. For a persistent integration, see <a href="./feeder-authoring.html">authoring a feeder</a>.</p>
+
+    <div class="end"><a href="#article">Back to top ↑</a><a class="return" href="../?recipe=qwen#demo">Try the live example →</a></div></article></main>
+<footer class="wrap"><a class="brand" href="../"><img width="32" height="32" src="../icon.svg" alt="">cc-candybar</a>
+  <a href="https://github.com/promptctl/cc-candybar/blob/main/LICENSE">MIT license</a>
+  <a href="https://www.npmjs.com/package/@promptctl/cc-candybar">npm ↗</a>
+  <a href="https://github.com/promptctl/cc-candybar">GitHub ↗</a>
+  <a href="#top">Back to top ↑</a>
+</footer>
+<div role="status" id="notice"></div>
+<script><!-- gh-pages-multiplexer:nav-widget -->
+(function(){
+  var MANIFEST_URL = "../versions.json";
+  var INDEX_URL = "../_versions/";
+  var CURRENT = "pr-1120";
+  var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
+  var LABEL_TEMPLATE = "{version}";
+  var POSITION = "right 80%";
+  var COLOR = "#f97316";
+  var SHADOW_CSS = "\n:host { all: initial; }\n*, *::before, *::after { box-sizing: border-box; }\n.root {\n  --widget-bg: #ffffff;\n  --widget-bg-hover: #f6f8fa;\n  --widget-fg: #1f2328;\n  --widget-fg-muted: #656d76;\n  --widget-border: #d0d7de;\n  --widget-accent: #0969da;\n  --widget-accent-hover: #0550ae;\n  --widget-current-bg: #ddf4ff;\n  /* Handle colors — intentionally bright and theme-independent so the tab is obvious on any host page.\n     --handle-bg is overridden at runtime by the user's --widget-color when set. The hover state\n     uses CSS filter rather than a separate color variable, so it works for any base color. */\n  --handle-bg: #f97316;\n  --handle-fg: #ffffff;\n  /* Drawer geometry (single source of truth for the slide math). */\n  --panel-width: 240px;\n  --handle-width: 44px;\n  --peek: 10px;\n  /* Position and edge are runtime-configurable. The drawer's center sits on this y-line. */\n  --position-y: 80%;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 13px;\n  line-height: 1.4;\n  color: var(--widget-fg);\n}\n@media (prefers-color-scheme: dark) {\n  .root {\n    --widget-bg: #161b22;\n    --widget-bg-hover: #21262d;\n    --widget-fg: #e6edf3;\n    --widget-fg-muted: #8d96a0;\n    --widget-border: #30363d;\n    --widget-accent: #2f81f7;\n    --widget-accent-hover: #539bf5;\n    --widget-current-bg: #0c2d6b;\n  }\n}\n.drawer {\n  position: fixed;\n  /* The drawer's vertical center sits on --position-y (configurable; default 80%). */\n  top: var(--position-y);\n  display: flex;\n  flex-direction: row;\n  align-items: center;\n  z-index: 2147483647;\n  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);\n  will-change: transform;\n}\n@media (prefers-reduced-motion: reduce) {\n  .drawer { transition: none; }\n}\n/* [LAW:dataflow-not-control-flow] Edge variant is data: a class on the drawer picks\n   the right anchor + transform direction. No JS state-toggling for layout — only the\n   class assignment at construction time, then CSS does the rest. */\n.drawer.edge-right {\n  right: 0;\n  transform: translate(var(--panel-width), -50%);\n}\n.drawer.edge-right:hover:not(.open) {\n  transform: translate(calc(var(--panel-width) - var(--peek)), -50%);\n}\n.drawer.edge-right.open {\n  transform: translate(0, -50%);\n}\n.drawer.edge-left {\n  left: 0;\n  flex-direction: row-reverse;\n  transform: translate(calc(-1 * var(--panel-width)), -50%);\n}\n.drawer.edge-left:hover:not(.open) {\n  transform: translate(calc(-1 * (var(--panel-width) - var(--peek))), -50%);\n}\n.drawer.edge-left.open {\n  transform: translate(0, -50%);\n}\n.handle {\n  width: var(--handle-width);\n  background: var(--handle-bg);\n  color: var(--handle-fg);\n  border: none;\n  cursor: pointer;\n  /* Padding is content-driven; the icon and label have their own transitions and the\n     handle shrink-wraps to match (no min-height). */\n  padding: 8px 6px;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 0;\n  font-family: inherit;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n  flex: 0 0 auto;\n  transition: padding 180ms ease-out, filter 180ms ease-out;\n}\n/* [LAW:single-enforcer] Hover darkening uses CSS filter rather than a separate\n   --handle-bg-hover variable so it works for any user-provided color without forcing\n   the user to specify two shades. */\n.handle:hover { filter: brightness(0.92); }\n.handle:focus-visible {\n  outline: 2px solid #ffffff;\n  outline-offset: -4px;\n}\n/* Right-edge handle: rounded LEFT side (the side facing the viewport). */\n.drawer.edge-right .handle {\n  border-top-left-radius: 14px;\n  border-bottom-left-radius: 14px;\n  box-shadow: -4px 0 16px rgba(0,0,0,0.22), inset 1px 0 0 rgba(255,255,255,0.15);\n}\n/* Left-edge handle: rounded RIGHT side (the side facing the viewport). */\n.drawer.edge-left .handle {\n  border-top-right-radius: 14px;\n  border-bottom-right-radius: 14px;\n  box-shadow: 4px 0 16px rgba(0,0,0,0.22), inset -1px 0 0 rgba(255,255,255,0.15);\n}\n/* [LAW:dataflow-not-control-flow] Closed state shows a small icon only. Hover or open\n   state expands the icon and reveals the label. The CSS always applies, the difference\n   is data — the .open class and the :hover pseudo. No JS state-toggling for these. */\n.handle svg {\n  width: 12px;\n  height: 12px;\n  flex-shrink: 0;\n  display: block;\n  transition: width 180ms ease-out, height 180ms ease-out;\n}\n.drawer:hover .handle svg,\n.drawer.open .handle svg {\n  width: 22px;\n  height: 22px;\n}\n.handle .ver {\n  font-size: 11px;\n  line-height: 1.15;\n  max-width: 40px;\n  max-height: 0;\n  margin-top: 0;\n  opacity: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n  text-align: center;\n  transition: max-height 180ms ease-out, opacity 180ms ease-out, margin-top 180ms ease-out;\n}\n.drawer:hover .handle .ver,\n.drawer.open .handle .ver {\n  max-height: 16px;\n  margin-top: 6px;\n  opacity: 1;\n}\n.panel {\n  width: var(--panel-width);\n  max-height: 60vh;\n  overflow-y: auto;\n  background: var(--widget-bg);\n  color: var(--widget-fg);\n  border: 1px solid var(--widget-border);\n  padding: 12px;\n  flex: 0 0 auto;\n}\n.drawer.edge-right .panel {\n  border-right: none;\n  box-shadow: -8px 0 24px rgba(0,0,0,0.18);\n}\n.drawer.edge-left .panel {\n  border-left: none;\n  box-shadow: 8px 0 24px rgba(0,0,0,0.18);\n}\n.panel h2 { font-size: 13px; margin: 0 0 8px 0; font-weight: 600; }\n.index-link {\n  display: block;\n  padding: 8px 12px;\n  color: var(--widget-accent);\n  text-decoration: none;\n  border-radius: 6px;\n  margin-bottom: 4px;\n}\n.index-link:hover { background: var(--widget-bg-hover); }\n.index-link:focus-visible { outline: 2px solid var(--widget-accent); outline-offset: 2px; }\n.rows { display: flex; flex-direction: column; gap: 2px; }\n.row {\n  display: block;\n  padding: 8px 12px;\n  border-radius: 6px;\n  text-decoration: none;\n  color: var(--widget-fg);\n}\n.row:hover { background: var(--widget-bg-hover); }\n.row:focus-visible { outline: 2px solid var(--widget-accent); outline-offset: 2px; }\n.row .ver { font-weight: 600; }\n.row.current { background: var(--widget-current-bg); cursor: default; }\n.row .ref { font-family: ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; font-size: 12px; color: var(--widget-fg-muted); }\n.badge {\n  display: inline-block;\n  font-size: 10px;\n  padding: 1px 6px;\n  border-radius: 10px;\n  background: var(--widget-accent);\n  color: #fff;\n  margin-left: 6px;\n  vertical-align: middle;\n}\n.state { padding: 8px 12px; color: var(--widget-fg-muted); }\n@media (max-width: 600px) {\n  .root { --panel-width: calc(100vw - 72px); }\n}\n";
+  var SHADOW_HTML = "\n<div class=\"root\">\n  <div class=\"drawer\" role=\"region\" aria-label=\"Version switcher\">\n    <button class=\"handle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"gh-pm-nav-panel\" aria-label=\"Switch version\">\n      <span class=\"icon-slot\"><\/span>\n      <span class=\"ver\"><\/span>\n    <\/button>\n    <div class=\"panel\" id=\"gh-pm-nav-panel\" role=\"dialog\" aria-label=\"Versions\">\n      <h2>Versions<\/h2>\n      <a class=\"index-link\" href=\"\">← Index<\/a>\n      <div class=\"rows\"><div class=\"state\">Loading versions…<\/div><\/div>\n    <\/div>\n  <\/div>\n<\/div>\n";
+  if (customElements.get('gh-pm-nav')) return;
+  var GhPmNav = function(){};
+  GhPmNav.prototype = Object.create(HTMLElement.prototype);
+  function defineEl(){
+    class GhPmNav extends HTMLElement {
+      constructor(){
+        super();
+        var root = this.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>' + SHADOW_CSS + '</style>' + SHADOW_HTML;
+        this._root = root;
+        this._open = false;
+        this._loaded = false;
+        this._versions = null;
+        this._error = null;
+        this._drawer = root.querySelector('.drawer');
+        this._handle = root.querySelector('.handle');
+        this._panel = root.querySelector('.panel');
+        this._rows = root.querySelector('.rows');
+        this._indexLink = root.querySelector('.index-link');
+        this._indexLink.setAttribute('href', INDEX_URL);
+        // Inject custom icon SVG into the icon-slot. innerHTML in Shadow DOM does NOT
+        // execute scripts, so even malformed SVG is safe to render.
+        var iconSlot = root.querySelector('.handle .icon-slot');
+        if (iconSlot) { iconSlot.innerHTML = ICON_SVG; }
+        // Substitute {version} in the label template, then assign via textContent
+        // (no HTML interpretation).
+        var verSpan = root.querySelector('.handle .ver');
+        var labelText = LABEL_TEMPLATE.split('{version}').join(CURRENT);
+        if (verSpan) { verSpan.textContent = labelText; }
+        this._handle.setAttribute('aria-label', 'Switch version (current: ' + CURRENT + ')');
+        // Apply position: parse "<edge> <vertical%>" and set drawer class + CSS var.
+        var posParts = POSITION.trim().split(/\s+/);
+        var edge = (posParts[0] === 'left') ? 'left' : 'right';
+        var verticalY = posParts[1] || '80%';
+        this._drawer.classList.add('edge-' + edge);
+        var rootEl = root.querySelector('.root');
+        if (rootEl) {
+          rootEl.style.setProperty('--position-y', verticalY);
+          if (COLOR) { rootEl.style.setProperty('--handle-bg', COLOR); }
+        }
+        this._onDocClick = this._onDocClick.bind(this);
+        this._onKey = this._onKey.bind(this);
+        this._handle.addEventListener('click', this._toggle.bind(this));
+      }
+      _toggle(){
+        this._open ? this._close() : this._open_();
+      }
+      _open_(){
+        this._open = true;
+        this._drawer.classList.add('open');
+        this._handle.setAttribute('aria-expanded', 'true');
+        document.addEventListener('click', this._onDocClick, true);
+        document.addEventListener('keydown', this._onKey, true);
+        if (!this._loaded) { this._fetch(); }
+        var first = this._panel.querySelector('a, button, [tabindex]');
+        if (first) first.focus();
+      }
+      _close(){
+        this._open = false;
+        this._drawer.classList.remove('open');
+        this._handle.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('click', this._onDocClick, true);
+        document.removeEventListener('keydown', this._onKey, true);
+        this._handle.focus();
+      }
+      _onDocClick(e){
+        var path = e.composedPath ? e.composedPath() : [];
+        if (path.indexOf(this) === -1) { this._close(); }
+      }
+      _onKey(e){
+        if (e.key === 'Escape') { this._close(); }
+      }
+      _fetch(){
+        var self = this;
+        fetch(MANIFEST_URL).then(function(r){
+          if (!r.ok) throw new Error('manifest http ' + r.status);
+          return r.json();
+        }).then(function(data){
+          self._loaded = true;
+          self._versions = (data && data.versions) || [];
+          self._render();
+        }).catch(function(err){
+          self._loaded = true;
+          self._error = err;
+          self._render();
+        });
+      }
+      _render(){
+        if (this._error) {
+          this._rows.innerHTML = '<div class="state">Could not load versions</div>';
+          return;
+        }
+        var versions = this._versions || [];
+        var html = '';
+        for (var i = 0; i < versions.length; i++) {
+          var v = versions[i];
+          var name = String(v.version || '');
+          var ref = String(v.ref || '');
+          var isCurrent = (name === CURRENT);
+          var safeName = name.replace(/[&<>"']/g, function(c){
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+          });
+          var safeRef = ref.replace(/[&<>"']/g, function(c){
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+          });
+          if (isCurrent) {
+            html += '<div class="row current"><span class="ver">' + safeName + '</span><span class="badge">current</span><div class="ref">' + safeRef + '</div></div>';
+          } else {
+            html += '<a class="row" href="../' + encodeURIComponent(name) + '/"><span class="ver">' + safeName + '</span><div class="ref">' + safeRef + '</div></a>';
+          }
+        }
+        if (!html) { html = '<div class="state">No versions</div>'; }
+        this._rows.innerHTML = html;
+      }
+    }
+    customElements.define('gh-pm-nav', GhPmNav);
+  }
+  defineEl();
+  var el = document.createElement('gh-pm-nav');
+  (document.body || document.documentElement).appendChild(el);
+})();
+</script></body>
+</html>

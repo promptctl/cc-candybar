@@ -28,7 +28,7 @@
 </header>
 <main class="wrap reading" id="article">
     <aside>
-      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./segment-authoring.html" aria-current="page">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
+      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html" aria-current="page">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
       <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#the-decision-rule">The decision rule</a><a href="#step-1--the-script">Step 1 — the script</a><a href="#step-2--the-source-one-shell-variable-one-document">Step 2 — the source: one shell variable, one document</a><a href="#step-3--shaped-variables-what-a-dotted-path-reaches">Step 3 — shaped variables: what a dotted path reaches</a><a href="#step-4--the-template">Step 4 — the template</a><a href="#step-5--colour-a-ramp-over-one-field">Step 5 — colour: a ramp over one field</a><a href="#reshaping-a-bundled-segment-git">Reshaping a bundled segment: git</a><a href="#one-segment-many-placements-settings">One segment, many placements: settings</a><a href="#a-segment-another-program-ships-plugins">A segment another program ships: plugins</a><a href="#mistakes-and-the-errors-they-produce">Mistakes and the errors they produce</a><a href="#before-you-report-done">Before you report done</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Guide / Segments &amp; plugins</span><a class="return" href="../?recipe=checks#demo">Try the live example →</a></div>
@@ -834,6 +834,31 @@ mode&#39;s <code>✖</code> address it.</li>
 <p>The segment&#39;s <code>when</code>, <code>bg:</code> and <code>fg:</code> read the same <code>.settings</code> as its
 template. No variable may be named <code>settings</code> or <code>settings.&lt;x&gt;</code> — inside a
 segment that name is the placement&#39;s.</p>
+<h3 id="a-setting-by-address"><a href="#a-setting-by-address">A setting by address</a></h3><p>A file can set one placement&#39;s setting without writing any layout:
+<code>placements.&lt;id&gt;.&lt;segment&gt;.&lt;setting&gt;</code>. The id and segment name the
+placement wherever the bar places it, in every preset, so a repository&#39;s
+config can show one segment differently in that repository while the
+arrangement keeps following your own. An address the bar does not place
+sets nothing.</p>
+<p>When files disagree about one setting, the most specific file wins: local
+over project over your own config over the bundled default, whichever form
+each used. Within one file, the address wins over the same setting on a
+layout node. The bar&#39;s own cells have addresses too: their id and segment
+are both the cell&#39;s name, such as <code>&quot;candybar.fps&quot;</code>.</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">modelTag</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ if eq .settings.length &quot;short&quot; }}{{ trunc 4 .model.display_name }}{{ else }}{{ .model.display_name }}{{ end }}&#x27;</span>,
+      <span class="hljs-attr">settings</span>: {
+        <span class="hljs-attr">length</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;Length&quot;</span>, <span class="hljs-attr">domain</span>: [<span class="hljs-string">&quot;full&quot;</span>, <span class="hljs-string">&quot;short&quot;</span>], <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;full&quot;</span> },
+      },
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;modelTag&quot;</span>] },
+  <span class="hljs-attr">placements</span>: { <span class="hljs-attr">modelTag</span>: { <span class="hljs-attr">modelTag</span>: { <span class="hljs-attr">length</span>: <span class="hljs-string">&quot;short&quot;</span> } } },
+}</code></pre></figure>
 <p>Every placement also has built-in look settings. <code>theme</code> is
 the palette that placement renders in. It is <code>&quot;bar&quot;</code> (the bar&#39;s own theme,
 style included) or an installed theme name, which pins that placement to that
@@ -907,9 +932,8 @@ per setting hangs below the cell, one row each (a toggle for <code>&quot;bool&qu
 list, a <code>◀ ▶</code> stepper for <code>{ min, max }</code>, a list of loop toggles for <code>effect</code>, and for <code>theme</code> the theme picker,
 whose swatches show the available themes),
 bounded by the declaration. A change shows at once and is unsaved until <code>💾 save</code>, which
-writes it into that placement in the config file — a bare <code>&quot;modelTag&quot;</code>
-becomes <code>{ seg: &quot;modelTag&quot;, settings: { … } }</code>. One placement is configured at
-a time.</p>
+writes it at the placement&#39;s address in the config file of the level you save
+to (see below). One placement is configured at a time.</p>
 <p>Thresholds a <code>ramp</code> reads are settings too, and a ramp&#39;s stops must ascend.
 Say so in the declaration: <code>atLeast</code> names another range setting this one may
 never fall below. A placement whose values break it fails to load, and a

@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "fa8764c92429011a7007cd3e8e1f80de6215cc61",
-      "timestamp": "2026-12-15T11:32:23.379Z",
-      "commits": [
-        {
-          "sha": "fa8764c92429011a7007cd3e8e1f80de6215cc61",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-15T11:29:55Z",
-          "message": "chore(release): set `package.json` to 1.285.0\n\n## [1.285.0](https://github.com/promptctl/cc-candybar/compare/v1.284.2...v1.285.0) (2026-12-15)\n\n### Features\n\n* **settings:** a per-segment setting is held by address at every level ([#1123](https://github.com/promptctl/cc-candybar/issues/1123)) ([1e814ed](https://github.com/promptctl/cc-candybar/commit/1e814ed36fa2497729c0035836f0e136c81604a5))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "9aaf7d5efe29d8cc743d0a28d7dee2456d12e3db",
-      "timestamp": "2026-12-15T10:19:01.357Z",
+      "sha": "4649121ecaa2c7410a9c4c25507e6e24a5adc6f5",
+      "timestamp": "2026-12-15T12:40:34.488Z",
       "commits": [
         {
-          "sha": "9aaf7d5efe29d8cc743d0a28d7dee2456d12e3db",
+          "sha": "4649121ecaa2c7410a9c4c25507e6e24a5adc6f5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T10:17:34Z",
-          "message": "Merge 43402163a889a4a1f82199351fc2425bc5d88870 into 709450cb67488df1554ef532ad627ac782f0331d\n"
+          "timestamp": "2026-12-15T12:39:10Z",
+          "message": "Merge 1316e846aa010c55e89a61b76aab8812c9eafec5 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "1316e846aa010c55e89a61b76aab8812c9eafec5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T05:38:57-07:00",
+          "message": "feat(site): follow local Claude Code and run a tool-using Qwen release check in the browser\n\nDrive Candybar from observed model and tool events. Bundle a loopback-only reader for one selected transcript, run Qwen in an on-demand WebGPU worker and export its tested rollout rule.\n\nTracks candybar-docs-1n9k.ap4\n"
+        },
+        {
+          "sha": "433ee79cc61e8ec2715eadec26dd6c66f958bcb1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T05:19:14-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/candybar-guide\n"
         },
         {
           "sha": "43402163a889a4a1f82199351fc2425bc5d88870",
@@ -84,6 +83,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "fa8764c92429011a7007cd3e8e1f80de6215cc61",
+      "timestamp": "2026-12-15T11:32:23.379Z",
+      "commits": [
+        {
+          "sha": "fa8764c92429011a7007cd3e8e1f80de6215cc61",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-15T11:29:55Z",
+          "message": "chore(release): set `package.json` to 1.285.0\n\n## [1.285.0](https://github.com/promptctl/cc-candybar/compare/v1.284.2...v1.285.0) (2026-12-15)\n\n### Features\n\n* **settings:** a per-segment setting is held by address at every level ([#1123](https://github.com/promptctl/cc-candybar/issues/1123)) ([1e814ed](https://github.com/promptctl/cc-candybar/commit/1e814ed36fa2497729c0035836f0e136c81604a5))\n"
         }
       ]
     },

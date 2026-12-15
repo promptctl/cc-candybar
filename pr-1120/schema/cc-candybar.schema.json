@@ -904,6 +904,30 @@
                     {
                       "type": "object",
                       "properties": {
+                        "placement": {
+                          "type": "string"
+                        },
+                        "segment": {
+                          "type": "string"
+                        },
+                        "setting": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "placement",
+                        "segment",
+                        "setting",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
                         "preset": {
                           "type": "string"
                         },
@@ -2739,6 +2763,81 @@
           }
         },
         "additionalProperties": false
+      }
+    },
+    "placements": {
+      "type": "object",
+      "description": "Per-segment settings by placement id, then segment, then setting: `placements.<id>.<segment>.<setting>`. Sets one segment's setting without holding any part of the layout; within one file it ranks above the same setting on a layout node, and a more specific file ranks above both. An id no layout places sets nothing.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "propertyNames": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+              },
+              {
+                "enum": [
+                  "look:seam",
+                  "look:paletteStyle"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "look:paletteStyle": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+              "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+              "examples": [
+                "bar",
+                "vivid",
+                "style:bar"
+              ]
+            },
+            "effect": {
+              "type": "string",
+              "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+              "examples": [
+                "bar",
+                "wheel+shimmer"
+              ],
+              "anyOf": [
+                {
+                  "enum": [
+                    "bar",
+                    "none",
+                    "shimmer",
+                    "pulse",
+                    "sparkle",
+                    "wheel",
+                    "tide",
+                    "ember",
+                    "dapple"
+                  ]
+                },
+                {
+                  "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                }
+              ]
+            }
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
       }
     },
     "helpers": {

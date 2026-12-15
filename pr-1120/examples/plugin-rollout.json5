@@ -13,8 +13,8 @@
         {{- else if not $h.status }}offline\
         {{- else if or (lt $h.status 200) (ge $h.status 300) }}failed\
         {{- else if or (not (get $d "release")) (not (get $h "release")) }}unknown\
-        {{- else if ne $d.release $h.release }}previous\
-        {{- else }}verified{{ end }}',
+        {{- else if eq $d.release $h.release }}verified\
+        {{- else }}previous{{ end }}',
     },
   },
   segments: {

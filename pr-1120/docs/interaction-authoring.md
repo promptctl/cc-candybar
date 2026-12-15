@@ -959,7 +959,7 @@ truncates rather than staying reachable past a new edit).
 
 ### Apply a look with one undo step
 
-A `settings` action takes a nonempty list of absolute writes. Use a global setting's session key, or identify a placement by its preset, placement ID, segment name and setting. A bare placement uses its segment name as its ID. Values use the same string spellings as the controls.
+A `settings` action takes a nonempty list of absolute writes. Use a global setting's session key, or name a per-segment setting by its placement ID, segment name and setting. The write reaches every preset that places that ID and segment. A bare placement uses its segment name as its ID. A `preset` field is still accepted on such a write, but it no longer limits it to one preset. Values use the same string spellings as the controls.
 
 ```json5 check:pass
 {
@@ -967,8 +967,8 @@ A `settings` action takes a nonempty list of absolute writes. Use a global setti
   actions: {
     concert: { animate: 'reel', settings: [
       { key: 'shade', value: 'muted' },
-      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
-      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
+      { placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
+      { placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
     ] },
   },
   segments: {
