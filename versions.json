@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ea96d34c08a2b58b2798f375f1c0df29e0741118",
-      "timestamp": "2026-12-15T01:32:01.923Z",
-      "commits": [
-        {
-          "sha": "ea96d34c08a2b58b2798f375f1c0df29e0741118",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-15T01:30:00Z",
-          "message": "chore(release): set `package.json` to 1.284.1\n\n## [1.284.1](https://github.com/promptctl/cc-candybar/compare/v1.284.0...v1.284.1) (2026-12-15)\n\n### Bug Fixes\n\n* **test:** give the Chrome replays a timeout that covers a cold start and log each run's time ([#1114](https://github.com/promptctl/cc-candybar/issues/1114)) ([4f0eb81](https://github.com/promptctl/cc-candybar/commit/4f0eb8116887862843f7f61658553e1bf1d7fb85))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1113",
       "ref": "refs/pull/1113/merge",
-      "sha": "9d5cfcac3d761b01bd4c13a9dd47fb333b363d35",
-      "timestamp": "2026-12-15T01:29:50.662Z",
+      "sha": "9cb72b1cf28ce14388a0483f4f50cc115346e5a1",
+      "timestamp": "2026-12-15T01:34:10.176Z",
       "commits": [
         {
-          "sha": "9d5cfcac3d761b01bd4c13a9dd47fb333b363d35",
+          "sha": "9cb72b1cf28ce14388a0483f4f50cc115346e5a1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T01:28:35Z",
-          "message": "Merge 542809764c461d6a54c64402782b3619199140af into 2d4a0c62b8a1c37aa758a54bdc22086ee5aa6da2\n"
+          "timestamp": "2026-12-15T01:32:36Z",
+          "message": "Merge 965cf4a898861cebe16081ef31f27c9754b9bd3f into ea96d34c08a2b58b2798f375f1c0df29e0741118\n"
+        },
+        {
+          "sha": "965cf4a898861cebe16081ef31f27c9754b9bd3f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T18:32:33-07:00",
+          "message": "Merge branch 'main' into conditionals/config"
         },
         {
           "sha": "542809764c461d6a54c64402782b3619199140af",
@@ -210,6 +202,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:57:55-07:00",
           "message": "refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ea96d34c08a2b58b2798f375f1c0df29e0741118",
+      "timestamp": "2026-12-15T01:32:01.923Z",
+      "commits": [
+        {
+          "sha": "ea96d34c08a2b58b2798f375f1c0df29e0741118",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-15T01:30:00Z",
+          "message": "chore(release): set `package.json` to 1.284.1\n\n## [1.284.1](https://github.com/promptctl/cc-candybar/compare/v1.284.0...v1.284.1) (2026-12-15)\n\n### Bug Fixes\n\n* **test:** give the Chrome replays a timeout that covers a cold start and log each run's time ([#1114](https://github.com/promptctl/cc-candybar/issues/1114)) ([4f0eb81](https://github.com/promptctl/cc-candybar/commit/4f0eb8116887862843f7f61658553e1bf1d7fb85))\n"
         }
       ]
     },
