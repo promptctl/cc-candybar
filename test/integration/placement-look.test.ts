@@ -105,12 +105,12 @@ describe("the look settings every placement has", () => {
     const declared = settingsOf({}, EMPTY_DEFAULT.styles);
     expect(declared.variation).toEqual({
       label: "variation",
-      domain: [FOLLOW_BAR, ...VARIATION_NAMES],
+      domain: { kind: "words", words: [FOLLOW_BAR, ...VARIATION_NAMES] },
       default: FOLLOW_BAR,
     });
     expect(declared.shade).toEqual({
       label: "shade",
-      domain: [FOLLOW_BAR, ...SHADE_NAMES],
+      domain: { kind: "words", words: [FOLLOW_BAR, ...SHADE_NAMES] },
       default: FOLLOW_BAR,
     });
     expect(VARIATION_NAMES).not.toContain(FOLLOW_BAR);

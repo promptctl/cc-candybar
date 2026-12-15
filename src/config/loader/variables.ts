@@ -169,8 +169,7 @@ function usesResolvedLocals(
 }
 
 function resolveSegmentTypes(segment: SegmentDecl): ResolvedSegmentDecl {
-  const locals =
-    segment.vars === undefined ? undefined : resolveTypes(segment.vars);
+  const locals = resolveTypes(segment.vars);
   return usesResolvedLocals(segment, locals)
     ? segment
     : { ...segment, vars: locals };

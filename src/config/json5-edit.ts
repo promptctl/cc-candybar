@@ -306,11 +306,22 @@ export function followingKey(node: Node, key: string): string | null {
 
 /** The node at an object path, or undefined where any step is absent. */
 export function nodeAt(root: Node, path: readonly string[]): Node | undefined {
-  let node: Node | undefined = root;
+  let node = root;
   for (const key of path) {
-    node = node === undefined ? undefined : entryOf(node, key)?.value;
+    const entry = entryOf(node, key);
+    if (entry === undefined) return undefined;
+    node = entry.value;
   }
   return node;
+}
+
+// The object at an object path, where a member is added or removed.
+export function objectAt(
+  root: Node,
+  path: readonly string[],
+): ObjectNode | undefined {
+  const node = nodeAt(root, path);
+  return node?.kind === "object" ? node : undefined;
 }
 
 export function textOf(text: string, node: Node): string {
@@ -343,6 +354,7 @@ export function movableTextOf(text: string, node: Node): string {
 }
 
 // Every span inside `node` whose bytes are a string's — a value or a key.
+// Exhaustive by kind, so a new kind is a compile error here.
 function literalSpans(node: Node): readonly Span[] {
   switch (node.kind) {
     case "object":
@@ -351,7 +363,9 @@ function literalSpans(node: Node): readonly Span[] {
       return node.elements.flatMap(literalSpans);
     case "string":
       return [node.span];
-    default:
+    case "number":
+    case "boolean":
+    case "null":
       return [];
   }
 }
@@ -443,17 +457,15 @@ export function reindent(
   return valueText.split("\n").join(`${eol}${indent}`);
 }
 
+export type Path = readonly [string, ...string[]];
+
 /** `key: value` for a path's steps, nesting one object per intermediate step. */
-function entryText(
-  path: readonly string[],
-  valueText: string,
-  dialect: Dialect,
-): string {
-  const [head, ...rest] = path as [string, ...string[]];
+function entryText(path: Path, valueText: string, dialect: Dialect): string {
+  const [head, next, ...rest] = path;
   const inner =
-    rest.length === 0
+    next === undefined
       ? valueText
-      : `{\n  ${reindent(entryText(rest, valueText, dialect), "  ", "\n")}${dialect.trailingComma}\n}`;
+      : `{\n  ${reindent(entryText([next, ...rest], valueText, dialect), "  ", "\n")}${dialect.trailingComma}\n}`;
   return `${dialect.key(head)}: ${inner}`;
 }
 
@@ -499,25 +511,60 @@ interface LineEnd {
   readonly next: number;
 }
 
+// A member's own comma is the style a sibling added after it mirrors: a
+// member without one is given one before the sibling, and the sibling ends
+// as the member did.
+type Comma = "," | "";
+const ADDED: Readonly<Record<Comma, Comma>> = { ",": "", "": "," };
+
+// [LAW:dataflow-not-control-flow] The separator a removed member takes: its
+// own comma, or else the one before it. `afterComma` is where the member's
+// own separator ends.
+const REMOVE: Readonly<
+  Record<Comma, (text: string, span: Span, afterComma: number) => string>
+> = {
+  ",": (text, span, afterComma) => {
+    let end = afterComma;
+    while (end < text.length && text[end] === " ") end++;
+    return splice(text, span.start, end, "");
+  },
+  "": (text, span, afterComma) => {
+    let start = span.start;
+    while (start > 0 && (text[start - 1] === " " || text[start - 1] === "\t"))
+      start--;
+    return splice(
+      text,
+      text[start - 1] === "," ? start - 1 : span.start,
+      afterComma,
+      "",
+    );
+  },
+};
+
+// `afterComma` is the member's end when it has none.
+interface Trailer {
+  comma: Comma;
+  afterComma: number;
+  line: LineEnd | null;
+}
+
 /**
  * The bytes right after a member span: an optional comma, then the line's
  * end when the rest of the line holds nothing but an optional line comment,
  * else null.
  */
-function trailerAfter(
-  text: string,
-  end: number,
-): { commaEnd: number; line: LineEnd | null } {
+function trailerAfter(text: string, end: number): Trailer {
   let i = end;
   while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
-  const commaEnd = text[i] === "," ? i + 1 : -1;
-  if (commaEnd !== -1) i = commaEnd;
+  const comma: Comma = text[i] === "," ? "," : "";
+  i += comma.length;
+  const afterComma = comma === "" ? end : i;
   while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
   LINE_TRAILER.lastIndex = i;
   const m = LINE_TRAILER.exec(text);
-  if (m === null) return { commaEnd, line: null };
+  if (m === null) return { comma, afterComma, line: null };
   const next = i + m[0].length;
-  return { commaEnd, line: { at: next - m[1]!.length, next } };
+  return { comma, afterComma, line: { at: next - m[1]!.length, next } };
 }
 
 /**
@@ -528,21 +575,11 @@ function trailerAfter(
  * takes one adjacent comma and the spaces beside it.
  */
 function removeMember(text: string, span: Span): string {
-  const { commaEnd, line } = trailerAfter(text, span.end);
+  const { comma, afterComma, line } = trailerAfter(text, span.end);
   if (startsLine(text, span.start) && line !== null) {
     return splice(text, lineStartOf(text, span.start), line.next, "");
   }
-  if (commaEnd !== -1) {
-    let end = commaEnd;
-    while (end < text.length && text[end] === " ") end++;
-    return splice(text, span.start, end, "");
-  }
-  let start = span.start;
-  while (start > 0 && (text[start - 1] === " " || text[start - 1] === "\t")) {
-    start--;
-  }
-  if (text[start - 1] === ",") return splice(text, start - 1, span.end, "");
-  return splice(text, span.start, span.end, "");
+  return REMOVE[comma](text, span, afterComma);
 }
 
 /**
@@ -554,15 +591,15 @@ function removeMember(text: string, span: Span): string {
 function insertLineAfter(
   text: string,
   span: Span,
-  trailer: { commaEnd: number; line: LineEnd },
+  trailer: { readonly comma: Comma; readonly line: LineEnd },
   memberText: string,
   indent: string,
 ): string {
-  const hasComma = trailer.commaEnd !== -1;
-  const withComma = hasComma ? text : splice(text, span.end, span.end, ",");
-  const at = trailer.line.at + (hasComma ? 0 : 1);
+  const added = ADDED[trailer.comma];
+  const withComma = splice(text, span.end, span.end, added);
+  const at = trailer.line.at + added.length;
   const eol = eolOf(text);
-  const line = `${eol}${indent}${reindent(memberText, indent, eol)}${hasComma ? "," : ""}`;
+  const line = `${eol}${indent}${reindent(memberText, indent, eol)}${trailer.comma}`;
   return splice(withComma, at, at, line);
 }
 
@@ -599,7 +636,7 @@ function appendMember(
       `${eol}${inner}${reindent(memberText, inner, eol)}${dialect.trailingComma}${eol}${baseIndent}`,
     );
   }
-  const { commaEnd, line } = trailerAfter(text, last.span.end);
+  const { comma, afterComma, line } = trailerAfter(text, last.span.end);
   if (startsLine(text, last.span.start) && line !== null) {
     const indent = text.slice(
       lineStartOf(text, last.span.start),
@@ -608,15 +645,17 @@ function appendMember(
     return insertLineAfter(
       text,
       last.span,
-      { commaEnd, line },
+      { comma, line },
       memberText,
       indent,
     );
   }
-  const at = commaEnd === -1 ? last.span.end : commaEnd;
-  const sep = commaEnd === -1 ? ", " : " ";
-  const tail = commaEnd === -1 ? "" : ",";
-  return splice(text, at, at, `${sep}${memberText}${tail}`);
+  return splice(
+    text,
+    afterComma,
+    afterComma,
+    `${ADDED[comma]} ${memberText}${comma}`,
+  );
 }
 
 /**
@@ -626,14 +665,17 @@ function appendMember(
  */
 export function setValue(
   text: string,
-  path: readonly string[],
+  path: Path,
   valueText: string,
   dialect: Dialect,
 ): string {
-  if (path.length === 0) {
-    throw new Json5EditError("setValue needs a non-empty path", 0);
-  }
-  return setBelow(text, parseDocument(text), path, valueText, dialect);
+  const doc = parseDocument(text);
+  if (doc.kind !== "object")
+    throw new Json5EditError(
+      `cannot set ${path.join(".")}: the document is not an object`,
+      doc.span.start,
+    );
+  return setBelow(text, doc, path, valueText, dialect);
 }
 
 /**
@@ -646,18 +688,19 @@ export function setValue(
  */
 export function insertValue(
   text: string,
-  path: readonly string[],
+  path: Path,
   valueText: string,
   dialect: Dialect,
   precedes: string | null,
 ): string {
-  const parentPath = path.slice(0, -1);
-  const leaf = path[path.length - 1];
-  const parent = nodeAt(parseDocument(text), parentPath);
-  if (leaf === undefined || parent?.kind !== "object")
+  const doc = parseDocument(text);
+  const { parentPath, leaf } = splitLeaf(path);
+  const reached = nodeAt(doc, parentPath);
+  const parent = reached?.kind === "object" ? reached : undefined;
+  if (parent === undefined)
     throw new Json5EditError(
       `cannot insert ${path.join(".")}: its parent is not an object`,
-      parent?.span.start ?? 0,
+      (reached ?? doc).span.start,
     );
   if (entryOf(parent, leaf) !== undefined)
     throw new Json5EditError(
@@ -687,40 +730,36 @@ export function insertValue(
 // root — how a value lands inside an array element, which no key path names.
 function setBelow(
   text: string,
-  start: Node,
-  path: readonly string[],
+  node: ObjectNode,
+  path: Path,
   valueText: string,
   dialect: Dialect,
 ): string {
-  let node = start;
-  for (let i = 0; i < path.length; i++) {
-    if (node.kind !== "object") {
-      throw new Json5EditError(
-        `cannot set ${path.join(".")}: ${path.slice(0, i).join(".") || "the document"} is not an object`,
-        node.span.start,
-      );
-    }
-    const entry = entryOf(node, path[i]!);
-    if (entry === undefined) {
-      return appendMember(
-        text,
-        node,
-        entryText(path.slice(i), valueText, dialect),
-        dialect,
-      );
-    }
-    if (i === path.length - 1) {
-      const indent = indentOfLine(text, entry.keySpan.start);
-      return splice(
-        text,
-        entry.value.span.start,
-        entry.value.span.end,
-        reindent(valueText, indent, eolOf(text)),
-      );
-    }
-    node = entry.value;
+  const [head, next, ...rest] = path;
+  const entry = entryOf(node, head);
+  if (entry === undefined) {
+    return appendMember(
+      text,
+      node,
+      entryText(path, valueText, dialect),
+      dialect,
+    );
   }
-  throw new Json5EditError("unreachable: path exhausted", 0);
+  if (next === undefined) {
+    const indent = indentOfLine(text, entry.keySpan.start);
+    return splice(
+      text,
+      entry.value.span.start,
+      entry.value.span.end,
+      reindent(valueText, indent, eolOf(text)),
+    );
+  }
+  if (entry.value.kind !== "object")
+    throw new Json5EditError(
+      `cannot set ${path.join(".")}: ${head} is not an object`,
+      entry.value.span.start,
+    );
+  return setBelow(text, entry.value, [next, ...rest], valueText, dialect);
 }
 
 /**
@@ -733,23 +772,30 @@ function setBelow(
  * authored is `{}` once its last field is reset, never gone). An absent path
  * returns the text unchanged.
  */
-export function deleteValue(
-  text: string,
-  path: readonly string[],
-  keep = 0,
-): string {
-  if (path.length === 0) {
-    throw new Json5EditError("deleteValue needs a non-empty path", 0);
-  }
-  const parentPath = path.slice(0, -1);
-  const parent = nodeAt(parseDocument(text), parentPath);
-  const entry =
-    parent === undefined ? undefined : entryOf(parent, path[path.length - 1]!);
-  if (entry === undefined || parent?.kind !== "object") return text;
+export function deleteValue(text: string, path: Path, keep = 0): string {
+  const { parentPath, leaf } = splitLeaf(path);
+  const parent = objectAt(parseDocument(text), parentPath);
+  // A reset is idempotent: a value that was never set leaves the file as is.
+  const entry = parent && entryOf(parent, leaf);
+  if (parent === undefined || entry === undefined) return text;
   const pruned = removeMember(text, entry.span);
-  return parentPath.length > keep && parent.entries.length === 1
-    ? deleteValue(pruned, parentPath, keep)
+  const [above, ...aboveRest] = parentPath;
+  return above !== undefined &&
+    parentPath.length > keep &&
+    parent.entries.length === 1
+    ? deleteValue(pruned, [above, ...aboveRest], keep)
     : pruned;
+}
+
+// A path's last key, and the object path holding it.
+function splitLeaf([head, ...rest]: Path): {
+  readonly parentPath: readonly string[];
+  readonly leaf: string;
+} {
+  const [next, ...more] = rest;
+  if (next === undefined) return { parentPath: [], leaf: head };
+  const inner = splitLeaf([next, ...more]);
+  return { parentPath: [head, ...inner.parentPath], leaf: inner.leaf };
 }
 
 // ─── Layout tree edits on the authored (shape-grammar) tree ─────────────────
@@ -826,8 +872,8 @@ export function restagesFragment(node: Node): boolean {
 // it.
 function* nodesIn(
   node: Node,
-  bareAt: readonly string[] | null,
-): IterableIterator<{ node: Node; bareAt: readonly string[] | null }> {
+  bareAt: Path | null,
+): IterableIterator<{ node: Node; bareAt: Path | null }> {
   yield { node, bareAt };
   for (const array of childArraysOf(node)) {
     for (const child of array.elements) yield* nodesIn(child, null);
@@ -873,14 +919,18 @@ export function hasSegmentRef(root: Node, id: string): boolean {
 // inside it; every other byte, every other row, stays untouched. The rewrite
 // is only committed by an edit that then finds its target, so a miss leaves
 // the file as it was.
+type PlacementNode = Extract<Node, { kind: "string" }> | ObjectNode;
+
 function refAt(
   text: string,
-  rootPath: readonly string[],
+  rootPath: Path,
   id: string,
-): { text: string; ref: Node } | null {
+): { text: string; ref: PlacementNode } | null {
   const root = nodeAt(parseDocument(text), rootPath);
   if (root === undefined) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
+    // A placement is written as a name or an object.
+    if (node.kind !== "string" && node.kind !== "object") continue;
     if (placementIdOf(node) !== id) continue;
     if (bareAt === null) return { text, ref: node };
     const wrapped = setValue(
@@ -901,7 +951,7 @@ function refAt(
  */
 export function removeSegmentRef(
   text: string,
-  rootPath: readonly string[],
+  rootPath: Path,
   target: string,
 ): string | null {
   const hit = refAt(text, rootPath, target);
@@ -916,7 +966,7 @@ export function removeSegmentRef(
  */
 export function insertSegmentRef(
   text: string,
-  rootPath: readonly string[],
+  rootPath: Path,
   placement: { readonly seg: string; readonly id: string },
   anchor: string,
   relation: "before" | "after",
@@ -925,11 +975,11 @@ export function insertSegmentRef(
   if (hit === null) return null;
   const { text: src, ref } = hit;
   const newText = `{ seg: ${JSON.stringify(placement.seg)}, id: ${JSON.stringify(placement.id)} }`;
-  const { commaEnd, line } = trailerAfter(src, ref.span.end);
+  const { comma, line } = trailerAfter(src, ref.span.end);
   if (startsLine(src, ref.span.start) && line !== null) {
     const indent = src.slice(lineStartOf(src, ref.span.start), ref.span.start);
     return relation === "after"
-      ? insertLineAfter(src, ref.span, { commaEnd, line }, newText, indent)
+      ? insertLineAfter(src, ref.span, { comma, line }, newText, indent)
       : splice(
           src,
           ref.span.start,
@@ -952,7 +1002,7 @@ export function insertSegmentRef(
  */
 export function setPlacementSetting(
   text: string,
-  rootPath: readonly string[],
+  rootPath: Path,
   id: string,
   setting: string,
   valueText: string,

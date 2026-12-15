@@ -15,7 +15,10 @@ import {
   type AuthoredConfig,
   type Renderable,
 } from "../../../src/config/dsl-loader";
-import type { DslConfig, ValidatedConfig } from "../../../src/config/dsl-types";
+import type {
+  DslConfig,
+  ValidatedConfig,
+} from "../../../src/config/dsl-types";
 import { IDENTITY } from "@promptctl/rich-js";
 import { STYLE_FLOOR } from "../../../src/themes/policy";
 

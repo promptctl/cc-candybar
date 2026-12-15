@@ -25,6 +25,7 @@ import {
   Json5EditError,
   parseDocument,
   setValue,
+  type Path,
 } from "../config/json5-edit.js";
 import { PACKAGE_NAME } from "./currency.js";
 import { shellWord, singleQuoted } from "../shell-word.js";
@@ -71,7 +72,7 @@ export interface SettingsPlan {
 }
 
 // One value spliced at one key path of settings.json.
-type SettingsEdit = readonly [keyPath: readonly string[], value: unknown];
+type SettingsEdit = readonly [keyPath: Path, value: unknown];
 
 // The statusline a target's sessions run now, from its settings file as it
 // stands.

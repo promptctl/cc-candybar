@@ -25,6 +25,8 @@ import {
   type DslConfig,
   type RawDslConfig,
   type RawSegmentDecl,
+  resolveSegments,
+  type UnresolvedSegmentDecl,
   type SourcePath,
   type SourceVarDecl,
   type VariableDecl,
@@ -521,7 +523,7 @@ export function withDroppedPlacements(
         // A partial can bind an action exactly as template/bg/fg/when can —
         // its own calls must stand in for a dropped plugin's action too
         // (candybar-templates-zh8b.53s).
-        ...Object.values(seg.partials ?? {}),
+        ...Object.values(seg.partials),
       ])
     : [];
   const doMembers = anyTombstone
@@ -576,7 +578,7 @@ export function withDroppedPlacements(
   return {
     config: {
       ...config,
-      segments: { ...config.segments, ...standIns },
+      segments: { ...config.segments, ...resolveSegments(standIns) },
       // An action's copy reads the tombstone: the cell binding it renders ⚠
       // with the drop.
       actions: {
@@ -611,7 +613,7 @@ function standIn(
   name: string,
   cause: readonly string[],
   placements: readonly SegmentNode[],
-): DslConfig["segments"][string] {
+): UnresolvedSegmentDecl {
   const text = `⚠ ${name}: ${cause.join("; ")}`;
   const values = new Map<string, NonEmpty<SettingValue>>();
   for (const n of placements) {
@@ -642,11 +644,12 @@ function settingFor(
   const [first] = values;
   const numbers = values.filter((v) => typeof v === "number");
   return typeof first === "boolean"
-    ? { label, domain: "bool", default: first }
+    ? { label, domain: { kind: "bool" }, default: first }
     : typeof first === "number"
       ? {
           label,
           domain: {
+            kind: "range",
             min: Math.min(...numbers),
             max: Math.max(...numbers),
             step: 1,
@@ -655,7 +658,7 @@ function settingFor(
         }
       : {
           label,
-          domain: [...new Set(values.map(String))],
+          domain: { kind: "words", words: [...new Set(values.map(String))] },
           default: first,
         };
 }
@@ -859,10 +862,13 @@ function selfDepends(
   v: VariableDecl,
   named: (name: string) => string,
 ): VariableDecl {
-  return hasCacheField(v) && "depends_on" in v.cache
+  return hasCacheField(v) && v.cache.kind === "depends_on"
     ? ({
         ...v,
-        cache: { depends_on: v.cache.depends_on.map(named) },
+        cache: {
+          kind: "depends_on",
+          depends_on: v.cache.depends_on.map(named),
+        },
       } as VariableDecl)
     : v;
 }
@@ -964,7 +970,7 @@ function wrongScopeRefs(
     ),
   ];
   for (const [where, v] of variables) {
-    if (hasCacheField(v) && "depends_on" in v.cache)
+    if (hasCacheField(v) && v.cache.kind === "depends_on")
       for (const d of v.cache.depends_on)
         check(`${where}.cache.depends_on`, d, false);
   }

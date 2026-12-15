@@ -14,7 +14,7 @@
 // pull each other in.
 
 import type { VarType, VarValue } from "../../var-system/types";
-import type { DslConfig, VariableDecl } from "../../config/dsl-types";
+import type { AuthoredDslConfig, VariableDecl } from "../../config/dsl-types";
 
 // [LAW:one-source-of-truth] DEBUG_WHATS is the canonical list; DebugWhat is
 // *derived* from it via indexed access on the `as const` tuple type. Adding
@@ -109,4 +109,9 @@ export type DebugSnapshot =
       readonly what: "segments";
       readonly segments: readonly SegmentSnapshot[];
     }
-  | { readonly what: "config"; readonly config: DslConfig | null };
+  | { readonly what: "config"; readonly config: DebugConfig | null };
+
+// [LAW:types-are-the-program] The config as a file writes it: a renderer of
+// one build answers a host of another, so the snapshot carries the shape
+// every build reads, never what a loader resolves.
+export type DebugConfig = AuthoredDslConfig;

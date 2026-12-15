@@ -27,7 +27,7 @@ import {
   type RawDslConfig,
   type Root,
   type RootFragment,
-  type SegmentDecl,
+  type UnresolvedSegmentDecl,
   type SegmentNode,
   type SettingValue,
   type VariableDecl,
@@ -903,7 +903,7 @@ export function synthesizeGroupDecls(
 
   const variables: Record<string, VariableDecl> = {};
   const actions: Record<string, ActionDecl> = {};
-  const segments: Record<string, SegmentDecl> = {};
+  const segments: Record<string, UnresolvedSegmentDecl> = {};
   for (const g of groups) {
     const name = GROUP_NS + g.name;
     const { key, member } = groupState(g);

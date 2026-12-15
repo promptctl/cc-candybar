@@ -99,7 +99,7 @@ function buildTemplateGraph(cfg: DslConfig): {
     addNode(name, v, ["variables", name]);
   }
   for (const [segName, seg] of Object.entries(cfg.segments)) {
-    for (const [vName, v] of Object.entries(seg.vars ?? {})) {
+    for (const [vName, v] of Object.entries(seg.vars)) {
       addNode(`${segName}.${vName}`, v, ["segments", segName, "vars", vName]);
     }
   }
