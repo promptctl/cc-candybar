@@ -19,7 +19,7 @@ function describe(event: Observation): string {
 interface Props {
   guide: Guide;
   local: boolean;
-  restart: () => void;
+  restart: () => boolean;
 }
 
 export function Claude({ guide, local, restart }: Props) {
@@ -52,7 +52,7 @@ export function Claude({ guide, local, restart }: Props) {
           // The connector serves the UI and the producer from the same build.
           const packet: Packet = JSON.parse(data);
           if (packet.type === "error") return disconnect(packet.message);
-          if (packet.reset) restart();
+          if (packet.reset && !restart()) return disconnect("Could not reset the local session.");
           guide.record(packet.events);
           setSkipped((n) => (packet.reset ? 0 : n) + packet.skipped);
           setEvents((old) => [...(packet.reset ? [] : old), ...packet.events].slice(-4));

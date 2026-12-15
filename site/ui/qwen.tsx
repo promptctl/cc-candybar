@@ -183,7 +183,7 @@ export function Qwen({
           <strong className="added">✓ All checks passed. Try the responses below.</strong>
         )}
         {!checked && run === "passed" && "The config changed after this run."}
-        {run === "stopped" && (error || "Stopped. The last applied change is visible below.")}
+        {run === "stopped" && (error || "Stopped. Inspect the last change or reset the task.")}
       </div>
       <div className="probes" aria-label="Sample server responses" role="group">
         {probes.map(({ label, data }) => (

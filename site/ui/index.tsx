@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { diagnosticMessage as message } from "../../src/utils/describe-value";
 import catalog from "../catalog.json";
@@ -107,10 +107,6 @@ function App({ guide, files, library, local }: Props) {
   function apply(text: string, target = key, start?: number | LiveSource) {
     try {
       const notes = player.apply(text, start);
-      // A fresh session takes all its files, including plugins the visitor
-      // might enable in the editor. An edit keeps the current readings.
-      if (start !== undefined)
-        for (const name of Object.keys(library) as Plugin[]) guide.setData(name, reading(target, name));
       applied.current.set(target, text);
       setWarnings(notes);
       setError("");
@@ -123,11 +119,18 @@ function App({ guide, files, library, local }: Props) {
     }
   }
 
+  // [LAW:one-source-of-truth] Only switching or resetting a recipe replaces
+  // its samples. A fresh transcript leaves even custom plugin files intact.
+  function loadSamples(target: Recipe, values: typeof reading) {
+    for (const name of Object.keys(library) as Plugin[]) guide.setData(name, values(target, name));
+  }
+
   function load(target: Recipe, initial = false) {
     const { scenario } = guide;
     const start =
       target === "claude" || target === "qwen" ? target : Object.values(recipes[target].moments)[0];
     if (!apply(applied.current.get(target)!, target, start)) return;
+    loadSamples(target, reading);
     active.current = target;
     setKey(target);
     expand(false);
@@ -158,14 +161,18 @@ function App({ guide, files, library, local }: Props) {
     choose(target);
   }
 
+  // [LAW:one-source-of-truth] History restores the visitor's current samples,
+  // including plugin readings chosen after these listeners were installed.
+  const navigate = useEffectEvent(() => {
+    const target = requested();
+    if (target !== active.current) load(target);
+  });
+  const openBuilder = useEffectEvent((event: MouseEvent) => follow(event, "builder"));
   useLayoutEffect(() => {
     const stop = player.listen();
     load(key, true);
-    const onNavigation = () => {
-      const target = requested();
-      if (target !== active.current) load(target);
-    };
-    const build = (event: MouseEvent) => follow(event, "builder");
+    const onNavigation = () => navigate();
+    const build = (event: MouseEvent) => openBuilder(event);
     const link = document.querySelector<HTMLAnchorElement>("[data-builder]")!;
     link.addEventListener("click", build);
     window.addEventListener("popstate", onNavigation);
@@ -187,7 +194,7 @@ function App({ guide, files, library, local }: Props) {
     const original = files.get(key)!;
     commit(original);
     setSamples((old) => ({ ...old, [key]: undefined }));
-    for (const name of guide.describe(original).plugins) guide.setData(name, defaults(key, name));
+    loadSamples(key, defaults);
   }
 
   function build(change: RowChange) {

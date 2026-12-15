@@ -520,6 +520,19 @@ test("a tool-driven repair changes the rendered release, the exported kit and on
     const data = name => ({ data: JSON.parse(strFromU8(bundle["plugins/"+name+"/"+name+".json"])) });
     assert.equal(rule.evaluate({plugins:{deploy:data("deploy"), health:data("health")}}).join("").trim(), "previous");
 
+    // An aggregate scans the whole Claude projects directory. A fresh live
+    // source must be empty even if another session was just billing tokens.
+    const totals = "{root:{h:['model','today']}}";
+    guide.apply(totals, 64);
+    assert.ok(!text(await until("tokens")).includes("(0 tokens)"));
+    guide.apply(totals, "claude");
+    assert.ok(text(await until("tokens")).includes("(0 tokens)"));
+    guide.record([{ at: Date.now(), kind:"response", message:"m", request:"r", calls:[], model:"claude-sonnet-4-6",
+      usage:{ input_tokens:33,output_tokens:11,cache_read_input_tokens:0,cache_creation_input_tokens:0 } }]);
+    await until("44 tokens");
+    guide.apply(totals, "qwen");
+    assert.ok(text(await until("tokens")).includes("(0 tokens)"));
+
     guide.apply(examples.recipes.claude, "claude");
     guide.record([{ at: Date.now(), kind:"response", calls: [{id:"a",name:"Grep"}], model:"claude-sonnet-4-6" }]);
     const observed = text(await until("Grep"));

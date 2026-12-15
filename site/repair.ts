@@ -1,5 +1,6 @@
 import { createEngine, sprigDicts } from "@promptctl/go-template-js";
 import JSON5 from "json5";
+import { removeSegmentRef } from "../src/config/json5-edit";
 import { qwen, type Observation } from "./activity";
 
 // The guide supplies these readings to both the running bar and the test tool.
@@ -22,10 +23,14 @@ export function condition(source: string) {
 }
 
 // [LAW:one-source-of-truth] Introduce the bug in a copy of the actual
-// downloadable recipe. The model receives only that copy and test results.
+// downloadable recipe. The worker has no project directory or Git checkout.
 export function challenge(rollout: string) {
   if (!condition(rollout)) throw new Error("The rollout example is missing its release comparison.");
-  return rollout.replace(guard, "eq $d.release $d.release").replace('"directory", "gitaculous", ', "");
+  const source = ["directory", "gitaculous"].reduce(
+    (text, id) => removeSegmentRef(text, ["root"], id) ?? text,
+    rollout,
+  );
+  return source.replace(guard, "eq $d.release $d.release");
 }
 
 export function checkRelease(source: string) {

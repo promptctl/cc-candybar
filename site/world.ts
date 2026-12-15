@@ -107,8 +107,8 @@ programs.set("git", (args) => {
  * new session. (Deleting and recreating would not do: memfs hands the freed
  * inode to the next file, and the daemon would read on from its old offset.)
  */
-export function newTranscript(sessionId: string): string {
-  const dir = `${CLAUDE_DIR}/projects/-home-demo-code-tidepool`;
+export function newTranscript(sessionId: string, root = CLAUDE_DIR): string {
+  const dir = `${root}/projects/-home-demo-code-tidepool`;
   const file = `${dir}/${sessionId}.jsonl`;
   vol.mkdirSync(dir, { recursive: true });
   vol.writeFileSync(`${file}.next`, "");
@@ -121,8 +121,12 @@ export function appendTranscript(file: string, entries: readonly object[]): void
   vol.appendFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
 }
 
-export function discardTranscript(file: string): void {
-  vol.unlinkSync(file);
+// [LAW:decomposition] The usage reader scans an entire Claude directory for
+// today's totals. Each live session owns a directory, including its lifetime.
+export function observedProject(id: string) {
+  const root = `${HOME}/.sessions/${id}`;
+  const path = newTranscript(id, root);
+  return { root, path, close: () => vol.rmSync(root, { recursive: true }) };
 }
 
 export const pluginPath = (name: Plugin) => `${CONFIG_DIR}/plugins/${name}`;

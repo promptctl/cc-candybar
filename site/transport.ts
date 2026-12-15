@@ -49,7 +49,6 @@ import {
   CLAUDE_DIR,
   REPO,
   appendTranscript,
-  discardTranscript,
   installPlugin,
   setData,
   currentConfig,
@@ -120,7 +119,7 @@ const onClock = ({
 seedWorld(onClock(INITIAL_REPO) as RepoState);
 // [LAW:effects-at-boundaries] Each preview owns its daemon, session picks,
 // watchers and ephemeral stores. Seeking within a recording keeps them alive.
-function preview() {
+function preview(configDir = CLAUDE_DIR) {
   // [LAW:single-enforcer] The daemon and clock report failures to the same inbox.
   const world = daemonWorld(
     (host, clock) => new DaemonLog(daemonPaths(host).log, clock),
@@ -130,7 +129,7 @@ function preview() {
   // directory the world's own.
   const env = {
     ...plainEnvironment(host.env),
-    CLAUDE_CONFIG_DIR: CLAUDE_DIR,
+    CLAUDE_CONFIG_DIR: configDir,
   };
   const paths = daemonPaths(host);
   const adapters = productionAdapters(paths, world.log, world.clock);
@@ -458,10 +457,6 @@ startAt(0);
 function newSession(start?: number | LiveSource): void {
   const previous = current;
   const retired = start === undefined ? undefined : live;
-  current = preview();
-  void previous.daemon.close()
-    .then(() => { if (retired) discardTranscript(retired.path); })
-    .catch(error => console.error("Closing the previous preview failed", error));
   if (start !== undefined) {
     playing = false;
     trial = null;
@@ -472,6 +467,10 @@ function newSession(start?: number | LiveSource): void {
       live = new LiveSession(start);
     }
   }
+  current = preview(live?.project.root);
+  void previous.daemon.close()
+    .then(() => retired?.project.close())
+    .catch(error => console.error("Closing the previous preview failed", error));
   notify();
 }
 
