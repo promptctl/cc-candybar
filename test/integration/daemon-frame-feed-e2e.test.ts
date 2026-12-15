@@ -540,6 +540,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       {},
       args("toggle"),
     );
+    let firstAt = 0;
     let secondAt = 0;
     const frames = await framesOf(
       sockPath,
@@ -548,6 +549,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         // The click lands the moment the bar's first frame is in.
         await waitFor(() => received.length > 0, "the bar before the click");
         await click(sockPath, urlWriting(shut, "face", "open", TOGGLE_CONFIG));
+        firstAt = elapsed();
         await waitFor(() => received.length > 1, "the clicked bar");
         // A second click 100 ms after the first, inside the still period the
         // first one's frame started: it too is drawn within the feed's spacing,
@@ -565,12 +567,12 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     ]);
     // Measured from the click's answer, so a loop held up before it delays
     // both alike.
+    expect(frames[1]!.at - firstAt).toBeLessThan(FEED_PERIODS.still / 2);
     expect(frames[2]!.at - secondAt).toBeLessThan(FEED_PERIODS.still / 2);
-    // [LAW:no-ambient-temporal-coupling] The still bar's next frame falls due
-    // a period after its first STARTED drawing, which is after the
-    // subscription opened, so a frame in before a period from then can only be
-    // the click's.
-    expect(frames[1]!.at).toBeLessThan(FEED_PERIODS.still);
+    // [LAW:no-ambient-temporal-coupling] That both clicks reached the feed as
+    // interaction wakes is read from the feed's own count, not inferred from
+    // when frames arrived; the bounds above prove each was drawn at once.
+    expect(await closedSummary(env, "feed-click")).toMatch(/[ ,=]interaction:2[ ,]/u);
   });
 
   // A `watch_file` that names a file is polled, so its wake trails the write
@@ -1255,7 +1257,12 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(shows([frames[0]!], "⚠ 1")).toBe(false);
     const onset = frames.findIndex((frame) => shows([frame], "⚠ 1"));
     expect(onset).toBeGreaterThan(0);
-    expect(frames[onset]!.at - frames[onset - 1]!.at).toBeGreaterThan(500);
+    // [LAW:no-ambient-temporal-coupling] "No wake of its own" is read from
+    // the feed's own count of what woke it, not from when frames arrived: a
+    // late idle frame makes the next ordinary draw look like a wake.
+    // [LAW:one-source-of-truth] Every cause the feed counts reads 0, whatever
+    // the causes are; the list itself lives with the feed.
+    expect(await closedSummary(env, sid)).toMatch(/ woke=\w+:0(,\w+:0)* /u);
   });
 
   test("a frame records nothing: no session-state write", async () => {
