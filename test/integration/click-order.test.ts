@@ -75,11 +75,13 @@ function setup(
   const stats = new RuntimeStats(clock);
   const send = (verb: string, value: string, gone = () => false) =>
     replyTo(
-      parts,
+      {
+        parts,
+        timedOut: () => false,
+        accepted: stats.accept(),
+        clientLeft: gone,
+      },
       signedClick(verb, value) as Parameters<typeof replyTo>[1],
-      () => false,
-      stats.accept(),
-      gone,
     );
   // A click writing `theme`, then `endcaps`, as one dispatch.
   const dispatch = (theme: string, style: string) => {

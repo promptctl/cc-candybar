@@ -117,6 +117,7 @@ import type {
   Region,
 } from "../render/drawn-link.js";
 import type { PublishedRegion, WireFrame } from "../render/frame.js";
+import type { StripRows } from "../render/statusline-geometry.js";
 import type { ActivityInfo, ToolTally } from "../segments/activity.js";
 import type { AutoCompactWindow } from "../segments/autocompact.js";
 import type {
@@ -224,6 +225,7 @@ export interface WireBrands {
   readonly SessionId: (value: unknown) => SessionId;
   readonly SessionPicks: (value: Unbranded<SessionPicks>) => SessionPicks;
   readonly SlashLine: (value: unknown) => SlashLine;
+  readonly StripRows: (value: unknown) => StripRows;
   readonly Tick: (value: unknown) => Tick;
 }
 
@@ -623,6 +625,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "store",
   "stored",
   "strays",
+  "stripRows",
   "style",
   "styles",
   "subject",
@@ -992,7 +995,7 @@ const C123 = w.literal("task-threw");
 const C124 = w.literal("store-load");
 const C125 = w.literal("unclassified");
 const C126 = w.literal("saturated");
-const C127 = new Set(["windowIssue", "windowShown"]);
+const C127 = new Set(["windowIssue", "windowShown", "stripRows"]);
 const C128 = new Set(["origin", "config", "retained"]);
 const C129 = new Set(["projectDir", "cwd", "target"]);
 const C130 = w.literal("unknown");
@@ -1983,7 +1986,7 @@ function read_readonly_currentDir_string_readonly_proj(v: unknown) {
   return {
     currentDir: w.field(o, "currentDir", w.string),
     projectDir: w.field(o, "projectDir", w.string),
-    ...w.optional(o, "addedDirs", read_readonly_string),
+    addedDirs: w.field(o, "addedDirs", read_readonly_string),
   };
 }
 function read_readonly_id_string_readonly_displayName_(v: unknown) {
@@ -3027,11 +3030,15 @@ function read_DaemonFacts(v: unknown): DaemonFacts {
     held: w.field(o, "held", read_readonly_DaemonEvent),
   };
 }
+function read_StripRows(v: unknown): StripRows {
+  return BRANDS.StripRows(v);
+}
 function read_DisplayFacts(v: unknown): DisplayFacts {
   const o = w.closedFields(v, C127);
   return {
     windowIssue: w.field(o, "windowIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
+    ...w.optional(o, "stripRows", read_StripRows),
   };
 }
 function read_WorldState(v: unknown): WorldState {

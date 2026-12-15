@@ -47,7 +47,8 @@ export default {
   // The real hard ceiling on concurrent daemon subprocesses is the shared
   // pool in test/helpers/daemon-pool.ts (machine-global, so it also bounds
   // concurrent worktree runs); this cap additionally bounds baseline
-  // per-invocation resource pressure (brandon-daemon-lifecycle-gad.1).
+  // per-invocation resource pressure. It is a cap: the process tier lowers it
+  // (jest.process.config.js).
   maxWorkers: 4,
   globalTeardown: "<rootDir>/test/global-teardown.ts",
   preset: "ts-jest/presets/default-esm",

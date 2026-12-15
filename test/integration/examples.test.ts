@@ -68,7 +68,7 @@ describe("shipped examples load and render through the real cascade", () => {
     // it is to the real launcher until a process answers.
     const { launcher, spawner } = fixtureFakeLauncher(systemTimekeeper, {});
     spawner.program(() => true, hangs());
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     // [LAW:no-silent-failure] A variable that fails to declare is collected, not
     // thrown — surface it here so a broken example var fails the test loudly.

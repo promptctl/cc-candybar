@@ -89,6 +89,14 @@ export interface SessionFacts {
   readonly dataDir: string | undefined;
 }
 
+// [LAW:one-source-of-truth] The id of the conversation the session's agent
+// started, or undefined before it starts one: until then the session's id is
+// one cc-candybar made up, which the agent has never issued.
+export const conversationOf = (
+  session: Pick<SessionFacts, "conversation" | "sessionId">,
+): SessionId | undefined =>
+  session.conversation === "started" ? session.sessionId : undefined;
+
 // The variables an agent sets in the shells it spawns that name the session
 // and its directories, null for one it does not set.
 export interface SessionVariables {
@@ -119,10 +127,7 @@ export function sessionEnvironment(
   );
   return {
     ...rest,
-    ...set(
-      names.sessionId,
-      facts.conversation === "started" ? facts.sessionId : undefined,
-    ),
+    ...set(names.sessionId, conversationOf(facts)),
     ...set(names.projectDir, facts.projectDir),
     ...set(names.dataDir, facts.dataDir),
   };

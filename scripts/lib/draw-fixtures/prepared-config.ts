@@ -141,12 +141,7 @@ export function prepareSnapshot(
     launcher: world.launcher,
     clock: world.clock,
   });
-  const registry = new SourceRegistry(
-    store, SAMPLE_REGION,
-    config.globals.default_empty_value ?? "",
-    new SessionState(),
-    null,
-  );
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: config.globals.default_empty_value ?? "", sessionState: new SessionState() });
   const runs = collectedRuns(
     { sourceRuns, ledger },
     registry,

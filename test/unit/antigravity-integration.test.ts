@@ -23,6 +23,7 @@ import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import type { RenderHookData } from "../../src/utils/claude";
 
 import { ANTIGRAVITY_TRANSCRIPT_FORMAT } from "../../src/agents/antigravity-transcript";
+import { resumeLineOf } from "../../src/agents/launch";
 const AGY = ANTIGRAVITY_AGENT_DEF;
 const validateHookData = (hook: unknown) => validate(hook, AGY.hook);
 const parsedOf = (hook: unknown, parentPid?: number) =>
@@ -555,22 +556,31 @@ describe("Antigravity CLI transcript steps it cannot read", () => {
 });
 
 describe("Antigravity CLI resume and prompt detection", () => {
-  const workspace = {
-    project_dir: "/work/cc-candybar",
-    added_dirs: ["/work/other"],
-  };
+  const resume = (
+    conversation: "started" | "pending",
+    dataDir?: string,
+  ) =>
+    resumeLineOf(AGY, {
+      sessionId: CONV_ID,
+      conversation,
+      ...(dataDir !== undefined && { dataDir }),
+      workspace: { projectDir: "/work/cc-candybar", addedDirs: ["/work/other"] },
+    });
   test("resumes a conversation with agy --resume, and starts agy afresh before one", () => {
-    expect(AGY.resume?.(workspace, CONV_ID, undefined)).toBe(
+    expect(resume("started")).toBe(
       `cd /work/cc-candybar && agy --resume ${CONV_ID} --add-dir /work/other`,
     );
-    expect(AGY.resume?.(workspace, null, undefined)).toBe(
+    expect(resume("pending")).toBe(
       "cd /work/cc-candybar && agy --add-dir /work/other",
     );
   });
 
-  test("carries the session's app data directory", () => {
-    expect(AGY.resume?.(workspace, CONV_ID, "/opt/agy")).toBe(
+  test("carries the session's app data directory, started or resumed", () => {
+    expect(resume("started", "/opt/agy")).toBe(
       `cd /work/cc-candybar && ANTIGRAVITY_APP_DATA_DIR=/opt/agy agy --resume ${CONV_ID} --add-dir /work/other`,
+    );
+    expect(resume("pending", "/opt/agy")).toBe(
+      "cd /work/cc-candybar && ANTIGRAVITY_APP_DATA_DIR=/opt/agy agy --add-dir /work/other",
     );
   });
 
@@ -658,7 +668,7 @@ describe("The agent of a payload", () => {
         id: "codex",
         client: { kind: "feeder" },
         actions: { kind: "menu" },
-        resume: null,
+        launch: null,
       },
       by: "named",
     });

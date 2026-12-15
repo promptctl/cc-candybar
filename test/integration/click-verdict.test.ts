@@ -7,7 +7,9 @@ import {
   type HandledRequest,
   type Reply,
 } from "../../src/daemon/reply";
-import type { DaemonParts } from "../../src/daemon/daemon-parts";
+import type { ClickTarget, DaemonParts } from "../../src/daemon/daemon-parts";
+import { failureOf } from "../../src/daemon/foundations/host-failure";
+import { RendererDown } from "../../src/daemon/foundations/verb-error";
 import { rendererNameOf } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { RuntimeStats } from "../../src/daemon/stats";
@@ -74,7 +76,11 @@ function host(
     clock: systemTimekeeper,
     payloadProviders: {},
     frameFeeds: { latest: () => null },
-    rendererForClick: () => undefined,
+    // No renderer by the link's name is live, as the daemon says it.
+    rendererForClick: (name: string): ClickTarget =>
+      failureOf(
+        new RendererDown(`renderer ${name} has no statusline client's bundle`),
+      ),
     log: (_level: string, line: string) => events.push(line),
     ...clickParts(verbCtx, undefined, world),
   } as unknown as DaemonParts;
@@ -87,7 +93,12 @@ function host(
       parts,
       {
         kind: "url",
-        frame: { kind: "url", urlV, url, ...(actsOn === undefined ? {} : { actsOn }) },
+        frame: {
+          kind: "url",
+          urlV,
+          url,
+          ...(actsOn === undefined ? {} : { actsOn }),
+        },
       },
       () => false,
       new RuntimeStats(systemTimekeeper).accept(),
@@ -107,7 +118,10 @@ test("a forged copy link is refused at once, saying why, and the clipboard is un
   for (const url of [forged, COPY]) {
     const answered = await h.frame(url);
     expect(answered.told.when).toBe("at-once");
-    expect(toldAtOnce(answered)).toMatchObject({ ok: false, code: "BAD_REQUEST" });
+    expect(toldAtOnce(answered)).toMatchObject({
+      ok: false,
+      code: "BAD_REQUEST",
+    });
     await answered.told.land();
   }
   expect(h.copied).toEqual([]);
@@ -120,7 +134,10 @@ test("a signed link with an invalid session is refused in the forwarder verdict"
   const url = TEST_SIGNER.signLink("cc-candybar://undo/%C0");
   const answered = await h.frame(url);
 
-  expect(toldAtOnce(answered)).toMatchObject({ ok: false, code: "BAD_REQUEST" });
+  expect(toldAtOnce(answered)).toMatchObject({
+    ok: false,
+    code: "BAD_REQUEST",
+  });
   await answered.told.land();
   expect(h.events).toEqual([expect.stringContaining("outcome=bad-request")]);
   expect(h.events[0]).toContain("verb=undo");
@@ -134,7 +151,10 @@ test("a click bench's link is refused for its verb before any renderer, on an ev
   const { link, signed } = benchLink(TEST_SIGNER, "bench-run-0");
   const answered = await h.frame(signed);
 
-  expect(toldAtOnce(answered)).toMatchObject({ ok: false, code: "BAD_REQUEST" });
+  expect(toldAtOnce(answered)).toMatchObject({
+    ok: false,
+    code: "BAD_REQUEST",
+  });
   await answered.told.land();
   expect(h.events).toHaveLength(1);
   const event = fieldsOf(h.events[0]!);
@@ -270,20 +290,23 @@ describe("a frame that asks for its acts on the desktop", () => {
     expect(h.copied).toEqual([]);
   });
 
-  test.each(["mars", null])("a frame naming %p as its destination is refused, and acts nowhere", async (destination) => {
-    const h = host();
-    const answered = await h.frame(
-      TEST_SIGNER.signLink(COPY),
-      URL_FRAME_VERSION,
-      destination,
-    );
-    expect(toldAtOnce(answered)).toMatchObject({
-      ok: false,
-      error: expect.stringContaining(String(destination)),
-    });
-    await answered.told.land();
-    expect(h.copied).toEqual([]);
-  });
+  test.each(["mars", null])(
+    "a frame naming %p as its destination is refused, and acts nowhere",
+    async (destination) => {
+      const h = host();
+      const answered = await h.frame(
+        TEST_SIGNER.signLink(COPY),
+        URL_FRAME_VERSION,
+        destination,
+      );
+      expect(toldAtOnce(answered)).toMatchObject({
+        ok: false,
+        error: expect.stringContaining(String(destination)),
+      });
+      await answered.told.land();
+      expect(h.copied).toEqual([]);
+    },
+  );
 
   test("a version 1 frame, whose writer reads no verdict to carry the acts, is refused and acts nowhere", async () => {
     const h = host();

@@ -267,7 +267,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             case .hidden: placement = .hidden
             case .inset:
                 guard let x = value.column, let y = value.row, let width = value.width, let height = value.height,
-                      x >= 0, y >= 0, width > 0, height > 0 else { throw LocationFailure("Invalid reserved tmux pane bounds") }
+                      x >= 0, y >= 0, width > 0, height > 0 else { throw LocationFailure("Invalid statusline cell bounds") }
                 placement = .inset(column: x, row: y, width: width, height: height)
             }
             align()

@@ -72,7 +72,7 @@ function renderPair(
     sessionState.set(SESSION, key, value);
   }
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   try {
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     const { segments } = drawPayload(

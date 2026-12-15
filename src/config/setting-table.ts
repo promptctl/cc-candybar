@@ -71,11 +71,11 @@ export interface SettingRow {
 export function dealOptions(
   row: SettingRow,
   domains: Parameters<typeof controlOptions>[1],
-): readonly string[] | undefined {
+): readonly string[] {
   const options = controlOptions(row.domain, domains);
   if (row.look === undefined) return options;
   const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
-  return options?.filter((name) => name !== inherit);
+  return options.filter((name) => name !== inherit);
 }
 
 export function memberDomainOf(

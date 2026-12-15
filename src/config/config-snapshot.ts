@@ -4,6 +4,7 @@
 // (docs/design/host-and-renderer.md §7)
 
 import type { LayerRole } from "./layer-role.js";
+import { draws, type ViewLevel } from "./view-level.js";
 import type { PluginScope } from "./loader/plugin-scope.js";
 import type { Advisory } from "./loader/diagnostics.js";
 import type { Checkout } from "../utils/git-root.js";
@@ -78,6 +79,58 @@ export function revisionOf(snapshot: ConfigSnapshot): ConfigRevision {
     >),
     load,
   };
+}
+
+// [LAW:no-shared-mutable-globals] exception: a memo this function alone
+// writes, keyed weakly by revisions, which are immutable. A cut is a pure
+// function of its revision and level, so the map holds nothing a recompute
+// would not give, and a revision's cuts go when it does.
+const cuts = new WeakMap<
+  ConfigRevision,
+  Map<ViewLevel, ConfigRevision | null>
+>();
+
+// [LAW:one-source-of-truth] THE cut: the chain drawn at `level`, every layer
+// it does not draw as though its file held nothing, which is what the levels
+// up to `level` give. A cut layer keeps its role and path, so every file a
+// write or a link names is still in the chain, and a plugin it lists goes
+// with it, since a load skips an absent layer. The plugins found beside the
+// chain are no layer of it, so they stay: they are no saved level, and a save
+// never writes them. The view draws by it, and a save judges the picks by it
+// at the level the session draws, so a save compares against the bar it was
+// drawn on.
+export function chainAt(
+  chain: readonly Layer[],
+  level: ViewLevel,
+): readonly Layer[] {
+  return chain.map(
+    (layer): Layer =>
+      draws(level, layer.role)
+        ? layer
+        : { ...layer, content: { kind: "absent" }, listed: {} },
+  );
+}
+
+// The revision drawn at `level`, or null when the level leaves out no file the
+// revision holds: drawing there is drawing the whole bar. Taken once per
+// revision and level.
+export function cutAt(
+  revision: ConfigRevision,
+  level: ViewLevel,
+): ConfigRevision | null {
+  const held =
+    cuts.get(revision) ?? new Map<ViewLevel, ConfigRevision | null>();
+  cuts.set(revision, held);
+  const known = held.get(level);
+  if (known !== undefined) return known;
+  const { snapshot } = revision;
+  const cut = snapshot.chain.some(
+    (layer) => !draws(level, layer.role) && layer.content.kind !== "absent",
+  )
+    ? revisionOf({ ...snapshot, chain: chainAt(snapshot.chain, level) })
+    : null;
+  held.set(level, cut);
+  return cut;
 }
 
 // The identity of what a load reads. An absent layer counts by its role alone:

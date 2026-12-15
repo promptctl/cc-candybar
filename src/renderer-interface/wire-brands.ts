@@ -9,6 +9,7 @@
 import path from "path-browserify";
 import { parseSessionId } from "../daemon/foundations/session-id.js";
 import { byteCountOf } from "../daemon/foundations/memory-limit.js";
+import { stripRowsOf } from "../render/statusline-geometry.js";
 import { placementSeedOf } from "../config/layout-ops.js";
 import {
   CHECKOUT_PATH_RULE,
@@ -69,6 +70,7 @@ export const BRANDS: WireBrands = {
   },
   RegionalSettings: (value) => minted(value, regionOf),
   ByteCount: (value) => minted(number(value), byteCountOf),
+  StripRows: (value) => minted(number(value), stripRowsOf),
   PlacementSeed: (value) => minted(string(value), placementSeedOf),
   CheckoutPath: (value) =>
     checkoutPathOf(string(value)) ??

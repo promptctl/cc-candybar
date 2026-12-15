@@ -107,7 +107,7 @@ async function bar(
   const sessionState = new SessionState();
   sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const render = (): Frame =>
     drawPayload(

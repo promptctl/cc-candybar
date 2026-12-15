@@ -105,6 +105,7 @@ function localLink(
     },
   };
   return {
+    kind: "windowless",
     renderer,
     // [LAW:single-enforcer] Each turn timed around its answer, on the host's
     // clock, which the renderer's process is.
@@ -112,6 +113,7 @@ function localLink(
       built ??= build();
     },
     arm: () => {},
+    suspend: () => {},
     restart: async () => {
       const previous = built;
       built = null;

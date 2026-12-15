@@ -20,6 +20,7 @@ import { clickValue } from "../../click/wire-value.js";
 import {
   DIRECTIONS,
   type ContainerNode,
+  type GroupSugarDecl,
   type Direction,
   type InsertCell,
   type LayoutNode,
@@ -50,6 +51,8 @@ import {
 import { findKeyLine } from "./diagnostics.js";
 import { reservedNamespaceCollisions } from "./reserved-namespace.js";
 import { GROUP_NS, isReservedName } from "../reserved-names.js";
+import { LAYER_ROLES, type LayerRole } from "../layer-role.js";
+import { LEVEL_KEY, draws, levelMember } from "../view-level.js";
 import {
   describeType,
   describeValue,
@@ -363,6 +366,7 @@ export const validateRoot = (
       ...(group.open !== undefined && { open: group.open }),
       ...(group.direction !== undefined && { direction: group.direction }),
       ...(group.key !== undefined && { key: group.key }),
+      ...(group.level !== undefined && { level: group.level }),
       ...(group.bg !== undefined && { bg: group.bg }),
       ...(group.fg !== undefined && { fg: group.fg }),
       ...(group.when !== undefined && { when: group.when }),
@@ -656,6 +660,17 @@ function groupKeySpec(): FieldSpec<string> {
         });
         return undefined;
       }
+      // [LAW:single-enforcer] The level key is held by level groups alone,
+      // whose rules (a file the level draws, starting closed) are checked
+      // where `level` is.
+      if (v === LEVEL_KEY) {
+        ctx.issues.push({
+          path: `${path}.${field}`,
+          message: `a group "key" cannot be the level key "${LEVEL_KEY}" — a group that asks for a level declares "level" instead`,
+          line: findKeyLine(ctx.source, ["root"]),
+        });
+        return undefined;
+      }
       return v;
     },
   };
@@ -665,7 +680,9 @@ function groupKeySpec(): FieldSpec<string> {
 // everything its synthesized artifacts derive from. `direction` arranges the
 // BODY (the children container) — the toggle row always stacks above it;
 // `key` opts sibling groups into one accordion (shared key ⇒ one open at a
-// time); `open` picks the key's initial state; `bg`/`fg` paint the toggle
+// time); `level` makes the group ask for its session's bar drawn at that
+// saved level while it is open (view-level.ts); `open` picks the key's
+// initial state; `bg`/`fg` paint the toggle
 // segment; `when` gates the whole group (toggle included); `distribution`
 // is the BODY container's placer field (dsl-types ContainerNode), since the
 // body is the container the group's children are placed in.
@@ -676,6 +693,7 @@ interface GroupNodeInput {
   readonly open?: boolean;
   readonly direction?: Direction;
   readonly key?: string;
+  readonly level?: LayerRole;
   readonly bg?: string;
   readonly fg?: string;
   readonly when?: string;
@@ -716,6 +734,7 @@ const GROUP_SCHEMA: RecordSchema<GroupNodeInput> = {
     open: optionalBooleanSpec(),
     direction: optionalEnumSpec(DIRECTIONS),
     key: groupKeySpec(),
+    level: optionalEnumSpec(LAYER_ROLES),
     bg: optionalStringSpec(),
     fg: optionalStringSpec(),
     when: optionalStringSpec(),
@@ -724,11 +743,19 @@ const GROUP_SCHEMA: RecordSchema<GroupNodeInput> = {
   },
 };
 
-// The state key a group toggles: the explicit shared `key` (accordion) or the
-// group's own derived key (independent toggle). One value selects the behavior
-// — no accordion mode [LAW:dataflow-not-control-flow].
-function groupStateKey(g: { name: string; key?: string }): string {
-  return g.key ?? GROUP_NS + g.name;
+// The state key a group toggles and the member it holds there while open:
+// the explicit shared `key` (accordion) or the group's own derived key
+// (independent toggle), holding the group's name. One value selects the
+// behavior — no accordion mode [LAW:dataflow-not-control-flow]. A level group
+// holds the level key, so every level group is one accordion: a session
+// draws at one level at a time, the one asked for last.
+function groupState(g: { name: string; key?: string; level?: LayerRole }): {
+  readonly key: string;
+  readonly member: string;
+} {
+  return g.level === undefined
+    ? { key: g.key ?? GROUP_NS + g.name, member: g.name }
+    : { key: LEVEL_KEY, member: levelMember(g.level, g.name) };
 }
 
 // [LAW:one-source-of-truth] Lower a group to the canonical grammar: the toggle
@@ -744,7 +771,7 @@ function lowerGroup(g: GroupNodeInput): LayoutNode {
   const ref = GROUP_NS + g.name;
   return disclosureNode(
     ref,
-    { variable: ref, key: groupStateKey(g), member: g.name },
+    { variable: ref, ...groupState(g) },
     {
       kind: "container",
       direction: g.direction ?? "vertical",
@@ -781,6 +808,9 @@ function groupIssue(ctx: ValidateCtx, path: string, message: string): void {
 export function synthesizeGroupDecls(
   ctx: ValidateCtx,
   out: Mutable<RawDslConfig>,
+  // The level of the file being parsed, or null for one beneath every level
+  // (the bundled default), which a bar at any level draws.
+  file: LayerRole | null,
 ): void {
   // [LAW:single-enforcer] The disclosure primitive's shared reserved-namespace
   // enforcer (mirroring {{ menu }}'s `menus.`) — a user name under `groups.`
@@ -811,43 +841,72 @@ export function synthesizeGroupDecls(
       if (
         inner !== outer &&
         inner.path.startsWith(`${outer.path}.`) &&
-        groupStateKey(inner) === groupStateKey(outer)
+        groupState(inner).key === groupState(outer).key
       ) {
         groupIssue(
           ctx,
           inner.path,
-          `group "${inner.name}" shares key "${groupStateKey(inner)}" with its ancestor group "${outer.name}" — a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`,
+          `group "${inner.name}" shares key "${groupState(inner).key}" with its ancestor group "${outer.name}" — a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`,
         );
       }
     }
   }
 
-  // [LAW:one-source-of-truth] One initial value per key: the single open
-  // group's name, else closed. Every var synthesized on a key carries the SAME
-  // default, so two vars reading one key cannot disagree.
-  const defaultByKey = new Map<string, string>();
-  for (const g of groups) {
-    const key = groupStateKey(g);
-    if (!defaultByKey.has(key)) defaultByKey.set(key, DISCLOSURE_CLOSED);
-    if (g.open === true) {
-      const prior = defaultByKey.get(key)!;
-      if (prior !== DISCLOSURE_CLOSED) {
-        groupIssue(
-          ctx,
-          g.path,
-          `groups "${prior}" and "${g.name}" share key "${key}" and both declare open: true — a shared key holds one open group; pick one`,
-        );
-      }
-      defaultByKey.set(key, g.name);
-    }
+  // [LAW:types-are-the-program] A level group's key is the level key, so it
+  // names no key of its own; it starts closed, since a fresh session would
+  // otherwise start inside a view nobody asked for; and it sits in a file its
+  // level draws, since a view that left the file out would hide the group
+  // that closes it.
+  const levelled = groups.flatMap((g) =>
+    g.level === undefined ? [] : [{ ...g, level: g.level }],
+  );
+  for (const { level, ...g } of levelled) {
+    if (g.key !== undefined)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and "key" — a level group holds the session's level key, so it names no key of its own`,
+      );
+    if (g.open === true)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and open: true — a level group starts closed, so no session starts inside a level view nobody asked for`,
+      );
+    if (file !== null && !draws(level, file))
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" asks for the "${level}" level, which leaves out this ${file} file, so the view would hide the group that closes it — declare it in a file that level draws`,
+      );
   }
+
+  // [LAW:one-source-of-truth] One initial value per key: the member of the
+  // single group open on it, else closed. Every var synthesized on a key
+  // carries the SAME default, so two vars reading one key cannot disagree.
+  const openOn = new Map<string, GroupSugarDecl>();
+  for (const g of groups.filter((group) => group.open === true)) {
+    const { key } = groupState(g);
+    const prior = openOn.get(key);
+    if (prior !== undefined)
+      groupIssue(
+        ctx,
+        g.path,
+        `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true — a shared key holds one open group; pick one`,
+      );
+    openOn.set(key, g);
+  }
+  const defaultOf = (key: string): string => {
+    const open = openOn.get(key);
+    return open === undefined ? DISCLOSURE_CLOSED : groupState(open).member;
+  };
 
   const variables: Record<string, VariableDecl> = {};
   const actions: Record<string, ActionDecl> = {};
   const segments: Record<string, UnresolvedSegmentDecl> = {};
   for (const g of groups) {
     const name = GROUP_NS + g.name;
-    const key = groupStateKey(g);
+    const { key, member } = groupState(g);
     // [LAW:dataflow-not-control-flow] Depth is a value derivable from the paths
     // already in ctx.groups — no extra threading. Strict-prefix count gives
     // nesting depth; the indent embeds as a string constant in the template.
@@ -860,8 +919,8 @@ export function synthesizeGroupDecls(
     // state-first (closed first): an unset or sibling-held key counts as the first
     // member, so the toggle renders ▸ and clicks to its own name — expand, auto-
     // closing the sibling on a shared key.
-    variables[name] = disclosureStateVar(key, defaultByKey.get(key)!);
-    actions[name] = disclosureCycleAction(key, g.name);
+    variables[name] = disclosureStateVar(key, defaultOf(key));
+    actions[name] = disclosureCycleAction(key, member);
     // [LAW:one-type-per-behavior] The disclosure glyph trails the label it gates, so an
     // arrow reads as belonging to the text on its LEFT — adjacent toggles
     // ("details ▸" "links ▸") stay unambiguous even when abutted. `indent` is a

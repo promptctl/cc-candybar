@@ -213,8 +213,8 @@ describe("the attach preload", () => {
     ]);
   });
 
-  // `claude`, typed in the shell's own directory with nothing else on it.
-  const BARE_CLAUDE = { dir: undefined, env: [], program: "claude", args: [] };
+  // `claude`, typed in `/` with nothing else on it.
+  const BARE_CLAUDE = { dir: "/", env: [], program: "claude", args: [] };
 
   test("the line a user types gives Bun the preload's path, whatever it holds", () => {
     for (const preload of [
@@ -233,7 +233,7 @@ describe("the attach preload", () => {
       expect(bunWords(value).map((w) => w.text)).toEqual(["--preload", preload]);
     }
     expect(attachCommandLine("/Users/u/code/cc-candybar/dist/attach-preload.cjs", BARE_CLAUDE)).toBe(
-      "BUN_OPTIONS='--preload /Users/u/code/cc-candybar/dist/attach-preload.cjs' claude",
+      "cd / && BUN_OPTIONS='--preload /Users/u/code/cc-candybar/dist/attach-preload.cjs' claude",
     );
   });
 

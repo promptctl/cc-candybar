@@ -409,7 +409,7 @@ describe("the menu's tabs lead its one line, one open at a time", () => {
       readonly children: readonly LayoutNode[];
     }): string[] =>
       line.children.flatMap((n: LayoutNode) => {
-        if (n.kind === "segment" && n.opens !== undefined) {
+        if (n.kind === "segment" && n.opens?.ref.key === TAB_KEY) {
           for (const name of deepNames(n.opens.body)) note(name, n.name);
           return [n.name];
         }

@@ -26,6 +26,7 @@ import type { Axis, DistributionName } from "../themes/decor.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SegmentGroup } from "./segment-groups.js";
 import type { Tagged } from "../utils/plain.js";
+import type { LayerRole } from "./layer-role.js";
 import type {
   GlobalFieldRows,
   GlobalsOf,
@@ -350,6 +351,7 @@ export interface GroupSugarDecl {
   readonly open?: boolean;
   readonly direction?: Direction;
   readonly key?: string;
+  readonly level?: LayerRole;
   readonly bg?: string;
   readonly fg?: string;
   readonly when?: string;
