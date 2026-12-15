@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=17db5c0e0300">
+  <link rel="stylesheet" href="../style.css?v=d4d42adf602b">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -33,7 +33,7 @@
     </aside>
     <article><div class="trail"><span class="eyebrow">Guide / Live sessions</span><a class="return" href="../?recipe=qwen#demo">Try the live example →</a></div>
     <h1 id="live-sessions">Live sessions</h1><p><a href="../?recipe=qwen#demo">Open Afterglow</a> to investigate a ticket with a local coding agent. <a href="../?recipe=claude#demo">Connect Claude Code</a> to follow a session already running on your computer.</p>
-<h2 id="take-the-on-call-shift"><a href="#take-the-on-call-shift">Take the on-call shift</a></h2><p>Doors open in an hour. Nobody can get tickets. On your first visit, click anywhere inside the blue outline for a three-step tour, or choose <strong>Skip tour</strong> to start working. <strong>Tour</strong> replays it without changing the project or loading Qwen. Try the site, open a reading in Candybar and decide what to investigate.</p>
+<h2 id="take-the-on-call-shift"><a href="#take-the-on-call-shift">Take the on-call shift</a></h2><p>Doors open in an hour. Nobody can get tickets. On your first visit, click inside the blue outline for a three-step tour. The yellow light skips or replays the tour without changing the project or loading Qwen. Try the site, open a reading in Candybar and decide what to investigate.</p>
 <p>The homepage is a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. The read-only editor shows the file behind <code>GET /</code>. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.</p>
 <h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
 <div class="scroll-table" tabindex="0"><table>
@@ -73,7 +73,7 @@
 </tr>
 </tbody></table>
 </div><p>A request can involve one model call to choose a tool and another to answer or edit. Each reported call adds its own input and output to the total, even when the proposed edit is rejected. A call&#39;s input may include instructions, recent conversation, source and tool results. The context reading shows just the most recent input. An interrupted call with no report adds nothing.</p>
-<h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><p>Choose <strong>Load Qwen</strong> to prepare the model without sending a request. Sending a first message also loads it. <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> downloads about 870 MB of <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B weights</a> plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.</p>
+<h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><p>Hover over the workspace or focus its controls to see the download size. Click the red light to download Qwen without sending a request. Sending a first message also loads it. <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> downloads about 870 MB of <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B weights</a> plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -106,8 +106,8 @@
 <td>Interrupt the model or clear a draft prompt</td>
 </tr>
 </tbody></table>
-</div><p>The console operates on the sample project. Reset starts over with the original files and an empty history. Download your changes before leaving the session.</p>
-<h2 id="inspect-a-reading-and-take-it-home"><a href="#inspect-a-reading-and-take-it-home">Inspect a reading and take it home</a></h2><p>Choose <strong>Inspect</strong>, then select a segment. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and model control without activating them. Press Escape to exit.</p>
+</div><p>The console operates on the sample project. Once Qwen is ready, the red light resets the workspace to its original files and an empty history. Download your changes before leaving the session.</p>
+<h2 id="inspect-a-reading-and-take-it-home"><a href="#inspect-a-reading-and-take-it-home">Inspect a reading and take it home</a></h2><p>Choose <strong>Inspect</strong>. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and model control without activating them. Press Escape to exit.</p>
 <p>Choose <strong>Copy row config</strong> for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.</p>
 <h2 id="use-the-monitor-in-a-real-terminal"><a href="#use-the-monitor-in-a-real-terminal">Use the monitor in a real terminal</a></h2><p>Choose <strong>Get service kit</strong> to download the saved site, <a href="../examples/plugin-service.json5">monitor layout</a>, <a href="../examples/plugins/service/plugin.json5">plugin</a>, <a href="../examples/plugins/service/control.mjs">control client</a> and <a href="../examples/plugins/service/serve.mjs">Node host</a>. The kit starts offline. It contains the saved file even if an edit is streaming. Your conversation, model and draft stay in the browser.</p>
 <ol>

@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "17db5c0e03000a7d76221bc2ed5e1e09b6bf9c81",
-      "timestamp": "2026-12-15T22:17:32.417Z",
+      "sha": "d4d42adf602bbe25ff6bb64c8f41ddcf9f3fc16c",
+      "timestamp": "2026-12-15T22:56:30.672Z",
       "commits": [
         {
-          "sha": "17db5c0e03000a7d76221bc2ed5e1e09b6bf9c81",
+          "sha": "d4d42adf602bbe25ff6bb64c8f41ddcf9f3fc16c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T22:16:17Z",
-          "message": "Merge e3c8a4f5d2c348e0988a5e19cbb5f7970d002313 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T22:55:01Z",
+          "message": "Merge b63b111638538d2f111cf4ab3284ede119808fae into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "b63b111638538d2f111cf4ab3284ede119808fae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T15:54:42-07:00",
+          "message": "feat(site): open Afterglow from a single workspace toolbar\n\nKeep the running site and xterm mounted as the green light opens the homepage. Red shows the model download on hover and becomes reset once ready. Yellow controls the tour, with a first-visit invitation pinned by cookie. Inspect names targets in place while details stay below the window.\n\ncandybar-live-bar-61r6.y8x\n"
         },
         {
           "sha": "e3c8a4f5d2c348e0988a5e19cbb5f7970d002313",
