@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "f679c1fa9169065f5a282ab1bc4fe3885484c697",
-      "timestamp": "2026-12-15T20:07:56.301Z",
+      "sha": "c0ea075085156e806dfea1617d65eb9aabeef492",
+      "timestamp": "2026-12-15T20:22:28.582Z",
       "commits": [
         {
-          "sha": "f679c1fa9169065f5a282ab1bc4fe3885484c697",
+          "sha": "c0ea075085156e806dfea1617d65eb9aabeef492",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T20:06:17Z",
-          "message": "Merge 11c1526a75996dc543846a4b18bb0d0cdb054c49 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T13:21:08-07:00",
+          "message": "Merge 4788fc56a7fdad255619d78a88e22d583ce7e1eb into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "4788fc56a7fdad255619d78a88e22d583ce7e1eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T13:20:56-07:00",
+          "message": "test(window): record the pointer trail in the WebKit task that paints it\n\nThe trail fades in 580 ms. A pixel probe could see the path while a later trip through the native bridge captured an empty canvas. Step the pending frame and verify both the path and the replay checkpoint in the same call, with local cleanup.\n"
         },
         {
           "sha": "11c1526a75996dc543846a4b18bb0d0cdb054c49",
