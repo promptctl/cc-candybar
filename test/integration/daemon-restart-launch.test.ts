@@ -120,9 +120,9 @@ esac
     const answer = first
       .send(renderOf("restart-git"), REPLY_BUDGET_MS)
       .catch(() => null);
-    // The remote read is launched beside the status, so the commit read can
-    // reach `git` before it does: the close waits for both, or it kills a
-    // remote read that never said it ran.
+    // The remote read and the status are launched at once, so which reaches
+    // `git` first is the scheduler's: the close waits for both reads, or it
+    // can kill one before it says it ran.
     await eventually(
       () => asked().includes("log") && asked().includes("config"),
       "the pass's remote read and commit read",
@@ -135,8 +135,6 @@ esac
     // same whether the pass went on to it or had not got there yet.
     const refused = () => first.daemon.stats.subprocessRefused.get("git");
     await eventually(() => refused() === 1, "the pass's next launch refused");
-    // The remote read and the status are launched at once, so which reaches
-    // `git` first is the scheduler's.
     expect(asked().sort()).toEqual(["config", "log", "status"]);
     expect(second.daemon.stats.subprocessTotal).toBe(0);
     expect(second.daemon.stats.subprocessRefused.size).toBe(0);

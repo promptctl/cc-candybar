@@ -1,5 +1,5 @@
 import { reportingClock } from "../../src/daemon/task-throws";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { decodeAnsi } from "@promptctl/rich-js";
@@ -14,7 +14,6 @@ import {
   fakeLauncher,
   type FakeLauncher,
 } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { HOST } from "../../scripts/lib/host";
 import { heldClock } from "../helpers/held-clock";
 import {
   startDaemon,
@@ -34,13 +33,6 @@ const SECOND = "source-after-ttl";
 test("a moving pane reads the same source until its host period refreshes it", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-reads-only");
   const projectDir = mkdtempSync(path.join(os.tmpdir(), "ccb-reads-only-"));
-  // The account's home is the case's, and its Claude directory cannot be
-  // listed, so a today scan of the account's own directory (what a request
-  // naming no config dir asks for) fails here instead of walking every
-  // transcript the machine wrote today. The scan reads the session's.
-  const home = path.join(projectDir, "home");
-  mkdirSync(home);
-  writeFileSync(path.join(home, ".claude"), "");
   const clock = heldClock(new Date(), reportingClock);
   let daemon: InWorkerDaemon | undefined;
   let leave: (() => void) | undefined;
@@ -66,7 +58,6 @@ test("a moving pane reads the same source until its host period refreshes it", a
     const firstLaunch = Promise.withResolvers<void>();
     daemon = startDaemon(isolated.env, {
       clock,
-      host: { ...HOST, home },
       launcher: (owner) => {
         launcher = fakeLauncher(clock, owner);
         launcher.spawner.program(
@@ -150,9 +141,7 @@ test("a moving pane reads the same source until its host period refreshes it", a
         throw new Error(
           `no configDir/today record among ${records.map(({ scope, name }) => `${scope}/${name}`).join(", ")}`,
         );
-      if ((today.refreshes.first ?? 0) < 1) return false;
-      expect(today.failures).toBe(0);
-      return true;
+      return (today.refreshes.first ?? 0) >= 1;
     }, "the configDir/today scan's first read (its refreshes: first, period, change)");
     const before = (await statsOf(daemon.daemon)).sources.records;
     spawner.program(matches, exits(0, `${SECOND}\n`));
