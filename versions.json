@@ -2,67 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1120",
-      "ref": "refs/pull/1120/merge",
-      "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
-      "timestamp": "2026-12-15T02:24:39.321Z",
-      "commits": [
-        {
-          "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T02:23:30Z",
-          "message": "Merge ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
-        },
-        {
-          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:23:19-07:00",
-          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
-        },
-        {
-          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:23:18-07:00",
-          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
-        },
-        {
-          "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:17:43-07:00",
-          "message": "fix(site): keep replay totals, row edits and exports tied to the applied configuration\n"
-        },
-        {
-          "sha": "e87ea577fc00ca858fab3f154ab744e49cc63b06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:12:20-07:00",
-          "message": "test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n"
-        },
-        {
-          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:01:40-07:00",
-          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1109",
       "ref": "refs/pull/1109/merge",
-      "sha": "c44bbe7ef8d39fe98190ba9ebc47ccc001d3be2c",
-      "timestamp": "2026-12-15T01:40:06.329Z",
+      "sha": "77fb6beed6af816de6cc6fcf15f8ecaa8951c464",
+      "timestamp": "2026-12-15T02:43:00.460Z",
       "commits": [
         {
-          "sha": "c44bbe7ef8d39fe98190ba9ebc47ccc001d3be2c",
+          "sha": "77fb6beed6af816de6cc6fcf15f8ecaa8951c464",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T01:38:05Z",
-          "message": "Merge 69ce1a3ceafa4bfd8b687a3694cea7b408e19455 into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
+          "timestamp": "2026-12-15T02:41:48Z",
+          "message": "Merge baf787be4774fd83be6f14e550df2756c95978d6 into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
+        },
+        {
+          "sha": "baf787be4774fd83be6f14e550df2756c95978d6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:41:34-07:00",
+          "message": "fix(ci): split the tests outside the process tier six ways so a shard fits its four minutes\n\nShard 5 ran 4m04s and 4m17s on two attempts and the job timeout cancelled it just after its last file passed, while shards 1 to 4 finished in two to three minutes. The shard count is the matrix length, so a sixth entry spreads the same files over one more runner.\n"
         },
         {
           "sha": "69ce1a3ceafa4bfd8b687a3694cea7b408e19455",
@@ -287,6 +244,56 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:58:38-07:00",
           "message": "refactor(usage): a session with nothing folded holds the empty record\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1120",
+      "ref": "refs/pull/1120/merge",
+      "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
+      "timestamp": "2026-12-15T02:24:39.321Z",
+      "commits": [
+        {
+          "sha": "20951271f922a979ba5e4cc42c8e7ff70b179e12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:23:30Z",
+          "message": "Merge ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
+        },
+        {
+          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:19-07:00",
+          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
+        },
+        {
+          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:18-07:00",
+          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
+        },
+        {
+          "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:17:43-07:00",
+          "message": "fix(site): keep replay totals, row edits and exports tied to the applied configuration\n"
+        },
+        {
+          "sha": "e87ea577fc00ca858fab3f154ab744e49cc63b06",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:12:20-07:00",
+          "message": "test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n"
+        },
+        {
+          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:01:40-07:00",
+          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
         }
       ]
     },
