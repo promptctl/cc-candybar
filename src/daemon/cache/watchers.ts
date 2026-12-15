@@ -174,15 +174,6 @@ export interface WatcherCounters {
   dirWatchesClosed: number;
 }
 
-const noCounters = (): WatcherCounters => ({
-  watchersOpened: 0,
-  watchersClosed: 0,
-  watchRefusals: 0,
-  watchErrors: 0,
-  dirWatchesOpened: 0,
-  dirWatchesClosed: 0,
-});
-
 // The window's fold: a failure outranks everything, an unnamed event outranks
 // paths, and paths gather into the window's own set, so a burst of events
 // costs one insert each.
@@ -282,7 +273,7 @@ export class WatcherRegistry {
     // [LAW:effects-at-boundaries] The clock the debounce window and the
     // sweep run on.
     clock: Pick<Timekeeper, "after" | "every" | "detach">;
-    counters?: WatcherCounters;
+    counters: WatcherCounters;
     // [LAW:single-enforcer] One injection point per consumer. The daemon
     // passes its log so watcher-failure events land in daemon.log; non-
     // daemon consumers keep the default debug-routed logger and never
@@ -295,10 +286,7 @@ export class WatcherRegistry {
   }) {
     this.clock = opts.clock;
     this.watchDirectory = opts.watchDirectory;
-    // [LAW:no-defensive-null-guards] exception: the daemon reads counters, and
-    // the many test and fixture registries read none, so a registry built
-    // without them counts into its own, resolved once here.
-    this.counters = opts.counters ?? noCounters();
+    this.counters = opts.counters;
     this.logger = opts.logger ?? defaultLogger;
     this.nodeWalksTrees = opts.nodeWalksTrees ?? process.platform === "linux";
   }

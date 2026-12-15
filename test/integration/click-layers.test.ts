@@ -1,6 +1,6 @@
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] A click writes the layer its action names, by role,
 // in the chain of the snapshot its renderer holds for the session's origin:
 // a save names the project's file or the local one, and undo writes back to
@@ -76,6 +76,7 @@ function session(): {
   readonly cache: DiscoveringCache;
 } {
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory: manualDirectoryWatches().open,
     clock: systemTimekeeper,
     logger: () => {},

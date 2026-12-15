@@ -2,7 +2,7 @@ import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
 import { watchClock } from "../helpers/watch-clock";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { textOf } from "../../src/render/frame";
 import { locations } from "../../src/daemon/paths";
 import { HOST } from "../../scripts/lib/host";
@@ -1208,6 +1208,7 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
     const lines: string[] = [];
     const clock = watchClock();
     const watchers = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock,
       logger: () => {},

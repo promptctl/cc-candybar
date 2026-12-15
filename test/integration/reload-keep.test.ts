@@ -16,7 +16,7 @@ import {
 import { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import { SessionState } from "../../src/renderer/session-state";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { locations, stateDir } from "../../src/daemon/paths";
 import { bareGates } from "../helpers/gates";
 import { configHost } from "../helpers/config-host";
@@ -67,6 +67,7 @@ function rig(
   const reloaded: string[] = [];
   const lines: string[] = [];
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory: manualDirectoryWatches().open,
     clock: opts.clock ?? systemTimekeeper,
     logger: () => {},
