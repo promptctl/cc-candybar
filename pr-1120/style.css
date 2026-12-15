@@ -335,8 +335,9 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .pane-heading b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pane-heading span{color:var(--quiet);margin-left:auto;white-space:nowrap}
 .pane-heading button{color:inherit;font-size:19px;padding:0 3px;border:none;background:none}
-.shell-host{flex:1;min-height:0;padding:10px 6px 6px 12px;background:#191923}
-.shell-host .xterm{height:100%;box-shadow:none;border-radius:0}
+/* FitAddon measures the parent’s computed width and height in cells. */
+.shell-host{box-sizing:content-box;flex:1;min-height:0;padding:10px 6px 6px 12px;background:#191923}
+.shell-host .xterm{box-shadow:none;border-radius:0}
 .site-preview iframe{width:100%;flex:1;min-height:0;background:#fff;border:0}
 .offline{margin:auto;color:var(--quiet)}
 .source-file pre{flex:1;position:relative;overflow:auto;margin:0;padding:7px 0;white-space:pre;border-radius:0;background:var(--pane);color:inherit;tab-size:2;font-size:12px;line-height:1.32;scrollbar-color:#777083 transparent}

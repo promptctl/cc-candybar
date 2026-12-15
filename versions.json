@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "9df5ada95b504f16a3cad46d232873f0467bd7a0",
-      "timestamp": "2026-12-15T16:59:47.597Z",
+      "sha": "eb3b34abbc95dab73a9b45677d8f9474bfdac6ff",
+      "timestamp": "2026-12-15T17:03:32.003Z",
       "commits": [
         {
-          "sha": "9df5ada95b504f16a3cad46d232873f0467bd7a0",
+          "sha": "eb3b34abbc95dab73a9b45677d8f9474bfdac6ff",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T16:58:10Z",
-          "message": "Merge 5c44526030c7e7cad847a700468233ef65964e87 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T17:02:08Z",
+          "message": "Merge fae32087ab0860d27cc9049d1fc3396631f14d67 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "fae32087ab0860d27cc9049d1fc3396631f14d67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T10:01:55-07:00",
+          "message": "fix(site): fit the xterm prompt on phones and serve the poster with relative styles\n"
         },
         {
           "sha": "5c44526030c7e7cad847a700468233ef65964e87",
