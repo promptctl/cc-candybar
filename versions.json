@@ -4,15 +4,22 @@
     {
       "version": "pr-1123",
       "ref": "refs/pull/1123/merge",
-      "sha": "329c1237b7f98af0422cc5ce9b1a25e72e40cb79",
-      "timestamp": "2026-12-15T09:06:28.127Z",
+      "sha": "7f4d5812aafa78ebe309a3fbb71e1efe70acc967",
+      "timestamp": "2026-12-15T09:34:22.040Z",
       "commits": [
         {
-          "sha": "329c1237b7f98af0422cc5ce9b1a25e72e40cb79",
+          "sha": "7f4d5812aafa78ebe309a3fbb71e1efe70acc967",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T09:05:03Z",
-          "message": "Merge 6a2e791fdd3398ad519c368ba72b98a00004ea4c into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+          "timestamp": "2026-12-15T09:32:09Z",
+          "message": "Merge 5d02ee5fcedb5297e26d321b54d054bd11ae8ad3 into dd145338b6aba63399a897afe3fc3d4af14111f6\n"
+        },
+        {
+          "sha": "5d02ee5fcedb5297e26d321b54d054bd11ae8ad3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:31:52-07:00",
+          "message": "fix(settings): an inserted cell takes its address, relations are judged once on settled trees, and an earlier release's session picks migrate\n\nLaw-review pass 3 on #1123: insert cells take the chain's addresses as they\nare placed; a placement's setting relations are judged once, on the trees\nthat render, so a node and an address that together hold a valid placement\nload; a session file holding per-preset flat keys reads as picks at their\naddress and its next write moves them there.\n"
         },
         {
           "sha": "6a2e791fdd3398ad519c368ba72b98a00004ea4c",
