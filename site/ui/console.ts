@@ -106,13 +106,6 @@ export function openConsole(
         if (!lifetime.signal.aborted) write(diagnosticMessage(error), "error");
       });
     },
-    submit(command: string) {
-      if (!reading) return;
-      resume = reader.getLine();
-      reader.updateLine(command);
-      terminal.input("\r");
-      terminal.focus();
-    },
     close() {
       lifetime.abort();
       reading?.abort();

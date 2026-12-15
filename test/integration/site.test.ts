@@ -667,8 +667,14 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.match(output.at(-1),/Startup aborted/);
     const logs=await action("Boot");
     assert.match(output.at(-1),/ERROR/);
-    await run("/undo");
+    await action("Undo index.html");
+    assert.equal(view.previous,undefined);
+    assert.match(output.at(-1),/Restored index.html.*FAIL/s);
+    assert.equal(strFromU8(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/index.html"]),original);
     assert.equal(view.page.body,original);
+    const restored=text(await until("/health 503"));
+    assert.doesNotMatch(restored,/Undo index.html/);
+    assert.match(restored,/2 pass · 2 fail/);
     proposed=repaired;
     await run("Repair the link");
     assert.equal(view.source,repaired);
@@ -695,7 +701,11 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.match(output.at(-1),/INFO.*Listening/);
     assert.doesNotMatch(output.at(-1),/WARN|ERROR/);
     session.close();
+    guide.apply(examples.recipes.qwen,"qwen");
+    const fresh = openSession(guide,files,next=>view=next,()=>({stop(){}}));
     assert.ok(await guide.activate(logs.url));
+    assert.doesNotMatch(text(await until("/health 503")),/Undo index.html/);
+    fresh.close();
 
     const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');
     assert.equal(decoy.get("/health").status,503);

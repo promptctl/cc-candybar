@@ -165,7 +165,6 @@ export function Qwen({ guide, files, reset }: Props) {
         <span className="model-note" role="status">
           {!navigator.gpu ? "Requires WebGPU" : view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB"}
         </span>
-        {!view?.progress && view?.previous && <button onClick={()=>session.current?.submit("/undo")}>Undo</button>}
         {!view?.progress && (
           <Target area="reset">
             <button onClick={reset} disabled={!view}>

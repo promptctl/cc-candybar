@@ -20,10 +20,6 @@ export interface View {
   loaded: boolean;
 }
 
-const commands = {
-  "/source": "SOURCE",
-} satisfies Record<string, Inspection>;
-
 // [LAW:no-ambient-temporal-coupling] Publish startup before the first render,
 // even if the terminal bundle has not arrived yet.
 function launch(guide: Guide, files: Files, html = files["index.html"]!) {
@@ -68,7 +64,7 @@ export function openSession(
   }
   function publish() {
     if (!closed)
-      guide.setData("service", JSON.stringify({ ...service.snapshot(), agent: progress || undefined }));
+      guide.setData("service", JSON.stringify({ ...service.snapshot(), agent: progress || previous!==undefined ? {busy:!!progress, label:progress, undo: canUndo()} : undefined }));
   }
   function working(state: string) {
     if (progress === state) return;
@@ -108,31 +104,32 @@ export function openSession(
       }
     }
   }
-  function save(html: string) {
-    if (html === service.app.html) return "Qwen returned the same file. No changes.";
-    previous = service.app.html;
+  function canUndo(){
+    return previous!==undefined && !progress;
+  }
+  function commit(html:string,prior:string|undefined) {
     service = launch(guide, files, html);
+    previous = prior;
     draft = undefined;
     navigate("/");
-    return "Saved index.html · server " + service.state + "\n" + service.report();
+    return "index.html · server " + service.state + "\n" + service.report();
+  }
+  function save(html:string) {
+    if(html===service.app.html) return "Qwen returned the same file. No changes.";
+    return "Saved "+commit(html,service.app.html);
   }
   function remember(text: string) {
     history = (history + "\n" + text).slice(-1500);
   }
   function manual(command: string) {
-    if (Object.hasOwn(commands, command)) {
-      const tool = commands[command as keyof typeof commands];
-      return tools[tool].call + "\n" + inspect(tool);
-    }
     switch (command) {
-      case "/undo":
-        if (!previous) return "No edit to undo.";
-        return save(previous);
+      case "/source": return tools.SOURCE.call+"\n"+inspect("SOURCE");
       case "/help":
         return [
           "Type a request for Qwen. Follow up in the same session.",
           "/edit <request>   Ask Qwen to rewrite index.html",
-          "/source   /undo",
+          "/source           Print the saved HTML",
+          "Select a Candybar reading for evidence and controls.",
           "↑ previous command · Ctrl+C interrupt",
         ].join("\n");
       default:
@@ -223,18 +220,18 @@ export function openSession(
         });
       }
       actions.set("plugins.service.stopQwen", interrupt);
+      actions.set("plugins.service.undo",()=>{
+        if(!canUndo()) return;
+        const message = "Restored "+commit(previous!,undefined);
+        remember(message);
+        console.write(message,"note");
+      });
       unbind = guide.bindActions(actions);
       console.write("INBOX   ·   Box office", "heading");
       console.write("“" + incident + "”");
       console.write("\nMessage Qwen or type /help.", "note");
       console.write("WebGPU · ~870 MB on first load", "note");
       console.begin();
-    },
-    submit(command: string) {
-      if (!shell) return;
-      if (!progress) return shell.submit(command);
-      // Keep diagnostics available while the model occupies the prompt.
-      if (Object.hasOwn(commands, command)) shell.write(manual(command), "note");
     },
     close() {
       closed = true;
