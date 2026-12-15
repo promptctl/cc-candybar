@@ -33,12 +33,35 @@ function regular<T extends Pick<Stats, "isFile">>(stats: T): T {
   return stats;
 }
 
-// [LAW:no-silent-failure] Whether a throw is a read that failed (the file
-// missing, refused, busy, or no regular file), itself or as the cause a
-// reader wrapped it in. Anything else is a defect in the reader.
+// [LAW:no-silent-failure] Whether a throw is a read that failed for a fact
+// about the file — missing, refused, busy, a directory or no regular file,
+// a link loop, a device error — itself or as the cause a reader wrapped it
+// in. A failure of the host (out of descriptors or memory) or of the reader
+// (Node's own ERR_* codes) is a defect, which goes to the log, never to the
+// bar as the file's.
+const FILE_READ_FAILURES: ReadonlySet<string> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EISDIR",
+  "ENOTFILE",
+  "EACCES",
+  "EPERM",
+  "EBUSY",
+  "EAGAIN",
+  "ELOOP",
+  "ENAMETOOLONG",
+  "ENXIO",
+  "EIO",
+]);
+
 export function isReadFailure(e: unknown): boolean {
   if (!types.isNativeError(e)) return false;
-  return ("code" in e && typeof e.code === "string") || isReadFailure(e.cause);
+  return (
+    ("code" in e &&
+      typeof e.code === "string" &&
+      FILE_READ_FAILURES.has(e.code)) ||
+    isReadFailure(e.cause)
+  );
 }
 
 // [LAW:single-enforcer] Opening a pipe without a writer must never stop the

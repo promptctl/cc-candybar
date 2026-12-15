@@ -7,9 +7,11 @@
 // other template parses in the scope the helpers and partials define.
 
 import { actionTemplates } from "../action.js";
+import { disclosureGate } from "../disclosure.js";
 import {
   walkNodePaths,
   type DslConfig,
+  type LayoutNode,
   type RawDslConfig,
 } from "../dsl-types.js";
 import { presetNames, presetRoot } from "../presets.js";
@@ -45,11 +47,73 @@ export function checkDefinesParse(
       );
 }
 
-// Every other template the compile parses from what the files author, in the
-// scope it parses it in: a segment's fields in its partials over the helpers;
-// an action's text, a globals rule and a layout node's `when` in the helpers.
-// The bundled default's and the plugins' own templates are proven where they
-// load, so only the names a file authors are parsed again here.
+// [LAW:one-source-of-truth] Every template the build parses from a config,
+// with the scope it parses in (`segment`: its partials over the helpers;
+// null: the helpers alone) and the declaration a file authors it under, where
+// it has one. A contract test compiles configs and holds the build's parses to
+// this list, so a template field the build gains and this misses fails there,
+// not as a build that throws naming no file. A variable's template is not a
+// site: the build declares each variable apart, and one that does not parse is
+// that variable's advisory, never a throw.
+export interface TemplateSite {
+  readonly path: string;
+  readonly src: string;
+  readonly segment: string | null;
+  readonly owner: {
+    readonly section: "segments" | "actions";
+    readonly name: string;
+  } | null;
+}
+
+export function* templateSites(config: DslConfig): Generator<TemplateSite> {
+  for (const [name, seg] of Object.entries(config.segments))
+    for (const field of SEGMENT_TEMPLATE_FIELDS) {
+      const src = seg[field];
+      if (src !== undefined)
+        yield {
+          path: `segments.${name}.${field}`,
+          src,
+          segment: name,
+          owner: { section: "segments", name },
+        };
+    }
+  for (const [name, action] of Object.entries(config.actions))
+    for (const [field, src] of actionTemplates(action))
+      yield {
+        path: `actions.${name}.${field}`,
+        src,
+        segment: null,
+        owner: { section: "actions", name },
+      };
+  for (const { at, rule } of authoredRules(config))
+    yield { path: at.join("."), src: rule, segment: null, owner: null };
+  for (const preset of presetNames(config.presets)) {
+    const { node, path } = presetRoot(config, preset);
+    for (const [child, at] of walkNodePaths(node, path))
+      yield* nodeSites(child, at);
+  }
+}
+
+// A layout node's own templates: its `when`, and a placement's synthesized
+// openness gate, lead and trail.
+function* nodeSites(node: LayoutNode, at: string): Generator<TemplateSite> {
+  const site = (field: string, src: string): TemplateSite => ({
+    path: `${at}.${field}`,
+    src,
+    segment: null,
+    owner: null,
+  });
+  if (node.when !== undefined) yield site("when", node.when);
+  if (node.kind !== "segment") return;
+  if (node.opens !== undefined)
+    yield site("opens", disclosureGate(node.opens.ref));
+  if (node.lead !== undefined) yield site("lead", node.lead);
+  if (node.trail !== undefined) yield site("trail", node.trail);
+}
+
+// Every site the files author, parsed as the compile will parse it. The
+// bundled default's and the plugins' own templates are proven where they load,
+// so a site under a declaration only they write is not parsed again.
 export function checkTemplatesCompile(
   ctx: ValidateCtx,
   merged: DslConfig,
@@ -60,31 +124,40 @@ export function checkTemplatesCompile(
   // template has a scope to parse in.
   const helpers = parses(ctx, "helpers", () => sharedHelpers(merged.helpers));
   if (helpers === undefined) return;
-  const inScope = (path: string, src: string, scope: HelperScope): void => {
-    parses(ctx, path, () => parseInScope(SYNTAX_ENGINE, src, scope));
+  const names = {
+    segments: new Set(
+      authored.flatMap((raw) => Object.keys(raw.segments ?? {})),
+    ),
+    actions: new Set(authored.flatMap((raw) => Object.keys(raw.actions ?? {}))),
   };
-  for (const [name, seg] of authoredIn(merged.segments, authored, "segments")) {
-    // A segment's partials over the helpers; one that declares none parses
-    // in an empty set of its own. Partials that do not compile together are
-    // the segment's issue, and its fields have no scope to parse in.
-    const scope = parses(ctx, `segments.${name}.partials`, () =>
-      compileHelpers(seg.partials ?? {}, `segments.${name}.partials`, helpers),
-    );
-    for (const field of SEGMENT_TEMPLATE_FIELDS) {
-      const src = seg[field];
-      if (src !== undefined && scope !== undefined)
-        inScope(`segments.${name}.${field}`, src, scope);
-    }
-  }
-  for (const [name, action] of authoredIn(merged.actions, authored, "actions"))
-    for (const [field, src] of actionTemplates(action))
-      inScope(`actions.${name}.${field}`, src, helpers);
-  for (const { at, rule } of authoredRules(merged))
-    inScope(at.join("."), rule, helpers);
-  for (const preset of presetNames(merged.presets)) {
-    const { node, path } = presetRoot(merged, preset);
-    for (const [child, at] of walkNodePaths(node, path))
-      if (child.when !== undefined) inScope(`${at}.when`, child.when, helpers);
+  // A segment's partials over the helpers, compiled once per segment; one
+  // that declares none parses in an empty set of its own. Partials that do
+  // not compile together are the segment's issue, and its fields have no
+  // scope to parse in.
+  const scopes = new Map<string, HelperScope | undefined>();
+  const scopeOf = (segment: string | null): HelperScope | undefined => {
+    if (segment === null) return helpers;
+    if (!scopes.has(segment))
+      scopes.set(
+        segment,
+        parses(ctx, `segments.${segment}.partials`, () =>
+          compileHelpers(
+            merged.segments[segment]!.partials ?? {},
+            `segments.${segment}.partials`,
+            helpers,
+          ),
+        ),
+      );
+    return scopes.get(segment);
+  };
+  for (const site of templateSites(merged)) {
+    if (site.owner !== null && !names[site.owner.section].has(site.owner.name))
+      continue;
+    const scope = scopeOf(site.segment);
+    if (scope !== undefined)
+      parses(ctx, site.path, () =>
+        parseInScope(SYNTAX_ENGINE, site.src, scope),
+      );
   }
 }
 
