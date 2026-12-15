@@ -114375,16 +114375,14 @@ function requestedTurn(collector, req, environment2) {
   collector.requested(req, environment2);
   return collector.referenceSession(req.sighting.sessionId);
 }
+var unlessClosing = (closing2, event) => () => closing2.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event: event() };
 async function contextTurn(host, collector, closing2, req, selectedAfterContext) {
   const configured = await host.answer(
-    () => closing2.aborted ? failureOf(new DaemonClosing("render")) : {
-      kind: "event",
-      event: {
-        kind: "context",
-        context: req,
-        worldState: collector.documentOf(req.sighting.sessionId)
-      }
-    }
+    unlessClosing(closing2, () => ({
+      kind: "context",
+      context: req,
+      worldState: collector.documentOf(req.sighting.sessionId)
+    }))
   );
   return !closing2.aborted ? selectedAfterContext(req.sighting.sessionId, host, configured) : { host, configured };
 }
@@ -114411,7 +114409,6 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     return failed2(host, failure2, statedSoFar());
   }
   async function answered() {
-    const unlessClosing = (event) => () => closing2.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event: event() };
     const abandoned = () => !closing2.aborted && recipient.gone();
     const release3 = requestedTurn(collector, req, environment2);
     let configured;
@@ -114445,7 +114442,11 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       return drawn;
     };
     const drawOnce = async () => {
-      const draw3 = unlessClosing(() => ({ kind: "request", id: id3, context: req }));
+      const draw3 = unlessClosing(closing2, () => ({
+        kind: "request",
+        id: id3,
+        context: req
+      }));
       const turn = await host.answer(
         () => abandoned() ? DRAW_ABANDONED : draw3()
       );
