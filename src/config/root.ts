@@ -15,8 +15,10 @@ import { IDENTIFIER } from "./ident.js";
 import {
   mapOpens,
   placementId,
+  settingsAt,
   walkNodePaths,
   walkNodes,
+  type AddressedSettings,
   type ContainerNode,
   type InsertCell,
   type LayoutNode,
@@ -157,6 +159,8 @@ export interface Unplaced {
 export function insertCells(
   root: Root,
   cells: readonly InsertCell[],
+  // What the chain holds by address, which a placed cell takes.
+  addressed: AddressedSettings,
 ): { readonly root: Root; readonly unplaced: readonly Unplaced[] } {
   return cells.reduce<{ root: Root; unplaced: readonly Unplaced[] }>(
     (acc, cell) => {
@@ -175,10 +179,16 @@ export function insertCells(
       const held = placed.find((node) => placementId(node) === id);
       if (held !== undefined)
         return refuse(acc, cell, { kind: "id-held", held: held.name });
+      // [LAW:single-enforcer] A cell is placed after the merge settled
+      // every address into the trees, and it carries no settings of its own,
+      // so it takes what the chain holds at its address, as a settled node
+      // would.
+      const settings = settingsAt(addressed, { id, segment: cell.seg });
       const node: SegmentNode = {
         kind: "segment",
         name: cell.seg,
         ...(cell.id !== undefined && { id: cell.id }),
+        ...(settings !== undefined && { settings }),
         insertedBy: cell.by,
       };
       const rows = Object.entries(acc.root.rows).map(

@@ -81,7 +81,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { onLanded } from "../helpers/click";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 
 const ALLOWED = new Set(listResolvablePaletteNames());
 const SID = sessionIdOf("settings-ui-aok-3");
@@ -141,8 +141,17 @@ function rig(
       DEFAULT_DSL_CONFIG,
     );
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
-    const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
+    const registry = new SourceRegistry({
+      store,
+      region: SAMPLE_REGION,
+      defaultEmptyValue: "",
+      sessionState,
+    });
+    const compiled = registerDslConfig(
+      config,
+      registry,
+      withoutCheckout("/tmp"),
+    );
     // What the render cache reads off the file's raw parse (render.ts).
     const fileHeld = fileHeldSettings(
       loadConfigSource(
@@ -777,13 +786,10 @@ describe("the config menu, reached from a user config whose root is one row", ()
     r.sessionState.set(other, "padding", "5");
     await r.click(await wrapUrl());
     // Another program's write to this session's own file, beside the click's.
-    const placed = placementDraftKey(
-      { preset: "default", id: "clock", segment: "clock" },
-      "n",
-    );
+    const placed = placementSettingKey({ id: "clock", segment: "clock" }, "n");
     r.sessionState.configured(
       SID,
-      `{ globals: { autoWrap: false, padding: 4 }, placements: { ${JSON.stringify(placed)}: "7" } }`,
+      `{ globals: { autoWrap: false, padding: 4 }, placements: { clock: { clock: { n: 7 } } } }`,
     );
     await showTab(r, "config");
     expect(textOf(r.render())).toContain("padding 4");

@@ -61,6 +61,7 @@ import {
   type ValidateCtx,
 } from "./loader/validate-core.js";
 import { mergeWithDefault } from "./loader/merge.js";
+import { validatePlacements } from "./loader/addressed.js";
 import { validateGlobals, validateThemeDefaults } from "./loader/globals.js";
 import { resolveVariableTypes, validateVariables } from "./loader/variables.js";
 import {
@@ -89,6 +90,7 @@ import {
 import { SETTINGS_NS } from "./reserved-names.js";
 import {
   actionHomeOf,
+  unscopedPresetNotices,
   validateActions,
   type ActionHome,
 } from "./loader/actions.js";
@@ -1142,6 +1144,7 @@ function parseDslFile<L>(
   // Named before structural validation, so a refusal carries them too.
   const warnings = [
     ...(notice === null ? [] : [notice]),
+    ...unscopedPresetNotices(filePath, source, json),
     ...payloadDeclarationNotices(
       filePath,
       source,
@@ -1257,6 +1260,8 @@ function validateTopLevel(
     out.helpers = validateHelpers(ctx, raw.helpers);
   if (raw.plugins !== undefined)
     out.plugins = validatePluginRefs(ctx, raw.plugins);
+  if (raw.placements !== undefined)
+    out.placements = validatePlacements(ctx, raw.placements);
   // [LAW:one-source-of-truth] Group sugar synthesis runs AFTER every section
   // parsed: each group collected during the root walk emits its state var +
   // cycle action + toggle segment into the raw sections (so they merge over the
@@ -1306,6 +1311,7 @@ const TOP_LEVEL_KEYS = new Set([
   "presets",
   "helpers",
   "plugins",
+  "placements",
 ]);
 
 // `plugins:` is a list of definition paths. Loading them is applyPlugins'

@@ -29,7 +29,7 @@ import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { deriveActionValidators } from "../../src/config/gates/state-validators";
 import { stateGate } from "../helpers/gates";
 import { ConfigError } from "../../src/config/dsl-loader";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import { registerOptionDomain } from "../../src/config/option-domain";
 import { effectsOf, CLICK_VERBS } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
@@ -561,8 +561,8 @@ describe("2de.12 — same-key specs merge, daemon-wide and derived", () => {
       ALLOWED,
     );
     const gate = stateGate(config);
-    const placed = placementDraftKey(
-      { preset: "default", id: "example", segment: "cell" },
+    const placed = placementSettingKey(
+      { id: "example", segment: "cell" },
       "effect",
     );
     for (const key of ["effect", placed]) {

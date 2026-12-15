@@ -9,10 +9,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import JSON5 from "json5";
-import { FIXED_PLACEMENTS, FPS_SEG, SETTINGS_ANCHOR } from "../../src/config/door";
+import {
+  FIXED_PLACEMENTS,
+  FPS_SEG,
+  SETTINGS_ANCHOR,
+} from "../../src/config/door";
 import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { POLLED } from "../../src/config/settings-menu";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { runUnder } from "../helpers/frame";
 
 import { textOf, type Frame } from "../../src/render/frame";
@@ -276,7 +280,9 @@ describe("a write to an edit-mode key with no edit open", () => {
   test("a stale click from an older render leaves nothing stored", async () => {
     const b = await barOf(CONFIG);
     const arranged = await enter(b);
-    const live: DrawnLink = linksOf(arranged).find((l) => l.text === "☐ Live View")!;
+    const live: DrawnLink = linksOf(arranged).find(
+      (l) => l.text === "☐ Live View",
+    )!;
     await b.click("✓ done");
     const clicked = await b.stale(live);
     expect(textOf(clicked.rendered)).not.toContain("✓ done");
@@ -450,14 +456,17 @@ test("the three synthesized cells spin independently of the authored cell, undo 
   expect(barPaint(await b.session("fresh-look").render())).toEqual(landed);
 
   const file = JSON5.parse(fs.readFileSync(b.configPath, "utf8"));
-  expect(Object.keys(file.presets.default.fixedPlacements).sort()).toEqual(
-    [...FIXED_PLACEMENTS].sort(),
+  // Each bar cell's look is saved at its address: id and segment are its name.
+  expect(Object.keys(file.placements)).toEqual(
+    expect.arrayContaining([...FIXED_PLACEMENTS]),
   );
-  expect(file.root.h).toHaveLength(1);
-  expect(file.root.h[0].seg).toBe("tile");
+  for (const cell of FIXED_PLACEMENTS)
+    expect(Object.keys(file.placements[cell])).toEqual([cell]);
+  // The layout is left as authored: the save wrote no node.
+  expect(file.root.h).toEqual(["tile"]);
 });
 
-test("fixed-cell wrenches refine a named preset and its saved copy keeps all three looks", async () => {
+test("fixed-cell wrenches save each bar cell's look at its address, and a saved copy of the preset keeps all three looks", async () => {
   const from = "concert";
   const b = await barOf(
     JSON.stringify({
@@ -513,7 +522,7 @@ test("fixed-cell wrenches refine a named preset and its saved copy keeps all thr
     );
     if (!label) throw new Error("No shade control for " + id);
     const choices = await b.follow(label.url);
-    const key = placementDraftKey(placement, "shade");
+    const key = placementSettingKey(placement, "shade");
     const choice = linksOf(choices.rendered).find((l) =>
       effectsOf(l.url).some((e) => e.args[1] === key && e.args[2] === value),
     );
@@ -539,6 +548,17 @@ test("fixed-cell wrenches refine a named preset and its saved copy keeps all thr
     [FPS_SEG]: { theme: "dracula", shade: "brightest" },
     [CLICK_MODE_KEY]: { theme: "gruvbox", shade: "deepest" },
   };
-  expect(file.presets.concert.fixedPlacements).toEqual(looks);
+  // The preset keeps the themes it authored; each shade lands at the cell's
+  // address, which every preset placing the cell draws.
+  expect(file.presets.concert.fixedPlacements).toEqual({
+    [SETTINGS_ANCHOR]: { theme: "nord" },
+    [FPS_SEG]: { theme: "dracula" },
+    [CLICK_MODE_KEY]: { theme: "gruvbox" },
+  });
+  expect(file.placements).toEqual({
+    [SETTINGS_ANCHOR]: { [SETTINGS_ANCHOR]: { shade: "deepest" } },
+    [FPS_SEG]: { [FPS_SEG]: { shade: "brightest" } },
+    [CLICK_MODE_KEY]: { [CLICK_MODE_KEY]: { shade: "deepest" } },
+  });
   expect(file.presets["custom-1"].fixedPlacements).toEqual(looks);
 });

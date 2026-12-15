@@ -1,7 +1,8 @@
 // `insert` cells over one rendered tree: where each lands, and which come
 // back unplaced.
 
-import { fragmentNode, insertCells } from "../../src/config/root";
+import { fragmentNode, insertCells as insertHeld } from "../../src/config/root";
+import { NO_ADDRESSED } from "../../src/config/loader/addressed";
 import { placeInserts } from "../../src/config/presets";
 import { advisory } from "../../src/config/loader/diagnostics";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
@@ -14,6 +15,12 @@ import {
   type Root,
   type SegmentNode,
 } from "../../src/config/dsl-types";
+
+// A chain that holds nothing by address.
+const insertCells = (
+  root: Parameters<typeof insertHeld>[0],
+  cells: Parameters<typeof insertHeld>[1],
+) => insertHeld(root, cells, NO_ADDRESSED);
 
 const seg = (name: string, id?: string): SegmentNode => ({
   kind: "segment",
@@ -195,8 +202,12 @@ describe("placeInserts", () => {
       { root: true, presets: new Set(["treePreset"]) },
     );
     expect(notices).toHaveLength(1);
-    expect(notices[0]!.message).toContain('is already segment "b" — give the cell its own id (in the root)');
-    expect(notices[0]!.message).toContain('is already segment "c" — give the cell its own id (in preset "treePreset")');
+    expect(notices[0]!.message).toContain(
+      'is already segment "b" — give the cell its own id (in the root)',
+    );
+    expect(notices[0]!.message).toContain(
+      'is already segment "c" — give the cell its own id (in preset "treePreset")',
+    );
   });
 
   test("a missed anchor warns for the root only when a config file writes it", () => {

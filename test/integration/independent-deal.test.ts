@@ -4,7 +4,7 @@ import { RichText, Style } from "@promptctl/rich-js";
 import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { effectsOf, linksOf } from "../../src/click/read";
 import {
-  placementDraftKey,
+  placementSettingKey,
   placementKeyScope,
 } from "../../src/config/placement-identity";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
@@ -321,7 +321,7 @@ test("one undo restores the pre-deal row; a refinement of the second duplicate s
   );
   if (!seam) throw new Error("No seam picker in " + textOf(frame));
   frame = await follow(sid, seam.url);
-  const key = placementDraftKey(placement, "seam");
+  const key = placementSettingKey(placement, "seam");
   const powerline = linksOf(frame).find((link) =>
     effectsOf(link.url).some(
       (e) => e.args[1] === key && e.args[2] === "powerline",

@@ -191,6 +191,7 @@ export interface PlacementSlot {
   // The placement whose value it is. A name label carries its placement's
   // `theme` slot too, so the node holding a slot is not always its owner.
   readonly id: string;
+  readonly segment: string;
   readonly setting: string;
   readonly decl: SettingDecl;
   readonly key: string;
@@ -451,6 +452,28 @@ export interface PresetDecl {
 // what the file leaves unsaid.
 export type ThemeDefault = Partial<Pick<Globals, ThemeDefaultField>>;
 
+// One address's settings: setting name → value.
+export type SettingsAt = Readonly<Record<string, SettingValue>>;
+
+// [LAW:types-are-the-program] Per-segment settings by address: id → segment
+// → settings (loader/addressed.ts). An author's id may be `__proto__` or
+// `constructor`, so the map is read by own key alone (`settingsAt`), whoever
+// built the record.
+export type AddressedSettings = Readonly<
+  Record<string, Readonly<Record<string, SettingsAt>>>
+>;
+
+// The settings a map holds at one address; none for an address it lacks.
+export function settingsAt(
+  held: AddressedSettings,
+  { id, segment }: { readonly id: string; readonly segment: string },
+): SettingsAt | undefined {
+  const segments = Object.hasOwn(held, id) ? held[id]! : undefined;
+  return segments !== undefined && Object.hasOwn(segments, segment)
+    ? segments[segment]
+    : undefined;
+}
+
 export interface RawDslConfig {
   readonly globals?: Partial<Globals>;
   readonly variables?: Readonly<Record<string, VariableDecl>>;
@@ -487,6 +510,9 @@ export interface RawDslConfig {
   // defined ONCE and callable from any segment/predicate, never re-inlined per
   // segment. Absent ≡ no helpers; merges by-name (user overrides a helper).
   readonly helpers?: Readonly<Record<string, string>>;
+  // Per-segment settings by address, `<id>.<segment>.<setting>`, beside the
+  // layout rather than in it (loader/addressed.ts).
+  readonly placements?: AddressedSettings;
   // Plugin definition paths (loader/plugins.ts), relative to the file that
   // lists them. Consumed by the load, which merges each plugin between the
   // bundled default and this file; absent from the merged DslConfig.
@@ -537,6 +563,12 @@ export interface DslConfig {
   // actions). The single definition site for each formatter/transform a template
   // calls via `{{ template "name" .arg }}`.
   readonly helpers: Readonly<Record<string, string>>;
+  // [LAW:one-source-of-truth] Every per-segment setting the merged files hold
+  // by address, the most specific level's winning setting by setting. The
+  // trees already carry each one their placements take (loader/addressed.ts);
+  // this is what the next file laid over settles its own nodes against, and
+  // what an insert cell takes when it is placed.
+  readonly placements: AddressedSettings;
 }
 
 // [LAW:single-enforcer] The brand symbol is `unique` and module-private —
@@ -1324,7 +1356,13 @@ export type AuthoredSegmentDecl = Omit<
     readonly vars?: AuthoredRecord<VariableDecl>;
     readonly settings?: AuthoredRecord<SettingDecl>;
   };
-export type AuthoredDslConfig = Omit<DslConfig, "variables" | "segments"> & {
+export type AuthoredDslConfig = Omit<
+  DslConfig,
+  "variables" | "segments" | "placements"
+> & {
+  // The bundled default sets nothing by address; a loaded config carries
+  // what its files do.
+  readonly placements?: AddressedSettings;
   readonly variables: AuthoredRecord<VariableDecl>;
   readonly segments: Readonly<Record<string, AuthoredSegmentDecl>>;
 };

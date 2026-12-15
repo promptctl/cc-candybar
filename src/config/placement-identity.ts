@@ -37,7 +37,7 @@ export interface PlacementIdentity {
 }
 
 export function placementKeyScope(identity: PlacementIdentity): string {
-  return `p${escapedIdent(identity.preset)}.d${escapedIdent(identity.id)}.s${escapedIdent(identity.segment)}`;
+  return `p${escapedIdent(identity.preset)}.${addressScope(identity)}`;
 }
 
 // The identity a scope spells, or undefined for a spelling `placementKeyScope`
@@ -45,52 +45,126 @@ export function placementKeyScope(identity: PlacementIdentity): string {
 export function placementOfKeyScope(
   scope: string,
 ): PlacementIdentity | undefined {
-  const [preset, id, segment, ...more] = scope.split(".");
+  const cut = scope.indexOf(".");
+  const preset = scope.startsWith("p")
+    ? unescapedIdent(scope.slice(1, cut))
+    : undefined;
+  const address = addressOfScope(scope.slice(cut + 1));
+  return cut < 0 || preset === undefined || address === undefined
+    ? undefined
+    : { preset, ...address };
+}
+
+// [LAW:one-source-of-truth] Where a per-segment setting lives: the placement
+// id and the segment it places, and no preset. One address names the
+// setting in every file (`placements.<id>.<segment>.<setting>`), in the
+// session's own file and in its key, so a level can hold one segment's
+// setting without holding any part of the arrangement, and every preset
+// that places the address draws it.
+export interface PlacementAddress {
+  readonly id: string;
+  readonly segment: string;
+}
+
+// A per-segment setting: its address and the setting's name there.
+export interface PlacementSetting {
+  readonly address: PlacementAddress;
+  readonly setting: string;
+}
+
+// [LAW:one-source-of-truth] The one spelling of an address, which a
+// placement's scope extends with its preset.
+export const addressScope = ({ id, segment }: PlacementAddress): string =>
+  `d${escapedIdent(id)}.s${escapedIdent(segment)}`;
+
+function addressOfScope(scope: string): PlacementAddress | undefined {
+  const [id, segment, ...more] = scope.split(".");
   if (
-    preset === undefined ||
     id === undefined ||
     segment === undefined ||
     more.length > 0 ||
-    !preset.startsWith("p") ||
     !id.startsWith("d") ||
     !segment.startsWith("s")
   )
     return undefined;
-  const parts = [preset, id, segment].map((part) =>
-    unescapedIdent(part.slice(1)),
-  );
-  return parts.includes(undefined)
+  const parsedId = unescapedIdent(id.slice(1));
+  const parsedSegment = unescapedIdent(segment.slice(1));
+  return parsedId === undefined || parsedSegment === undefined
     ? undefined
-    : {
-        preset: parts[0]!,
-        id: parts[1]!,
-        segment: parts[2]!,
-      };
+    : { id: parsedId, segment: parsedSegment };
 }
 
-// The setting key is shared by the wrench, authored actions and persisted picks.
-export function placementDraftKey(
-  placement: PlacementIdentity,
+// [LAW:single-enforcer] The one spelling of a per-segment setting's session
+// key, shared by the wrench, authored actions and the session's own file; its
+// inverse is `placementSettingOfKey`. A qualified look takes a branch of its
+// own so the key stays a template field path even when the segment also
+// declares a setting literally named "look".
+export function placementSettingKey(
+  address: PlacementAddress,
   setting: string,
 ): string {
-  // A separate branch keeps the variable a template field path, even when
-  // the segment also declares a setting literally named "look".
-  const scope = placementKeyScope(placement);
+  return settingAt(addressScope(address), setting);
+}
+
+// The variable one preset's placement reads a per-segment setting through:
+// the key's spelling under the placement's own scope, since the value
+// beneath the pick can differ by preset.
+export function placementSettingVariable(
+  identity: PlacementIdentity,
+  setting: string,
+): string {
+  return settingAt(placementKeyScope(identity), setting);
+}
+
+function settingAt(scope: string, setting: string): string {
   const name = setting.slice("look:".length);
   return setting === qualifiedLook(name)
     ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}`
     : `${PLACEMENT_DRAFT_NS}${scope}.${setting}`;
 }
 
-export function isPlacementSetting(key: string): boolean {
-  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
+// [LAW:parse-dont-validate] The setting a key names, or undefined for a key
+// `placementSettingKey` never spells.
+export function placementSettingOfKey(
+  key: string,
+): PlacementSetting | undefined {
+  const read = settingOf(key, addressOfScope);
+  return read && { address: read.scope, setting: read.setting };
+}
+
+// [LAW:parse-dont-validate] The placement and setting a session file written
+// by a release that filed per-segment picks under their preset holds at
+// `placements.<key>`: the spelling `placementSettingVariable` makes, which is
+// those releases' key. Undefined for any other spelling.
+export function presetSettingOfKey(
+  key: string,
+):
+  | { readonly identity: PlacementIdentity; readonly setting: string }
+  | undefined {
+  const read = settingOf(key, placementOfKeyScope);
+  return read && { identity: read.scope, setting: read.setting };
+}
+
+// The inverse of `settingAt`, with the scope read by `scopeOf`.
+function settingOf<S>(
+  key: string,
+  scopeOf: (scope: string) => S | undefined,
+): { readonly scope: S; readonly setting: string } | undefined {
+  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return undefined;
   const end = key.lastIndexOf(".");
   const scope = key.slice(PLACEMENT_DRAFT_NS.length, end);
   const name = key.slice(end + 1);
-  if (scope.startsWith("look."))
-    return (
-      qualifiedLook(name) !== undefined &&
-      placementOfKeyScope(scope.slice("look.".length)) !== undefined
-    );
-  return IDENTIFIER.test(name) && placementOfKeyScope(scope) !== undefined;
+  const look = scope.startsWith("look.");
+  const parsed = scopeOf(look ? scope.slice("look.".length) : scope);
+  const setting = look
+    ? qualifiedLook(name)
+    : IDENTIFIER.test(name)
+      ? name
+      : undefined;
+  return parsed === undefined || setting === undefined
+    ? undefined
+    : { scope: parsed, setting };
 }
+
+export const isPlacementSetting = (key: string): boolean =>
+  placementSettingOfKey(key) !== undefined;

@@ -4,8 +4,12 @@
 // renderer accepts only ValidatedConfig, so the chain proven here is the chain
 // used in production.
 
+import { NO_ADDRESSED } from "../../src/config/loader/addressed";
 import { PAYLOAD_INPUTS } from "../../src/config/payload-inputs";
-import { parseAndPlace, validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import {
+  parseAndPlace,
+  validateConfig,
+} from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import {
   mergeWithDefault,
   unauthored,
@@ -71,6 +75,7 @@ const DFLT: DslConfig = {
   },
   helpers: {},
   themeDefaults: {},
+  placements: NO_ADDRESSED,
 };
 
 describe("mergeWithDefault", () => {
@@ -122,15 +127,22 @@ describe("mergeWithDefault", () => {
   test("segments: a delta over a bundled name merges by field", () => {
     const raw: RawDslConfig = { segments: { a: { palette: "nord" } } };
     const out = mergeWithDefault(raw, DFLT);
-    expect(out.segments.a).toEqual({ ...mergedSegment(" A "), palette: "nord" });
+    expect(out.segments.a).toEqual({
+      ...mergedSegment(" A "),
+      palette: "nord",
+    });
     expect(out.segments.b).toEqual(mergedSegment(" B "));
   });
 
   test("segments: a field set to undefined merges as unset", () => {
     const raw: RawDslConfig = {
-      segments: { a: { width: undefined, justify: undefined, vars: undefined } },
+      segments: {
+        a: { width: undefined, justify: undefined, vars: undefined },
+      },
     };
-    expect(mergeWithDefault(raw, DFLT).segments.a).toEqual(mergedSegment(" A "));
+    expect(mergeWithDefault(raw, DFLT).segments.a).toEqual(
+      mergedSegment(" A "),
+    );
   });
 
   test("presets: a delta over a bundled name merges by field", () => {
@@ -269,7 +281,9 @@ describe("validateConfig", () => {
   });
 
   test("lowering a missing variable type replaces only the declarations that need it", () => {
-    const { config, placed } = parseAndPlace("<test>", `{
+    const { config, placed } = parseAndPlace(
+      "<test>",
+      `{
       variables: {
         count: { kind: 'input', path: 'count', type: 'number' },
         label: { kind: 'input', path: 'label' },
@@ -288,7 +302,8 @@ describe("validateConfig", () => {
         },
       },
       root: { h: ['fixed', 'lowered'] },
-    }`);
+    }`,
+    );
     expect(config.variables.count).toBe(placed.variables.count);
     expect(placed.variables.label).toEqual({ kind: "input", path: "label" });
     expect(config.variables.label).toEqual({

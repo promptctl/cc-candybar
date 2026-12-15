@@ -4,7 +4,7 @@
 // what the bar wears and what the setting can hold, and asking for a pick.
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import { settingTable, placementFold } from "../../src/config/setting-table";
 import { staleWarnings } from "../../src/dsl/stale-warnings";
 import {
@@ -36,10 +36,7 @@ const CONFIG = parseAndValidate(
   DEFAULT_DSL_CONFIG,
 );
 const TABLE = settingTable(CONFIG);
-const SIZE = placementDraftKey(
-  { preset: "default", id: "probe", segment: "probe" },
-  "size",
-);
+const SIZE = placementSettingKey({ id: "probe", segment: "probe" }, "size");
 
 const sizeRow = () => {
   const row = TABLE.placements.find((p) => p.key === SIZE);

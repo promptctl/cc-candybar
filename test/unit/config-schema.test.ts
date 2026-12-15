@@ -191,10 +191,22 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
     "delta re-describing a bundled segment",
     `{ segments: { directory: { description: 'my own directory cell' } } }`,
   ],
+  [
+    "settings write by address",
+    `{ actions: { look: { settings: [{ placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' }] } } }`,
+  ],
+  [
+    "settings write by address carrying the preset it once scoped to",
+    `{ actions: { look: { settings: [{ preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' }] } } }`,
+  ],
 ];
 
 // Structurally broken — schema rejects, loader rejects.
 const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
+  [
+    "settings write naming both a key and an address",
+    `{ actions: { look: { settings: [{ key: 'shade', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' }] } } }`,
+  ],
   [
     "misspelled fixed setting",
     `{presets:{default:{fixedPlacements:{"candybar.menu":{shdae:"muted"}}}}}`,

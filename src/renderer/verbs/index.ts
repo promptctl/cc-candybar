@@ -136,6 +136,7 @@ import {
   isEditModeKey,
   isPlacementDraftKey,
 } from "../../config/session-key";
+import { placementSettingKey } from "../../config/placement-identity";
 import {
   durableLanding,
   renderedGlobals,
@@ -1557,9 +1558,11 @@ const save: VerbHandler = (args, ctx) => {
 // which is `written` for a write the whole bar judges) is never written and
 // never a draft, so a save releases it too, and the bar keeps what was saved
 // when its domain returns. A pick only `written` cannot hold is the person's
-// to save at a level that can, so it stays. `movedOn` are the drafts the write put somewhere else
-// (save as preset lays a preset's drafts into its copy), which stay drafts
-// against the file they came from and are released all the same. Only a pick
+// to save at a level that can, so it stays. `movedOn` are the drafts the
+// write put somewhere else: save as preset takes the look into its copy, which
+// is the person's choice not to change the presets they had, so a
+// per-segment pick it wrote there is released though every other preset
+// placing the address goes back to the files. Only a pick
 // the session holds is released: letting go of nothing writes nothing, which
 // matters for an edit mode key with no edit open.
 //
@@ -1611,7 +1614,7 @@ function releaseSaved(
 // [LAW:single-enforcer] A placement's value re-crosses the gate its control's
 // click passed, as a display setting's does.
 const placementLog = (p: PlacementDraft): string =>
-  `${p.preset}/${p.id}.settings.${p.setting}=${settingSpelling(p.value)}`;
+  `placements.${p.address.id}.${p.address.segment}.${p.setting}=${settingSpelling(p.value)}`;
 
 function gatePlacements(
   verb: string,
@@ -1656,6 +1659,9 @@ const savePreset: VerbHandler = (args, ctx) => {
     snapshot.from,
     snapshot.globals,
     picks,
+    // A new preset is a copy of a layout, so the settings its placements
+    // take are written on the copy's nodes: an address would reach every
+    // preset placing it, not the one being made.
     snapshot.placements,
   );
   ctx.sessionState.set(sid, SETTINGS.preset.sessionKey, name);
@@ -2256,7 +2262,7 @@ function journaled<C extends DaemonContext>(
         .placements) {
         const floor = rangeOf(row.decl)?.atLeast;
         if (floor === undefined) continue;
-        const floorKey = row.key.slice(0, -row.setting.length) + floor;
+        const floorKey = placementSettingKey(row, floor);
         if (touched.has(row.key) && !touched.has(floorKey))
           guards.add(floorKey);
         if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);
