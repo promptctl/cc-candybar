@@ -117,7 +117,7 @@ var require_events = __commonJS({
       EventEmitter3.init.call(this);
     }
     module.exports = EventEmitter3;
-    module.exports.once = once2;
+    module.exports.once = once3;
     EventEmitter3.EventEmitter = EventEmitter3;
     EventEmitter3.prototype._events = void 0;
     EventEmitter3.prototype._eventsCount = 0;
@@ -262,7 +262,7 @@ var require_events = __commonJS({
       state.wrapFn = wrapped2;
       return wrapped2;
     }
-    EventEmitter3.prototype.once = function once3(type3, listener) {
+    EventEmitter3.prototype.once = function once4(type3, listener) {
       checkListener(listener);
       this.on(type3, _onceWrap(this, type3, listener));
       return this;
@@ -411,7 +411,7 @@ var require_events = __commonJS({
       }
       return ret;
     }
-    function once2(emitter2, name) {
+    function once3(emitter2, name) {
       return new Promise(function(resolve2, reject2) {
         function errorListener(err) {
           emitter2.removeListener(name, resolver);
@@ -13111,8 +13111,8 @@ var require_lib = __commonJS({
       const more = guard2 ? altsSource(alts, extglob, nodot, tail, false) : body;
       if (more === body)
         return "(?:" + body + ")" + (type3 === 42 ? "*" : "+");
-      const once2 = "(?:" + body + ")(?:" + more + ")*";
-      return type3 === 42 ? "(?:" + once2 + ")?" : once2;
+      const once3 = "(?:" + body + ")(?:" + more + ")*";
+      return type3 === 42 ? "(?:" + once3 + ")?" : once3;
     };
     var compile = (pattern2, extglob, nodot, tail, segStart) => {
       const length = pattern2.length;
@@ -17760,7 +17760,7 @@ var require_end_of_stream = __commonJS({
     var process = (init_process(), __toCommonJS(process_exports));
     var { AbortError, codes } = require_errors3();
     var { ERR_INVALID_ARG_TYPE, ERR_STREAM_PREMATURE_CLOSE } = codes;
-    var { kEmptyObject, once: once2 } = require_util4();
+    var { kEmptyObject, once: once3 } = require_util4();
     var { validateAbortSignal, validateFunction, validateObject, validateBoolean } = require_validators3();
     var { Promise: Promise2, PromisePrototypeThen, SymbolDispose } = require_primordials2();
     var {
@@ -17797,7 +17797,7 @@ var require_end_of_stream = __commonJS({
       }
       validateFunction(callback, "callback");
       validateAbortSignal(options.signal, "options.signal");
-      callback = once2(callback);
+      callback = once3(callback);
       if (isReadableStream(stream) || isWritableStream(stream)) {
         return eosWeb(stream, options, callback);
       }
@@ -17936,7 +17936,7 @@ var require_end_of_stream = __commonJS({
           addAbortListener = addAbortListener || require_util4().addAbortListener;
           const disposable = addAbortListener(options.signal, abort);
           const originalCallback = callback;
-          callback = once2((...args) => {
+          callback = once3((...args) => {
             disposable[SymbolDispose]();
             originalCallback.apply(stream, args);
           });
@@ -17963,7 +17963,7 @@ var require_end_of_stream = __commonJS({
           addAbortListener = addAbortListener || require_util4().addAbortListener;
           const disposable = addAbortListener(options.signal, abort);
           const originalCallback = callback;
-          callback = once2((...args) => {
+          callback = once3((...args) => {
             disposable[SymbolDispose]();
             originalCallback.apply(stream, args);
           });
@@ -21180,7 +21180,7 @@ var require_pipeline = __commonJS({
     var process = (init_process(), __toCommonJS(process_exports));
     var { ArrayIsArray, Promise: Promise2, SymbolAsyncIterator, SymbolDispose } = require_primordials2();
     var eos = require_end_of_stream();
-    var { once: once2 } = require_util4();
+    var { once: once3 } = require_util4();
     var destroyImpl = require_destroy();
     var Duplex = require_duplex();
     var {
@@ -21332,7 +21332,7 @@ var require_pipeline = __commonJS({
       }
     }
     function pipeline(...streams) {
-      return pipelineImpl(streams, once2(popCallback(streams)));
+      return pipelineImpl(streams, once3(popCallback(streams)));
     }
     function pipelineImpl(streams, callback, opts) {
       if (streams.length === 1 && ArrayIsArray(streams[0])) {
@@ -39856,17 +39856,17 @@ var USAGE_KEYS = [
   "cache_read_input_tokens"
 ];
 function tokenCountsOf(count2) {
-  const counts = { ...NO_TOKENS };
+  const counts2 = { ...NO_TOKENS };
   let written2 = false;
   for (const key of USAGE_KEYS) {
     const value = count2(key);
     if (value === void 0 || value === null) continue;
     if (typeof value !== "number" || !Number.isFinite(value))
       return MALFORMED_USAGE;
-    counts[key] = value;
+    counts2[key] = value;
     written2 = true;
   }
-  return written2 ? counts : void 0;
+  return written2 ? counts2 : void 0;
 }
 var NO_TOKENS = {
   input_tokens: 0,
@@ -43420,12 +43420,12 @@ function isTextIntent(name) {
 }
 var TEXT_INTENTS = Object.keys(INTENTS);
 var HELD_UNDER = TEXT_INTENTS.reduce((map, over3) => {
-  const held = INTENTS[over3].heldPast;
-  if (held === void 0)
+  const held2 = INTENTS[over3].heldPast;
+  if (held2 === void 0)
     return map;
-  if (map.has(held))
-    throw new Error(`text-on: ${held} is held past by both ${map.get(held)} and ${over3}; writeText holds it under one`);
-  return new Map([...map, [held, over3]]);
+  if (map.has(held2))
+    throw new Error(`text-on: ${held2} is held past by both ${map.get(held2)} and ${over3}; writeText holds it under one`);
+  return new Map([...map, [held2, over3]]);
 }, /* @__PURE__ */ new Map());
 function textTint(palette, intent, ground) {
   return INTENTS[intent].on(palette, ground.compositeOver(palette.get("background"))).miss().tint;
@@ -43522,7 +43522,7 @@ function accentRules(accent2) {
   };
 }
 function heldOn(color, grounds, floor3, side) {
-  return grounds.reduce((held, ground) => ensureContrastToward(held, ground, floor3(ground), side), color);
+  return grounds.reduce((held2, ground) => ensureContrastToward(held2, ground, floor3(ground), side), color);
 }
 var textGrounds = (at) => ["background", "surface", "panel"].map((role) => at(role).compositeOver(at("background")));
 function heldAccentText(at, accent2) {
@@ -55589,7 +55589,7 @@ function retainedLayout(element, options) {
       return { segments: [...render(element, options)], current, inputs: [], validity: NEVER_CHANGES, time, reports: [] };
     let validity = NEVER_CHANGES;
     let localReads = false;
-    let live = false;
+    let live2 = false;
     const reports = [];
     const { segments, committed } = captureRender(element, {
       ...options,
@@ -55608,11 +55608,11 @@ function retainedLayout(element, options) {
         options.onReads?.(at, key, interval);
       },
       declare: options.declare && ((declaration) => {
-        live = true;
+        live2 = true;
         options.declare?.(declaration);
       }),
       onStyleError: options.onStyleError && ((error, style2) => {
-        live = true;
+        live2 = true;
         options.onStyleError?.(error, style2);
       })
     });
@@ -55622,7 +55622,7 @@ function retainedLayout(element, options) {
       inputs: inputs.map(weakInput),
       time,
       reports,
-      current: committed || live ? void 0 : current,
+      current: committed || live2 ? void 0 : current,
       validity: localReads ? { validFrom: time, validUntil: time } : intersection(validity, cells)
     };
   }, (old) => old.current !== void 0 && inputs.every((value, i) => {
@@ -57262,8 +57262,8 @@ function shows(frame2, cell3) {
   return text7;
 }
 var seamCounts = new WeakMemo();
-function standsApart(placed3, shown, counts) {
-  const count2 = (text7) => counts.get(text7, (value) => graphemes(value).length);
+function standsApart(placed3, shown, counts2) {
+  const count2 = (text7) => counts2.get(text7, (value) => graphemes(value).length);
   const fuse = (left, right) => count2(left + right) < count2(left) + count2(right);
   const seams = (texts, i) => {
     const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
@@ -58078,7 +58078,7 @@ function windowAt(palette, hue, shade, drawnAt) {
     const [first2, ...rest3] = shade.tones;
     const kept2 = [first2];
     for (const tone of rest3) {
-      if (kept2.length < size && kept2.every((held) => drawn(held) !== drawn(tone)))
+      if (kept2.length < size && kept2.every((held2) => drawn(held2) !== drawn(tone)))
         kept2.push(tone);
     }
     return inWalkOrder(
@@ -58286,8 +58286,8 @@ function turnsHeld(palette, decor, dealt, drawnAt) {
     ...[[pressed], []].map((off) => ({ place: at, beside: [at - 1], off }))
   ];
   for (let at = 1; at < line.length; at++) {
-    const held = line[at - 1].hue !== line[at].hue || line[at - 1].shade !== dealt[at - 1].shade;
-    if (!held || drawn(at - 1) !== drawn(at)) continue;
+    const held2 = line[at - 1].hue !== line[at].hue || line[at - 1].shade !== dealt[at - 1].shade;
+    if (!held2 || drawn(at - 1) !== drawn(at)) continue;
     for (const { place, beside: beside2, off } of moves2(at)) {
       const entry = apart(place, beside2, off);
       if (entry === void 0) continue;
@@ -58516,12 +58516,12 @@ function heldBy(raw, parse3) {
   const value = parse3(raw);
   return value === null ? { kind: "stale", raw } : { kind: "held", value };
 }
-function foldSetting(held, beneath) {
-  switch (held.kind) {
+function foldSetting(held2, beneath) {
+  switch (held2.kind) {
     case "held":
-      return { value: held.value, decidedBy: { kind: "picked" } };
+      return { value: held2.value, decidedBy: { kind: "picked" } };
     case "stale":
-      return { value: beneath, decidedBy: { kind: "stale", raw: held.raw } };
+      return { value: beneath, decidedBy: { kind: "stale", raw: held2.raw } };
     case "unset":
       return { value: beneath, decidedBy: { kind: "beneath" } };
   }
@@ -61361,9 +61361,9 @@ function insertCells2(root, cells) {
         (node2) => node2.name === cell3.seg && (cell3.id === void 0 || placementId(node2) === cell3.id)
       ))
         return acc;
-      const held = placed3.find((node2) => placementId(node2) === id3);
-      if (held !== void 0)
-        return refuse(acc, cell3, { kind: "id-held", held: held.name });
+      const held2 = placed3.find((node2) => placementId(node2) === id3);
+      if (held2 !== void 0)
+        return refuse(acc, cell3, { kind: "id-held", held: held2.name });
       const node = {
         kind: "segment",
         name: cell3.seg,
@@ -69199,11 +69199,11 @@ function viewHeld(level) {
 function levelMember(level, asker) {
   return `${level}.${asker}`;
 }
-function viewLevelOf(held, config) {
-  const level = layerRoleOf(held?.split(".")[0]);
+function viewLevelOf(held2, config) {
+  const level = layerRoleOf(held2?.split(".")[0]);
   const declared = level !== null && Object.values(config.actions).some((action2) => {
     const asks = disclosureOfAction(action2);
-    return asks?.key === LEVEL_KEY && asks.member === held;
+    return asks?.key === LEVEL_KEY && asks.member === held2;
   });
   return declared ? level : "every";
 }
@@ -69247,18 +69247,18 @@ function confirms(key, disarm, fires) {
   const gates = [...new Set(fires.map((f) => f.when))].filter(
     (g) => g !== "true"
   );
-  const nameOf4 = (held) => gates.length === 0 ? key : `${key}.${held}`;
+  const nameOf4 = (held2) => gates.length === 0 ? key : `${key}.${held2}`;
   const actions = {};
-  for (let held = 0; held < 2 ** gates.length; held++)
-    actions[nameOf4(held)] = {
+  for (let held2 = 0; held2 < 2 ** gates.length; held2++)
+    actions[nameOf4(held2)] = {
       do: [
         disarm,
         ...fires.filter(
-          (f) => f.when === "true" || held & 1 << gates.indexOf(f.when)
+          (f) => f.when === "true" || held2 & 1 << gates.indexOf(f.when)
         ).map((f) => f.action)
       ]
     };
-  const link = (i, held) => i === gates.length ? `"${nameOf4(held)}"` : `(ternary ${link(i + 1, held | 1 << i)} ${link(i + 1, held)} (${gates[i]}))`;
+  const link = (i, held2) => i === gates.length ? `"${nameOf4(held2)}"` : `(ternary ${link(i + 1, held2 | 1 << i)} ${link(i + 1, held2)} (${gates[i]}))`;
   return { link: link(0, 0), actions };
 }
 function confirmStep(key, labels, fires, unavailable3) {
@@ -70448,7 +70448,7 @@ function spliceContainer(node, ctx) {
     }
   };
 }
-function wrapWithPresetRows(splicedRoot, presetIdent, rootKey, artifacts, lead, live, tail) {
+function wrapWithPresetRows(splicedRoot, presetIdent, rootKey, artifacts, lead, live2, tail) {
   const actionName = `${EDIT_NS}${presetIdent}.resetLayout`;
   const chromeSegName = `${EDIT_NS}${presetIdent}.customized`;
   artifacts.actions[actionName] = { reset: rootKey };
@@ -70471,7 +70471,7 @@ function wrapWithPresetRows(splicedRoot, presetIdent, rootKey, artifacts, lead, 
         children: [
           ...lead,
           { kind: "segment", name: chromeSegName },
-          live,
+          live2,
           { kind: "segment", name: ARRANGE_ISSUES_SEG }
         ]
       },
@@ -70498,7 +70498,7 @@ function withTrailingCell(node, cell3) {
   }
   return { ...node, children: [...node.children, cell3] };
 }
-function spliceEditChromeForPreset(config, presetName, artifacts, lead, live, tail) {
+function spliceEditChromeForPreset(config, presetName, artifacts, lead, live2, tail) {
   const { node } = presetRoot(config, presetName);
   const ctx = {
     preset: presetName,
@@ -70519,7 +70519,7 @@ function spliceEditChromeForPreset(config, presetName, artifacts, lead, live, ta
     ctx.rootKey,
     artifacts,
     lead,
-    live,
+    live2,
     tail
   );
 }
@@ -70548,7 +70548,7 @@ function synthesizeEditChrome(config) {
     template: disclosureTrigger(EDIT_LIVE_KEY, ...EDIT_LIVE_DISPLAY),
     when: EDIT_MODE_GATE
   };
-  const live = { kind: "segment", name: EDIT_LIVE_KEY };
+  const live2 = { kind: "segment", name: EDIT_LIVE_KEY };
   const tail = help;
   artifacts.variables[EDIT_CHANGES_VAR] = {
     kind: "input",
@@ -70582,7 +70582,7 @@ function synthesizeEditChrome(config) {
       name,
       artifacts,
       lead,
-      live,
+      live2,
       tail
     );
     presets[name] = { ...presetByName(config.presets, name), root };
@@ -70871,8 +70871,8 @@ function observeTransition(store, frames, session, origin, configFor, received, 
   const prior = heldRecord(readTransition(raw), log);
   const previous2 = prior?.origin === id3 ? prior : null;
   const wall = readings.at - (readings.tick - received);
-  const held = frames.effects(session, previous2?.clock);
-  const clock = held.timelineAtReceipt(wall, () => {
+  const held2 = frames.effects(session, previous2?.clock);
+  const clock = held2.timelineAtReceipt(wall, () => {
     const globals = resolveEffectiveGlobals(
       configFor(),
       (key) => store.get(session, key),
@@ -70881,7 +70881,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     return ANIMATION_SPEEDS[globals.nativeSpeed];
   });
   const start = Timeline.at(clock, wall);
-  const alive = [
+  const alive2 = [
     ...previous2?.tracks ?? [],
     ...oldDeal?.origin === scope ? oldDeal.tracks : []
   ].filter((track2) => {
@@ -70892,7 +70892,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
   const sessionHold = clock.playing ? clock.rate / frames.drawingFps(session) : 0;
   return (change, values2, reselected, dealt) => {
     const transitions = values2.get("transitions") === "true";
-    const tracks = new Map(transitions ? alive.map((t2) => [t2.key, t2]) : []);
+    const tracks = new Map(transitions ? alive2.map((t2) => [t2.key, t2]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
       const value = values2.get(key) ?? null;
@@ -70976,15 +70976,15 @@ function chainAt(chain, level) {
   );
 }
 function cutAt(revision, level) {
-  const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
-  cuts.set(revision, held);
-  const known2 = held.get(level);
+  const held2 = cuts.get(revision) ?? /* @__PURE__ */ new Map();
+  cuts.set(revision, held2);
+  const known2 = held2.get(level);
   if (known2 !== void 0) return known2;
   const { snapshot } = revision;
   const cut = snapshot.chain.some(
     (layer) => !draws2(level, layer.role) && layer.content.kind !== "absent"
   ) ? revisionOf({ ...snapshot, chain: chainAt(snapshot.chain, level) }) : null;
-  held.set(level, cut);
+  held2.set(level, cut);
   return cut;
 }
 function loadDigestOf({ chain, plugins: plugins2, strays }) {
@@ -71160,7 +71160,7 @@ function placementSuffixes(seed) {
 }
 function mintPlacement(segment, anchor, trees, suffix) {
   const taken2 = new Set(
-    trees.map(placementIds).filter((held) => held.includes(anchor)).flat()
+    trees.map(placementIds).filter((held2) => held2.includes(anchor)).flat()
   );
   return { seg: segment, id: mintPlacementId(segment, taken2, suffix) };
 }
@@ -71594,13 +71594,13 @@ function withoutRetiredKeys(picks) {
   const dropped2 = judged.flatMap(
     ([key, , why]) => why === void 0 ? [] : [{ part: key, why }]
   );
-  const held = judged.flatMap(
+  const held2 = judged.flatMap(
     ([key, value, why]) => why === void 0 ? [[key, value]] : []
   );
-  return held.length === 0 ? {
+  return held2.length === 0 ? {
     kind: "failed",
     reason: `holds only picks this build reads nothing of: ${dropped2.map(({ part, why }) => `${part} (${why})`).join(", ")}`
-  } : kept(Object.fromEntries(held), dropped2);
+  } : kept(Object.fromEntries(held2), dropped2);
 }
 
 // src/renderer-interface/wire-brands.ts
@@ -79067,8 +79067,8 @@ var SessionEffects = class {
         return void 0;
       if (last3.passage?.name === "dissolve")
         return over3(last3.passage) ? void 0 : last3;
-      const held = { ...last3.drawing, own: last3.drawing.own.map(given.hold) };
-      return { drawing: held, passage: begin("dissolve", id3, held) };
+      const held2 = { ...last3.drawing, own: last3.drawing.own.map(given.hold) };
+      return { drawing: held2, passage: begin("dissolve", id3, held2) };
     };
     const reached = (id3, lines2) => {
       if (reachedIds.has(id3))
@@ -84559,6 +84559,9 @@ function* combinations(files, size, from = 0) {
       yield [files[i], ...rest3];
 }
 
+// src/config/loader/judge-templates.ts
+init_globals();
+
 // src/config/loader/compile-templates.ts
 init_globals();
 
@@ -86112,13 +86115,13 @@ function applyPlugins(files, ctx, base, validate) {
 function withoutPlugin(config, plugin) {
   const owned = ownedBy(plugin);
   const keep3 = (r) => Object.fromEntries(Object.entries(r).filter(([name]) => !owned(name)));
-  const held = [
+  const held2 = [
     config.variables,
     config.segments,
     config.helpers,
     config.actions
   ].some((r) => Object.keys(r).some(owned));
-  if (!held) return config;
+  if (!held2) return config;
   return {
     ...config,
     variables: keep3(config.variables),
@@ -86695,6 +86698,205 @@ function dataPathOf(data, file, home, issues) {
     message: `"data" must be the path of the plugin's JSON data file relative to this definition, or { checkout: "<path>" } relative to the root of the session's checkout`
   });
   return void 0;
+}
+
+// src/config/loader/template-scope.ts
+init_globals();
+function literalIncludes(template) {
+  return template.referencedCalls().flatMap(
+    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
+  );
+}
+function compileHelpers(bodies, errorPath, inherit) {
+  let defines = inherit?.defines ?? Defines.EMPTY;
+  const includes3 = new Map(inherit?.literalIncludes);
+  for (const [name, body] of Object.entries(bodies)) {
+    try {
+      const parsed2 = SYNTAX_ENGINE.parse(
+        `{{ define "${name}" }}${body}{{ end }}`,
+        defines
+      );
+      defines = parsed2.defines();
+      const names = literalIncludes(parsed2);
+      if (names.length)
+        includes3.set(name, { path: `${errorPath}.${name}`, names });
+    } catch (e) {
+      throw new Error(
+        `Template parse error in ${errorPath}.${name}: ${e.message}`,
+        { cause: e }
+      );
+    }
+  }
+  return {
+    defines,
+    localNames: inherit ? Object.keys(bodies) : [],
+    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
+    literalIncludes: includes3
+  };
+}
+var sharedScopes = /* @__PURE__ */ new WeakMap();
+function sharedHelpers(bodies) {
+  const known2 = sharedScopes.get(bodies);
+  if (known2) return known2;
+  const scope = compileHelpers(bodies, "helpers");
+  sharedScopes.set(bodies, scope);
+  return scope;
+}
+function parseInScope(engine, src, scope) {
+  const parsed2 = engine.parse(src, scope?.defines);
+  const defines = parsed2.defines();
+  const check = (names, via) => {
+    for (const name of names) {
+      if (!defines.has(name))
+        throw new Error(`include: template "${name}" is not defined${via}`);
+    }
+  };
+  check(literalIncludes(parsed2), "");
+  if (scope?.literalIncludes.size) {
+    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
+    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
+      const called = scope.literalIncludes.get(name);
+      if (called) check(called.names, ` in ${called.path}`);
+    }
+  }
+  return parsed2;
+}
+
+// src/config/loader/compile-templates.ts
+var ownsPartials = (seg2) => Object.keys(seg2.partials).length > 0;
+function nodeTemplates(node) {
+  const own = node.when === void 0 ? [] : [["when", node.when]];
+  if (node.kind === "container") return own;
+  return [
+    ...own,
+    ...node.opens === void 0 ? [] : [["opens", disclosureGate(node.opens.ref)]],
+    ...node.lead === void 0 ? [] : [["lead", node.lead]],
+    ...node.trail === void 0 ? [] : [["trail", node.trail]]
+  ];
+}
+var messageOf = (e) => e instanceof Error ? e.message : String(e);
+function* templateSites({
+  config,
+  rules
+}) {
+  for (const [name, seg2] of Object.entries(config.segments)) {
+    const segment = ownsPartials(seg2) ? name : null;
+    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
+      const source2 = seg2[field2];
+      if (source2 !== void 0)
+        yield { segment, source: source2, at: ["segments", name, field2] };
+    }
+  }
+  for (const name of presetNames(config.presets)) {
+    const { node: root, path: rootPath } = presetRoot(config, name);
+    for (const [node, path42] of walkNodePaths(root, rootPath))
+      for (const [field2, source2] of nodeTemplates(node))
+        yield { segment: null, source: source2, at: [...path42.split("."), field2] };
+  }
+  for (const [name, action2] of Object.entries(config.actions))
+    for (const [field2, source2] of actionTemplates(action2))
+      yield {
+        segment: null,
+        source: source2,
+        at: ["actions", name, ...field2.split(".")]
+      };
+  for (const { at, rule } of rules) yield { segment: null, source: rule, at };
+}
+var parseIssue = (at, e) => ({
+  at,
+  message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`
+});
+var once2 = (make) => {
+  let made;
+  return () => (made ??= { value: make() }).value;
+};
+function foldSites(input, fold) {
+  const { config } = input;
+  const issues = [];
+  const helpers = once2(() => compileHelpers(config.helpers, "helpers"));
+  let shared;
+  try {
+    shared = {
+      state: fold.open({ bodies: [config.helpers], compile: helpers }),
+      sources: /* @__PURE__ */ new Set()
+    };
+  } catch (e) {
+    return {
+      kind: "failed",
+      issues: [{ at: ["helpers"], message: messageOf(e) }]
+    };
+  }
+  const scopes = /* @__PURE__ */ new Map([
+    [null, shared]
+  ]);
+  for (const [name, seg2] of Object.entries(config.segments)) {
+    if (!ownsPartials(seg2)) {
+      scopes.set(name, shared);
+      continue;
+    }
+    const at = ["segments", name, "partials"];
+    const compile = once2(
+      () => compileHelpers(seg2.partials, at.join("."), helpers())
+    );
+    try {
+      scopes.set(name, {
+        state: fold.open({ bodies: [config.helpers, seg2.partials], compile }),
+        sources: /* @__PURE__ */ new Set()
+      });
+    } catch (e) {
+      issues.push({ at, message: messageOf(e) });
+    }
+  }
+  for (const { segment, source: source2, at } of templateSites(input)) {
+    const scope = scopes.get(segment);
+    if (scope === void 0 || scope.sources.has(source2)) continue;
+    try {
+      fold.parse(scope.state, source2);
+      scope.sources.add(source2);
+    } catch (e) {
+      issues.push(parseIssue(at, e));
+    }
+  }
+  return issues.length > 0 ? { kind: "failed", issues } : { kind: "folded", scopes };
+}
+function compileTemplates(engine, input) {
+  const sources = /* @__PURE__ */ new Map();
+  const folded2 = foldSites(input, {
+    open: ({ compile }) => ({
+      helpers: compile(),
+      parsed: /* @__PURE__ */ new Map()
+    }),
+    parse: ({ helpers, parsed: parsed2 }, source2) => {
+      const template = parseInScope(engine, source2, helpers);
+      parsed2.set(source2, template);
+      sources.set(template, source2);
+    }
+  });
+  if (folded2.kind === "failed") return folded2;
+  const scopeOf3 = (segment) => {
+    const scope = folded2.scopes.get(segment);
+    if (scope === void 0)
+      throw new Error(`the compile stage parsed no segment "${segment}"`);
+    return scope.state;
+  };
+  const shared = scopeOf3(null);
+  const lookup = (parsed2, source2) => {
+    const template = parsed2.get(source2);
+    if (template === void 0)
+      throw new Error(
+        `the compile stage parsed no template ${JSON.stringify(source2)}`
+      );
+    return template;
+  };
+  return {
+    kind: "compiled",
+    table: {
+      helpers: shared.helpers,
+      shared: (source2) => lookup(shared.parsed, source2),
+      segment: (name, source2) => lookup(scopeOf3(name).parsed, source2),
+      sources
+    }
+  };
 }
 
 // src/config/loader/projections.ts
@@ -88311,172 +88513,51 @@ function templateInstants(basis) {
   return (template) => instantRead(template, basis) !== null;
 }
 
-// src/config/loader/template-scope.ts
-init_globals();
-function literalIncludes(template) {
-  return template.referencedCalls().flatMap(
-    (call) => call.name === "include" && typeof call.args[0] === "string" ? [call.args[0]] : []
-  );
-}
-function compileHelpers(bodies, errorPath, inherit) {
-  let defines = inherit?.defines ?? Defines.EMPTY;
-  const includes3 = new Map(inherit?.literalIncludes);
-  for (const [name, body] of Object.entries(bodies)) {
-    try {
-      const parsed2 = SYNTAX_ENGINE.parse(
-        `{{ define "${name}" }}${body}{{ end }}`,
-        defines
-      );
-      defines = parsed2.defines();
-      const names = literalIncludes(parsed2);
-      if (names.length)
-        includes3.set(name, { path: `${errorPath}.${name}`, names });
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${errorPath}.${name}: ${e.message}`,
-        { cause: e }
-      );
-    }
-  }
-  return {
-    defines,
-    localNames: inherit ? Object.keys(bodies) : [],
-    bodies: inherit ? { ...inherit.bodies, ...bodies } : bodies,
-    literalIncludes: includes3
-  };
-}
-var sharedScopes = /* @__PURE__ */ new WeakMap();
-function sharedHelpers(bodies) {
-  const known2 = sharedScopes.get(bodies);
-  if (known2) return known2;
-  const scope = compileHelpers(bodies, "helpers");
-  sharedScopes.set(bodies, scope);
-  return scope;
-}
-function parseInScope(engine, src, scope) {
-  const parsed2 = engine.parse(src, scope?.defines);
-  const defines = parsed2.defines();
-  const check = (names, via) => {
-    for (const name of names) {
-      if (!defines.has(name))
-        throw new Error(`include: template "${name}" is not defined${via}`);
-    }
-  };
-  check(literalIncludes(parsed2), "");
-  if (scope?.literalIncludes.size) {
-    const candidates = includesComputedName(src, scope.bodies) ? scope.localNames : [];
-    for (const name of templateHelperCalls(src, scope.bodies, candidates)) {
-      const called = scope.literalIncludes.get(name);
-      if (called) check(called.names, ` in ${called.path}`);
-    }
-  }
-  return parsed2;
-}
-
-// src/config/loader/compile-templates.ts
-function templateInputOf(config) {
-  return {
-    config: { ...config, helpers: { ...config.helpers } },
-    rules: authoredRules(config)
-  };
-}
-var ownsPartials = (seg2) => Object.keys(seg2.partials).length > 0;
-function nodeTemplates(node) {
-  const own = node.when === void 0 ? [] : [["when", node.when]];
-  if (node.kind === "container") return own;
-  return [
-    ...own,
-    ...node.opens === void 0 ? [] : [["opens", disclosureGate(node.opens.ref)]],
-    ...node.lead === void 0 ? [] : [["lead", node.lead]],
-    ...node.trail === void 0 ? [] : [["trail", node.trail]]
-  ];
-}
-var messageOf = (e) => e instanceof Error ? e.message : String(e);
-function compileTemplates(engine, { config, rules }) {
-  const issues = [];
-  const sources = /* @__PURE__ */ new Map();
-  let helpers;
-  try {
-    helpers = compileHelpers(config.helpers, "helpers");
-  } catch (e) {
-    return {
-      kind: "failed",
-      issues: [{ at: ["helpers"], message: messageOf(e) }]
-    };
-  }
-  const scoped = (scope) => {
-    const parsed2 = /* @__PURE__ */ new Map();
-    return {
-      parsed: parsed2,
-      parse(source2, at) {
-        if (parsed2.has(source2)) return;
-        try {
-          const template = parseInScope(engine, source2, scope);
-          parsed2.set(source2, template);
-          sources.set(template, source2);
-        } catch (e) {
-          issues.push({
-            at,
-            message: `Template parse error in ${at.join(".")}: ${messageOf(e)}`
-          });
-        }
-      }
-    };
-  };
-  const shared = scoped(helpers);
-  const segments = /* @__PURE__ */ new Map();
-  for (const [name, seg2] of Object.entries(config.segments)) {
-    const at = ["segments", name];
-    let scope = shared;
-    if (ownsPartials(seg2)) {
-      try {
-        scope = scoped(
-          compileHelpers(seg2.partials, [...at, "partials"].join("."), helpers)
-        );
-      } catch (e) {
-        issues.push({ at: [...at, "partials"], message: messageOf(e) });
-        continue;
-      }
-    }
-    segments.set(name, scope.parsed);
-    for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
-      const source2 = seg2[field2];
-      if (source2 !== void 0) scope.parse(source2, [...at, field2]);
-    }
-  }
-  for (const name of presetNames(config.presets)) {
-    const { node: root, path: rootPath } = presetRoot(config, name);
-    for (const [node, path42] of walkNodePaths(root, rootPath))
-      for (const [field2, source2] of nodeTemplates(node))
-        shared.parse(source2, [...path42.split("."), field2]);
-  }
-  for (const [name, action2] of Object.entries(config.actions))
-    for (const [field2, source2] of actionTemplates(action2))
-      shared.parse(source2, ["actions", name, ...field2.split(".")]);
-  for (const { at, rule } of rules) shared.parse(rule, at);
-  if (issues.length > 0) return { kind: "failed", issues };
-  const lookup = (parsed2, source2) => {
-    const template = parsed2.get(source2);
-    if (template === void 0)
-      throw new Error(
-        `the compile stage parsed no template ${JSON.stringify(source2)}`
-      );
-    return template;
-  };
-  return {
-    kind: "compiled",
-    table: {
-      helpers,
-      shared: (source2) => lookup(shared.parsed, source2),
-      segment: (name, source2) => {
-        const parsed2 = segments.get(name);
-        if (parsed2 === void 0)
-          throw new Error(`the compile stage parsed no segment "${name}"`);
-        return lookup(parsed2, source2);
+// src/config/loader/judge-templates.ts
+var live = /* @__PURE__ */ new Map();
+var alive = (key) => (live.get(key) ?? []).filter((ref2) => ref2.deref() !== void 0);
+var forget = new FinalizationRegistry((key) => {
+  const refs = alive(key);
+  if (refs.length > 0) live.set(key, refs);
+  else live.delete(key);
+});
+var held = /* @__PURE__ */ new WeakMap();
+var counts = { parsed: 0, reused: 0 };
+var keyOf = (bodies) => JSON.stringify(bodies.map((b) => Object.entries(b)));
+function judgeTemplates(config) {
+  const helpers = { ...config.helpers };
+  const folded2 = foldSites(
+    { config: { ...config, helpers }, rules: authoredRules(config) },
+    {
+      // A scope a live config passed in holds those very bodies, which
+      // compiled; one no live config holds compiles before any text in it.
+      open: ({ bodies, compile }) => {
+        const key = keyOf(bodies);
+        const known2 = alive(key).flatMap((ref2) => ref2.deref() ?? []);
+        if (known2.length === 0) compile();
+        return { key, known: known2, helpers: compile };
       },
-      sources
+      parse: ({ known: known2, helpers: helpers2 }, source2) => {
+        if (known2.some((passed) => passed.has(source2))) {
+          counts.reused++;
+          return;
+        }
+        counts.parsed++;
+        parseInScope(SYNTAX_ENGINE, source2, helpers2());
+      }
     }
-  };
+  );
+  if (folded2.kind === "failed") return folded2.issues;
+  const scopes = [...new Set(folded2.scopes.values())];
+  held.set(
+    config,
+    scopes.map((s) => s.sources)
+  );
+  for (const { state, sources } of scopes) {
+    live.set(state.key, [...alive(state.key), new WeakRef(sources)]);
+    forget.register(sources, state.key);
+  }
+  return [];
 }
 
 // src/config/loader/layout.ts
@@ -90618,17 +90699,14 @@ function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, b
     return refuse5();
   }
   const validated = { ...resolved, gates: derived3.gates };
-  const built = compileTemplates(SYNTAX_ENGINE, templateInputOf(validated));
-  if (built.kind === "failed") {
-    const lineOf4 = keyLocator(source2);
-    issues.push(
-      ...built.issues.map(({ at, message }) => ({
-        path: at.join("."),
-        message,
-        line: lineOf4(at)
-      }))
-    );
-  }
+  const lineOf4 = keyLocator(source2);
+  issues.push(
+    ...judgeTemplates(validated).map(({ at, message }) => ({
+      path: at.join("."),
+      message,
+      line: lineOf4(at)
+    }))
+  );
   refuseIfIssues();
   return {
     config: validated,
@@ -92274,12 +92352,12 @@ function sessionGlobals(config, sessionPick) {
 }
 var SELECTORS = ["preset", "theme"];
 function fileThrough(config, sessionPick, depth) {
-  const held = new Set(
+  const held2 = new Set(
     SELECTORS.slice(0, depth).map((name) => SETTINGS[name].sessionKey)
   );
   return resolveEffectiveGlobals(
     config,
-    (key) => held.has(key) ? sessionPick(key) : null,
+    (key) => held2.has(key) ? sessionPick(key) : null,
     NOT_CUSTOMIZED
   );
 }
@@ -92394,16 +92472,16 @@ function placementOrder(config, pick2, touched) {
   return { problems, blocked };
 }
 function placementReader(config, raw) {
-  let held;
+  let held2;
   const order3 = (sid) => {
     const revision = raw.revision(sid);
-    if (!held || held.sid !== sid || held.revision !== revision)
-      held = {
+    if (!held2 || held2.sid !== sid || held2.revision !== revision)
+      held2 = {
         sid,
         revision,
         order: placementOrder(config, (key) => raw.get(sid, key))
       };
-    return held.order;
+    return held2.order;
   };
   return {
     revision: (sid) => raw.revision(sid),
@@ -92785,8 +92863,8 @@ var PresentedFrames = class {
   // [LAW:no-shared-mutable-globals] The token identifies a config without
   // holding that config alive once its view's layout has retired.
   configOf(config) {
-    const held = this.configs.get(config);
-    if (held !== void 0) return held;
+    const held2 = this.configs.get(config);
+    if (held2 !== void 0) return held2;
     const token = /* @__PURE__ */ Symbol();
     this.configs.set(config, token);
     return token;
@@ -92798,11 +92876,11 @@ var PresentedFrames = class {
     const latest = latestOf(prior.surfaces);
     const { motion: left, menu, ...surface } = frame2;
     const handed2 = handedMotion(left);
-    const held = prior.motion;
-    let motion = held;
-    if (handed2 && (held === void 0 || id3 > held.id)) {
+    const held2 = prior.motion;
+    let motion = held2;
+    if (handed2 && (held2 === void 0 || id3 > held2.id)) {
       let anchor = handed2.anchor;
-      if (checkpoint && transition2 && anchor.playing && (!sameClock(transition2.clock, anchor) || !sameClock(held?.motion.anchor, anchor))) {
+      if (checkpoint && transition2 && anchor.playing && (!sameClock(transition2.clock, anchor) || !sameClock(held2?.motion.anchor, anchor))) {
         anchor = checkpoint(transition2, anchor);
       }
       motion = {
@@ -92834,8 +92912,8 @@ var PresentedFrames = class {
     return this.sessions.get(session)?.surfaces[by];
   }
   layout(session, by, target) {
-    const held = this.on(session, by);
-    return held?.target === target ? held.layout ?? void 0 : void 0;
+    const held2 = this.on(session, by);
+    return held2?.target === target ? held2.layout ?? void 0 : void 0;
   }
   latestLayout(session, targets) {
     const drawn = (by) => {
@@ -92850,8 +92928,8 @@ var PresentedFrames = class {
   warnings(session, by, config) {
     return combinedWarnings(
       SURFACES.flatMap((surface) => {
-        const held = this.on(session, surface);
-        return held !== void 0 && (surface === by || held.config === config) ? [held.diagnostics] : [];
+        const held2 = this.on(session, surface);
+        return held2 !== void 0 && (surface === by || held2.config === config) ? [held2.diagnostics] : [];
       })
     );
   }
@@ -92874,26 +92952,26 @@ var PresentedFrames = class {
     if (prior === void 0) return;
     const surfaces = { ...prior.surfaces };
     for (const by of SURFACES) {
-      const held = surfaces[by];
-      if (held === void 0 || successor && held.target !== targets[by])
+      const held2 = surfaces[by];
+      if (held2 === void 0 || successor && held2.target !== targets[by])
         continue;
       surfaces[by] = {
-        ...held,
+        ...held2,
         layout: null,
-        copies: successor ? held.copies : null
+        copies: successor ? held2.copies : null
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
   }
   stopDrawing(session, by) {
     const prior = this.sessions.get(session);
-    const held = prior?.surfaces[by];
-    if (prior === void 0 || held === void 0) return;
+    const held2 = prior?.surfaces[by];
+    if (prior === void 0 || held2 === void 0) return;
     this.sessions.set(session, {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        [by]: { ...held, layout: null, copies: null }
+        [by]: { ...held2, layout: null, copies: null }
       }
     });
   }
@@ -92904,14 +92982,14 @@ var PresentedFrames = class {
     let sessions = 0;
     let effects = 0;
     let passages = 0;
-    for (const held of this.sessions.values()) {
-      if (held.motion !== void 0) {
+    for (const held2 of this.sessions.values()) {
+      if (held2.motion !== void 0) {
         sessions++;
-        for (const effectsOfRow of held.motion.motion.made.values())
+        for (const effectsOfRow of held2.motion.motion.made.values())
           effects += effectsOfRow.size;
       }
       for (const by of SURFACES)
-        passages += held.surfaces[by]?.layout?.record.passages?.size ?? 0;
+        passages += held2.surfaces[by]?.layout?.record.passages?.size ?? 0;
     }
     return { effects: { sessions, effects }, passages };
   }
@@ -93925,8 +94003,8 @@ function fitRow(row, options, wrapped2, sizes, origins) {
   const fitted2 = [];
   filled2(row, options, sizes).forEach((item2, i) => {
     const cell3 = row[i];
-    const held = cell3.pendingWidths && placeholderPieces(cell3, cell3.pendingWidths);
-    const pieces = held ?? dividedToLine(item2, fitted2, options);
+    const held2 = cell3.pendingWidths && placeholderPieces(cell3, cell3.pendingWidths);
+    const pieces = held2 ?? dividedToLine(item2, fitted2, options);
     if (pieces.length > 1)
       wrapped2?.set(
         cell3,
@@ -95533,7 +95611,7 @@ function pickerFuncs(runtime, activeSegment) {
     // [LAW:carrying-cost] A placement compiles one range. The action supplies
     // the choices; their check marks depend only on the current draw.
     memberChecks: {
-      fn: (name, held, parent) => {
+      fn: (name, held2, parent) => {
         const { domain: domain2 } = requireKind(
           runtime,
           name,
@@ -95541,8 +95619,8 @@ function pickerFuncs(runtime, activeSegment) {
           "a toggleMember action",
           "memberChecks"
         );
-        const following = domain2.inherit?.value === held;
-        const worn2 = following ? parent : held;
+        const following = domain2.inherit?.value === held2;
+        const worn2 = following ? parent : held2;
         const selection2 = domain2.parseSelection(worn2);
         if (selection2 === null)
           throw new Error(
@@ -95552,7 +95630,7 @@ function pickerFuncs(runtime, activeSegment) {
         const label3 = (value, mark3) => `${mark3} ${value}`;
         const box = (checked) => checked ? "\u2611" : "\u2610";
         return {
-          empty: label3(domain2.empty, box(held === domain2.empty)),
+          empty: label3(domain2.empty, box(held2 === domain2.empty)),
           follow: domain2.inherit && label3(domain2.inherit.value, box(following)),
           members: domain2.members.map((name2) => {
             const place = members.indexOf(name2);
@@ -96982,7 +97060,7 @@ var ViewParts = class {
   // [LAW:one-source-of-truth] Only the draw projections requested by this
   // view can change what a fitted scene shows between feed wakes.
   fittedProjections() {
-    const held = Array.from(
+    const held2 = Array.from(
       this.fittedPaths,
       (path42) => [path42, this.drawInputs.get(path42).get()]
     );
@@ -96991,7 +97069,7 @@ var ViewParts = class {
       const settled = read3();
       return () => settled === read3();
     });
-    return (next3) => rules.every((current) => current()) && held.every(
+    return (next3) => rules.every((current) => current()) && held2.every(
       ([path42, prior]) => compareStructural(prior, resolvePath(next3, path42))
     );
   }
@@ -97097,11 +97175,11 @@ var ViewParts = class {
       const rule = compiledRule(this.source, slot, selection2.source);
       return this.source.instant.has(rule.template) ? { kind: "per-draw", rule } : { kind: "kept", settled: draw3(rule) };
     };
-    let held;
+    let held2;
     const state = this.store.derive(`slot ${slot}`, "computed", () => {
       const next3 = settle3();
-      if (held === void 0 || !sameSlot(held, next3)) held = next3;
-      return held;
+      if (held2 === void 0 || !sameSlot(held2, next3)) held2 = next3;
+      return held2;
     });
     return { state, draw: draw3, worn: worn2 };
   }
@@ -98091,12 +98169,12 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
           scope
         ),
         lookupSegment,
-        renderChild: (child, held, step4) => renderNode(child, held, descend(region, step4)),
+        renderChild: (child, held2, step4) => renderNode(child, held2, descend(region, step4)),
         // A disclosure body starts a NEW region: the root of the band its
         // trigger opens. Depth is a fact of that band — counted up by
         // `decorationFor` each time a band item opens the next — so a nested
         // `{{ menu }}` inside door → ⚙ lands at depth 2 with no walk state.
-        renderBody: (body, held, band) => renderNode(body, held, bandRoot(band)),
+        renderBody: (body, held2, band) => renderNode(body, held2, bandRoot(band)),
         // [LAW:one-source-of-truth] The row ✕ names the session every other
         // affordance's URL does.
         closeDisclosure: (key) => disclosureCloseFragment(registry2.session(), key),
@@ -98184,8 +98262,8 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
         return void 0;
       const sampled = rendered.map((row, index) => {
         if (!row.resample || instant < row.nextChange) return row;
-        const held = heldRows[index];
-        if (instant >= held.from && instant < held.nextChange) return held;
+        const held2 = heldRows[index];
+        if (instant >= held2.from && instant < held2.nextChange) return held2;
         const drawn = row.resample(instant);
         return heldRows[index] = {
           from: instant,
@@ -98970,14 +99048,14 @@ var LoadTable = class {
       return fresh;
     }
     const shared = this.loads.get(fresh.load.key);
-    const held = shared ?? { load: fresh.load, texts: /* @__PURE__ */ new Map() };
-    held.texts.set(source2, fresh.warnings);
-    this.loads.set(fresh.load.key, held);
+    const held2 = shared ?? { load: fresh.load, texts: /* @__PURE__ */ new Map() };
+    held2.texts.set(source2, fresh.warnings);
+    this.loads.set(fresh.load.key, held2);
     this.logResolve(
       source2,
       `key=${fresh.load.key.slice(0, 12)} shared=${shared === void 0 ? "N" : "Y"}`
     );
-    return { ...fresh, load: held.load };
+    return { ...fresh, load: held2.load };
   }
   // The load the text of `source` loaded to, where it loaded.
   loadAt(source2) {
@@ -99769,15 +99847,15 @@ var RenderCache = class {
   // and then the drawn level's, so a level that does not load is said too.
   accessTo(drawn) {
     const { whole: whole2 } = drawn;
-    const held = this.configDeliveries.get(originKey(whole2.origin));
-    if (held === void 0)
+    const held2 = this.configDeliveries.get(originKey(whole2.origin));
+    if (held2 === void 0)
       return {
         kind: "unavailable",
         error: "No current config is held for this session"
       };
     const error = [whole2, drawn].map((entry) => entry.fault ?? entry.lastError).find((thrown2) => thrown2 !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
-    const { chain } = held.snapshot;
+    const { chain } = held2.snapshot;
     return {
       kind: "available",
       roles: chain.filter(({ content }) => writable(content)).map(({ role }) => role),
@@ -99927,12 +100005,12 @@ var RenderCache = class {
   }
   held(origin) {
     if (this.closed) throw new Error("render cache used after close");
-    const held = this.configDeliveries.get(originKey(origin));
-    if (held === void 0)
+    const held2 = this.configDeliveries.get(originKey(origin));
+    if (held2 === void 0)
       throw new Error(
         `no config is held for origin projectDir=${valueOf(origin.projectDir)} cwd=${valueOf(origin.cwd)} configFile=${valueOf(origin.target.path ?? "-")}: an event that needs it was not parked for its config`
       );
-    return held;
+    return held2;
   }
   // [LAW:single-enforcer] The one way an entry leaves the map: the map stops
   // serving it, and its state is retired.
@@ -100017,12 +100095,12 @@ var RenderCache = class {
   // before the cache holds it, so a throw leaves nothing entered.
   serve(state) {
     const { key } = state.load.compile;
-    const held = this.compiles.get(key);
-    if (held !== void 0 && held !== state.compiled)
+    const held2 = this.compiles.get(key);
+    if (held2 !== void 0 && held2 !== state.compiled)
       throw new Error(
         `render cache: a second compile for key ${key.slice(0, 12)}`
       );
-    if (held === void 0)
+    if (held2 === void 0)
       this.log(
         "info",
         `render-cache compile built key=${key.slice(0, 12)} compiles=${this.compiles.size + 1}`
@@ -101981,13 +102059,13 @@ var SESSION_FILES = {
 // src/render/pointer-facts.ts
 init_globals();
 var surfaceOf = (pointer) => pointer === null ? [PLAIN_CLICK] : pointer.gestures;
-function hoverOf(pointer, mode, held) {
+function hoverOf(pointer, mode, held2) {
   if (mode !== "hover") return pointer?.hover ?? "";
-  return held === null || held === NO_HOVER ? "" : held;
+  return held2 === null || held2 === NO_HOVER ? "" : held2;
 }
-var pointerFacts = (pointer, mode, held) => ({
+var pointerFacts = (pointer, mode, held2) => ({
   surface: surfaceOf(pointer).join(" "),
-  hover: hoverOf(pointer, mode, held)
+  hover: hoverOf(pointer, mode, held2)
 });
 
 // src/render/click-mode-frame.ts
@@ -102339,8 +102417,8 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
   const origin = originKey(entry.origin);
   const record3 = transition2?.session?.origin === origin ? transition2.session : null;
   const deal = transition2?.deal?.origin === dealOrigin(origin, parts.hostClock) ? transition2.deal : null;
-  const held = presentations.effects(sessionId2, record3?.clock);
-  const clock = held.clockAt(
+  const held2 = presentations.effects(sessionId2, record3?.clock);
+  const clock = held2.clockAt(
     at,
     ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy2)]]
   );
@@ -102600,8 +102678,8 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
   const viewParts = partsOf(state.compiled, view.store);
   const retain = shown?.usesDealClock ? false : retainScene;
   const prior = retain ? layout?.feedScene : void 0;
-  const sampled = prior && prior.inputs === retainScene && prior.viewInputs === view.inputs() && prior.renderer === drawnBy2 && prior.drawn.memory.record.source.width === width && prior.drawn.memory.record.source.revision === view.registry.stateRevision() && wornBy(prior.drawn.memory.motion) === held.lastFrame() && prior.fitsProjection(projected) ? sampleFeedScene(prior, at, idle, effective.menuTimeout) : void 0;
-  const effects = runs ? held : withoutEffects(held);
+  const sampled = prior && prior.inputs === retainScene && prior.viewInputs === view.inputs() && prior.renderer === drawnBy2 && prior.drawn.memory.record.source.width === width && prior.drawn.memory.record.source.revision === view.registry.stateRevision() && wornBy(prior.drawn.memory.motion) === held2.lastFrame() && prior.fitsProjection(projected) ? sampleFeedScene(prior, at, idle, effective.menuTimeout) : void 0;
+  const effects = runs ? held2 : withoutEffects(held2);
   const draw3 = () => drawDsl(
     state.config,
     state.compiled,
@@ -102820,8 +102898,8 @@ var DAEMON_EVENT_LEVELS = {
   saturated: "warning"
 };
 var atLevel = (level) => (event) => DAEMON_EVENT_LEVELS[event.shown.kind] === level;
-function daemonEventsAt(held, at, render4) {
-  return held.flatMap((shown) => {
+function daemonEventsAt(held2, at, render4) {
+  return held2.flatMap((shown) => {
     const hold2 = eventHoldAt(shown.event, DAEMON_EVENT_HOLD_S, at, render4);
     return hold2 === "over" ? [] : [{ shown, hold: hold2 }];
   });
@@ -103749,28 +103827,28 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
   for (const [id3, old] of was.placements) {
     const next3 = will.placements.get(id3);
     if (sameValue(old.settings, next3.settings)) continue;
-    const live = found3.placements.get(id3);
-    if (!live || live.segment !== old.segment) return null;
-    let text7 = textOf2(current, live.node);
+    const live2 = found3.placements.get(id3);
+    if (!live2 || live2.segment !== old.segment) return null;
+    let text7 = textOf2(current, live2.node);
     if (next3.node.kind === "string" && text7 === textOf2(before, old.node)) {
-      edits.push({ node: live.node, text: textOf2(after, next3.node) });
+      edits.push({ node: live2.node, text: textOf2(after, next3.node) });
       continue;
     }
-    if (live.node.kind === "string") text7 = `{ seg: ${text7} }`;
+    if (live2.node.kind === "string") text7 = `{ seg: ${text7} }`;
     for (const key of /* @__PURE__ */ new Set([
       ...Object.keys(old.settings),
       ...Object.keys(next3.settings)
     ])) {
       const prior = old.settings[key], value = next3.settings[key];
       if (sameValue(prior, value)) continue;
-      if (!sameValue(prior, live.settings[key])) return null;
+      if (!sameValue(prior, live2.settings[key])) return null;
       if (!proveRanges && (typeof prior === "number" || typeof value === "number")) {
         const peers = /* @__PURE__ */ new Set([
           ...Object.keys(old.settings),
-          ...Object.keys(live.settings)
+          ...Object.keys(live2.settings)
         ]);
         if ([...peers].some(
-          (peer) => (typeof old.settings[peer] === "number" || typeof live.settings[peer] === "number") && !sameValue(old.settings[peer], live.settings[peer])
+          (peer) => (typeof old.settings[peer] === "number" || typeof live2.settings[peer] === "number") && !sameValue(old.settings[peer], live2.settings[peer])
         ))
           return null;
       }
@@ -103781,7 +103859,7 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
         JSON5_DIALECT
       );
     }
-    edits.push({ node: live.node, text: text7 });
+    edits.push({ node: live2.node, text: text7 });
   }
   if (!edits.length) return null;
   for (const { node, text: text7 } of edits.sort(
@@ -105006,7 +105084,7 @@ var SettingsHistory = class {
     return this.held.get(sessionId2) ?? EMPTY2;
   }
   begin(files) {
-    const held = heldWrites(this.sessionState);
+    const held2 = heldWrites(this.sessionState);
     const working = /* @__PURE__ */ new Map();
     const revised = /* @__PURE__ */ new Map();
     const current = (change) => revised.get(change)?.() ?? change;
@@ -105014,7 +105092,7 @@ var SettingsHistory = class {
     const click2 = {
       revised,
       current,
-      held,
+      held: held2,
       files: {
         ...files,
         land: (file, before, after) => {
@@ -105036,7 +105114,7 @@ var SettingsHistory = class {
       pending.set(sessionId2, changes);
     };
     const sessionState = recordingView(
-      held,
+      held2,
       isUndoStepKey,
       (sessionId2, key, before, after) => {
         note(sessionId2, { kind: "session", key, before, after });
@@ -105060,7 +105138,7 @@ var SettingsHistory = class {
       get writtenFile() {
         return writtenFile;
       },
-      writes: held.writes,
+      writes: held2.writes,
       file: (sessionId2, file, before, after) => {
         const target = {
           kind: "layer",
@@ -105087,7 +105165,7 @@ var SettingsHistory = class {
         step4();
         const moved2 = new Map(working);
         working.clear();
-        const landed = held.flush();
+        const landed = held2.flush();
         for (const [sessionId2, history] of moved2) {
           const materialize = (step5) => step5.map((c) => c.kind === "layer" ? current(c) : c);
           this.put(
@@ -105220,37 +105298,37 @@ function stepOf2(click2, sessionId2, change, to2) {
       target: identity3(change),
       what: targetOf(change).what
     };
-  const live = click2.current(change);
-  const file = click2.files.pathOf(live.role);
-  if (file === null || digestOf(file) !== live.digest)
+  const live2 = click2.current(change);
+  const file = click2.files.pathOf(live2.role);
+  if (file === null || digestOf(file) !== live2.digest)
     return {
       kind: "moved",
-      target: identity3(live),
-      what: `${targetOf(live).what} (${file === null ? "this session renders from none now" : "it is another file now"})`
+      target: identity3(live2),
+      what: `${targetOf(live2).what} (${file === null ? "this session renders from none now" : "it is another file now"})`
     };
   const applied3 = applyChanges(
     requireLayerText(file, click2.files.read(file)),
-    TOWARD[to2](live.changes),
+    TOWARD[to2](live2.changes),
     void 0,
     true
   );
   return applied3.kind === "applied" ? { kind: "file", change, file, text: applied3.text } : {
     kind: "moved",
-    target: identity3(live),
-    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${live.role} layer`
+    target: identity3(live2),
+    what: applied3.kind === "incomplete" ? `${file}: ${applied3.reason}` : `${addressText(applied3.at)} in the ${live2.role} layer`
   };
 }
 function forgotten({ past, future }, gone) {
   return { past: without3(past, gone), future: without3(future, gone) };
 }
 function heldWrites(store) {
-  const held = /* @__PURE__ */ new Map();
+  const held2 = /* @__PURE__ */ new Map();
   const put = (sessionId2, key, value) => {
-    const writes3 = held.get(sessionId2) ?? /* @__PURE__ */ new Map();
+    const writes3 = held2.get(sessionId2) ?? /* @__PURE__ */ new Map();
     writes3.set(key, value);
-    held.set(sessionId2, writes3);
+    held2.set(sessionId2, writes3);
   };
-  const writes2 = (sessionId2) => held.get(sessionId2) ?? /* @__PURE__ */ new Map();
+  const writes2 = (sessionId2) => held2.get(sessionId2) ?? /* @__PURE__ */ new Map();
   const get3 = (sessionId2, key) => {
     const own = writes2(sessionId2);
     return own.has(key) ? own.get(key) : store.get(sessionId2, key);
@@ -105271,9 +105349,9 @@ function heldWrites(store) {
     ),
     // One transaction, so no observer sees half a click.
     flush: () => {
-      const landed = new Map(held);
+      const landed = new Map(held2);
       runInAction(() => {
-        for (const [sessionId2, writes3] of held) {
+        for (const [sessionId2, writes3] of held2) {
           const sets = [...writes3].flatMap(
             ([key, value]) => value === null ? [] : [{ key, value }]
           );
@@ -105281,7 +105359,7 @@ function heldWrites(store) {
           for (const [key, value] of writes3)
             if (value === null) store.clear(sessionId2, key);
         }
-        held.clear();
+        held2.clear();
       });
       return landed;
     }
@@ -105815,9 +105893,9 @@ function buildDisclosureNest(config) {
     for (const { key, member } of found3.values()) {
       within5.set(key, (within5.get(key) ?? /* @__PURE__ */ new Set()).add(member));
     }
-    const keys3 = [...within5].map(([key, held]) => ({
+    const keys3 = [...within5].map(([key, held2]) => ({
       key,
-      outside: new Set([...members.get(key)].filter((m) => !held.has(m)))
+      outside: new Set([...members.get(key)].filter((m) => !held2.has(m)))
     }));
     closures.set(idOf2(parent), keys3);
     return keys3;
@@ -105840,13 +105918,13 @@ function disclosureNest(config) {
 }
 function closeNested(nest, read3, writes2) {
   const written2 = new Set(writes2.map((w) => w.key));
-  const held = (key) => read3(key) ?? nest.defaultOf(key);
+  const held2 = (key) => read3(key) ?? nest.defaultOf(key);
   const folds = /* @__PURE__ */ new Set();
   for (const { key, value } of writes2) {
-    const was = held(key);
+    const was = held2(key);
     if (was === value) continue;
     for (const nested of nest.inside({ key, member: was })) {
-      const now3 = held(nested.key);
+      const now3 = held2(nested.key);
       const closes = now3 !== nest.defaultOf(nested.key) && !nested.outside.has(now3) && !written2.has(nested.key);
       if (closes) folds.add(nested.key);
     }
@@ -106099,7 +106177,7 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
   return { ...layer, snapshot, home };
 }
 function seenBy(layer, read3) {
-  const held = (layers) => layers.flatMap((l) => {
+  const held2 = (layers) => layers.flatMap((l) => {
     const content = read3(l.path);
     return content.kind === "absent" ? [] : [{ ...l, content }];
   });
@@ -106108,8 +106186,8 @@ function seenBy(layer, read3) {
   let before;
   const seen = {
     ...layer,
-    below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
-    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
+    below: held2(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
+    above: held2(chain.filter((l) => layerRank(l.role) > layerRank(layer.role))),
     before: () => before ??= chainOver(seen, own)
   };
   return seen;
@@ -106227,14 +106305,14 @@ function refuseNewDrops(was, will) {
   const issuesOf = (chain) => chain.dropped.flatMap(
     (e) => e.issues.map((issue2) => ({ file: e.file, issue: issue2 }))
   );
-  const held = new Set(
+  const held2 = new Set(
     [
       ...issuesOf(prior),
       ...issuesOf(will).filter(({ file }) => leftOut(prior, file))
     ].map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
   );
   const added = issuesOf(will).filter(
-    ({ file, issue: issue2 }) => !held.has(`${file}\0${issue2.message}`)
+    ({ file, issue: issue2 }) => !held2.has(`${file}\0${issue2.message}`)
   );
   if (added.length > 0) {
     throw new BadVerbArgs(
@@ -107106,7 +107184,7 @@ function turnOf3(verb, raw, options) {
   return { key, map: pageMapOfLink(verb, layout, options) };
 }
 var turnWrites = (turn, options, landed) => turn === void 0 ? [] : [turn.key, String(pageHolding(turn.map, options.indexOf(landed)))];
-function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...turnRaw], held) {
+function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...turnRaw], held2) {
   if (stepRaw === void 0 || ruled === void 0 || unavailableRaw === void 0)
     throw new BadVerbArgs(
       `${verb}: a ring step is <step>/<ruled>/<unavailable>[/<pageKey>/<pageLayout>]`
@@ -107121,7 +107199,7 @@ function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...tur
     turnRaw.pop();
   }
   const turn = turnOf3(verb, turnRaw, ring.options);
-  const from = held(ring) ?? ruled;
+  const from = held2(ring) ?? ruled;
   const step4 = stepOf3(verb, stepRaw);
   const unavailable3 = unavailableOf(verb, unavailableRaw, ring.options);
   const centre = ring.options[centreOf(ring.options, from)];
@@ -107309,8 +107387,8 @@ function releaseSaved(ctx, written2, settled = {}) {
   const settles = [...settingTable(written2).rows].flatMap(([key, row]) => {
     const raw = pick2(key);
     if (drafted.has(key) || raw === null) return [];
-    const held = row.parse(raw) !== null;
-    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
+    const held2 = row.parse(raw) !== null;
+    return [{ key, stale: !held2, kept: !held2 && holdable(key, raw) }];
   });
   const released = settles.filter((s) => !s.kept);
   const kept2 = settles.filter((s) => s.kept);
@@ -107515,20 +107593,20 @@ var slash2 = (args, ctx) => {
       `${JSON.stringify(line)} is not a command this config declares (it declares: ${[...new Set(declared.map((a) => a.slash))].join(", ") || "none"})`
     );
   }
-  const live = ctx.context?.live ?? null;
-  if (live === null)
+  const live2 = ctx.context?.live ?? null;
+  if (live2 === null)
     throw new BadVerbArgs(
       `${line} was not typed: the daemon holds no request of session ${sid}, so its pane is not known until its next request`
     );
-  const agent = agentOf(live.sighting.agent);
+  const agent = agentOf(live2.sighting.agent);
   if (agent.actions.kind !== "pane")
     throw new BadVerbArgs(
       `${line} was not typed: ${agent.displayName} sessions do not take typed input through candybar (it takes ${agent.actions.kind === "menu" ? "menu actions only" : "no actions"})`
     );
-  const blocked = live.sighting.facts?.inputBlockedBy;
+  const blocked = live2.sighting.facts?.inputBlockedBy;
   if (blocked !== void 0)
     throw new BadVerbArgs(`${line} was not typed: ${blocked}`);
-  const pane = tmuxPaneOf(live.hints.tmux);
+  const pane = tmuxPaneOf(live2.hints.tmux);
   if (pane.kind === "refused")
     throw new BadVerbArgs(`${line} was not typed: ${pane.reason}`);
   ask(ctx, {
@@ -107623,8 +107701,8 @@ function foldEffects(steps2, log, perform, recordErrors) {
   }
 }
 function journaled(verb, sid, context2, ctx, effects, handler, received, animate = false, ruleSeeds) {
-  const held = context2?.session === sid ? context2 : null;
-  const origin = held?.durable.origin ?? null;
+  const held2 = context2?.session === sid ? context2 : null;
+  const origin = held2?.durable.origin ?? null;
   ctx.configWrites.begin(verb, () => {
     if (origin === null)
       throw new BadVerbArgs(
@@ -107667,7 +107745,7 @@ function journaled(verb, sid, context2, ctx, effects, handler, received, animate
     const clickContext = {
       ...scoped,
       session: sid,
-      context: held,
+      context: held2,
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
@@ -107700,7 +107778,7 @@ function journaled(verb, sid, context2, ctx, effects, handler, received, animate
           {
             ...ctx,
             session: sid,
-            context: held,
+            context: held2,
             journal: destination,
             sessionState: destination.sessionState,
             readConfigFile: files.read
@@ -107761,8 +107839,8 @@ function journaled(verb, sid, context2, ctx, effects, handler, received, animate
         if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);
       }
       for (const key of guards) {
-        const held2 = ctx.edits.committed.get(sid, key);
-        picks.push({ key, before: held2, after: held2 });
+        const held3 = ctx.edits.committed.get(sid, key);
+        picks.push({ key, before: held3, after: held3 });
       }
     }
     const written2 = new Set(picks.map((p2) => p2.key));
@@ -108212,10 +108290,10 @@ var WorldStates = class {
       throw new Error(
         `world state for session ${JSON.stringify(document.session)} arrived with context for ${JSON.stringify(session)}`
       );
-    const held = this.live.get(session);
-    const next3 = nextDocument(document, held?.document);
-    if (held?.context === context2 && held.document === next3) return;
-    const request2 = held?.context === context2 ? held.request : takenRequestOf(context2);
+    const held2 = this.live.get(session);
+    const next3 = nextDocument(document, held2?.document);
+    if (held2?.context === context2 && held2.document === next3) return;
+    const request2 = held2?.context === context2 ? held2.request : takenRequestOf(context2);
     runInAction(
       () => this.live.set(session, { context: context2, request: request2, document: next3 })
     );
@@ -108223,12 +108301,12 @@ var WorldStates = class {
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.
   // A world update that arrives after retirement cannot bring it back.
   take(document) {
-    const held = this.live.get(document.session);
-    if (held === void 0) return false;
-    const next3 = nextDocument(document, held.document);
-    if (next3 !== held.document)
+    const held2 = this.live.get(document.session);
+    if (held2 === void 0) return false;
+    const next3 = nextDocument(document, held2.document);
+    if (next3 !== held2.document)
       runInAction(
-        () => this.live.set(document.session, { ...held, document: next3 })
+        () => this.live.set(document.session, { ...held2, document: next3 })
       );
     return true;
   }
@@ -108242,8 +108320,8 @@ var WorldStates = class {
     return [...this.live.keys()];
   }
   contextOf(session) {
-    const held = this.live.get(session);
-    return held === void 0 ? null : heardContextOf(held.context);
+    const held2 = this.live.get(session);
+    return held2 === void 0 ? null : heardContextOf(held2.context);
   }
   drop(session) {
     runInAction(() => this.live.delete(session));
@@ -108251,16 +108329,16 @@ var WorldStates = class {
   // [LAW:no-silent-failure] The host admits a session before asking for its
   // first draw. A request outside that lifetime reports what went wrong.
   require(session) {
-    const held = this.live.get(session);
-    if (held === void 0)
+    const held2 = this.live.get(session);
+    if (held2 === void 0)
       throw new Error(
         `no world state for session ${JSON.stringify(session)}: the host hands one in with the context ahead of every request`
       );
-    return held;
+    return held2;
   }
 };
-function nextDocument(document, held) {
-  return held !== void 0 && compareStructural(document, held) ? held : document;
+function nextDocument(document, held2) {
+  return held2 !== void 0 && compareStructural(document, held2) ? held2 : document;
 }
 
 // src/renderer/session-source.ts
@@ -108799,8 +108877,8 @@ function mainRenderer(parts, stores) {
       }
       case "click": {
         const { click: click2 } = event;
-        const live = click2.scope === "session" ? parts.worldStates.contextOf(click2.session) : null;
-        const context2 = click2.scope === "session" ? live ?? event.context : null;
+        const live2 = click2.scope === "session" ? parts.worldStates.contextOf(click2.session) : null;
+        const context2 = click2.scope === "session" ? live2 ?? event.context : null;
         if (context2 !== null) {
           const { origin } = context2.durable;
           if (event.coldConfig !== void 0) {
@@ -108863,8 +108941,8 @@ function mainRenderer(parts, stores) {
           const state = parts.renderCache.committedState(requested);
           if (!delivered || state === null) {
             if (delivered) unprepared.set(originKey(requested), requested);
-            const held = subscriptions.lanes[session];
-            if (held !== void 0) lanes[session] = held;
+            const held2 = subscriptions.lanes[session];
+            if (held2 !== void 0) lanes[session] = held2;
             continue;
           }
           committed = { settings: parts.edits.committed, state };
@@ -109224,8 +109302,8 @@ function build(booted, attached, settingsChanged) {
             edit: () => offered === null ? "edit-over-pinned" : "edit-over-offer"
           };
           const took = Object.keys(said3).flatMap((part) => {
-            const held = stored[part];
-            return held === null ? [] : [said3[part](held)];
+            const held2 = stored[part];
+            return held2 === null ? [] : [said3[part](held2)];
           });
           return took.length === 0 ? "nothing" : took.join(",");
         },
@@ -109355,7 +109433,7 @@ function inProcessRenderer(decorate = (renderer) => renderer, settingsChanged, a
 }
 function localLink(name, build2, restore, retire) {
   let built = null;
-  const live = () => {
+  const live2 = () => {
     if (built === null)
       throw new RendererDown(`renderer ${name} has not started`);
     return built;
@@ -109365,7 +109443,7 @@ function localLink(name, build2, restore, retire) {
   const renderer = {
     answer: async (input) => {
       await crossed();
-      return live().answer(input);
+      return live2().answer(input);
     }
   };
   return {
@@ -109489,7 +109567,7 @@ function clockOver(source2, report2) {
     if (remaining > 0) rearm(remaining);
     else arrived2();
   };
-  function once2(task, ms, fire, options) {
+  function once3(task, ms, fire, options) {
     finite2(task, ms);
     const callback = run2(task, fire);
     const deadline = source2.monotonic() + Math.max(0, ms);
@@ -109532,7 +109610,7 @@ function clockOver(source2, report2) {
   return {
     now: () => source2.now(),
     monotonic: () => source2.monotonic(),
-    after: once2,
+    after: once3,
     every: every2,
     defer: (task, fire) => source2.turn(run2(task, fire)),
     detach: (task, fire) => {
@@ -110094,9 +110172,9 @@ var captured = (stdinInput) => ({
 function reportReadErrors(state, category, stream, ends) {
   stream?.on("error", (err) => {
     state.scope.stats.onPipeError(category);
-    const live = ends();
-    if (live === null) pipeEvent(state, "read-error", category);
-    else live.failed(err);
+    const live2 = ends();
+    if (live2 === null) pipeEvent(state, "read-error", category);
+    else live2.failed(err);
   });
 }
 function relay(state, category, stream, ends, heard) {
@@ -111032,7 +111110,7 @@ function linkSignerOver(key) {
     const asked = key();
     return asked.kind === "ok" ? { kind: "ok", value: signer ??= linkSigner(asked.value) } : asked;
   };
-  const held = () => {
+  const held2 = () => {
     const asked = loaded();
     if (asked.kind === "failed") throw new Error(asked.reason);
     return asked.value;
@@ -111042,9 +111120,9 @@ function linkSignerOver(key) {
       const asked = loaded();
       return asked.kind === "ok" ? asked.value.keyId() : asked;
     },
-    sign: (fields4) => held().sign(fields4),
-    verify: (fields4, mac) => held().verify(fields4, mac),
-    signLink: (link, source2) => held().signLink(link, source2),
+    sign: (fields4) => held2().sign(fields4),
+    verify: (fields4, mac) => held2().verify(fields4, mac),
+    signLink: (link, source2) => held2().signLink(link, source2),
     openLink: (signed) => {
       const asked = loaded();
       return asked.kind === "ok" ? asked.value.openLink(signed) : asked;
@@ -111949,17 +112027,17 @@ init_globals();
 init_globals();
 var NOTHING_READ2 = { value: null, dropped: [] };
 var ephemeralSessionFile = () => {
-  const held = /* @__PURE__ */ new Map();
+  const held2 = /* @__PURE__ */ new Map();
   return {
     file: "(kept nowhere)",
     observe: () => ({ sessions: /* @__PURE__ */ new Map(), found: { kind: "absent" } }),
     read: (session) => {
-      const value = held.get(session);
+      const value = held2.get(session);
       return value === void 0 ? NOTHING_READ2 : { value, dropped: [] };
     },
     evicted: () => {
     },
-    put: (session, value) => void (value === null ? held.delete(session) : held.set(session, value)),
+    put: (session, value) => void (value === null ? held2.delete(session) : held2.set(session, value)),
     landed: () => {
     },
     flush: async () => {
@@ -112239,8 +112317,8 @@ var HeldFile = class {
     return true;
   }
   holds(key, value) {
-    const held = this.held.get(key);
-    return value !== null && held !== void 0 && this.same(held, value);
+    const held2 = this.held.get(key);
+    return value !== null && held2 !== void 0 && this.same(held2, value);
   }
 };
 
@@ -112296,16 +112374,16 @@ var SessionBook = class {
   // [LAW:one-source-of-truth] The session as a click finds it: live from the
   // request heard since the daemon started, else what the book kept of it,
   // with no live part until its next request. Null for a session of neither.
-  contextOf(session, live) {
-    if (live !== null) return heardContextOf(live);
+  contextOf(session, live2) {
+    if (live2 !== null) return heardContextOf(live2);
     const durable = this.book.get(session);
     return durable === void 0 ? null : { session, durable, live: null };
   }
   // [LAW:one-source-of-truth] The environment a program the host runs for
   // the session starts from: its newest request's, or why the host has none.
   environmentOf(session) {
-    const held = this.environments.get(session);
-    return held === void 0 ? NOT_HEARD : { kind: "ok", value: held.execution };
+    const held2 = this.environments.get(session);
+    return held2 === void 0 ? NOT_HEARD : { kind: "ok", value: held2.execution };
   }
   // A desktop tool or tmux command inherits the working directory and
   // environment of the same reported session. Only the directory is durable.
@@ -112315,8 +112393,8 @@ var SessionBook = class {
     return durable !== void 0 && environment2.kind === "ok" ? { cwd: durable.origin.cwd, environment: environment2.value } : null;
   }
   reportedFor(session, key) {
-    const held = this.environments.get(session);
-    return held?.key === key ? held : null;
+    const held2 = this.environments.get(session);
+    return held2?.key === key ? held2 : null;
   }
   close() {
     return this.book.close();
@@ -113775,18 +113853,18 @@ var SourceRuns = class {
       const lane2 = settledLane(failed(run2.reason, "read"));
       return { digest: digest2, current: () => lane2.current(), fault: () => run2.reason };
     }
-    const held = run2.value;
-    const lane = this.byKind[held.run.identity.read.kind].declare(
+    const held2 = run2.value;
+    const lane = this.byKind[held2.run.identity.read.kind].declare(
       references,
-      held
+      held2
     );
     return environmentOutput(
       {
         digest: digest2,
         current: () => lane.current(),
-        fault: () => this.faults.get(held.digest) ?? null
+        fault: () => this.faults.get(held2.digest) ?? null
       },
-      Object.keys(held.env).length > 0
+      Object.keys(held2.env).length > 0
     );
   }
   stats() {
@@ -114957,8 +115035,8 @@ var TranscriptWindows = class {
     waiting: 0
   };
   stats() {
-    const { own, ...counts } = this.counts;
-    return { ...counts, shared: counts.reads - own };
+    const { own, ...counts2 } = this.counts;
+    return { ...counts2, shared: counts2.reads - own };
   }
   // The whole lines from `from.offset` (the start when `from` is undefined)
   // up to `end.size` (the end of the file when `end` is undefined), as
@@ -115522,9 +115600,9 @@ var replyToRender = async ({ parts, timedOut, accepted, clientLeft }, req) => {
 var replyToStats = async ({ parts }) => {
   const { clock, limits, watcherRegistry: watchers } = parts;
   const { gitProvider, usageStore, windows } = parts.payloadProviders;
-  const held = parts.renderers().map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
+  const held2 = parts.renderers().map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
   const renderers = await Promise.all(
-    held.map(
+    held2.map(
       ({ renderer, process, mailbox }) => rendererPanel(
         {
           name: renderer.name,
@@ -117199,12 +117277,12 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     const charge = { cost: price ?? 0, unpriced: price === null ? 1 : 0 };
     const model = entry.message.model ?? null;
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
-    const counts = tokenCounts(u);
+    const counts2 = tokenCounts(u);
     cost += charge.cost;
-    addBreakdown(breakdown, counts);
+    addBreakdown(breakdown, counts2);
     const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep3) continue;
-    days.record(key, response, { ...charge, ...counts });
+    days.record(key, response, { ...charge, ...counts2 });
   }
   return {
     entries: count2,
@@ -117767,13 +117845,13 @@ var SessionUsageStore = class {
     const now3 = this.clock.now();
     const today = this.calendar.dayKey(new Date(now3));
     let dropped2 = 0;
-    let held = 0;
+    let held2 = 0;
     let noRecord = 0;
     runInAction(() => {
       for (const [sid, { lastSeenAt, record: record3 }] of [...this.sessions]) {
         if (now3 - lastSeenAt <= this.staleAgeMs) continue;
         if (record3.days.has(today)) {
-          held++;
+          held2++;
           continue;
         }
         this.sessions.delete(sid);
@@ -117782,10 +117860,10 @@ var SessionUsageStore = class {
       }
     });
     if (dropped2 > 0) this.sweeps++;
-    if (dropped2 > 0 || held > 0) {
+    if (dropped2 > 0 || held2 > 0) {
       this.log(
         "info",
-        `usageStore sweep dropped=${dropped2} noRecord=${noRecord} held=${held}`
+        `usageStore sweep dropped=${dropped2} noRecord=${noRecord} held=${held2}`
       );
     }
     return dropped2;
@@ -118392,14 +118470,14 @@ var GitService = class {
     this.remotesByConfig.set(key, { stamp, remotes });
     void remotes.then(
       (outcome) => {
-        const held = this.remotesByConfig.get(key);
-        if (outcome.kind !== "ok" && held?.remotes === remotes) {
+        const held2 = this.remotesByConfig.get(key);
+        if (outcome.kind !== "ok" && held2?.remotes === remotes) {
           this.remotesByConfig.delete(key);
         }
       },
       () => {
-        const held = this.remotesByConfig.get(key);
-        if (held?.remotes === remotes) this.remotesByConfig.delete(key);
+        const held2 = this.remotesByConfig.get(key);
+        if (held2?.remotes === remotes) this.remotesByConfig.delete(key);
       }
     );
     while (this.remotesByConfig.size > REMOTES_CACHE_MAX) {
@@ -118586,11 +118664,11 @@ var TranscriptFold = class {
   // [LAW:effects-at-boundaries] The session's refresh: folds what was
   // appended since its last read, and stores what it answered.
   async read(sessionId2, transcript2, by) {
-    const held = this.sessions.get(sessionId2);
-    const prior = held?.folded;
+    const held2 = this.sessions.get(sessionId2);
+    const prior = held2?.folded;
     const stamp = statVersion(transcript2.path);
-    if (held?.folded !== void 0 && held.folded.cursor.stamp === stamp) {
-      const { folded: folded3, answer: answer4 } = held;
+    if (held2?.folded !== void 0 && held2.folded.cursor.stamp === stamp) {
+      const { folded: folded3, answer: answer4 } = held2;
       if (answer4.kind === "ok" && answer4.value === folded3.value) {
         this.sessions.touch(sessionId2);
         return answer4;
@@ -119191,9 +119269,9 @@ var RefreshFaults = class {
   }
   // What the lane's refresh just did: threw `reason`, or ran clean (null).
   refreshed(sessionId2, lane, reason) {
-    const held = this.bySession.get(sessionId2);
-    if (reason === null && held?.has(lane) !== true) return;
-    const next3 = new Map(held);
+    const held2 = this.bySession.get(sessionId2);
+    if (reason === null && held2?.has(lane) !== true) return;
+    const next3 = new Map(held2);
     if (reason === null) next3.delete(lane);
     else next3.set(lane, reason);
     runInAction(() => {
@@ -120017,9 +120095,9 @@ var RuntimeStats = class {
     this.rollingHead = (this.rollingHead + 1) % ROLLING_BUFFER_CAP;
   }
   recordDuration(category, durationMs) {
-    const held = this.subprocessDurations.get(category);
-    const hist = held ?? durationHistogram();
-    if (held === void 0) this.subprocessDurations.set(category, hist);
+    const held2 = this.subprocessDurations.get(category);
+    const hist = held2 ?? durationHistogram();
+    if (held2 === void 0) this.subprocessDurations.set(category, hist);
     recordMs(hist, durationMs);
   }
   // A render's duration, from its start to its answer.
@@ -120833,8 +120911,8 @@ init_globals();
 function restamp(prior, next3, at) {
   if (next3.kind === "pending") return PENDING;
   if (prior !== void 0 && prior.kind !== "pending") {
-    const { at: _at, ...held } = prior;
-    if (compareStructural(held, next3)) return prior;
+    const { at: _at, ...held2 } = prior;
+    if (compareStructural(held2, next3)) return prior;
   }
   return { ...next3, at };
 }
@@ -120852,9 +120930,9 @@ function prOf(git) {
       return git.value.pullRequest;
   }
 }
-var sameFacts = (now3, held) => {
+var sameFacts = (now3, held2) => {
   const entries2 = Object.entries(now3);
-  return entries2.length === Object.keys(held).length && entries2.every(([key, fact]) => Object.is(fact, Reflect.get(held, key)));
+  return entries2.length === Object.keys(held2).length && entries2.every(([key, fact]) => Object.is(fact, Reflect.get(held2, key)));
 };
 var NOTHING_HELD = { builtins: {}, sources: {}, runs: {}, env: {} };
 function gitFactsOf({ pullRequest: _pullRequest, ...git }) {
@@ -120862,25 +120940,25 @@ function gitFactsOf({ pullRequest: _pullRequest, ...git }) {
 }
 function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const { lanes } = readings;
-  const stamp = (held2, reading) => restamp(held2, reading, at);
-  const { builtins: held, ...was } = prior ?? NOTHING_HELD;
+  const stamp = (held3, reading) => restamp(held3, reading, at);
+  const { builtins: held2, ...was } = prior ?? NOTHING_HELD;
   const builtins = {
-    session: stamp(held.session, lanes.usage),
-    today: stamp(held.today, readings.today),
-    speed: stamp(held.speed, lanes.speed),
-    context: stamp(held.context, lanes.context),
-    metrics: stamp(held.metrics, lanes.metrics),
-    activity: stamp(held.activity, lanes.activity),
-    cache: stamp(held.cache, lanes.cache),
-    autocompact: stamp(held.autocompact, lanes.autoCompact),
-    git: stamp(held.git, over2(lanes.git, gitFactsOf)),
-    pr: stamp(held.pr, prOf(lanes.git)),
+    session: stamp(held2.session, lanes.usage),
+    today: stamp(held2.today, readings.today),
+    speed: stamp(held2.speed, lanes.speed),
+    context: stamp(held2.context, lanes.context),
+    metrics: stamp(held2.metrics, lanes.metrics),
+    activity: stamp(held2.activity, lanes.activity),
+    cache: stamp(held2.cache, lanes.cache),
+    autocompact: stamp(held2.autocompact, lanes.autoCompact),
+    git: stamp(held2.git, over2(lanes.git, gitFactsOf)),
+    pr: stamp(held2.pr, prOf(lanes.git)),
     tmux: stamp(
-      held.tmux,
+      held2.tmux,
       over2(lanes.tmuxSession, (name) => ({ session: name }))
     ),
-    hostName: stamp(held.hostName, lanes.hostName),
-    hostUser: stamp(held.hostUser, lanes.hostUser)
+    hostName: stamp(held2.hostName, lanes.hostName),
+    hostUser: stamp(held2.hostUser, lanes.hostUser)
   };
   const sources = Object.fromEntries(
     [...lanes.sources].map(([name, reading]) => [
@@ -120891,12 +120969,12 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const runs = Object.fromEntries(
     [...lanes.runs].map(([digest2, observation]) => {
       const { reading, fault } = observation;
-      const held2 = ownValue(was.runs, digest2);
-      const fact = stamp(held2?.reading, reading);
+      const held3 = ownValue(was.runs, digest2);
+      const fact = stamp(held3?.reading, reading);
       const privateOutput = isEnvironmentOutput(observation);
       return [
         digest2,
-        held2 !== void 0 && held2.reading === fact && held2.fault === fault && isEnvironmentOutput(held2) === privateOutput ? held2 : environmentOutput({ reading: fact, fault }, privateOutput)
+        held3 !== void 0 && held3.reading === fact && held3.fault === fault && isEnvironmentOutput(held3) === privateOutput ? held3 : environmentOutput({ reading: fact, fault }, privateOutput)
       ];
     })
   );
@@ -121055,19 +121133,19 @@ var Collector = class {
     const sessionId2 = context2.sighting.sessionId;
     this.named(sessionId2);
     runInAction(() => {
-      const held = this.records.get(sessionId2);
-      if (held === void 0) {
+      const held2 = this.records.get(sessionId2);
+      if (held2 === void 0) {
         this.records.set(sessionId2, this.open(sessionId2, request2));
         return;
       }
-      const { phase } = held;
+      const { phase } = held2;
       if (phase.kind === "live")
         phase.declared.set(
-          this.declared({ ...held, request: request2 }, phase.references)
+          this.declared({ ...held2, request: request2 }, phase.references)
         );
-      const live = phase.kind === "live" ? phase : this.live(held, request2);
-      held.phase = live;
-      this.stamp(held, live.inputs.get());
+      const live2 = phase.kind === "live" ? phase : this.live(held2, request2);
+      held2.phase = live2;
+      this.stamp(held2, live2.inputs.get());
     });
     this.armSweep();
   }
@@ -121416,8 +121494,8 @@ var Collector = class {
   // (src/renderer-interface/interface.ts), so the record goes either way. It goes only
   // from the retiring period this retire began: a record a request revived,
   // or one retired again since, is not this retire's to remove.
-  retire(record3, live) {
-    release2(live);
+  retire(record3, live2) {
+    release2(live2);
     const retiring2 = { kind: "retiring" };
     runInAction(() => record3.phase = retiring2);
     this.retired(record3.session, () => {
@@ -121532,8 +121610,8 @@ var FrameFeeds = class {
   // One that arrived before it — a slow render finishing late — is not the
   // session's latest.
   note(sessionId2, req, order3) {
-    const held = this.requests.get(sessionId2);
-    if (held !== void 0 && held.order > order3) return;
+    const held2 = this.requests.get(sessionId2);
+    if (held2 !== void 0 && held2.order > order3) return;
     const before = this.watched.has(sessionId2) ? this.shown(sessionId2) : null;
     this.requests.delete(sessionId2);
     this.requests.set(sessionId2, { req, order: order3 });
@@ -121544,7 +121622,7 @@ var FrameFeeds = class {
         this.deps.requestChanged(oldest, previous2.req);
       }
     }
-    this.deps.requestChanged(sessionId2, held?.req);
+    this.deps.requestChanged(sessionId2, held2?.req);
     if (before !== null && before !== this.shown(sessionId2)) this.announce();
   }
   // [LAW:single-enforcer] The one gate on the lanes: a subscription whose
@@ -122223,7 +122301,7 @@ var PaneVisibility = class {
     return this.servers.get(socket)?.ended === true;
   }
   // `live` is a server a statusline request just came from.
-  reconcile(wanted, live) {
+  reconcile(wanted, live2) {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
@@ -122236,11 +122314,11 @@ var PaneVisibility = class {
       if (observation.view) this.heard.changed(socket, null);
     }
     for (const socket of wanted) {
-      const held = this.servers.get(socket);
-      if (!held) this.start(socket);
-      else if (socket === live && held.retry && held.retry.due - this.clock.monotonic() > RETRY.failedMs) {
-        held.lostInRow = 0;
-        this.retryAfter(socket, held, RETRY.failedMs);
+      const held2 = this.servers.get(socket);
+      if (!held2) this.start(socket);
+      else if (socket === live2 && held2.retry && held2.retry.due - this.clock.monotonic() > RETRY.failedMs) {
+        held2.lostInRow = 0;
+        this.retryAfter(socket, held2, RETRY.failedMs);
       }
     }
   }
@@ -122248,9 +122326,9 @@ var PaneVisibility = class {
   // is observed again while it is wanted, so a follower there is not left deaf
   // until a statusline request happens to name the server. Dropping or
   // replacing the observation cancels this.
-  retryAfter(socket, held, ms) {
-    held.retry?.cancel();
-    held.retry = {
+  retryAfter(socket, held2, ms) {
+    held2.retry?.cancel();
+    held2.retry = {
       due: this.clock.monotonic() + ms,
       cancel: this.clock.after(
         `tmux observation retry ${socket}`,
@@ -122262,7 +122340,7 @@ var PaneVisibility = class {
   }
   start(socket) {
     const prior = this.servers.get(socket);
-    const held = {
+    const held2 = {
       view: null,
       // A new observation's first read always wakes the followers: before it
       // came the loss's wake, after which each read whatever the server then
@@ -122274,15 +122352,15 @@ var PaneVisibility = class {
       close: null,
       retry: null
     };
-    this.servers.set(socket, held);
+    this.servers.set(socket, held2);
     prior?.retry?.cancel();
     prior?.close?.();
-    const current = () => this.servers.get(socket) === held && !held.ended;
+    const current = () => this.servers.get(socket) === held2 && !held2.ended;
     const lost = (reason) => {
       if (!current()) return;
-      held.ended = true;
-      held.view = null;
-      held.lostInRow += 1;
+      held2.ended = true;
+      held2.view = null;
+      held2.lostInRow += 1;
       const fresh = !this.losses.has(socket);
       if (this.losses.get(socket) !== reason)
         this.log(
@@ -122290,15 +122368,15 @@ var PaneVisibility = class {
           `visibility socket=${JSON.stringify(socket)} unknown: ${reason}`
         );
       runInAction(() => this.losses.set(socket, reason));
-      const close = held.close;
-      held.close = null;
+      const close = held2.close;
+      held2.close = null;
       close?.();
       this.heard.changed(socket, null);
       if (fresh) this.heard.moved(socket);
       this.retryAfter(
         socket,
-        held,
-        backedOffMs(RETRY, held.lostInRow, RETRY_MAX_MS)
+        held2,
+        backedOffMs(RETRY, held2.lostInRow, RETRY_MAX_MS)
       );
     };
     try {
@@ -122314,25 +122392,25 @@ var PaneVisibility = class {
             return;
           }
           runInAction(() => this.losses.delete(socket));
-          held.lostInRow = 0;
-          const moved2 = held.layout !== read3.layout;
+          held2.lostInRow = 0;
+          const moved2 = held2.layout !== read3.layout;
           if (moved2) {
-            held.layout = read3.layout;
+            held2.layout = read3.layout;
             const { geometry } = read3;
             const unreadable3 = geometry.kind === "failed" ? geometry.reason : null;
-            if (unreadable3 !== null && unreadable3 !== held.unreadable)
+            if (unreadable3 !== null && unreadable3 !== held2.unreadable)
               this.log(
                 "warn",
                 `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable3}`
               );
-            held.unreadable = unreadable3;
+            held2.unreadable = unreadable3;
             runInAction(
               () => geometry.kind === "ok" ? this.geometries.set(socket, geometry.value) : this.geometries.delete(socket)
             );
           }
           const { view } = read3;
-          if (!sameView(held.view, view)) {
-            held.view = view;
+          if (!sameView(held2.view, view)) {
+            held2.view = view;
             this.log(
               "info",
               `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id3]) => id3).join(",") || "-"}`
@@ -122342,7 +122420,7 @@ var PaneVisibility = class {
           if (moved2) this.heard.moved(socket);
         }
       });
-      if (current()) held.close = close;
+      if (current()) held2.close = close;
       else close();
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
@@ -122372,12 +122450,12 @@ var TmuxSourceAuthority = class {
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
   candidates(source2, unavailable3 = false) {
-    const held = this.held.get(paneKey(source2));
+    const held2 = this.held.get(paneKey(source2));
     const view = this.views.get(source2.socket);
-    if (!held || view && !paneIn(view, source2)?.process || unavailable3 && !held.located)
+    if (!held2 || view && !paneIn(view, source2)?.process || unavailable3 && !held2.located)
       return /* @__PURE__ */ new Set();
-    const sessions = new Set([...held.claims.values()].map((c) => c.sid));
-    if (held.owner) sessions.add(held.owner.sid);
+    const sessions = new Set([...held2.claims.values()].map((c) => c.sid));
+    if (held2.owner) sessions.add(held2.owner.sid);
     return sessions;
   }
   // [LAW:effects-at-boundaries] Retrying an uncertain split is an effect.
@@ -122385,19 +122463,19 @@ var TmuxSourceAuthority = class {
   // from any earlier genuine claims still held for the source.
   async verifies(source2, claim) {
     const key = paneKey(source2);
-    const held = this.held.get(key);
-    if (!held?.physical || held.owner?.sid !== claim.sid) return false;
-    const physical = held.physical;
-    const version = held.version;
+    const held2 = this.held.get(key);
+    if (!held2?.physical || held2.owner?.sid !== claim.sid) return false;
+    const physical = held2.physical;
+    const version = held2.version;
     const proof = await this.deps.inspect(physical, [claim]);
-    return held.version === version && held.physical === physical && proof.kind === "confirmed" && proof.sid === claim.sid;
+    return held2.version === version && held2.physical === physical && proof.kind === "confirmed" && proof.sid === claim.sid;
   }
   report(source2, claim) {
     if (this.closed) return Promise.resolve();
     const key = paneKey(source2);
-    let held = this.held.get(key);
-    if (!held) {
-      held = {
+    let held2 = this.held.get(key);
+    if (!held2) {
+      held2 = {
         source: source2,
         claims: /* @__PURE__ */ new Map(),
         physical: null,
@@ -122407,119 +122485,119 @@ var TmuxSourceAuthority = class {
         running: null,
         reason: null
       };
-      this.held.set(key, held);
-      this.locate(held, this.views.get(source2.socket) ?? null);
+      this.held.set(key, held2);
+      this.locate(held2, this.views.get(source2.socket) ?? null);
     }
     const id3 = claimKey(claim);
-    if (held.claims.get(id3)?.sid === claim.sid) {
-      if (held.running) return held.running;
-      return held.reason !== null ? this.changed(held) : Promise.resolve();
+    if (held2.claims.get(id3)?.sid === claim.sid) {
+      if (held2.running) return held2.running;
+      return held2.reason !== null ? this.changed(held2) : Promise.resolve();
     }
-    if (!held.claims.has(id3) && held.claims.size >= MAX_PENDING_CLAIMS) {
-      const oldest = held.claims.keys().next();
-      if (!oldest.done) held.claims.delete(oldest.value);
+    if (!held2.claims.has(id3) && held2.claims.size >= MAX_PENDING_CLAIMS) {
+      const oldest = held2.claims.keys().next();
+      if (!oldest.done) held2.claims.delete(oldest.value);
     }
-    held.claims.set(id3, claim);
-    return this.changed(held);
+    held2.claims.set(id3, claim);
+    return this.changed(held2);
   }
   observed(socket, view) {
     if (this.closed) return;
     if (view) this.views.set(socket, view);
     else this.views.delete(socket);
-    for (const held of this.held.values()) {
-      if (held.source.socket === socket) this.locate(held, view);
+    for (const held2 of this.held.values()) {
+      if (held2.source.socket === socket) this.locate(held2, view);
     }
   }
   // A read server locates the pane's foreground process: the same one as
   // before changes nothing, and the owner stays only while it is that process.
-  locate(held, view) {
+  locate(held2, view) {
     if (view === null) {
-      held.physical = null;
-      this.refresh(held);
+      held2.physical = null;
+      this.refresh(held2);
       return;
     }
-    const fact = paneIn(view, held.source);
-    held.located = fact !== void 0;
+    const fact = paneIn(view, held2.source);
+    held2.located = fact !== void 0;
     const pane = fact?.process ?? null;
-    if (pane !== null && sameTerminalProcess(held.physical, pane)) return;
-    if (!sameTerminalProcess(held.owner, pane)) this.clearOwner(held);
-    held.physical = pane;
-    this.refresh(held);
+    if (pane !== null && sameTerminalProcess(held2.physical, pane)) return;
+    if (!sameTerminalProcess(held2.owner, pane)) this.clearOwner(held2);
+    held2.physical = pane;
+    this.refresh(held2);
   }
-  refresh(held) {
-    this.changed(held).catch((error) => {
+  refresh(held2) {
+    this.changed(held2).catch((error) => {
       this.deps.log(
         "error",
-        `source ${describe(held.source)}: ${failureOf(error).message}`
+        `source ${describe(held2.source)}: ${failureOf(error).message}`
       );
     });
   }
-  changed(held) {
-    held.version++;
-    if (held.running) return held.running;
-    if (!held.physical || !held.claims.size) return Promise.resolve();
+  changed(held2) {
+    held2.version++;
+    if (held2.running) return held2.running;
+    if (!held2.physical || !held2.claims.size) return Promise.resolve();
     const work = Promise.withResolvers();
-    held.running = work.promise;
-    void this.check(held).then(work.resolve, work.reject);
+    held2.running = work.promise;
+    void this.check(held2).then(work.resolve, work.reject);
     return work.promise;
   }
-  async check(held) {
+  async check(held2) {
     try {
-      while (held.physical && held.claims.size) {
-        const version = held.version;
+      while (held2.physical && held2.claims.size) {
+        const version = held2.version;
         let proof;
         try {
-          proof = await this.deps.inspect(held.physical, [
-            ...held.claims.values()
+          proof = await this.deps.inspect(held2.physical, [
+            ...held2.claims.values()
           ]);
         } catch (error) {
           proof = { kind: "unknown", reason: failureOf(error).message };
         }
-        if (version !== held.version) continue;
+        if (version !== held2.version) continue;
         if (proof.kind === "unknown") {
-          if (held.reason !== proof.reason)
+          if (held2.reason !== proof.reason)
             this.deps.log(
               "warn",
-              `source ${describe(held.source)}: ${proof.reason}`
+              `source ${describe(held2.source)}: ${proof.reason}`
             );
-          held.reason = proof.reason;
+          held2.reason = proof.reason;
         } else {
-          const was = held.owner;
+          const was = held2.owner;
           if (!was || was.sid !== proof.sid) {
-            held.owner = { sid: proof.sid, ...held.physical };
+            held2.owner = { sid: proof.sid, ...held2.physical };
             if (was && was.sid !== proof.sid) {
-              for (const [key, claim] of held.claims)
-                if (claim.sid === was.sid) held.claims.delete(key);
+              for (const [key, claim] of held2.claims)
+                if (claim.sid === was.sid) held2.claims.delete(key);
             }
-            this.deps.confirmed(held.source, proof.sid);
+            this.deps.confirmed(held2.source, proof.sid);
           }
-          held.reason = null;
+          held2.reason = null;
         }
-        if (version === held.version) break;
+        if (version === held2.version) break;
       }
     } finally {
-      held.running = null;
+      held2.running = null;
     }
   }
-  clearOwner(held) {
-    if (held.owner !== null) {
-      held.owner = null;
-      this.deps.confirmed(held.source, null);
+  clearOwner(held2) {
+    if (held2.owner !== null) {
+      held2.owner = null;
+      this.deps.confirmed(held2.source, null);
     }
   }
   release(source2) {
     const key = paneKey(source2);
-    const held = this.held.get(key);
-    if (!held) return;
+    const held2 = this.held.get(key);
+    if (!held2) return;
     this.held.delete(key);
-    held.version++;
-    held.physical = null;
-    held.claims.clear();
-    this.clearOwner(held);
+    held2.version++;
+    held2.physical = null;
+    held2.claims.clear();
+    this.clearOwner(held2);
   }
   close() {
     this.closed = true;
-    for (const held of this.held.values()) this.release(held.source);
+    for (const held2 of this.held.values()) this.release(held2.source);
     this.views.clear();
   }
 };
@@ -123376,8 +123454,8 @@ var DeclaredSurfaces = class {
   }
   physical(source2) {
     const key = paneKey(source2);
-    const held = this.sources.get(key);
-    if (held) return held;
+    const held2 = this.sources.get(key);
+    if (held2) return held2;
     const state = {
       source: source2,
       session: null,
@@ -123568,16 +123646,16 @@ var DeclaredSurfaces = class {
   }
   attach(s, c, sid, { shown, mouse, zoomed }) {
     const previous2 = c.assignment;
-    const held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
+    const held2 = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer = previous2?.session === sid && previous2.shown === shown && previous2.mouse === mouse;
-    if (samePointer && previous2.zoomed === zoomed && previous2.held === held)
+    if (samePointer && previous2.zoomed === zoomed && previous2.held === held2)
       return;
     const p2 = {
       session: sid,
       shown,
       mouse,
       zoomed,
-      held,
+      held: held2,
       owner: samePointer ? previous2.owner : randomUUID()
     };
     s.failure = null;
@@ -124024,8 +124102,8 @@ init_globals();
 function oncePerPath(read3) {
   const readings = /* @__PURE__ */ new Map();
   return (file) => {
-    const held = readings.get(file);
-    if (held !== void 0) return held.value;
+    const held2 = readings.get(file);
+    if (held2 !== void 0) return held2.value;
     const value = read3(file);
     readings.set(file, { value });
     return value;
@@ -124699,7 +124777,7 @@ var UNDECLARED = { kind: "undeclared" };
 var ORIGINS = ["configs"];
 var SELECTIONS = ["configSelections"];
 var DEMAND = ["sources", "managedFolders", "lanes"];
-var moves = (held, next3, part) => held.kind === "undeclared" || part.some((field2) => held.value[field2] !== next3[field2]);
+var moves = (held2, next3, part) => held2.kind === "undeclared" || part.some((field2) => held2.value[field2] !== next3[field2]);
 var CONFIG_WHY = {
   "config-subscribed": "subscribed",
   "config-landed": "config"
@@ -124715,11 +124793,11 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   let queued = 0;
   const pendingClicks = /* @__PURE__ */ new Map();
   const pendingClick = (session) => () => {
-    const held = pendingClicks.get(session) ?? { count: 0 };
-    held.count++;
-    pendingClicks.set(session, held);
+    const held2 = pendingClicks.get(session) ?? { count: 0 };
+    held2.count++;
+    pendingClicks.set(session, held2);
     return () => {
-      if (--held.count === 0) pendingClicks.delete(session);
+      if (--held2.count === 0) pendingClicks.delete(session);
     };
   };
   let configs = /* @__PURE__ */ new Map();
@@ -124774,10 +124852,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       async () => {
         queued--;
         const queuedMs = elapsedMs(clock, asked);
-        const held = { input: "-", since: clock.monotonic() };
-        holder = held;
+        const held2 = { input: "-", since: clock.monotonic() };
+        holder = held2;
         try {
-          return await slot(queuedMs, (input) => void (held.input = input));
+          return await slot(queuedMs, (input) => void (held2.input = input));
         } finally {
           holder = null;
         }
@@ -125363,7 +125441,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
             } else if (event.kind === "click" && event.context !== null && deliveryOf(originKey(event.context.durable.origin)).kind !== "received") {
               const origin = event.context.durable.origin;
               if (!followedOrigins.some(
-                (held) => originKey(held) === originKey(origin)
+                (held2) => originKey(held2) === originKey(origin)
               ))
                 borrow([...followedOrigins, origin]);
               const config = configMade(origin)();
@@ -125614,12 +125692,12 @@ var SessionDirs = class {
       this.made.set(session, this.last);
     }
     this.enforce();
-    const held = /* @__PURE__ */ new Map();
+    const held2 = /* @__PURE__ */ new Map();
     for (const session of asked) {
       const holding = this.made.get(session);
-      if (holding !== void 0) held.set(session, holding);
+      if (holding !== void 0) held2.set(session, holding);
     }
-    return held;
+    return held2;
   }
   // Whether the session is still held as it was when a write was decided.
   current(session, holding) {
@@ -126570,8 +126648,8 @@ function eventProblem(event) {
     case "click": {
       const problem = event.coldConfig && configProblem(event.coldConfig);
       if (problem) return problem;
-      const live = event.context?.live;
-      return live == null ? null : contextProblem(live);
+      const live2 = event.context?.live;
+      return live2 == null ? null : contextProblem(live2);
     }
     case "stats":
     case "debug":
@@ -126939,26 +127017,26 @@ var HeldSlot = class _HeldSlot {
   hold(event) {
     if (this.state === "disposed") return;
     if (this.state !== "empty") this.state.cancelEnd();
-    const held = { event, cancelEnd: () => {
+    const held2 = { event, cancelEnd: () => {
     } };
-    this.state = held;
-    this.armEnd(held);
+    this.state = held2;
+    this.armEnd(held2);
   }
   // Whether `shown` marked the held event, which leaves if past its hold.
   answer(shown) {
-    const held = this.state;
-    if (typeof held === "string" || !answeredBy(held.event, shown.event))
+    const held2 = this.state;
+    if (typeof held2 === "string" || !answeredBy(held2.event, shown.event))
       return false;
-    held.event = { ...held.event, answered: true };
-    if (this.holdNow(held.event) === "over") this.leave(held);
+    held2.event = { ...held2.event, answered: true };
+    if (this.holdNow(held2.event) === "over") this.leave(held2);
     return true;
   }
   // A disposed slot lets go of what it holds, and holds nothing after.
   dispose() {
-    const held = this.state;
+    const held2 = this.state;
     this.state = "disposed";
-    if (typeof held === "string") return;
-    held.cancelEnd();
+    if (typeof held2 === "string") return;
+    held2.cancelEnd();
     this.left();
   }
   // [LAW:no-ambient-temporal-coupling] The hold is judged on the wall reading
@@ -126966,21 +127044,21 @@ var HeldSlot = class _HeldSlot {
   // event still inside its hold arms again for what is left of it. Leaving
   // and a new occurrence cancel the end, so one that fires judges the event
   // the slot still holds.
-  armEnd(held) {
-    const ms = (held.event.at + DAEMON_EVENT_HOLD_S - instantAt(this.clock)) * 1e3;
-    held.cancelEnd = this.clock.after(
+  armEnd(held2) {
+    const ms = (held2.event.at + DAEMON_EVENT_HOLD_S - instantAt(this.clock)) * 1e3;
+    held2.cancelEnd = this.clock.after(
       `${this.kind} hold ${this.about}`,
       Math.max(0, ms),
-      () => this.atEnd[this.holdNow(held.event)](held)
+      () => this.atEnd[this.holdNow(held2.event)](held2)
     );
   }
   // What a hold's end does with its event by how it stands: an owed one waits
   // for the answer past the hold that lets it go.
   atEnd = {
-    held: (held) => this.armEnd(held),
+    held: (held2) => this.armEnd(held2),
     owed: () => {
     },
-    over: (held) => this.leave(held)
+    over: (held2) => this.leave(held2)
   };
   holdNow(event) {
     return eventHoldAt(
@@ -126990,8 +127068,8 @@ var HeldSlot = class _HeldSlot {
       "request"
     );
   }
-  leave(held) {
-    held.cancelEnd();
+  leave(held2) {
+    held2.cancelEnd();
     this.state = "empty";
     this.left();
   }
@@ -127308,8 +127386,8 @@ function readShared(world, source2 = diskFiles) {
     // The same bytes can name different physical files relative to their
     // layers. Parse the reference names once and resolve them at each layer.
     references: (text7) => {
-      const held = included.get(text7);
-      if (held !== void 0) return held;
+      const held2 = included.get(text7);
+      if (held2 !== void 0) return held2;
       const names = pluginRefs(text7);
       included.set(text7, names);
       return names;
@@ -127511,14 +127589,14 @@ var ConfigText = class {
     return this.open(file, (opened2) => {
       const key = identityKey(opened2.observed);
       const entry = polledEntryOf(opened2.observed);
-      const held = this.held.get(key);
-      if (held !== void 0) {
+      const held2 = this.held.get(key);
+      if (held2 !== void 0) {
         this.held.delete(key);
-        if (held.entry === entry) {
-          this.held.set(key, held);
-          return held;
+        if (held2.entry === entry) {
+          this.held.set(key, held2);
+          return held2;
         }
-        this.bytes -= held.bytes;
+        this.bytes -= held2.bytes;
       }
       const text7 = opened2.text();
       const bytes = text7.length * 2;
@@ -127564,21 +127642,21 @@ var ConfigDiscovery = class {
   // turn and resolve edits. A queued reload for a dropped origin cannot read
   // through another renderer's reference.
   forRenderer(renderer) {
-    const held = (origin) => {
+    const held2 = (origin) => {
       const followed = this.followed.get(originKey(origin));
       return followed?.renderers.has(renderer) ? followed.snapshot : void 0;
     };
     return {
       follow: (origins) => this.follow(renderer, origins),
-      snapshotOf: (origin) => held(origin) ?? null,
+      snapshotOf: (origin) => held2(origin) ?? null,
       selected: (entries2, delivered) => this.select(renderer, entries2, delivered),
       retainedOf: (origin) => this.retainedOf(renderer, origin),
       path: (origin, role) => {
-        const snapshot = held(origin);
+        const snapshot = held2(origin);
         return snapshot === void 0 ? void 0 : snapshot.chain.find((layer) => layer.role === role)?.path ?? null;
       },
       repoDir: (origin) => {
-        const snapshot = held(origin);
+        const snapshot = held2(origin);
         return snapshot === void 0 ? void 0 : snapshot.repo?.dir ?? null;
       },
       // [LAW:one-source-of-truth] Writes reobserve the destination using the
@@ -127676,7 +127754,7 @@ var ConfigDiscovery = class {
       if (observation?.digest !== digest2 || originKey(observation.origin) !== key)
         throw new Error(`selected config revision was not delivered: ${key}`);
       const shared = [...followed.selected.values()].find(
-        (held) => held?.digest === digest2
+        (held2) => held2?.digest === digest2
       );
       next3.set(key, shared ?? observation);
     }
@@ -127949,14 +128027,14 @@ function checkoutObservations(files, clock) {
   const lstat2 = observed(files.lstat, clock);
   const realpath2 = observed(files.realpath, clock, retainMetadata);
   const text7 = observed(files.text, clock, retainMetadata);
-  const held = {
+  const held2 = {
     stat: stat3.held,
     lstat: lstat2.held,
     realpath: realpath2.held,
     text: text7.held
   };
   return {
-    location: (dir) => checkoutLocation(dir, held),
+    location: (dir) => checkoutLocation(dir, held2),
     // [LAW:parse-dont-validate] Repository admission gets fresh proof for its
     // own batch. Its physical observations can warm display, never the reverse.
     discovery: () => {
@@ -128383,7 +128461,7 @@ function createDaemon(inputs) {
         );
     }
   }
-  function reconcileTmux(live, changed) {
+  function reconcileTmux(live2, changed) {
     if (!serving()) return;
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
@@ -128411,7 +128489,7 @@ function createDaemon(inputs) {
       if (pane) sockets.add(pane.socket);
     }
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
-    paneVisibility.reconcile(sockets, live);
+    paneVisibility.reconcile(sockets, live2);
     if ([...sources.keys()].some((key) => !previous2.has(key))) {
       for (const req of frameFeeds.knownRequests()) {
         const pane = paneHint(req.hints.tmux);
@@ -128833,8 +128911,8 @@ function createDaemon(inputs) {
       const target = next3;
       clock.detach(`renderer ${name} receives ${session}`, async () => {
         await target.renderer.answer(() => {
-          const live = collector.currentSession(session);
-          return live && nameOf4(session) === name ? { kind: "event", event: { kind: "context", ...live } } : failureOf(new BadVerbArgs("session moved before engine handoff"));
+          const live2 = collector.currentSession(session);
+          return live2 && nameOf4(session) === name ? { kind: "event", event: { kind: "context", ...live2 } } : failureOf(new BadVerbArgs("session moved before engine handoff"));
         });
       });
     }
@@ -128975,10 +129053,10 @@ function createDaemon(inputs) {
       if (!previous2 || !route || route.bundle !== previous2.bundleName)
         return { host: first2, configured: turn };
       if (route.name === first2.name && previous2.engine === "webkit" && turn.kind === "threw" && turn.failure.kind === "down") {
-        const live = collector.currentSession(session);
+        const live2 = collector.currentSession(session);
         const node = renderers.get(route.bundle);
-        if (node && live) {
-          const origin = originKey(live.context.requested);
+        if (node && live2) {
+          const origin = originKey(live2.context.requested);
           const previousProbe = bindingProbes.get(session);
           if (previousProbe?.node !== route.bundle || previousProbe.origin !== origin) {
             const probe2 = { node: route.bundle, origin, ready: false };
@@ -129007,8 +129085,8 @@ function createDaemon(inputs) {
       if (host2 === first2) return { host: host2, configured: turn };
       const configured = await host2.answer(() => {
         if (!serving()) return failureOf(new DaemonClosing("render"));
-        const live = collector.currentSession(session);
-        return live && nameOf4(session) === host2.name ? { kind: "event", event: { kind: "context", ...live } } : failureOf(new BadVerbArgs("session moved during engine handoff"));
+        const live2 = collector.currentSession(session);
+        return live2 && nameOf4(session) === host2.name ? { kind: "event", event: { kind: "context", ...live2 } } : failureOf(new BadVerbArgs("session moved during engine handoff"));
       });
       return { host: host2, configured };
     }
@@ -129483,21 +129561,21 @@ var DaemonLog = class {
     return lines2;
   }
   async append(batch) {
-    const { held, size } = await this.sinkAt();
+    const { held: held2, size } = await this.sinkAt();
     if (batch.state.kind === "landed") return;
     const { bytes } = batch;
     const endsAt = size + bytes.length;
-    batch.state = { kind: "issued", fd: held.fd, endsAt };
+    batch.state = { kind: "issued", fd: held2.fd, endsAt };
     for (let done = 0; done < bytes.length; ) {
-      const written2 = await writeAt(held.fd, bytes.subarray(done));
+      const written2 = await writeAt(held2.fd, bytes.subarray(done));
       if (written2 === 0) throw new Error("the disk took 0 bytes of a write");
       done += written2;
     }
     batch.state = { kind: "landed" };
     if (endsAt >= MAX_BYTES2) {
       this.closeSink();
-      const now3 = await fs_default.promises.stat(held.path).catch(() => null);
-      if (now3 !== null && idOf3(now3) === held.id) await rotate(held.path);
+      const now3 = await fs_default.promises.stat(held2.path).catch(() => null);
+      if (now3 !== null && idOf3(now3) === held2.id) await rotate(held2.path);
     }
   }
   // On the way out, after the event loop's last turn (or now, for a caller that
@@ -130031,8 +130109,8 @@ var WatcherRegistry = class {
     this.counters.watchersClosed++;
   }
   polledAt(at, observed2) {
-    const held = this.polled.get(at);
-    if (held !== void 0) return held;
+    const held2 = this.polled.get(at);
+    if (held2 !== void 0) return held2;
     const record3 = {
       path: at,
       entry: observed2 ?? readPolledEntry(at),
@@ -130915,8 +130993,8 @@ function fetchPricing(clock, get3 = get2, url = PRICING_URL) {
 // src/daemon/production-adapters.ts
 function productionAdapters(paths2, daemonLog, machine) {
   let accountHome;
-  let held;
-  const dirs = (log) => held ??= new SessionDirs(paths2.sessions, machine, log);
+  let held2;
+  const dirs = (log) => held2 ??= new SessionDirs(paths2.sessions, machine, log);
   return {
     watchers: (owner2) => new WatcherRegistry({ ...owner2, watchDirectory: systemWatchDirectory }),
     openRecording: openRecordingFile,
