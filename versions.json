@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1120",
+      "ref": "refs/pull/1120/merge",
+      "sha": "c203a78e679ac46b955bdc493c8cc360536174ff",
+      "timestamp": "2026-12-15T02:04:09.587Z",
+      "commits": [
+        {
+          "sha": "c203a78e679ac46b955bdc493c8cc360536174ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:02:55-07:00",
+          "message": "Merge e46f8ffd0a9f2eb185ed3773e3158ceea2c10169 into dde23b6aaca69cb72aaa5158c50de7ea3be36ccc\n"
+        },
+        {
+          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:01:40-07:00",
+          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1109",
       "ref": "refs/pull/1109/merge",
       "sha": "c44bbe7ef8d39fe98190ba9ebc47ccc001d3be2c",
