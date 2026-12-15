@@ -146,7 +146,11 @@ export function Tour({ available, model }: { available: boolean; model: string }
                 Afterglow · {step + 1} / {stops.length}
               </div>
               <h3 id="tour-title">{stop[1]}</h3>
-              <p id="tour-text">{stop[2]}</p>
+              <p id="tour-text">
+                {stop[0] === "[data-area=model]" && model
+                  ? model + ". You can explore the website, open readings and inspect the bar at any time."
+                  : stop[2]}
+              </p>
               <div className="tour-controls">
                 <button type="button" onClick={finish}>
                   Skip tour
