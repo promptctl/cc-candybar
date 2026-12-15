@@ -562,7 +562,14 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const crash=text(await until("Server failed"));
     assert.match(crash,/1 err/);
     assert.equal(view.page,null);
-    await run("/logs");
+    const action=async(label)=>{
+      const frame=await until(label);
+      const link=frame.lines.flat().find(c=>c.link?.label.includes(label))?.link;
+      assert.ok(link,"Expected action "+label+" on "+text(frame));
+      assert.equal(await guide.activate(link.url),null);
+      return link;
+    };
+    const logs=await action("Boot");
     assert.match(output.at(-1),/ERROR/);
     await run("/undo");
     assert.equal(view.page.body,original);
@@ -582,7 +589,11 @@ test("the project serves the saved editor, probes before xterm loads and exports
     session.navigate(route("./tickets?seat=4#pay"));
     assert.equal(view.page.status,200);
     assert.match(view.page.body,/Box office open/);
+    await action("Boot");
+    assert.match(output.at(-1),/INFO.*Listening/);
+    assert.doesNotMatch(output.at(-1),/WARN|ERROR/);
     session.close();
+    assert.ok(await guide.activate(logs.url));
 
     const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');
     assert.equal(decoy.get("/health").status,503);

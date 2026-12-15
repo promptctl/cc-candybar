@@ -1,7 +1,8 @@
 import { strToU8, zipSync } from "fflate";
 import { panelRows } from "../src/bar-window/panel-rows";
 import { describeLink, linkStretches } from "../src/click/read";
-import { isBarLink } from "../src/click/wire";
+import { effectsOf } from "../src/click/read";
+import { VERB_RUN, isBarLink } from "../src/click/wire";
 import { revisionOf } from "../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { installedRoots, layerOf, sessionPlugins, snapshotOf } from "../src/daemon/config-discovery/discover";
@@ -134,6 +135,15 @@ export function inspectConfig(text: string, world: World): readonly string[] {
 // A multi-colour action (e.g. a palette swatch) gets one keyboard stop.
 // [LAW:one-source-of-truth] Use the window's own resolved colours and the
 // matching frame's published destinations. An action name alone is not a URL.
+function describeAction(url:string,text:string,session:string) {
+  // The signed argument payload is for the local program, not its tooltip.
+  if(isBarLink(url)){
+    const effects=effectsOf(url);
+    if(effects.length===1 && effects[0]!.verb===VERB_RUN) return "Run "+effects[0]!.args[1];
+  }
+  return describeLink({url,text},session);
+}
+
 export function cells(frame: Frame, session: string): Cell[][] {
   return panelRows(frame).map((row, y) =>
     linkStretches(frame.rows[y]!).map(({ start, end, url, text }) => ({
@@ -144,7 +154,7 @@ export function cells(frame: Frame, session: string): Cell[][] {
               url,
               label: text.trim(),
               internal: isBarLink(url),
-              description: describeLink({ url, text: text.trim() }, session),
+              description: describeAction(url, text.trim(), session),
             },
       runs: row.runs.slice(start, end),
     })),

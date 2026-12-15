@@ -13,7 +13,7 @@ import {
   keyedEnvironment,
   plainEnvironment,
 } from "../src/daemon/foundations/session-env";
-import { VERB_COPY } from "../src/click/wire";
+import { VERB_COPY, VERB_RUN } from "../src/click/wire";
 import { daemonWorld } from "../src/host";
 import {
   effectsOf,
@@ -370,6 +370,17 @@ function copy(text: string): Promise<string | null> {
 // copies is the page's own to do: its clipboard.
 async function activate(url: string): Promise<string | null> {
   const effects = effectsOf(url);
+  // [LAW:effects-at-boundaries] Match a single named action to a capability
+  // of this session. The page never executes a command line from a link.
+  const [effect] = effects;
+  if (effects.length === 1 && effect?.verb === VERB_RUN) {
+    const [session,name] = effect.args;
+    const run = session && name && live?.action(session,name);
+    if (run) {
+      run();
+      return null;
+    }
+  }
   const host = effects.filter((e) => HOST_VERBS.has(e.verb));
   if (host.length > 0) {
     const copiesOnly = effects.every((e) => e.verb === VERB_COPY);
@@ -524,6 +535,10 @@ export const guide: Guide = {
     },
   },
   render: display, activate,
+  bindActions(actions) {
+    if (!live) throw new Error("Open a live project to handle actions.");
+    return live.bindActions(actions);
+  },
   themes, segments, describe, changeRow, download,
   installPlugin, setData,
   record(events) {

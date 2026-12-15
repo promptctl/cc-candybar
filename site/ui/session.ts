@@ -21,7 +21,6 @@ export interface View {
 }
 
 const commands = {
-  "/logs": "LOGS",
   "/access": "ACCESS",
   "/health": "HEALTH",
   "/test": "TEST",
@@ -58,6 +57,7 @@ export function openSession(
   let closed = false;
   const model = connect(working);
   let shell: Shell | undefined;
+  let unbind: (() => void) | undefined;
 
   function display() {
     if (!closed)
@@ -146,7 +146,7 @@ export function openSession(
         return [
           "Type a request for Qwen. Follow up in the same session.",
           "/edit <request>   Ask Qwen to rewrite index.html",
-          "/logs   /access   /routes   /health   /source",
+          "/access   /routes   /health   /source",
           "/test   /stop     /restart  /undo",
           "↑ previous command · Ctrl+C interrupt",
         ].join("\n");
@@ -227,6 +227,9 @@ export function openSession(
     attach(mount: (run: (message: string) => Promise<void>, stop: () => void) => Shell) {
       const console = mount((message) => execute(message, console.write), interrupt);
       shell = console;
+      unbind = guide.bindActions(
+        new Map([["plugins.service.logs", () => console.write(service.control("logs"), "note")]]),
+      );
       console.write("INBOX   ·   Box office", "heading");
       console.write("“" + incident + "”");
       console.write("\nMessage Qwen or type /help.", "note");
@@ -243,6 +246,7 @@ export function openSession(
       closed = true;
       globalThis.clearInterval(timer);
       model.stop();
+      unbind?.();
       shell?.close();
     },
   };

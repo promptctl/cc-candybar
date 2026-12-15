@@ -40,14 +40,16 @@ function inspect(html) {
     const label = node.childNodes.map(visit).join("").trim();
     if (node.tagName === "h1" && label) heading = true;
     if (node.tagName === "a") {
-      const attr = (name) => node.attrs.find(a => a.name === name)?.value;
+      const attr = (name) => node.attrs.find((a) => a.name === name)?.value;
       links.push({ label, id: attr("id"), href: attr("href") });
     }
     return label;
   }
   visit(parse(html, { scriptingEnabled: false }));
-  const ticket = links.find(a => a.id === "box-office") ??
-    links.find(a => /tickets?/i.test(a.label)) ?? (links.length === 1 ? links[0] : undefined);
+  const ticket =
+    links.find((a) => a.id === "box-office") ??
+    links.find((a) => /tickets?/i.test(a.label)) ??
+    (links.length === 1 ? links[0] : undefined);
   const href = ticket?.href && route(ticket.href);
   const warnings = [];
   const errors = [];
@@ -125,6 +127,16 @@ export class Service {
     }
     this.access = [...this.access.slice(-11), "GET " + path + " → " + response.status];
     return response;
+  }
+
+  /** @param {string} name */
+  control(name) {
+    switch (name) {
+      case "logs":
+        return "startup.log\n" + this.app.logs.join("\n");
+      default:
+        throw new Error("Unknown Afterglow action " + name);
+    }
   }
 
   snapshot() {

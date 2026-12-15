@@ -51,6 +51,15 @@ export function openConsole(
   const lifetime = new AbortController();
   reader.setCtrlCHandler(interrupt);
   function write(text: string, tone: Tone = "normal") {
+    if (reading) {
+      // [LAW:one-source-of-truth] Suspend the actual readline prompt for
+      // background output. Keep the draft out of history and agent input.
+      resume = reader.getLine();
+      reader.updateLine("");
+      reading.abort(redraw);
+      reading = undefined;
+      reader.println("");
+    }
     for (const line of text.split("\n")) {
       const ink = /^(?:FAIL|ERROR)/.test(line)
         ? "error"
@@ -64,19 +73,22 @@ export function openConsole(
   }
 
   // [LAW:no-ambient-temporal-coupling] One foreground command owns stdin.
-  // Toolbar actions submit to exactly the same loop as keyboard input.
-  let reading = false;
+  const redraw = Symbol("redraw");
+  let reading: AbortController | undefined;
   let resume = "";
   async function listen() {
     while (!lifetime.signal.aborted) {
-      reading = true;
-      const next = reader.read("❯ ", { signal: lifetime.signal });
+      reading = new AbortController();
+      const next = reader.read("❯ ", { signal: reading.signal });
       // Readline queues input while the prompt is being painted. A direct
       // update here would write onto the previous line.
       if (resume) terminal.input(resume);
       resume = "";
-      const input = await next;
-      reading = false;
+      const input = await next.catch((error: unknown) => {
+        if (error === redraw) return "";
+        throw error;
+      });
+      reading = undefined;
       if (input.trim()) {
         try {
           await run(input.trim());
@@ -103,6 +115,7 @@ export function openConsole(
     },
     close() {
       lifetime.abort();
+      reading?.abort();
       observer.disconnect();
       terminal.dispose();
     },

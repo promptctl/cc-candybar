@@ -1,5 +1,8 @@
 {
   data: "./service.json",
+  actions: {
+    logs: { run: ["node", "control.mjs", "logs"] },
+  },
   segments: {
     server: {
       description: "Server process",
@@ -8,7 +11,7 @@
     },
     startup: {
       description: "Warnings and errors during startup",
-      template: '{{ with .self.data }}Boot · {{ .warnings }} warn · {{ .errors }} err{{ end }}',
+      template: '{{ with .self.data }}{{ action "self.logs" (printf "Boot · %v warn · %v err ↗" .warnings .errors) }}{{ end }}',
       bg: '{{ if .self.data.errors }}error{{ else if .self.data.warnings }}warning{{ else }}{{ tint }}{{ end }}',
     },
     health: {

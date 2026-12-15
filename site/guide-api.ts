@@ -88,5 +88,6 @@ export interface Guide {
   apply(source: string, start?: number | LiveSource): readonly string[];
   record(events: readonly Observation[]): void;
   render(size: { width: number; rows: number }): Promise<Display>;
+  bindActions(actions: ReadonlyMap<string, () => void>): () => void;
   activate(url: string): Promise<string | null>;
 }

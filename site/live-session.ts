@@ -5,6 +5,20 @@ import { appendTranscript, observedProject } from "./world";
 // [LAW:one-source-of-truth] Bind a live feed to its own workspace and status
 // hook. The replay's Git repository, quota and synthetic costs never apply.
 export class LiveSession {
+  // [LAW:no-ambient-temporal-coupling] A signed run carries its session.
+  // A successor never inherits callbacks from the previous project.
+  private actions?: ReadonlyMap<string, () => void>;
+
+  bindActions(actions: ReadonlyMap<string, () => void>) {
+    this.actions = actions;
+    return () => {
+      if (this.actions === actions) this.actions = undefined;
+    };
+  }
+  action(session: string, name: string) {
+    return session === this.id ? this.actions?.get(name) : undefined;
+  }
+
   readonly id = crypto.randomUUID();
   readonly project = observedProject(this.id);
   private model: string;

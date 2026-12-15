@@ -21,7 +21,8 @@
       "styles": "poster.css",
       "app": "app.mjs",
       "parser": "html.mjs",
-      "program": "serve.mjs"
+      "program": "serve.mjs",
+      "control": "control.mjs"
     },
     "deploy": {
       "definition": "plugin.json5",
