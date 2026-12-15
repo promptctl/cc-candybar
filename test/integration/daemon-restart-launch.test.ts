@@ -120,7 +120,13 @@ esac
     const answer = first
       .send(renderOf("restart-git"), REPLY_BUDGET_MS)
       .catch(() => null);
-    await eventually(() => asked().includes("log"), "the pass's commit read");
+    // The remote read is launched beside the status, so the commit read can
+    // reach `git` before it does: the close waits for both, or it kills a
+    // remote read that never said it ran.
+    await eventually(
+      () => asked().includes("log") && asked().includes("config"),
+      "the pass's remote read and commit read",
+    );
 
     await (await first.daemon.close()).settled;
     const second = start();
