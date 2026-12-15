@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1121",
+      "ref": "refs/pull/1121/merge",
+      "sha": "4712d9f0f3fd9020e210bd911902e6eba616625c",
+      "timestamp": "2026-12-15T04:48:17.975Z",
+      "commits": [
+        {
+          "sha": "4712d9f0f3fd9020e210bd911902e6eba616625c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:47:07-07:00",
+          "message": "Merge d5791153c484d3829f10ed7b9b78cb8f1043edd9 into 305191bed53d70d3109dce8dfad3571686a13b46\n"
+        },
+        {
+          "sha": "d5791153c484d3829f10ed7b9b78cb8f1043edd9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:46:21-07:00",
+          "message": "fix(config): the load line names each file it left out, and the managed-watch test drops its last-good premise\n\nA load that leaves a broken file out logged state=built with the file in\nfiles= and error=none, so the daemon log never said a file was dropped.\nThe line now carries broken= with each file and its error.\n\nThe managed-storage case for invalid config input waited for the old\nall-or-nothing failure and then for the broken file's plugin to keep\ndrawing; a broken file is now left out, so that premise is gone, and the\nwatch outliving one session is covered by the case's own later removal.\n"
+        },
+        {
+          "sha": "965a6b1d28a3a06a5d0dd768d4bcc5da6a81a4ec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:39:43-07:00",
+          "message": "fix(test): a render or click whose client deadline lapses is asked again, as the real client calls it busy\n\nThe test helpers asked again on a TIMEOUT reply but failed on the client's\nown deadline lapsing, which the real client also calls busy. On a starved\nrunner that failed feed and reads-only e2e cases at random.\n"
+        },
+        {
+          "sha": "2ba85638cd7271ec682a12de69c14efb7e3c4f3e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T21:11:44-07:00",
+          "message": "fix(config): one broken config file never takes the others down\n\nThe load takes the largest set of the chain's files that loads and names each\nfile it left out with its error, so the bar draws every other file in a\nrunning session, after a restart and in a directory first opened alike. One\nwrite rule, shared by a click and the host's landing, refuses a write only\nfor the files it leaves out, so saves beside a broken file land. A write's\nby-name reads look through the files the chain before it takes. A new\npreset's name skips every minted name a neighbour spells, and a neighbour\nthat cannot be read withholds only that save.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "89fab612df2b4210936a1c63de18931e9ac23843",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T20:10:25-07:00",
+          "message": "fix(config): the load judges whether an action table can gate, and the validated config carries its gates\n\nDeriving the state and config write gates is part of validation: a file whose\nactions conflict is refused at load, naming the conflict, and every click and\nthe renderer read the gates off the config they act on. The gate modules move\nunder src/config so the loader can call them, and the daemon-wide key\nregistration, which nothing outside tests used, is deleted.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "0fdd92188a4ad49a1571d7eb72d0707e4a7f3202",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:37:22-07:00",
+          "message": "fix(config): one compile stage judges every template at load and is the build's only parser\n\nThe loader runs the compile stage over the config it validates, so a template\nthat does not parse in any field the build compiles refuses its file at load,\nat its path. The build runs the same stage with its own engine and only looks\ntemplates up.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "305191bed53d70d3109dce8dfad3571686a13b46",
