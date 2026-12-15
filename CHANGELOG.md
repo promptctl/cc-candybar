@@ -1,3 +1,13 @@
+## [1.284.2](https://github.com/promptctl/cc-candybar/compare/v1.284.1...v1.284.2) (2026-12-15)
+
+### Bug Fixes
+
+* **config:** one broken config file never takes the others down ([#1121](https://github.com/promptctl/cc-candybar/issues/1121)) ([dd14533](https://github.com/promptctl/cc-candybar/commit/dd145338b6aba63399a897afe3fc3d4af14111f6))
+
+### Performance Improvements
+
+* **config:** a load judges each template once while a config that passed it lives ([#1126](https://github.com/promptctl/cc-candybar/issues/1126)) ([52a7e62](https://github.com/promptctl/cc-candybar/commit/52a7e624d44e0b58de1b3a1863280f11bd697f6c))
+
 ## [1.284.1](https://github.com/promptctl/cc-candybar/compare/v1.284.0...v1.284.1) (2026-12-15)
 
 ### Bug Fixes
