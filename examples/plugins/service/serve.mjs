@@ -18,7 +18,7 @@ function publish(active = true) {
   renameSync(file("service.tmp"), file("service.json"));
 }
 for (const line of service.app.logs) console.log(line);
-for (const test of service.results) console.log(test.passed ? "PASS" : "FAIL", test.name);
+console.log(service.report());
 // [LAW:effects-at-boundaries] Process controls belong to a local supervisor
 // that survives the application it monitors. HTTP only serves project routes.
 const controls = controlServer({ allowHalfOpen: true }, (client) => {

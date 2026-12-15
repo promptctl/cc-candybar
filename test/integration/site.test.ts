@@ -561,6 +561,13 @@ test("the project serves the saved editor, probes before xterm loads and exports
       return link;
     };
     const monitored = new Service(original,"");
+    const priorResults=monitored.results;
+    assert.match(monitored.control("results"),/FAIL  Ticket link/);
+    assert.equal(priorResults,monitored.results);
+    await action("Tests ·");
+    assert.match(output.at(-1),/Latest test results.*FAIL  Ticket link/s);
+    await action("Run tests");
+    assert.match(output.at(-1),/Test · index.html.*FAIL  Ticket link/s);
     const before=monitored.snapshot();
     assert.match(monitored.control("probe"),/503 .*degraded/);
     assert.equal(monitored.probes,before.probes+1);
@@ -592,6 +599,10 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.match(text(await until("/health 200")),/4 pass · 0 fail/);
     await action("/health");
     assert.match(output.at(-1),/200 .*ready/);
+    await action("Tests ·");
+    assert.doesNotMatch(output.at(-1),/FAIL/);
+    await action("Run tests");
+    assert.equal(output.at(-1).split("PASS").length-1,4);
     await until("✓ Edit");
     assert.match(text(await until("420 tokens")),/100\\/4,096/);
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));

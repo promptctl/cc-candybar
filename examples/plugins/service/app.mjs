@@ -107,6 +107,7 @@ export class Service {
   constructor(html, styles) {
     this.app = start(html, styles);
     this.state = this.app.errors.length ? "failed" : "running";
+    this.detail = "";
     this.results = tests(this.app);
     this.probes = 0;
     this.failures = 0;
@@ -129,6 +130,15 @@ export class Service {
     return response;
   }
 
+  report() {
+    return this.results.map(test => (test.passed ? "PASS  " : "FAIL  ") + test.name).join("\n");
+  }
+
+  check() {
+    this.results = tests(this.app);
+    return this.report();
+  }
+
   probe() {
     const result = this.get(health);
     return result ? result.status + " " + result.body : "No response · server " + this.state;
@@ -137,6 +147,12 @@ export class Service {
   /** @param {string} name */
   control(name) {
     switch (name) {
+      case "results":
+        this.detail = this.detail === "tests" ? "" : "tests";
+        return "Latest test results\n" + this.report();
+      case "test":
+        this.detail = "";
+        return "Test · index.html\n" + this.check();
       case "probe":
         return "GET /health\n" + this.probe();
       case "logs":
@@ -150,6 +166,7 @@ export class Service {
     const passed = this.results.filter((test) => test.passed).length;
     return {
       state: this.state,
+      detail: this.detail,
       warnings: this.app.warnings.length,
       errors: this.app.errors.length,
       status: this.status,

@@ -2,6 +2,8 @@
   data: "./service.json",
   actions: {
     probe: { run: ["node", "control.mjs", "probe"] },
+    results: { run: ["node", "control.mjs", "results"] },
+    test: { run: ["node", "control.mjs", "test"] },
     logs: { run: ["node", "control.mjs", "logs"] },
   },
   segments: {
@@ -22,7 +24,7 @@
     },
     tests: {
       description: "Unit tests for the served source",
-      template: '{{ with .self.data }}Tests · {{ .passed }} pass · {{ .failed }} fail{{ end }}',
+      template: '{{ with .self.data }}{{ action "self.results" (printf "Tests · %v pass · %v fail %s" .passed .failed (ternary "▾" "▸" (eq .detail "tests"))) }}{{ if eq .detail "tests" }}  {{ action "self.test" "↻ Run tests" }}{{ end }}{{ end }}',
       bg: '{{ if .self.data.failed }}error{{ else }}{{ tint }}{{ end }}',
     },
     agent: {

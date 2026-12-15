@@ -1,5 +1,5 @@
 import { diagnosticMessage } from "../../src/utils/describe-value";
-import { Service, pollMs, routes, tests } from "../../examples/plugins/service/app.mjs";
+import { Service, pollMs, routes } from "../../examples/plugins/service/app.mjs";
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type Inspection } from "../repair";
 import type { openConsole } from "./console";
@@ -22,7 +22,6 @@ export interface View {
 
 const commands = {
   "/access": "ACCESS",
-  "/test": "TEST",
   "/routes": "ROUTES",
   "/source": "SOURCE",
 } satisfies Record<string, Inspection>;
@@ -89,9 +88,6 @@ export function openSession(
     display();
     publish();
   }
-  function testOutput() {
-    return service.results.map((test) => (test.passed ? "PASS  " : "FAIL  ") + test.name).join("\n");
-  }
   function inspect(tool: Inspection): string {
     switch (tool) {
       case "ACCESS":
@@ -107,10 +103,11 @@ export function openSession(
         publish();
         return response;
       }
-      case "TEST":
-        service.results = tests(service.app);
+      case "TEST": {
+        const report=service.check();
         publish();
-        return testOutput();
+        return report;
+      }
     }
   }
   function save(html: string) {
@@ -119,7 +116,7 @@ export function openSession(
     service = launch(guide, files, html);
     draft = undefined;
     navigate("/");
-    return "Saved index.html · server " + service.state + "\n" + testOutput();
+    return "Saved index.html · server " + service.state + "\n" + service.report();
   }
   function remember(text: string) {
     history = (history + "\n" + text).slice(-1500);
@@ -146,7 +143,7 @@ export function openSession(
           "Type a request for Qwen. Follow up in the same session.",
           "/edit <request>   Ask Qwen to rewrite index.html",
           "/access   /routes   /source",
-          "/test   /stop     /restart  /undo",
+          "/stop     /restart  /undo",
           "↑ previous command · Ctrl+C interrupt",
         ].join("\n");
       default:
@@ -227,7 +224,7 @@ export function openSession(
       const console = mount((message) => execute(message, console.write), interrupt);
       shell = console;
       unbind = guide.bindActions(
-        new Map(["logs","probe"].map(name => ["plugins.service."+name, () => {
+        new Map(["logs","probe","results","test"].map(name => ["plugins.service."+name, () => {
           console.write(service.control(name), "note");
           publish();
         }])),
