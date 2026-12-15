@@ -413,9 +413,7 @@ function lossLines(prior: SessionRecord, record: SessionRecord): string[] {
       return [...value.unpriced]
         .filter(([model, responses]) => before.get(model) !== responses)
         .map(([model, responses]) =>
-          // [LAW:one-source-of-truth] exception: the loss text spells no
-          // model as "" until it takes null itself.
-          unpricedResponsesText(path, model ?? "", responses),
+          unpricedResponsesText(path, model, responses),
         );
     }),
     ...record.unowned
