@@ -61449,6 +61449,7 @@ function restages(fragment) {
 
 // src/config/presets.ts
 var PRESET_FLOOR = "default";
+var unreadNeighbourWithholds = (path42) => `${path42} could not be read, so a new preset's name could clash with one it holds`;
 var FLOOR_FRAGMENT = {};
 function presetNames(presets) {
   return [.../* @__PURE__ */ new Set([PRESET_FLOOR, ...Object.keys(presets)])];
@@ -77901,17 +77902,22 @@ init_globals();
 
 // src/click/wire.ts
 init_globals();
+
+// src/config/write-verbs.ts
+init_globals();
+var VERB_SET_STATE = "set-state";
+var VERB_SET_CONFIG = "set-config";
+
+// src/click/wire.ts
 var URL_SCHEME = "cc-candybar";
 var isBarLink = (url) => url.startsWith(`${URL_SCHEME}://`);
 var VERB_DISPATCH = "dispatch";
-var VERB_SET_STATE = "set-state";
 var VERB_STEP_STATE = "step-state";
 var VERB_TOGGLE_MEMBER = "toggle-member";
 var VERB_RING_STATE = "ring-state";
 var VERB_TURN_PAGE = "turn-page";
 var VERB_COPY = "copy";
 var VERB_OPEN_VSCODE = "open-vscode";
-var VERB_SET_CONFIG = "set-config";
 var VERB_STEP_CONFIG = "step-config";
 var VERB_RING_CONFIG = "ring-config";
 var VERB_SAVE = "save";
@@ -83853,9 +83859,9 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   );
   return minted2;
 }
-function plainMessage({ about, text: message, copy: copy2 }, severity) {
+function plainMessage({ about: about2, text: message, copy: copy2 }, severity) {
   const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span2) => span2.text !== "").map((span2) => [span2]);
-  return first2 === void 0 ? [] : [{ severity, about, message, copy: copy2, lines: [first2, ...rest3] }];
+  return first2 === void 0 ? [] : [{ severity, about: about2, message, copy: copy2, lines: [first2, ...rest3] }];
 }
 function diagnosticCopies(list4) {
   return new Map(
@@ -84123,11 +84129,14 @@ init_globals();
 
 // src/config/gates/validator-registry.ts
 init_globals();
+var ActionTableConflict = class extends Error {
+  name = "ActionTableConflict";
+};
 var INT_RE = /^-?\d+$/;
 function makeAllowListValidator(allowed, label3, wire = "set-state") {
   const refused3 = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused3.length)
-    throw new Error(
+    throw new ActionTableConflict(
       `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused3.map((option) => JSON.stringify(option)).join(", ")}`
     );
   const allowedSet = new Set(allowed);
@@ -84175,7 +84184,7 @@ function mergeKeySpecs(key, specs, space) {
   if (parsed2 !== void 0) {
     const { domain: domain2 } = parsed2;
     if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" is declared with incompatible value domains`
       );
     }
@@ -84183,7 +84192,7 @@ function mergeKeySpecs(key, specs, space) {
       (value) => clickValue.parse(value) === null || domain2.parse(value) === null
     );
     if (outside !== void 0) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
       );
     }
@@ -84194,12 +84203,12 @@ function mergeKeySpecs(key, specs, space) {
   }
   const nonInt = allowed.filter((v) => !INT_RE.test(v));
   if (nonInt.length > 0) {
-    throw new Error(
+    throw new ActionTableConflict(
       `${space.noun} action table: key "${key}" is an integer spec (a paged cursor or a bounded value) but a click writes non-integer value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key shape \u2014 point that click at a distinct key, or write an integer.`
     );
   }
   if (hasInt && ranges.length > 0) {
-    throw new Error(
+    throw new ActionTableConflict(
       `${space.noun} action table: key "${key}" is declared as both a paged cursor (int) and a bounded value (range) \u2014 a ${space.noun} key has one key shape. Use distinct keys.`
     );
   }
@@ -84211,7 +84220,7 @@ function mergeKeySpecs(key, specs, space) {
       return n < min2 || n > max2;
     });
     if (outOfRange.length > 0) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} action table: key "${key}" is a bounded range [${min2},${max2}] but a click writes out-of-range value(s) to it (${outOfRange.join(", ")}). The range gate would clamp them, storing a different value than the click renders \u2014 write an in-range integer, or point that click at a distinct key.`
       );
     }
@@ -84264,11 +84273,11 @@ function createGate(baseline, derived3, space) {
   const ranges = /* @__PURE__ */ new Map();
   for (const { key, spec } of mergeContributions(derived3, space)) {
     if (clickValue.parse(key) === null)
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`
       );
     if (Object.hasOwn(baseline, key)) {
-      throw new Error(
+      throw new ActionTableConflict(
         `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`
       );
     }
@@ -84452,7 +84461,7 @@ function actionKeySpecs2(a, perConfigDomains, config) {
   if ("toggleMember" in a) {
     const domain2 = memberDomainOf(settingTable(config).rows.get(a.set));
     if (domain2 === void 0)
-      throw new Error(`no multi-select setting at "${a.set}"`);
+      throw new ActionTableConflict(`no multi-select setting at "${a.set}"`);
     return [{ key: a.set, spec: { kind: "domain", domain: domain2 } }];
   }
   if ("int" in a) {
@@ -84493,7 +84502,7 @@ function deriveActionGates(config) {
       gates: { state: stateGateOf(config), config: configGateOf(config) }
     };
   } catch (e) {
-    if (!(e instanceof Error)) throw e;
+    if (!(e instanceof ActionTableConflict)) throw e;
     return {
       kind: "conflict",
       issues: [{ path: "actions", message: e.message }]
@@ -88323,13 +88332,6 @@ function templateInputOf(config) {
   };
 }
 var ownsPartials = (seg2) => Object.keys(seg2.partials).length > 0;
-function actionTemplates2(action2) {
-  if ("copy" in action2) return [action2.copy];
-  if ("open" in action2) return [action2.open];
-  if ("run" in action2) return [...action2.run, ...Object.values(action2.env)];
-  if ("preset" in action2 && action2.preset === "delete") return [action2.name];
-  return [];
-}
 function nodeTemplates(node) {
   const own = node.when === void 0 ? [] : [["when", node.when]];
   if (node.kind === "container") return own;
@@ -88340,10 +88342,7 @@ function nodeTemplates(node) {
     ...node.trail === void 0 ? [] : [["trail", node.trail]]
   ];
 }
-var parseIssue = (path42, e) => ({
-  path: path42,
-  message: `Template parse error in ${path42}: ${e instanceof Error ? e.message : String(e)}`
-});
+var messageOf = (e) => e instanceof Error ? e.message : String(e);
 function compileTemplates(engine, { config, rules }) {
   const issues = [];
   const sources = /* @__PURE__ */ new Map();
@@ -88351,7 +88350,10 @@ function compileTemplates(engine, { config, rules }) {
   try {
     helpers = compileHelpers(config.helpers, "helpers");
   } catch (e) {
-    return { kind: "failed", issues: [issueOf("helpers", e)] };
+    return {
+      kind: "failed",
+      issues: [{ path: "helpers", message: messageOf(e) }]
+    };
   }
   const scoped = (scope) => {
     const parsed2 = /* @__PURE__ */ new Map();
@@ -88364,7 +88366,10 @@ function compileTemplates(engine, { config, rules }) {
           parsed2.set(source2, template);
           sources.set(template, source2);
         } catch (e) {
-          issues.push(parseIssue(path42, e));
+          issues.push({
+            path: path42,
+            message: `Template parse error in ${path42}: ${messageOf(e)}`
+          });
         }
       }
     };
@@ -88380,7 +88385,7 @@ function compileTemplates(engine, { config, rules }) {
           compileHelpers(seg2.partials, `${path42}.partials`, helpers)
         );
       } catch (e) {
-        issues.push(issueOf(`${path42}.partials`, e));
+        issues.push({ path: `${path42}.partials`, message: messageOf(e) });
         continue;
       }
     }
@@ -88397,8 +88402,8 @@ function compileTemplates(engine, { config, rules }) {
         shared.parse(source2, `${path42}.${field2}`);
   }
   for (const [name, action2] of Object.entries(config.actions))
-    for (const source2 of actionTemplates2(action2))
-      shared.parse(source2, `actions.${name}`);
+    for (const [field2, source2] of actionTemplates(action2))
+      shared.parse(source2, `actions.${name}.${field2}`);
   for (const { at, rule } of rules) shared.parse(rule, at.join("."));
   if (issues.length > 0) return { kind: "failed", issues };
   const lookup = (parsed2, source2) => {
@@ -88414,15 +88419,16 @@ function compileTemplates(engine, { config, rules }) {
     table: {
       helpers,
       shared: (source2) => lookup(shared.parsed, source2),
-      segment: (name, source2) => lookup(segments.get(name), source2),
+      segment: (name, source2) => {
+        const parsed2 = segments.get(name);
+        if (parsed2 === void 0)
+          throw new Error(`the compile stage parsed no segment "${name}"`);
+        return lookup(parsed2, source2);
+      },
       sources
     }
   };
 }
-var issueOf = (path42, e) => ({
-  path: path42,
-  message: e instanceof Error ? e.message : String(e)
-});
 
 // src/config/loader/layout.ts
 init_globals();
@@ -90248,73 +90254,61 @@ function strayDrop({ path: file, scope }) {
   };
 }
 function loadSnapshot(snapshot, home, dflt, trace, allowedPalettes) {
-  const unloadable = [];
-  const candidates = [];
-  for (const layer of snapshot.chain) {
-    const { content } = layer;
-    if (content.kind === "absent") continue;
-    const syntax = content.kind === "unreadable" ? {
-      kind: "invalid",
-      issue: { path: "", message: `could not be read: ${content.error}` }
-    } : parseJson5Syntax(content.text);
-    if (syntax.kind === "invalid")
-      unloadable.push({
-        path: layer.path,
-        error: new ConfigError(layer.path, [syntax.issue])
-      });
-    else candidates.push(layer);
-  }
-  const attempt4 = (taken2) => {
+  const files = snapshot.chain.filter((l) => l.content.kind !== "absent");
+  const inChainOrder = (set2) => files.filter((f) => set2.includes(f));
+  const judgements = /* @__PURE__ */ new Map();
+  const judge2 = (taken2) => {
+    const key = taken2.map((l) => files.indexOf(l)).join(",");
+    const known2 = judgements.get(key);
+    if (known2 !== void 0) return known2;
     const heard = [];
-    const quiet = { warned: (w) => heard.push(...w) };
-    const { plugins: plugins2, base, layers } = mergeChain(
-      { ...snapshot, chain: taken2 },
-      home,
-      dflt,
-      quiet,
-      allowedPalettes
-    );
-    return {
-      loaded: validateChain(plugins2, base, layers, quiet, allowedPalettes),
-      heard
-    };
-  };
-  const judged = (taken2) => {
-    const heard = [];
+    const hears = { warned: (w) => heard.push(...w) };
+    let judgement;
     try {
       const { plugins: plugins2, base, layers } = mergeChain(
         { ...snapshot, chain: taken2 },
         home,
         dflt,
-        { warned: (w) => heard.push(...w) },
+        hears,
         allowedPalettes
       );
-      validateChain(plugins2, base, layers, quietTrace, allowedPalettes);
-      return { error: null, heard };
+      const loaded = validateChain(
+        plugins2,
+        base,
+        layers,
+        hears,
+        allowedPalettes
+      );
+      judgement = { kind: "loaded", loaded, heard };
     } catch (e) {
       if (!(e instanceof ConfigError)) throw e;
-      return { error: e, heard: [...heard, ...e.warnings] };
+      judgement = {
+        kind: "refused",
+        error: e,
+        heard: [...heard, ...e.warnings]
+      };
     }
+    judgements.set(key, judgement);
+    return judgement;
   };
-  const inChainOrder = (files) => candidates.filter((c) => files.includes(c));
-  for (const kept2 of setsLargestFirst(candidates)) {
-    let won;
-    try {
-      won = attempt4(kept2);
-    } catch (e) {
-      if (e instanceof ConfigError) continue;
-      throw e;
-    }
-    const below2 = (file) => kept2.filter((k) => candidates.indexOf(k) < candidates.indexOf(file));
-    const blamed = candidates.filter((c) => !kept2.includes(c)).map((file) => {
-      const own = judged([...below2(file), file]);
-      const verdict = own.error === null ? judged(inChainOrder([...kept2, file])) : own;
-      return { path: file.path, error: verdict.error, heard: verdict.heard };
+  for (const kept2 of setsLargestFirst(files)) {
+    const won = judge2(kept2);
+    if (won.kind === "refused") continue;
+    const blamed = files.filter((f) => !kept2.includes(f)).map((file) => {
+      const below2 = kept2.filter(
+        (k) => files.indexOf(k) < files.indexOf(file)
+      );
+      const own = judge2([...below2, file]);
+      const verdict = own.kind === "refused" ? own : judge2(inChainOrder([...kept2, file]));
+      if (verdict.kind === "loaded")
+        throw new Error(
+          `the load left ${file.path} out of a chain that loads with it`
+        );
+      return { error: about(file.path, verdict.error), heard: verdict.heard };
     });
     const said3 = new Set(won.heard.map((a) => JSON.stringify(a)));
     trace.warned([
       ...won.heard,
-      ...unloadable.flatMap((b) => b.error.warnings),
       ...blamed.flatMap(
         ({ heard }) => heard.filter((a) => {
           const key = JSON.stringify(a);
@@ -90324,22 +90318,18 @@ function loadSnapshot(snapshot, home, dflt, trace, allowedPalettes) {
         })
       )
     ]);
-    const leftOut2 = blamed.map(({ path: path42, error }) => ({
-      path: path42,
-      error
-    }));
-    const order3 = snapshot.chain.map((l) => l.path);
-    return {
-      ...won.loaded,
-      broken: [...unloadable, ...leftOut2].sort(
-        (a, b) => order3.indexOf(a.path) - order3.indexOf(b.path)
-      )
-    };
+    return { ...won.loaded, broken: blamed.map(({ error }) => error) };
   }
-  throw new Error("the bundled default did not load");
+  throw new Error("the bundled default did not load", { cause: judge2([]) });
 }
-var quietTrace = { warned: () => {
-} };
+function about(file, error) {
+  return error.file === file ? error : new ConfigError(file, [
+    {
+      path: "",
+      message: `the chain does not load with this file \u2014 ${error.message}`
+    }
+  ]);
+}
 function* setsLargestFirst(files) {
   for (let size = files.length; size >= 0; size--)
     yield* combinations(files, size);
@@ -97771,7 +97761,7 @@ function compileDslConfig({
     const read3 = (src) => src === void 0 ? void 0 : table.segment(segName, src);
     compiled2[segName] = {
       when: read3(seg2.when),
-      template: read3(seg2.template),
+      template: table.segment(segName, seg2.template),
       bg: read3(seg2.bg),
       fg: read3(seg2.fg)
     };
@@ -97835,7 +97825,7 @@ function compileDslConfig({
         at,
         preset,
         when: node.when === void 0 ? void 0 : parseShared(node.when),
-        parse: (src) => parseShared(src),
+        parse: parseShared,
         compileChild: compileNode,
         placementSettings: resolvedSettings
       };
@@ -98836,7 +98826,7 @@ function configLoadedLine(entry, cause, settled) {
   const { repo: repo2 } = entry.revision.snapshot;
   const { projectDir, cwd: cwd2 } = entry.origin;
   const { broken } = entry.state;
-  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ path: path42, error }) => `${path42}: ${error.message}`)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
+  return `config loaded projectDir=${valueOf(projectDir)} cwd=${valueOf(cwd2)} cause=${cause.kind} state=${settled} files=${valueOf(chainName(entry.configLayers, "<bundled default>"))} broken=${broken.length === 0 ? "none" : valueOf(JSON.stringify(broken.map(({ message }) => message)))} repo=${repo2 === null ? "-" : valueOf(`${repo2.standing}:${repo2.dir}`)} unproven=${repo2?.unproven == null ? "-" : JSON.stringify(repo2.unproven)} error=${entry.lastError === null ? "none" : JSON.stringify(entry.lastError)} warnings=${entry.lastWarnings.length === 0 ? "none" : JSON.stringify(entry.lastWarnings)}`;
 }
 function configDisposeLine(teardown, released) {
   return `config disposed reason=${teardown.reason} released=${released} references=${teardown.references}`;
@@ -98892,7 +98882,7 @@ function loadKey({ loaded, files, sources }) {
       // kept across an edit that moved a drop would name the old line.
       dropped: loaded.dropped.map((e) => e.message),
       // Keyed by message, as the drops are: they ride the state.
-      broken: loaded.broken.map((b) => b.error.message),
+      broken: loaded.broken.map((b) => b.message),
       // Not keyed: placed from the layers' own configs and inserts, keyed
       // above.
       placed: null
@@ -99144,7 +99134,7 @@ function writableRoles(access2) {
 function presetSaveIssue(access2) {
   if (access2.kind === "unavailable") return access2.error;
   const [unread3] = access2.unreadable;
-  return unread3 === void 0 ? "" : `${unread3.path} could not be read, so a new preset's name could clash with one it holds`;
+  return unread3 === void 0 ? "" : unreadNeighbourWithholds(unread3.path);
 }
 function standaloneRequest(facts) {
   const requested = observable.box(facts, { deep: false });
@@ -102409,12 +102399,12 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
     // file, which files are broken is unknown: the bar shows that defect
     // (above), and no list from an earlier load stands in for it.
     ...(configAccess.kind === "available" ? [
-      ...state.broken.map(({ path: path42, error }) => ({
-        path: path42,
-        message: error.message
+      ...state.broken.map(({ file, message }) => ({
+        path: file,
+        message
       })),
       ...configAccess.unreadable.filter(
-        ({ path: path42 }) => !state.broken.some((b) => b.path === path42)
+        ({ path: path42 }) => !state.broken.some((b) => b.file === path42)
       )
     ] : []).map(
       ({ path: path42, message }) => ({
@@ -102541,9 +102531,9 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
       ...said4,
       level: "unclassified"
     })),
-    ...standing2.map(({ about, warning }) => ({
+    ...standing2.map(({ about: about2, warning }) => ({
       level: "warning",
-      about,
+      about: about2,
       text: warning.message,
       copy: warning.message
     })),
@@ -102680,12 +102670,12 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
     ...warnings.map(({ tag: tag2 }) => tag2)
   ].join(",") || "-";
   const faults = [
-    ...errors2.map(({ about, text: text7 }) => faultAbout("error", about, text7)),
+    ...errors2.map(({ about: about2, text: text7 }) => faultAbout("error", about2, text7)),
     ...unclassified.map(
-      ({ about, text: text7 }) => faultAbout("unclassified", about, text7)
+      ({ about: about2, text: text7 }) => faultAbout("unclassified", about2, text7)
     ),
     ...standing2.map(
-      ({ about, warning }) => faultAbout("warning", about, warning.message)
+      ({ about: about2, warning }) => faultAbout("warning", about2, warning.message)
     ),
     ...warnings.map(
       ({ warning, subject }) => faultOf("warning", warning.kind, warning.message, subject)
@@ -102796,11 +102786,11 @@ function drawRender(parts, setup, drawing, following, feeds, pointer, retainScen
   };
 }
 var faultOf = (level, kind, message, subject) => ({ level, kind, subject, message });
-var faultAbout = (level, about, message) => faultOf(
+var faultAbout = (level, about2, message) => faultOf(
   level,
-  about.kind,
+  about2.kind,
   message,
-  about.rule === "subject" ? about.subject : void 0
+  about2.rule === "subject" ? about2.subject : void 0
 );
 var sessionConfigName = (session) => `sessions/${session}/${SESSION_FILES.config}`;
 var DAEMON_EVENT_LEVELS = {
@@ -105899,11 +105889,11 @@ init_globals();
 function writeRefusal(before, after, written2) {
   const took = new Set(before.layers.map((l) => l.path));
   const blamed = after.broken.filter(
-    (b) => written2.has(b.path) || took.has(b.path)
+    (b) => written2.has(b.file) || took.has(b.file)
   );
   if (blamed.length === 0) return null;
   return `refused: ${blamed.map(
-    ({ path: path42, error }) => written2.has(path42) ? `${path42} would not load after this write \u2014 ${error.message}` : `this write would leave ${path42} out of the bar \u2014 ${error.message}`
+    ({ file, message }) => written2.has(file) ? `${file} would not load after this write \u2014 ${message}` : `this write would leave ${file} out of the bar \u2014 ${message}`
   ).join("\n")}`;
 }
 
@@ -106120,7 +106110,7 @@ function commit2(store, into, before, after, promise) {
   const will = chainOver(into, after);
   const was = into.before;
   refuseBreaking(into, was, will);
-  refuseNewDrops(into, was, will);
+  refuseNewDrops(was, will);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
@@ -106218,21 +106208,21 @@ function proveLoads(layer, text7, read3) {
   refuseBreaking(into, into.before, will);
   return topConfig(will);
 }
-var leftOut = (chain, file) => chain.broken.some((b) => b.path === file);
+var leftOut = (chain, file) => chain.broken.some((b) => b.file === file);
 function refuseBreaking(into, was, will) {
-  if (will.broken.length === 0) return;
   const refusal2 = writeRefusal(was(), will, /* @__PURE__ */ new Set([into.path]));
   if (refusal2 !== null) throw new BadVerbArgs(refusal2);
 }
-function refuseNewDrops(into, was, will) {
-  if (will.dropped.length === 0) return;
+function refuseNewDrops(was, will) {
   const prior = was();
-  if (leftOut(prior, into.path)) return;
   const issuesOf = (chain) => chain.dropped.flatMap(
     (e) => e.issues.map((issue2) => ({ file: e.file, issue: issue2 }))
   );
   const held = new Set(
-    issuesOf(prior).map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
+    [
+      ...issuesOf(prior),
+      ...issuesOf(will).filter(({ file }) => leftOut(prior, file))
+    ].map(({ file, issue: issue2 }) => `${file}\0${issue2.message}`)
   );
   const added = issuesOf(will).filter(
     ({ file, issue: issue2 }) => !held.has(`${file}\0${issue2.message}`)
@@ -106384,9 +106374,7 @@ function freePresetName(doc, under2, into) {
     // holds, so fixing a broken file never merges two presets.
     ...[...into.below, ...into.above].flatMap((l) => {
       if (l.content.kind !== "text")
-        throw new BadVerbArgs(
-          `refused: ${l.path} could not be read, so a new preset's name could clash with one it holds`
-        );
+        throw new BadVerbArgs(`refused: ${unreadNeighbourWithholds(l.path)}`);
       return [...l.content.text.matchAll(MINTED_NAME)].map(([name]) => name);
     })
   ]);
@@ -118987,12 +118975,12 @@ init_globals();
 // src/claude-settings-read.ts
 init_globals();
 var import_node_path19 = __toESM(require_path_browserify(), 1);
-var cannotRead = (settingsPath, e) => new Error(`cannot read ${settingsPath}: ${messageOf(e)}`, { cause: e });
+var cannotRead = (settingsPath, e) => new Error(`cannot read ${settingsPath}: ${messageOf2(e)}`, { cause: e });
 function readClaudeSettingsText(settingsPath) {
   try {
     return readTextIfPresent(settingsPath);
   } catch (error) {
-    throw new Error(`cannot read ${messageOf(error)}`, { cause: error });
+    throw new Error(`cannot read ${messageOf2(error)}`, { cause: error });
   }
 }
 function parseClaudeSettings(settingsPath, text7) {
@@ -119013,15 +119001,15 @@ function readClaudeSettingsOutcome(settingsPath) {
   try {
     text7 = readClaudeSettingsText(settingsPath);
   } catch (e) {
-    return failed(messageOf(e), "read");
+    return failed(messageOf2(e), "read");
   }
   try {
     return ok(parseClaudeSettings(settingsPath, text7).document);
   } catch (e) {
-    return failed(messageOf(e), "parse");
+    return failed(messageOf2(e), "parse");
   }
 }
-var messageOf = (e) => types.isNativeError(e) ? e.message : String(e);
+var messageOf2 = (e) => types.isNativeError(e) ? e.message : String(e);
 
 // src/daemon/cache/autocompact.ts
 var MAX_FILES = 64;
@@ -124433,14 +124421,11 @@ function performChanges(changes, book, files, write, finish, recovery, home) {
           warned: () => {
           }
         });
-        const after = load(sides.map((side) => side.after));
-        const refusal2 = after.broken.length === 0 ? null : writeRefusal(
+        const refusal2 = writeRefusal(
           load(sides.map((side) => side.before)),
-          after,
+          load(sides.map((side) => side.after)),
           new Set(
-            sides.flatMap(
-              (side) => side.written ? [side.after.path] : []
-            )
+            sides.flatMap((side) => side.written ? [side.after.path] : [])
           )
         );
         if (refusal2 !== null) return refused2(refusal2);
@@ -125305,14 +125290,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     sayUnsettled(effect, outcome, deliveredOf(turn));
     return { settled: settled.then(() => outcome) };
   };
-  const record3 = (event, about, delivered) => {
+  const record3 = (event, about2, delivered) => {
     const head2 = [
       ["renderer", name],
       ...event === null ? [["input", "-"]] : [
         ["input", event.kind],
         ...factOf("sid", sessionOfEvent(event))
       ],
-      ...about,
+      ...about2,
       ...factOf("took", tookOf(delivered.turnMs))
     ];
     switch (delivered.kind) {
@@ -125433,13 +125418,13 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     });
     return { ...turn, stages: stages() };
   };
-  const recorded3 = async (at, make, about) => {
+  const recorded3 = async (at, make, about2) => {
     const taking = await taken2(make, daemonInput(at));
-    record3(taking.event, about, taking.turn);
+    record3(taking.event, about2, taking.turn);
     return taking;
   };
-  const deliver2 = async (make, about) => {
-    const { event, turn } = await recorded3("last", make, about);
+  const deliver2 = async (make, about2) => {
+    const { event, turn } = await recorded3("last", make, about2);
     faultOnBars(event, turn);
     return deliveredOf(turn);
   };
@@ -125523,7 +125508,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     answerClick,
     deliver: deliver2,
     // Its caller holds its outcome, and ends the renderer on its fault.
-    start: async (make, about) => (await recorded3("first", make, about)).turn,
+    start: async (make, about2) => (await recorded3("first", make, about2)).turn,
     command: command2,
     moved: moved2,
     stats,
@@ -126916,10 +126901,10 @@ var RendererRecordings = class {
 // src/daemon/held-slot.ts
 init_globals();
 var HeldSlot = class _HeldSlot {
-  constructor(clock, kind, about, left) {
+  constructor(clock, kind, about2, left) {
     this.clock = clock;
     this.kind = kind;
-    this.about = about;
+    this.about = about2;
     this.left = left;
   }
   clock;
@@ -126933,8 +126918,8 @@ var HeldSlot = class _HeldSlot {
     return new _HeldSlot(clock, kind, kind, left);
   }
   // One subject's slot among a kind's many.
-  static about(clock, kind, about, left) {
-    return new _HeldSlot(clock, kind, about, left);
+  static about(clock, kind, about2, left) {
+    return new _HeldSlot(clock, kind, about2, left);
   }
   event() {
     return typeof this.state === "string" ? null : this.state.event;
@@ -127006,10 +126991,10 @@ var HeldSlot = class _HeldSlot {
   }
 };
 var RecurringEvents = class {
-  constructor(clock, kind, about, shown, changed) {
+  constructor(clock, kind, about2, shown, changed) {
     this.clock = clock;
     this.kind = kind;
-    this.about = about;
+    this.about = about2;
     this.shown = shown;
     this.changed = changed;
   }
@@ -127026,9 +127011,9 @@ var RecurringEvents = class {
   // an event, so a closed family takes none, as a disposed slot takes none.
   occur(occurrence) {
     if (this.closed) return;
-    const about = this.about(occurrence);
-    const subject = this.subjects.get(about);
-    if (subject === void 0) return this.show(about, occurrence, 0);
+    const about2 = this.about(occurrence);
+    const subject = this.subjects.get(about2);
+    if (subject === void 0) return this.show(about2, occurrence, 0);
     subject.recurred++;
     subject.latest = occurrence;
   }
@@ -127047,28 +127032,28 @@ var RecurringEvents = class {
     this.closed = true;
     for (const { slot } of this.subjects.values()) slot.dispose();
   }
-  show(about, occurrence, more) {
+  show(about2, occurrence, more) {
     const event = this.shown(occurrence, more, instantAt(this.clock));
     if (this.closed) return;
     const subject = {
       slot: HeldSlot.about(
         this.clock,
         this.kind,
-        about,
-        () => this.left(about, subject)
+        about2,
+        () => this.left(about2, subject)
       ),
       recurred: 0,
       latest: occurrence
     };
-    this.subjects.set(about, subject);
+    this.subjects.set(about2, subject);
     subject.slot.hold(event);
     this.changed();
   }
   // With none counted since it was shown, the subject leaves every bar.
-  left(about, subject) {
+  left(about2, subject) {
     if (subject.recurred > 0)
-      return this.show(about, subject.latest, subject.recurred);
-    this.subjects.delete(about);
+      return this.show(about2, subject.latest, subject.recurred);
+    this.subjects.delete(about2);
     this.changed();
   }
 };
@@ -128037,7 +128022,7 @@ function createDaemon(inputs) {
   const unclassified = new RecurringEvents(
     clock,
     "unclassified",
-    ({ about }) => about,
+    ({ about: about2 }) => about2,
     ({ text: text7 }, more, at) => environmentOutput(
       joinedEvent(null, `${text7}${recurrence(more)}`, at),
       true
@@ -128528,9 +128513,9 @@ function createDaemon(inputs) {
     frameFeeds.switched(lanes);
     reconcileTmux();
   };
-  const retireFrom = (runtime, session, about) => runtime.renderer.deliver(
+  const retireFrom = (runtime, session, about2) => runtime.renderer.deliver(
     () => ({ kind: "event", event: { kind: "retire", session } }),
-    about
+    about2
   );
   function prepareRenderer(name, reported2, entry, engine = "node", bundleName = name) {
     const stores = new RendererStores(name, sessionStores, {
@@ -128737,7 +128722,7 @@ function createDaemon(inputs) {
           );
           restateFaults();
         },
-        unclassified: (about, text7) => unclassified.occur({ about, text: text7 })
+        unclassified: (about2, text7) => unclassified.occur({ about: about2, text: text7 })
       }
     );
     stores.connect({
@@ -130574,7 +130559,7 @@ var ObserverServer = class {
 };
 
 // src/daemon/tmux-server-observer.ts
-var messageOf2 = (err) => err instanceof Error ? err.message : String(err);
+var messageOf3 = (err) => err instanceof Error ? err.message : String(err);
 function productionTmuxServerObserver(launcher, node, bundle, tmp) {
   return {
     observe(socket, events2) {
@@ -130584,7 +130569,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
         directory = mkdtempSync((0, import_node_path35.join)(tmp, "ccb-o-"));
       } catch (err) {
         events2.lost(
-          "could not create the tmux observer lifeline: " + messageOf2(err)
+          "could not create the tmux observer lifeline: " + messageOf3(err)
         );
         return () => {
         };
@@ -130604,7 +130589,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
           crlfDelay: Infinity
         });
         reader.on("error", (err) => {
-          if (candidate === peer) finish(messageOf2(err));
+          if (candidate === peer) finish(messageOf3(err));
         });
         candidate.on("close", () => {
           waiting.delete(candidate);
@@ -130639,7 +130624,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
               finish(event[1] || "tmux guardian ended");
             } else throw new Error("unknown tmux guardian event");
           } catch (err) {
-            finish(messageOf2(err));
+            finish(messageOf3(err));
           }
         });
       });
@@ -130671,7 +130656,7 @@ function productionTmuxServerObserver(launcher, node, bundle, tmp) {
             () => lease.retire()
           );
       }
-      host.on("error", (err) => finish(messageOf2(err)));
+      host.on("error", (err) => finish(messageOf3(err)));
       host.listen(endpoint, () => {
         if (retired || ended) {
           stopListening();

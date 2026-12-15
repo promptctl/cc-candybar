@@ -4,15 +4,22 @@
     {
       "version": "pr-1121",
       "ref": "refs/pull/1121/merge",
-      "sha": "4712d9f0f3fd9020e210bd911902e6eba616625c",
-      "timestamp": "2026-12-15T04:48:17.975Z",
+      "sha": "9daa07b33f6c5e38ae687a1be86ecc4673611292",
+      "timestamp": "2026-12-15T05:24:20.607Z",
       "commits": [
         {
-          "sha": "4712d9f0f3fd9020e210bd911902e6eba616625c",
+          "sha": "9daa07b33f6c5e38ae687a1be86ecc4673611292",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T21:47:07-07:00",
-          "message": "Merge d5791153c484d3829f10ed7b9b78cb8f1043edd9 into 305191bed53d70d3109dce8dfad3571686a13b46\n"
+          "timestamp": "2026-12-15T05:23:01Z",
+          "message": "Merge c25260e994fc9d29cee213ab14b6912403e1036b into 305191bed53d70d3109dce8dfad3571686a13b46\n"
+        },
+        {
+          "sha": "c25260e994fc9d29cee213ab14b6912403e1036b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T22:14:30-07:00",
+          "message": "fix(config): one judgement per set of files names each file it leaves out\n\nLaw review pass 1 on #1121.\n\n- The load judges each set of files once, through one memoized judgement\n  that the search and the blame both read. An unreadable or unparseable file\n  goes through the same search, so the separate pre-check and its\n  syntax-shaped read failure are gone. A file left out is its own\n  ConfigError, which always names it; a chain error that names another\n  file is said as this file's. The bundled default's refusal carries its\n  cause.\n- Only an ActionTableConflict is a config conflict; any other throw while\n  deriving gates is a defect and propagates.\n- The write verbs live below config, so the gates no longer import the\n  click wire; the gate types sit below dsl-types.\n- The compile stage reads the one list of action templates.\n- A lapsed client deadline is asked again for a render, through the\n  TIMEOUT settle and backoff; a click's lapse is thrown, since the daemon\n  answers a click it read with its own outcome.\n- The unreadable-neighbour wording has one home; duplicate write-rule\n  short circuits are gone; refuseNewDrops excuses the drops of any file\n  the chain before left out, as data.\n- The reload test also shows a file left out is still watched: fixing it\n  draws it again.\n"
         },
         {
           "sha": "d5791153c484d3829f10ed7b9b78cb8f1043edd9",
