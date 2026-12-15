@@ -56,7 +56,7 @@ function renderOf(
     DEFAULT_DSL_CONFIG,
   );
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   return drawPayload(config, compiled, store, registry, PAYLOAD, instantOf(new Date()), {
     ...OPTS,
@@ -149,7 +149,7 @@ describe("{{ picker }} over a catalogue", () => {
       DEFAULT_DSL_CONFIG,
     );
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
     const out = drawPayload(
       config,

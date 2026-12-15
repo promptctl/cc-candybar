@@ -1,9 +1,16 @@
-import { observable, runInAction } from "mobx";
+import { compareStructural, observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
+import type { Asked } from "../utils/outcome.js";
+import {
+  readPaneLayout,
+  readWindowLayout,
+  type LayoutCell,
+  type PaneGeometry,
+} from "../tmux-layout.js";
 
 // The process a pane runs, as tmux reports it.
 export interface PaneProcess {
@@ -32,8 +39,11 @@ export function runsProcess(
 // One complete read of a server.
 export interface ServerRead {
   readonly view: TmuxServerView;
-  // What the window followers on this server lay out from, kept opaque: the
-  // host compares it between reads and never reads into it.
+  // [LAW:types-are-the-program] Where its panes are tiled, or why the read
+  // could not say.
+  readonly geometry: Asked<ServerGeometry>;
+  // The rows the geometry and the window followers on this server lay out
+  // from, kept whole: the host compares them between reads to wake them.
   readonly layout: string;
 }
 
@@ -41,6 +51,20 @@ export interface TmuxServerView {
   readonly serverPid: number;
   readonly panes: ReadonlyMap<string, PaneFacts>;
 }
+
+// [LAW:decomposition] Where each pane of a server is tiled, read from the
+// rows window followers lay out from. Apart from the view, so a pane that
+// only moves wakes what reads its place and nothing that reads visibility,
+// and a layout the host cannot read, such as a form a newer tmux prints,
+// leaves the view read all the same.
+export interface ServerGeometry {
+  readonly serverPid: number;
+  // One place per pane, however many sessions its window is linked into.
+  readonly panes: ReadonlyMap<string, TiledPane>;
+}
+
+// A pane's place, with the tiled layout of the window it stands in.
+export type TiledPane = PaneGeometry & { readonly windowLayout: LayoutCell };
 
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
 // removal. Only a complete read from one incarnation can establish absence.
@@ -51,10 +75,10 @@ export function readServer(raw: string): ServerRead {
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = new Set<string>();
-  const panes: RegExpExecArray[] = [];
+  const rowsOfPanes: RegExpExecArray[] = [];
   const layout: string[] = [];
   for (const row of rows) {
-    if (/^[LK] /.test(row)) {
+    if (/^[LKW] /.test(row)) {
       layout.push(row);
       continue;
     }
@@ -76,44 +100,98 @@ export function readServer(raw: string): ServerRead {
         (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
     )
       throw new Error("unrecognized tmux snapshot row");
-    panes.push(pane);
+    rowsOfPanes.push(pane);
   }
-  const result = new Map<string, PaneFacts>();
-  for (const row of panes) {
+  // [LAW:types-are-the-program] A physical pane is the set of its window
+  // memberships: linked windows each list it once.
+  const memberships = new Map<string, [PaneFacts, ...PaneFacts[]]>();
+  for (const row of rowsOfPanes) {
     const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
       row;
-    const previous = result.get(id!);
-    const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
-    const shown =
-      Number(attached) > 0 &&
-      (current === "1" || controlled.has(session!)) &&
-      (zoomed === "0" || active === "1");
-    if (
-      previous &&
-      (previous.process?.pid !== running?.pid ||
-        previous.process?.tty !== running?.tty ||
-        previous.zoomed !== (zoomed === "1"))
-    )
-      throw new Error("inconsistent tmux pane identity or zoom");
-    // Linked windows share a physical pane. Visible memberships determine
-    // which gestures can reach it. Hidden memberships cannot mask a visible one.
-    const mouseEnabled =
-      previous && previous.shown === shown
-        ? previous.mouse && mouse === "1"
-        : previous?.shown
-          ? previous.mouse
-          : mouse === "1";
-    result.set(id!, {
-      shown: shown || previous?.shown === true,
+    const membership: PaneFacts = {
+      shown:
+        Number(attached) > 0 &&
+        (current === "1" || controlled.has(session!)) &&
+        (zoomed === "0" || active === "1"),
       zoomed: zoomed === "1",
-      mouse: mouseEnabled,
-      process: running,
-    });
+      mouse: mouse === "1",
+      process: pid === "-" ? null : { pid: Number(pid), tty: tty! },
+    };
+    const group = memberships.get(id!);
+    if (group) group.push(membership);
+    else memberships.set(id!, [membership]);
   }
-  return {
-    view: { serverPid, panes: result },
-    layout: layout.join("\n"),
-  };
+  const panes = new Map(
+    [...memberships].map(([id, all]): [string, PaneFacts] => {
+      const [first] = all;
+      if (!all.every((m) => samePane(m, first)))
+        throw new Error("inconsistent tmux pane identity or zoom");
+      // The pane is shown when any membership is. Visible memberships decide
+      // which gestures reach it, so a hidden one cannot mask a visible one.
+      const shown = all.some((m) => m.shown);
+      const mouse = all.filter((m) => m.shown === shown).every((m) => m.mouse);
+      return [id, { ...first, shown, mouse }];
+    }),
+  );
+  let geometry: Asked<ServerGeometry>;
+  try {
+    geometry = { kind: "ok", value: readGeometry(serverPid, layout) };
+  } catch (err) {
+    geometry = {
+      kind: "failed",
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
+  return { view: { serverPid, panes }, geometry, layout: layout.join("\n") };
+}
+
+// [LAW:parse-dont-validate] Where each pane is tiled, read from the layout
+// rows of one read of the server.
+function readGeometry(
+  serverPid: number,
+  rows: readonly string[],
+): ServerGeometry {
+  const places = new Map<string, PaneGeometry>();
+  const windows = new Map<string, LayoutCell>();
+  for (const row of rows) {
+    // A row per session the pane's window is linked into, each placing the
+    // pane alike; and so for a window's layout.
+    if (row.startsWith("L ")) {
+      const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
+      places.set(place.pane, place);
+    }
+    if (row.startsWith("W ")) {
+      const { window, root } = readWindowLayout(row.slice(2).split("|"));
+      windows.set(window, root);
+    }
+  }
+  const panes = new Map<string, TiledPane>();
+  for (const [pane, place] of places) {
+    const windowLayout = windows.get(place.window);
+    if (!windowLayout)
+      throw new Error("tmux listed a pane in a window it gave no layout for");
+    panes.set(pane, { ...place, windowLayout });
+  }
+  return { serverPid, panes };
+}
+
+// One physical pane: the same process, or none, under the same zoom.
+const samePane = (a: PaneFacts, b: PaneFacts): boolean =>
+  a.zoomed === b.zoomed &&
+  a.process?.pid === b.process?.pid &&
+  a.process?.tty === b.process?.tty;
+
+// [LAW:one-source-of-truth] Two reads of a server agree when every fact of
+// every pane does, each pane compared whole and matched by id, whatever order
+// tmux listed them in, so no fact a pane gains can move unpublished. A view
+// not yet held agrees with none.
+function sameView(a: TmuxServerView | null, b: TmuxServerView): boolean {
+  return (
+    a !== null &&
+    a.serverPid === b.serverPid &&
+    a.panes.size === b.panes.size &&
+    [...b.panes].every(([id, pane]) => compareStructural(a.panes.get(id), pane))
+  );
 }
 
 // A lost server is observed again after a delay that doubles with each loss
@@ -125,6 +203,8 @@ interface Observation {
   view: TmuxServerView | null;
   // What window followers were last woken for on this server.
   layout: string | null;
+  // Why the last layout read could not be read, if it could not.
+  unreadable: string | null;
   // Observations of this server lost in a row, this one's included once lost.
   lostInRow: number;
   ended: boolean;
@@ -133,28 +213,18 @@ interface Observation {
   retry: { readonly due: number; readonly cancel: () => void } | null;
 }
 
-function sameServerView(a: TmuxServerView | null, b: TmuxServerView): boolean {
-  if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
-    return false;
-  for (const [id, next] of b.panes) {
-    const pane = a.panes.get(id);
-    if (
-      !pane ||
-      pane.shown !== next.shown ||
-      pane.zoomed !== next.zoomed ||
-      pane.mouse !== next.mouse ||
-      pane.process?.pid !== next.process?.pid ||
-      pane.process?.tty !== next.process?.tty
-    )
-      return false;
-  }
-  return true;
-}
-
 // [LAW:no-ambient-temporal-coupling] An entry represents one observer
 // generation. Closing removes its authority before any external cleanup.
 export class PaneVisibility {
   private readonly servers = new Map<string, Observation>();
+  // [LAW:one-source-of-truth] Where each observed server last read its panes
+  // tiled. A loss leaves it standing, since the server's layout is then
+  // unknown, not gone; it goes with its observation, or when a read finds a
+  // layout the host cannot read. Observable, so a strip's split follows it.
+  private readonly geometries = observable.map<string, ServerGeometry>(
+    {},
+    { deep: false },
+  );
   // [LAW:one-source-of-truth] Why the host cannot hear each server it
   // observes, held from the observation's end until a read of the server
   // succeeds, so restarting an observation does not hide its loss.
@@ -162,14 +232,13 @@ export class PaneVisibility {
   private readonly losses = observable.map<string, string>();
   constructor(
     private readonly observer: TmuxServerObserver,
-    // [LAW:locality-or-seam] Visibility's readers take the view; a window
-    // follower lays out from facts the view leaves out, and reads them itself
-    // when they may have moved.
+    // [LAW:locality-or-seam] Visibility's readers take the view; what reads
+    // where panes are tiled is woken apart, when that may have moved.
     private readonly heard: {
       // The server's view differs from the last one published.
       readonly changed: (socket: string, view: TmuxServerView | null) => void;
-      // What a window follower lays out from may differ from its last read:
-      // a read found it changed, or the host can no longer read the server.
+      // Where the server tiles its panes may differ from the last read: a
+      // read found it changed, or the host can no longer read the server.
       readonly moved: (socket: string) => void;
     },
     private readonly log: DaemonLogger,
@@ -185,7 +254,12 @@ export class PaneVisibility {
     return this.servers.get(socket)?.view ?? null;
   }
 
-  shown(hint: TmuxHint | null | undefined): boolean {
+  // Where the server's last read tiled its panes, heard or not.
+  geometry(socket: string): ServerGeometry | null {
+    return this.geometries.get(socket) ?? null;
+  }
+
+  shown(hint: TmuxHint | null): boolean {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
     return !view || paneIn(view, hint)?.shown === true;
@@ -200,7 +274,10 @@ export class PaneVisibility {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
-      runInAction(() => this.losses.delete(socket));
+      runInAction(() => {
+        this.losses.delete(socket);
+        this.geometries.delete(socket);
+      });
       observation.retry?.cancel();
       observation.close?.();
       if (observation.view) this.heard.changed(socket, null);
@@ -248,6 +325,7 @@ export class PaneVisibility {
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
       layout: null,
+      unreadable: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
       close: null,
@@ -256,8 +334,10 @@ export class PaneVisibility {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
+    // Only the observation the host holds, while it lasts, speaks for the server.
+    const current = () => this.servers.get(socket) === held && !held.ended;
     const lost = (reason: string) => {
-      if (this.servers.get(socket) !== held || held.ended) return;
+      if (!current()) return;
       held.ended = true;
       held.view = null;
       held.lostInRow += 1;
@@ -285,7 +365,7 @@ export class PaneVisibility {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.ended) return;
+          if (!current()) return;
           let read: ServerRead;
           try {
             read = readServer(raw);
@@ -295,8 +375,33 @@ export class PaneVisibility {
           }
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
+          // [LAW:no-ambient-temporal-coupling] One change of the rows the
+          // geometry is read from publishes it before the view is heard, so a
+          // reader of both reads them from one read; it wakes what reads the
+          // geometry alone after.
+          const moved = held.layout !== read.layout;
+          if (moved) {
+            held.layout = read.layout;
+            const { geometry } = read;
+            // [LAW:no-silent-failure] A layout the host cannot read is its own
+            // defect, logged once a reason: where panes are tiled is unknown
+            // until a layout it can read, never the one before it.
+            const unreadable =
+              geometry.kind === "failed" ? geometry.reason : null;
+            if (unreadable !== null && unreadable !== held.unreadable)
+              this.log(
+                "warn",
+                `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable}`,
+              );
+            held.unreadable = unreadable;
+            runInAction(() =>
+              geometry.kind === "ok"
+                ? this.geometries.set(socket, geometry.value)
+                : this.geometries.delete(socket),
+            );
+          }
           const { view } = read;
-          if (!sameServerView(held.view, view)) {
+          if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",
@@ -309,14 +414,11 @@ export class PaneVisibility {
             );
             this.heard.changed(socket, view);
           }
-          if (held.layout !== read.layout) {
-            held.layout = read.layout;
-            this.heard.moved(socket);
-          }
+          if (moved) this.heard.moved(socket);
         },
       });
-      if (held.ended || this.servers.get(socket) !== held) close();
-      else held.close = close;
+      if (current()) held.close = close;
+      else close();
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
     }

@@ -236,7 +236,7 @@ export function buildRig(init: RigInit = {}): Rig {
         ? sessionState.get(sid, key)
         : ctx.edits.view.get(sid, key),
   };
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", view, null);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: view });
   const readings = readingsIn(init.env ?? {}, instantAt(clock));
   const registered = registerCompiled(
     compileIdentityOf(drawn, registry.region),

@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
 import { watchClock } from "../helpers/watch-clock";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -561,7 +562,7 @@ function buildLayoutRuntime(src: string, sessionId = S1) {
   const sessionState = new SessionState();
   durable.seedOrigin(sessionState, sessionId);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   const basePalette = getThemePalette("textual-dark"!);
   const render = (): Frame =>
@@ -895,7 +896,7 @@ describe("the reset-layout banner survives quote/backslash preset names", () => 
     const sessionState = new SessionState();
     sessionState.take(S1, null, null);
     sessionState.set(S1, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     let compiled: ReturnType<typeof registerDslConfig>;
     expect(() => {
       compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
@@ -947,7 +948,7 @@ describe("a preset root's own top-level `when` hides content, not the menu or ba
     sessionState.set(S1, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     // Live output, not names: the subject is whether the CONTENT follows the gate.
     sessionState.set(S1, EDIT_LIVE_KEY, "open");
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     try {
       const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const basePalette = getThemePalette("textual-dark"!);
@@ -1025,7 +1026,7 @@ function makeCache(reloads?: ReloadSignal): {
     },
     {
       budgetBytes: renderCacheBudget(memoryLimitBytes({})),
-      ...(reloads === undefined ? {} : { observers: reloads.observers }),
+      observers: reloads === undefined ? QUIET_OBSERVERS : reloads.observers,
     },
   );
   cleanups.unshift(() => cache.close());
@@ -1228,6 +1229,7 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
       {
         budgetBytes: renderCacheBudget(memoryLimitBytes({})),
         observers: {
+          ...QUIET_OBSERVERS,
           onReload: (_entry, _sessions, cause, settled) =>
             loads.push(`${cause.kind}:${settled}`),
         },

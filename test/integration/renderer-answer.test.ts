@@ -1,3 +1,5 @@
+import { keepsHost } from "../helpers/keeps-host";
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 // The main renderer answers a statusline request through `answer` alone
 // (src/renderer-interface/interface.ts): the request's turn returns one `present` for
 // the statusline, carrying the request it answers and the frame drawn, and the
@@ -54,8 +56,19 @@ import {
 } from "../../src/renderer/draw-bar";
 import { FEED_PERIODS, Feeds } from "../../src/renderer/feeds";
 import { renderWidth } from "../../src/renderer/render-payload";
-import { parseFrame, textOf } from "../../src/render/frame";
+import { parseFrame, plainOf, textOf } from "../../src/render/frame";
+import { viewLanes } from "../../src/renderer/draw-bar";
+import { LEVEL_KEY } from "../../src/config/view-level";
+import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
+import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
+import type { Layer } from "../../src/config/config-snapshot";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
+import { cellWidth } from "../../src/render/picker";
+import { stripRowsOf } from "../../src/render/statusline-geometry";
+import { DIAGNOSTICS_VIEWING } from "../../src/config/door";
+import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
+import { viewerLink } from "../helpers/diagnostics-viewer";
+import { effectsOf } from "../helpers/click";
 import {
   MOVING_FPS,
   UNFOLLOWED_FEEDS,
@@ -63,7 +76,10 @@ import {
   type Lane,
 } from "../../src/config/lanes";
 import { nodeClientHint } from "../../src/client-hint";
-import { holdClickError, CLICK_ERROR_HOLD_S } from "../../src/daemon/foundations/click-error";
+import {
+  holdClickError,
+  CLICK_ERROR_HOLD_S,
+} from "../../src/daemon/foundations/click-error";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { NO_VERBS, rendererParts } from "../helpers/renderer-parts";
@@ -113,7 +129,11 @@ import {
   isBarLink,
   VERB_UNDO,
 } from "../../src/click/wire";
-import type { DaemonFacts, WorldState } from "../../src/facts/world-state";
+import type {
+  DaemonFacts,
+  DisplayFacts,
+  WorldState,
+} from "../../src/facts/world-state";
 import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 import { DAEMON_EVENT_HOLD_S, joinedEvent } from "../../src/utils/event-hold";
 import {
@@ -161,6 +181,7 @@ function renderer(
   verbs?: RendererVerbs,
   daemon?: () => DaemonFacts,
   locations?: Locations,
+  displays?: () => DisplayFacts,
 ): {
   readonly r: Renderer;
   readonly parts: MainRendererParts;
@@ -184,9 +205,13 @@ function renderer(
     },
     // [LAW:one-source-of-truth] The renderer's own edit drafts.
     editRevision: (origin, session) => parts.edits.revision(origin, session),
-    observers: { onViewChanged: (sessionId) => changed.push(sessionId) },
+    observers: {
+      ...QUIET_OBSERVERS,
+      onViewChanged: (sessionId) => changed.push(sessionId),
+    },
     ...(daemon === undefined ? {} : { daemon }),
     ...(locations === undefined ? {} : { locations }),
+    ...(displays === undefined ? {} : { displays }),
   });
   const parts: MainRendererParts = {
     ...rendererParts({
@@ -196,7 +221,16 @@ function renderer(
       verbs,
     }),
     feeds: new Feeds({
-      draw: (session, fps, readings, following, lanes, pointer, prepare, inputs) =>
+      draw: (
+        session,
+        fps,
+        readings,
+        following,
+        lanes,
+        pointer,
+        prepare,
+        inputs,
+      ) =>
         renderFrame(
           parts,
           session,
@@ -257,7 +291,7 @@ function unreadableHome(): {
 }
 
 // A statusline request for the rig's session, through the host's checkpoint.
-// It passes a flag the client does not know, so its bar lists one error.
+// It passes flags the client does not know, so its bar lists one error.
 // `pane` is the tmux pane its client reports, if any, and `hookData` the
 // hook it sends.
 function checked(
@@ -266,6 +300,7 @@ function checked(
   terminal: Pick<ReaderRenderRequest, "termCols" | "termRows"> = {},
   project = PROJECT,
   hookData = rigHook(),
+  unknownFlags: readonly string[] = ["--bogus"],
 ): CheckedRenderRequest {
   const configFile = path.join(dir, file);
   fs.writeFileSync(configFile, "{}");
@@ -294,7 +329,7 @@ function checked(
           project_dir: project,
         },
       },
-      args: ["cc-candybar", "--config", configFile, "--bogus"],
+      args: ["cc-candybar", "--config", configFile, ...unknownFlags],
       cwd: project,
       encoding: "frame",
       ...keyedEnvironment(clientEnv),
@@ -331,7 +366,6 @@ function drawingTmuxSession(
   return request;
 }
 
-
 // The session's context as the host delivers one ahead of a request: with the
 // world state its collector read at the request's keys.
 const contextTurn = (
@@ -346,7 +380,11 @@ const contextTurn = (
     event: {
       kind: "context",
       context,
-      worldState: requestedDocument(rig.served.collector, context, TEST_ENVIRONMENT),
+      worldState: requestedDocument(
+        rig.served.collector,
+        context,
+        TEST_ENVIRONMENT,
+      ),
     },
   });
 
@@ -442,14 +480,13 @@ const threw = (output: RendererOutput) => {
   return output;
 };
 
-
-
 const followFeed = (r: Renderer) =>
   handIn(r, {
     kind: "viewers",
     viewers: {
       [SESSION]: {
-        lanes: { statusline: { subscribers: 1, drawing: true } }, pointer: null,
+        lanes: { statusline: { subscribers: 1, drawing: true } },
+        pointer: null,
         shown: true,
         joined: 1,
       },
@@ -482,7 +519,11 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
   const prior = renderer();
   let current = prior;
   const origin = context.requested;
-  const worldState = requestedDocument(prior.rig.served.collector, context, TEST_ENVIRONMENT);
+  const worldState = requestedDocument(
+    prior.rig.served.collector,
+    context,
+    TEST_ENVIRONMENT,
+  );
   const { discovery } = prior.rig.cache.configs;
   const published: Subscriptions[] = [];
   const host = rendererHost(
@@ -732,7 +773,8 @@ describe("a statusline request", () => {
         kind: "start",
         viewers: {
           [SESSION]: {
-            lanes: { pane: { drawing: true, subscribers: 1 } }, pointer: null,
+            lanes: { pane: { drawing: true, subscribers: 1 } },
+            pointer: null,
             shown: true,
             joined: 1,
           },
@@ -740,7 +782,11 @@ describe("a statusline request", () => {
         sessions: [
           {
             context,
-            worldState: requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT),
+            worldState: requestedDocument(
+              t.rig.served.collector,
+              context,
+              TEST_ENVIRONMENT,
+            ),
           },
         ],
         configs: offerings,
@@ -762,7 +808,12 @@ describe("a statusline request", () => {
     t.rig.cache.configs.follow(origin);
     const config = t.rig.cache.configs.discovery.snapshotOf(origin);
     if (config === null) throw new Error("the host did not hold the config");
-    const latest = { ...config, notices: [advisory(["plugin-folder", "retained"], "found after the retained one")] };
+    const latest = {
+      ...config,
+      notices: [
+        advisory(["plugin-folder", "retained"], "found after the retained one"),
+      ],
+    };
     home.unreadable = true;
     threw(
       await handIn(t.r, {
@@ -771,7 +822,11 @@ describe("a statusline request", () => {
         sessions: [
           {
             context,
-            worldState: requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT),
+            worldState: requestedDocument(
+              t.rig.served.collector,
+              context,
+              TEST_ENVIRONMENT,
+            ),
           },
         ],
         configs: [{ origin, config: latest, retained: config }],
@@ -869,15 +924,33 @@ describe("a statusline request", () => {
       );
       const transcript = path.join(dir, "counts.jsonl");
       const at = new Date("2025-01-01T00:00:00Z");
-      fs.writeFileSync(transcript, [
-        mainChain.user({ at, content: "go", origin: { kind: "human" } }),
-        mainChain.user({ at, content: "go", isMeta: true }),
-        mainChain.user({ at, content: "go", origin: { kind: "task-notification" } }),
-      ].join(""));
-      const provider = new MetricsProvider({ windows: transcriptWindows(), ledger: t.rig.providers.ledger, clock: systemTimekeeper });
-      const fold = await provider.refresh(SESSION, claudeTranscript(transcript), "change");
+      fs.writeFileSync(
+        transcript,
+        [
+          mainChain.user({ at, content: "go", origin: { kind: "human" } }),
+          mainChain.user({ at, content: "go", isMeta: true }),
+          mainChain.user({
+            at,
+            content: "go",
+            origin: { kind: "task-notification" },
+          }),
+        ].join(""),
+      );
+      const provider = new MetricsProvider({
+        windows: transcriptWindows(),
+        ledger: t.rig.providers.ledger,
+        clock: systemTimekeeper,
+      });
+      const fold = await provider.refresh(
+        SESSION,
+        claudeTranscript(transcript),
+        "change",
+      );
       t.rig.providers.metricsProvider = fakeMetrics(() => fold);
-      await t.rig.providers.metricsProvider.refresh(SESSION, claudeTranscript(transcript));
+      await t.rig.providers.metricsProvider.refresh(
+        SESSION,
+        claudeTranscript(transcript),
+      );
       await configure(t, context);
 
       const turn = await handIn(t.r, { kind: "request", id: REQUEST, context });
@@ -914,7 +987,11 @@ describe("a statusline request", () => {
         configs: [{ origin: mine.requested, config }],
         sessions: [mine, theirs].map((context) => ({
           context,
-          worldState: requestedDocument(rig.served.collector, context, TEST_ENVIRONMENT),
+          worldState: requestedDocument(
+            rig.served.collector,
+            context,
+            TEST_ENVIRONMENT,
+          ),
         })),
       },
     });
@@ -1156,21 +1233,24 @@ describe("a draw", () => {
     ["click", false],
     ["hover", true],
     ["alt", true],
-  ])("a session in click mode %s draws a menu shown: %s", async (mode, shown) => {
-    const { r, parts, rig } = renderer();
-    await request({ r, rig });
-    rig.sessionState.set(SESSION, CLICK_MODE_KEY, mode);
-    using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
-    const { candidate } = drawRender(
-      parts,
-      setup,
-      LIVE_REQUEST,
-      new Set(),
-      UNFOLLOWED_FEEDS,
-      null,
-    );
-    expect(candidate.frame.menu.shown).toBe(shown);
-  });
+  ])(
+    "a session in click mode %s draws a menu shown: %s",
+    async (mode, shown) => {
+      const { r, parts, rig } = renderer();
+      await request({ r, rig });
+      rig.sessionState.set(SESSION, CLICK_MODE_KEY, mode);
+      using setup = setUpRender(parts, takenRequestOf(checked()), READ, []);
+      const { candidate } = drawRender(
+        parts,
+        setup,
+        LIVE_REQUEST,
+        new Set(),
+        UNFOLLOWED_FEEDS,
+        null,
+      );
+      expect(candidate.frame.menu.shown).toBe(shown);
+    },
+  );
 
   // The renderer a session chooses draws it only once its lane follows; until
   // then the native statusline draws the bar, at the native speed.
@@ -1243,37 +1323,88 @@ describe("a statusline request for a bar a lane draws", () => {
     at: (READ.at + elapsed) as Instant,
     tick: (READ.tick + elapsed) as Tick,
   });
-  const feedDraw = (t: ReturnType<typeof renderer>) =>
-    (seconds: number, inputs: symbol, feeds = UNFOLLOWED_FEEDS, wall = seconds) => {
+  const feedDraw =
+    (t: ReturnType<typeof renderer>) =>
+    (
+      seconds: number,
+      inputs: symbol,
+      feeds = UNFOLLOWED_FEEDS,
+      wall = seconds,
+    ) => {
       const deliveries: Delivery[] = [];
-      const result = renderFrame(t.parts, SESSION, MOVING_FPS, { ...at(seconds), at: at(wall).at },
-        new Set(["pane"]), feeds, null, (candidate) => {
+      const result = renderFrame(
+        t.parts,
+        SESSION,
+        MOVING_FPS,
+        { ...at(seconds), at: at(wall).at },
+        new Set(["pane"]),
+        feeds,
+        null,
+        (candidate) => {
           deliveries.push(candidate);
           return t.parts.mint();
-        }, inputs);
+        },
+        inputs,
+      );
       expect(result?.failure).toBeNull();
-      if (result?.frame.kind !== "drawn") throw Error("Expected a terminal frame");
+      if (result?.frame.kind !== "drawn")
+        throw Error("Expected a terminal frame");
       const delivery = deliveries[0]!;
-      return { frame: result.frame.bar, fit: delivery.candidate.frame.layout.record,
-        accept: () => t.rig.cache.acceptFrame(delivery.order, delivery.candidate) };
+      return {
+        frame: result.frame.bar,
+        fit: delivery.candidate.frame.layout.record,
+        accept: () =>
+          t.rig.cache.acceptFrame(delivery.order, delivery.candidate),
+      };
     };
   test("a request and a feed sample the same setting at every accepted reel boundary", async () => {
     const t = renderer();
     const context = checked("%1");
-    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
-      globals: { renderer: "tmux", tmuxSpeed: "1x", transitions: true, palette: "dracula" },
-      themeDefaults: Object.fromEntries(listResolvablePaletteNames().map(name =>
-        [name, {shade: ["nord","dracula"].includes(name) ? "middle" : "deepest"}])),
-      segments: { label: { template: "Theme={{ .theme.shown }} Shade={{ .shade.effective }}" } },
-      root: "label",
-    }));
+    fs.writeFileSync(
+      path.join(dir, "config.json5"),
+      JSON.stringify({
+        globals: {
+          renderer: "tmux",
+          tmuxSpeed: "1x",
+          transitions: true,
+          palette: "dracula",
+        },
+        themeDefaults: Object.fromEntries(
+          listResolvablePaletteNames().map((name) => [
+            name,
+            {
+              shade: ["nord", "dracula"].includes(name) ? "middle" : "deepest",
+            },
+          ]),
+        ),
+        segments: {
+          label: {
+            template: "Theme={{ .theme.shown }} Shade={{ .shade.effective }}",
+          },
+        },
+        root: "label",
+      }),
+    );
     answered(await request(t, READ, context));
     const record = {
       origin: originKey(context.requested),
-      clock: {playing:true, origin:0, time:0, rate:1},
-      tracks: [{key:"theme", from:"nord", to:"dracula", start:READ.at, received:READ.tick, minHold:1/14}],
+      clock: { playing: true, origin: 0, time: 0, rate: 1 },
+      tracks: [
+        {
+          key: "theme",
+          from: "nord",
+          to: "dracula",
+          start: READ.at,
+          received: READ.tick,
+          minHold: 1 / 14,
+        },
+      ],
     } satisfies SettingsTransition;
-    t.rig.sessionState.set(SESSION, SETTINGS_TRANSITION_KEY, JSON.stringify(record));
+    t.rig.sessionState.set(
+      SESSION,
+      SETTINGS_TRANSITION_KEY,
+      JSON.stringify(record),
+    );
     const feed = feedDraw(t);
     const epoch = Symbol();
     let elapsed = 0;
@@ -1283,8 +1414,16 @@ describe("a statusline request for a bar a lane draws", () => {
       pushed.accept();
       const readings = at(elapsed);
       using setup = setUpRender(t.parts, takenRequestOf(context), readings, []);
-      const polled = drawRender(t.parts, setup, LIVE_REQUEST, new Set(["pane"]), UNFOLLOWED_FEEDS, null);
-      const spelling = (frame: {rows: typeof pushed.frame.rows}) => textOf(frame).match(/Theme=(\w+)/)?.[1];
+      const polled = drawRender(
+        t.parts,
+        setup,
+        LIVE_REQUEST,
+        new Set(["pane"]),
+        UNFOLLOWED_FEEDS,
+        null,
+      );
+      const spelling = (frame: { rows: typeof pushed.frame.rows }) =>
+        textOf(frame).match(/Theme=(\w+)/)?.[1];
       const name = spelling(pushed.frame)!;
       expect(name).toBeDefined();
       names.add(name);
@@ -1306,12 +1445,19 @@ describe("a statusline request for a bar a lane draws", () => {
   test("terminal motion samples only a delivered fit and refreshes at a clock or input change", async () => {
     const t = renderer();
     const context = checked("%1");
-    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
-      globals: { renderer: "tmux", effect: "wheel", transitions: false },
-      actions: { choose: { set: "choice", to: "a" } },
-      segments: { a: { template: '{{ action "choose" "é 界" }} {{ elapsedSeconds 0 }}' } },
-      root: { h: ["a"] },
-    }));
+    fs.writeFileSync(
+      path.join(dir, "config.json5"),
+      JSON.stringify({
+        globals: { renderer: "tmux", effect: "wheel", transitions: false },
+        actions: { choose: { set: "choice", to: "a" } },
+        segments: {
+          a: {
+            template: '{{ action "choose" "é 界" }} {{ elapsedSeconds 0 }}',
+          },
+        },
+        root: { h: ["a"] },
+      }),
+    );
     answered(await request(t, READ, context));
     const epoch = Symbol();
     const draw = feedDraw(t);
@@ -1335,13 +1481,26 @@ describe("a statusline request for a bar a lane draws", () => {
   test("a feed sees the effect its pending rule last settled on in a request", async () => {
     const t = renderer();
     const context = checked("%1");
-    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
-      globals: { renderer: "tmux", transitions: false,
-        effect: '{{ if eq .drawing.by "request" }}wheel{{ else }}{{ .waitvar }}{{ end }}' },
-      variables: { waitvar: { kind: "shell", command: "echo none", cache: { never: true } } },
-      segments: { label: { template: "effect={{ .effect.effective }}" } },
-      root: { h: ["label"] },
-    }));
+    fs.writeFileSync(
+      path.join(dir, "config.json5"),
+      JSON.stringify({
+        globals: {
+          renderer: "tmux",
+          transitions: false,
+          effect:
+            '{{ if eq .drawing.by "request" }}wheel{{ else }}{{ .waitvar }}{{ end }}',
+        },
+        variables: {
+          waitvar: {
+            kind: "shell",
+            command: "echo none",
+            cache: { never: true },
+          },
+        },
+        segments: { label: { template: "effect={{ .effect.effective }}" } },
+        root: { h: ["label"] },
+      }),
+    );
     await configure(t, context);
     const epoch = Symbol();
     const draw = feedDraw(t);
@@ -1349,10 +1508,15 @@ describe("a statusline request for a bar a lane draws", () => {
     expect(textOf(first.frame)).toContain("effect=none");
     first.accept();
     const reply = await t.r.answer({
-      kind: "event", handed: [], released: [], ...READ,
+      kind: "event",
+      handed: [],
+      released: [],
+      ...READ,
       event: { kind: "request", id: REQUEST, context },
     });
-    expect(textOf(presentOf(answered(reply).effects).frame)).toContain("effect=wheel");
+    expect(textOf(presentOf(answered(reply).effects).frame)).toContain(
+      "effect=wheel",
+    );
     const next = draw(0.2, epoch);
     expect(textOf(next.frame)).toContain("effect=wheel");
     expect(next.frame).toEqual(draw(0.2, Symbol()).frame);
@@ -1360,33 +1524,45 @@ describe("a statusline request for a bar a lane draws", () => {
 
   test("an open menu keeps its fit across millisecond wall rounding and refits after a wall step", async () => {
     const t = renderer();
-    const context = wheeling("tmux", {transitions: false});
+    const context = wheeling("tmux", { transitions: false });
     answered(await request(t, READ, context));
     t.rig.sessionState.set(SESSION, SETTINGS_ANCHOR, SETTINGS_OPEN);
     t.rig.sessionState.set(SESSION, "candybar.tab", "look");
-    const draw = feedDraw(t), epoch = Symbol();
+    const draw = feedDraw(t),
+      epoch = Symbol();
     const first = draw(0, epoch);
-    expect(first.frame.rows.some(row => row.kind === "menu")).toBe(true);
+    expect(first.frame.rows.some((row) => row.kind === "menu")).toBe(true);
     first.accept();
     const open = draw(0.1, epoch);
     open.accept();
     const jittered = draw(0.1085, epoch, UNFOLLOWED_FEEDS, 0.108);
     expect(jittered.fit).toBe(open.fit);
-    expect(jittered.frame.rows).toEqual(draw(0.1085, Symbol(), UNFOLLOWED_FEEDS, 0.108).frame.rows);
+    expect(jittered.frame.rows).toEqual(
+      draw(0.1085, Symbol(), UNFOLLOWED_FEEDS, 0.108).frame.rows,
+    );
     jittered.accept();
     expect(draw(0.2, epoch, UNFOLLOWED_FEEDS, 1.2).fit).not.toBe(open.fit);
   });
 
   test("click mode alone gives a static bar no flash deadline when wall readings round", async () => {
     const t = renderer();
-    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
-      globals: { renderer: "tmux", effect: "none", transitions: false, menuTimeout: 15 },
-      segments: { label: { template: "stable" } },
-      root: { h: ["label"] },
-    }));
+    fs.writeFileSync(
+      path.join(dir, "config.json5"),
+      JSON.stringify({
+        globals: {
+          renderer: "tmux",
+          effect: "none",
+          transitions: false,
+          menuTimeout: 15,
+        },
+        segments: { label: { template: "stable" } },
+        root: { h: ["label"] },
+      }),
+    );
     answered(await request(t, READ, checked("%1")));
     t.rig.sessionState.set(SESSION, CLICK_MODE_KEY, "hover");
-    const draw = feedDraw(t), epoch = Symbol();
+    const draw = feedDraw(t),
+      epoch = Symbol();
     const first = draw(0, epoch);
     expect(first.frame.rows.every((row) => row.kind === "bar")).toBe(true);
     first.accept();
@@ -1400,22 +1576,39 @@ describe("a statusline request for a bar a lane draws", () => {
   });
 
   test("a draw projection a previous request read does not invalidate a feed that omits it", async () => {
-    const t = renderer(), context = checked("%1");
-    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
-      globals: {renderer: "tmux", transitions: false, effect: "wheel"},
-      segments: { label: { template: 'base{{ if eq .drawing.by "request" }}-subscribers={{ .feeds.statusline.subscribers }}{{ end }}' } },
-      root: {h: ["label"]},
-    }));
-    expect(textOf(presentOf(answered(await request(t,READ,context)).effects).frame)).toContain("base-subscribers=");
-    const epoch = Symbol(), draw = feedDraw(t);
+    const t = renderer(),
+      context = checked("%1");
+    fs.writeFileSync(
+      path.join(dir, "config.json5"),
+      JSON.stringify({
+        globals: { renderer: "tmux", transitions: false, effect: "wheel" },
+        segments: {
+          label: {
+            template:
+              'base{{ if eq .drawing.by "request" }}-subscribers={{ .feeds.statusline.subscribers }}{{ end }}',
+          },
+        },
+        root: { h: ["label"] },
+      }),
+    );
+    expect(
+      textOf(
+        presentOf(answered(await request(t, READ, context)).effects).frame,
+      ),
+    ).toContain("base-subscribers=");
+    const epoch = Symbol(),
+      draw = feedDraw(t);
     const first = draw(0, epoch);
     expect(textOf(first.frame)).toContain("base");
     expect(textOf(first.frame)).not.toContain("base-subscribers");
     first.accept();
-    const feeds = {...UNFOLLOWED_FEEDS, statusline: {...UNFOLLOWED_FEEDS.statusline, subscribers: 2}};
-    const later = draw(0.1,epoch,feeds);
+    const feeds = {
+      ...UNFOLLOWED_FEEDS,
+      statusline: { ...UNFOLLOWED_FEEDS.statusline, subscribers: 2 },
+    };
+    const later = draw(0.1, epoch, feeds);
     expect(later.fit).toBe(first.fit);
-    expect(later.frame).toEqual(draw(0.1,Symbol(),feeds).frame);
+    expect(later.frame).toEqual(draw(0.1, Symbol(), feeds).frame);
   });
 
   test.each(["click", "daemon"] as const)(
@@ -1424,17 +1617,26 @@ describe("a statusline request for a bar a lane draws", () => {
       const event = joinedEvent(null, "fixture error", READ.at);
       const t = renderer(undefined, () => ({
         ...daemonFactsOf(),
-        held: source === "daemon" ? [{ kind: "task-threw", about: "fixture", event }] : [],
+        held:
+          source === "daemon"
+            ? [{ kind: "task-threw", about: "fixture", event }]
+            : [],
       }));
       const context = wheeling("web", { transitions: false });
       answered(await request(t, READ, context));
-      if (source === "click") holdClickError(t.rig.sessionState, SESSION, event.text, READ.at);
+      if (source === "click")
+        holdClickError(t.rig.sessionState, SESSION, event.text, READ.at);
       const pointer = { gestures: [], hover: null };
       const initial = windowFrame(t.parts, SESSION, READ, pointer);
-      const expires = source === "click" ? CLICK_ERROR_HOLD_S : DAEMON_EVENT_HOLD_S;
+      const expires =
+        source === "click" ? CLICK_ERROR_HOLD_S : DAEMON_EVENT_HOLD_S;
       expect(initial?.sample?.(at(expires - 0.1).at)).toBeDefined();
       expect(initial?.sample?.(at(expires).at)).toBeUndefined();
-      expect(windowFrame(t.parts, SESSION, at(expires), pointer)?.sample?.(at(expires + 1).at)).toBeDefined();
+      expect(
+        windowFrame(t.parts, SESSION, at(expires), pointer)?.sample?.(
+          at(expires + 1).at,
+        ),
+      ).toBeDefined();
     },
   );
 
@@ -1443,7 +1645,10 @@ describe("a statusline request for a bar a lane draws", () => {
     const context = wheeling("web", { transitions: false });
     answered(await request(t, READ, context));
     const midnight = Date.parse("2023-11-15T00:00:00Z") / 1000;
-    const initial = windowFrame(t.parts, SESSION, READ, { gestures: [], hover: null });
+    const initial = windowFrame(t.parts, SESSION, READ, {
+      gestures: [],
+      hover: null,
+    });
     expect(initial?.sample?.((midnight - 1) as Instant)).toBeDefined();
     expect(initial?.sample?.(midnight as Instant)).toBeUndefined();
   });
@@ -1454,7 +1659,9 @@ describe("a statusline request for a bar a lane draws", () => {
     elapsed: number,
     context: CheckedRenderRequest,
   ) => {
-    const { effects, record } = answered(await request(t, at(elapsed), context));
+    const { effects, record } = answered(
+      await request(t, at(elapsed), context),
+    );
     return { present: presentOf(effects), facts: new Map(record) };
   };
   // The context of a `cc-candybar frames` display.
@@ -1550,7 +1757,9 @@ describe("a statusline request for a bar a lane draws", () => {
       const context = wheeling("web");
       const untouched = renderer();
       const quiet = await lane(untouched);
-      answered(await done(untouched.r, { session: SESSION, id: quiet.receipt }, true));
+      answered(
+        await done(untouched.r, { session: SESSION, id: quiet.receipt }, true),
+      );
       const t = renderer();
       const feed = await lane(t);
       const between = await answeredAt(t, 20, context);
@@ -1609,7 +1818,8 @@ describe("a feed's frame", () => {
           kind: "viewers",
           viewers: {
             [SESSION]: {
-              lanes: { pane: { drawing: true, subscribers: 1 } }, pointer: null,
+              lanes: { pane: { drawing: true, subscribers: 1 } },
+              pointer: null,
               shown: true,
               joined: 1,
             },
@@ -1642,7 +1852,8 @@ describe("a feed's frame", () => {
           kind: "viewers",
           viewers: {
             [SESSION]: {
-              lanes: { pane: { drawing: true, subscribers: 1 } }, pointer: null,
+              lanes: { pane: { drawing: true, subscribers: 1 } },
+              pointer: null,
               shown: true,
               joined: 1,
             },
@@ -1747,17 +1958,26 @@ describe("a feed's frame", () => {
   test("an older feed receipt keeps its layout without rewinding the newer request's motion", async () => {
     const t = renderer();
     const context = checked();
-    fs.writeFileSync(path.join(dir, "config.json5"), '{ globals: { effect: "wheel" } }');
-    const initial = presentOf(answered(await request(t, READ, context)).effects);
+    fs.writeFileSync(
+      path.join(dir, "config.json5"),
+      '{ globals: { effect: "wheel" } }',
+    );
+    const initial = presentOf(
+      answered(await request(t, READ, context)).effects,
+    );
     answered(await done(t.r, initial, true));
     answered(await followFeed(t.r));
     const feed = await dueFrame(t.r, 1);
     const requestFrame = presentOf(
       answered(
-        await request(t, {
-          at: (READ.at + 3) as Instant,
-          tick: (READ.tick + 3) as Tick,
-        }, context),
+        await request(
+          t,
+          {
+            at: (READ.at + 3) as Instant,
+            tick: (READ.tick + 3) as Tick,
+          },
+          context,
+        ),
       ).effects,
     );
     answered(await done(t.r, requestFrame, true));
@@ -1883,6 +2103,196 @@ describe("a feed's frame", () => {
   });
 });
 
+describe("a level view", () => {
+  // The user's file and, handed in over it, a project file that chooses the
+  // engine and says its own words: a bar a view at the user level draws
+  // differently, followed by a feed.
+  async function levelBar(verbs?: RendererVerbs) {
+    const t = renderer(verbs);
+    const context = checked(undefined, "level.json5");
+    fs.writeFileSync(
+      path.join(dir, "level.json5"),
+      JSON.stringify({
+        globals: { menuTimeout: 15 },
+        segments: { said: { template: "USER-SAYS" } },
+        root: { h: ["said", ...ASKER_GROUPS] },
+      }),
+    );
+    answered(await configure(t, context));
+    const origin = context.requested;
+    const config = t.rig.cache.snapshotFor(origin);
+    const project: Layer = {
+      role: "project",
+      path: path.join(dir, "project.json5"),
+      content: {
+        kind: "text",
+        text: JSON.stringify({
+          globals: { renderer: "juiced" },
+          segments: { said: { template: "PROJECT-SAYS" } },
+        }),
+      },
+      listed: {},
+    };
+    answered(
+      await handIn(t.r, {
+        kind: "config",
+        origin,
+        config: { ...config, chain: [...config.chain, project] },
+      }),
+    );
+    answered(await followFeed(t.r));
+    const whole = await dueFrame(t.r);
+    expect(textOf(parseFrame(whole.bar))).toContain("PROJECT-SAYS");
+    answered(await done(t.r, { session: SESSION, id: whole.receipt }, true));
+    return t;
+  }
+
+  // [LAW:effects-at-boundaries] What a level view changes is what is drawn:
+  // the frame the feed pushes next draws the level, while the window, pane
+  // and engine the host runs stay the whole bar's.
+  test("a level held between requests reaches the next pushed frame, and the surface stays the whole bar's", async () => {
+    const t = await levelBar();
+    const surface = viewLanes(t.parts, SESSION, null);
+    expect(surface).not.toBeNull();
+
+    // Held and let go with no request between: the turn that wrote the key
+    // ends by settling the view, and the next due frame draws it.
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, askerOf("user"));
+    answered(await followFeed(t.r));
+    const atUser = await dueFrame(t.r, 1);
+    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
+    expect(viewLanes(t.parts, SESSION, null)).toEqual(surface);
+    answered(await done(t.r, { session: SESSION, id: atUser.receipt }, true));
+
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, DISCLOSURE_CLOSED);
+    answered(await followFeed(t.r));
+    const again = await dueFrame(t.r, 2);
+    expect(textOf(parseFrame(again.bar))).toContain("PROJECT-SAYS");
+  });
+
+  // The project's file hands the bar to a tmux pane, and the session follows
+  // that pane. A view at the user level leaves the project's file out, but the
+  // pane still draws the bar, so the statusline still says where it went, and
+  // offers no reset the project's pin would undo.
+  test("a level view hands the bar to the lane the whole bar chooses, and says what a reset leaves", async () => {
+    const t = await levelBar();
+    const { r } = t;
+    const origin = checked(undefined, "level.json5").requested;
+    const config = t.rig.cache.snapshotFor(origin);
+    answered(
+      await handIn(r, {
+        kind: "config",
+        origin,
+        config: {
+          ...config,
+          chain: config.chain.map((layer) =>
+            layer.role === "project"
+              ? {
+                  ...layer,
+                  content: {
+                    kind: "text",
+                    text: JSON.stringify({
+                      globals: { renderer: "tmux" },
+                      segments: { said: { template: "PROJECT-SAYS" } },
+                    }),
+                  },
+                }
+              : layer,
+          ),
+        },
+      }),
+    );
+    answered(
+      await handIn(r, {
+        kind: "viewers",
+        viewers: {
+          [SESSION]: {
+            lanes: {
+              statusline: { subscribers: 1, drawing: true },
+              pane: { subscribers: 1, drawing: true },
+            },
+            pointer: null,
+            shown: true,
+            joined: 1,
+          },
+        },
+      }),
+    );
+    const whole = await dueFrame(t.r, 1);
+    const handoffText = (frame: typeof whole) =>
+      frame.handoff === null ? null : textOf(parseFrame(frame.handoff));
+    expect(handoffText(whole)).toContain("stays chosen by its config");
+    answered(await done(t.r, { session: SESSION, id: whole.receipt }, true));
+
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, askerOf("user"));
+    answered(await followFeed(t.r));
+    answered(
+      await handIn(r, {
+        kind: "viewers",
+        viewers: {
+          [SESSION]: {
+            lanes: {
+              statusline: { subscribers: 1, drawing: true },
+              pane: { subscribers: 1, drawing: true },
+            },
+            pointer: null,
+            shown: true,
+            joined: 1,
+          },
+        },
+      }),
+    );
+    const atUser = await dueFrame(t.r, 2);
+    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
+    expect(handoffText(atUser)).toBe(handoffText(whole));
+  });
+
+  // [LAW:no-ambient-temporal-coupling] A view held is open state, so its
+  // draw starts the menus' idle period; the close that ends it lets the
+  // view go before the same due turn draws the feed's frame.
+  test("the idle close lets a view go, and the frame of its own due turn draws every level", async () => {
+    let parts: MainRendererParts | undefined;
+    const t = await levelBar({
+      ...NO_VERBS,
+      closeIdle: () =>
+        parts!.sessionState.set(SESSION, LEVEL_KEY, DISCLOSURE_CLOSED),
+    });
+    parts = t.parts;
+    t.parts.sessionState.set(SESSION, LEVEL_KEY, askerOf("user"));
+    answered(await followFeed(t.r));
+    const atUser = await dueFrame(t.r, 1);
+    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
+    answered(await done(t.r, { session: SESSION, id: atUser.receipt }, true));
+
+    const closed = await dueFrame(t.r, 1 + 15);
+    expect(textOf(parseFrame(closed.bar))).toContain("PROJECT-SAYS");
+  });
+
+  test.each(["user", "project", "local"] as const)(
+    "a view held at %s draws a menu shown",
+    async (level) => {
+      const { r, parts, rig } = renderer();
+      const context = checked(undefined, "levels.json5");
+      fs.writeFileSync(
+        path.join(dir, "levels.json5"),
+        JSON.stringify({ root: { h: ASKER_GROUPS } }),
+      );
+      await request({ r, rig }, READ, context);
+      rig.sessionState.set(SESSION, LEVEL_KEY, askerOf(level));
+      using setup = setUpRender(parts, takenRequestOf(context), READ, []);
+      const { candidate } = drawRender(
+        parts,
+        setup,
+        LIVE_REQUEST,
+        new Set(),
+        UNFOLLOWED_FEEDS,
+        null,
+      );
+      expect(candidate.frame.menu.shown).toBe(true);
+    },
+  );
+});
+
 describe("the world state the host hands in", () => {
   test("is what the session's view draws from, and a document equal to the held one keeps the held object", async () => {
     const t = renderer();
@@ -1932,7 +2342,10 @@ describe("the world state the host hands in", () => {
       kind: "world-state",
       worldState: {
         ...held,
-        builtins: { ...held.builtins, hostName: { ...ok("elsewhere"), at: AT } },
+        builtins: {
+          ...held.builtins,
+          hostName: { ...ok("elsewhere"), at: AT },
+        },
       },
     });
     const retireSession = t.rig.cache.retireSession.bind(t.rig.cache);
@@ -2023,6 +2436,7 @@ function productionAnswer(
         REQUEST,
         { clientEndsAt: null, gone: () => false },
         [],
+        keepsHost,
       ),
     {
       drain: () =>
@@ -2067,7 +2481,11 @@ describe("the session's config, ahead of its request", () => {
     cleanups.push(() => host.closeWake());
     // Its origin's config was delivered, so the next context opens the view itself.
     const context = checked();
-    const worldState = requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT);
+    const worldState = requestedDocument(
+      t.rig.served.collector,
+      context,
+      TEST_ENVIRONMENT,
+    );
     expect(
       await host.answer(() => ({
         kind: "event",
@@ -2091,6 +2509,7 @@ describe("the session's config, ahead of its request", () => {
       REQUEST,
       { clientEndsAt: null, gone: () => false },
       facts as never,
+      keepsHost,
     );
     expect(kinds).toEqual(["context"]);
     expect(answered.resp).toMatchObject({
@@ -2265,7 +2684,10 @@ describe("the session's config, ahead of its request", () => {
         time,
         hostHeld(rendererOf(), time.monotonic),
         () => {},
-        unfollowedCollector({ subscribed() {}, referenceSession: () => () => {} }),
+        unfollowedCollector({
+          subscribed() {},
+          referenceSession: () => () => {},
+        }),
         {
           ...NO_ACTS,
           configs: {
@@ -2306,7 +2728,12 @@ describe("the session's config, ahead of its request", () => {
       ).click;
       const result = await host.answerClick(session, "desktop", () => ({
         kind: "event",
-        event: { kind: "click", placementSeed: placementSeedOf("test-click"), click, context: heardContextOf(clicked) },
+        event: {
+          kind: "click",
+          placementSeed: placementSeedOf("test-click"),
+          click,
+          context: heardContextOf(clicked),
+        },
       }));
       expect(result).toMatchObject({
         kind: "threw",
@@ -2482,6 +2909,7 @@ describe("two requests of one session at different keys", () => {
           gone: () => false,
         },
         [],
+        keepsHost,
       );
 
     const first = ask("%1", 1);
@@ -2566,6 +2994,7 @@ test("overlapping requests each draw at their own client's width, then a feed an
       id as RequestId,
       { clientEndsAt: null, gone: () => false },
       [],
+      keepsHost,
     );
 
   const first = ask(narrow, 1);
@@ -2599,7 +3028,9 @@ test("overlapping requests each draw at their own client's width, then a feed an
     kind: "ok",
     value: { session: "on %2" },
   });
-  expect(view.source.payload().term.cols).toBe(renderWidth(wide.hints, wide.sighting));
+  expect(view.source.payload().term.cols).toBe(
+    renderWidth(wide.hints, wide.sighting),
+  );
   answered(await followFeed(t.r));
   const feed = await dueFrame(t.r);
   expect(textOf(parseFrame(feed.bar))).toContain(label(wide));
@@ -2610,25 +3041,67 @@ test("overlapping requests each draw at their own client's width, then a feed an
   again.settled(TAKEN);
 });
 
-test("diagnostics use the requesting client's rows or its own default ceiling", async () => {
-  const t = renderer();
-  const current = checked(undefined, "config.json5", { termRows: 18 });
-  await configure(t, current);
-  for (const [terminal, rows] of [
-    [{ termRows: 4 }, 4],
-    [{}, MAX_VIEWER_ROWS],
-  ] as const) {
-    using setup = setUpRender(t.parts, takenRequestOf(current), READ, [], terminal);
-    const { drawn } = drawRender(
-      t.parts,
-      setup,
-      LIVE_REQUEST,
-      new Set(),
-      UNFOLLOWED_FEEDS,
-      null,
+// [LAW:verifiable-goals] Someone who opens the viewer sees all of it, on the
+// statusline Claude Code draws and on a feed's frame alike: every row Claude
+// Code shows of a statusline and no more, the toolbar on the last, and no row
+// past the columns Claude Code keeps, so the scrollbar's column stands.
+describe("the diagnostics viewer stands whole in what Claude Code shows of a statusline", () => {
+  // Flags enough that their one message needs more rows than any bound.
+  const flags = Array.from({ length: 100 }, (_, i) => `--unknown-${i}`);
+  // The open viewer as the statusline draws it and as a feed's frame does.
+  async function viewers(termRows: number, strips: number | undefined) {
+    const terminal = { termCols: 60, termRows };
+    const t = renderer(undefined, undefined, undefined, () => ({
+      ...NO_DISPLAY_ISSUES,
+      ...(strips !== undefined && { stripRows: stripRowsOf(strips) }),
+    }));
+    const current = checked(
+      undefined,
+      "config.json5",
+      terminal,
+      PROJECT,
+      rigHook(),
+      flags,
     );
-    expect(drawn.geometry.rows).toBe(rows);
+    const statusline = async () =>
+      parseFrame(
+        presentOf(answered(await request(t, READ, current)).effects).frame,
+      );
+    const open = viewerLink(await statusline(), "open");
+    const [opens] = effectsOf(open!.url);
+    t.parts.sessionState.set(SESSION, DIAGNOSTICS_VIEWING, opens!.args[2]!);
+    answered(await followFeed(t.r));
+    const feed = parseFrame((await dueFrame(t.r)).bar);
+    return [await statusline(), feed];
   }
+  test.each([
+    ["in the client's terminal", 24, undefined, 7],
+    ["at the viewer's own ceiling", 80, undefined, MAX_VIEWER_ROWS],
+    // The strips' rows bound the bar whatever the client's terminal measures,
+    // which shrinks as a strip trading rows with it grows.
+    ["in the rows the session's strips leave it", 34, 9, 9],
+    ["in strips taller than the client's statusline", 20, 9, 9],
+    ["in a held strip shorter than the client's statusline", 40, 3, 3],
+  ])("%s", async (_, termRows, strips, rows) => {
+    for (const viewer of await viewers(termRows, strips)) {
+      expect(viewer.rows).toHaveLength(rows);
+      expect(plainOf(viewer.rows.at(-1)!.runs)).toContain("[1/1]");
+      // 60 columns less Claude Code's two margins on each side.
+      for (const row of viewer.rows)
+        expect(cellWidth(plainOf(row.runs))).toBe(56);
+      // The scrollbar's column, last in every row, from ▲ to ▼.
+      const scrollbar = viewer.rows.map((row) => plainOf(row.runs).at(-1));
+      expect([scrollbar[0], scrollbar.at(-1)]).toEqual(["▲", "▼"]);
+    }
+  });
+  // Claude Code shows no statusline in a terminal 10 rows tall, so the
+  // viewer takes the one row any bar takes: its toolbar.
+  test("in a terminal too short for a statusline", async () => {
+    for (const viewer of await viewers(10, undefined)) {
+      expect(viewer.rows).toHaveLength(1);
+      expect(plainOf(viewer.rows[0]!.runs)).toContain("[1/1]");
+    }
+  });
 });
 
 describe("a click", () => {
@@ -2637,7 +3110,8 @@ describe("a click", () => {
     verb: string,
     live: CheckedRenderRequest | null = null,
   ): Event => ({
-    kind: "click", placementSeed: placementSeedOf("test-click"),
+    kind: "click",
+    placementSeed: placementSeedOf("test-click"),
     click: { scope: "session", verb, session: SESSION, steps: [] },
     context: live === null ? null : heardContextOf(live),
   });
@@ -2817,10 +3291,13 @@ describe("a click", () => {
     const origin = context.requested;
     const config = t.rig.cache.snapshotFor(origin);
     t.parts.edits.open(SESSION, origin, config, new Map());
-    t.rig.cache.refreshEditedView(SESSION);
+    t.rig.cache.settleViews();
     // The host found the file edited, and a notice beside it. The draft pins
     // the file's text and takes the rest of what the host found.
-    const NOTICE = advisory(["plugin-folder", "sibling"], "a shadowed sibling was found");
+    const NOTICE = advisory(
+      ["plugin-folder", "sibling"],
+      "a shadowed sibling was found",
+    );
     const edited = {
       ...config,
       notices: [NOTICE],
@@ -2887,9 +3364,9 @@ describe("a click", () => {
     );
     const context = checked();
     answered(await contextTurn(t, context));
-    expect(threw(await handIn(t.r, click("act", context))).failure.message).toContain(
-      "no configuration for this click",
-    );
+    expect(
+      threw(await handIn(t.r, click("act", context))).failure.message,
+    ).toContain("no configuration for this click");
     const { discovery } = t.rig.cache.configs;
     discovery.follow([context.requested]);
     const config = discovery.snapshotOf(context.requested);
@@ -2920,9 +3397,9 @@ describe("a click", () => {
     const t = renderer({ ...NO_VERBS, click: acted });
     const context = checked();
     const waiting = answered(await contextTurn(t, context));
-    expect(threw(await handIn(t.r, click("act", context))).failure.message).toContain(
-      "no configuration for this click",
-    );
+    expect(
+      threw(await handIn(t.r, click("act", context))).failure.message,
+    ).toContain("no configuration for this click");
 
     const retired = answered(
       await handIn(t.r, { kind: "retire", session: SESSION }),

@@ -53,7 +53,7 @@ function renderer(): {
   readonly dispose: () => void;
 } {
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   const compiled = registerDslConfig(CONFIG, registry, withoutCheckout("/tmp"));
   return {
     render: (at) =>
@@ -129,10 +129,7 @@ describe("a stored instant is read against the frame's instant", () => {
 
   test("one payload, two frames: each draws its own age and ETA", () => {
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION,
-      "",
-      new SessionState(),
-    );
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     try {
       const compiled = registerDslConfig(BUNDLED, registry, withoutCheckout("/tmp"));
       const draw = (sec: number): string =>
@@ -158,10 +155,7 @@ describe("a stored instant is read against the frame's instant", () => {
 
   test("no commit date reads as no age, and an unused window as no ETA", () => {
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION,
-      "",
-      new SessionState(),
-    );
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     try {
       const compiled = registerDslConfig(BUNDLED, registry, withoutCheckout("/tmp"));
       expect(
@@ -196,7 +190,7 @@ describe("the git label expires at its next visible age", () => {
       root:{h:["clockAge"]},
     }), undefined, DEFAULT_DSL_CONFIG);
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     try {
       const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp"));
       const frame = drawPayload(cfg, compiled, store, registry,

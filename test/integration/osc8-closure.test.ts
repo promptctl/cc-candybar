@@ -71,7 +71,7 @@ function render(src: string, opts: BuildLineOptions): Frame {
   const config = parseAndValidate("<test>", src, ALLOWED);
   const sessionState = new SessionState();
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   return drawPayload(config, compiled, store, registry, {}, instantOf(new Date()), opts).frame;
 }

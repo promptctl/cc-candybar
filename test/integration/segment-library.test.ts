@@ -75,7 +75,7 @@ function rig(width: number, userSegments = "") {
   const sessionState = new SessionState();
   sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   sessionState.set(SID, EDIT_MODE_KEY, "arrange");
   const render = (): Frame =>

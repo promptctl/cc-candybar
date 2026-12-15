@@ -78,7 +78,7 @@ interface Frame {
 function renderer(cfg: ValidatedConfig, session = new SessionState()) {
   handedIn(session, S_ID);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: session });
   const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp"));
   const opts = {
     endcaps: "powerline" as const,

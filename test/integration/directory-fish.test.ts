@@ -83,7 +83,7 @@ function renderDirRaw(paths: DirPaths): Frame {
     root: dirOnlyRoot,
   };
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     const compiled = registerDslConfig(parsed, registry, withoutCheckout(paths.current_dir));
     const basePalette = getThemePalette("textual-dark"!);
@@ -232,7 +232,7 @@ describe("configurability seam: user template override restores full path", () =
       }),
     };
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     try {
       const compiled = registerDslConfig(overridden, registry, withoutCheckout("/Users/bmf/code/cc-candybar"));
       const basePalette = getThemePalette("textual-dark"!);

@@ -1,4 +1,6 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
+import { wholeBar } from "../../src/config/view-level";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -45,6 +47,9 @@ import { parseEffects, VERB_DISPATCH } from "../../src/click/wire";
 import { discoveryNow, linkClick } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { LEVEL_KEY } from "../../src/config/view-level";
+import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
+import { handedIn } from "../helpers/stored-state";
 import { stateDir } from "../../src/daemon/paths";
 import { bareGates } from "../helpers/gates";
 import { configHost, originOf } from "../helpers/config-host";
@@ -97,7 +102,7 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
     },
-    { budgetBytes: byteCountOf(budgetBytes), maxEntries },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(budgetBytes), maxEntries },
   );
   // Run first (cleanups run in reverse): every state the cache serves is torn
   // down before the watchers and git close under it.
@@ -155,6 +160,11 @@ const render = (
     source: SOURCES_NOTHING,
     changed: () => {},
     log: () => {},
+    // Every state drawn here is an entry's whole bar: no view is held.
+    whole: () => ({
+      config: wholeBar(state.config),
+      authoredRoots: state.authoredRoots,
+    }),
   });
   try {
     return drawnBytes(view);
@@ -172,7 +182,7 @@ class ProbeStore extends VariableStore {}
 // of the compile after the registry is disposed.
 const drawAlone = (config: ValidatedConfig, compiled: CompiledConfig): ProbeStore => {
   const store = new ProbeStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   declareDslVariables(config, registry, withoutCheckout(dir), EVERY_SCOPE);
   drawPayload(
     config,
@@ -640,6 +650,53 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   const perLoaded = (heapUsed() - beforeLoads) / N;
   expect(cache.stats).toMatchObject({ compiles: 1, loads: N + 2 });
   expect(perLoaded).toBeLessThan(ENTRY_BYTES + LOAD_BYTES);
+
+  // A level view in a directory whose project file it cuts is one more entry,
+  // drawn from the files beneath the cut. The user's file, which places the
+  // level groups, is every directory's; the cut file sets a setting, which no
+  // compile reads, so the views add no compile; and what they read is the
+  // user's file alone, so they share one load. The session keeps its one
+  // view, which moves onto the level entry.
+  const asking = file("levels.json5", JSON.stringify({ root: { h: ASKER_GROUPS } }));
+  const projects = Array.from({ length: N + 1 }, (_, i) => {
+    const cwd = path.join(dir, `p${i}`);
+    fs.mkdirSync(cwd);
+    const origin = originOf(cwd, cwd, asking);
+    const found = discovery.snapshotOf(origin);
+    cache.configure(origin, {
+      ...found,
+      chain: [
+        ...found.chain,
+        {
+          role: "project",
+          path: path.join(cwd, ".cc-candybar.json5"),
+          content: { kind: "text", text: "{ globals: { padding: 2 } }" },
+          listed: {},
+        },
+      ],
+    });
+    cache.getOrCreate(origin);
+    return origin;
+  });
+  const levelled = (i: number) => {
+    const origin = projects[i]!;
+    const session = sessionIdOf(`p${i}`);
+    handedIn(sessionState, session);
+    sessionState.set(session, LEVEL_KEY, askerOf("user"));
+    {
+      using reference = cache.referenceSession(origin, viewFacts(origin.cwd, session));
+      expect(reference.entry.whole).not.toBe(reference.entry);
+      drawn(reference.view);
+    }
+    cache.retireSession(session);
+  };
+  levelled(0);
+  const { size, loads, compiles } = cache.stats;
+  const beforeLevels = heapUsed();
+  for (let i = 1; i <= N; i++) levelled(i);
+  const perLevel = (heapUsed() - beforeLevels) / N;
+  expect(cache.stats).toMatchObject({ size: size + N, compiles, loads });
+  expect(perLevel).toBeLessThan(ENTRY_BYTES);
 });
 
 // A session clicks through MENU_WALK on its view, drawing after each click as

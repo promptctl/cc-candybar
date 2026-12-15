@@ -21,7 +21,8 @@ import { turnOpenAfter, type ParsedEntry } from "../../utils/transcript-line";
 import {
   readdir as gatedReaddir,
   stat as gatedStat,
-  statStamp,
+  statVersion,
+  type Stamp,
   transcriptVersion,
   type TranscriptWindows,
 } from "../../utils/transcript-fs";
@@ -31,7 +32,6 @@ import type { TranscriptRef } from "../../utils/transcript-types";
 import { SingleFlight } from "../../utils/single-flight";
 import { parseSessionId, type SessionId } from "../foundations/session-id";
 import {
-  ABSENT,
   failed,
   ok,
   PENDING,
@@ -146,7 +146,7 @@ interface SessionRecord {
   days: DayLedgers;
   turnOpen: boolean;
   // The main transcript's stamp at the fold, null while none has been read.
-  transcriptStamp: string | null;
+  transcriptStamp: Stamp | null;
   // null for a session nothing has been folded for.
   transcriptPath: string | null;
 }
@@ -176,7 +176,7 @@ interface SessionSlot {
   readonly ring: SpeedSample[];
   // The transcript stamp the ring's last sample was taken at: one sample per
   // stamp, so a period over an unchanged transcript moves no rate.
-  sampledAt: string | null;
+  sampledAt: Stamp | undefined | null;
   // What the session's last refresh answered, which a draw reads as they
   // stand: the record's ingest — `null` when it worked, else why it failed —
   // and the speed observation it took. Observable, so a view's payload over
@@ -189,7 +189,7 @@ interface SessionSlot {
 // One refresh of a session: the stamp it observed, and the record that
 // refresh answered.
 interface SessionRefresh {
-  readonly stamp: string;
+  readonly stamp: Stamp | undefined;
   readonly record: Promise<Ingested>;
 }
 
@@ -374,7 +374,7 @@ async function foldFile(
 type Refolded = {
   readonly files: Map<string, Folded<FileFold>>;
   readonly unowned: readonly UnownedSidechain[];
-  readonly mainStamp: string | null;
+  readonly mainStamp: Stamp | null;
   // Whether the session's turn is open: the main transcript's fold alone,
   // since a sidechain's entries move no turn (turnOpenAfter).
   readonly turnOpen: boolean;
@@ -660,7 +660,7 @@ export class SessionUsageStore {
     transcript: TranscriptRef,
     by: RefreshTrigger,
   ): SessionLanes {
-    const stamp = statStamp(transcript.path);
+    const stamp = statVersion(transcript.path);
     const refresh: SessionRefresh = {
       stamp,
       record: this.refreshed(sessionId, transcript, stamp, by),
@@ -695,7 +695,7 @@ export class SessionUsageStore {
   private refreshed(
     sessionId: SessionId,
     transcript: TranscriptRef,
-    stamp: string,
+    stamp: Stamp | undefined,
     by: RefreshTrigger,
   ): Promise<Ingested> {
     return this.refreshFlight.run(`${sessionId}:${stamp}`, async () => {
@@ -850,10 +850,11 @@ export class SessionUsageStore {
     transcript: TranscriptRef,
     tally: IngestTally,
     // The transcript's stamp as the caller observed it.
-    stamp: string,
+    stamp: Stamp | undefined,
   ): Promise<Ingested> {
     const existing = this.see(sessionId)?.record ?? emptyRecord();
-    // A record whose main transcript was never read has no stamp to match.
+    // A record whose main transcript was never read has no stamp to match, and
+    // no stamp (`undefined`) matches none.
     if (existing.transcriptStamp === stamp) {
       tally.hits++;
       return ok(existing);
@@ -1033,7 +1034,7 @@ export class SessionUsageStore {
     const agents = found.value;
     for (const line of longLineLog(agents.longLines)) this.log("info", line);
     const newFiles = new Map<string, Folded<FileFold>>();
-    let mainStamp: string | null = null;
+    let mainStamp: Stamp | null = null;
     // [LAW:no-ambient-temporal-coupling] What each file is when it reads
     // absent. The main transcript with no bytes yet keeps its prior fold, and
     // its absence leaves mainStamp empty, so the next render's stamp gate
@@ -1087,7 +1088,7 @@ export class SessionUsageStore {
       const candidates: Array<{
         sessionId: SessionId;
         path: string;
-        stamp: string;
+        stamp: Stamp;
       }> = [];
 
       // [LAW:dataflow-not-control-flow] The agent lists where its

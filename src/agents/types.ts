@@ -126,11 +126,6 @@ export type ClientRelation =
   | { readonly kind: "child" }
   | { readonly kind: "feeder" };
 
-export interface AgentWorkspace {
-  readonly project_dir: string;
-  readonly added_dirs: readonly string[];
-}
-
 // One transcript the today scan found.
 export interface DiscoveredTranscript {
   readonly rawSessionId: string;
@@ -159,6 +154,23 @@ export interface TodayTarget {
   readonly roots: readonly string[];
   readonly format: TranscriptFormat;
   transcripts(fs: TranscriptListing): Promise<readonly DiscoveredTranscript[]>;
+}
+
+// [LAW:types-are-the-program] The facts that start an agent, as values: its
+// program (a name on PATH, or a path), the variables it always starts with,
+// the arguments that start it afresh, the arguments that come before a
+// conversation's id to continue that conversation (null for an agent that
+// cannot continue one), and the flag that passes it one added directory
+// (null for an agent that takes none, which starts without them). Where it
+// starts, its data directory's variable (sessionVariables.dataDir) and the
+// order of it all are the core's to apply, once, for every agent
+// (src/agents/launch.ts).
+export interface AgentLaunch {
+  readonly program: string;
+  readonly env: ReadonlyArray<readonly [name: string, value: string]>;
+  readonly startArgs: readonly string[];
+  readonly resumeArgs: readonly string[] | null;
+  readonly addDirFlag: string | null;
 }
 
 export interface AgentDefinition<Id extends string = string> {
@@ -203,14 +215,12 @@ export interface AgentDefinition<Id extends string = string> {
   // or null for an agent with no one window: its context then reads as
   // tokens with no share of a window, never as another agent's window.
   readonly contextWindow: number | null;
-  // The shell command that resumes the session's conversation, or that starts
-  // the agent again in the session's workspace when no conversation has
-  // started (`conversation` null); null for an agent cc-candybar cannot start.
-  readonly resume:
-    | ((
-        workspace: AgentWorkspace,
-        conversation: string | null,
-        dataDir: string | undefined,
-      ) => string)
-    | null;
+  // What starts the agent, or null for an agent cc-candybar cannot start.
+  readonly launch: AgentLaunch | null;
 }
+
+// [LAW:types-are-the-program] An agent cc-candybar can start: its launch
+// facts, and the variables they set, from its one definition.
+export type LaunchableAgent = Pick<AgentDefinition, "sessionVariables"> & {
+  readonly launch: AgentLaunch;
+};

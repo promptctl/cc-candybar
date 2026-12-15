@@ -55,11 +55,7 @@ function draw(src: string, hookData: Record<string, unknown>) {
   const config = parseAndValidate("<test>", src, ALLOWED);
   const sessionState = new SessionState();
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(
-    store, SAMPLE_REGION,
-    config.globals.default_empty_value,
-    sessionState,
-  );
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: config.globals.default_empty_value ?? "", sessionState });
   try {
     const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     return drawPayload(

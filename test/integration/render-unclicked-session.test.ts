@@ -48,7 +48,7 @@ const SRC = `{
 test("a session that has never clicked draws the declared preset and style, not the floors", () => {
   const config = parseAndValidate("<omitted>", SRC, new Set([THEME_FLOOR]));
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     const at = instantOf(new Date());

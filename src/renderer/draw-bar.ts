@@ -86,6 +86,7 @@ import {
   modeInForce,
   modeIsOpen,
 } from "../config/click-mode.js";
+import { LEVEL_KEY, viewHeld, viewLevelOf } from "../config/view-level.js";
 import type { FeedDraw, Feeds } from "./feeds.js";
 import { sampleFeedScene } from "./feed-scene.js";
 import type { TurnTime } from "./turn-time.js";
@@ -116,6 +117,7 @@ import {
   diagnosticPanel,
   type DiagnosticGeometry,
 } from "../render/diagnostics.js";
+import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
@@ -289,11 +291,13 @@ export function viewLanes(
   const { renderCache } = parts;
   using reference = renderCache.referenceView(sessionId);
   if (reference === null) return null;
+  // [LAW:effects-at-boundaries] Only the whole bar's committed settings
+  // declare a live host surface. A draft changes the bar's preview until
+  // Save lands, and a level view changes what is drawn, never which window,
+  // pane or engine draws it: with no draft, the view's own resolution of the
+  // whole bar, which its draw selects its lane by.
   if (committed === null)
-    return declaredLane(reference.view.source.effective());
-
-  // [LAW:effects-at-boundaries] Only committed settings declare a live
-  // host surface. A draft changes the bar's preview until Save lands.
+    return declaredLane(reference.view.source.wholeEffective());
   const { config, authoredRoots } = committed.state;
   return declaredLane(
     resolveEffectiveGlobals(
@@ -555,8 +559,10 @@ export function drawRender(
   const settled = view.source.effective();
   const failure = view.source.failure();
   const document = view.source.facts();
-  // The lane the session's renderer selects, as drawn.
-  const declared = declaredLane(settled);
+  // [LAW:one-source-of-truth] The lane the session's renderer selects, by
+  // the whole bar: a level view changes what is drawn, never which engine
+  // draws it, so the host's surface (`viewLanes`) and the draw agree.
+  const declared = declaredLane(view.source.wholeEffective());
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
   const transition =
@@ -613,10 +619,24 @@ export function drawRender(
     terminal === undefined
       ? payload.term.cols
       : renderWidth(terminal, view.source.sighting());
+  // [LAW:one-source-of-truth] One bound for every surface: the rows Claude
+  // Code shows of a statusline in the client's terminal, or, while the
+  // session's strips bound the bar, the rows they leave it, which hold still
+  // as a strip grows and shrinks.
   const rows = viewerRowCap(
-    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+    statuslineBound(
+      terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+      document.displays.stripRows,
+    ),
   );
-  noteFacts(facts, { width: String(width) });
+  // [LAW:nothing-unseen] The rows the viewer may draw beside its width, and
+  // the strips' rows that set them while strips bound the bar, so a viewer
+  // cut short reads off its draw.
+  noteFacts(facts, {
+    width: String(width),
+    rows: String(rows),
+    strips: String(document.displays.stripRows ?? "-"),
+  });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every
   // render inside its hold, and past it by a request until an answer has
@@ -834,6 +854,10 @@ export function drawRender(
   const mode = modeInForce(
     sessionState.get(sessionId, CLICK_MODE_KEY),
     surfaceOf(pointer),
+  );
+  // The bar drawn holds the level group of any level it is drawn at.
+  const levelHeld = viewHeld(
+    viewLevelOf(sessionState.get(sessionId, LEVEL_KEY), state.config),
   );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),
@@ -1157,10 +1181,13 @@ export function drawRender(
         copies,
         menu: {
           tick: readings.tick,
-          // [LAW:no-ambient-temporal-coupling] A click mode the user left on
-          // is open state as a menu is: the same idle period ends it.
+          // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
+          // and a level view held, are open state as a menu is: the same idle
+          // period ends them.
           shown:
-            frame.rows.some((row) => row.kind === "menu") || modeIsOpen(mode),
+            frame.rows.some((row) => row.kind === "menu") ||
+            modeIsOpen(mode) ||
+            levelHeld,
           timeoutS: effective.menuTimeout,
         },
       },
@@ -1416,15 +1443,19 @@ export function deliver(
 // one list, and its click opens the one viewer: while it is open the statusline
 // shows it, the same body the lanes draw.
 function statuslineOf(
-  { sessionId, state, view, entry }: RenderSetup,
+  { sessionId, view, entry }: RenderSetup,
   drawn: DrawnBar,
   elsewhere: Lane | null,
   guarded?: boolean,
 ): Frame {
   if (elsewhere === null || drawn.viewerOpen) return drawn.body;
 
-  const effective = view.source.effective();
-  const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  // [LAW:one-source-of-truth] What a reset leaves is the whole bar's, as
+  // the lane it hands off to is: a view leaves out files a reset keeps.
+  const effective = view.source.wholeEffective();
+  const defaultAfterReset = entry.whole.state.rendererAfterReset.get(
+    effective.preset,
+  );
   // [LAW:no-silent-failure] The reset defaults hold one entry for each preset
   // the config resolves, so a missing one is a broken load, said as one
   // rather than drawn as some renderer.

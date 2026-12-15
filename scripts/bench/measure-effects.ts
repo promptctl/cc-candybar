@@ -125,7 +125,7 @@ const config = parseAndValidate(
 );
 const state = new SessionState();
 const store = new VariableStore(systemTimekeeper);
-const registry = new SourceRegistry(store, SAMPLE_REGION, "", state);
+const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: state });
 // Feed every display tick to the renderer. Neighboring palette bins and held
 // rows depend on the preceding sample, including during the settling period.
 const hz = 120;

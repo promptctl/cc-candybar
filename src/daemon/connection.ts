@@ -26,7 +26,7 @@ import {
   makeFrameReader,
   type Inbound,
 } from "./foundations/protocol";
-import { replyOf, type HandledRequest, type Reply } from "./reply.js";
+import { replyOf, STAY_UP, type HandledRequest, type Reply } from "./reply.js";
 import { type Lane } from "../config/lanes.js";
 import type { PointerOwner } from "./frame-feed.js";
 import { newestWins } from "../utils/newest-wins.js";
@@ -44,8 +44,8 @@ export type ConnectionDaemon = Pick<
 
 // What an answer owes its sender once its fate is known: the exit it carries,
 // and whether the client took it.
-type Owed = Pick<Reply, "exitAfterFlush" | "settled">;
-const OWES_NOTHING: Owed = { exitAfterFlush: null, settled: NOTHING_TO_SETTLE };
+type Owed = Pick<Reply, "afterFlush" | "settled">;
+const OWES_NOTHING: Owed = { afterFlush: STAY_UP, settled: NOTHING_TO_SETTLE };
 
 // [LAW:types-are-the-program] A connection's one state.
 // - `awaiting`: no frame yet; a client is taken to wait.
@@ -419,10 +419,8 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       // [LAW:no-silent-failure] Said, because a daemon told to exit is
       // staying up.
       case "drop":
-        daemon.log(
-          act.owed.exitAfterFlush === null ? "info" : "warn",
-          `${act.owed.exitAfterFlush === null ? act.what : "exit-after-flush"} dropped: ${act.lost.lost}`,
-        );
+        const [level, what] = act.owed.afterFlush.dropped(act.what);
+        daemon.log(level, `${what} dropped: ${act.lost.lost}`);
         return act.owed.settled(act.lost);
       case "attach-pane":
         return attachPane(act.hello);
@@ -438,7 +436,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   }
 
   // [LAW:no-ambient-temporal-coupling] The one write to the socket, which ends
-  // the stream. exitAfterFlush (an exit code; null = stay up) is performed by
+  // the stream. The reply's after-flush (an exit, or nothing) is performed by
   // sock.end's completion callback, which Node invokes on 'finish' OR 'error' —
   // a total signal. A peer that vanished mid-flush still settles, so the exit
   // wish can never be stranded on a dead socket, and a live peer always has
@@ -449,11 +447,8 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   //
   // A reply comes framed (reply.ts `replyOf`): one too big to send is already
   // its RENDER_FAILED, so a client is never left on a stream nothing answers.
-  function send({ frame, unsent, exitAfterFlush, settled }: Reply): void {
-    const settle =
-      exitAfterFlush === null
-        ? undefined
-        : (): void => daemon.exit(exitAfterFlush);
+  function send({ frame, unsent, afterFlush, settled }: Reply): void {
+    const settle = (): void => afterFlush.perform(daemon.exit);
     // [LAW:no-silent-failure] Said in the daemon's log as well as to the
     // client: a render's event records the failure, but no other reply
     // writes an event.
@@ -472,7 +467,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
               ? lostAt(phase, err.code ?? err.message, err)
               : TAKEN,
         );
-        settle?.();
+        settle();
       });
     } catch (e) {
       // [LAW:no-silent-failure] The response is lost (socket already torn
@@ -485,7 +480,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
           e as NodeJS.ErrnoException,
         ),
       );
-      settle?.();
+      settle();
     }
   }
 
@@ -636,6 +631,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       },
       refused: (resp) => on({ kind: "refused", answer: replyOf(resp) }),
       drawing: () => true,
+      display: { kind: "over-session" },
     });
     on({ kind: "attached", unsubscribe });
   }

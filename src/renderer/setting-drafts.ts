@@ -15,6 +15,7 @@
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import { isPlacementSetting } from "../config/placement-identity.js";
+import type { WholeBar } from "../config/view-level.js";
 import {
   rangeOf,
   settingOrderProblems,
@@ -205,7 +206,9 @@ export function visibleSettings(
   return values;
 }
 
-// Every setting the session renders differently from the config file. The
+// Every setting the session renders differently from `config`, the bar its
+// picks are drawn over: the whole bar, or the bar at the level a save writes.
+// The
 // preset is the layer every other field resolves through, so the preset
 // compares against the file alone and every other field against the file
 // under the preset the save lands — the bar a fresh session opens on after
@@ -235,32 +238,30 @@ function landingKey(
     : field;
 }
 
-// Where a durable click on `key` lands for this session, and the globals the
-// file renders there — what a stepper steps from while the landing key is
-// unset. A globals field lands in the layer that wins under the preset the
-// session renders, as a save's does; every other persist key names its own
-// place.
-export interface DurableLanding {
-  readonly key: string;
-  readonly globals: Globals;
-}
-
+// Where a durable click on `key` lands in a file for this session. A globals
+// field lands in the layer that wins under the preset the whole bar renders,
+// since the file is read by the whole bar whatever level a view draws; every
+// other persist key names its own place. A save lands by the bar it was drawn
+// on instead, because it promises that bar holds its picks.
 export function durableLanding(
-  config: DslConfig,
+  whole: WholeBar,
   sessionPick: (key: string) => string | null,
   key: string,
-): DurableLanding {
-  // [LAW:one-source-of-truth] The preset the session renders, as the render
-  // resolves it.
-  const preset = presetOf(config, sessionPick).value;
+): string {
   const target = parsePersistTarget(key);
-  return {
-    key:
-      target?.scope === "globals"
-        ? landingKey(config, preset, target.field)
-        : key,
-    globals: presetGlobals(config, preset),
-  };
+  return target?.scope === "globals"
+    ? landingKey(whole, presetOf(whole, sessionPick).value, target.field)
+    : key;
+}
+
+// [LAW:one-source-of-truth] The globals `config` renders under the preset
+// the session renders there, as the render resolves it: what a stepper steps
+// from while the layer it writes leaves its field unset.
+export function renderedGlobals(
+  config: DslConfig,
+  sessionPick: (key: string) => string | null,
+): Globals {
+  return presetGlobals(config, presetOf(config, sessionPick).value);
 }
 
 // ─── A placement's settings (brandon-segment-settings-i4n.g64) ─────────────
@@ -421,7 +422,7 @@ export interface PresetSnapshot {
 }
 
 export function presetSnapshot(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): PresetSnapshot {
   const session = sessionGlobals(config, sessionPick);
@@ -496,7 +497,7 @@ function themeOwnLook(config: DslConfig, theme: string): EffectiveGlobals {
 // into a default every preset wears, and a file's `globals.shade` would offer
 // a save on every theme that could never take effect.
 export function themeDefaultSave(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): ThemeDefaultSave {
   const session = sessionGlobals(config, sessionPick);
@@ -570,27 +571,32 @@ export function fileHeldSettings(raw: RawDslConfig): ReadonlySet<string> {
   );
 }
 
-// [LAW:one-source-of-truth] How many drafts a save writes, settings and
-// placements alike: what the save cell counts, and what an edit has to keep.
-export function unsavedCount(
+// [LAW:one-source-of-truth] The session key of every pick that differs from
+// the bar `config`, settings and placements alike: against the bar a session
+// draws, what the save cell counts, a save from it writes and its promise
+// leaves; against the whole bar, what an edit has to keep.
+export function draftKeys(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
-): number {
-  return (
-    settingDrafts(config, sessionPick).length +
-    placementDrafts(config, sessionPick).length
-  );
+): readonly string[] {
+  return [
+    ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
+    ...placementDrafts(config, sessionPick).map((p) => p.key),
+  ];
 }
 
 // [LAW:one-source-of-truth] What the menu's save cell counts and its controls
-// mark: every draft a save writes, settings and placements alike, and, per
-// setting, whether its reset would change anything — the session holds a
-// draft for it or the file holds a value for it (`fileHeld`, from
-// fileHeldSettings over the file's raw parse), exactly the layers the reset
-// clears (brandon-menu-ia-q30.nk8). A value the active preset pins is neither,
-// so it is not marked: a reset could not move it.
+// mark: every draft a save at the level `drawn` is cut at writes, settings and
+// placements alike, so the cell counts what its confirm writes whichever
+// level the view holds; and, per setting, whether its reset would change
+// anything — the session holds a draft for it against the whole bar or the
+// file holds a value for it (`fileHeld`, from fileHeldSettings over the
+// file's raw parse), exactly the layers the reset clears
+// (brandon-menu-ia-q30.nk8). A value the active preset pins is neither, so it
+// is not marked: a reset could not move it.
 export function settingCounts(
-  config: DslConfig,
+  config: WholeBar,
+  drawn: DslConfig,
   fileHeld: ReadonlySet<string>,
   sessionPick: (key: string) => string | null,
 ): SettingCounts {
@@ -603,7 +609,7 @@ export function settingCounts(
   );
   const themeDefault = themeDefaultSave(config, sessionPick);
   return {
-    unsaved: unsavedCount(config, sessionPick),
+    unsaved: draftKeys(drawn, sessionPick).length,
     resettable,
     themeDefault:
       themeDefault.kind === "look" && themeDefault.differs

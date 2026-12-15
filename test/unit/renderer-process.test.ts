@@ -17,6 +17,7 @@ import {
   backoffMs,
   processRenderer,
   rendererNodeArgs,
+  type EngineOwner,
   type RendererLink,
   type RendererProcess,
 } from "../../src/daemon/renderer-process";
@@ -87,7 +88,10 @@ const RENDERER_BOOT = {
   memoryLimitBytes: byteCountOf(1),
 } satisfies Extract<HostLine, { kind: "boot" }>["boot"];
 
-function rig(start: () => Promise<void> = async () => {}) {
+function rig(
+  start: () => Promise<void> = async () => {},
+  engine: EngineOwner = { engine: "node" },
+) {
   const clock: HeldClock = heldClock(new Date("2026-11-15T00:00:00Z"));
   const children: Child[] = [];
   const logs: string[] = [];
@@ -151,6 +155,7 @@ function rig(start: () => Promise<void> = async () => {}) {
     entry: "/app/index.mjs",
     cwd: "/state",
     heapCapMb: 512,
+    ...engine,
     name: DEFAULT_RENDERER_NAME,
     boot: () => RENDERER_BOOT,
   });
@@ -710,6 +715,20 @@ describe("a renderer process's end", () => {
       expect.stringMatching(/^renderer main\[1\] stopped answering/),
     ]);
   });
+});
+
+// Its window helper is the filesystem's, so a running one is the process
+// tier's: here the engine is not running, as a suspended one is not.
+test("a window engine not running takes a tmux view change and its panels without a word", () => {
+  const { link, logs } = rig(async () => {}, {
+    engine: "webkit",
+    panel: { reset: () => {}, geometry: () => {}, input: () => {} },
+  });
+  if (link.kind !== "window") throw new Error("a webkit link places windows");
+  link.suspend();
+  link.configure("s1", { kind: "clients", clients: [] });
+  link.panels(["s1"]);
+  expect(logs).toEqual([]);
 });
 
 test("a failed restoration ends that generation and starts its successor after backoff", async () => {

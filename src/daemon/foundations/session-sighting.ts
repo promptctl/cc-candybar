@@ -30,7 +30,7 @@ export interface SessionSighting {
   readonly workspace: {
     readonly currentDir: string;
     readonly projectDir: string;
-    readonly addedDirs?: readonly string[];
+    readonly addedDirs: readonly string[];
   };
   // Absent while the agent has no model chosen (a tick before any
   // conversation).
@@ -191,9 +191,9 @@ export function sightingOfHook(
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...(hook.workspace.added_dirs !== undefined && {
-        addedDirs: hook.workspace.added_dirs,
-      }),
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? [],
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
     // as none chosen yet, and checks both strings otherwise.

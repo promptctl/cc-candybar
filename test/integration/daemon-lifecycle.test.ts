@@ -35,6 +35,7 @@ test("a renderer restart restores live sessions beyond the feed's request histor
     start(own) {
       restart = own.start;
       return {
+        kind: "windowless",
         renderer: hostHeld(
           {
             answer: async ({ event }) => {
@@ -70,6 +71,7 @@ test("a renderer restart restores live sessions beyond the feed's request histor
         ),
         serve: () => {},
         arm: () => {},
+        suspend: () => {},
         restart: () => own.start(),
         beginClose: () => "closing",
         close: async () => {},
