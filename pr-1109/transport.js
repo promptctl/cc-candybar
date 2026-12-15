@@ -129140,14 +129140,6 @@ var systemWatchDirectory = (directory, recursive, changed) => fs_default.watch(
   { persistent: false, recursive },
   (_event, name) => changed(name)
 );
-var noCounters = () => ({
-  watchersOpened: 0,
-  watchersClosed: 0,
-  watchRefusals: 0,
-  watchErrors: 0,
-  dirWatchesOpened: 0,
-  dirWatchesClosed: 0
-});
 function folded(window2, next3) {
   if (next3.kind === "failed") return next3;
   if (window2.kind !== "changed") return window2;
@@ -129197,7 +129189,7 @@ var WatcherRegistry = class {
   constructor(opts) {
     this.clock = opts.clock;
     this.watchDirectory = opts.watchDirectory;
-    this.counters = opts.counters ?? noCounters();
+    this.counters = opts.counters;
     this.logger = opts.logger ?? defaultLogger;
     this.nodeWalksTrees = opts.nodeWalksTrees ?? process_default.platform === "linux";
   }
