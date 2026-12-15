@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
@@ -6,7 +6,8 @@ import { route } from "../../examples/plugins/service/app.mjs";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Files, Guide } from "../guide-api";
 import { openSession, type Page, type View } from "./session";
-import { Target } from "./inspect";
+import { Target, Picker } from "./inspect";
+import { Tour } from "./tour";
 import { Engine } from "./engine";
 
 hljs.registerLanguage("xml", xml);
@@ -119,6 +120,7 @@ interface Props {
 
 export function Qwen({ guide, files, reset }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const picking = useContext(Picker);
   const session = useRef<ReturnType<typeof openSession> | null>(null);
   const [view, show] = useState<View>();
   const [error, fail] = useState("");
@@ -146,7 +148,23 @@ export function Qwen({ guide, files, reset }: Props) {
     <div className="lab">
       <div className="lab-tools">
         <strong>~/afterglow</strong>
-        {view?.progress && <span role="status">{view.progress}</span>}
+        <Tour available={ready && !picking} />
+        <Target area="model">
+          <button
+            className="load-model"
+            onClick={() => void session.current?.load()}
+            disabled={!ready || !navigator.gpu || view?.loaded || !!view?.progress}
+          >
+            {!navigator.gpu
+              ? "Qwen unavailable"
+              : view?.loaded
+                ? "Qwen ready"
+                : view?.progress || "Load Qwen"}
+          </button>
+        </Target>
+        <span className="model-note" role="status">
+          {!navigator.gpu ? "Requires WebGPU" : view?.loaded ? view.progress || "Local" : "WebGPU · ~870 MB"}
+        </span>
         {Object.entries({
           "/logs": "Logs",
           "/health": "/health",

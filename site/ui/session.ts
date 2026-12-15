@@ -1,3 +1,4 @@
+import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, routes, tests } from "../../examples/plugins/service/app.mjs";
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type Inspection } from "../repair";
@@ -16,6 +17,7 @@ export interface View {
   draft?: string;
   previous?: string;
   progress: string;
+  loaded: boolean;
 }
 
 const commands = {
@@ -45,7 +47,7 @@ export function openSession(
   guide: Guide,
   files: Files,
   show: (view: View) => void,
-  connect: (progress: (text: string) => void) => Pick<Engine, "infer" | "stop">,
+  connect: (progress: (text: string) => void) => Pick<Engine, "infer" | "stop" | "load" | "ready">,
 ) {
   let service = launch(guide, files);
   let page: Page | null = null;
@@ -65,6 +67,7 @@ export function openSession(
         draft,
         previous,
         progress,
+        loaded: model.ready,
       });
   }
   function publish() {
@@ -159,7 +162,8 @@ export function openSession(
       return;
     }
     if (message.length > 600) return write("Use at most 600 characters per message.", "error");
-    working("Thinking…");
+    if (progress) return write("Qwen is still loading. Send your request when it’s ready.", "note");
+    working(model.ready ? "Thinking…" : "Loading…");
     try {
       const notes = await turn(
         message,
@@ -207,6 +211,18 @@ export function openSession(
   return {
     navigate,
     interrupt,
+    async load() {
+      if (closed || progress || model.ready) return;
+      working("Loading…");
+      try {
+        await model.load();
+        if (!closed) shell?.write("Qwen ready · type a request and press Enter.", "success");
+      } catch (error) {
+        if (!closed) shell?.write(diagnosticMessage(error), "error");
+      } finally {
+        working("");
+      }
+    },
     // [LAW:decomposition] The site and monitor are live while xterm loads.
     attach(mount: (run: (message: string) => Promise<void>, stop: () => void) => Shell) {
       const console = mount((message) => execute(message, console.write), interrupt);
@@ -214,7 +230,7 @@ export function openSession(
       console.write("INBOX   ·   Box office", "heading");
       console.write("“" + incident + "”");
       console.write("\nMessage Qwen or type /help.", "note");
-      console.write("WebGPU · ~870 MB on first message", "note");
+      console.write("WebGPU · ~870 MB on first load", "note");
       console.begin();
     },
     submit(command: string) {

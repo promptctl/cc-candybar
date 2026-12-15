@@ -28,6 +28,7 @@ export interface InferenceRequest {
   document?: boolean;
 }
 export type Report =
+  | {type:"ready"}
   | { type: "loading"; text: string; progress: number }
   | { type: "chunk"; text: string }
   | {
