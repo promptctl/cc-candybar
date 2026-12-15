@@ -4,7 +4,7 @@
 
 ## Take the on-call shift
 
-Doors open in an hour. Nobody can get tickets. Try the site, open a reading in Candybar and decide what to investigate. **Tour** shows you around and keeps your current project intact. You can skip it or replay it at any time.
+Doors open in an hour. Nobody can get tickets. On your first visit, click anywhere inside the blue outline for a three-step tour, or choose **Skip tour** to start working. **Tour** replays it without changing the project or loading Qwen. Try the site, open a reading in Candybar and decide what to investigate.
 
 The homepage is a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. The read-only editor shows the file behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
 
@@ -15,7 +15,7 @@ Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) term
 | Reading | What opens |
 |---|---|
 | Server | Recent requests and routes. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server. |
-| Boot | The log behind the warning and error counts, including a failed start. Each start replaces the log and begins a new probe history. |
+| Boot | The startup log. Boot shows warning and error counts when present, or **Clean** after a successful start with neither. Each start replaces the log and begins a new probe history. |
 | /health | A new request with its status and body, or an offline message. It counts once alongside the automatic probes. |
 | Tests | The last individual results. Select **Run tests** in the expanded reading for a fresh run against the saved file. |
 | Activity | Qwen’s latest tool, its target and any returned result. A check marks a returned call. Its result may include failing tests. **Stop Qwen** interrupts a busy model and discards an unfinished draft. |

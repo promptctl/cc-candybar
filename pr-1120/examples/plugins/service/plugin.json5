@@ -24,7 +24,12 @@
     },
     startup: {
       description: "Warnings and errors during startup",
-      template: '{{ with .self.data }}{{ action "self.logs" (printf "Boot · %v warn · %v err ↗" .warnings .errors) }}{{ end }}',
+      template: '{{ with .self.data }}\
+        {{- $result := ternary "Clean" "Logs" (eq .state "running") -}}\
+        {{- if and .warnings .errors }}{{ $result = printf "%v warn · %v err" .warnings .errors }}\
+        {{- else if .warnings }}{{ $result = printf "%v warn" .warnings }}\
+        {{- else if .errors }}{{ $result = printf "%v err" .errors }}{{ end -}}\
+        {{- action "self.logs" (printf "Boot · %s ↗" $result) }}{{ end }}',
       bg: '{{ if .self.data.errors }}error{{ else if .self.data.warnings }}warning{{ else }}{{ tint }}{{ end }}',
     },
     health: {

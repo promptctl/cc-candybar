@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "c0ea075085156e806dfea1617d65eb9aabeef492",
-      "timestamp": "2026-12-15T20:22:28.582Z",
+      "sha": "b57f75e06e9ec79c7dc70146474648d867883403",
+      "timestamp": "2026-12-15T22:07:07.420Z",
       "commits": [
         {
-          "sha": "c0ea075085156e806dfea1617d65eb9aabeef492",
+          "sha": "b57f75e06e9ec79c7dc70146474648d867883403",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T13:21:08-07:00",
-          "message": "Merge 4788fc56a7fdad255619d78a88e22d583ce7e1eb into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T15:05:50-07:00",
+          "message": "Merge 64206a944b4b5be5bd9c2271721c5f16fa9b8821 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "64206a944b4b5be5bd9c2271721c5f16fa9b8821",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T15:05:39-07:00",
+          "message": "feat(site): start a three-step tour on demand over a full-width terminal\n\nThe first click belongs to the workspace, including the embedded site. Anchor four labels to the live panes and Candybar cells. Keep the app and source side by side beneath one terminal, fit the two-row statusline at 96 columns, and cover the installed service readings. (candybar-live-bar-61r6.y8x)\n"
         },
         {
           "sha": "4788fc56a7fdad255619d78a88e22d583ce7e1eb",
