@@ -97770,7 +97770,7 @@ function makeRangeValidator(min2, max2, label3) {
     return { ok: true, value: String(clamped) };
   };
 }
-function mergeKeySpecs(key, specs, noun = "state") {
+function mergeKeySpecs(key, specs, space) {
   const ranges = specs.filter((s) => s.kind === "range");
   const hasInt = specs.some((s) => s.kind === "int");
   const allowed = specs.flatMap(
@@ -97781,7 +97781,7 @@ function mergeKeySpecs(key, specs, noun = "state") {
     const { domain: domain2 } = parsed2;
     if (hasInt || ranges.length || specs.some((s) => s.kind === "domain" && s.domain.parse !== domain2.parse)) {
       throw new Error(
-        `${noun} action table: key "${key}" is declared with incompatible value domains`
+        `${space.noun} action table: key "${key}" is declared with incompatible value domains`
       );
     }
     const outside = allowed.find(
@@ -97789,7 +97789,7 @@ function mergeKeySpecs(key, specs, noun = "state") {
     );
     if (outside !== void 0) {
       throw new Error(
-        `${noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
+        `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain2.description})`
       );
     }
     return parsed2;
@@ -97800,12 +97800,12 @@ function mergeKeySpecs(key, specs, noun = "state") {
   const nonInt = allowed.filter((v) => !INT_RE.test(v));
   if (nonInt.length > 0) {
     throw new Error(
-      `${noun} action table: key "${key}" is an integer spec (a paged cursor or a bounded value) but a click writes non-integer value(s) to it (${nonInt.join(", ")}). A ${noun} key has one key shape \u2014 point that click at a distinct key, or write an integer.`
+      `${space.noun} action table: key "${key}" is an integer spec (a paged cursor or a bounded value) but a click writes non-integer value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key shape \u2014 point that click at a distinct key, or write an integer.`
     );
   }
   if (hasInt && ranges.length > 0) {
     throw new Error(
-      `${noun} action table: key "${key}" is declared as both a paged cursor (int) and a bounded value (range) \u2014 a ${noun} key has one key shape. Use distinct keys.`
+      `${space.noun} action table: key "${key}" is declared as both a paged cursor (int) and a bounded value (range) \u2014 a ${space.noun} key has one key shape. Use distinct keys.`
     );
   }
   if (ranges.length > 0) {
@@ -97817,37 +97817,42 @@ function mergeKeySpecs(key, specs, noun = "state") {
     });
     if (outOfRange.length > 0) {
       throw new Error(
-        `${noun} action table: key "${key}" is a bounded range [${min2},${max2}] but a click writes out-of-range value(s) to it (${outOfRange.join(", ")}). The range gate would clamp them, storing a different value than the click renders \u2014 write an in-range integer, or point that click at a distinct key.`
+        `${space.noun} action table: key "${key}" is a bounded range [${min2},${max2}] but a click writes out-of-range value(s) to it (${outOfRange.join(", ")}). The range gate would clamp them, storing a different value than the click renders \u2014 write an in-range integer, or point that click at a distinct key.`
       );
     }
     return { kind: "range", min: min2, max: max2 };
   }
   return { kind: "int" };
 }
-function wireForNoun(noun) {
-  return noun === "config" ? "set-config" : "set-state";
-}
-function validatorForSpec(key, spec, noun) {
-  if (spec.kind === "domain") {
-    const { parse: parse3, description } = spec.domain;
-    return (raw) => {
-      const value = parse3(raw);
-      return value === null ? {
-        ok: false,
-        reason: `${noun} "${key}" expects ${description}, got ${JSON.stringify(raw)}`
-      } : { ok: true, value };
-    };
+var STATE_KEYS = { noun: "state", wire: VERB_SET_STATE };
+var CONFIG_KEYS = { noun: "config", wire: VERB_SET_CONFIG };
+function validatorForSpec(key, spec, space) {
+  switch (spec.kind) {
+    case "domain":
+      return (raw) => {
+        const value = spec.domain.parse(raw);
+        return value === null ? {
+          ok: false,
+          reason: `${space.noun} "${key}" expects ${spec.domain.description}, got ${JSON.stringify(raw)}`
+        } : { ok: true, value };
+      };
+    case "int":
+      return makeIntValidator(`menu page "${key}"`);
+    case "range":
+      return makeRangeValidator(
+        spec.min,
+        spec.max,
+        `${space.noun} stepper "${key}"`
+      );
+    case "allow-list":
+      return makeAllowListValidator(
+        spec.allowed,
+        `${space.noun} "${key}"`,
+        space.wire
+      );
   }
-  if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
-  if (spec.kind === "range")
-    return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
-  return makeAllowListValidator(
-    spec.allowed,
-    `${noun} "${key}"`,
-    wireForNoun(noun)
-  );
 }
-function mergeContributions(contributions, noun = "state") {
+function mergeContributions(contributions, space) {
   const byKey = /* @__PURE__ */ new Map();
   for (const { key, spec } of contributions) {
     const specs = byKey.get(key);
@@ -97856,10 +97861,10 @@ function mergeContributions(contributions, noun = "state") {
   }
   return [...byKey].map(([key, specs]) => ({
     key,
-    spec: mergeKeySpecs(key, specs, noun)
+    spec: mergeKeySpecs(key, specs, space)
   }));
 }
-function createGate(baseline, daemonWide, derived3, noun) {
+function createGate(baseline, daemonWide, derived3, space) {
   const validators = new Map(Object.entries(baseline));
   const ranges = /* @__PURE__ */ new Map();
   const daemonKeys = new Set(daemonWide.map((d) => d.key));
@@ -97871,7 +97876,7 @@ function createGate(baseline, daemonWide, derived3, noun) {
   for (const { key, spec } of derived3) {
     if (daemonKeys.has(key) && spec.kind !== "allow-list") {
       throw new Error(
-        `${noun} gate: key "${key}" is written by the daemon's own links as one of a list of values, and cannot be declared as ${domain2[spec.kind]}. Use a distinct key.`
+        `${space.noun} gate: key "${key}" is written by the daemon's own links as one of a list of values, and cannot be declared as ${domain2[spec.kind]}. Use a distinct key.`
       );
     }
   }
@@ -97882,17 +97887,17 @@ function createGate(baseline, daemonWide, derived3, noun) {
     })),
     ...derived3
   ];
-  for (const { key, spec } of mergeContributions(contributions, noun)) {
+  for (const { key, spec } of mergeContributions(contributions, space)) {
     if (clickValue.parse(key) === null)
       throw new Error(
-        `${noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`
+        `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`
       );
     if (Object.hasOwn(baseline, key)) {
       throw new Error(
-        `${noun} gate: key "${key}" is a built-in ${noun} key and cannot be re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`
+        `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`
       );
     }
-    validators.set(key, validatorForSpec(key, spec, noun));
+    validators.set(key, validatorForSpec(key, spec, space));
     if (spec.kind === "range") {
       ranges.set(key, { min: spec.min, max: spec.max });
     }
@@ -97903,13 +97908,13 @@ function createGate(baseline, daemonWide, derived3, noun) {
       if (!validator) {
         return {
           ok: false,
-          reason: `unknown ${noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`
+          reason: `unknown ${space.noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`
         };
       }
       if (clickValue.parse(rawValue) === null)
         return {
           ok: false,
-          reason: `${noun} value is required and ${clickValue.rule}`
+          reason: `${space.noun} value is required and ${clickValue.rule}`
         };
       return validator(rawValue);
     },
@@ -97917,14 +97922,14 @@ function createGate(baseline, daemonWide, derived3, noun) {
     rangeParamsFor: (key) => ranges.get(key) ?? null
   };
 }
-function createKeyspace(baseline, noun, derive) {
+function createKeyspace(baseline, space, derive) {
   const daemonWide = [];
   let epoch = 0;
   const gates = /* @__PURE__ */ new WeakMap();
   return {
     register(key, allowed) {
       const contribution = { key, allowed };
-      createGate(baseline, [contribution], [], noun);
+      createGate(baseline, [contribution], [], space);
       daemonWide.push(contribution);
       epoch++;
       let active2 = true;
@@ -97938,7 +97943,7 @@ function createKeyspace(baseline, noun, derive) {
     gateFor(config) {
       const held = gates.get(config);
       if (held?.epoch === epoch) return held.gate;
-      const gate2 = createGate(baseline, daemonWide, derive(config), noun);
+      const gate2 = createGate(baseline, daemonWide, derive(config), space);
       gates.set(config, { epoch, gate: gate2 });
       return gate2;
     }
@@ -97947,7 +97952,7 @@ function createKeyspace(baseline, noun, derive) {
 
 // src/daemon/foundations/config-validators.ts
 function makeConfigKeyspace() {
-  return createKeyspace({}, "config", deriveConfigActionValidators);
+  return createKeyspace({}, CONFIG_KEYS, deriveConfigActionValidators);
 }
 function actionKeySpecs(a, perConfigDomains) {
   if (!("persist" in a)) return [];
@@ -98047,7 +98052,7 @@ function actionContributions(config) {
   ];
 }
 function deriveConfigActionValidators(config) {
-  return mergeContributions(actionContributions(config), "config");
+  return mergeContributions(actionContributions(config), CONFIG_KEYS);
 }
 
 // src/daemon/foundations/state-validators.ts
@@ -98078,7 +98083,7 @@ var BASELINE = {
   theme: validateTheme
 };
 function makeStateKeyspace() {
-  return createKeyspace(BASELINE, "state", deriveActionValidators);
+  return createKeyspace(BASELINE, STATE_KEYS, deriveActionValidators);
 }
 function actionKeySpecs2(a, perConfigDomains, config) {
   if (!("set" in a)) return [];
@@ -98129,7 +98134,7 @@ function actionContributions2(config) {
   );
 }
 function deriveActionValidators(config) {
-  return mergeContributions(actionContributions2(config));
+  return mergeContributions(actionContributions2(config), STATE_KEYS);
 }
 
 // src/daemon/foundations/gates.ts
@@ -107849,6 +107854,21 @@ function heardContextOf(req) {
 
 // src/daemon/foundations/session-sighting.ts
 init_globals();
+var SECTIONS = [
+  "totalCostUsd",
+  "costMetrics",
+  "contextWindow",
+  "fiveHour",
+  "sevenDay"
+];
+var SECTION_FACT = {
+  totalCostUsd: "cost",
+  costMetrics: "costMetrics",
+  contextWindow: "context",
+  fiveHour: "fiveHour",
+  sevenDay: "sevenDay"
+};
+var RATE_WINDOWS = ["fiveHour", "sevenDay"];
 function sightingOfHook(hook, agent, session, {
   sections,
   facts: agentFacts,
@@ -107882,31 +107902,28 @@ function sightingOfHook(hook, agent, session, {
       }
     };
   }
-  const fiveHour = sections.fiveHour.kind === "ok" ? {
-    usedPercentage: sections.fiveHour.value.used_percentage,
-    resetsAt: sections.fiveHour.value.resets_at
-  } : void 0;
-  const sevenDay = sections.sevenDay.kind === "ok" ? {
-    usedPercentage: sections.sevenDay.value.used_percentage,
-    resetsAt: sections.sevenDay.value.resets_at
-  } : void 0;
-  if (fiveHour !== void 0 || sevenDay !== void 0)
-    facts.rateLimits = {
-      ...fiveHour !== void 0 && { fiveHour },
-      ...sevenDay !== void 0 && { sevenDay }
-    };
+  const rateLimits = Object.fromEntries(
+    RATE_WINDOWS.flatMap((window2) => {
+      const section = sections[window2];
+      return section.kind === "ok" ? [
+        [
+          window2,
+          {
+            usedPercentage: section.value.used_percentage,
+            resetsAt: section.value.resets_at
+          }
+        ]
+      ] : [];
+    })
+  );
+  if (Object.keys(rateLimits).length > 0) facts.rateLimits = rateLimits;
   Object.assign(facts, agentFacts);
-  const factsFailed = {};
-  if (sections.totalCostUsd.kind === "failed")
-    factsFailed.cost = sections.totalCostUsd.reason;
-  if (sections.costMetrics.kind === "failed")
-    factsFailed.costMetrics = sections.costMetrics.reason;
-  if (sections.contextWindow.kind === "failed")
-    factsFailed.context = sections.contextWindow.reason;
-  if (sections.fiveHour.kind === "failed")
-    factsFailed.fiveHour = sections.fiveHour.reason;
-  if (sections.sevenDay.kind === "failed")
-    factsFailed.sevenDay = sections.sevenDay.reason;
+  const factsFailed = Object.fromEntries(
+    SECTIONS.flatMap((section) => {
+      const read3 = sections[section];
+      return read3.kind === "failed" ? [[SECTION_FACT[section], read3.reason]] : [];
+    })
+  );
   const pid2 = namedPid ?? (agent.client.kind === "child" ? sanitizePid(reportedPid) : void 0);
   const fields4 = passthroughFieldsOf(hook, agent.hook.privateFields);
   return {
@@ -107975,28 +107992,31 @@ function omitKeys(value, keys3) {
   return entries2.length > 0 ? Object.fromEntries(entries2) : void 0;
 }
 function sectionsOfSighting(sighting2) {
-  const { facts, factsFailed } = sighting2;
+  const facts = sighting2.facts ?? {};
+  const factsFailed = sighting2.factsFailed ?? {};
+  const failure2 = (section) => factsFailed[SECTION_FACT[section]];
   const outcome = (value, reason) => reason !== void 0 ? failed(reason, "parse") : value !== void 0 ? ok(value) : ABSENT;
   const rateWindow = (window2, reason) => outcome(
-    window2 === void 0 || window2 === null ? void 0 : {
+    window2 == null ? void 0 : {
       used_percentage: window2.usedPercentage,
       resets_at: window2.resetsAt
     },
     reason
   );
+  const rateLimits = facts.rateLimits ?? {};
   return {
-    totalCostUsd: outcome(facts?.costUsd, factsFailed?.cost),
+    totalCostUsd: outcome(facts.costUsd, failure2("totalCostUsd")),
     costMetrics: outcome(
-      facts?.durationMs !== void 0 && facts?.apiDurationMs !== void 0 && facts?.linesAdded !== void 0 && facts?.linesRemoved !== void 0 ? {
+      facts.durationMs !== void 0 && facts.apiDurationMs !== void 0 && facts.linesAdded !== void 0 && facts.linesRemoved !== void 0 ? {
         total_duration_ms: facts.durationMs,
         total_api_duration_ms: facts.apiDurationMs,
         total_lines_added: facts.linesAdded,
         total_lines_removed: facts.linesRemoved
       } : void 0,
-      factsFailed?.costMetrics
+      failure2("costMetrics")
     ),
     contextWindow: outcome(
-      facts?.context === void 0 ? void 0 : {
+      facts.context === void 0 ? void 0 : {
         context_window_size: facts.context.windowSize,
         ...facts.context.usedPercentage !== void 0 && {
           used_percentage: facts.context.usedPercentage
@@ -108012,10 +108032,10 @@ function sectionsOfSighting(sighting2) {
           }
         }
       },
-      factsFailed?.context
+      failure2("contextWindow")
     ),
-    fiveHour: rateWindow(facts?.rateLimits?.fiveHour, factsFailed?.fiveHour),
-    sevenDay: rateWindow(facts?.rateLimits?.sevenDay, factsFailed?.sevenDay)
+    fiveHour: rateWindow(rateLimits.fiveHour, failure2("fiveHour")),
+    sevenDay: rateWindow(rateLimits.sevenDay, failure2("sevenDay"))
   };
 }
 
@@ -113847,7 +113867,7 @@ function todayReading(lane, usage, sessionId2) {
   if (set2.kind !== "ok") return set2;
   const own = usage.daysOutside(sessionId2, set2.value.roots);
   if (own.kind === "failed") return own;
-  return ok({ sums: set2.value.sums, own: own.kind === "ok" ? own.value : {} });
+  return ok({ sums: set2.value.sums, own: own.value });
 }
 
 // src/daemon/statusline-answer.ts
@@ -115916,12 +115936,20 @@ function watchSpec(gitDir, commonDir) {
 function branchOf(outcome) {
   return outcome.kind === "ok" ? outcome.value.branch : void 0;
 }
-function owe(pr) {
-  pr.missed = true;
-  renew(pr);
+function failuresOf(outcome) {
+  switch (outcome.kind) {
+    case "ok":
+      return gitInfoFailures(outcome.value);
+    case "failed":
+      return [outcome.reason];
+    case "absent":
+      return [];
+  }
 }
+var owedOf = (keyed) => keyed.kind === "current" ? { kind: "owed", key: keyed.key } : keyed;
+var currentKey = (keyed) => keyed.kind === "current" ? keyed.key : void 0;
 function unkeyedPr(pr, failures) {
-  if (pr.missed && pr.reading.get().kind === "pending") {
+  if (currentKey(pr.keyed) === void 0 && pr.reading.get().kind === "pending") {
     settle2(
       pr,
       failures.size > 0 ? failed([...failures].join("; "), "read") : ABSENT
@@ -116090,21 +116118,25 @@ var GitDataProvider = class {
   }
   // A repo's state, built pending on its first ask: its value is unread and
   // its PR has no key until the first pass reads the branch it pairs with
-  // ([LAW:single-enforcer] the key moves only in a pass).
+  // ([LAW:single-enforcer] a key is set only by a pass; a reference only
+  // marks the one it has owed).
   built(root) {
     const pr = {
+      // The period runs only while the key is current (`updatePeriods`).
       period: new Period(
         `PR lookup ${root}`,
-        () => this.readPr(state, pr, "period"),
+        () => {
+          const key = currentKey(pr.keyed);
+          return key === void 0 ? void 0 : this.readPr(state, pr, key, "period");
+        },
         this.clock
       ),
       seen: /* @__PURE__ */ new Map(),
       // Its key is the first pass's to set.
-      missed: true,
-      key: "",
+      keyed: { kind: "unkeyed" },
       remote: ABSENT,
       reading: unread2(),
-      inFlight: null
+      inFlight: /* @__PURE__ */ new Set()
     };
     const refreshTask = `git refresh ${root}`;
     const state = {
@@ -116177,10 +116209,11 @@ var GitDataProvider = class {
   reference(state) {
     state.references++;
     if (state.value.missed) {
-      owe(state.pr);
+      state.pr.keyed = owedOf(state.pr.keyed);
+      renew(state.pr);
       state.asked.add("resume");
     }
-    if (state.pr.missed && state.pr.key !== "") state.asked.add("owed");
+    if (state.pr.keyed.kind === "owed") state.asked.add("owed");
     this.updatePeriods(state);
     this.evict();
     return () => {
@@ -116197,7 +116230,9 @@ var GitDataProvider = class {
   }
   updatePeriods(state) {
     state.period.setReferenced(state.references > 0);
-    state.pr.period.setReferenced(state.references > 0 && !state.pr.missed);
+    state.pr.period.setReferenced(
+      state.references > 0 && currentKey(state.pr.keyed) !== void 0
+    );
   }
   // What one read asks of its repo: the repo's state, built pending on its
   // first ask, referenced by `references` before any pass is queued, so the pass sees its
@@ -116228,14 +116263,15 @@ var GitDataProvider = class {
       this.inner.getGitInfo(state.root).catch(threw("git fetch")),
       this.remoteOf(state)
     ]);
-    if (this.repos.get(state.root) !== state) return;
-    const failures = /* @__PURE__ */ new Set();
+    if (this.repos.get(state.root) !== state)
+      return this.gitRefreshes.abandoned(
+        state.root,
+        triggerOf(asked),
+        elapsedMs(this.clock, startedAt)
+      );
+    const failures = new Set(failuresOf(outcome));
     state.value.missed = false;
     settle2(state.value, outcome);
-    if (outcome.kind === "failed") failures.add(outcome.reason);
-    if (outcome.kind === "ok") {
-      for (const f of gitInfoFailures(outcome.value)) failures.add(f);
-    }
     const branch = branchOf(outcome);
     const prMove = branch === void 0 ? unkeyedPr(state.pr, failures) : this.movePr(state, branch, remote);
     this.updatePeriods(state);
@@ -116260,44 +116296,55 @@ var GitDataProvider = class {
   // back the next local refresh.
   movePr(state, branch, remote) {
     const { pr } = state;
-    const key = `${branch}|${remote.kind === "ok" ? remote.value : remote.kind}`;
-    if (key === pr.key && !pr.missed) return "kept";
-    pr.key = key;
+    const key = JSON.stringify([
+      branch,
+      remote.kind,
+      remote.kind === "ok" ? remote.value : null
+    ]);
+    if (currentKey(pr.keyed) === key) return "kept";
     pr.remote = remote;
     const known2 = pr.seen.get(key);
     if (known2 !== void 0) {
       pr.seen.delete(key);
       pr.seen.set(key, known2);
-      pr.missed = false;
+      pr.keyed = { kind: "current", key };
       settle2(pr, known2.outcome);
       pr.period.landed(prPeriodOf(known2), known2.at);
       return "recalled";
     }
     if (state.references === 0) {
-      owe(pr);
+      pr.keyed = { kind: "owed", key };
+      renew(pr);
       return "owed";
     }
     renew(pr);
-    pr.missed = false;
-    this.clock.detach(pr.period.task, () => this.readPr(state, pr, "first"));
+    pr.keyed = { kind: "current", key };
+    this.clock.detach(
+      pr.period.task,
+      () => this.readPr(state, pr, key, "first")
+    );
     return "looked-up";
   }
   // One lookup for the PR's current key; an ask for a key already being looked
   // up shares that lookup. The forge dispatch delegates to
   // inner.resolvePullRequest — this layer is the source's lifecycle only.
-  readPr(state, pr, by) {
-    const key = pr.key;
-    if (pr.inFlight === key) return void 0;
+  readPr(state, pr, key, by) {
+    if (pr.inFlight.has(key)) return void 0;
     const remote = pr.remote;
     let startedAt = this.clock.monotonic();
     const lookup = remote.kind === "ok" ? this.forgeLookups.run(() => {
       startedAt = this.clock.monotonic();
       return this.inner.resolvePullRequest(state.root, remote.value);
-    }).catch(threw("PR lookup")) : Promise.resolve(remote.kind === "failed" ? remote : ABSENT);
+    }).catch(threw("PR lookup")) : Promise.resolve(remote);
     const done = lookup.then((outcome) => {
-      if (pr.inFlight === key) pr.inFlight = null;
-      if (this.repos.get(state.root) !== state) return;
+      pr.inFlight.delete(key);
       const took = elapsedMs(this.clock, startedAt);
+      if (this.repos.get(state.root) !== state)
+        return this.prRefreshes.abandoned(
+          `${state.root} key=${valueOf(key)}`,
+          by,
+          took
+        );
       const at = this.clock.monotonic();
       const answer4 = {
         outcome,
@@ -116310,7 +116357,7 @@ var GitDataProvider = class {
         if (pr.seen.size <= PR_KEYS_KEPT) break;
         pr.seen.delete(oldest);
       }
-      if (pr.key === key && !pr.missed) {
+      if (currentKey(pr.keyed) === key) {
         settle2(pr, outcome);
         pr.period.landed(prPeriodOf(answer4), at);
       }
@@ -116321,7 +116368,7 @@ var GitDataProvider = class {
         took
       );
     });
-    pr.inFlight = key;
+    pr.inFlight.add(key);
     return done;
   }
   drop(state) {
@@ -116502,12 +116549,20 @@ function bundledTable() {
   return new PriceTable(new Map(Object.entries(BUNDLED)));
 }
 function costOf(table, message) {
-  const usage = message.usage;
-  const tokens = (usage?.input_tokens ?? 0) + (usage?.output_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0) + (usage?.cache_read_input_tokens ?? 0);
-  if (usage === void 0 || tokens === 0) return 0;
+  const used = tokenCounts(message.usage);
+  if (used.input + used.output + used.cacheCreation + used.cacheRead === 0)
+    return 0;
   const rates = message.model === void 0 ? null : table.ratesOf(message.model);
   if (rates === null) return null;
-  return ((usage.input_tokens ?? 0) * rates.input + (usage.output_tokens ?? 0) * rates.output + (usage.cache_creation_input_tokens ?? 0) * rates.cache_write_5m + (usage.cache_read_input_tokens ?? 0) * rates.cache_read) / 1e6;
+  return (used.input * rates.input + used.output * rates.output + used.cacheCreation * rates.cache_write_5m + used.cacheRead * rates.cache_read) / 1e6;
+}
+function tokenCounts(usage) {
+  return {
+    input: usage?.input_tokens ?? 0,
+    output: usage?.output_tokens ?? 0,
+    cacheCreation: usage?.cache_creation_input_tokens ?? 0,
+    cacheRead: usage?.cache_read_input_tokens ?? 0
+  };
 }
 function parsedJson(body) {
   try {
@@ -116904,7 +116959,7 @@ function droppedLinesText(path42, dropped2) {
   return dropped2.lines === 1 ? `${path42}: line ${dropped2.firstLine} ${dropped2.reason}, so the session's usage leaves it out` : `${path42}: ${dropped2.lines} lines could not be read, so the session's usage leaves them out; the first, line ${dropped2.firstLine}, ${dropped2.reason}`;
 }
 function unpricedResponsesText(path42, model, responses) {
-  const named3 = model === "" ? "naming no model" : `of ${model}`;
+  const named3 = model === null ? "naming no model" : `of ${model}`;
   return responses === 1 ? `${path42}: 1 response ${named3} has no price, so the session's cost leaves it out` : `${path42}: ${responses} responses ${named3} have no price, so the session's cost leaves them out`;
 }
 function unownedSidechainText(sidechain) {
@@ -116918,13 +116973,14 @@ var TRANSCRIPT_LISTING = {
   )
 };
 var SPEED_RING_CAPACITY = 64;
-function speedSampleOf(breakdown, turnOpen, atMs) {
-  const input = breakdown ? breakdown.input + breakdown.cacheCreation + breakdown.cacheRead : 0;
-  const output = breakdown ? breakdown.output : 0;
+function speedSampleOf({ usage, turnOpen }, atMs) {
+  const b = usage.tokenBreakdown ?? emptyBreakdown();
+  const input = b.input + b.cacheCreation + b.cacheRead;
+  const output = b.output;
   return { input, output, total: input + output, atMs, turnOpen };
 }
 var DEFAULT_STALE_AGE_MS = 24 * 60 * 60 * 1e3;
-var DEFAULT_SWEEP_INTERVAL_MS = 5 * 60 * 1e3;
+var SWEEP_INTERVAL_MS = 5 * 60 * 1e3;
 var DEFAULT_RESCAN = { okMs: 60 * 1e3, failedMs: 10 * 1e3 };
 var MAX_UNREFERENCED_SCANS = 8;
 var SEED_CONCURRENCY = 8;
@@ -116936,6 +116992,21 @@ var EMPTY_USAGE = {
 };
 function emptyBreakdown() {
   return { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 };
+}
+var emptyRecord = () => ({
+  files: /* @__PURE__ */ new Map(),
+  unowned: [],
+  usage: EMPTY_USAGE,
+  days: /* @__PURE__ */ new Map(),
+  turnOpen: false,
+  transcriptStamp: null,
+  transcriptPath: null
+});
+function addBreakdown(into, add3) {
+  into.input += add3.input;
+  into.output += add3.output;
+  into.cacheCreation += add3.cacheCreation;
+  into.cacheRead += add3.cacheRead;
 }
 var EMPTY_FILE_FOLD = {
   entries: 0,
@@ -116968,24 +117039,15 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     last2 = response;
     count2++;
     const price = entry.costUSD ?? costOf(table ??= await prices(), entry.message);
-    const model = entry.message.model ?? "";
+    const charge = { cost: price ?? 0, unpriced: price === null ? 1 : 0 };
+    const model = entry.message.model ?? null;
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
-    const priced = price ?? 0;
-    cost += priced;
-    breakdown.input += u.input_tokens || 0;
-    breakdown.output += u.output_tokens || 0;
-    breakdown.cacheCreation += u.cache_creation_input_tokens || 0;
-    breakdown.cacheRead += u.cache_read_input_tokens || 0;
+    const counts = tokenCounts(u);
+    cost += charge.cost;
+    addBreakdown(breakdown, counts);
     const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep3) continue;
-    days.record(key, response, {
-      cost: priced,
-      unpriced: price === null ? 1 : 0,
-      input: u.input_tokens || 0,
-      output: u.output_tokens || 0,
-      cacheCreation: u.cache_creation_input_tokens || 0,
-      cacheRead: u.cache_read_input_tokens || 0
-    });
+    days.record(key, response, { ...charge, ...counts });
   }
   return {
     entries: count2,
@@ -116997,16 +117059,17 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     response: last2
   };
 }
+var foldAt = (files, path42) => files.get(path42)?.value ?? EMPTY_FILE_FOLD;
 function lossLines(prior, record3) {
-  const logged = new Set(prior?.unowned.map((sidechain) => sidechain.path));
+  const logged = new Set(prior.unowned.map((sidechain) => sidechain.path));
   return [
     ...[...record3.files].flatMap(([path42, { dropped: dropped2 }]) => {
-      const before = prior?.files.get(path42)?.dropped;
+      const before = prior.files.get(path42)?.dropped;
       return dropped2 !== null && (dropped2.firstLine !== before?.firstLine || dropped2.lines !== before.lines) ? [droppedLinesText(path42, dropped2)] : [];
     }),
     ...[...record3.files].flatMap(([path42, { value }]) => {
-      const before = prior?.files.get(path42)?.value.unpriced;
-      return [...value.unpriced].filter(([model, responses]) => before?.get(model) !== responses).map(
+      const before = foldAt(prior.files, path42).unpriced;
+      return [...value.unpriced].filter(([model, responses]) => before.get(model) !== responses).map(
         ([model, responses]) => unpricedResponsesText(path42, model, responses)
       );
     }),
@@ -117023,10 +117086,7 @@ function mergeFolds(files) {
     count2 += f.entries;
     for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
-    bd.input += f.breakdown.input;
-    bd.output += f.breakdown.output;
-    bd.cacheCreation += f.breakdown.cacheCreation;
-    bd.cacheRead += f.breakdown.cacheRead;
+    addBreakdown(bd, f.breakdown);
     draft.union(f.days);
   }
   const days = draft.done();
@@ -117045,12 +117105,12 @@ function mergeFolds(files) {
   };
 }
 function under(path42, roots) {
-  return path42 !== void 0 && roots.some((root) => path42.startsWith(root));
+  return path42 !== null && roots.some((root) => path42.startsWith(root));
 }
 function daySumsOver(slots, roots) {
   const sets = [];
   for (const { record: record3 } of slots) {
-    if (record3 !== void 0 && under(record3.transcriptPath, roots)) {
+    if (under(record3.transcriptPath, roots)) {
       sets.push(record3.days);
     }
   }
@@ -117117,7 +117177,8 @@ var SessionUsageStore = class {
   // rescan's reads are its `today` scan's.
   usage;
   sweeps = 0;
-  stopSweep = null;
+  landings = 0;
+  stopSweep;
   closed = false;
   clock;
   windows;
@@ -117148,17 +117209,12 @@ var SessionUsageStore = class {
       ledger: opts.ledger,
       clock: this.clock
     });
-    const interval = opts.sweepIntervalMs ?? DEFAULT_SWEEP_INTERVAL_MS;
-    if (interval > 0) {
-      this.stopSweep = this.clock.every(
-        "usage sweep",
-        interval,
-        () => this.sweepStale(),
-        {
-          unref: true
-        }
-      );
-    }
+    this.stopSweep = this.clock.every(
+      "usage sweep",
+      SWEEP_INTERVAL_MS,
+      () => this.sweepStale(),
+      { unref: true }
+    );
   }
   getStats() {
     return {
@@ -117178,27 +117234,21 @@ var SessionUsageStore = class {
   // first and whenever the other lands, so it reads, records and logs once.
   // `by` is what asked for it (src/daemon/cache/transcript-lanes.ts).
   refresh(sessionId2, transcript2, by) {
-    let refresh2 = null;
-    const once2 = () => {
-      if (refresh2 !== null) return refresh2;
-      const stamp = statVersion(transcript2.path);
-      refresh2 = {
-        stamp,
-        record: this.refreshed(sessionId2, transcript2, stamp, by)
-      };
-      return refresh2;
+    const stamp = statVersion(transcript2.path);
+    const refresh2 = {
+      stamp,
+      record: this.refreshed(sessionId2, transcript2, stamp, by)
     };
     return {
       // [LAW:no-silent-failure] A failed transcript parse flows out as
-      // `failed`; an unknown or empty session is the all-null totals, whose
-      // fields the payload drops one by one, so the hook's cost still lands
-      // over a session with no record.
+      // `failed`; an unknown or empty session is the empty record, whose
+      // all-null totals the payload drops one by one, so the hook's cost
+      // still lands over a session with no record.
       usage: async () => {
-        const record3 = await once2().record;
-        if (record3.kind === "failed") return record3;
-        return ok(record3.kind === "ok" ? record3.value.usage : EMPTY_USAGE);
+        const record3 = await refresh2.record;
+        return record3.kind === "ok" ? ok(record3.value.usage) : record3;
       },
-      speed: (nowMs) => this.observed(sessionId2, once2, nowMs)
+      speed: (nowMs) => this.observed(sessionId2, refresh2, nowMs)
     };
   }
   // The `session` projection as the session's last refresh left it, for a
@@ -117210,7 +117260,7 @@ var SessionUsageStore = class {
     if (slot === void 0) return PENDING;
     const failure2 = slot.failure.get();
     if (failure2 !== null) return failed(failure2, "read");
-    return ok(slot.record?.usage ?? EMPTY_USAGE);
+    return ok(slot.record.usage);
   }
   // A refresh's ingest of its session, whose outcome the session's slot keeps
   // for the draws until the next one.
@@ -117274,14 +117324,13 @@ var SessionUsageStore = class {
   // silently missing the session's own work.
   daysOutside(sessionId2, roots) {
     const slot = this.sessions.get(sessionId2);
-    if (slot === void 0) return ABSENT;
+    if (slot === void 0) return ok({});
     const failure2 = slot.failure.get();
     if (failure2 !== null) return failed(failure2, "read");
-    const record3 = slot.record;
-    if (record3 === void 0 || under(record3.transcriptPath, roots)) {
-      return ABSENT;
-    }
-    return ok(dayTotals([record3.days]));
+    const { record: record3 } = slot;
+    return ok(
+      under(record3.transcriptPath, roots) ? {} : dayTotals([record3.days])
+    );
   }
   // A refresh's speed sample, over its one ingest of the session: its current
   // cumulative counts and whether its turn is open, added to the session's
@@ -117292,7 +117341,7 @@ var SessionUsageStore = class {
   // baseline without fabricating a rate. `nowMs` is the caller's single-enforcer
   // clock instant — the store never reads the clock for tok/s timing itself.
   async observed(sessionId2, refresh2, nowMs) {
-    const { stamp, record: refreshed } = refresh2();
+    const { stamp, record: refreshed } = refresh2;
     return this.speedFlight.run(`${sessionId2}:${stamp}`, async () => {
       const record3 = await refreshed;
       if (record3.kind === "failed") {
@@ -117302,11 +117351,7 @@ var SessionUsageStore = class {
       const slot = this.hold(sessionId2);
       const standing2 = slot.speed.get();
       if (slot.sampledAt === stamp && standing2?.kind === "ok") return standing2;
-      const cur = record3.kind === "ok" ? speedSampleOf(
-        record3.value.usage.tokenBreakdown,
-        record3.value.turnOpen,
-        nowMs
-      ) : speedSampleOf(null, false, nowMs);
+      const cur = speedSampleOf(record3.value, nowMs);
       const { ring } = slot;
       ring.push(cur);
       ring.sort((a, b) => a.atMs - b.atMs);
@@ -117328,20 +117373,24 @@ var SessionUsageStore = class {
   // records are stored; the next render retries, same rule as the git
   // cache). This is the single write-path of a slot's record.
   async ingest(sessionId2, transcript2, tally, stamp) {
-    const existing = this.see(sessionId2)?.record;
-    if (existing && existing.transcriptStamp === stamp) {
+    const existing = this.see(sessionId2)?.record ?? emptyRecord();
+    if (existing.transcriptStamp === stamp) {
       tally.hits++;
       return ok(existing);
     }
-    if (transcript2.path === "") return existing ? ok(existing) : ABSENT;
+    if (transcript2.path === "") return ok(existing);
     tally.misses++;
     let refolded;
     try {
       refolded = await this.flight.run(`${sessionId2}:${stamp}`, async () => {
-        const prior2 = this.sessions.get(sessionId2)?.record;
+        const slot = this.sessions.get(sessionId2);
         return {
-          prior: prior2,
-          outcome: await this.refold(sessionId2, transcript2, prior2)
+          prior: slot?.landed ?? 0,
+          outcome: await this.refold(
+            sessionId2,
+            transcript2,
+            slot?.record ?? emptyRecord()
+          )
         };
       });
     } catch (error) {
@@ -117351,20 +117400,20 @@ var SessionUsageStore = class {
       );
     }
     const { prior, outcome } = refolded;
-    if (outcome.kind !== "ok") return outcome;
+    if (outcome.kind === "failed") return outcome;
     const { mainStamp, ...folded2 } = outcome.value;
     const record3 = {
       ...folded2,
       transcriptStamp: mainStamp,
       transcriptPath: transcript2.path
     };
-    const landed = this.sessions.get(sessionId2)?.record;
+    const landed = this.sessions.get(sessionId2)?.landed ?? 0;
     if (landed === prior) {
       this.stored(sessionId2, record3);
       return ok(record3);
     }
-    if (landed === void 0) return ok(record3);
-    return this.ingest(sessionId2, transcript2, tally, stamp);
+    if (landed < prior) return ok(record3);
+    return this.ingest(sessionId2, transcript2, { hits: 0, misses: 0 }, stamp);
   }
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
   // replaced in the observable map, which is the change the day sums derive
@@ -117373,7 +117422,10 @@ var SessionUsageStore = class {
   stored(sessionId2, record3) {
     const slot = this.hold(sessionId2);
     for (const line of lossLines(slot.record, record3)) this.log("warn", line);
-    runInAction(() => this.sessions.set(sessionId2, { ...slot, record: record3 }));
+    const landed = ++this.landings;
+    runInAction(
+      () => this.sessions.set(sessionId2, { ...slot, record: record3, landed })
+    );
   }
   // The one write of `lastSeenAt`: the session's slot, refreshed as seen, or
   // undefined while the store holds nothing for it — asking stores nothing.
@@ -117388,7 +117440,8 @@ var SessionUsageStore = class {
     if (seen) return seen;
     const slot = {
       lastSeenAt: this.clock.now(),
-      record: void 0,
+      record: emptyRecord(),
+      landed: 0,
       ring: [],
       sampledAt: null,
       failure: observable.box(null),
@@ -117432,7 +117485,7 @@ var SessionUsageStore = class {
     const foldOf2 = (filePath2) => foldAppended(
       this.windows,
       { path: filePath2, format },
-      prior?.files.get(filePath2),
+      prior.files.get(filePath2),
       EMPTY_FILE_FOLD,
       (state, entries2) => foldFile(state, entries2, prices, keep3, this.calendar)
     );
@@ -117443,18 +117496,18 @@ var SessionUsageStore = class {
         sessionId2,
         (0, import_node_path16.dirname)(transcriptPath),
         format,
-        prior === void 0 ? void 0 : new Set(prior.files.keys())
+        new Set(prior.files.keys())
       )
     ]);
     if (found3.kind === "failed") return found3;
     const agents = found3.value;
     for (const line of longLineLog(agents.longLines)) this.log("info", line);
     const newFiles = /* @__PURE__ */ new Map();
-    let mainStamp = "";
+    let mainStamp = null;
     const files = [
       {
         path: transcriptPath,
-        keptIfAbsent: prior?.files.get(transcriptPath),
+        keptIfAbsent: prior.files.get(transcriptPath),
         folded: () => Promise.resolve(main)
       },
       ...agents.paths.map((path42) => ({
@@ -117480,7 +117533,7 @@ var SessionUsageStore = class {
       unowned: agents.unowned,
       ...mergeFolds(newFiles),
       mainStamp,
-      turnOpen: newFiles.get(transcriptPath)?.value.turnOpen ?? false
+      turnOpen: foldAt(newFiles, transcriptPath).turnOpen
     });
   }
   // The one whole-tree scan of a directory set — its seed, or a rescan:
@@ -117562,13 +117615,13 @@ var SessionUsageStore = class {
     runInAction(() => {
       for (const [sid, { lastSeenAt, record: record3 }] of [...this.sessions]) {
         if (now3 - lastSeenAt <= this.staleAgeMs) continue;
-        if (record3?.days.has(today)) {
+        if (record3.days.has(today)) {
           held++;
           continue;
         }
         this.sessions.delete(sid);
         dropped2++;
-        if (record3 === void 0) noRecord++;
+        if (record3.transcriptPath === null) noRecord++;
       }
     });
     if (dropped2 > 0) this.sweeps++;
@@ -117582,8 +117635,7 @@ var SessionUsageStore = class {
   }
   close() {
     this.closed = true;
-    this.stopSweep?.();
-    this.stopSweep = null;
+    this.stopSweep();
     this.scans.close();
     runInAction(() => {
       for (const { sums } of this.daySets.values()) sums.release();
@@ -118426,9 +118478,9 @@ var TranscriptFold = class {
 
 // src/daemon/cache/context-provider.ts
 function step(state, entry) {
-  const usage = entry.message.usage;
-  if (!usage?.input_tokens || entry.isSidechain === true) return state;
-  return usage.input_tokens + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0);
+  const used = tokenCounts(entry.message.usage);
+  if (used.input === 0 || entry.isSidechain === true) return state;
+  return used.input + used.cacheRead + used.cacheCreation;
 }
 var ContextProvider = class {
   // [LAW:one-source-of-truth] The context fallback is a fold like metrics and
@@ -119041,6 +119093,7 @@ function madeOnce(folder) {
     if (!st.isDirectory()) throw new Error(`${folder} is not a folder`);
   }
 }
+var KEPT = { kind: "kept" };
 var NO_FAULTS = { make: null, read: null, watch: null };
 var SOURCES = ["make", "read", "watch"];
 var faultsOf = (folder) => {
@@ -119175,14 +119228,13 @@ var ManagedStorage = class {
   asked(folder, trigger) {
     const was = this.folders.get(folder);
     if (was?.kind === "watching") {
-      const read3 = this.readAt(folder);
-      if (read3.kind === "unreadable" || this.present(was, read3)) {
-        was.unread = read3.kind === "unreadable" ? read3.reason : null;
+      const reread = this.reread(was);
+      if (reread.kind === "kept") {
         this.watchers.acquire(watchKey(was.key), targetsOf(folder), () => {
         }).release();
         return this.settle(folder);
       }
-      this.lostAt(was, read3);
+      this.lostAt(was, reread.read);
       if (trigger === "config") this.moved(folder, this.made(folder));
       return true;
     }
@@ -119256,9 +119308,21 @@ var ManagedStorage = class {
       };
     }
   }
-  // Whether a read found the folder a generation's watch opened on.
-  present(was, read3) {
-    return read3.kind === "found" && sameIdentity(read3.identity, was.identity);
+  // [LAW:single-enforcer] A generation's folder read again: kept while the
+  // path holds the folder its watch opened on, or while the stat fails (which
+  // says nothing of whether the folder moved), with the failure as its unread
+  // fault; lost, carrying the read that found it gone or replaced.
+  reread(watching) {
+    const read3 = this.readAt(watching.key.folder);
+    if (read3.kind === "unreadable") {
+      watching.unread = read3.reason;
+      return KEPT;
+    }
+    if (read3.kind === "found" && sameIdentity(read3.identity, watching.identity)) {
+      watching.unread = null;
+      return KEPT;
+    }
+    return { kind: "lost", read: read3 };
   }
   refreshFolders(changed) {
     if (changed.size > 0) this.sessions.changed((f) => changed.has(f.folder));
@@ -119366,12 +119430,9 @@ var ManagedStorage = class {
   // as a removal does. Lost only if the path is gone or holds another folder;
   // a stat that fails keeps the generation. True when readings should move.
   judged(watching) {
-    const read3 = this.readAt(watching.key.folder);
-    if (read3.kind === "unreadable" || this.present(watching, read3)) {
-      watching.unread = read3.kind === "unreadable" ? read3.reason : null;
-      return this.settle(watching.key.folder);
-    }
-    this.lostAt(watching, read3);
+    const reread = this.reread(watching);
+    if (reread.kind === "kept") return this.settle(watching.key.folder);
+    this.lostAt(watching, reread.read);
     return true;
   }
   // A generation's folder found gone or replaced: the generation ends,
@@ -122136,6 +122197,7 @@ var PaneVisibility = class {
 init_globals();
 var claimKey = (claim) => JSON.stringify([claim.pid]);
 var describe = ({ socket, server, pane }) => `pane ${pane} on ${socket} (server ${server})`;
+var sameTerminalProcess = (a, b) => a !== null && b !== null && a.pid === b.pid && a.tty === b.tty;
 var MAX_PENDING_CLAIMS = 256;
 var TmuxSourceAuthority = class {
   constructor(deps) {
@@ -122211,16 +122273,20 @@ var TmuxSourceAuthority = class {
       if (held.source.socket === socket) this.locate(held, view);
     }
   }
+  // A read server locates the pane's foreground process: the same one as
+  // before changes nothing, and the owner stays only while it is that process.
   locate(held, view) {
-    const fact = view && paneIn(view, held.source);
-    if (view) held.located = fact !== void 0;
-    const pane = fact?.process ?? null;
-    const previous2 = held.physical;
-    if (view && pane && previous2?.pid === pane.pid && previous2.tty === pane.tty)
+    if (view === null) {
+      held.physical = null;
+      this.refresh(held);
       return;
-    if (view && (!pane || held.owner && (held.owner.pid !== pane?.pid || held.owner.tty !== pane?.tty) || previous2 && (previous2.pid !== pane?.pid || previous2.tty !== pane?.tty)))
-      this.clearOwner(held);
-    held.physical = pane ? { pid: pane.pid, tty: pane.tty } : null;
+    }
+    const fact = paneIn(view, held.source);
+    held.located = fact !== void 0;
+    const pane = fact?.process ?? null;
+    if (pane !== null && sameTerminalProcess(held.physical, pane)) return;
+    if (!sameTerminalProcess(held.owner, pane)) this.clearOwner(held);
+    held.physical = pane;
     this.refresh(held);
   }
   refresh(held) {
@@ -122279,8 +122345,7 @@ var TmuxSourceAuthority = class {
     }
   }
   clearOwner(held) {
-    const owner2 = held.owner;
-    if (owner2) {
+    if (held.owner !== null) {
       held.owner = null;
       this.deps.confirmed(held.source, null);
     }
@@ -122781,6 +122846,8 @@ function lineSplitter(heard) {
 var WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
 var RESTART = { okMs: 0, failedMs: 5e3 };
 var RESTART_MAX_MS = 6e4;
+var untimed = (kind, pane, ended) => ({ kind, pane, ended, cancel() {
+} });
 var WindowFollowers = class {
   constructor(launcher, host, clock, log, supported2, servers, configure) {
     this.launcher = launcher;
@@ -122906,7 +122973,7 @@ var WindowFollowers = class {
         `window follower restart ${sid}`,
         backedOffMs(RESTART, ended, RESTART_MAX_MS),
         () => {
-          this.waiting.set(sid, { kind: "due", pane, ended });
+          this.waiting.set(sid, untimed("due", pane, ended));
           this.reconcile();
         },
         { unref: true }
@@ -122947,7 +123014,7 @@ var WindowFollowers = class {
     for (const [sid, wait] of this.waiting) {
       const want = this.desired.get(sid);
       if (want?.kind !== "follow" || paneKey(want.pane) !== paneKey(wait.pane)) {
-        if (wait.kind === "restarting") wait.cancel();
+        wait.cancel();
         this.waiting.delete(sid);
       }
     }
@@ -122997,7 +123064,8 @@ var WindowFollowers = class {
       if (line.trim() !== "") heard(line);
     });
     const termination = new AbortController();
-    let cancelDeadline;
+    let cancelDeadline = () => {
+    };
     const channel = this.launcher.launchChannel({
       ...OWNER_CONTEXT,
       signal: termination.signal,
@@ -123039,7 +123107,7 @@ var WindowFollowers = class {
     this.clock.detach(`window follower ${sid}`, async () => {
       try {
         const result = await channel.ended;
-        cancelDeadline?.();
+        cancelDeadline();
         stdout2.end();
         stderr2.end();
         if (!follower.stopping) this.hide(sid);
@@ -123052,8 +123120,7 @@ var WindowFollowers = class {
             reason || (closed2 ? "Claude's tmux pane closed" : result.ok ? "Window follower exited" : whyFailed(result))
           );
           const inRow = follower.found ? 1 : ended + 1;
-          if (closed2)
-            this.waiting.set(sid, { kind: "parked", pane, ended: inRow });
+          if (closed2) this.waiting.set(sid, untimed("parked", pane, inRow));
           else this.restart(sid, pane, inRow);
         }
         this.reconcile();
@@ -123064,8 +123131,7 @@ var WindowFollowers = class {
   }
   async close() {
     this.closing = true;
-    for (const wait of this.waiting.values())
-      if (wait.kind === "restarting") wait.cancel();
+    for (const wait of this.waiting.values()) wait.cancel();
     for (const follower of this.active.values()) follower.stop();
     await Promise.all(
       [...this.active.values()].map((follower) => follower.gone)
@@ -124762,14 +124828,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     const owed = [];
     const acts = [];
-    const owe2 = async (effect, outcome) => void owed.push((await settleInSlot(effect, outcome, stages)).settled);
+    const owe = async (effect, outcome) => void owed.push((await settleInSlot(effect, outcome, stages)).settled);
     for (const effect of output.effects)
       switch (effect.kind) {
         // [LAW:single-enforcer] On a request turn the present effect is the
         // reply, so it owes no outcome; any other turn answers no request.
         case "present":
           if (event.kind !== "request")
-            await owe2(effect, {
+            await owe(effect, {
               kind: "failed",
               reason: `a ${event.kind} turn answers no request`
             });
@@ -124777,17 +124843,17 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         // [LAW:no-silent-failure] Refused by name, and the turn's other
         // effects land.
         case UNKNOWN_TAG:
-          await owe2(effect, {
+          await owe(effect, {
             kind: "refused",
             reason: noFormFor("daemon", "effect", effect.named)
           });
           break;
         case "change":
         case "approve-repo":
-          await owe2(effect, configOutcome);
+          await owe(effect, configOutcome);
           break;
         case "settings-commit":
-          await owe2(
+          await owe(
             effect,
             sessionConfig2 && configOutcome.kind === "ok" ? { ...configOutcome, sessionConfig: sessionConfig2 } : configOutcome
           );
@@ -124796,7 +124862,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           const checked = world.authorizeRun(effect, captures);
           if (checked.kind === "ok") acts.push(checked.value);
           else
-            await owe2(effect, {
+            await owe(effect, {
               kind: "refused",
               reason: `run: ${checked.reason}`
             });
@@ -125092,7 +125158,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   const throughSlot = (make, { actsOn, at, pending, stages }) => {
     const release3 = pending();
     return inMailbox(async (queuedMs, holds3) => {
-      let borrowed = KEPT;
+      let borrowed = KEPT2;
       const borrow = (wanted) => {
         borrowed = { kind: "borrowed", restore: followedOrigins };
         follow(wanted);
@@ -125152,7 +125218,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           made.event.kind === "click" ? made.runEvidence : void 0
         );
         if (made.event.kind === "start" && slotted2.turn.kind === "answered")
-          borrowed = KEPT;
+          borrowed = KEPT2;
         if (made.event.kind === "click" && borrowed.kind === "borrowed" && origins.kind === "declared")
           borrowed = { kind: "borrowed", restore: origins.value.configs };
         return { event: made.event, slotted: slotted2 };
@@ -125292,7 +125358,7 @@ var daemonInput = (at) => ({
   pending: NO_PENDING_CLICK,
   stages: UNTIMED
 });
-var KEPT = { kind: "kept" };
+var KEPT2 = { kind: "kept" };
 var movedFacts = ({ released, handed: handed2 }) => [
   ...listOf("released", released),
   ...listOf(
@@ -129495,13 +129561,11 @@ var WatcherRegistry = class {
     }
     this.armSweep();
     this.slots.set(key, slot);
-    if (this.counters) {
-      if ([...slot.listeners.values()].every(
-        (l) => l.dir.state.kind === "listening"
-      ))
-        this.counters.watchersOpened++;
-      else this.counters.watchRefusals++;
-    }
+    if ([...slot.listeners.values()].every(
+      (l) => l.dir.state.kind === "listening"
+    ))
+      this.counters.watchersOpened++;
+    else this.counters.watchRefusals++;
     return slot;
   }
   // [LAW:single-enforcer] How a tree is heard is decided here, by what the
@@ -129650,7 +129714,7 @@ var WatcherRegistry = class {
       handle.on("error", (e) => {
         const dir = dirOf();
         this.logger("warn", `watcher error ${at}: ${e.message}`);
-        if (this.counters) this.counters.watchErrors++;
+        this.counters.watchErrors++;
         if (!watchedBy(dir.state, handle)) return;
         this.closeHandle(at, handle, "error");
         const deafness = {
@@ -129661,7 +129725,7 @@ var WatcherRegistry = class {
         dir.state = { kind: "deaf", deafness };
         this.tell(dir, failedOf(deafness));
       });
-      if (this.counters) this.counters.dirWatchesOpened++;
+      this.counters.dirWatchesOpened++;
       this.logger(
         "info",
         `dir watch opened path=${valueOf(at)} cause=${valueOf(cause)}`
@@ -129728,10 +129792,12 @@ var WatcherRegistry = class {
       };
     }
     const { changes } = window2.pending;
-    const gathered = changes.get(slot);
     changes.set(
       slot,
-      gathered !== void 0 ? folded(gathered, invalidation) : invalidation.kind === "changed" ? { kind: "changed", paths: new Set(invalidation.paths) } : invalidation
+      folded(
+        changes.get(slot) ?? { kind: "changed", paths: /* @__PURE__ */ new Set() },
+        invalidation
+      )
     );
   }
   makeHandle(slot, reference) {
@@ -129765,7 +129831,7 @@ var WatcherRegistry = class {
       handle.close();
     } catch {
     }
-    if (this.counters) this.counters.dirWatchesClosed++;
+    this.counters.dirWatchesClosed++;
     this.logger(
       "info",
       `dir watch closed path=${valueOf(at)} cause=${valueOf(cause)}`
@@ -129787,7 +129853,7 @@ var WatcherRegistry = class {
       if (record3.slots.size === 0) this.polled.delete(record3.path);
     }
     if (this.polled.size === 0) this.disarmSweep();
-    if (this.counters) this.counters.watchersClosed++;
+    this.counters.watchersClosed++;
   }
   polledAt(at, observed2) {
     const held = this.polled.get(at);
