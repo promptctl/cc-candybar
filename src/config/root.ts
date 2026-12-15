@@ -347,3 +347,20 @@ export function restages(fragment: RootFragment): boolean {
     Object.keys(rows).length > 0
   );
 }
+
+// [LAW:one-source-of-truth] Every tree a file authors: its own root and each
+// preset's, with the key a diagnostic names each by. The one walk the loader's
+// checks take over a file's layouts.
+export function authoredRoots(config: {
+  readonly root?: RootFragment;
+  readonly presets?: Readonly<Record<string, { readonly root?: RootFragment }>>;
+}): ReadonlyArray<readonly [RootFragment, string]> {
+  return [
+    ...(config.root === undefined ? [] : [[config.root, "root"] as const]),
+    ...Object.entries(config.presets ?? {}).flatMap(([name, preset]) =>
+      preset.root === undefined
+        ? []
+        : [[preset.root, `presets.${name}.root`] as const],
+    ),
+  ];
+}

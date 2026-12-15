@@ -180,3 +180,47 @@ test("a preset's fixedPlacements points at the placements that replace it", () =
     ],
   ]);
 });
+
+test.each(["__proto__", "constructor", "valueOf"])(
+  "an address whose id is %s is held as an ordinary key or refused, and the load does not throw",
+  (id) => {
+    const user = `{ ${GAUGE}, ${placed("{}")}, placements: { ${JSON.stringify(id)}: { gauge: { warn: 2 } }, gauge: { ${JSON.stringify(id)}: { n: 1 } } } }`;
+    const loaded = load({ user });
+    expect(settingsOf({ user })).toEqual({});
+    // The id is an ordinary placement id no layout places; the segment is
+    // an ordinary name nothing declares, reported against its file.
+    expect(loaded.broken).toEqual([]);
+    expect(loaded.dropped.map((d) => [d.file, d.message])).toEqual([
+      [
+        PATHS.user,
+        expect.stringContaining(
+          `placements.gauge.${id} entry "${id}" does not match any declared segment`,
+        ),
+      ],
+    ]);
+  },
+);
+
+test("an action's placement write that leaves out its segment leaves out its file", () => {
+  const user = `{ ${GAUGE}, ${placed("{}")}, actions: { tune: { settings: [{ placement: "gauge", setting: "warn", value: "3" }] } } }`;
+  expect(brokenBy({ user })).toEqual([
+    [
+      PATHS.user,
+      expect.stringMatching(/a placement, its segment and a setting/),
+    ],
+  ]);
+});
+
+test("a wrong value in a middle file's address is blamed on that file, not the file above it", () => {
+  const user = `{ ${GAUGE}, ${placed("{}")} }`;
+  const project = `{ placements: { gauge: { gauge: { warn: 12 } } } }`;
+  const local = `{ globals: { padding: 1 } }`;
+  expect(
+    load({ user, project, local }).broken.map((b) => [b.file, b.message]),
+  ).toEqual([
+    [
+      PATHS.project,
+      expect.stringMatching(/^Invalid config in \/p\/[^]*"warn" to 12/),
+    ],
+  ]);
+});

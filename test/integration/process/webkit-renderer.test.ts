@@ -42,9 +42,23 @@ import { eventually, testDir } from "../../helpers/test-end";
           choose: { set: "picked", to: "plain", on: { "alt+left": "modify" } },
           modify: { do: ["markModified", "applyLook"] },
           markModified: { set: "picked", to: "modified" },
-          applyLook: {settings:[{key:"shade",value:"muted"},
-            {preset:"default",placement:"mark",segment:"mark",setting:"leftEndcap",value:"prism"},
-            {preset:"default",placement:"mark",segment:"mark",setting:"rightEndcap",value:"flame"}]},
+          applyLook: {
+            settings: [
+              { key: "shade", value: "muted" },
+              {
+                placement: "mark",
+                segment: "mark",
+                setting: "leftEndcap",
+                value: "prism",
+              },
+              {
+                placement: "mark",
+                segment: "mark",
+                setting: "rightEndcap",
+                value: "flame",
+              },
+            ],
+          },
         },
         segments: {
           mark: {
@@ -183,7 +197,8 @@ import { eventually, testDir } from "../../helpers/test-end";
         const el=${choose};el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,altKey:true}));return true;`,
       );
       await eventually(
-        async () => textOf(await draw(a)).includes("modified clean muted/prism/flame"),
+        async () =>
+          textOf(await draw(a)).includes("modified clean muted/prism/flame"),
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");

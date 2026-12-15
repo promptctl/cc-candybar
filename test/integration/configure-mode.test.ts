@@ -732,6 +732,44 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     expect(settingsIn("p")).toEqual({ form: "long" });
   });
 
+  test("a pick on the bar's own cell survives save as preset, and the save writes it by address", async () => {
+    durable.write(SRC);
+    const rt = configureBar(SRC);
+    arrange(rt.ctx, SID);
+    const key = placementSettingKey(
+      { id: CLICK_MODE_KEY, segment: CLICK_MODE_KEY },
+      "shade",
+    );
+    rt.ctx.sessionState.set(SID, key, "muted");
+    await CLICK_VERBS.get(VERB_SAVE_PRESET)!(`${SID}/user`, rt.ctx);
+    await CLICK_VERBS.get(VERB_SAVE)!(`${SID}/user`, rt.ctx);
+    const saved = JSON5.parse(durable.text()!);
+    expect(saved.placements).toEqual({
+      [CLICK_MODE_KEY]: { [CLICK_MODE_KEY]: { shade: "muted" } },
+    });
+    expect(rt.ctx.edits.view.get(SID, key)).toBeNull();
+  });
+
+  test("a save onto a placement the file also addresses moves the value onto the node, and the file still loads", async () => {
+    const src = SRC.replace(
+      "globals: {},",
+      "globals: {}, placements: { vcs2: { vcs: { depth: 3 } } },",
+    );
+    durable.write(src);
+    const rt = configureBar(src);
+    arrange(rt.ctx, SID);
+    rt.ctx.sessionState.set(SID, draftKey("vcs2", "depth"), "1");
+    await CLICK_VERBS.get(VERB_SAVE)!(`${SID}/user`, rt.ctx);
+    const saved = JSON5.parse(durable.text()!);
+    expect(saved.placements).toBeUndefined();
+    expect(saved.root.v[0].h[1].settings).toEqual({ form: "long", depth: 1 });
+    const loaded = parseAndValidate("<saved>", durable.text()!, ALLOWED);
+    expect(placementOf(loaded, "vcs2").settings).toEqual({
+      form: "long",
+      depth: 1,
+    });
+  });
+
   // The layout a preset shares with others — the file's own `root`, as one
   // tree or by named row — is copied into the new preset before a value lands
   // in it, so saving as a preset changes no other preset.

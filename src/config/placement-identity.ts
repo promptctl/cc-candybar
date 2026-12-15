@@ -39,8 +39,31 @@ export interface PlacementIdentity {
   readonly segment: string;
 }
 
+// [LAW:one-source-of-truth] The one spelling of a scope: each part behind
+// the letter that names it, joined by dots, and its one parse back.
+const PRESET = "p";
+const ID = "d";
+const SEGMENT = "s";
+const spellScope = (parts: ReadonlyArray<readonly [string, string]>): string =>
+  parts.map(([letter, part]) => `${letter}${escapedIdent(part)}`).join(".");
+function readScope(
+  scope: string,
+  letters: readonly string[],
+): readonly string[] | undefined {
+  const parts = scope.split(".");
+  if (parts.length !== letters.length) return undefined;
+  const read = parts.map((part, i) =>
+    part.startsWith(letters[i]!) ? unescapedIdent(part.slice(1)) : undefined,
+  );
+  return read.includes(undefined) ? undefined : (read as string[]);
+}
+
 export function placementKeyScope(identity: PlacementIdentity): string {
-  return `p${escapedIdent(identity.preset)}.d${escapedIdent(identity.id)}.s${escapedIdent(identity.segment)}`;
+  return spellScope([
+    [PRESET, identity.preset],
+    [ID, identity.id],
+    [SEGMENT, identity.segment],
+  ]);
 }
 
 // The identity a scope spells, or undefined for a spelling `placementKeyScope`
@@ -48,27 +71,8 @@ export function placementKeyScope(identity: PlacementIdentity): string {
 export function placementOfKeyScope(
   scope: string,
 ): PlacementIdentity | undefined {
-  const [preset, id, segment, ...more] = scope.split(".");
-  if (
-    preset === undefined ||
-    id === undefined ||
-    segment === undefined ||
-    more.length > 0 ||
-    !preset.startsWith("p") ||
-    !id.startsWith("d") ||
-    !segment.startsWith("s")
-  )
-    return undefined;
-  const parts = [preset, id, segment].map((part) =>
-    unescapedIdent(part.slice(1)),
-  );
-  return parts.includes(undefined)
-    ? undefined
-    : {
-        preset: parts[0]!,
-        id: parts[1]!,
-        segment: parts[2]!,
-      };
+  const read = readScope(scope, [PRESET, ID, SEGMENT]);
+  return read && { preset: read[0]!, id: read[1]!, segment: read[2]! };
 }
 
 // [LAW:types-are-the-program] A per-segment setting's address: its segment's
@@ -80,24 +84,15 @@ export function placementOfKeyScope(
 // identity.
 export type PlacementAddress = Omit<PlacementIdentity, "preset">;
 
-export function addressScope(address: PlacementAddress): string {
-  return `d${escapedIdent(address.id)}.s${escapedIdent(address.segment)}`;
-}
+export const addressScope = (address: PlacementAddress): string =>
+  spellScope([
+    [ID, address.id],
+    [SEGMENT, address.segment],
+  ]);
 
 function addressOfScope(scope: string): PlacementAddress | undefined {
-  const [id, segment, ...more] = scope.split(".");
-  if (
-    id === undefined ||
-    segment === undefined ||
-    more.length > 0 ||
-    !id.startsWith("d") ||
-    !segment.startsWith("s")
-  )
-    return undefined;
-  const parts = [id, segment].map((part) => unescapedIdent(part.slice(1)));
-  return parts.includes(undefined)
-    ? undefined
-    : { id: parts[0]!, segment: parts[1]! };
+  const read = readScope(scope, [ID, SEGMENT]);
+  return read && { id: read[0]!, segment: read[1]! };
 }
 
 // [LAW:one-source-of-truth] The one spelling of a placement setting's name

@@ -1013,6 +1013,7 @@
                       },
                       "required": [
                         "placement",
+                        "segment",
                         "setting",
                         "value"
                       ],

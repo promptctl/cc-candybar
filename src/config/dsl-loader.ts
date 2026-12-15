@@ -30,6 +30,7 @@ import nodePath from "path-browserify";
 import {
   addressesOf,
   arrangedBy,
+  settingsAt,
   refuseDoubleHolds,
   resolvePlacementSettings,
   validatePlacements,
@@ -53,7 +54,7 @@ import {
   type SettingValue,
   type ValidatedConfig,
 } from "./dsl-types.js";
-import { isFixedPlacement } from "./door.js";
+import { BAR_CELL_DECLARATIONS } from "./door.js";
 import { presetNames, presetRoot } from "./presets.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
 import { SYNTAX_ENGINE } from "./loader/syntax-engine.js";
@@ -1159,10 +1160,10 @@ function layerAddresses(
     const byId: Record<
       string,
       Record<string, Readonly<Record<string, SettingValue>>>
-    > = {};
+    > = Object.create(null);
     for (const { at, declared } of entries)
       if (declared !== undefined)
-        (byId[at.id] ??= {})[at.segment] = at.settings;
+        (byId[at.id] ??= Object.create(null))[at.segment] = at.settings;
     return {
       level: { level: placements.level, byId },
       dropped: entries.flatMap(({ dropped }) => dropped),
@@ -1177,14 +1178,17 @@ function layerAddresses(
 }
 
 // [LAW:one-source-of-truth] The declaration a placed segment's settings are
-// judged by: the config's own, or for one of the bar's fixed cells (declared
-// by the bar, never by a config) none of its own, so it takes the settings
-// every placement has. Undefined for a segment the config does not declare.
+// judged by, from one table: the config's segments beside the bar's own cells
+// (`BAR_CELL_DECLARATIONS`). Undefined for a segment neither declares.
 function declarationOf(
   segments: DslConfig["segments"],
   name: string,
 ): Partial<SegmentDecl> | undefined {
-  return isFixedPlacement(name) ? {} : segments[name];
+  const declared: Readonly<Record<string, Partial<SegmentDecl>>> = {
+    ...BAR_CELL_DECLARATIONS,
+    ...segments,
+  };
+  return Object.hasOwn(declared, name) ? declared[name] : undefined;
 }
 
 // [LAW:no-silent-failure] The relations a placement's settings break once
@@ -1196,7 +1200,7 @@ function addressedRelationIssues(
   levels: readonly LevelPlacements[],
 ): readonly ConfigIssue[] {
   const addressed = (id: string, seg: string): boolean =>
-    levels.some(({ byId }) => byId[id]?.[seg] !== undefined);
+    levels.some(({ byId }) => settingsAt(byId, id, seg) !== undefined);
   const messages = new Set(
     presetNames(config.presets).flatMap((preset) =>
       [...walkNodes(presetRoot(config, preset).node)].flatMap((node) => {

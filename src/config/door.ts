@@ -5,7 +5,7 @@
 
 import { CLICK_MODE_KEY } from "./click-mode.js";
 import { DISCLOSURE_OPEN } from "./disclosure.js";
-import type { DisclosureRef } from "./dsl-types.js";
+import type { DisclosureRef, SegmentDecl } from "./dsl-types.js";
 import { SETTINGS_NS } from "./reserved-names.js";
 
 // [LAW:one-source-of-truth] THE anchor: one string that is simultaneously the
@@ -27,6 +27,17 @@ export const FIXED_PLACEMENTS = [
 export type FixedPlacement = (typeof FIXED_PLACEMENTS)[number];
 export const isFixedPlacement = (id: string): id is FixedPlacement =>
   FIXED_PLACEMENTS.some((name) => name === id);
+
+// [LAW:one-source-of-truth] The bar's own cells as declarations: each declares
+// no setting of its own, so a placement of one takes the settings every
+// placement has. A config cannot declare a reserved name, so these sit beside
+// its segments without meeting one.
+export const BAR_CELL_DECLARATIONS: Readonly<
+  Record<FixedPlacement, Partial<SegmentDecl>>
+> = Object.fromEntries(FIXED_PLACEMENTS.map((name) => [name, {}])) as Record<
+  FixedPlacement,
+  Partial<SegmentDecl>
+>;
 
 // The open member of every binary disclosure this menu mints — each holds the
 // CLOSED sentinel or this. The tab key is the accordion exception: it holds

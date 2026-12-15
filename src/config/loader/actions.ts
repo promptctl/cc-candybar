@@ -369,7 +369,7 @@ const settingsWrites = required<readonly SettingWrite[]>(
         objectJson({ key: text, value: text }),
         objectJson({
           placement: text,
-          segment: { json: text.json, required: false },
+          segment: text,
           setting: text,
           value: text,
         }),
@@ -382,7 +382,7 @@ const settingsWrites = required<readonly SettingWrite[]>(
     const writes: SettingWrite[] = [];
     for (const [index, item] of raw.entries()) {
       const invalid = {
-        error: `settings[${index}] needs a key, or a placement, a setting and optionally the placement's segment, and a string value${isPlainObject(item) && "preset" in item ? ` (a placement's setting no longer names a preset: it reaches the placement on every preset, as \`placements\` does)` : ""}`,
+        error: `settings[${index}] needs a key, or a placement, its segment and a setting, and a string value${isPlainObject(item) && "preset" in item ? ` (a placement's setting no longer names a preset: it reaches the placement on every preset, as \`placements\` does)` : ""}`,
       };
       if (!isPlainObject(item) || typeof item.value !== "string")
         return invalid;
@@ -396,14 +396,13 @@ const settingsWrites = required<readonly SettingWrite[]>(
         key === undefined &&
         named(placement) &&
         named(setting) &&
-        (segment === undefined || named(segment))
+        named(segment)
       ) {
-        // A bare placement's segment is its id, as in a layout.
+        // [LAW:one-source-of-truth] An address names its segment: a layout
+        // derives an id from a segment, never a segment from an id, so a
+        // write that left it out could name a segment nothing places.
         writes.push({
-          key: placementSettingKey(
-            { id: placement, segment: segment ?? placement },
-            setting,
-          ),
+          key: placementSettingKey({ id: placement, segment }, setting),
           value,
         });
       } else return invalid;

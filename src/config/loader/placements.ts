@@ -17,8 +17,14 @@ import {
   type SettingValue,
 } from "../dsl-types.js";
 import { layerRank, type LayerRole } from "../layer-role.js";
-import { fragmentNodePaths, mapFragmentSegments } from "../root.js";
+import {
+  authoredRoots,
+  fragmentNodePaths,
+  mapFragmentSegments,
+} from "../root.js";
 import { isReservedName } from "../reserved-names.js";
+import { listResolvablePaletteNames } from "../../themes/policy.js";
+import type { ConfigIssue } from "./diagnostics.js";
 import {
   placementIdProblem,
   placementIdSpec,
@@ -68,10 +74,13 @@ export function validatePlacements(
     );
     return {};
   }
+  // [LAW:types-are-the-program] Keyed by authored names, so no key may meet
+  // a prototype member (`__proto__`, `constructor`): every map is
+  // prototype-free.
   const out: Record<
     string,
     Record<string, Readonly<Record<string, SettingValue>>>
-  > = {};
+  > = Object.create(null);
   for (const [id, entry] of Object.entries(raw)) {
     const path = `placements.${id}`;
     const problem = idProblem(id);
@@ -98,10 +107,47 @@ export function validatePlacements(
         continue;
       }
       const settings = settingsSpec.parse(ctx, path, segment, entry);
-      if (settings !== undefined) (out[id] ??= {})[segment] = settings;
+      if (settings !== undefined)
+        (out[id] ??= Object.create(null))[segment] = settings;
     }
   }
   return out;
+}
+
+// [LAW:single-enforcer] The block read alone, for a file no loader reads (a
+// session's own): the same parse, with what it refuses returned beside what
+// it reads. The block reads only its own text, so it needs no other fact of a
+// config.
+export function readPlacementsBlock(
+  source: string,
+  raw: unknown,
+): { readonly decl: PlacementsDecl; readonly issues: readonly ConfigIssue[] } {
+  const issues: ConfigIssue[] = [];
+  const decl = validatePlacements(
+    {
+      source,
+      issues,
+      allowedPalettes: new Set(listResolvablePaletteNames()),
+      groups: [],
+      unplaced: [],
+      inherited: [],
+    },
+    raw,
+  );
+  return { decl, issues };
+}
+
+// [LAW:single-enforcer] The one read of an address: own keys only, so an id
+// or segment named like a prototype member reads as itself.
+export function settingsAt(
+  decl: PlacementsDecl,
+  id: string,
+  segment: string,
+): Readonly<Record<string, SettingValue>> | undefined {
+  const segments = Object.hasOwn(decl, id) ? decl[id]! : undefined;
+  return segments !== undefined && Object.hasOwn(segments, segment)
+    ? segments[segment]
+    : undefined;
 }
 
 // [LAW:dataflow-not-control-flow] Every address a level holds, flat.
@@ -189,20 +235,12 @@ export function refuseDoubleHolds(
   ctx: ValidateCtx,
   out: Readonly<RawDslConfig>,
 ): void {
-  const placements = out.placements?.byId ?? {};
-  const fragments = [
-    ...(out.root === undefined ? [] : [[out.root, "root"] as const]),
-    ...Object.entries(out.presets ?? {}).flatMap(([name, preset]) =>
-      preset.root === undefined
-        ? []
-        : [[preset.root, `presets.${name}.root`] as const],
-    ),
-  ];
-  for (const [fragment, key] of fragments)
+  const placements = out.placements?.byId ?? Object.create(null);
+  for (const [fragment, key] of authoredRoots(out))
     for (const [node, path] of fragmentNodePaths(fragment, key)) {
       if (node.kind !== "segment") continue;
       const id = placementId(node);
-      const addressed = placements[id]?.[node.name] ?? {};
+      const addressed = settingsAt(placements, id, node.name) ?? {};
       for (const name of Object.keys(node.settings ?? {}))
         if (Object.hasOwn(addressed, name))
           issue(
@@ -232,7 +270,7 @@ export function resolvedSettingsOf(
   const own = rankOf(node.arrangedAt);
   const id = placementId(node);
   const addressed = levels.flatMap(({ level, byId }) => {
-    const settings = byId[id]?.[node.name];
+    const settings = settingsAt(byId, id, node.name);
     return settings === undefined ? [] : [{ rank: rankOf(level), settings }];
   });
   if (addressed.length === 0) return node.settings;

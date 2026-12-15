@@ -69,6 +69,7 @@ import {
 import { byTag, ownValue, type TagTable } from "../../utils/plain.js";
 import { presetNames, presetRoot } from "../presets.js";
 import {
+  authoredRoots,
   fragmentNode,
   fragmentNodePaths,
   isRowsFragment,
@@ -472,11 +473,8 @@ export function validateCrossReferences(
         );
     }
   };
-  if (authored.root !== undefined) checkLayoutTree(authored.root, "root");
-  for (const [name, preset] of Object.entries(authored.presets ?? {})) {
-    if (preset.root !== undefined)
-      checkLayoutTree(preset.root, `presets.${name}.root`);
-  }
+  for (const [fragment, key] of authoredRoots(authored))
+    checkLayoutTree(fragment, key);
   // [LAW:one-source-of-truth] Placement counts run over the tree each preset
   // RENDERS, keyed by the path presetRoot reports it authored at — so a
   // fragment that is the merge identity collapses onto `root` by data and is

@@ -902,7 +902,17 @@ function writeSettings<Bar>(
       // placed the node the bar wears, else by its address, never in a row
       // copied down from another level.
       placement.arrangedAt === into.role
-        ? onNode(text, under, into.path, placement.preset, placement, inPlace)
+        ? onNode(
+            // [LAW:one-source-of-truth] A file holds one value for one
+            // placement's setting: the address it held goes with the write
+            // on the node.
+            deleteValue(text, addressPath(placement)),
+            under,
+            into.path,
+            placement.preset,
+            placement,
+            inPlace,
+          )
         : byAddress(text, placement),
     valued,
   );
@@ -911,17 +921,25 @@ function writeSettings<Bar>(
 
 // A placement setting written by address, which ranks at the file's level
 // over every layout placing that address.
-function byAddress(
-  text: string,
-  { id, segment, setting, value }: PlacementValue,
-): string {
+function byAddress(text: string, placement: PlacementValue): string {
   return setValue(
     text,
-    ["placements", id, segment, setting],
-    json5Text(value),
+    addressPath(placement),
+    json5Text(placement.value),
     JSON5_DIALECT,
   );
 }
+
+const addressPath = ({
+  id,
+  segment,
+  setting,
+}: Pick<PlacementValue, "id" | "segment" | "setting">): ConfigPath => [
+  "placements",
+  id,
+  segment,
+  setting,
+];
 
 // A save leaves the row where the file authored it.
 const inPlace = (text: string): string => text;
@@ -942,15 +960,22 @@ function onNode(
 ): string {
   const acc = own(text, under, preset, id);
   const placement = layoutPlacementOf(parseDocument(acc), under, preset, id);
-  const set =
-    placement.unit === null
-      ? setPlacementSetting(acc, placement.path, id, setting, json5Text(value))
-      : null;
-  if (set === null) {
+  // [LAW:no-silent-failure] Two refusals, each saying its own cause.
+  if (placement.unit !== null)
     throw new BadVerbArgs(
-      `${placement.path.join(".")} in ${file} has no placement "${id}" in a row of its own, so a value written there would land in a row another file supplies`,
+      `placement "${id}" in ${file} sits in ${placement.path.join(".")}, a row another file supplies, so a value written there would land in that file's row`,
     );
-  }
+  const set = setPlacementSetting(
+    acc,
+    placement.path,
+    id,
+    setting,
+    json5Text(value),
+  );
+  if (set === null)
+    throw new BadVerbArgs(
+      `${placement.path.join(".")} in ${file} has no placement "${id}" — the bar you clicked is stale (it reloads on the next render)`,
+    );
   return set;
 }
 

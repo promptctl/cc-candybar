@@ -10,7 +10,7 @@
 
 import { placementSettingKey, settingOfKey } from "./placement-identity.js";
 import { settingOfSpelling, settingSpelling } from "./dsl-types.js";
-import { addressesOf, validatePlacements } from "./loader/placements.js";
+import { addressesOf, readPlacementsBlock } from "./loader/placements.js";
 import {
   CONTROLLED_FIELDS,
   liftToFile,
@@ -27,13 +27,9 @@ import {
   Json5EditError,
   type Path,
 } from "./json5-edit.js";
-import { parseJson5Syntax, type ConfigIssue } from "./loader/diagnostics.js";
+import { parseJson5Syntax } from "./loader/diagnostics.js";
 import { isPlainObject } from "./loader/validate-core.js";
-import {
-  BOOLEAN_FALSE,
-  BOOLEAN_TRUE,
-  listResolvablePaletteNames,
-} from "../themes/policy.js";
+import { BOOLEAN_FALSE, BOOLEAN_TRUE } from "../themes/policy.js";
 
 type FileValue = string | number | boolean;
 
@@ -196,16 +192,8 @@ export function readSessionConfig(text: string | null): SessionConfig {
   // [LAW:single-enforcer] The block is read by the parse every level's file
   // is read by, in the context the loader reads a file in; what it refuses is
   // said, and the rest is read.
-  const issues: ConfigIssue[] = [];
-  const placements = validatePlacements(
-    {
-      source: text,
-      issues,
-      allowedPalettes: new Set(listResolvablePaletteNames()),
-      groups: [],
-      unplaced: [],
-      inherited: [],
-    },
+  const { decl: placements, issues } = readPlacementsBlock(
+    text,
     Object.fromEntries(
       Object.entries(block).filter(([key]) => !earlier.includes(key)),
     ),

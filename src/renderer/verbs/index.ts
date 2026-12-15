@@ -615,10 +615,6 @@ function stepWithin(
   return n;
 }
 
-// [LAW:one-source-of-truth] A RELATIVE nudge to a bounded state key. The link
-// carries ONLY the irreducible intent `[sessionId, key, by]` (no `current`
-// snapshot), so the SAME link string fires every render and N rapid clicks each
-// re-read live state and accumulate — the idempotent absolute-write bug is gone.
 // [LAW:single-enforcer] A placement's setting is changed only inside an
 // edit: a click on one with no edit open is from a bar drawn before the edit
 // closed.
@@ -631,6 +627,10 @@ function refuseStalePlacement(
     throw staleEdit([key]);
 }
 
+// [LAW:one-source-of-truth] A RELATIVE nudge to a bounded state key. The link
+// carries ONLY the irreducible intent `[sessionId, key, by]` (no `current`
+// snapshot), so the SAME link string fires every render and N rapid clicks each
+// re-read live state and accumulate — the idempotent absolute-write bug is gone.
 // The absolute target is computed HERE: read the live value (an unset key
 // steps from what the session's config shows, NOT silently from min), wrap by
 // the signed delta against the bounds the session's own config declares, then
