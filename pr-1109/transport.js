@@ -116723,7 +116723,7 @@ function droppedLinesText(path42, dropped2) {
   return dropped2.lines === 1 ? `${path42}: line ${dropped2.firstLine} ${dropped2.reason}, so the session's usage leaves it out` : `${path42}: ${dropped2.lines} lines could not be read, so the session's usage leaves them out; the first, line ${dropped2.firstLine}, ${dropped2.reason}`;
 }
 function unpricedResponsesText(path42, model, responses) {
-  const named3 = model === "" ? "naming no model" : `of ${model}`;
+  const named3 = model === null ? "naming no model" : `of ${model}`;
   return responses === 1 ? `${path42}: 1 response ${named3} has no price, so the session's cost leaves it out` : `${path42}: ${responses} responses ${named3} have no price, so the session's cost leaves them out`;
 }
 function unownedSidechainText(sidechain) {
@@ -116834,11 +116834,7 @@ function lossLines(prior, record3) {
     ...[...record3.files].flatMap(([path42, { value }]) => {
       const before = foldAt(prior.files, path42).unpriced;
       return [...value.unpriced].filter(([model, responses]) => before.get(model) !== responses).map(
-        ([model, responses]) => (
-          // [LAW:one-source-of-truth] exception: the loss text spells no
-          // model as "" until it takes null itself.
-          unpricedResponsesText(path42, model ?? "", responses)
-        )
+        ([model, responses]) => unpricedResponsesText(path42, model, responses)
       );
     }),
     ...record3.unowned.filter((sidechain) => !logged.has(sidechain.path)).map(unownedSidechainText)
