@@ -95,7 +95,7 @@ describe("candybar-templates-zh8b.53s — array template bodies", () => {
   test("a delta over a bundled segment may also supply an array template", () => {
     const dflt: DslConfig = {
       ...EMPTY_DEFAULT,
-      segments: { s: { template: "DFLT" } },
+      segments: { s: { width: "auto", justify: "left", truncate: "right", vars: {}, partials: {}, template: "DFLT" } },
     };
     const source = `{
       segments: { s: { template: ["US", "ER"] } },
@@ -215,14 +215,14 @@ describe("candybar-templates-zh8b.53s — segment-scoped partials", () => {
     expect(() => build(source)).toThrow(/segments\.s\.partials\.broken/);
   });
 
-  test("absent partials ≡ no-op: merges to undefined, renders unaffected", () => {
+  test("absent partials ≡ no-op: merges to none, renders unaffected", () => {
     const source = `{
       variables: { x: { kind: "input", path: "x", type: "number" } },
       segments: { plain: { template: "x={{ .x }}" } },
       root: "plain",
     }`;
     const { config } = build(source);
-    expect(config.segments.plain?.partials).toBeUndefined();
+    expect(config.segments.plain?.partials).toEqual({});
     expect(textOf(render(source, { x: 42 }))).toContain("x=42");
   });
 
@@ -297,6 +297,10 @@ describe("candybar-templates-zh8b.53s — segment-scoped partials", () => {
       ...EMPTY_DEFAULT,
       segments: {
         s: {
+          width: "auto",
+          justify: "left",
+          truncate: "right",
+          vars: {},
           template: '{{ template "a" . }}{{ template "b" . }}',
           partials: { a: "A-BASE", b: "B-BASE" },
         },

@@ -18,7 +18,7 @@ import {
   TRUNCATE_MODES,
   type DslConfig,
   type RawSegmentDecl,
-  type SegmentDecl,
+  type UnresolvedSegmentDecl,
   type VariableDecl,
 } from "../dsl-types.js";
 import { findKeyLine } from "./diagnostics.js";
@@ -265,7 +265,7 @@ function varsSpec(): FieldSpec<Readonly<Record<string, VariableDecl>>> {
 // declaration order. The engine runs every spec, rejects unknown keys, and fails
 // the segment when `template` is absent or invalid — the isPlainObject guard,
 // unknown-key loop, result-threading, and optional-omission the old body hand-rolled.
-const SEGMENT_FIELDS: FieldSpecMap<SegmentDecl> = {
+const SEGMENT_FIELDS: FieldSpecMap<UnresolvedSegmentDecl> = {
   template: ownTemplateSpec(),
   // [LAW:one-source-of-truth] One row is the whole change: this table is what
   // the validator interprets AND what `segmentDefinitions()` emits into the
@@ -286,7 +286,7 @@ const SEGMENT_FIELDS: FieldSpecMap<SegmentDecl> = {
   partials: partialsSpec(),
 };
 
-const SEGMENT_SCHEMA: RecordSchema<SegmentDecl> = {
+const SEGMENT_SCHEMA: RecordSchema<UnresolvedSegmentDecl> = {
   noun: "segment key",
   fields: SEGMENT_FIELDS,
 };

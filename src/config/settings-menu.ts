@@ -61,8 +61,9 @@ import {
   type DslConfig,
   type LayoutNode,
   type PresetDecl,
-  type SegmentDecl,
+  type UnresolvedSegmentDecl,
   type VariableDecl,
+  resolveSegments,
 } from "./dsl-types.js";
 import {
   DISCLOSURE_CLOSED,
@@ -227,7 +228,7 @@ const THEME_DEFAULT_DIFFERS = `${SETTINGS_NS}themeDefault.differs`;
 const THEME_DEFAULT_THEME = `${SETTINGS_NS}themeDefault.theme`;
 // The theme's name carries its swatch, as every theme name the bar shows does
 // (brandon-theme-swatch-8v9r), drawn through the theme control's own action.
-const THEME_DEFAULT_CELL: SegmentDecl = {
+const THEME_DEFAULT_CELL: UnresolvedSegmentDecl = {
   when: `{{ and ${USER_LAYER_WRITABLE} .${THEME_DEFAULT_DIFFERS} }}`,
   template:
     `{{ action "${THEME_DEFAULT_SEG}" (printf "⤓ default for %s" .${THEME_DEFAULT_THEME}) }} ` +
@@ -264,7 +265,7 @@ const BACK_GLYPH = "◁";
 // [LAW:one-source-of-truth] Navigation and editing controls share the theme’s panel
 // ground. The bar’s placements keep the decorative colours of their own themes.
 export const MENU_CONTROL_STYLE = { bg: "panel", fg: "foreground" } as const;
-const BACK_CELL: SegmentDecl = {
+const BACK_CELL: UnresolvedSegmentDecl = {
   ...MENU_CONTROL_STYLE,
   template:
     `{{ if gt .${BACK_COUNT} 0 }}{{ action "${BACK_ACTION}" "${BACK_GLYPH}" }}` +
@@ -309,7 +310,7 @@ const submenuRef = (name: SubmenuName): DisclosureRef => {
 // [LAW:types-are-the-program] What each preview a setting's row names draws
 // under its list of options — each a row, open while the list is. The list
 // names the options; these show what the current one does to the bar.
-const PREVIEWS: Readonly<Record<PreviewName, SegmentDecl>> = {
+const PREVIEWS: Readonly<Record<PreviewName, UnresolvedSegmentDecl>> = {
   // `{{ layoutPreview }}` draws every row of the arrangement, one block per
   // segment, named, each block in the tint the bar's variation and shade deal
   // it — so it shows what a preset, a variation or a shade changes.
@@ -390,7 +391,7 @@ const HELP: Partial<Record<SettingName, LayoutNode>> = {
 interface MenuControl extends SettingProjection {
   readonly name: SettingName;
   readonly control: Affordance;
-  readonly beneath: readonly SegmentDecl[];
+  readonly beneath: readonly UnresolvedSegmentDecl[];
   // What the menu lays right after it: its help, and the submenus beside it.
   readonly help: readonly LayoutNode[];
   readonly submenus: readonly SubmenuName[];
@@ -532,9 +533,7 @@ const menuControl = (name: SettingName): MenuControl => {
           : { unavailable: controlUnavailable(name) }),
       },
       row.sessionKey,
-      domain !== "bool" && "themes" in domain
-        ? shownVarOf(name)
-        : row.effectiveVar,
+      domain.kind === "themes" ? shownVarOf(name) : row.effectiveVar,
       controlApply(name),
       accordionOf(place),
     ),
@@ -720,7 +719,7 @@ const SAVE_PARTS: readonly SavePart[] = [
 // [LAW:dataflow-not-control-flow] The gate is a boolean `or` of booleans: a
 // `when` hides only on the literal "false", so an `or` over bare counts would
 // render "0" and show an empty cell.
-const controlParts = (parts: readonly SavePart[]): SegmentDecl => ({
+const controlParts = (parts: readonly SavePart[]): UnresolvedSegmentDecl => ({
   ...MENU_CONTROL_STYLE,
   when: `{{ or ${parts.map((p) => p.shown).join(" ")} }}`,
   template:
@@ -1024,7 +1023,7 @@ const DOOR_BODY = doorBody();
 interface MenuArtifacts {
   readonly variables: Record<string, VariableDecl>;
   readonly actions: Record<string, ActionDecl>;
-  readonly segments: Record<string, SegmentDecl>;
+  readonly segments: Record<string, UnresolvedSegmentDecl>;
 }
 
 // [LAW:one-source-of-truth] Everything the menu is, minted ONCE per config and
@@ -1312,7 +1311,9 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     };
     if (c.control.kind === "picker") {
       [
-        ...c.control.list.rows.map((template): SegmentDecl => ({ template })),
+        ...c.control.list.rows.map(
+          (template): UnresolvedSegmentDecl => ({ template }),
+        ),
         ...c.beneath,
       ].forEach((row, i) => {
         artifacts.segments[controlRow(c.name, i)] = row;
@@ -1375,7 +1376,7 @@ export function synthesizeSettingsMenu(config: DslConfig): DslConfig {
     ...config,
     variables: { ...config.variables, ...artifacts.variables },
     actions: { ...config.actions, ...artifacts.actions },
-    segments: { ...config.segments, ...artifacts.segments },
+    segments: { ...config.segments, ...resolveSegments(artifacts.segments) },
     presets,
   };
 }

@@ -14,12 +14,12 @@ import {
 } from "./client-transport";
 import type { CliPlan } from "../cli-plan";
 import type {
+  DebugConfig,
   DebugSnapshot,
   DebugWhat,
   SegmentSnapshot,
   VarSnapshot,
 } from "./foundations/debug-types";
-import type { DslConfig } from "../config/dsl-types";
 
 // Operator-driven introspection path: legitimately slower budgets than the
 // render hot path, carried as this caller's values through the shared
@@ -135,7 +135,7 @@ function formatSegments(segments: readonly SegmentSnapshot[]): string {
   return lines.join("\n") + "\n";
 }
 
-function formatConfig(config: DslConfig | null): string {
+function formatConfig(config: DebugConfig | null): string {
   if (config === null) return "config: DSL not active\n";
   return JSON.stringify(config, null, 2) + "\n";
 }

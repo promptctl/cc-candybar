@@ -72,7 +72,7 @@ describe("unresolvedReads", () => {
     const { config, placed } = parseAndPlace("<t>", "{}");
     const broken: DslConfig = {
       ...config,
-      segments: { ...config.segments, minted: { template: "{{ .ghost }}" } },
+      segments: { ...config.segments, minted: { width: "auto", justify: "left", truncate: "right", vars: {}, partials: {}, template: "{{ .ghost }}" } },
     };
     expect(unresolvedReads(broken, placed)).toEqual(["ghost"]);
   });

@@ -125,7 +125,7 @@ describe("the theme domain", () => {
   test("every segment has `theme`, defaulting to its definition's palette, else the bar", () => {
     const { styles } = EMPTY_DEFAULT;
     expect(settingsOf({}, styles).theme).toMatchObject({
-      domain: "theme",
+      domain: { kind: "theme" },
       default: FOLLOW_BAR,
     });
     expect(settingsOf({ palette: PIN }, styles).theme).toMatchObject({

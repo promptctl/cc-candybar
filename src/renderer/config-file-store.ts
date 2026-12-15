@@ -1255,7 +1255,7 @@ export function deletePreset(
   const paths: readonly ConfigPath[] = [
     own,
     ...(selected?.kind === "string" && selected.value === name
-      ? [["globals", "preset"]]
+      ? [["globals", "preset"] satisfies ConfigPath]
       : []),
   ];
   commit(

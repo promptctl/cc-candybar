@@ -59,7 +59,11 @@ describe("a pick read through its setting's parse", () => {
   // fold may hold: the two must agree, or a menu offers a value the next frame
   // warns it cannot hold.
   test("a placement's theme row admits every member its domain offers", () => {
-    const decl = { label: "theme", domain: "theme", default: "bar" } as const;
+    const decl = {
+      label: "theme",
+      domain: { kind: "theme" },
+      default: "bar",
+    } as const;
     for (const name of placementThemeNames()) {
       expect(parseSettingSpelling(decl, name)).toBe(name);
     }
@@ -67,7 +71,11 @@ describe("a pick read through its setting's parse", () => {
   });
 
   test("a boolean setting spells its members as the session store does", () => {
-    const decl = { label: "wrap", domain: "bool", default: true } as const;
+    const decl = {
+      label: "wrap",
+      domain: { kind: "bool" },
+      default: true,
+    } as const;
     for (const member of BOOLEAN_MEMBERS) {
       expect(String(parseSettingSpelling(decl, member))).toBe(member);
     }

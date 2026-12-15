@@ -29,6 +29,7 @@ import {
   type DslConfig,
   type Globals,
   type VariableDecl,
+  authoredConfig,
   placementId,
   walkNodes,
 } from "../config/dsl-types";
@@ -38,6 +39,7 @@ import { templateReads, variableRead } from "../config/loader/refs";
 import type { CompiledConfig } from "../dsl/render";
 import type { Timekeeper } from "../time";
 import type {
+  DebugConfig,
   DebugSnapshot,
   DebugWhat,
   SegmentSnapshot,
@@ -213,7 +215,6 @@ function buildSourceKindIndex(
     index.set(name, sourceKindOf(decl));
   }
   for (const [segName, seg] of Object.entries(config.segments)) {
-    if (!seg.vars) continue;
     for (const [varName, decl] of Object.entries(seg.vars)) {
       index.set(`${segName}.${varName}`, sourceKindOf(decl));
     }
@@ -356,9 +357,9 @@ export function introspectConfig(
   state: DaemonDslState | null,
   settingsAnimation = true,
   settingsSchema?: number,
-): DslConfig | null {
+): DebugConfig | null {
   if (!state) return null;
-  const config = state.config;
+  const config = authoredConfig(state.config);
   const projected = supportsHarmonySettings(settingsSchema)
     ? config
     : {

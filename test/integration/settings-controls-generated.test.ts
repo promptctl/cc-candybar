@@ -113,17 +113,16 @@ describe("each controlled field's control is generated from its declared domain"
   for (const [name, row] of Object.entries(SETTINGS)) {
     test(`${name}: its control's gate is the domain globals.${row.configKey} declares`, () => {
       const domain = globalsControlDomain(row.configKey);
-      if (domain === "text") throw new Error(`${name} is free text`);
+      if (domain.kind === "text") throw new Error(`${name} is free text`);
       // The control offers exactly what the loader accepts for the field.
       const schema = accepted[row.configKey]!;
       if (schema.enum !== undefined) {
-        expect("from" in (domain as object)).toBe(true);
-        const { from } = domain as { from: string | readonly string[] };
-        expect(resolveOptionDomain(from, perConfig).members).toEqual(
+        if (domain.kind !== "from") throw new Error(`${name} is not a list`);
+        expect(resolveOptionDomain(domain.from, perConfig).members).toEqual(
           schema.enum,
         );
       } else if (schema.type === "boolean") {
-        expect(domain).toBe("bool");
+        expect(domain).toEqual({ kind: "bool" });
       } else if (schema.type === "integer") {
         expect(domain).toMatchObject({
           min: schema.minimum,
@@ -134,13 +133,13 @@ describe("each controlled field's control is generated from its declared domain"
       // domain — and a ↺ that resets its config field.
       const writers = writersOf(config, row.sessionKey);
       expect(writers.length).toBeGreaterThan(0);
-      if (typeof domain === "object" && "multiple" in domain) {
+      if (domain.kind === "multiple") {
         expect(writers).toContainEqual({
           set: row.sessionKey,
           toggleMember: true,
         });
-      } else if (typeof domain === "object" && !("min" in domain)) {
-        const declared = "from" in domain ? domain.from : domain.themes;
+      } else if (domain.kind === "from" || domain.kind === "themes") {
+        const declared = domain.kind === "from" ? domain.from : domain.themes;
         expect(writers).toContainEqual(
           expect.objectContaining({ set: row.sessionKey, from: declared }),
         );
@@ -152,20 +151,20 @@ describe("each controlled field's control is generated from its declared domain"
       ).toBe(true);
       const gate = stateGate(config);
       const admit = (value: string) => gate.validate(row.sessionKey, value);
-      if (domain === "bool") {
+      if (domain.kind === "bool") {
         expect(admit("true").ok).toBe(true);
         expect(admit("false").ok).toBe(true);
         expect(admit("yes").ok).toBe(false);
-      } else if ("multiple" in domain) {
+      } else if (domain.kind === "multiple") {
         expect(admit("shimmer+wheel")).toEqual({
           ok: true,
           value: "shimmer+wheel",
         });
         expect(admit("bar").ok).toBe(false);
         expect(admit("wheel+unknown").ok).toBe(false);
-      } else if (!("min" in domain)) {
+      } else if (domain.kind !== "range") {
         const { members } = resolveOptionDomain(
-          "from" in domain ? domain.from : domain.themes,
+          domain.kind === "from" ? domain.from : domain.themes,
           perConfig,
         );
         expect(members.length).toBeGreaterThan(0);
@@ -192,7 +191,7 @@ describe("a global the menu has never seen gets its control from the generator",
   // The list joins an accordion of its own, keyed as the menu keys one.
   const LIST = sharedMenuStateKey("zoomList");
   const control = settingControl(
-    { label: "🧪", domain: { from: ["low", "mid", "high"] } },
+    { label: "🧪", domain: { kind: "from", from: ["low", "mid", "high"] } },
     "zoom",
     "zoom",
     "apply.zoom",

@@ -92,13 +92,14 @@ const DECL_KEYS = ["label", "domain", "default"];
 const RANGE_KEYS = ["min", "max", "step", "atLeast"];
 
 // [LAW:parse-dont-validate] The authored domain, parsed into the arm of
-// SettingDecl it names. `undefined` means an issue was pushed.
+// SettingDecl it names and stamped with that arm's `kind`, so no reader asks
+// its shape again. `undefined` means an issue was pushed.
 function parseDomain(
   ctx: ValidateCtx,
   path: string,
   raw: unknown,
 ): SettingDecl["domain"] | undefined {
-  if (raw === "bool") return "bool";
+  if (raw === "bool") return { kind: "bool" };
   if (Array.isArray(raw)) {
     const words = raw.filter((m): m is string => typeof m === "string");
     if (raw.length === 0 || words.length !== raw.length) {
@@ -128,7 +129,7 @@ function parseDomain(
         `a list domain's words ${clickValue.rule} — configure mode writes each on the set-state wire — got ${JSON.stringify(unwritable)}`,
       );
     }
-    return words;
+    return { kind: "words", words };
   }
   if (isPlainObject(raw)) {
     const { min, max, step = 1, atLeast } = raw;
@@ -143,6 +144,7 @@ function parseDomain(
       (atLeast === undefined || typeof atLeast === "string")
     ) {
       return {
+        kind: "range",
         min: min as number,
         max: max as number,
         step: step as number,

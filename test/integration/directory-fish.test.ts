@@ -15,7 +15,10 @@ import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
-import { RAW_DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import {
+  DEFAULT_DSL_CONFIG,
+  RAW_DEFAULT_DSL_CONFIG,
+} from "../../src/config/default-dsl-config";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { registerDslConfig } from "../../src/dsl/render";
 import { VariableStore } from "../../src/var-system/store";
@@ -219,17 +222,20 @@ describe("configurability seam: user template override restores full path", () =
   // and it wins per-name over the bundled default. Here we render that override
   // through the same spine and confirm the full, unabbreviated path comes back.
   test("overriding segments.directory.template yields the unabbreviated path", () => {
-    const parsed = parseAndValidate("<default>", SERIALIZED);
+    // The override is a user file loaded over the bundled default.
+    const parsed = parseAndValidate(
+      "<user>",
+      `{ segments: { directory: { template: "{{ .current_dir }}" } } }`,
+      undefined,
+      DEFAULT_DSL_CONFIG,
+    );
     const overridden = {
       ...parsed,
       root: dirOnlyRoot,
       presets: {},
       variables: dropEditNs(parsed.variables),
       actions: dropEditNs(parsed.actions),
-      segments: dropEditNs({
-        ...parsed.segments,
-        directory: { ...parsed.segments.directory, template: "{{ .current_dir }}" },
-      }),
+      segments: dropEditNs(parsed.segments),
     };
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });

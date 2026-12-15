@@ -629,7 +629,7 @@ function filePath(fileKey: string): ConfigPath {
   return persistPath(target);
 }
 
-function holds(doc: unknown, path: ConfigPath): boolean {
+function holds(doc: unknown, path: readonly string[]): boolean {
   const [step, ...rest] = path;
   if (step === undefined) return doc !== undefined;
   return (
