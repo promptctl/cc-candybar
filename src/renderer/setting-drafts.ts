@@ -278,11 +278,17 @@ export function renderedGlobals(
 // renders, from the node the level `arrangedAt` arranged, which a save to
 // that level writes in place.
 export interface PlacementDraft extends PlacementAddress {
-  readonly preset: string;
   readonly setting: string;
   // The session key the value is held at — what a save releases.
   readonly key: string;
   readonly value: SettingValue;
+  // Every preset whose layout places the address with another value, and the
+  // level that arranged the node it places it on.
+  readonly places: readonly PlacementPlace[];
+}
+
+export interface PlacementPlace {
+  readonly preset: string;
   readonly arrangedAt: LayerRole | null;
 }
 
@@ -300,31 +306,39 @@ export function placementDraftsIn(
       ? []
       : [
           {
-            preset,
             id: row.id,
             segment: row.segment,
             setting: row.setting,
             key: row.key,
             value,
-            arrangedAt: row.arrangedAt,
+            places: [{ preset, arrangedAt: row.arrangedAt }],
           },
         ];
   });
 }
 
-// [LAW:one-source-of-truth] A pick is held by address, so it is one value
-// across every preset placing that address, and it is a draft on each of them
-// whose levels give that placement another value: a save writes it on every
-// one, so no preset the session can switch to draws something else once the
-// pick is released. A pick for an address no preset places is no draft and is
-// kept (see the save's release).
+// [LAW:one-source-of-truth] A pick is held by address, so it is one draft per
+// address: one value, at every preset whose levels give that placement another
+// value. A save decides once, from all of them, where the value lands, so no
+// preset the session can switch to draws something else once the pick is
+// released. A pick for an address no preset places is no draft and is kept
+// (see the save's release).
 export function placementDrafts(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
-  return presetNames(config.presets).flatMap((preset) =>
-    placementDraftsIn(config, preset, sessionPick),
-  );
+  const byKey = new Map<string, PlacementDraft>();
+  for (const preset of presetNames(config.presets))
+    for (const draft of placementDraftsIn(config, preset, sessionPick)) {
+      const held = byKey.get(draft.key);
+      byKey.set(
+        draft.key,
+        held === undefined
+          ? draft
+          : { ...held, places: [...held.places, ...draft.places] },
+      );
+    }
+  return [...byKey.values()];
 }
 
 // [LAW:single-enforcer] What unsaved picks about to land would break between
@@ -608,7 +622,7 @@ export function draftKeys(
 ): readonly string[] {
   return [
     ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
-    ...new Set(placementDrafts(config, sessionPick).map((p) => p.key)),
+    ...placementDrafts(config, sessionPick).map((p) => p.key),
   ];
 }
 

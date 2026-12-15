@@ -580,7 +580,7 @@ describe("configure mode's drafts are saved into the placement", () => {
     await rt.click(rt.urlWriting(rt.render(), draftKey("vcs", "depth"), "1"));
     expect(drafts()).toEqual([
       expect.objectContaining({
-        preset: "default",
+        places: [{ preset: "default", arrangedAt: null }],
         id: "vcs",
         segment: "vcs",
         setting: "depth",
@@ -588,7 +588,7 @@ describe("configure mode's drafts are saved into the placement", () => {
         value: 3,
       }),
       expect.objectContaining({
-        preset: "default",
+        places: [{ preset: "default", arrangedAt: null }],
         id: "vcs2",
         segment: "vcs",
         setting: "detail",
@@ -903,13 +903,10 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
       const { rt, under } = rig();
       const drafted = (preset: string) =>
         placementDrafts(wholeBar(rt.config), under(preset)).map((d) => [
-          d.preset,
           d.key,
+          d.places.map((p) => p.preset),
         ]);
-      const everywhere = [
-        ["default", draftKey("vcs2", "depth")],
-        ["b", draftKey("vcs2", "depth")],
-      ];
+      const everywhere = [[draftKey("vcs2", "depth"), ["default", "b"]]];
       expect(drafted("default")).toEqual(everywhere);
       expect(drafted("c")).toEqual(everywhere);
       expect(

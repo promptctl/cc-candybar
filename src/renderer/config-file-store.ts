@@ -79,6 +79,7 @@ import {
   restagesFragment,
   rowEntriesOf,
   setPlacementSetting,
+  clearPlacementSetting,
   setValue,
   textOf,
   type Node,
@@ -816,8 +817,12 @@ export function writeValues(
 export interface PlacementValue extends PlacementAddress {
   readonly setting: string;
   readonly value: SettingValue;
-  readonly preset: string;
-  readonly arrangedAt: LayerRole | null;
+  // Every preset that places the address with another value, and the level
+  // that arranged the node it places it on.
+  readonly places: ReadonlyArray<{
+    readonly preset: string;
+    readonly arrangedAt: LayerRole | null;
+  }>;
 }
 
 /**
@@ -896,27 +901,35 @@ function writeSettings<Bar>(
     text,
   );
   const after = placements.reduce(
-    (text, placement) =>
-      // [LAW:one-source-of-truth] A setting lands where the level it is
-      // written to holds it: on the node, when that level's own layout
-      // placed the node the bar wears, else by its address, never in a row
-      // copied down from another level.
-      placement.arrangedAt === into.role
-        ? onNode(
-            // [LAW:one-source-of-truth] A file holds one value for one
-            // placement's setting: the address it held goes with the write
-            // on the node.
-            deleteValue(text, addressPath(placement)),
-            under,
-            into.path,
-            placement.preset,
-            placement,
-            inPlace,
-          )
-        : byAddress(text, placement),
+    (text, placement) => landed(text, under, into, placement),
     valued,
   );
   return commit(store, into, before, after, promise);
+}
+
+// [LAW:one-source-of-truth] One address's value in the written file, in one
+// form decided once for the address: on the nodes, when this file arranged
+// every node the value must reach, so the layout it wrote carries it; by
+// address otherwise, which reaches every preset placing it at this level. The
+// other form is cleared, so the file never holds one setting both ways.
+function landed(
+  text: string,
+  under: DslConfig,
+  into: Seen,
+  placement: PlacementValue,
+): string {
+  const ours = placement.places.filter((p) => p.arrangedAt === into.role);
+  return ours.length === placement.places.length
+    ? ours.reduce(
+        (text, { preset }) =>
+          onNode(text, under, into.path, preset, placement, inPlace),
+        deleteValue(text, addressPath(placement)),
+      )
+    : ours.reduce(
+        (text, { preset }) =>
+          offNode(text, under, into.path, preset, placement),
+        byAddress(text, placement),
+      );
 }
 
 // A placement setting written by address, which ranks at the file's level
@@ -977,6 +990,27 @@ function onNode(
       `${placement.path.join(".")} in ${file} has no placement "${id}" — the bar you clicked is stale (it reloads on the next render)`,
     );
   return set;
+}
+
+// A placement setting cleared from its node in the row of `preset`'s layout,
+// where the value now lives by address.
+function offNode(
+  text: string,
+  under: DslConfig,
+  file: string,
+  preset: string,
+  { id, setting }: Pick<PlacementValue, "id" | "setting">,
+): string {
+  const placement = layoutPlacementOf(parseDocument(text), under, preset, id);
+  const cleared =
+    placement.unit === null
+      ? clearPlacementSetting(text, placement.path, id, setting)
+      : null;
+  if (cleared === null)
+    throw new BadVerbArgs(
+      `${placement.path.join(".")} in ${file} has no placement "${id}" of its own — the bar you clicked is stale (it reloads on the next render)`,
+    );
+  return cleared;
 }
 
 // The row holding `id` in `preset`'s layout, copied into the preset's OWN root

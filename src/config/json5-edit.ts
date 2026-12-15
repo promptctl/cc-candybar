@@ -994,6 +994,39 @@ export function insertSegmentRef(
 }
 
 /**
+ * The placement `id` in the tree at `rootPath` without its setting `setting`:
+ * the text as it was when the placement sets nothing by that name, which is
+ * no change to make. Null when the tree holds no such placement.
+ */
+export function clearPlacementSetting(
+  text: string,
+  rootPath: Path,
+  id: string,
+  setting: string,
+): string | null {
+  const root = nodeAt(parseDocument(text), rootPath);
+  if (root === undefined) return null;
+  const ref = [...nodesIn(root, rootPath)]
+    .map(({ node }) => node)
+    .find(
+      (node) =>
+        (node.kind === "string" || node.kind === "object") &&
+        placementIdOf(node) === id,
+    );
+  if (ref === undefined) return null;
+  const settings = ref.kind === "object" ? entryOf(ref, "settings") : undefined;
+  const entry =
+    settings?.value.kind === "object"
+      ? entryOf(settings.value, setting)
+      : undefined;
+  if (entry === undefined) return text;
+  // A placement left setting nothing keeps no empty `settings`.
+  const only =
+    settings!.value.kind === "object" && settings!.value.entries.length === 1;
+  return removeMember(text, only ? settings!.span : entry.span);
+}
+
+/**
  * Set one setting of the placement `id` in the layout tree rooted at
  * `rootPath`: `settings.<setting>` inside it, the bare ref `"git"` becoming
  * `{ seg: "git", settings: { … } }` — the spelling that carries values —

@@ -321,12 +321,11 @@ const settles = () => [];
 
 // The bar's own cell, given a setting by address: no layout places it.
 const cellPin = (id: string, setting: string, value: string) => ({
-  preset: "default",
   id,
   segment: id,
   setting,
   value,
-  arrangedAt: null,
+  places: [{ preset: "default", arrangedAt: null }],
 });
 
 // A save drawn at the level it writes returns the bar at that level: what a
@@ -524,12 +523,11 @@ test("a preset saved below an inherited project row carries its placement and it
     [],
     [
       {
-        preset: name,
         id: "dir",
         segment: "directory",
         setting: "shade",
         value: "deepest",
-        arrangedAt: "user",
+        places: [{ preset: name, arrangedAt: "user" }],
       },
       cellPin(SETTINGS_ANCHOR, "theme", "dracula"),
     ],
@@ -564,19 +562,87 @@ test("a save under a project's row writes by address, not a copied row", () => {
     [],
     [
       {
-        preset: "default",
         id: "dir",
         segment: "directory",
         setting: "theme",
         value: "nord",
-        arrangedAt: "project",
+        places: [{ preset: "default", arrangedAt: "project" }],
       },
     ],
     "every",
     settles,
   );
   expect(JSON5.parse(saved.recorded[0]![1])).toEqual({
-    placements: { dir: { "directory": { theme: "nord" } } },
+    placements: { dir: { directory: { theme: "nord" } } },
   });
   expect(settingsAt(bar, "dir")).toEqual({ shade: "muted", theme: "nord" });
+});
+
+// One address, placed by two presets whose nodes two levels arranged: the
+// save decides one form for the address in the file it writes.
+test("a pick on an address two levels arrange lands by address alone, and both presets draw it", () => {
+  const user = '{root:{h:[{seg:"directory",id:"dir"}]}}';
+  const project =
+    '{presets:{mine:{root:{h:[{seg:"directory",id:"dir",settings:{theme:"dracula"}}]}}}}';
+  const saved = click([
+    [USER, user],
+    [PROJECT, project],
+  ]);
+  const bar = writeDrafts(
+    saved.store,
+    saved.layer(PROJECT),
+    [],
+    [
+      {
+        id: "dir",
+        segment: "directory",
+        setting: "theme",
+        value: "nord",
+        places: [
+          { preset: "mine", arrangedAt: "project" },
+          { preset: "default", arrangedAt: "user" },
+        ],
+      },
+    ],
+    "every",
+    settles,
+  );
+  const written = JSON5.parse(saved.recorded[0]![1]);
+  expect(written.placements).toEqual({ dir: { directory: { theme: "nord" } } });
+  expect(written.presets.mine.root.h[0]).toEqual({
+    seg: "directory",
+    id: "dir",
+  });
+  expect(settingsAt(bar, "dir", "mine")).toEqual({ theme: "nord" });
+  expect(settingsAt(bar, "dir", "default")).toEqual({ theme: "nord" });
+});
+
+test("a pick on an address only the written file arranges lands on its nodes alone", () => {
+  const project =
+    '{placements:{dir:{directory:{shade:"muted"}}},presets:{mine:{root:{h:[{seg:"directory",id:"dir"}]}}}}';
+  const saved = click([
+    [USER, "{}"],
+    [PROJECT, project],
+  ]);
+  writeDrafts(
+    saved.store,
+    saved.layer(PROJECT),
+    [],
+    [
+      {
+        id: "dir",
+        segment: "directory",
+        setting: "theme",
+        value: "nord",
+        places: [{ preset: "mine", arrangedAt: "project" }],
+      },
+    ],
+    "every",
+    settles,
+  );
+  const written = JSON5.parse(saved.recorded[0]![1]);
+  expect(written.placements).toEqual({
+    dir: { directory: { shade: "muted" } },
+  });
+  expect(written.presets.mine.root.h[0].settings).toEqual({ theme: "nord" });
 });

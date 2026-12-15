@@ -224,3 +224,10 @@ test("a wrong value in a middle file's address is blamed on that file, not the f
     ],
   ]);
 });
+
+test("a node's values that break a relation only with defaults load once a level above fills the gap", () => {
+  const user = `{ ${GAUGE}, ${placed("{ error: 2 }")} }`;
+  const project = `{ placements: { gauge: { gauge: { warn: 1 } } } }`;
+  expect(brokenBy({ user, project })).toEqual([]);
+  expect(settingsOf({ user, project })).toEqual({ error: 2, warn: 1 });
+});
