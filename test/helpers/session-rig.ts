@@ -2,7 +2,7 @@ import { QUIET_OBSERVERS } from "./quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // A session's view, opened through the daemon's own composition (the render
 // cache serving views from the session source) over owners that answer one
 // fixed world at one fixed instant, whichever machine runs the test.
@@ -187,6 +187,7 @@ export function sessionRig(
     cleanups,
   );
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory: manualDirectoryWatches().open,
     clock: systemTimekeeper,
     logger: () => {},

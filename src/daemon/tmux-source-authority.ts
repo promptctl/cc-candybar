@@ -44,6 +44,13 @@ const claimKey = (claim: SourceClaim): string => JSON.stringify([claim.pid]);
 const describe = ({ socket, server, pane }: TmuxHint) =>
   `pane ${pane} on ${socket} (server ${server})`;
 
+// A pane's process is its pid on its tty: a pid reused on another terminal
+// is another process, and no process is the same as none.
+const sameTerminalProcess = (
+  a: PaneProcess | null,
+  b: PaneProcess | null,
+): boolean => a !== null && b !== null && a.pid === b.pid && a.tty === b.tty;
+
 // Bound an unresolved source independently of the contents of client packets.
 const MAX_PENDING_CLAIMS = 256;
 
@@ -162,23 +169,22 @@ export class TmuxSourceAuthority {
     }
   }
 
+  // A read server locates the pane's foreground process: the same one as
+  // before changes nothing, and the owner stays only while it is that process.
   private locate(held: Held, view: ServerView | null): void {
-    const fact = view && paneIn(view, held.source);
-    if (view) held.located = fact !== undefined;
-    const pane = fact?.process ?? null;
-    const previous = held.physical;
-    if (view && pane && previous?.pid === pane.pid && previous.tty === pane.tty)
+    // [LAW:no-silent-failure] A server the host cannot read locates no
+    // process and says nothing of who owns the pane, so ownership stands.
+    if (view === null) {
+      held.physical = null;
+      this.refresh(held);
       return;
-    if (
-      view &&
-      (!pane ||
-        (held.owner &&
-          (held.owner.pid !== pane?.pid || held.owner.tty !== pane?.tty)) ||
-        (previous &&
-          (previous.pid !== pane?.pid || previous.tty !== pane?.tty)))
-    )
-      this.clearOwner(held);
-    held.physical = pane ? { pid: pane.pid, tty: pane.tty } : null;
+    }
+    const fact = paneIn(view, held.source);
+    held.located = fact !== undefined;
+    const pane = fact?.process ?? null;
+    if (pane !== null && sameTerminalProcess(held.physical, pane)) return;
+    if (!sameTerminalProcess(held.owner, pane)) this.clearOwner(held);
+    held.physical = pane;
     this.refresh(held);
   }
 
@@ -242,8 +248,7 @@ export class TmuxSourceAuthority {
   }
 
   private clearOwner(held: Held): void {
-    const owner = held.owner;
-    if (owner) {
+    if (held.owner !== null) {
       held.owner = null;
       this.deps.confirmed(held.source, null);
     }

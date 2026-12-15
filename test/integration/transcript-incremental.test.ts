@@ -622,7 +622,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     let incInfo;
     try {
@@ -644,7 +643,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     let freshInfo;
     try {
@@ -685,7 +683,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // Prior established.
@@ -716,7 +713,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
         prices: settledPrices,
         clock: systemTimekeeper,
         host: HOST,
-        sweepIntervalMs: 0,
       });
       try {
         const freshInfo = await usageFold(fresh, RF, fullPath);
@@ -748,7 +744,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     // Hold each of the first two folds until released, so the older lands first.
     const internals = store as unknown as {
@@ -807,7 +802,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     // Hold both folds until released, so each reads before either lands.
@@ -869,7 +863,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const first = await usageFold(store, sid, mainPath);
@@ -905,7 +898,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     try {
@@ -957,7 +949,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     const cost = async () => {
       const read = await usageFold(store, sid, mainPath);
@@ -1022,7 +1013,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
         prices: settledPrices,
         clock: systemTimekeeper,
         host: HOST,
-        sweepIntervalMs: 0,
       });
       try {
         const usage = await usageFold(store, P_2, t);
@@ -1059,7 +1049,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const before = await usageFold(store, C_2, t);

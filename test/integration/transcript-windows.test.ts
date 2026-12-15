@@ -80,21 +80,27 @@ let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "transcript-windows-"));
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+// Every store a case built, closed as it ends: its sweep period is armed.
+const stores: SessionUsageStore[] = [];
+afterEach(() => {
+  for (const store of stores.splice(0)) store.close();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 function lanes(windows: TranscriptWindows) {
   const ledger = new RefreshLedger();
   const clock = systemTimekeeper;
+  const store = new SessionUsageStore({
+    windows,
+    ledger,
+    timeZone: SAMPLE_REGION.timeZone,
+    prices: settledPrices,
+    clock,
+    host: HOST,
+  });
+  stores.push(store);
   return {
-    store: new SessionUsageStore({
-      windows,
-      ledger,
-      timeZone: SAMPLE_REGION.timeZone,
-      prices: settledPrices,
-      clock,
-      host: HOST,
-      sweepIntervalMs: 0,
-    }),
+    store,
     context: new ContextProvider({ windows, clock, ledger }),
     metrics: new MetricsProvider({ windows, clock, ledger }),
     activity: new ActivityProvider({ windows, clock, ledger }),

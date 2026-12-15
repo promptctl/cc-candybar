@@ -113,25 +113,31 @@ interface GitValue extends Readable<GitRead> {
   missed: boolean;
 }
 
-// The branch's PR. `key` is the branch and remote the reading answers for
-// ("" until the first pass moves it), moved only by a git pass, which reads
-// the remote beside the value it pairs with. `seen` keeps the latest answer
-// of each key looked up, so a branch switched back to is answered from its
-// own key's last lookup — never another key's — and its period resumes where
-// that lookup left off. Its period runs while the repo is referenced.
-// `missed` says the key is not known to answer what its reader reads: a key
-// that moved while nothing referenced the repo, or one a reference reads beside a value a
-// change went by. It is pending, its period stopped, and a lookup landing then
-// is kept in `seen` alone, so it never answers for another branch; the pass the
-// reference queues keys it beside that value, from `seen` when the key did not move.
+// [LAW:types-are-the-program] Where the PR's key stands. A key is the branch
+// and remote the reading answers for, moved only by a git pass, which reads
+// the remote beside the value it pairs with. `unkeyed`: no pass has read a
+// branch to key it by. `owed`: the key is not known to answer what its reader
+// reads — it moved while nothing referenced the repo, or a reference reads it
+// beside a value a change went by. It is pending, its period stopped, and a
+// lookup landing then is kept in `seen` alone, so it never answers for
+// another branch; the pass the reference queues keys it beside that value,
+// from `seen` when the key did not move. `current`: the key answers.
+type PrKey =
+  | { readonly kind: "unkeyed" }
+  | { readonly kind: "owed"; readonly key: string }
+  | { readonly kind: "current"; readonly key: string };
+
+// The branch's PR. `seen` keeps the latest answer of each key looked up, so a
+// branch switched back to is answered from its own key's last lookup — never
+// another key's — and its period resumes where that lookup left off. Its
+// period runs while the repo is referenced and its key is current.
 interface PrSource extends Readable<PullRequest> {
   readonly period: Period;
   readonly seen: Map<string, PrAnswer>;
-  missed: boolean;
-  key: string;
+  keyed: PrKey;
   remote: Outcome<string>;
-  // The key whose lookup is out, which a read of the same key shares.
-  inFlight: string | null;
+  // The keys whose lookups are out, which a read of the same key shares.
+  readonly inFlight: Set<string>;
 }
 
 interface PrAnswer {
@@ -258,18 +264,38 @@ function branchOf(outcome: Outcome<GitRead>): string | undefined {
   return outcome.kind === "ok" ? outcome.value.branch : undefined;
 }
 
-// The PR's key is not known to be the branch's now (`PrSource.missed`).
-function owe(pr: PrSource): void {
-  pr.missed = true;
-  renew(pr);
+// What a pass met that went wrong: its read's failure, or the parts of a
+// value it read that failed.
+function failuresOf(outcome: Outcome<GitRead>): readonly string[] {
+  switch (outcome.kind) {
+    case "ok":
+      return gitInfoFailures(outcome.value);
+    case "failed":
+      return [outcome.reason];
+    case "absent":
+      return [];
+  }
 }
+
+// A key not known to be the branch's now: a current key becomes owed, and a
+// PR no branch has keyed stays unkeyed.
+const owedOf = (keyed: PrKey): PrKey =>
+  keyed.kind === "current" ? { kind: "owed", key: keyed.key } : keyed;
+
+// [LAW:single-enforcer] The one test of "current": the key that answers, or
+// none while the PR is unkeyed or owed.
+const currentKey = (keyed: PrKey): string | undefined =>
+  keyed.kind === "current" ? keyed.key : undefined;
 
 // [LAW:no-silent-failure] A pass that read no branch has none to key an owed
 // PR by: the PR answers what the values did, so a reader waiting on it is
 // answered, and it stays owed for the next pass that reads one. A key known
 // current keeps its answer, and a lookup in flight lands as it would.
 function unkeyedPr(pr: PrSource, failures: ReadonlySet<string>): PrMove {
-  if (pr.missed && pr.reading.get().kind === "pending") {
+  if (
+    currentKey(pr.keyed) === undefined &&
+    pr.reading.get().kind === "pending"
+  ) {
     settle(
       pr,
       failures.size > 0 ? failed([...failures].join("; "), "read") : ABSENT,
@@ -500,21 +526,27 @@ export class GitDataProvider {
 
   // A repo's state, built pending on its first ask: its value is unread and
   // its PR has no key until the first pass reads the branch it pairs with
-  // ([LAW:single-enforcer] the key moves only in a pass).
+  // ([LAW:single-enforcer] a key is set only by a pass; a reference only
+  // marks the one it has owed).
   private built(root: string): RepoState {
     const pr: PrSource = {
+      // The period runs only while the key is current (`updatePeriods`).
       period: new Period(
         `PR lookup ${root}`,
-        () => this.readPr(state, pr, "period"),
+        () => {
+          const key = currentKey(pr.keyed);
+          return key === undefined
+            ? undefined
+            : this.readPr(state, pr, key, "period");
+        },
         this.clock,
       ),
       seen: new Map(),
       // Its key is the first pass's to set.
-      missed: true,
-      key: "",
+      keyed: { kind: "unkeyed" },
       remote: ABSENT,
       reading: unread(),
-      inFlight: null,
+      inFlight: new Set(),
     };
     // [LAW:one-source-of-truth] A repo's refresh is one task, whether its
     // period ticked or a change triggered it, so its failures are one error.
@@ -602,14 +634,15 @@ export class GitDataProvider {
   private reference(state: RepoState): Release {
     state.references++;
     if (state.value.missed) {
-      owe(state.pr);
+      state.pr.keyed = owedOf(state.pr.keyed);
+      renew(state.pr);
       state.asked.add("resume");
     }
-    // A key a pass left owed asks a pass of its own. A PR no branch has keyed
-    // (`key` "") has nothing a reference could ask: the first pass, which the
-    // build asked for, is still out, or it read no branch and the PR stands
-    // answered by it until a pass reads one.
-    if (state.pr.missed && state.pr.key !== "") state.asked.add("owed");
+    // A key a pass left owed asks a pass of its own. An unkeyed PR has nothing
+    // a reference could ask: the first pass, which the build asked for, is
+    // still out, or it read no branch and the PR stands answered by it until a
+    // pass reads one.
+    if (state.pr.keyed.kind === "owed") state.asked.add("owed");
     this.updatePeriods(state);
     this.evict();
     return () => {
@@ -628,7 +661,9 @@ export class GitDataProvider {
 
   private updatePeriods(state: RepoState): void {
     state.period.setReferenced(state.references > 0);
-    state.pr.period.setReferenced(state.references > 0 && !state.pr.missed);
+    state.pr.period.setReferenced(
+      state.references > 0 && currentKey(state.pr.keyed) !== undefined,
+    );
   }
 
   // What one read asks of its repo: the repo's state, built pending on its
@@ -662,15 +697,17 @@ export class GitDataProvider {
       this.inner.getGitInfo(state.root).catch(threw("git fetch")),
       this.remoteOf(state),
     ]);
-    // Dropped or closed while the read was out: nothing of it is stored.
-    if (this.repos.get(state.root) !== state) return;
-    const failures = new Set<string>();
+    // Dropped or closed while the read was out: nothing of it is stored, and
+    // [LAW:nothing-unseen] the read is its own abandoned event.
+    if (this.repos.get(state.root) !== state)
+      return this.gitRefreshes.abandoned(
+        state.root,
+        triggerOf(asked),
+        elapsedMs(this.clock, startedAt),
+      );
+    const failures = new Set(failuresOf(outcome));
     state.value.missed = false;
     settle(state.value, outcome);
-    if (outcome.kind === "failed") failures.add(outcome.reason);
-    if (outcome.kind === "ok") {
-      for (const f of gitInfoFailures(outcome.value)) failures.add(f);
-    }
     // An `absent` repo — a removed worktree, a deleted `.git` — is stored as
     // absent like any outcome. A state has one lifetime rule: kept while in
     // use, and bounded by the LRU once nothing uses it.
@@ -710,26 +747,33 @@ export class GitDataProvider {
     remote: Outcome<string>,
   ): PrMove {
     const { pr } = state;
-    const key = `${branch}|${remote.kind === "ok" ? remote.value : remote.kind}`;
-    if (key === pr.key && !pr.missed) return "kept";
-    pr.key = key;
+    // Structural, so no branch or remote spelling can read as another's.
+    const key = JSON.stringify([
+      branch,
+      remote.kind,
+      remote.kind === "ok" ? remote.value : null,
+    ]);
+    if (currentKey(pr.keyed) === key) return "kept";
     pr.remote = remote;
     const known = pr.seen.get(key);
     if (known !== undefined) {
       pr.seen.delete(key);
       pr.seen.set(key, known);
-      pr.missed = false;
+      pr.keyed = { kind: "current", key };
       settle(pr, known.outcome);
       pr.period.landed(prPeriodOf(known), known.at);
       return "recalled";
     }
     if (state.references === 0) {
-      owe(pr);
+      pr.keyed = { kind: "owed", key };
+      renew(pr);
       return "owed";
     }
     renew(pr);
-    pr.missed = false;
-    this.clock.detach(pr.period.task, () => this.readPr(state, pr, "first"));
+    pr.keyed = { kind: "current", key };
+    this.clock.detach(pr.period.task, () =>
+      this.readPr(state, pr, key, "first"),
+    );
     return "looked-up";
   }
 
@@ -739,12 +783,12 @@ export class GitDataProvider {
   private readPr(
     state: RepoState,
     pr: PrSource,
+    key: string,
     by: "first" | "period",
   ): Promise<void> | undefined {
-    const key = pr.key;
     // [LAW:one-source-of-truth] A lookup in flight is its starter's to
     // report: one that shares it hands back nothing to report twice.
-    if (pr.inFlight === key) return undefined;
+    if (pr.inFlight.has(key)) return undefined;
     const remote = pr.remote;
     // The lookup's own time: taken when it gets its slot, since the logged
     // duration is the forge's, not the wait behind other repos' lookups.
@@ -757,11 +801,16 @@ export class GitDataProvider {
               return this.inner.resolvePullRequest(state.root, remote.value);
             })
             .catch(threw("PR lookup"))
-        : Promise.resolve(remote.kind === "failed" ? remote : ABSENT);
+        : Promise.resolve(remote);
     const done = lookup.then((outcome) => {
-      if (pr.inFlight === key) pr.inFlight = null;
-      if (this.repos.get(state.root) !== state) return;
+      pr.inFlight.delete(key);
       const took = elapsedMs(this.clock, startedAt);
+      if (this.repos.get(state.root) !== state)
+        return this.prRefreshes.abandoned(
+          `${state.root} key=${logfmtValue(key)}`,
+          by,
+          took,
+        );
       // Kept under its own key whether or not the PR has moved on since.
       const at = this.clock.monotonic();
       const answer: PrAnswer = {
@@ -776,7 +825,7 @@ export class GitDataProvider {
         if (pr.seen.size <= PR_KEYS_KEPT) break;
         pr.seen.delete(oldest);
       }
-      if (pr.key === key && !pr.missed) {
+      if (currentKey(pr.keyed) === key) {
         settle(pr, outcome);
         pr.period.landed(prPeriodOf(answer), at);
       }
@@ -789,7 +838,7 @@ export class GitDataProvider {
         took,
       );
     });
-    pr.inFlight = key;
+    pr.inFlight.add(key);
     return done;
   }
 

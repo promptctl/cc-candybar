@@ -1,7 +1,7 @@
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { refuseFile } from "../helpers/refuse-file";
 // [LAW:single-enforcer] Tests for the RenderCache invariants that bzh.2
 // changed: cache identity (projectDir+cwd, args ignored), last-known-good
@@ -1489,6 +1489,7 @@ describe("RenderCache close", () => {
     jest.useFakeTimers();
     const { dir, cleanup } = mkConfigDir();
     const watchers = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
       logger: () => {},
@@ -1547,6 +1548,7 @@ describe("RenderCache close", () => {
 describe("RenderCache frames and pins", () => {
   function pinCache(source = SOURCES_NOTHING) {
     const watchers = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
       logger: () => {},
@@ -1667,6 +1669,7 @@ describe("RenderCache frames and pins", () => {
     "a failed pinned %s successor keeps its owner and reopens on corrective config under pressure",
     (which) => {
       const watchers = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: manualDirectoryWatches().open,
         clock: systemTimekeeper,
         logger: () => {},
@@ -1778,6 +1781,7 @@ describe("RenderCache frames and pins", () => {
   // forgets it.
   test("a retired session's open failure is forgotten", () => {
     const watchers = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
       logger: () => {},

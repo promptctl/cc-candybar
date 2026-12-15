@@ -24,7 +24,10 @@ import {
 } from "../../src/config/dsl-loader";
 import { mergeWithDefault } from "../../src/config/loader/merge";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { createKeyspace } from "../../src/daemon/foundations/validator-registry";
+import {
+  createKeyspace,
+  STATE_KEYS,
+} from "../../src/daemon/foundations/validator-registry";
 import { ConfigError } from "../../src/config/loader/diagnostics";
 
 const SCHEMA_PATH = path.resolve(
@@ -423,7 +426,7 @@ describe("authored picker values and their click destinations", () => {
       }
       const keys = createKeyspace(
         { unrestricted: (raw) => ({ ok: true, value: raw }) },
-        "state",
+        STATE_KEYS,
         () => [],
       );
       expect(keys.gateFor({}).validate("unrestricted", value).ok).toBe(valid);

@@ -1,3 +1,4 @@
+import { VERB_SET_CONFIG, VERB_SET_STATE } from "../../click/wire.js";
 import { clickValue } from "../../click/wire-value.js";
 // [LAW:one-type-per-behavior] The keyed-validator ALGEBRA, extracted from
 // state-validators.ts (candybar-config-engine-71o.2) so it has exactly ONE
@@ -159,7 +160,7 @@ export function makeRangeValidator(
 export function mergeKeySpecs(
   key: string,
   specs: readonly DerivedValidatorSpec[],
-  noun: string = "state",
+  space: KeySpace,
 ): DerivedValidatorSpec {
   type Range = Extract<DerivedValidatorSpec, { kind: "range" }>;
   const ranges = specs.filter((s): s is Range => s.kind === "range");
@@ -176,7 +177,7 @@ export function mergeKeySpecs(
       specs.some((s) => s.kind === "domain" && s.domain.parse !== domain.parse)
     ) {
       throw new Error(
-        `${noun} action table: key "${key}" is declared with incompatible value domains`,
+        `${space.noun} action table: key "${key}" is declared with incompatible value domains`,
       );
     }
     const outside = allowed.find(
@@ -185,7 +186,7 @@ export function mergeKeySpecs(
     );
     if (outside !== undefined) {
       throw new Error(
-        `${noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain.description})`,
+        `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain.description})`,
       );
     }
     return parsed;
@@ -196,16 +197,16 @@ export function mergeKeySpecs(
   const nonInt = allowed.filter((v) => !INT_RE.test(v));
   if (nonInt.length > 0) {
     throw new Error(
-      `${noun} action table: key "${key}" is an integer spec (a paged ` +
+      `${space.noun} action table: key "${key}" is an integer spec (a paged ` +
         `cursor or a bounded value) but a click writes non-integer ` +
-        `value(s) to it (${nonInt.join(", ")}). A ${noun} key has one key ` +
+        `value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key ` +
         `shape — point that click at a distinct key, or write an integer.`,
     );
   }
   if (hasInt && ranges.length > 0) {
     throw new Error(
-      `${noun} action table: key "${key}" is declared as both a paged ` +
-        `cursor (int) and a bounded value (range) — a ${noun} key has one key ` +
+      `${space.noun} action table: key "${key}" is declared as both a paged ` +
+        `cursor (int) and a bounded value (range) — a ${space.noun} key has one key ` +
         `shape. Use distinct keys.`,
     );
   }
@@ -218,7 +219,7 @@ export function mergeKeySpecs(
     });
     if (outOfRange.length > 0) {
       throw new Error(
-        `${noun} action table: key "${key}" is a bounded range [${min},${max}] ` +
+        `${space.noun} action table: key "${key}" is a bounded range [${min},${max}] ` +
           `but a click writes out-of-range value(s) to it ` +
           `(${outOfRange.join(", ")}). The range gate would clamp them, storing a ` +
           `different value than the click renders — write an in-range integer, ` +
@@ -230,47 +231,48 @@ export function mergeKeySpecs(
   return { kind: "int" };
 }
 
-// [LAW:one-source-of-truth] The click-wire verb name a keyspace's writes
-// travel over — "set-state" for the SessionState keyspace, "set-config" for
-// the config file. Mirrors loader/actions.ts's wireName (same concept, the
-// loader's discriminator vocabulary is "set"/"persist" instead of
-// "state"/"config").
-function wireForNoun(noun: string): string {
-  return noun === "config" ? "set-config" : "set-state";
+// [LAW:one-source-of-truth] A keyspace: the noun every message names it by,
+// and the click-wire verb its writes travel over, defined together once.
+export interface KeySpace {
+  readonly noun: string;
+  readonly wire: string;
 }
+export const STATE_KEYS: KeySpace = { noun: "state", wire: VERB_SET_STATE };
+export const CONFIG_KEYS: KeySpace = { noun: "config", wire: VERB_SET_CONFIG };
 
 // [LAW:types-are-the-program] The validator is RESIDUE of a SETTLED spec:
-// given one merged spec, its validator is forced. Pure projection — kind ⇒
-// constructor — with NO union or widen of its own. `noun` ("state"/"config")
-// is threaded through so the SAME shared projection labels a rejection
-// message with the keyspace it actually belongs to — this is the one place
-// that builds every validator, so it is the one place that can misname the
-// keyspace if the noun doesn't ride along.
+// given one merged spec, its validator is forced, one arm per kind.
 function validatorForSpec(
   key: string,
   spec: DerivedValidatorSpec,
-  noun: string,
+  space: KeySpace,
 ): KeyValidator {
-  if (spec.kind === "domain") {
-    const { parse, description } = spec.domain;
-    return (raw) => {
-      const value = parse(raw);
-      return value === null
-        ? {
-            ok: false,
-            reason: `${noun} "${key}" expects ${description}, got ${JSON.stringify(raw)}`,
-          }
-        : { ok: true, value };
-    };
+  switch (spec.kind) {
+    case "domain":
+      return (raw) => {
+        const value = spec.domain.parse(raw);
+        return value === null
+          ? {
+              ok: false,
+              reason: `${space.noun} "${key}" expects ${spec.domain.description}, got ${JSON.stringify(raw)}`,
+            }
+          : { ok: true, value };
+      };
+    case "int":
+      return makeIntValidator(`menu page "${key}"`);
+    case "range":
+      return makeRangeValidator(
+        spec.min,
+        spec.max,
+        `${space.noun} stepper "${key}"`,
+      );
+    case "allow-list":
+      return makeAllowListValidator(
+        spec.allowed,
+        `${space.noun} "${key}"`,
+        space.wire,
+      );
   }
-  if (spec.kind === "int") return makeIntValidator(`menu page "${key}"`);
-  if (spec.kind === "range")
-    return makeRangeValidator(spec.min, spec.max, `${noun} stepper "${key}"`);
-  return makeAllowListValidator(
-    spec.allowed,
-    `${noun} "${key}"`,
-    wireForNoun(noun),
-  );
 }
 
 // [LAW:single-enforcer] THE coherence merge: group every contribution by key
@@ -280,7 +282,7 @@ function validatorForSpec(
 // `persist` action's contributions names the config keyspace, not state.
 export function mergeContributions(
   contributions: readonly KeySpecContribution[],
-  noun: string = "state",
+  space: KeySpace,
 ): KeySpecContribution[] {
   const byKey = new Map<string, DerivedValidatorSpec[]>();
   for (const { key, spec } of contributions) {
@@ -290,7 +292,7 @@ export function mergeContributions(
   }
   return [...byKey].map(([key, specs]) => ({
     key,
-    spec: mergeKeySpecs(key, specs, noun),
+    spec: mergeKeySpecs(key, specs, space),
   }));
 }
 
@@ -323,7 +325,7 @@ function createGate(
   baseline: Readonly<Record<string, KeyValidator>>,
   daemonWide: readonly DaemonWideKey[],
   derived: readonly KeySpecContribution[],
-  noun: string,
+  space: KeySpace,
 ): Gate {
   const validators = new Map<string, KeyValidator>(Object.entries(baseline));
   const ranges = new Map<string, RangeParams>();
@@ -336,7 +338,7 @@ function createGate(
   for (const { key, spec } of derived) {
     if (daemonKeys.has(key) && spec.kind !== "allow-list") {
       throw new Error(
-        `${noun} gate: key "${key}" is written by the daemon's own links as ` +
+        `${space.noun} gate: key "${key}" is written by the daemon's own links as ` +
           `one of a list of values, and cannot be declared as ` +
           `${domain[spec.kind]}. ` +
           `Use a distinct key.`,
@@ -350,18 +352,18 @@ function createGate(
     })),
     ...derived,
   ];
-  for (const { key, spec } of mergeContributions(contributions, noun)) {
+  for (const { key, spec } of mergeContributions(contributions, space)) {
     if (clickValue.parse(key) === null)
       throw new Error(
-        `${noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`,
+        `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`,
       );
     if (Object.hasOwn(baseline, key)) {
       throw new Error(
-        `${noun} gate: key "${key}" is a built-in ${noun} key and cannot be ` +
+        `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be ` +
           `re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`,
       );
     }
-    validators.set(key, validatorForSpec(key, spec, noun));
+    validators.set(key, validatorForSpec(key, spec, space));
     if (spec.kind === "range") {
       ranges.set(key, { min: spec.min, max: spec.max });
     }
@@ -372,13 +374,13 @@ function createGate(
       if (!validator) {
         return {
           ok: false,
-          reason: `unknown ${noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`,
+          reason: `unknown ${space.noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`,
         };
       }
       if (clickValue.parse(rawValue) === null)
         return {
           ok: false,
-          reason: `${noun} value is required and ${clickValue.rule}`,
+          reason: `${space.noun} value is required and ${clickValue.rule}`,
         };
       return validator(rawValue);
     },
@@ -420,7 +422,7 @@ export interface Keyspace<C extends object> {
 // `register` and the disposer it returns.
 export function createKeyspace<C extends object>(
   baseline: Readonly<Record<string, KeyValidator>>,
-  noun: string,
+  space: KeySpace,
   derive: (config: C) => readonly KeySpecContribution[],
 ): Keyspace<C> {
   const daemonWide: DaemonWideKey[] = [];
@@ -432,7 +434,7 @@ export function createKeyspace<C extends object>(
       const contribution = { key, allowed };
       // Built before committing: a key the wire cannot address or a built-in
       // re-claimed throws with the keyspace exactly as it was.
-      createGate(baseline, [contribution], [], noun);
+      createGate(baseline, [contribution], [], space);
       daemonWide.push(contribution);
       epoch++;
       let active = true;
@@ -447,7 +449,7 @@ export function createKeyspace<C extends object>(
     gateFor(config) {
       const held = gates.get(config);
       if (held?.epoch === epoch) return held.gate;
-      const gate = createGate(baseline, daemonWide, derive(config), noun);
+      const gate = createGate(baseline, daemonWide, derive(config), space);
       gates.set(config, { epoch, gate });
       return gate;
     },

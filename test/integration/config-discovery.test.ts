@@ -1,7 +1,7 @@
 import { revisionOf } from "../../src/config/config-snapshot";
 import { watchClock } from "../helpers/watch-clock";
 import { systemWatchDirectory } from "../../src/daemon/cache/watchers";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] The host's config discovery
 // (src/daemon/config-discovery/config-discovery.ts): it follows exactly the
 // origins the renderer names, each discovered once as it is first named and
@@ -851,6 +851,7 @@ function physicalDiscovery(
   } = {},
 ) {
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory,
     clock,
     logger: () => {},
@@ -1482,7 +1483,7 @@ test("a deleted layer heard through its descriptor revision retires on the first
     target: requestedConfigTarget(file, undefined, "config-only"),
   };
   const clock = heldClock(new Date());
-  const watchers = new WatcherRegistry({ clock, watchDirectory: manualDirectoryWatches().open, logger: () => {} });
+  const watchers = new WatcherRegistry({ counters: noCounters(), clock, watchDirectory: manualDirectoryWatches().open, logger: () => {} });
   const reads: string[] = [];
   const moved: RenderOrigin[] = [];
   const observe = countingText(reads);

@@ -2,7 +2,7 @@ import { span, type Span } from "../../src/proc/launcher";
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:behavior-not-structure] The `run` action through what a user and an
 // operator see: the load errors a declaration earns, the link a draw makes,
 // what a click does with a link (runs the program, or refuses it into the
@@ -229,6 +229,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
   };
   const directoryEvents = manualDirectoryWatches();
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory: directoryEvents.open,
     clock: systemTimekeeper,
     logger: log,

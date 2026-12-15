@@ -23,6 +23,7 @@ import {
   presetRootKey,
 } from "../../config/loader/persist-target";
 import {
+  CONFIG_KEYS,
   createKeyspace,
   mergeContributions,
   type Keyspace,
@@ -34,7 +35,7 @@ import {
 // [LAW:no-shared-mutable-globals] A config-file keyspace is a value the root
 // builds (gates.ts) and passes in: the keys a daemon holds are its own.
 export function makeConfigKeyspace(): Keyspace<DslConfig> {
-  return createKeyspace({}, "config", deriveConfigActionValidators);
+  return createKeyspace({}, CONFIG_KEYS, deriveConfigActionValidators);
 }
 
 // [LAW:one-source-of-truth] The ONE place mapping a `persist` ACTION to the
@@ -184,5 +185,5 @@ function actionContributions(config: DslConfig): KeySpecContribution[] {
 export function deriveConfigActionValidators(
   config: DslConfig,
 ): readonly KeySpecContribution[] {
-  return mergeContributions(actionContributions(config), "config");
+  return mergeContributions(actionContributions(config), CONFIG_KEYS);
 }

@@ -42,6 +42,7 @@ import { timeoutSignal } from "../../../src/time";
 import type { Instant } from "../../../src/utils/instant";
 import { SourceRegistry } from "../../../src/var-system/sources";
 import { VariableStore } from "../../../src/var-system/store";
+import { noCounters } from "./directory-watches";
 import { samplePayload } from "./sample-payload";
 import { bindSample } from "./draw-payload";
 import { collectedRuns, type CollectedRuns } from "./referenced-runs";
@@ -135,6 +136,7 @@ export function prepareSnapshot(
   const sourceRuns = new SourceRuns({
     ledger,
     watchers: new WatcherRegistry({
+      counters: noCounters(),
       clock: world.clock,
       watchDirectory: systemWatchDirectory,
     }),

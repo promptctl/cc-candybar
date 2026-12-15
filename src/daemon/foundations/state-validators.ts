@@ -29,6 +29,7 @@ import {
 import type { DslConfig } from "../../config/dsl-types";
 import { memberDomainOf, settingTable } from "../../config/setting-table";
 import {
+  STATE_KEYS,
   createKeyspace,
   mergeContributions,
   type Keyspace,
@@ -94,7 +95,7 @@ const BASELINE: Readonly<Record<string, KeyValidator>> = {
 // [LAW:no-shared-mutable-globals] A SessionState keyspace is a value the root
 // builds (gates.ts) and passes in: the keys a daemon holds are its own.
 export function makeStateKeyspace(): Keyspace<DslConfig> {
-  return createKeyspace(BASELINE, "state", deriveActionValidators);
+  return createKeyspace(BASELINE, STATE_KEYS, deriveActionValidators);
 }
 
 // [LAW:one-source-of-truth] The ONE place mapping a decoupled ACTION to the
@@ -172,5 +173,5 @@ function actionContributions(config: DslConfig): KeySpecContribution[] {
 export function deriveActionValidators(
   config: DslConfig,
 ): readonly KeySpecContribution[] {
-  return mergeContributions(actionContributions(config));
+  return mergeContributions(actionContributions(config), STATE_KEYS);
 }

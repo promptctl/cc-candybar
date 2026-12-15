@@ -38,6 +38,7 @@ import type { Launcher } from "../../../src/proc/launcher";
 import { systemTimekeeper } from "../system-clock";
 import { ownValue } from "../../../src/utils/plain";
 import type { SourceRegistry } from "../../../src/var-system/sources";
+import { noCounters } from "./directory-watches";
 import { daemonFactsOf } from "./daemon-facts";
 import { absentOwners, withTranscriptLanes } from "./payload-owners";
 import { viewFacts } from "./view-facts";
@@ -169,6 +170,7 @@ export function referencedRuns(
   const sourceRuns = new SourceRuns({
     ledger,
     watchers: new WatcherRegistry({
+      counters: noCounters(),
       clock: systemTimekeeper,
       watchDirectory: systemWatchDirectory,
     }),

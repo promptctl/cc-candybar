@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { ParsedEntry } from "../../utils/transcript-line.js";
+import type { TokenBreakdown } from "../../segments/session";
 import { publishByRenameAsync } from "../../utils/atomic-write";
 import type { DaemonLogger } from "../../utils/logger";
 import { valueOf } from "../../utils/logfmt";
@@ -179,23 +180,35 @@ export function costOf(
   table: PriceTable,
   message: ParsedEntry["message"],
 ): number | null {
-  const usage = message.usage;
-  const tokens =
-    (usage?.input_tokens ?? 0) +
-    (usage?.output_tokens ?? 0) +
-    (usage?.cache_creation_input_tokens ?? 0) +
-    (usage?.cache_read_input_tokens ?? 0);
-  if (usage === undefined || tokens === 0) return 0;
+  const used = tokenCounts(message.usage);
+  if (used.input + used.output + used.cacheCreation + used.cacheRead === 0)
+    return 0;
   const rates =
     message.model === undefined ? null : table.ratesOf(message.model);
   if (rates === null) return null;
   return (
-    ((usage.input_tokens ?? 0) * rates.input +
-      (usage.output_tokens ?? 0) * rates.output +
-      (usage.cache_creation_input_tokens ?? 0) * rates.cache_write_5m +
-      (usage.cache_read_input_tokens ?? 0) * rates.cache_read) /
+    (used.input * rates.input +
+      used.output * rates.output +
+      used.cacheCreation * rates.cache_write_5m +
+      used.cacheRead * rates.cache_read) /
     1_000_000
   );
+}
+
+// [LAW:one-source-of-truth] A message's token counts as every sum, price and
+// context reading takes them: a count the transcript leaves out, or a message
+// with no usage at all, used none. [LAW:parse-dont-validate] exception: the
+// `?? 0` reads stand in for the transcript parse's complete counts until it
+// gives them.
+export function tokenCounts(
+  usage: ParsedEntry["message"]["usage"],
+): TokenBreakdown {
+  return {
+    input: usage?.input_tokens ?? 0,
+    output: usage?.output_tokens ?? 0,
+    cacheCreation: usage?.cache_creation_input_tokens ?? 0,
+    cacheRead: usage?.cache_read_input_tokens ?? 0,
+  };
 }
 
 function parsedJson(body: string): Ok<unknown> | Failed {
