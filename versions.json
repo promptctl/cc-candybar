@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "d4d42adf602bbe25ff6bb64c8f41ddcf9f3fc16c",
-      "timestamp": "2026-12-15T22:56:30.672Z",
+      "sha": "601817f2313be04480d5437860390b489a47cd35",
+      "timestamp": "2026-12-15T23:07:58.878Z",
       "commits": [
         {
-          "sha": "d4d42adf602bbe25ff6bb64c8f41ddcf9f3fc16c",
+          "sha": "601817f2313be04480d5437860390b489a47cd35",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T22:55:01Z",
-          "message": "Merge b63b111638538d2f111cf4ab3284ede119808fae into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-15T16:06:51-07:00",
+          "message": "Merge ca810545be40e131d7e10fa5ad246a3be6b452b3 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "ca810545be40e131d7e10fa5ad246a3be6b452b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T16:06:32-07:00",
+          "message": "fix(site): keep inspection and floating terminal actions on their targets\n\nPreserve the tour during inspection, use the live control names and limit the download gesture to the red light in the toolbar. Measure Candybar targets in the scrolled terminal and leave Escape to the page.\n\nRefs candybar-live-bar-61r6.y8x\n"
         },
         {
           "sha": "b63b111638538d2f111cf4ab3284ede119808fae",
