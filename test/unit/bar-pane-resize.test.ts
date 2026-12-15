@@ -21,8 +21,8 @@ const claude = "%1";
 
 function fakeTmux(window: TmuxWindow) {
   return {
-    launch: async (spec: { args?: readonly string[] }) => {
-      const { commands } = tmuxCall(spec.args ?? []);
+    launch: async (spec: { args: readonly string[] }) => {
+      const { commands } = tmuxCall(spec.args);
       const lines = commands.map((command) => {
         const [name, ...words] = command;
         if (name === "display-message") {

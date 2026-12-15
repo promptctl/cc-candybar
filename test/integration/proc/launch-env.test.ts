@@ -1,3 +1,4 @@
+import { PROCESS_MAIN } from "../../helpers/process-main";
 // What environment a child starts from, through the real launcher over the
 // real OS: every child a launcher's owner launches lacks the variables scoped
 // to a repository in the owner's own environment, whichever launch form
@@ -82,7 +83,7 @@ async function withLauncher(
   };
   const ending = new AbortController();
   const launcher = createLauncher(
-    { inherited: owner, signal: ending.signal },
+    { ...PROCESS_MAIN, inherited: owner, signal: ending.signal },
     systemTimekeeper,
     recording,
   );

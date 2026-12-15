@@ -1,3 +1,4 @@
+import { PROCESS_MAIN } from "../helpers/process-main";
 import { withoutCheckout } from "../helpers/working-directory";
 import { watchClock } from "../helpers/watch-clock";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -800,7 +801,7 @@ describe("SourceRegistry — shell: basic", () => {
     closing.abort(new Error("the daemon closed"));
     const registry = registryOver(new VariableStore(systemTimekeeper), { runs: runsOver({
         launcher: systemLauncher(
-          { inherited: process.env, signal: closing.signal },
+          { ...PROCESS_MAIN, inherited: process.env, signal: closing.signal },
           systemTimekeeper,
         ),
       }) });

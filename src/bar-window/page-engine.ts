@@ -20,8 +20,13 @@ export interface PanelPaint {
   readonly rows: PanelFrame["rows"];
   readonly nextChangeMs: number;
 }
+// [LAW:types-are-the-program] Whether a view paints on the canvas, decided
+// where it is drawn: a still one is drawn through React alone.
+export type PanelCanvas =
+  | { readonly kind: "sampled"; sample(): PanelPaint | undefined }
+  | { readonly kind: "still" };
 export interface PanelView extends PanelPaint {
-  readonly sample?: () => PanelPaint | undefined;
+  readonly canvas: PanelCanvas;
   commit(reason?: "presentation" | "press"): void;
   target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;
 }

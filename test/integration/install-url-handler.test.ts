@@ -72,7 +72,7 @@ describe("assembling the URL handler app", () => {
     const ran: string[] = [];
     const fake: InstallWorld["launcher"] = {
       launch: async (opts: LaunchOpts): Promise<LaunchResult> => {
-        ran.push(`${path.basename(opts.bin)} ${(opts.args ?? []).join(" ")}`);
+        ran.push(`${path.basename(opts.bin)} ${opts.args.join(" ")}`);
         return {
           ok: true,
           stdout: stagedClientOutput(opts),

@@ -13,6 +13,7 @@ import {
   attachLauncherOf,
   attachPreloadOf,
   bunSupervisorOf,
+  preloadOption,
 } from "../../src/attach-launcher";
 import { stableAttachPreload } from "../../src/install";
 import {
@@ -35,13 +36,19 @@ const facts = (over: Partial<PreloadFacts> = {}): PreloadFacts => ({
   env: {
     PATH: "relative/bin:/usr/local/bin:/usr/bin",
     HOME: "/home/u",
-    BUN_OPTIONS: `--preload ${SELF.replace(/ /g, "\\ ")}`,
+    BUN_OPTIONS: preloadOption(SELF),
   },
   exists: (f) => f === attachLauncherOf(SELF),
   isExecutable: (f) => f === "/usr/local/bin/node" || f === "relative/bin/node",
   canonical: (f) => path.resolve(f),
   runProbe: () => { throw new Error("unexpected Bun probe"); },
   ...over,
+});
+
+test("a preload path is written for Bun with each space and backslash escaped", () => {
+  expect(preloadOption("/opt/cc candybar/a\\b.js")).toBe(
+    "--preload /opt/cc\\ candybar/a\\\\b.js",
+  );
 });
 
 describe("the attach preload", () => {
@@ -56,7 +63,7 @@ describe("the attach preload", () => {
   test("execs the selected Bun and keeps child startup options out of the supervisor", () => {
     const childOptions = "--smol -r /my/preload.cjs";
     const input = bunFacts({
-      BUN_OPTIONS: `--preload ${SELF.replace(/ /g, "\\ ")} ${childOptions}`,
+      BUN_OPTIONS: `${preloadOption(SELF)} ${childOptions}`,
       BUN_BE_BUN: "1",
       BUN_INSPECT_CONNECT_TO: "/my/socket",
     });
@@ -127,7 +134,7 @@ describe("the attach preload", () => {
       facts({
         env: {
           PATH: "/usr/local/bin",
-          BUN_OPTIONS: `${other} --preload ${SELF.replace(/ /g, "\\ ")} -r /x/mine.js`,
+          BUN_OPTIONS: `${other} ${preloadOption(SELF)} -r /x/mine.js`,
         },
       }),
     );
@@ -140,14 +147,14 @@ describe("the attach preload", () => {
     const plain = "/opt/cc-candybar/dist/attach-preload.cjs";
     const is = (self: string) => (f: string) => f === self;
     expect(withoutPreload(`--preload=${plain}`, is(plain))).toBeNull();
-    expect(withoutPreload(`-r ${SELF.replace(/ /g, "\\ ")}`, is(SELF))).toBeNull();
+    expect(withoutPreload(preloadOption(SELF).replace("--preload", "-r"), is(SELF))).toBeNull();
   });
 
   test("every other word reaches the session with the bytes it was typed with", () => {
     // `--preload=` keeps its backslash, so rewriting the word would name
     // another file.
     expect(
-      withoutPreload(`--preload=/x\\y.js  -r /a\\ b.js --preload ${SELF.replace(/ /g, "\\ ")}`, (f) => f === SELF),
+      withoutPreload(`--preload=/x\\y.js  -r /a\\ b.js ${preloadOption(SELF)}`, (f) => f === SELF),
     ).toBe("--preload=/x\\y.js -r /a\\ b.js");
   });
 

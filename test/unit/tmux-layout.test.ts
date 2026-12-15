@@ -3,6 +3,7 @@
 // strip's height meets Claude's pane in it.
 
 import {
+  readPaneLayout,
   readWindowLayout,
   stripSizing,
   type PaneGeometry,
@@ -37,6 +38,35 @@ const NESTED_COMPACT =
   "3691,80x41,0,0[80x30,0,0[80x15,0,0,4,80x14,0,16,0],80x10,0,31,1]";
 const NESTED_JSON =
   '{"V":2,"L":{"t":"v","w":80,"h":41,"x":0,"y":0,"c":[{"t":"v","w":80,"h":30,"x":0,"y":0,"c":[{"t":"p","w":80,"h":15,"x":0,"y":0,"i":0,"I":"%4"},{"t":"p","w":80,"h":14,"x":0,"y":16,"a":true,"i":1,"I":"%0"}]},{"t":"p","w":80,"h":10,"x":0,"y":31,"i":2,"I":"%1"}]}}';
+
+// A row as tmux prints PANE_LAYOUT for a pane, `border` standing where
+// `#{?pane_floating_flag,#{pane-border-lines},}` prints: nothing for a tiled
+// pane, the border style for a floating one.
+const paneRow = (border: string) =>
+  `%3|$1|@2|4|5|80|24|0|1|1|${border}`.split("|");
+
+describe("readPaneLayout", () => {
+  it.each([
+    ["no border text, a tiled pane", "", null],
+    ["a floating pane with the none style, no border cells", "none", 0],
+    ["a floating pane with the single style, one cell of border", "single", 1],
+    ["a floating pane with a style of a later tmux", "zigzag", 1],
+  ])("reads %s", (_case, border, floating) => {
+    expect(readPaneLayout(paneRow(border))).toEqual({
+      pane: "%3",
+      session: "$1",
+      window: "@2",
+      left: 4,
+      top: 5,
+      width: 80,
+      height: 24,
+      zoomed: false,
+      active: true,
+      running: true,
+      floating,
+    });
+  });
+});
 
 describe("readWindowLayout", () => {
   it("reads the tiles of the JSON tree, leaving out the floating panes", () => {

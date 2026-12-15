@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../../src/proc/stats-handle";
 // A launcher's `settled`: what a close's value is made of. Each case aborts its
 // owner, as a close does, and reads what that left running.
 
@@ -15,7 +16,7 @@ const scope = () => {
   const closing = new AbortController();
   const launcher = systemLauncher(
     {
-      inherited: process.env,
+      stats: UNMETERED, inherited: process.env,
       signal: closing.signal,
       observeWarnings: () => {},
     },

@@ -26,8 +26,26 @@ const PANE_FIELDS = {
 type PaneField = keyof typeof PANE_FIELDS;
 const PANE_KEYS = Object.keys(PANE_FIELDS) as PaneField[];
 export const PANE_LAYOUT = PANE_KEYS.map((key) => PANE_FIELDS[key]).join("|");
-export const CLIENT_LAYOUT =
-  "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+
+// Each field of a client's row, in the order tmux prints it.
+const CLIENT_FIELDS = {
+  tty: "#{client_tty}",
+  pid: "#{client_pid}",
+  session: "#{session_id}",
+  window: "#{window_id}",
+  control: "#{client_control_mode}",
+  // A client that has not panned prints no offset, and is panned by none.
+  offsetX: "#{?window_offset_x,#{window_offset_x},0}",
+  offsetY: "#{?window_offset_y,#{window_offset_y},0}",
+  statusPosition: "#{status-position}",
+  // The rows tmux's status line takes, spelt as its `status` option has them.
+  statusRows: "#{status}",
+} as const;
+type ClientField = keyof typeof CLIENT_FIELDS;
+const CLIENT_KEYS = Object.keys(CLIENT_FIELDS) as ClientField[];
+export const CLIENT_LAYOUT = CLIENT_KEYS.map((key) => CLIENT_FIELDS[key]).join(
+  "|",
+);
 
 // One pane in one window it is linked into, as a `PANE_LAYOUT` row says.
 export interface PaneLayout {
@@ -94,6 +112,52 @@ export function readPaneLayout(fields: readonly string[]): PaneLayout {
     active: flag(row.active),
     running: flag(row.running),
     floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1,
+  };
+}
+
+// One client, as a `CLIENT_LAYOUT` row says.
+export interface ClientLayout {
+  readonly tty: string;
+  readonly pid: number;
+  readonly session: string;
+  readonly window: string;
+  readonly control: boolean;
+  // How far the client has panned its view of the window.
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly statusPosition: "top" | "bottom";
+  readonly statusRows: number;
+}
+
+// How many `|`-separated fields a `CLIENT_LAYOUT` row holds; a read that asks
+// for more holds them after these.
+export const CLIENT_LAYOUT_FIELDS = CLIENT_KEYS.length;
+
+const statusPosition = (word: string): "top" | "bottom" => {
+  if (word !== "top" && word !== "bottom")
+    throw new Error("tmux returned an invalid status position");
+  return word;
+};
+const statusRows = (word: string): number =>
+  word === "on" ? 1 : word === "off" ? 0 : count(word);
+
+// [LAW:parse-dont-validate] The one reader of a `CLIENT_LAYOUT` row's fields.
+export function readClientLayout(fields: readonly string[]): ClientLayout {
+  if (fields.length !== CLIENT_LAYOUT_FIELDS)
+    throw new Error("tmux returned an incomplete client layout row");
+  const row = Object.fromEntries(
+    CLIENT_KEYS.map((key, at) => [key, fields[at]!]),
+  ) as Record<ClientField, string>;
+  return {
+    tty: row.tty,
+    pid: count(row.pid),
+    session: id(/^\$\d+$/, row.session),
+    window: id(/^@\d+$/, row.window),
+    control: flag(row.control),
+    offsetX: count(row.offsetX),
+    offsetY: count(row.offsetY),
+    statusPosition: statusPosition(row.statusPosition),
+    statusRows: statusRows(row.statusRows),
   };
 }
 

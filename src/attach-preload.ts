@@ -32,7 +32,10 @@ import {
   MIN_ATTACH_BUN_VERSION,
   SUPERVISOR_BUN_FLAGS,
   type BunChildStartup,
+  bunWords,
 } from "./attach-launcher.js";
+
+export { bunWords, type BunWord } from "./attach-launcher.js";
 import { executableOn } from "./path-search.js";
 
 export type ExecPlan =
@@ -44,35 +47,6 @@ export type ExecPlan =
       readonly env: readonly string[];
     }
   | { readonly kind: "refused"; readonly why: string };
-
-// One word of BUN_OPTIONS as Bun reads it (`text`: words split on unescaped
-// whitespace, a backslash taking the next character as it is — measured:
-// `--preload /a\ b/x.js` loads `/a b/x.js`; quotes are not read) beside the
-// bytes it was read from (`raw`: `--preload=` keeps the backslash, measured,
-// so that form's value is its raw bytes).
-export interface BunWord {
-  readonly text: string;
-  readonly raw: string;
-}
-
-export function bunWords(options: string): BunWord[] {
-  const words: BunWord[] = [];
-  let text: string | null = null;
-  let from = 0;
-  for (let i = 0; i < options.length; i++) {
-    const c = options[i]!;
-    if (/\s/.test(c)) {
-      if (text !== null) words.push({ text, raw: options.slice(from, i) });
-      text = null;
-      continue;
-    }
-    if (text === null) from = i;
-    text =
-      (text ?? "") + (c === "\\" && i + 1 < options.length ? options[++i] : c);
-  }
-  if (text !== null) words.push({ text, raw: options.slice(from) });
-  return words;
-}
 
 // BUN_OPTIONS with this preload taken out, or null when nothing else is
 // left. Taken out before anything starts: every Bun process the session

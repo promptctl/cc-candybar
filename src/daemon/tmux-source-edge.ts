@@ -5,7 +5,7 @@ import type { DaemonLogger } from "../utils/logger.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
-import { PROCESS_START_ENV } from "../proc/process-fingerprint.js";
+import { PROCESS_START_ENV, PS_BOUND } from "../proc/process-fingerprint.js";
 
 interface Member {
   readonly pid: number;
@@ -177,7 +177,7 @@ export function createTmuxSourceEdges(
           "pid=,ppid=,pgid=,tpgid=,tty=,lstart=",
         ],
         category: "process-fingerprint",
-        timeoutMs: 2000,
+        timeoutMs: PS_BOUND,
         envOverlay: PROCESS_START_ENV,
       });
       if (!result.ok)

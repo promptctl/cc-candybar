@@ -1,6 +1,10 @@
 import os from "node:os";
 import type { Launcher } from "./proc/launcher.js";
 import { systemLauncher } from "./proc/system-launcher.js";
+import { warnOnStderr, warningOf } from "./proc/launch.js";
+import type { DaemonLog } from "./daemon/log.js";
+import type { WarningChange } from "./proc/launcher.js";
+import { UNMETERED } from "./proc/stats-handle.js";
 import { systemProbe, type ProcessProbe } from "./proc/process-fingerprint.js";
 import {
   clockOver,
@@ -36,7 +40,11 @@ export const machineReadings: Pick<Timekeeper, "now" | "monotonic"> = {
 // A command's world: what any of its tasks throws ends the process, naming
 // the task (`rethrowing`).
 export function processWorld(): World {
-  return worldOver(clockOver(systemTimers, rethrowing));
+  return worldOver(
+    clockOver(systemTimers, rethrowing),
+    machineHost(),
+    warnOnStderr,
+  );
 }
 
 // [LAW:single-enforcer] The daemon's clock: it carries the inbox its tasks'
@@ -44,8 +52,22 @@ export function processWorld(): World {
 // shows on every bar.
 export const daemonClock = (): ReportingClock => reportingClock(systemTimers);
 
-export function daemonWorld(): World<ReportingClock> {
-  return worldOver(daemonClock());
+// The daemon's world, with the log its paths name. A detached daemon's stderr
+// goes nowhere, so its world's launch warnings are said in that log.
+export interface DaemonWorld extends World<ReportingClock> {
+  readonly log: DaemonLog;
+}
+export function daemonWorld(
+  logOf: (host: Host, clock: ReportingClock) => DaemonLog,
+): DaemonWorld {
+  const clock = daemonClock();
+  const host = machineHost();
+  const log = logOf(host, clock);
+  const intoLog = (change: WarningChange): void => {
+    const { level, message } = warningOf(change);
+    log.log(level, message);
+  };
+  return { ...worldOver(clock, host, intoLog), log };
 }
 
 // [LAW:single-enforcer] The one place src reads the process's environment, home
@@ -63,13 +85,23 @@ export const machineHost = (): Host => ({
 
 // A process main has no narrower shutdown signal. Its lifeline ends when the
 // process exits. The live environment is resolved separately at each spawn.
-function worldOver<C extends Timekeeper>(clock: C): World<C> {
+// Its launches are not metered: only a daemon keeps stats.
+function worldOver<C extends Timekeeper>(
+  clock: C,
+  host: Host,
+  observeWarnings: (change: WarningChange) => void,
+): World<C> {
   const launcher = systemLauncher(
-    { inherited: process.env, signal: AbortSignal.any([]) },
+    {
+      stats: UNMETERED,
+      inherited: process.env,
+      signal: AbortSignal.any([]),
+      observeWarnings,
+    },
     clock,
   );
   return {
-    host: machineHost(),
+    host,
     launcher,
     probe: systemProbe(launcher),
     clock,

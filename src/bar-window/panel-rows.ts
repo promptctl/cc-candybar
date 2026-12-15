@@ -22,7 +22,8 @@ export function panelRows<Link>(
       text: run.text,
       fg: color(run.fg, false),
       bg: color(run.bg, true),
-      attrs: run.attrs,
+      // The frame omits an empty list; the panel always carries one.
+      attrs: [...(run.attrs ?? [])],
       underline: run.underline,
       underlineColor: color(run.underlineColor, false),
       clickable: run.link !== undefined,

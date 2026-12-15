@@ -33,7 +33,7 @@ function twoServers() {
   const accepted: string[][] = [];
   const launch = async (opts: AsyncLaunchOpts): Promise<LaunchResult> => {
     expect(opts.bin).toBe("tmux");
-    const call = tmuxCall(opts.args ?? []);
+    const call = tmuxCall(opts.args);
     expect(call.socket).toBe(second.socket);
     if (call.server !== second.server) {
       return {
