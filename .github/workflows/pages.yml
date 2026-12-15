@@ -100,5 +100,9 @@ jobs:
       - name: Deploy with gh-pages-multiplexer
         uses: brandon-fryslie/gh-pages-multiplexer@v1
         with:
+          # Both pages use relative URLs. A base tag rewrites same-document
+          # links like #demo and the SVG symbols into index.html requests,
+          # dropping the active recipe and any unsaved edits.
+          base-path-mode: none
           source-dir: published
           ref-patterns: main,pr-*
