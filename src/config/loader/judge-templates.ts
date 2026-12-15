@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { ValidatedConfig } from "../dsl-types.js";
 import {
   messageOf,
@@ -38,10 +37,11 @@ const held = new WeakMap<ValidatedConfig, readonly Passed[]>();
 const passedLive = (key: string): readonly Passed[] =>
   (live.get(key) ?? []).flatMap((ref) => ref.deref() ?? []);
 
+// The scope's bodies themselves are its key: exact, so two scopes never share
+// verdicts, and portable, since this module runs in the renderer bundle. A key
+// lives only while a config holding those same bodies does.
 const keyOf = (...bodies: ReadonlyArray<Readonly<Record<string, string>>>) =>
-  createHash("sha256")
-    .update(JSON.stringify(bodies.map((b) => Object.entries(b))))
-    .digest("base64");
+  JSON.stringify(bodies.map((b) => Object.entries(b)));
 
 // One scope of the judgement: its key, what live configs passed in it, and
 // its parsed helpers, compiled only when a text misses.
