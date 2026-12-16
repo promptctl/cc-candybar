@@ -1309,16 +1309,20 @@ export const warningOf = (change: WarningChange): Warning =>
         ? { level: "info", message: "launch lifeline running again" }
         : { level: "warn", message: lifelineMessage(change.fault) };
 
-// A process main's sink: its stderr is its own terminal's.
-// [LAW:types-are-the-program] What reaches Node is a `Warning`, which has a
-// message and no Error to pass. `process.emitWarning` takes an object only when
-// it is `instanceof` its own realm's Error, and throws ERR_INVALID_ARG_TYPE at
-// any other: every Error made in a vm context, which is where Jest runs this
-// module. A string passes from any realm.
-const sayOnStderr = ({ message }: Warning): void =>
-  process.emitWarning(message);
-export const warnOnStderr = (change: WarningChange): void =>
-  sayOnStderr(warningOf(change));
+// [LAW:dataflow-not-control-flow] The name Node prints before a message of
+// each level, so news is not said as a warning.
+const STDERR_NAME: Record<Warning["level"], string> = {
+  info: "Notice",
+  warn: "Warning",
+};
+
+// A process main's sink: its stderr is its own terminal's. Like every sink it
+// says what `warningOf` gives it, and a refused signal's message already names
+// its cause. Node's `emitWarning` throws at an Error of another realm.
+export const warnOnStderr = (change: WarningChange): void => {
+  const { level, message } = warningOf(change);
+  process.emitWarning(message, STDERR_NAME[level]);
+};
 
 // [LAW:no-ambient-temporal-coupling] An aborted scope ends what is in flight
 // and refuses what comes after, for good, whichever other launchers run.

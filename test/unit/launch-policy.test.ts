@@ -1,7 +1,12 @@
 import { span, type Span } from "../../src/proc/launcher";
 import { PROCESS_MAIN } from "../helpers/process-main";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
-import { createLauncher, MAX_CAPTURED_BYTES } from "../../src/proc/launch";
+import {
+  createLauncher,
+  MAX_CAPTURED_BYTES,
+  warnOnStderr,
+} from "../../src/proc/launch";
+import { processWarnings } from "../helpers/process-warnings";
 import { UNMETERED } from "../../src/proc/stats-handle";
 import { PassThrough } from "node:stream";
 import { EventEmitter } from "node:events";
@@ -310,7 +315,7 @@ describe("an owner's launcher over a scripted OS", () => {
     expect(await launcher.settled()).toEqual({ unreaped: [] });
   });
 
-  test("a refused escalation warns its process through Node's own emitWarning, and its launcher settles on the unreaped gate until its child closes", async () => {
+  test("a refused escalation warns its process once, and its launcher settles on the unreaped gate until its child closes", async () => {
     const threw: Array<{ task: string; thrown: unknown }> = [];
     const clock = heldClock(new Date(1000), (source) =>
       clockOver(source, (task, thrown) => threw.push({ task, thrown })),
@@ -327,40 +332,38 @@ describe("an owner's launcher over a scripted OS", () => {
     const signalGroup = jest.fn(() => {
       throw cause;
     });
-    // Node's own emitWarning runs: a stand-in takes what Node refuses.
-    const warn = jest.spyOn(process, "emitWarning");
-    try {
-      const launcher = createLauncher(
-        { ...PROCESS_MAIN, inherited: {}, signal: owner.signal },
-        clock,
-        { ...spawner, signalGroup },
-      );
-      const job = launcher.launchJobSync(sh("never started"), {
-        stdout: "unused.out",
-        stderr: "unused.err",
-        status: "unused.status",
-      });
-      if (!job.ok) throw new Error(job.error);
-      owner.abort();
-      job.release();
-      const settlement = launcher.settled();
-      clock.advance(250);
-      expect(signalGroup.mock.calls).toEqual([[job.pid, "SIGKILL"]]);
-      expect(await settlement).toEqual({ unreaped: ["user-shell"] });
-      // No task of the launcher threw: neither the refusal out of its timer,
-      // which would end an ordinary launcher process, nor its sink at the
-      // warning.
-      expect(threw).toEqual([]);
-      expect(warn.mock.calls).toEqual([
-        [expect.stringContaining("operation not permitted")],
-      ]);
-      clock.advance(750);
-      expect(await launcher.settled()).toEqual({ unreaped: [] });
-      expect(spawner.spawned[0]!.stdin).toBe("");
-      expect(warn).toHaveBeenCalledTimes(1);
-    } finally {
-      warn.mockRestore();
-    }
+    // Heard from Node itself: a stand-in for Node takes what Node refuses.
+    const warnings = await processWarnings();
+    const refusal = {
+      name: "Warning",
+      message: expect.stringContaining("operation not permitted"),
+    };
+    const launcher = createLauncher(
+      { ...PROCESS_MAIN, inherited: {}, signal: owner.signal },
+      clock,
+      { ...spawner, signalGroup },
+    );
+    const job = launcher.launchJobSync(sh("never started"), {
+      stdout: "unused.out",
+      stderr: "unused.err",
+      status: "unused.status",
+    });
+    if (!job.ok) throw new Error(job.error);
+    owner.abort();
+    job.release();
+    const settlement = launcher.settled();
+    clock.advance(250);
+    expect(signalGroup.mock.calls).toEqual([[job.pid, "SIGKILL"]]);
+    expect(await settlement).toEqual({ unreaped: ["user-shell"] });
+    // No task of the launcher threw: neither the refusal out of its timer,
+    // which would end an ordinary launcher process, nor its sink at the
+    // warning.
+    expect(threw).toEqual([]);
+    expect(await warnings.told()).toEqual([refusal]);
+    clock.advance(750);
+    expect(await launcher.settled()).toEqual({ unreaped: [] });
+    expect(spawner.spawned[0]!.stdin).toBe("");
+    expect(await warnings.told()).toEqual([refusal]);
   });
 
   test.each([false, true])(
@@ -446,6 +449,30 @@ describe("an owner's launcher over a scripted OS", () => {
       reason: "aborted",
     });
     expect(started()).toHaveLength(1);
+  });
+});
+
+// Node prints a warning's name before its message, so on a process main's
+// stderr the name is how loud the launcher is being.
+describe("a process main's warning sink", () => {
+  test.each([
+    [
+      "a lost lifeline, as a warning",
+      { kind: "lifeline", fault: "exited 1" },
+      {
+        name: "Warning",
+        message: expect.stringContaining("its launch lifeline exited 1"),
+      },
+    ],
+    [
+      "a lifeline running again, as a notice",
+      { kind: "lifeline", fault: null },
+      { name: "Notice", message: "launch lifeline running again" },
+    ],
+  ] as const)("tells its process of %s", async (_what, change, told) => {
+    const warnings = await processWarnings();
+    warnOnStderr(change);
+    expect(await warnings.told()).toEqual([told]);
   });
 });
 
