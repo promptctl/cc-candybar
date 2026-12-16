@@ -181,8 +181,9 @@ export interface HostWorld {
   readonly configs: RendererConfigs;
   readonly writeConfigFile: WriteConfigFile;
   // [LAW:one-source-of-truth] One recovery for every renderer: a restoration
-  // one host failed is one any host's next click retries.
-  readonly recovery: RewriteRecovery;
+  // one host failed is one any host's next click retries. The host's turns
+  // retry, guard and keep; reading its journal is whoever starts the host's.
+  readonly recovery: Pick<RewriteRecovery, "holds" | "recover" | "remember">;
   readonly closing: () => boolean;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   // What a store found of its file, said as every store's is.

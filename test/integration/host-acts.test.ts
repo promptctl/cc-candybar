@@ -10,8 +10,8 @@ import fs from "node:fs";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import os from "node:os";
 import path from "node:path";
-import { RewriteRecovery, writeConfigFile } from "../../src/daemon/file-rewrites";
-import { NO_BAR, NO_HOME } from "../helpers/file-rewrites";
+import { writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_HOME, recoveryOver } from "../helpers/file-rewrites";
 import { rendererHost, type HostWorld } from "../../src/daemon/renderer-host";
 import type { HostAct } from "../../src/daemon/acts";
 import { RendererDown } from "../../src/daemon/foundations/verb-error";
@@ -130,11 +130,7 @@ function hostOver(
     },
     stateDir: path.join(dir, "state"),
     writeConfigFile,
-    recovery: new RewriteRecovery(
-      path.join(dir, "state"),
-      writeConfigFile,
-      NO_BAR,
-    ),
+    recovery: recoveryOver(path.join(dir, "state")),
     // The origin's one layer is the test's file.
     configs: {
       ...NO_CONFIGS,

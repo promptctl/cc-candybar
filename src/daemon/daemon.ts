@@ -1846,7 +1846,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const starting: DaemonPhase = { kind: "starting" };
     phase = starting;
     try {
-      storeReported([sessionBook.load()]);
+      // [LAW:no-ambient-temporal-coupling] The recovery's journal is read
+      // here, not at the first click, so a file left unrestored before a
+      // restart stands on the first frame.
+      storeReported([sessionBook.load(), ...recovery.load()]);
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
       primary.link.serve();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");

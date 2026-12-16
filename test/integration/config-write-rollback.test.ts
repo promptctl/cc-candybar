@@ -192,18 +192,20 @@ function halfMadeWrite() {
       new Error(`${READ_ONLY}, open '${file}.${++attempts}.tmp'`),
       { code: "EACCES" },
     );
-  const daemon = startDaemon(env, {
-    clock: heldClock(new Date(), reportingClock),
-    writeConfigFile(file, text) {
-      if (disk.readOnly && file === projectFile) throw refusal(file);
-      if (disk.readOnly && file === userFile && text === USER) {
-        const refused = refusal(file);
-        unrestored.push(refused.message);
-        throw refused;
-      }
-      writeConfigFile(file, text);
-    },
-  });
+  const start = () =>
+    startDaemon(env, {
+      clock: heldClock(new Date(), reportingClock),
+      writeConfigFile(file, text) {
+        if (disk.readOnly && file === projectFile) throw refusal(file);
+        if (disk.readOnly && file === userFile && text === USER) {
+          const refused = refusal(file);
+          unrestored.push(refused.message);
+          throw refused;
+        }
+        writeConfigFile(file, text);
+      },
+    });
+  let daemon = start();
   const wide = { termCols: 300 };
   const draw = (session: string) =>
     frameRequest(daemon, renderBody(session, project, wide));
@@ -221,7 +223,23 @@ function halfMadeWrite() {
           text.includes(bare(userFile)) && text.includes(bare(READ_ONLY)),
       );
   };
-  return { env, daemon, disk, userFile, projectFile, unrestored, draw, refusedOn };
+  return {
+    env,
+    disk,
+    userFile,
+    projectFile,
+    unrestored,
+    draw,
+    refusedOn,
+    get daemon() {
+      return daemon;
+    },
+    // The host ends, and a new one starts over the same state directory.
+    async restart() {
+      await daemon.stop();
+      daemon = start();
+    },
+  };
 }
 
 // [LAW:behavior-not-structure] Read from a session that never clicked, with
@@ -237,6 +255,28 @@ test("a write left unrestored stands on a bar that never clicked, before any fur
   expect(indicatorOf(await rig.draw("observer"))).toBe("⚠ 1");
 
   // The row is the file's, with the error that left it unrestored.
+  await rig.daemon.stop();
+  const shown = renderEventsOf(logLines(rig.env), "observer").at(-1);
+  expect(shown).toContain("warn=store-unsaved");
+  expect(shown).toContain(rig.userFile);
+  expect(rig.unrestored).toHaveLength(1);
+  expect(shown).toContain(rig.unrestored[0]);
+});
+
+// [LAW:behavior-not-structure] The host that left the write half made is gone.
+// A new one over the same state directory draws a session that never clicks,
+// and nobody clicks at all: its first frame, and what that render's event
+// says the frame met.
+test("a file left unrestored stands on a new host's first frame, for a session that never clicks", async () => {
+  const rig = halfMadeWrite();
+  const commit = linkTo(await rig.draw("writer"), "WRITE BOTH");
+  await refusedClick(rig.daemon, commit, "threw");
+  await rig.restart();
+
+  expect(indicatorOf(await rig.draw("observer"))).toBe("⚠ 1");
+
+  // The row is the file's, with the failure it was told by before the
+  // restart.
   await rig.daemon.stop();
   const shown = renderEventsOf(logLines(rig.env), "observer").at(-1);
   expect(shown).toContain("warn=store-unsaved");

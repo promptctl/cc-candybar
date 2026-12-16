@@ -14,8 +14,12 @@ import {
   writeAtomic,
 } from "../utils/atomic-write.js";
 import {
+  failureKept,
+  keptFailure,
   toldWhenChanged,
+  type KeptFailure,
   type SetAside,
+  type StoreReport,
   type Unread,
 } from "./foundations/stored-file.js";
 import { nothing } from "../utils/nothing.js";
@@ -93,12 +97,77 @@ export interface Revisions {
 // lands after them.
 export const NO_FINISH: () => void = nothing;
 
-interface Restoration extends FileRewrite {
+// How a file is put back as it was.
+export interface Restoration extends FileRewrite {
+  // [LAW:no-ambient-temporal-coupling] The directory entry the write landed
+  // in, resolved before its batch wrote anything: a restoration that fails is
+  // kept and told by it, with no walk of a path that may no longer resolve.
+  readonly entry: string;
   readonly mode?: number;
 }
 
-// A restoration still owed, by the directory entry its write landed in.
-type Pending = Restoration & { readonly entry: string };
+// A restoration still owed, with the failure it was last told by.
+type Pending = Restoration & { readonly error: KeptFailure };
+
+// The store's name on a bar, for a journal that does not read.
+const STORE = "Settings recovery";
+
+// What a record of a build that kept no failure is told by.
+const NO_FAILURE_KEPT: KeptFailure = {
+  message: "the build that recorded it kept no reason",
+};
+
+// [LAW:parse-dont-validate] The journal's text as the pending set it holds,
+// by directory entry. A text that is no such set throws why, naming the
+// journal. A record of a build that kept no entry takes its file's, and one
+// of a build that kept no failure is told by a failure that says so.
+function pendingIn(text: string | null, journal: string): Map<string, Pending> {
+  const pending = new Map<string, Pending>();
+  if (text === null) return pending;
+  let records: unknown;
+  try {
+    records = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`${journal} is not JSON: ${asError(e).message}`);
+  }
+  if (!Array.isArray(records))
+    throw new Error(`invalid settings recovery record in ${journal}`);
+  for (const item of records) {
+    if (
+      !item ||
+      typeof item.file !== "string" ||
+      !path.isAbsolute(item.file) ||
+      !(typeof item.was === "string" || item.was === null) ||
+      !(typeof item.will === "string" || item.will === null) ||
+      !(item.mode === undefined || Number.isInteger(item.mode))
+    )
+      throw new Error(`invalid file restoration in ${journal}`);
+    const entry = item.entry ?? directoryEntries()(resolvedTarget(item.file));
+    if (typeof entry !== "string" || !path.isAbsolute(entry))
+      throw new Error(`invalid restoration entry in ${journal}`);
+    const error = item.error ?? NO_FAILURE_KEPT;
+    if (
+      !error ||
+      typeof error.message !== "string" ||
+      !(error.code === undefined || typeof error.code === "string")
+    )
+      throw new Error(`invalid restoration failure in ${journal}`);
+    pending.set(entry, { ...item, entry, error });
+  }
+  return pending;
+}
+
+// [LAW:types-are-the-program] The pending set as a host holds it: not read
+// from its journal yet, read, with the journal's text as it stands, or
+// refused, with why, which every use of the set then throws.
+type Held =
+  | { readonly kind: "unread" }
+  | {
+      readonly kind: "read";
+      readonly pending: ReadonlyMap<string, Pending>;
+      readonly text: string | null;
+    }
+  | { readonly kind: "refused"; readonly error: Error };
 
 // [LAW:no-silent-failure] What a recovery tells of one file it owes a
 // restoration: why the restoration last failed, the error whole, or null once
@@ -135,90 +204,113 @@ function restoreFile(
 // Failed restorations are shared by every renderer and retained over host
 // restarts. Only a read-matching inverse may write a file during recovery.
 export class RewriteRecovery {
-  private readonly pending = new Map<string, Pending>();
-  private loaded = false;
+  private held: Held = { kind: "unread" };
   private readonly journal: string;
   // [LAW:no-silent-failure] A restoration's standing, from the failure that
-  // left it pending until a retry lands. A retry has no caller to fail: its
-  // click goes on, so this is the one way a file still unrestored reaches
-  // every bar.
+  // left it pending until a retry lands, a host's restart between them
+  // included. A retry has no caller to fail: its click goes on, so this is
+  // the one way a file still unrestored reaches every bar.
   private readonly standing: (
-    restoration: Pending,
+    restoration: Restoration,
     unrestored: Error | null,
   ) => void;
 
   constructor(
     stateDir: string,
     private readonly write: WriteConfigFile,
-    told: (standing: RestorationStanding) => void,
+    private readonly told: (standing: RestorationStanding) => void,
   ) {
     this.journal = path.join(stateDir, "settings-recovery.json");
     this.standing = toldWhenChanged(
       ({ entry }) => entry,
-      ({ entry, file }, unrestored) => told({ entry, file, unrestored }),
+      (restoration, unrestored) => this.changed(restoration, unrestored),
     );
   }
 
-  private load(): void {
-    if (this.loaded) return;
-    const text = readTextIfPresent(this.journal);
-    if (text !== null) {
-      const records: unknown = JSON.parse(text);
-      if (!Array.isArray(records))
-        throw new Error(`invalid settings recovery record in ${this.journal}`);
-      for (const item of records) {
-        if (
-          !item ||
-          typeof item.file !== "string" ||
-          !path.isAbsolute(item.file) ||
-          !(typeof item.was === "string" || item.was === null) ||
-          !(typeof item.will === "string" || item.will === null) ||
-          !(item.mode === undefined || Number.isInteger(item.mode))
-        )
-          throw new Error(`invalid file restoration in ${this.journal}`);
-        const entry =
-          item.entry ?? directoryEntries()(resolvedTarget(item.file));
-        if (typeof entry !== "string" || !path.isAbsolute(entry))
-          throw new Error(`invalid restoration entry in ${this.journal}`);
-        this.pending.set(entry, { ...item, entry });
-      }
-    }
-    this.loaded = true;
+  // [LAW:single-enforcer] The one owner of the pending set. Every change to
+  // it, a restoration read back, remembered, or retried to a new end, is kept
+  // in the journal, then held, then told. So no bar shows a restoration the
+  // journal does not hold, and a journal that refuses a change leaves the set
+  // as it was and throws why.
+  private changed(restoration: Restoration, unrestored: Error | null): void {
+    const { entry, file } = restoration;
+    const pending = new Map(this.pending());
+    if (unrestored === null) pending.delete(entry);
+    else pending.set(entry, { ...restoration, error: keptFailure(unrestored) });
+    this.held = { kind: "read", pending, text: this.journaled(pending) };
+    this.told({ entry, file, unrestored });
   }
 
-  private keep(): void {
-    if (this.pending.size)
-      writeAtomic(
-        this.journal,
-        JSON.stringify([...this.pending.values()]),
-        0o600,
-      );
-    else fs.rmSync(this.journal, { force: true });
+  // The journal's text for `pending`, written when it is not the text the
+  // journal holds: a restoration read back is already there.
+  private journaled(pending: ReadonlyMap<string, Pending>): string | null {
+    const text = pending.size ? JSON.stringify([...pending.values()]) : null;
+    if (this.held.kind === "read" && this.held.text === text) return text;
+    if (text === null) fs.rmSync(this.journal, { force: true });
+    else writeAtomic(this.journal, text, 0o600);
+    return text;
+  }
+
+  // [LAW:no-silent-failure] The set, for a host that read it. One whose
+  // journal did not read says why at every use, so a click fails by the
+  // journal's own error; one not read yet is the host's own defect.
+  private pending(): ReadonlyMap<string, Pending> {
+    switch (this.held.kind) {
+      case "read":
+        return this.held.pending;
+      case "refused":
+        throw this.held.error;
+      case "unread":
+        throw new Error(`${this.journal} is used before its host read it`);
+    }
+  }
+
+  // [LAW:no-ambient-temporal-coupling] Read once, as its host starts, so a
+  // file left unrestored before a restart stands from the first frame: each
+  // restoration the journal holds is told, as it was last told. Returns what
+  // the stores' own path has to say of the read: nothing when the journal
+  // read, and why when it did not. It never throws for a journal.
+  load(): readonly StoreReport[] {
+    if (this.held.kind !== "unread")
+      throw new Error(`${this.journal} is read twice`);
+    try {
+      const text = readTextIfPresent(this.journal);
+      const pending = pendingIn(text, this.journal);
+      this.held = { kind: "read", pending, text };
+      for (const restoration of pending.values())
+        this.standing(restoration, failureKept(restoration.error));
+      return [];
+    } catch (thrown) {
+      const error = asError(thrown);
+      this.held = { kind: "refused", error };
+      return [
+        {
+          store: STORE,
+          file: this.journal,
+          found: { kind: "refused", reason: error.message },
+        },
+      ];
+    }
   }
 
   // A restoration that failed with `error`, kept for the next click to
   // retry. Its file stands from here.
-  remember(rewrite: Restoration, error: Error): void {
-    this.load();
-    const entry = directoryEntries()(resolvedTarget(rewrite.file));
-    const restoration = { ...rewrite, entry };
-    this.pending.set(entry, restoration);
+  remember(restoration: Restoration, error: Error): void {
     this.standing(restoration, error);
-    this.keep();
   }
 
   // Every pending restoration retried: the files restored. One that fails
   // again stays pending, so the guard on its file stands.
   recover(): string[] {
-    this.load();
     const restored: string[] = [];
-    for (const [entry, restoration] of this.pending) {
+    for (const restoration of this.pending().values()) {
       let file: string;
       try {
         file =
-          directoryEntries()(resolvedTarget(restoration.file)) === entry
+          directoryEntries()(resolvedTarget(restoration.file)) ===
+          restoration.entry
             ? restoration.file
-            : entry;
+            : restoration.entry;
         restoreFile(
           { ...restoration, file },
           readTextIfPresent(file),
@@ -228,17 +320,14 @@ export class RewriteRecovery {
         this.standing(restoration, asError(thrown));
         continue;
       }
-      this.pending.delete(entry);
       this.standing(restoration, null);
       restored.push(file);
     }
-    if (restored.length) this.keep();
     return restored;
   }
 
   holds(file: string): boolean {
-    this.load();
-    return this.pending.has(directoryEntries()(resolvedTarget(file)));
+    return this.pending().has(directoryEntries()(resolvedTarget(file)));
   }
 }
 
@@ -253,6 +342,16 @@ export function writeRevisions(
   let aside: SetAside | null = null;
   const unread = state === null ? null : state.setAside;
   try {
+    // [LAW:no-ambient-temporal-coupling] Each file's directory entry is
+    // resolved before anything lands, so a restoration that fails is kept by
+    // it whatever has become of the path since.
+    const entryOf = directoryEntries();
+    const planned = [
+      ...(state === null ? rewrites : [...rewrites, state.rewrite]),
+    ].map((rewrite) => ({
+      ...rewrite,
+      entry: entryOf(resolvedTarget(rewrite.file)),
+    }));
     if (unread !== null) {
       const kept: SetAside = {
         file: unread.file,
@@ -272,9 +371,7 @@ export function writeRevisions(
         }
       });
     }
-    for (const { file, was, will } of state === null
-      ? rewrites
-      : [...rewrites, state.rewrite]) {
+    for (const { file, was, will, entry } of planned) {
       // [LAW:effects-at-boundaries] A removed file loses its mode with its
       // directory entry. Capture it before unlink so restoration can stage
       // the original permissions before making the file visible again.
@@ -285,7 +382,7 @@ export function writeRevisions(
       // Removing a file already absent leaves no previous entry to restore.
       if (will !== null || removedMode !== undefined)
         log.landed(file, () => {
-          const record = { file, was, will, mode: removedMode };
+          const record = { file, was, will, entry, mode: removedMode };
           try {
             restoreFile(record, read(file), write);
           } catch (error) {

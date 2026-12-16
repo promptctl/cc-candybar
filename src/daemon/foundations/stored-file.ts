@@ -191,10 +191,27 @@ export interface StoreStanding {
 const causeOf = (error: Error): string =>
   (error as Error & { readonly code?: string }).code ?? error.message;
 
+// [LAW:one-source-of-truth] A failure as a journal keeps it, to be told again
+// to a host that starts later: its message, and the code a system error's
+// cause is, so the one told again is the same standing as the one kept.
+export interface KeptFailure {
+  readonly message: string;
+  readonly code?: string;
+}
+
+export const keptFailure = (error: Error): KeptFailure => {
+  const { code } = error as Error & { readonly code?: unknown };
+  return { message: error.message, ...(typeof code === "string" && { code }) };
+};
+
+export const failureKept = ({ message, code }: KeptFailure): Error =>
+  Object.assign(new Error(message), code === undefined ? {} : { code });
+
 // [LAW:single-enforcer] How a file's standing reaches whoever shows it, for
 // every teller of one: told when it changes. `failed` is the write's error,
 // or null for one that landed. A failure is the same standing while its cause
-// is, and a subject no failure was told of is not told it landed.
+// is, and a subject no failure was told of is not told it landed. A standing
+// is recorded once it is told, so a telling that throws is told again.
 // `identityOf` is what makes two tellings the same subject's.
 export function toldWhenChanged<Subject>(
   identityOf: (subject: Subject) => string,
@@ -205,13 +222,15 @@ export function toldWhenChanged<Subject>(
   return (subject, failed) => {
     const identity = identityOf(subject);
     if (failed === null) {
-      if (!causes.delete(identity)) return;
+      if (!causes.has(identity)) return;
+      told(subject, failed);
+      causes.delete(identity);
     } else {
       const cause = causeOf(failed);
       if (causes.get(identity) === cause) return;
+      told(subject, failed);
       causes.set(identity, cause);
     }
-    told(subject, failed);
   };
 }
 

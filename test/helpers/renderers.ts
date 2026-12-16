@@ -16,11 +16,8 @@ import type { Collector } from "../../src/daemon/collector";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
 import { TEST_SIGNER } from "./link-signer";
-import {
-  RewriteRecovery,
-  writeConfigFile,
-} from "../../src/daemon/file-rewrites";
-import { NO_BAR, NO_HOME } from "./file-rewrites";
+import { writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_HOME, recoveryOver } from "./file-rewrites";
 
 // A host part a test does not provide: using it fails the test by name, as
 // a rejection, the shape of the async parts it stands in for.
@@ -123,7 +120,7 @@ export const NO_ACTS: HostWorld = {
   // Each rig that spreads this world, and each click of one that holds it,
   // gets a recovery of its own: no restoration leaks between tests.
   get recovery() {
-    return new RewriteRecovery(NO_STATE_DIR, writeConfigFile, NO_BAR);
+    return recoveryOver(NO_STATE_DIR);
   },
   configs: NO_CONFIGS,
   closing: () => false,
