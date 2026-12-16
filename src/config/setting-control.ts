@@ -67,6 +67,8 @@ interface ControlArms {
   readonly multiple: { readonly multiple: MemberDomain };
 }
 export type ControlDomain = Tagged<"kind", ControlArms>;
+// The one domain that holds integers, which is all a stepper writes.
+export type RangeDomain = Extract<ControlDomain, { kind: "range" }>;
 // The domain of a field: a control's, or free text no control shape fits.
 export type FieldDomain = ControlDomain | { readonly kind: "text" };
 

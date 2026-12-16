@@ -20,13 +20,12 @@
 import type { Globals } from "../dsl-types.js";
 import type { Tagged } from "../../utils/plain.js";
 import type { Path } from "../json5-edit.js";
-import type { FieldDomain } from "../setting-control.js";
+import type { FieldDomain, RangeDomain } from "../setting-control.js";
 import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
   globalsControlDomain,
   liftToFile,
   THEME_DEFAULT_FIELDS,
-  wireKindOf,
   type FileValue,
   type ThemeDefaultField,
 } from "../globals-fields.js";
@@ -226,11 +225,22 @@ export function actionValueSpelling(
     : spellingIn(globalsControlDomain(field));
 }
 
-// Whether the file holds an integer at a target, which is all a stepper writes.
-export function holdsInteger(target: ValueTarget): boolean {
-  return (
-    target.scope !== "segment-palette" && wireKindOf(target.field) === "number"
-  );
+// [LAW:single-enforcer] The range a stepper at a target steps in: that of the
+// globals field its value lands in, where the field holds an integer. Null at
+// every other target, where the load refuses a stepper and a click throws.
+// One arm per scope, so a new one fails to compile here until it says.
+export function steppedRange(target: PersistTarget): RangeDomain | null {
+  switch (target.scope) {
+    case "globals":
+    case "preset-globals":
+    case "theme-default": {
+      const domain = globalsControlDomain(target.field);
+      return domain.kind === "range" ? domain : null;
+    }
+    case "segment-palette":
+    case "preset-root":
+      return null;
+  }
 }
 
 // [LAW:single-enforcer] The loader's own verdict on the value a click would

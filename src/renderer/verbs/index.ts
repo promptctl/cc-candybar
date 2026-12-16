@@ -154,10 +154,15 @@ import {
   CONFIG_KEY_TO_SETTING,
   SETTINGS,
 } from "../../config/setting-projections";
-import { actionValueSpelling } from "../../config/loader/persist-target";
+import {
+  actionValueSpelling,
+  parsePersistTarget,
+  steppedRange,
+} from "../../config/loader/persist-target";
 import {
   stepDeltaIssue,
   type FieldDomain,
+  type RangeDomain,
 } from "../../config/setting-control.js";
 import {
   dealOptions,
@@ -599,15 +604,11 @@ const STEP_INT_RE = /^-?\d+$/;
 // which only the stepper's own bounds shape.
 type SteppedDomain = Extract<FieldDomain, { readonly kind: "range" | "text" }>;
 
-// [LAW:parse-dont-validate] The domain a step at `key` moves in, read once
-// per click. The load refuses a stepper over a setting of any other kind, so
-// one here is a config the load should have refused: the daemon's fault,
-// thrown as one, never stepped through.
-function steppedDomain(
-  verb: string,
-  config: DslConfig,
-  key: string,
-): SteppedDomain {
+// [LAW:parse-dont-validate] The domain a step at a session key moves in, read
+// once per click. The load refuses a stepper over a setting of any other
+// kind, so one here is a config the load should have refused: the daemon's
+// fault, thrown as one, never stepped through.
+function steppedDomain(config: DslConfig, key: string): SteppedDomain {
   const domain = keyDomain(settingTable(config).rows, key);
   switch (domain.kind) {
     case "range":
@@ -618,9 +619,24 @@ function steppedDomain(
     case "themes":
     case "multiple":
       throw new Error(
-        `${verb}: "${key}" has a stepper's bounds, and its setting holds no integer range`,
+        `step-state: "${key}" has a stepper's bounds, and its setting holds no integer range`,
       );
   }
+}
+
+// [LAW:one-source-of-truth] The range a step at a persist key moves in: that
+// of the field its target lands a value in, read where the load reads it, so
+// a preset's own globals key steps as its field's plain key does. The load
+// refuses a stepper at every other key, so one here is the daemon's fault,
+// thrown as one.
+function requireSteppedRange(key: string): RangeDomain {
+  const target = parsePersistTarget(key);
+  const range = target === null ? null : steppedRange(target);
+  if (range === null)
+    throw new Error(
+      `step-config: "${key}" has a stepper's bounds, and no integer field holds its value`,
+    );
+  return range;
 }
 
 // [LAW:no-ambient-temporal-coupling] A step that would pass a bound STOPS on it,
@@ -699,7 +715,7 @@ const stepState: VerbHandler = (args, ctx) => {
     by,
     params.min,
     params.max,
-    steppedDomain("step-state", config, key),
+    steppedDomain(config, key),
   );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
@@ -1108,15 +1124,12 @@ const stepConfig: VerbHandler = (args, ctx) => {
           params,
           configKeySeed(renderedGlobals(config, pick), key),
         );
-  // The rows are keyed by session key, which a globals field's own persist
-  // key spells. A key under a preset's globals spells none, so its stepper
-  // steps as a plain key's does, whatever grid its field is on.
   const next = stepWithin(
     current,
     by,
     params.min,
     params.max,
-    steppedDomain("step-config", config, key),
+    requireSteppedRange(key),
   );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);

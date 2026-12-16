@@ -45,7 +45,7 @@ import {
 } from "../option-domain.js";
 import { configOptionDomains } from "../edit-chrome.js";
 import { listGlobalsFieldNames } from "./globals.js";
-import { globalsControlDomain, optionDomainOf } from "../globals-fields.js";
+import { optionDomainOf } from "../globals-fields.js";
 import { CONFIG_ONLY_KEYS } from "../setting-projections.js";
 import {
   describeControlDomain,
@@ -61,10 +61,10 @@ import {
 import { EXPRESSION_SLOTS, isExpression, oneOf } from "../../themes/policy.js";
 import { SLOT_PATHS, slotAt } from "../payload-inputs.js";
 import {
-  holdsInteger,
   parsePersistTarget,
   persistedValueIssue,
   persistPath,
+  steppedRange,
   type PersistTargetArms,
 } from "./persist-target.js";
 import { byTag, ownValue, type TagTable } from "../../utils/plain.js";
@@ -1231,17 +1231,19 @@ function checkPersistedValues(
   if (target === null || target.scope === "preset-root" || writes === null) {
     return;
   }
-  // A stepper writes integers, which only an integer field holds.
-  if ("min" in a && !holdsInteger(target)) {
-    ctx.issues.push({
-      path: `actions.${name}.min`,
-      message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${a.persist} does not hold an integer — use "to", "from", or "cycle" instead`,
-      line: findKeyLine(ctx.source, ["actions", name, "min"]),
-    });
-    return;
-  }
-  if ("min" in a && "field" in target) {
-    checkStepDelta(ctx, name, globalsControlDomain(target.field), a.by);
+  if ("min" in a) {
+    // A stepper writes integers, which only an integer field holds, and
+    // steps in that field's range.
+    const range = steppedRange(target);
+    if (range === null) {
+      ctx.issues.push({
+        path: `actions.${name}.min`,
+        message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${a.persist} does not hold an integer — use "to", "from", or "cycle" instead`,
+        line: findKeyLine(ctx.source, ["actions", name, "min"]),
+      });
+      return;
+    }
+    checkStepDelta(ctx, name, range, a.by);
   }
   const steps = persistPath(target);
   const at = steps.slice(0, -1);
