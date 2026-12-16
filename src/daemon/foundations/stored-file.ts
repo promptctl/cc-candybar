@@ -155,10 +155,12 @@ export interface StoreReport {
   readonly found: Found;
 }
 
-// [LAW:no-silent-failure] A per-session file that is behind what the daemon
-// holds: one whose files could not be listed, which nothing is saved to
-// while this daemon runs, or one whose last write failed. It stands
-// on every bar, about its file, until a write lands.
+// [LAW:no-silent-failure] A file that does not hold what the daemon last
+// meant to write it: a per-session file behind what the daemon holds (one
+// whose files could not be listed, which nothing is saved to while this
+// daemon runs, or one whose last write failed), or a config file a failed
+// settings write left changed, whose restoration failed. It stands on every
+// bar, about its file, until a write lands.
 export interface StoreUnsavedWarning {
   readonly kind: "store-unsaved";
   readonly file: string;
@@ -181,6 +183,14 @@ export interface StoreStanding {
   readonly file: string;
   readonly behind: Error | null;
 }
+
+// [LAW:one-source-of-truth] What a failed write came to, as the same thing
+// every time its cause is, for every standing told when it changes: a system
+// error's code, or the message of an error that has none. The message is not
+// the cause of a system error: a failed write's names a staged file unique to
+// the attempt.
+export const causeOf = (error: Error): string =>
+  (error as Error & { readonly code?: string }).code ?? error.message;
 
 // [LAW:one-type-per-behavior] Whoever hears what a storage's writes came to:
 // every storage tells its holder through one of these.

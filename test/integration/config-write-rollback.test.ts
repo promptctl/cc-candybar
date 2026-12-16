@@ -11,11 +11,14 @@ import { writeConfigFile } from "../../src/daemon/file-rewrites";
 import { textOf } from "../../src/render/frame";
 import {
   click,
+  clickAnswer,
   frameRequest,
+  linkTo,
   refusedClick,
   renderBody,
 } from "../helpers/daemon-e2e";
 import { logLines } from "../../scripts/lib/daemon/log";
+import { saidOf } from "../../scripts/lib/daemon/requests";
 import { readDiagnostics } from "../helpers/diagnostics-viewer";
 import { heldClock } from "../helpers/held-clock";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
@@ -158,6 +161,121 @@ test.each(["restored", "unrestored"] as const)(
     }
   },
 );
+
+// [LAW:no-silent-failure] A restoration a click retries and fails again is
+// never silent. The fixture's writer stands in for a config file made
+// read-only: as a real refusal does, each attempt's message names a staged
+// file of its own.
+// [LAW:behavior-not-structure] Read from another session's viewer, the next
+// click's own answer and the drained log, which are where a person finds it.
+test("a restoration that keeps failing stands on every bar by its file until it lands", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-unrestored");
+  const project = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), "ccb-unrestored-repo-")),
+  );
+  const userFile = path.join(
+    env.XDG_CONFIG_HOME!,
+    "cc-candybar",
+    "config.json5",
+  );
+  const projectFile = path.join(project, ".cc-candybar.json5");
+  let daemon: InWorkerDaemon | undefined;
+  try {
+    fs.mkdirSync(path.dirname(userFile), { recursive: true });
+    fs.writeFileSync(userFile, USER);
+    fs.writeFileSync(projectFile, PROJECT);
+    answerRepo(project, "approved", env);
+    const READ_ONLY = "EACCES: permission denied";
+    let readOnly = true;
+    let attempts = 0;
+    const running = startDaemon(env, {
+      clock: heldClock(new Date(), reportingClock),
+      writeConfigFile(file, text) {
+        if (
+          readOnly &&
+          (file === projectFile || (file === userFile && text === USER))
+        ) {
+          attempts += 1;
+          throw Object.assign(
+            new Error(`${READ_ONLY}, open '${file}.${attempts}.tmp'`),
+            { code: "EACCES" },
+          );
+        }
+        writeConfigFile(file, text);
+      },
+    });
+    daemon = running;
+    const wide = { termCols: 300 };
+    const draw = (session: string) =>
+      frameRequest(running, renderBody(session, project, wide));
+    // A viewer's messages that name the user's file and why it took no
+    // write, without their wrapping, as a path wraps mid-word. Reading the
+    // viewer clicks it open and closed: clicks that write no file, which
+    // retry the restoration and go on whatever it came to.
+    const bare = (text: string) => text.replace(/\s/g, "");
+    const refusedOn = async (session: string): Promise<string[]> => {
+      const bar = await draw(session);
+      const pages = await readDiagnostics(running, session, project, bar, wide);
+      return pages
+        .map(({ text }) => bare(text))
+        .filter(
+          (text) =>
+            text.includes(bare(userFile)) && text.includes(bare(READ_ONLY)),
+        );
+    };
+
+    const commit = linkTo(await draw("writer"), "WRITE BOTH");
+    // The project file refuses its publication, and the user file its
+    // restoration: the write is left half made, its restoration pending.
+    await refusedClick(running, commit, "threw");
+    expect(fs.readFileSync(userFile, "utf8")).toContain("padding: 2");
+
+    // The next click retries the restoration, which fails again, and is
+    // itself told why it writes nothing.
+    const retried = await clickAnswer(running, commit);
+    expect(saidOf(retried)).toContain(
+      `a previous settings write still needs to restore ${userFile}`,
+    );
+    expect(fs.readFileSync(userFile, "utf8")).toContain("padding: 2");
+
+    // A bar that never clicked names the file and the reason, in one row:
+    // the clicking session's own click errors name them too, so its bar
+    // proves nothing here.
+    const rows = await refusedOn("observer");
+    expect(rows).toHaveLength(1);
+
+    // A click that fails the same way again is the same standing: the one
+    // row, in the words it was first said in.
+    await clickAnswer(running, commit);
+    expect(await refusedOn("observer")).toEqual(rows);
+
+    // The file takes writes again: the next click restores it, its row is
+    // gone, and the click's own write lands on the restored file.
+    readOnly = false;
+    await click(running, commit);
+    expect(await refusedOn("observer")).toEqual([]);
+    expect(textOf(await draw("writer"))).toContain("padding=2 undo=1");
+    expect(fs.readFileSync(projectFile, "utf8")).toContain("31");
+
+    // Warned of in the log once, however many clicks retried it, and said
+    // there again when it ended.
+    await running.stop();
+    daemon = undefined;
+    const lines = logLines(env);
+    expect(
+      lines.filter(
+        (line) =>
+          line.includes(`[warn] ${userFile} `) && line.includes(READ_ONLY),
+      ),
+    ).toHaveLength(1);
+    expect(
+      lines.filter((line) => line.includes(`[info] ${userFile} is restored`)),
+    ).toHaveLength(1);
+  } finally {
+    await daemon?.stop();
+    fs.rmSync(project, { recursive: true, force: true });
+  }
+});
 
 test("a refused session-layer write restores the shared layer before retry", async () => {
   const { env } = prepareIsolatedDaemonEnv("ccb-mixed");

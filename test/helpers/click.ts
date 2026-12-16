@@ -86,7 +86,7 @@ import {
   RewriteRecovery,
   writeConfigFile,
 } from "../../src/daemon/file-rewrites";
-import { NO_RECOVERY } from "./file-rewrites";
+import { NO_BAR, NO_RECOVERY } from "./file-rewrites";
 import { heldClock } from "./held-clock";
 import { missing, NO_CONFIGS } from "./renderers";
 
@@ -489,7 +489,7 @@ export function actingWorld(
     perform: (act, actsOn) => acts.perform(act, actsOn),
     stateDir: stateDir(HOST),
     writeConfigFile,
-    recovery: new RewriteRecovery(stateDir(HOST), writeConfigFile),
+    recovery: new RewriteRecovery(stateDir(HOST), writeConfigFile, NO_BAR),
     configs: { ...NO_CONFIGS, ...discoveryNow(HOST) },
     closing: () => false,
     acknowledgeDisplayed: () => {},

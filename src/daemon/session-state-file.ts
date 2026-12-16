@@ -10,6 +10,7 @@ import {
 import type { Planned, SessionDisk, SessionRead, Wrote } from "./session-dirs";
 import { SESSION_FILES } from "./foundations/session-files";
 import {
+  causeOf,
   LANDED,
   Landings,
   type Landed,
@@ -245,16 +246,9 @@ export class SessionFile<V> implements ListedSessionFileStorage<V> {
   }
 }
 
-// What a failed write came to, as the same thing every time its cause is: a
-// system error's code, or the message of an error that has none.
-const causeOf = (error: Error): string =>
-  (error as NodeJS.ErrnoException).code ?? error.message;
-
 // [LAW:single-enforcer] How a per-session file's standing reaches the bar,
 // for every holder of one: told when it changes, and a failure is the same
-// standing while its cause is. The message is not the cause of a system
-// error: a failed write's names a staged file unique to the attempt, so the
-// code is.
+// standing while its cause is.
 export function toldStanding<V>(
   store: string,
   storage: SessionFileStorage<V>,
