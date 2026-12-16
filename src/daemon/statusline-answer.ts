@@ -31,6 +31,7 @@ import type { SessionId } from "./foundations/session-id.js";
 import type { HeardPresent } from "./heard-frames.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
+import type { Continuity } from "./session-continuity.js";
 import type { Rendered, Stated } from "./stated-troubles.js";
 
 interface Answering {
@@ -138,10 +139,16 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
   facts.push(...delivered.record);
 }
 
+type ContextNotice = Extract<Notification, { kind: "context" }>;
+type ContextNoticeOf = (
+  facts: Pick<ContextNotice, "context" | "worldState">,
+) => ContextNotice;
+
 export type SelectedAfterContext = (
   session: SessionId,
   initial: RendererHost,
   result: HostTurn,
+  contextNotice: ContextNoticeOf,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;
 
 export async function answerStatusline(
@@ -158,7 +165,8 @@ export async function answerStatusline(
   arrived: CheckedRenderRequest,
   environment: SessionEnvironment,
   id: RequestId,
-  recipient: {
+  request: {
+    readonly continuity?: Continuity;
     // When the client hangs up, on the monotonic clock; nothing for a client
     // that states no deadline.
     readonly clientEndsAt: number | null;
@@ -222,7 +230,7 @@ export async function answerStatusline(
       closing.aborted
         ? failureOf(new DaemonClosing("render"))
         : { kind: "event", event: event() };
-    const abandoned = (): boolean => !closing.aborted && recipient.gone();
+    const abandoned = (): boolean => !closing.aborted && request.gone();
     collector.requested(req, environment);
     // [LAW:no-ambient-temporal-coupling] The request references its session from its
     // context to its answer, draw included, so no sweep retires it between.
@@ -299,23 +307,34 @@ export async function answerStatusline(
       // the session's view included, moves what the draw reads. The world state
       // is read when the context's slot comes up, not when the request arrives,
       // so an input that lands between the two cannot leave an older document.
-      const context = unlessClosing(() => ({
+      // [LAW:single-enforcer] This arrival's continuity decides startup.
+      // A renderer handoff uses the same offer with its current live facts.
+      const fresh = request.continuity?.kind === "none";
+      const contextNotice: ContextNoticeOf = (live) => ({
         kind: "context",
-        context: req,
-        worldState: collector.documentOf(session),
-      }));
+        ...live,
+        ...(fresh && { startup: true as const }),
+      });
+      const context = unlessClosing(() =>
+        contextNotice({
+          context: req,
+          worldState: collector.documentOf(session),
+        }),
+      );
       configured = await host.answer(context);
       if (!closing.aborted) {
         ({ host, configured } = await selectedAfterContext(
           session,
           host,
           configured,
+          contextNotice,
         ));
       }
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says
       // what the context was, whether or not a request turn runs after it.
       recorded(facts, configured);
+      if (fresh) noteFacts(facts, { juicedStartup: "eligible" });
       if (configured.kind === "threw") {
         noteFacts(facts, { renderer: host.name });
         return failed(
@@ -340,9 +359,9 @@ export async function answerStatusline(
       // session, including panes. Only the draw belongs to the connection that
       // asked for the reply.
       const leftUntilClient =
-        recipient.clientEndsAt === null
+        request.clientEndsAt === null
           ? "-"
-          : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
+          : `${Math.round(request.clientEndsAt - clock.monotonic())}ms`;
       noteFacts(facts, {
         deadline: `${req.deadline.kind}:${leftUntilClient}`,
       });

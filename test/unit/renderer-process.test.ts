@@ -49,6 +49,7 @@ import {
 } from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
+import { contextOf, worldStateOf } from "../helpers/main-renderer";
 
 // One renderer process as the test plays it: what the host wrote to it, and
 // what it says back.
@@ -348,6 +349,35 @@ describe("a renderer process's start", () => {
           supported ? { ...click, ...presentation } : click,
         );
       child.say({ kind: "output", n: sent!.n, output: PINNED });
+      await answered;
+    },
+  );
+
+  test.each([false, true])(
+    "startup admission crosses the wire only when a renderer accepts it (%s)",
+    async (supported) => {
+      const { link, children, inputs } = rig();
+      link.arm();
+      const child = children[0]!;
+      child.say({
+        kind: "started",
+        ...(supported && { juicedStartup: true }),
+      });
+      const context = contextOf(SESSION);
+      const worldState = worldStateOf(SESSION);
+      const answered = link.renderer.answer({
+        ...pin,
+        event: { kind: "context", context, worldState, startup: true },
+      });
+      await settled();
+      const sent = inputs(child).at(-1)!;
+      expect(sent.input.event).toEqual({
+        kind: "context",
+        context: JSON.parse(JSON.stringify(context)),
+        worldState: JSON.parse(JSON.stringify(worldState)),
+        ...(supported && { startup: true }),
+      });
+      child.say({ kind: "output", n: sent.n, output: PINNED });
       await answered;
     },
   );

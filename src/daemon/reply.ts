@@ -734,6 +734,7 @@ const replyToRender = async (
         parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
         order,
         {
+          continuity,
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.

@@ -12,10 +12,40 @@ export interface UsageCounts {
   readonly cache_read_input_tokens: number;
 }
 
+// Every count zero: what a usage that writes some counts starts from, and what
+// a message that states no usage used.
+export const NO_TOKENS: { readonly [Count in keyof UsageCounts]: 0 } = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_creation_input_tokens: 0,
+  cache_read_input_tokens: 0,
+};
+
+// [LAW:types-are-the-program] The tokens a message used, and whether the
+// message states them. Every count is a number in either case, so a sum, a
+// price or a comparison reads them without asking; a message that states no
+// usage used none, and can hold no other count. `stated` is for the one
+// question the counts cannot answer: a session's totals count a response only
+// for the usage it states, so a session of none has no totals, where a
+// response stating zero gives it totals of zero.
+export type Usage =
+  | ({ readonly stated: true } & UsageCounts)
+  | ({ readonly stated: false } & typeof NO_TOKENS);
+
+export const NO_USAGE = { stated: false, ...NO_TOKENS } satisfies Usage;
+
+// [LAW:one-source-of-truth] What a message that is no response says of usage
+// and model: it states no usage and names no model. Claude Code's parse
+// builds no entry from it, because it reads both off every record, and a user
+// record that states a usage is counted.
+export const NOT_A_RESPONSE = {
+  usage: NO_USAGE,
+  model: null,
+} satisfies ParsedEntry["message"];
+
 // [LAW:single-enforcer] The one reading of a message's token counts, for
 // every dialect: `count` reads a count by its name in the dialect's own
-// spelling. A usage that writes none of the counts is none (`undefined`),
-// since a fold counts a response only for the tokens it gives; one that
+// spelling. A usage that writes none of the counts states none; one that
 // writes any is every count, an unwritten one being zero; and one whose count
 // is not a number is malformed.
 export const MALFORMED_USAGE = Symbol("malformed usage");
@@ -28,8 +58,8 @@ const USAGE_KEYS = [
 
 export function tokenCountsOf(
   count: (key: keyof UsageCounts) => unknown,
-): UsageCounts | undefined | typeof MALFORMED_USAGE {
-  const counts = { ...NO_TOKENS };
+): Usage | typeof MALFORMED_USAGE {
+  const counts: Record<keyof UsageCounts, number> = { ...NO_TOKENS };
   let written = false;
   for (const key of USAGE_KEYS) {
     const value = count(key);
@@ -39,16 +69,16 @@ export function tokenCountsOf(
     counts[key] = value;
     written = true;
   }
-  return written ? counts : undefined;
+  return written ? { stated: true, ...counts } : NO_USAGE;
 }
 
-// Every count zero: what a usage that writes some counts starts from.
-export const NO_TOKENS: UsageCounts = {
-  input_tokens: 0,
-  output_tokens: 0,
-  cache_creation_input_tokens: 0,
-  cache_read_input_tokens: 0,
-};
+// [LAW:single-enforcer] The one reading of the model a message names, for
+// every dialect: the name, or null for a message that names none. An empty
+// name is none, as a field left out is, so no price table is asked for the
+// rates of an empty name and no log names one.
+export function modelOf(model: unknown): string | null {
+  return typeof model === "string" && model !== "" ? model : null;
+}
 
 // [LAW:types-are-the-program] Readonly throughout: one window's parse is
 // shared by every fold that reads it, so an entry is never a fold's to change.
@@ -63,8 +93,9 @@ export interface ParsedEntry {
   readonly kind: MessageKind;
   readonly message: {
     readonly id?: string;
-    readonly usage?: UsageCounts;
-    readonly model?: string;
+    readonly usage: Usage;
+    // The model the message names, null for one that names none (modelOf).
+    readonly model: string | null;
     // Why a response stopped: `tool_use` while its turn goes on.
     readonly stopReason?: string;
   };

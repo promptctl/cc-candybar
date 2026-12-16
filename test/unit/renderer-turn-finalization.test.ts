@@ -96,7 +96,7 @@ function rig(
   const parts = rendererParts({
     cache,
     sessionState: state,
-    worldStates: new WorldStates(),
+    worldStates: new WorldStates((_level, message) => onBars.push(message)),
   });
   const say = parts.turnLog.add;
   const renderer = mainRenderer(
