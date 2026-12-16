@@ -80,7 +80,6 @@ class ZonedCalendar {
     const fields = gregorianFields(this.shortName, date.getTime());
     return {
       ...fields,
-      hour12: fields.hour % 12 || 12,
       tzAbbr: this.nameAt(date, "short"),
     };
   }

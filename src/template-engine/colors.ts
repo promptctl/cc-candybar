@@ -27,6 +27,7 @@ import {
 import type { ColorDepth, ColorRgba, Palette } from "@promptctl/rich-js";
 import type { RichText } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
+import { evaluateTemplate } from "./engine.js";
 import type { ActiveSegment } from "../render/active-segment.js";
 import { textOn } from "../themes/decor.js";
 
@@ -149,8 +150,7 @@ function evalToPlainText(
   scope: object,
 ): string | undefined {
   if (template === undefined) return undefined;
-  return template
-    .evaluate(scope)
+  return evaluateTemplate(template, scope)
     .map((f) => f.plain)
     .join("");
 }

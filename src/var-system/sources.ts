@@ -47,6 +47,7 @@ import type {
 import {
   createCcCandybarEngine,
   drawTimeVariable,
+  evaluateTemplate,
 } from "../template-engine/engine.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
@@ -894,8 +895,7 @@ export class SourceRegistry {
       opts.type,
       opts.derivation,
       () =>
-        parsedTpl
-          .evaluate(buildScope(this.options.store))
+        evaluateTemplate(parsedTpl, buildScope(this.options.store))
           .map((f) => f.plain)
           .join(""),
       opts.varDefault,
@@ -1100,8 +1100,7 @@ export class SourceRegistry {
         return this.answeredUnder(name, () => {
           try {
             return ok(
-              parsedKey
-                .evaluate(buildScope(this.options.store))
+              evaluateTemplate(parsedKey, buildScope(this.options.store))
                 .map((f) => f.plain)
                 .join(""),
             );
