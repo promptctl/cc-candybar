@@ -4,12 +4,13 @@ import type {
   SettingTrack,
 } from "../renderer-interface/settings-transition.js";
 import { settingSeed } from "../config/setting-seed.js";
+import { seedFraction } from "../utils/seed.js";
 import { ringAround } from "./option-ring.js";
 
 // At a high session rate two screen refreshes can exceed the nominal stop.
 // Reserve one readable intermediate hold even on the one-Hz statusline.
 export function reelSeconds(track: SettingTrack): number {
-  const nominal = 3 + (5 * settingSeed(track.received, track.key)) / 2 ** 32;
+  const nominal = 3 + 5 * seedFraction(settingSeed(track.received, track.key));
   return Math.max(nominal, 2 * track.minHold);
 }
 const BRAKE = 1.3;
@@ -61,7 +62,7 @@ export function onSessionClock(
 type DealReceipt = Pick<DealTrack, "key" | "received">;
 
 function dealFraction(track: DealReceipt, draw: "start" | "stop"): number {
-  return settingSeed(track.received, `${track.key}:${draw}`) / 2 ** 32;
+  return seedFraction(settingSeed(track.received, `${track.key}:${draw}`));
 }
 
 export function dealReelSeconds(track: DealReceipt): number {

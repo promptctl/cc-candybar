@@ -21,3 +21,6 @@ export function mixSeed(seed: number): number {
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   return (h ^ (h >>> 16)) >>> 0;
 }
+
+// Rich's effects use a unit fraction of the unsigned 32-bit seed.
+export const seedFraction = (seed: number): number => seed / 2 ** 32;
