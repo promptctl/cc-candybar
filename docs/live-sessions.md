@@ -14,6 +14,13 @@ The yellow light starts or stops a three-step tutorial. The green light maximize
 
 The floating window opens on **Preview**, a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. Select **index.html** to see the read-only source behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
 
+## Compare both renderers in one session
+
+1. Follow **Get tickets** in the preview. Leave the failed request on screen. Ask Qwen to run the tests and explain the failures.
+2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. The same terminal now prints the bar in ANSI. Watch the spinner beside the active task and the frame counter in the picker. Close the menu to see the project.
+3. Start typing a follow-up. Switch back to **WebKit window** without sending it. Your draft, the failed request, test results and usage stay in place. Try **⌖** on Tests to see the code behind the reading.
+4. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
+
 ## Operate the project from Candybar
 
 Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.

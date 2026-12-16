@@ -552,6 +552,35 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
     assert.equal(checked.motion.signal.value,"4/0");
     assert.match(copied.ansi(),/pass/);
     assert.doesNotMatch(text(copied),/Stop Qwen|Undo index.html/);
+
+    // Only the inspected value changes. A byte-only follower can keep its
+    // previous ANSI, but the browser has to publish the new observation.
+    guide.apply(JSON.stringify({
+      globals:{ renderer:"juiced", transitions:false },
+      plugins:["./plugins/service/plugin.json5"],
+      segments:{ check:{ template:'{{ webSignal "tests" (printf "%v" .plugins.service.data.passed) }}Monitor' } },
+      root:"check"
+    }),"qwen");
+    const probe=async count=>{
+      const next=new Promise(resolve=>{
+        const unlisten=guide.scenario.subscribe(async ()=>{
+          const picture=await draw();
+          if(motion(picture,"Monitor")?.signal.value===String(count)){
+            unlisten();
+            picture.commit();
+            resolve(picture);
+          }
+        });
+      });
+      guide.setData("service",JSON.stringify({...project,passed:count}));
+      return await next;
+    };
+    const two=await probe(2), three=await probe(3);
+    assert.equal(two.ansi(),three.ansi());
+    assert.ok(!three.window);
+    guide.apply(examples.recipes.qwen,"qwen");
+    assert.ok((await draw()).window);
+    assert.equal(three.current(),false);
   `);
 });
 
