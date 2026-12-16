@@ -125,57 +125,62 @@ function wave(
 
 // [LAW:no-ambient-temporal-coupling] Each side changes speed across its
 // own active interval. Compute rates once, independently of frame delivery.
-function cues(
-  kind: Cue["kind"],
-  beats: Map<Section, Beat>,
-  seed: number,
-  end?: number,
-): Cue[] {
-  const times = [...beats.values()];
-  const first = Math.min(...times.map((b) => b.start));
-  const last = end ?? Math.max(...times.map((b) => b.end));
+function cuePace(kind: Cue["kind"], seed: number, first: number, last: number) {
   const rate = (ms: number) => {
     const t = (ms - first) / (last - first);
     const { from, to } = motion[kind];
     return from + (to - from) * t;
   };
-  return [...beats].map(([section, beat]) => ({
+  return (section: Section, beat: Beat): Cue => ({
     ...beat,
     kind,
     section,
     seed: sectionSeed(seed, section),
     fromRate: rate(beat.start),
     toRate: rate(beat.end),
-  }));
+  });
+}
+
+function cues(
+  kind: Cue["kind"],
+  beats: Map<Section, Beat>,
+  seed: number,
+): Cue[] {
+  const times = [...beats.values()];
+  const paced = cuePace(
+    kind,
+    seed,
+    Math.min(...times.map((b) => b.start)),
+    Math.max(...times.map((b) => b.end)),
+  );
+  return [...beats].map(([section, beat]) => paced(section, beat));
 }
 
 // [LAW:domain-language] Startup has no departing paint to clear. Every
 // section starts showing ink at once, with the fitted reading order
 // setting when each label settles. Terminal clients can drop blank lines.
 export function assemble(sections: readonly Section[], seed: number) {
-  const first = 540;
-  const stagger = 760;
+  // Keep the first scramble readable for about half a second, then spread
+  // the remaining settles across a second interval of fixed length.
+  const firstSettleMs = 540;
+  const staggerMs = 760;
   const finalIndex = Math.max(0, sections.length - 1);
   const at = (index: number): Beat => {
-    const end = first + (stagger * index) / Math.max(1, finalIndex);
+    const end = firstSettleMs + (staggerMs * index) / Math.max(1, finalIndex);
     return { start: 0, impact: end, end };
   };
   const beats = new Map(
     sections.map((section, index) => [section.key, at(index)]),
   );
   const last = at(finalIndex);
+  const enter = cuePace("enter", seed, 0, last.end);
   // [LAW:no-ambient-temporal-coupling] A label that fits during startup
   // joins its last beat. A fresh reading cannot move the original deadline.
   return (current: readonly Section[]): Choreography => ({
     held: [],
     duration: last.end,
-    cues: cues(
-      "enter",
-      new Map(
-        current.map((section) => [section, beats.get(section.key) ?? last]),
-      ),
-      seed,
-      last.end,
+    cues: current.map((section) =>
+      enter(section, beats.get(section.key) ?? last),
     ),
   });
 }

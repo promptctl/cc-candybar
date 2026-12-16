@@ -1,4 +1,4 @@
-import type { DeclaredLane, Drawing } from "../config/lanes.js";
+import type { Drawing } from "../config/lanes.js";
 import { assemble, sample } from "../render/choreography.js";
 import type { Frame } from "../render/frame.js";
 import { hasLabel, juicedPicture } from "../render/juiced-glyphs.js";
@@ -19,40 +19,39 @@ export type Startup =
     }
   | { readonly kind: "finished" };
 
-export type StartupView =
-  | "juiced"
-  | "passive"
-  | "covered"
-  | "disabled"
-  | "other-renderer";
+export type StartupView = "juiced" | "passive" | "covered" | "disabled";
 
 // [LAW:single-enforcer] Only the statusline feed can show Juiced startup.
-// Polls, local windows, and hidden feeds leave that feed's clock alone.
+// A local window's commit runs outside the renderer mailbox. Polls and
+// hidden feeds leave a configured Juiced feed's clock alone.
 export function startupViewOf(
   drawing: Drawing,
-  selected: DeclaredLane["lane"],
   enabled: boolean,
   body: { readonly visible: boolean; readonly covered: boolean },
 ): StartupView {
-  if (selected !== "statusline") return "other-renderer";
   if (drawing.by === "request" || drawing.surface === "window" || !body.visible)
     return "passive";
   if (!enabled) return "disabled";
   return body.covered ? "covered" : "juiced";
 }
 
-export type StartupEvent =
+type StartupDecision =
   | "started"
   | "settled"
   | "empty"
   | "interrupted"
-  | "disabled"
-  | "other-renderer";
+  | "disabled";
+
+export type StartupEvent =
+  | "admitted"
+  | "other-renderer"
+  | StartupDecision
+  | `superseded:${StartupDecision}`;
 
 export interface StartupChange {
   readonly from: Startup;
   readonly next: Startup;
-  readonly event: StartupEvent;
+  readonly event: StartupDecision;
 }
 
 interface StartupDraw {
@@ -63,7 +62,7 @@ interface StartupDraw {
 const finish = (
   from: Startup,
   frame: Frame,
-  event: StartupEvent,
+  event: StartupDecision,
 ): StartupDraw => ({
   frame,
   change: { from, next: { kind: "finished" }, event },
@@ -78,8 +77,7 @@ export function drawStartup(
   readings: Readings,
 ): StartupDraw {
   if (startup.kind === "finished" || view === "passive") return { frame };
-  if (view === "disabled" || view === "other-renderer")
-    return finish(startup, frame, view);
+  if (view === "disabled") return finish(startup, frame, view);
   if (view === "covered")
     return startup.kind === "playing"
       ? finish(startup, frame, "interrupted")
@@ -110,7 +108,11 @@ export function drawStartup(
   if (!solids.some((solid) => solid.phase === "moving"))
     return finish(startup, frame, "settled");
   return {
-    frame: { ...scene.paint(solids), motion: "moves", nextChange: readings.at },
+    frame: {
+      ...scene.paint(solids, "keep"),
+      motion: "moves",
+      nextChange: readings.at,
+    },
     change:
       startup.kind === "ready"
         ? { from: startup, next: playing, event: "started" }

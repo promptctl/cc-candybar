@@ -1,22 +1,15 @@
 import { cellLen, decodeAnsi } from "@promptctl/rich-js";
 import { panelRows } from "../../src/bar-window/panel-rows";
 import { choreograph, sample } from "../../src/render/choreography";
-import { composeBar, textOf, type Frame } from "../../src/render/frame";
+import { composeBar, textOf } from "../../src/render/frame";
 import { juicedPicture } from "../../src/render/juiced-glyphs";
 import { partKey } from "../../src/render/part";
 import { inPixels } from "../../src/render/picture";
 import { drawStartup, type Startup } from "../../src/renderer/juiced-startup";
 import { instantOf, tickFromMilliseconds } from "../../src/utils/instant";
+import { barOf } from "../helpers/drawn-frame";
 
-const fitted = (rows: Frame<string>["rows"]): Frame<string> => ({
-  depth: "truecolor",
-  rows,
-  nextChange: Infinity,
-  motion: "still",
-  pending: [],
-});
-
-const pixels = (scene: ReturnType<typeof juicedPicture<string>>) =>
+const pixels = (scene: ReturnType<typeof juicedPicture>) =>
   inPixels(scene.picture, ({ box }) => ({
     x: box.x * 9,
     y: box.y * 18,
@@ -28,30 +21,24 @@ test("the projected Juiced handoff keeps styled runs, dividers and terminal colu
   const link = "https://example.org/cells";
   const label = { kind: "body", key: "badge-a" } as const;
   const join = { kind: "join", left: label.key, right: "badge-b" } as const;
-  const final = fitted([
-    {
-      kind: "bar",
-      runs: [
-        { text: "é👩‍💻", fg: "color(2)", bg: "#291647", link, [partKey]: label },
-        { text: "\ue0b0", fg: "#291647", bg: "#146156", [partKey]: join },
-        {
-          text: "é👩‍💻",
-          bg: "#146156",
-          [partKey]: { kind: "body", key: "badge-b" },
-        },
-      ],
-    },
-    {
-      kind: "bar",
-      runs: [
-        { text: "a", fg: "#ee0000", [partKey]: label },
-        { text: "\ufe0f\u20e3", fg: "#0000ee", [partKey]: label },
-        { text: "界", attrs: ["bold"], [partKey]: label },
-      ],
-    },
-  ]);
+  const final = barOf(
+    [
+      { text: "é👩‍💻", fg: "color(2)", bg: "#291647", link, [partKey]: label },
+      { text: "\ue0b0", fg: "#291647", bg: "#146156", [partKey]: join },
+      {
+        text: "é👩‍💻",
+        bg: "#146156",
+        [partKey]: { kind: "body", key: "badge-b" },
+      },
+    ],
+    [
+      { text: "a", fg: "#ee0000", [partKey]: label },
+      { text: "\ufe0f\u20e3", fg: "#0000ee", [partKey]: label },
+      { text: "界", attrs: ["bold"], [partKey]: label },
+    ],
+  );
   const incoming = juicedPicture(final);
-  const outgoing = juicedPicture(fitted([]));
+  const outgoing = juicedPicture(barOf());
   const plan = choreograph(pixels(outgoing), pixels(incoming), 8);
   const ready = Math.max(...plan.cues.map((cue) => cue.start));
   const moving = incoming.paint(sample(plan, ready).solids);
@@ -83,17 +70,12 @@ test("backspace shades its cleared tail and a changing endcap can leave beside a
   const label = { kind: "body", key: "letter" } as const;
   const endcap = { kind: "join", left: label.key } as const;
   const before = juicedPicture(
-    fitted([
-      {
-        kind: "bar",
-        runs: [
-          { text: "one 👩‍💻two", bg: "#235412", [partKey]: label },
-          { text: "\ue0b0", fg: "#235412", [partKey]: endcap },
-        ],
-      },
+    barOf([
+      { text: "one 👩‍💻two", bg: "#235412", [partKey]: label },
+      { text: "\ue0b0", fg: "#235412", [partKey]: endcap },
     ]),
   );
-  const empty = juicedPicture(fitted([]));
+  const empty = juicedPicture(barOf());
   const departure = choreograph(before.picture, empty.picture, 42);
   const [cue] = departure.cues;
   const backspacing = before.paint(
@@ -110,12 +92,7 @@ test("backspace shades its cleared tail and a changing endcap can leave beside a
   );
 
   const after = juicedPicture(
-    fitted([
-      {
-        kind: "bar",
-        runs: [{ text: "one 👩‍💻two", bg: "#235412", [partKey]: label }],
-      },
-    ]),
+    barOf([{ text: "one 👩‍💻two", bg: "#235412", [partKey]: label }]),
   );
   const endcapOnly = choreograph(before.picture, after.picture, 42, new Set());
   const [endcapExit] = endcapOnly.cues;
@@ -129,12 +106,22 @@ test("backspace shades its cleared tail and a changing endcap can leave beside a
 });
 
 test("a single wide glyph gives its columns to the cursor before clearing", () => {
-  const wide = juicedPicture(fitted([{ kind: "bar", runs: [{ text: "👩‍💻" }] }]));
-  const empty = juicedPicture(fitted([]));
+  const wide = juicedPicture(barOf([{ text: "👩‍💻" }]));
+  const empty = juicedPicture(barOf());
   const plan = choreograph(wide.picture, empty.picture, 13);
   const [exit] = plan.cues;
   expect(textOf(wide.paint(sample(plan, exit!.end - 1).solids))).toBe("█▓");
   expect(textOf(wide.paint(sample(plan, exit!.end).solids))).toBe("  ");
+});
+
+test("the backspace cursor crosses spaces erased between letters", () => {
+  const before = juicedPicture(barOf([{ text: "A  B" }]));
+  const empty = juicedPicture(barOf());
+  const [cue] = choreograph(before.picture, empty.picture, 13).cues;
+  const frame = before.paint([
+    { phase: "moving", section: cue!.section, cue: cue!, progress: 0.5 },
+  ]);
+  expect(textOf(frame)).toBe("A █▓");
 });
 
 const ready = { kind: "ready", seed: 13 } satisfies Startup;
@@ -143,15 +130,12 @@ const at = (ms: number) => ({
   tick: tickFromMilliseconds(ms),
 });
 const bar = (...labels: string[]) =>
-  fitted([
-    {
-      kind: "bar",
-      runs: labels.map((text, i) => ({
-        text,
-        [partKey]: { kind: "body", key: String(i) },
-      })),
-    },
-  ]);
+  barOf(
+    labels.map((text, i) => ({
+      text,
+      [partKey]: { kind: "body", key: String(i) },
+    })),
+  );
 
 test("startup waits for a pending fit and late labels use its existing deadline", () => {
   const pending = { ...bar(), pending: ["reading"] };
@@ -181,7 +165,7 @@ test("an empty fit settles directly once its sources have answered", () => {
   ).toBe(later);
 });
 
-test("a fitted blank and a divider keep their paint without using a startup beat", () => {
+test("a fitted blank, divider and blank action stay in place during startup", () => {
   const blank = {
     text: "  ",
     bg: "#242348",
@@ -192,11 +176,15 @@ test("a fitted blank and a divider keep their paint without using a startup beat
     fg: "#242348",
     [partKey]: { kind: "join", left: "blank" } as const,
   };
-  const live = bar("One label");
-  const row = live.rows[0]!;
-  const body = fitted([{ ...row, runs: [...row.runs, blank, divider] }]);
+  const action = {
+    text: "  ",
+    link: "https://example.org/blank-action",
+    [partKey]: { kind: "body", key: "blank-action" } as const,
+  };
+  const row = bar("One label").rows[0]!;
+  const body = barOf([...row.runs, blank, divider, action]);
   const first = drawStartup(ready, body, "juiced", at(0));
-  expect(first.frame.rows[0]?.runs.slice(-2)).toEqual([blank, divider]);
+  expect(first.frame.rows[0]?.runs.slice(-3)).toEqual([blank, divider, action]);
   const settled = drawStartup(first.change!.next, body, "juiced", at(550));
   expect(settled.change?.event).toBe("settled");
   expect(settled.frame).toBe(body);
@@ -210,19 +198,16 @@ test("covering an active startup ends it without replay on uncover", () => {
   expect(first.change?.event).toBe("started");
   const covered = drawStartup(first.change!.next, bar(), "covered", at(200));
   expect(covered.change?.event).toBe("interrupted");
-  expect(
-    drawStartup(covered.change!.next, body, "juiced", at(300)).frame,
-  ).toBe(body);
+  expect(drawStartup(covered.change!.next, body, "juiced", at(300)).frame).toBe(
+    body,
+  );
 });
 
-test.each(["disabled", "other-renderer"] as const)(
-  "a first %s presentation spends this session's startup",
-  (view) => {
-    const body = bar("Stays steady");
-    const observed = drawStartup(ready, body, view, at(0));
-    expect(observed.change?.event).toBe(view);
-    expect(
-      drawStartup(observed.change!.next, body, "juiced", at(50)).frame,
-    ).toBe(body);
-  },
-);
+test("a first disabled presentation spends this session's startup", () => {
+  const body = bar("Stays steady");
+  const observed = drawStartup(ready, body, "disabled", at(0));
+  expect(observed.change?.event).toBe("disabled");
+  expect(drawStartup(observed.change!.next, body, "juiced", at(50)).frame).toBe(
+    body,
+  );
+});

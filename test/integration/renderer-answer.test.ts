@@ -1691,8 +1691,12 @@ describe("a statusline request for a bar a lane draws", () => {
 
     const firstShown = await dueFrame(t.r, 1.4);
     expect(textOf(firstShown.bar)).toBe(textOf(offered.bar));
+    const alsoOffered = await dueFrame(t.r, 1.52);
     answered(await done(t.r, { session: SESSION, id: firstShown.receipt }, true));
-    expect(events()).toEqual(["admitted", "started"]);
+    answered(
+      await done(t.r, { session: SESSION, id: alsoOffered.receipt }, true),
+    );
+    expect(events()).toEqual(["admitted", "started", "superseded:started"]);
   });
 
   test("Juiced assembles once, keeps current readings and returns to its still cadence", async () => {

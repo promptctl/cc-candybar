@@ -727,7 +727,7 @@ const replyToRender = async (
         clock,
         parts.closing,
         parts.checkoutLocation,
-        checked.req,
+        { context: checked.req, continuity },
         // [LAW:one-source-of-truth] The book's, the newest request's, so a
         // request that arrived behind a newer one runs nothing in its older
         // environment.
@@ -744,9 +744,6 @@ const replyToRender = async (
         },
         facts,
         parts.selectedAfterContext,
-        // [LAW:one-source-of-truth] Continuity has already judged whether
-        // this request introduces a session with no predecessor to carry.
-        continuity?.kind === "none" ? true : undefined,
       );
       noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
       const rendered = renderRecord(answered);

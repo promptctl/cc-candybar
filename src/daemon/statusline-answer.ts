@@ -31,6 +31,7 @@ import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
+import type { Continuity } from "./session-continuity.js";
 import type { Rendered, Stated } from "./stated-troubles.js";
 
 interface Answering {
@@ -138,11 +139,16 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
   facts.push(...delivered.record);
 }
 
+type ContextNotice = Extract<Notification, { kind: "context" }>;
+type ContextNoticeOf = (
+  facts: Pick<ContextNotice, "context" | "worldState">,
+) => ContextNotice;
+
 export type SelectedAfterContext = (
   session: SessionId,
   initial: RendererHost,
   result: HostTurn,
-  startup?: true,
+  contextNotice: ContextNoticeOf,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;
 
 export async function answerStatusline(
@@ -156,7 +162,10 @@ export async function answerStatusline(
   // The daemon's close, which refuses the request's turns.
   closing: AbortSignal,
   locate: Locate,
-  arrived: CheckedRenderRequest,
+  arrived: {
+    readonly context: CheckedRenderRequest;
+    readonly continuity: Continuity | undefined;
+  },
   environment: SessionEnvironment,
   id: RequestId,
   recipient: {
@@ -167,9 +176,8 @@ export async function answerStatusline(
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
-  startup?: true,
 ): Promise<StatuslineAnswer> {
-  const { req, error: checkoutError } = located(arrived, locate);
+  const { req, error: checkoutError } = located(arrived.context, locate);
   const session = req.sighting.sessionId;
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
@@ -301,25 +309,34 @@ export async function answerStatusline(
       // the session's view included, moves what the draw reads. The world state
       // is read when the context's slot comes up, not when the request arrives,
       // so an input that lands between the two cannot leave an older document.
-      const context = unlessClosing(() => ({
+      // [LAW:single-enforcer] This arrival's continuity decides startup.
+      // A renderer handoff uses the same offer with its current live facts.
+      const fresh = arrived.continuity?.kind === "none";
+      const contextNotice: ContextNoticeOf = (live) => ({
         kind: "context",
-        context: req,
-        worldState: collector.documentOf(session),
-        ...(startup && { startup }),
-      }));
+        ...live,
+        ...(fresh && { startup: true as const }),
+      });
+      const context = unlessClosing(() =>
+        contextNotice({
+          context: req,
+          worldState: collector.documentOf(session),
+        }),
+      );
       configured = await host.answer(context);
       if (!closing.aborted) {
         ({ host, configured } = await selectedAfterContext(
           session,
           host,
           configured,
-          startup,
+          contextNotice,
         ));
       }
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says
       // what the context was, whether or not a request turn runs after it.
       recorded(facts, configured);
+      if (fresh) noteFacts(facts, { juicedStartup: "eligible" });
       if (configured.kind === "threw") {
         noteFacts(facts, { renderer: host.name });
         return failed(

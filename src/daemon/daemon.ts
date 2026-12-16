@@ -1644,7 +1644,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    selectedAfterContext: async (session, first, turn, startup) => {
+    selectedAfterContext: async (session, first, turn, contextNotice) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
       if (!previous || !route || route.bundle !== previous.bundleName)
@@ -1698,14 +1698,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const configured = await host.answer(() => {
         // An overlapping request may change both origin and stamp. Admit the
         // pair in the new owner's mailbox slot, while it still owns the route.
-        // The fresh request's startup follows this same engine handoff.
         if (!serving()) return failureOf(new DaemonClosing("render"));
         const live = collector.currentSession(session);
         return live && nameOf(session) === host.name
-          ? {
-              kind: "event",
-              event: { kind: "context", ...live, ...(startup && { startup }) },
-            }
+          ? { kind: "event", event: contextNotice(live) }
           : failureOf(new BadVerbArgs("session moved during engine handoff"));
       });
       return { host, configured };

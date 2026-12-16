@@ -5,7 +5,7 @@ import {
   type GlyphCell,
   type GlyphTransition,
 } from "@promptctl/rich-js";
-import { keyedSeed, mixSeed } from "../utils/seed.js";
+import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
 import type { Cue, Solid } from "./choreography.js";
 import type { Frame, Row } from "./frame.js";
 import { pictureOf, type Glyph } from "./picture.js";
@@ -13,12 +13,12 @@ import type { Section } from "./sections.js";
 
 // [LAW:single-enforcer] Joins are fitted paint owned by a section, but are
 // outside its label's typing order. Zero-column marks have no keystroke.
-const labelGlyphs = ({ glyphs }: Section) =>
-  glyphs.filter(({ part, from, to }) => part?.kind !== "join" && to > from);
+const labelCell = ({ part, from, to }: Glyph) =>
+  part?.kind !== "join" && to > from;
 
-export function hasLabel(section: Section): boolean {
-  return labelGlyphs(section).some(
-    ({ ink, text }) => ink !== undefined && text.trim(),
+export function hasLabel({ glyphs }: Section): boolean {
+  return glyphs.some(
+    (glyph) => labelCell(glyph) && glyph.ink !== undefined && glyph.text.trim(),
   );
 }
 
@@ -30,13 +30,39 @@ const CURSOR_TRAIL = "█▓▒░";
 // Leave a brief cursor hold after the final erase
 // so even a one-glyph label has a visible backspace before it clears.
 const ERASE_FRACTION = 0.8;
-const SEED_RANGE = 2 ** 32;
 
-// [LAW:decomposition] Rich decides which glyphs backspace has erased.
-// The cursor can shade only the erased columns on that physical row.
-function shadeCursor(cells: readonly FittedGlyphCell[], shown: string[]): void {
-  const first = cells.find(({ glyph, index }) => glyph !== shown[index]);
-  if (first === undefined) return;
+interface GlyphSample {
+  readonly cells: readonly FittedGlyphCell[];
+  readonly seconds: number;
+  readonly elapsed: number;
+  readonly seed: number;
+}
+
+function readGlyphs(
+  transition: GlyphTransition,
+  { cells, elapsed }: GlyphSample,
+): string[] {
+  return cells.map(transition.effect({ cells, asciiOnly: false }).at(elapsed));
+}
+
+// [LAW:single-enforcer] Rich blanks an erased cell with ordinary spaces.
+// Give existing blanks a distinguishable space of the same width so the
+// cursor follows the same erasure through a gap between words.
+function paintBackspace(draw: GlyphSample): string[] {
+  const cells = draw.cells.map((cell) =>
+    cell.glyph.trim()
+      ? cell
+      : { ...cell, glyph: "\u00a0".repeat(cell.slot.to - cell.slot.from) },
+  );
+  const erased = readGlyphs(
+    backspace({ seconds: draw.seconds * ERASE_FRACTION, ease: EASES.linear }),
+    { ...draw, cells },
+  );
+  const first = cells.find(({ glyph, index }) => glyph !== erased[index]);
+  const shown = erased.map((text, index) =>
+    text === cells[index]!.glyph ? draw.cells[index]!.glyph : text,
+  );
+  if (first === undefined) return shown;
   const { slot: start } = first;
   let column = start.from;
   for (let i = first.index; i < cells.length; i++) {
@@ -54,20 +80,7 @@ function shadeCursor(cells: readonly FittedGlyphCell[], shown: string[]): void {
     );
     column = glyph.to;
   }
-}
-
-interface GlyphSample {
-  readonly cells: readonly FittedGlyphCell[];
-  readonly seconds: number;
-  readonly elapsed: number;
-  readonly seed: number;
-}
-
-function readGlyphs(
-  transition: GlyphTransition,
-  { cells, elapsed }: GlyphSample,
-): string[] {
-  return cells.map(transition.effect({ cells, asciiOnly: false }).at(elapsed));
+  return shown;
 }
 
 // [LAW:one-type-per-behavior] Each direction owns its glyph effect and any
@@ -78,14 +91,7 @@ const glyphMotion = {
       scramble({ seconds: draw.seconds, ease: EASES.linear }, draw.seed),
       draw,
     ),
-  exit: (draw) => {
-    const shown = readGlyphs(
-      backspace({ seconds: draw.seconds * ERASE_FRACTION, ease: EASES.linear }),
-      draw,
-    );
-    shadeCursor(draw.cells, shown);
-    return shown;
-  },
+  exit: paintBackspace,
 } satisfies Record<Cue["kind"], (draw: GlyphSample) => string[]>;
 
 // [LAW:one-type-per-behavior] One glyph sample supplies both presentations.
@@ -99,25 +105,26 @@ function paintGlyphs(
     for (const glyph of glyphs) paint.set(glyph.id, glyph.text);
     if (solid.phase !== "moving") continue;
     const { cue, progress } = solid;
-    const cells: FittedGlyphCell[] = labelGlyphs(solid.section).map(
-      (slot, index) => ({
+    const cells: FittedGlyphCell[] = glyphs
+      .filter(labelCell)
+      .map((slot, index) => ({
         slot,
         glyph: slot.text,
         index,
         row: slot.row,
         col: slot.from,
-        seed:
-          mixSeed(keyedSeed(cue.seed, `${slot.row}:${slot.from}`)) / SEED_RANGE,
+        seed: seedFraction(
+          mixSeed(keyedSeed(cue.seed, `${slot.row}:${slot.from}`)),
+        ),
         anchor: undefined,
         boxFrame: undefined,
-      }),
-    );
+      }));
     const seconds = (cue.end - cue.start) / 1000;
     const shown = glyphMotion[cue.kind]({
       cells,
       seconds,
       elapsed: progress * seconds,
-      seed: cue.seed / SEED_RANGE,
+      seed: seedFraction(cue.seed),
     });
     for (const { index, slot } of cells) paint.set(slot.id, shown[index]!);
   }
@@ -126,10 +133,13 @@ function paintGlyphs(
 
 // [LAW:single-enforcer] Keep each original run boundary. Equal looks do not
 // authorize joining across a styled Unicode cluster or independently bound link.
+type Uncovered = "keep" | "clear";
+
 function paintRow<Link>(
   row: Frame<Link>["rows"][number],
   glyphs: readonly Glyph[],
   paint: ReadonlyMap<Glyph["id"], string>,
+  uncovered: Uncovered,
 ): Frame<Link>["rows"][number] {
   const runs: Array<Row<Link>["runs"][number]> = [];
   let index = 0;
@@ -142,8 +152,10 @@ function paintRow<Link>(
       glyph && glyph.offset < end;
       glyph = glyphs[++index]
     ) {
-      const shown = paint.get(glyph.id);
-      // A departed or not-yet-admitted solid leaves unstyled space.
+      const shown =
+        paint.get(glyph.id) ?? (uncovered === "keep" ? glyph.text : undefined);
+      // A departed solid leaves unstyled space. Startup draws over the bar
+      // and leaves all other runs, including blank actions, in place.
       const visible = shown !== undefined;
       const text = shown ?? " ".repeat(glyph.to - glyph.from);
       const last = pieces.at(-1);
@@ -164,12 +176,15 @@ export function juicedPicture<Link>(frame: Frame<Link>) {
   const picture = pictureOf(frame.rows);
   return {
     picture,
-    paint(solids: readonly Solid[]): Frame<Link> {
+    paint(
+      solids: readonly Solid[],
+      uncovered: Uncovered = "clear",
+    ): Frame<Link> {
       const paint = paintGlyphs(solids);
       return {
         ...frame,
         rows: frame.rows.map((row, i) =>
-          paintRow(row, picture.lines[i]!, paint),
+          paintRow(row, picture.lines[i]!, paint, uncovered),
         ),
       };
     },

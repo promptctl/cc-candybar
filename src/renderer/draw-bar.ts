@@ -1054,7 +1054,7 @@ export function drawRender(
   const { frame: body, change: startup } = parts.worldStates.sampleStartup(
     sessionId,
     live,
-    startupViewOf(drawing, declared.lane, effective.transitions, {
+    startupViewOf(drawing, settled.transitions, {
       visible: drawnBy === "juiced" && feeds.statusline.shown,
       covered: Boolean(panel),
     }),
