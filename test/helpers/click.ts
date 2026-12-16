@@ -81,7 +81,8 @@ import { gated } from "./gates";
 import type { ActionDecl } from "../../src/config/action";
 import { instantAt, tickAt } from "../../src/utils/instant";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { RewriteRecovery, writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_FINISH, writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_HOME, NO_RECOVERY, recoveryOver } from "./file-rewrites";
 import { heldClock } from "./held-clock";
 import { missing, NO_CONFIGS } from "./renderers";
 
@@ -255,6 +256,10 @@ class LandingAtOnce extends ConfigWrites {
         said: () => {},
       },
       this.places,
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
+      NO_HOME,
     );
     if ("files" in landed && landed.files.length) this.landed();
     const outcome = configEffectOutcome(landed);
@@ -316,7 +321,13 @@ export function testVerbContext(
   const mint = (): EffectId => ++minted as EffectId;
   const discovered = discoveryNow(host);
   const held = config === undefined ? undefined : gated(config);
-  const configWrites = new LandingAtOnce(mint, stateDir(host), discovered);
+  // This rig's landing is handed the places and no snapshot, so it proves no
+  // rebased landing: a rig with a renderer host does (click-parts.ts).
+  const configWrites = new LandingAtOnce(mint, stateDir(host), {
+    path: discovered.path,
+    repoDir: discovered.repoDir,
+    readText: discovered.readText,
+  });
   return configWrites.of({
     configWrites,
     placementSuffix: placementSuffixes(placementSeedOf("test-clicks")),
@@ -476,12 +487,13 @@ export function actingWorld(
 ): HostWorld {
   const acts = testActs(ctx.log, deps);
   return {
+    home: HOST.home,
     authorizeRun: (request, captures) =>
       authorizeRun(TEST_SIGNER, request, captures),
     perform: (act, actsOn) => acts.perform(act, actsOn),
     stateDir: stateDir(HOST),
     writeConfigFile,
-    recovery: new RewriteRecovery(stateDir(HOST), writeConfigFile),
+    recovery: recoveryOver(stateDir(HOST)),
     configs: { ...NO_CONFIGS, ...discoveryNow(HOST) },
     closing: () => false,
     acknowledgeDisplayed: () => {},
