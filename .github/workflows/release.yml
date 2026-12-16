@@ -119,7 +119,8 @@ jobs:
             sum=$(sha256sum "$archive")
             [[ ${sum%% *} == "$pinned" ]] \
               || refuse "$program: $url has sha256 ${sum%% *}, and the one pinned for it is $pinned"
-            tar -xzOf "$archive" "$member" > "$linters/$program"
+            tar -xzOf "$archive" "$member" > "$linters/$program" \
+              || refuse "$program: could not extract $member from $url"
             chmod +x "$linters/$program"
           }
           fetch actionlint actionlint "$ACTIONLINT_SHA256" \
