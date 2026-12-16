@@ -110,6 +110,28 @@ test("each generation publishes its construction and completed inputs from send 
   expect(queries).toEqual(["due"]);
 });
 
+// [LAW:single-enforcer] A boot is written to the recording as a turn is, so
+// it is ruled on as a turn is. No field of a boot's type holds a config, so
+// the one a boot could carry sits in a field the gate has no rule for.
+test("a boot that carries an action environment refuses the capture, and none of it is written", async () => {
+  const { capture, lines, file } = recording();
+  const carried = "boot-private-action-value";
+  capture.constructed(
+    {
+      ...boot,
+      config: `{ actions: { task: { env: { EXAMPLE: "${carried}" } } } }`,
+    } as RendererBoot,
+    { kind: "built" },
+  );
+  expect(capture.active).toBe(false);
+  await expect(capture.finish()).rejects.toThrow(
+    'this daemon has no field "config"; record with a daemon of the renderer\'s build',
+  );
+  expect(lines.join("")).not.toContain(carried);
+  expect(file.publish).not.toHaveBeenCalled();
+  expect(file.discard).toHaveBeenCalledTimes(1);
+});
+
 test("a failed write preserves a real renderer answer and stop reports why nothing was published", async () => {
   const { capture, file, log } = recording();
   file.append.mockRejectedValueOnce(new Error("recording disk full"));

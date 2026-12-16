@@ -34,9 +34,14 @@ import type {
   FeedFrame,
   LandedLayer,
   PushedFrame,
+  RendererBoot,
   RendererOutput,
   SessionConfig,
 } from "../renderer-interface/interface.js";
+import type {
+  RecordedConstruction,
+  RecordingEntry,
+} from "../renderer-interface/recording.js";
 import type {
   HandedSession,
   StoredSession,
@@ -540,6 +545,28 @@ export const recordingInputProblem = heldTo<EventInput>({
     heldTo<HandedSession>({ session: admitted, stored: storedProblem }),
   ),
   event: eventProblem,
+});
+
+// [LAW:single-enforcer] A boot is written to a recording as a turn is, and
+// it is the first of a renderer's inputs: what a turn says of its inputs is
+// admitted only because each of them was ruled on, this one among them.
+export const recordingBootProblem = heldTo<
+  Extract<RecordingEntry, { readonly kind: "boot" }>
+>({
+  kind: admitted,
+  input: heldTo<RendererBoot>({
+    hostClock: admitted,
+    settingsSchema: admitted,
+    settingsReels: admitted,
+    settingsTransactions: admitted,
+    locations: admitted,
+    region: admitted,
+    memoryLimitBytes: admitted,
+  }),
+  result: formHeldTo<RecordedConstruction, "kind">("kind", {
+    built: {},
+    refused: { failure: admitted },
+  }),
 });
 
 const PUT = { kind: admitted, key: admitted };
