@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1141",
+      "ref": "refs/pull/1141/merge",
+      "sha": "f2da8c8ef640610b33a15293bc82c402c982fa33",
+      "timestamp": "2026-12-16T20:59:49.155Z",
+      "commits": [
+        {
+          "sha": "f2da8c8ef640610b33a15293bc82c402c982fa33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:57:31-07:00",
+          "message": "Merge bc7dc53a7fc22801fb4437c8b9be709aafa1d612 into e319829e3732145dcc1f9c69f86964cb8c9ae357\n"
+        },
+        {
+          "sha": "bc7dc53a7fc22801fb4437c8b9be709aafa1d612",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:56:43-07:00",
+          "message": "ci: run the workflow lint from pinned release assets, in a job of its own\n\nThe workflow lint was a docker:// step of Static checks. A hosted runner\npulls a docker:// step's image while it sets the job up, so when Docker Hub\nrefuses the anonymous pull from the runners' shared addresses the job fails\nbefore checkout and none of its checks run: lint, typecheck, the drift\nguards, the protocol guard and the Rust tests go with it, and the gate with\nthem.\n\nThe lint is now the job `workflow-lint`, which the gate needs. It fetches\nactionlint 1.7.12 and shellcheck 0.11.0 from their projects' GitHub\nreleases and uses each only if the archive has the sha256 pinned in the\nworkflow. A linter that is not fetched fails that job's fetch step with an\nannotation naming the program and what went wrong, and Static checks no\nlonger waits on it.\n\nshellcheck 0.11.0 is the one the image at the old digest held: the binary\nin the release archive is the image's, byte for byte. It is named by path\nand has to answer before the lint starts, because actionlint otherwise\ntakes whichever shellcheck is on the PATH, the runner's included, and drops\none it cannot run without saying so. pyflakes, which the image also held,\nreads only steps run by Python; no workflow has one, so it is switched off\nrather than left to whichever the runner has.\n\nTicket: candybar-later-fixes-nwu9.h1y\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1137",
       "ref": "refs/pull/1137/merge",
       "sha": "7aa883a7b92353f95ca7a6fe322f069d2b1a9f7b",
