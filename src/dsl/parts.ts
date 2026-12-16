@@ -19,6 +19,7 @@ import type { LayerIdentities } from "../config/config-snapshot.js";
 // reads a projection part is one — a body reads its segment's colours, and its
 // lead and trail read whether the body opened.
 
+import type { WebMotion } from "../bar-window/motion.js";
 import { disposeSymbol } from "../utils/dispose-symbol.js";
 import {
   compareStructural,
@@ -1118,6 +1119,7 @@ interface Colours {
 type Dealt = Omit<Colours, "style">;
 
 interface Body {
+  readonly motion?: WebMotion;
   readonly fragments: readonly RichText[];
   readonly drops: readonly Drop[];
   // [LAW:one-source-of-truth] Open is the PRESENCE of something under the
@@ -1127,6 +1129,7 @@ interface Body {
 }
 
 interface Affixes {
+  readonly motion?: WebMotion;
   readonly lead: readonly RichText[];
   readonly trail: readonly RichText[];
   readonly drops: readonly Drop[];
@@ -1198,6 +1201,7 @@ function bodyOf(
     const fragments = template.evaluate(scope);
     return {
       fragments,
+      motion: active.motion,
       drops: active.drops,
       open: active.drops.length > 0 || bodyOpen,
     };
@@ -1218,6 +1222,7 @@ function affixesOf(
     return {
       lead: lead?.evaluate(scope) ?? [],
       trail: trail?.evaluate(scope) ?? [],
+      motion: active.motion,
       drops: active.drops,
     };
   });
@@ -1251,6 +1256,10 @@ function evaluated(
 ): EvaluatedSegment {
   return {
     styles: stylesOf(colours),
+    motion:
+      body.motion && affixes.motion
+        ? { ...body.motion, ...affixes.motion }
+        : (body.motion ?? affixes.motion),
     fragments: body.fragments,
     lead: affixes.lead,
     trail: affixes.trail,

@@ -9,6 +9,7 @@ import { publishingFrames } from "../../src/daemon/foundations/frame-publication
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import type { Frame, Run } from "../../src/render/frame";
 import { actionTarget } from "../../src/render/drawn-link";
+import { linkStretches } from "../../src/click/read";
 import { hitMapOf } from "../../src/render/hit-map";
 import { transitForm } from "../../src/click/link-signer";
 import { TEST_SIGNER } from "../helpers/link-signer";
@@ -56,6 +57,23 @@ describe("the hit map of a published frame", () => {
     expect(
       hitMapOf(sent).map((line) => line.map((h) => [h.from, h.to])),
     ).toEqual([[[2, 4]]]);
+  });
+
+  it("keeps adjacent controls with the same primary link and different gestures distinct", () => {
+    const other = actionTarget(copy("left"), undefined, {
+      name: "copyIt",
+      gestures: { right: copy("another") },
+    });
+    const sent = published([
+      { text: "a", link: region },
+      { text: "b", link: region, fg: "#fff" },
+      { text: "c", link: other },
+    ]);
+    expect(linkStretches(sent.rows[0]!).map((part) => part.text)).toEqual([
+      "ab",
+      "c",
+    ]);
+    expect(hitMapOf(sent)[0]).toHaveLength(2);
   });
 
   it("measures a run by its cells, so a wide glyph moves what follows it", () => {

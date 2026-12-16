@@ -42,9 +42,9 @@ updates and the presets that place it.
 A user config merges onto the bundled default by name. Declare only what differs, including the variables and
 segments below, plus the row that places the segment. A row you name under
 `root.rows` replaces the bundled row of that name wholesale — the bundled
-`status` row is `model · context · cacheTimer · block · weekly` — so list
-every built-in you want kept beside yours; the short rows in the snippets
-below drop the last three on purpose.
+`status` row is `model · context · autocompact · cacheTimer · block · weekly · activity`.
+List each built-in you want to keep beside your segment. The examples below
+use short rows so you can see the new segment in isolation.
 
 ## The decision rule
 
@@ -489,6 +489,10 @@ already contain terminal colours or OSC 8 hyperlinks retain them on display.
 A literal include name is checked when the config compiles. A computed name,
 such as `{{ include .chosenPiece . }}`, is looked up when the segment draws.
 A missing piece reports the requested name.
+
+### Show progress and change on the web surface
+
+Use [the meter and service examples](./live-sessions.md#give-a-reading-a-live-meter) to overlay progress, recent output or changed values on a placement. The functions consume template values and occupy zero text cells. Keep the label and its actions usable in a terminal.
 
 ## Step 5 — colour: a `ramp` over one field
 

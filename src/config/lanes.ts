@@ -136,7 +136,22 @@ export const RENDERERS = {
 >;
 export type Renderer = keyof typeof RENDERERS;
 export const RENDERER_NAMES = Object.keys(RENDERERS) as readonly Renderer[];
-export const DEFAULT_RENDERER = "native" satisfies Renderer;
+// [LAW:one-source-of-truth] The guide hosts its own displays. The picker,
+// defaults and help all use the surfaces the host can actually present.
+declare const __CANDYBAR_PAGE__: { readonly transitions: boolean };
+export const PAGE_HOST =
+  typeof __CANDYBAR_PAGE__ !== "undefined" ? __CANDYBAR_PAGE__ : undefined;
+export const HOST_RENDERERS: readonly Renderer[] = PAGE_HOST
+  ? ["web", "juiced"]
+  : RENDERER_NAMES;
+export const DEFAULT_RENDERER: Renderer = HOST_RENDERERS[0]!;
+export function rendererDescription(name: Renderer): string {
+  return PAGE_HOST
+    ? name === "juiced"
+      ? `Stream ANSI directly into the terminal, up to ${MOVING_FPS} fps`
+      : "Draw the live bar in this page at display speed"
+    : RENDERERS[name].about;
+}
 // The setting that holds a session's renderer, and the glyph that marks it
 // wherever the bar names it.
 export const RENDERER_SETTING = "renderer";

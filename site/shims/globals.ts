@@ -1,4 +1,9 @@
 // Globals a Node program assumes: `process`, `Buffer`, and Node's timers.
+// [LAW:effects-at-boundaries] The browser supplies its own defaults once
+// when loading the guide. An explicit setting still wins.
+export const __CANDYBAR_PAGE__ = {
+  transitions: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
+};
 import proc from "./process";
 import { Buffer } from "buffer";
 import { setTimeout, setInterval, clearTimeout, clearInterval, setImmediate, clearImmediate } from "./timers";

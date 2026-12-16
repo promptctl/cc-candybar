@@ -1,0 +1,57 @@
+import { nextAnimationSchedule } from "../../src/window-app/animation-scheduler";
+import { runColors } from "../../src/window-app/paint";
+import type { Player } from "./player";
+import type { Display } from "../guide-api";
+
+// [LAW:one-source-of-truth] A sampled view owns paint only. New text or
+// different run boundaries require the renderer to fit a fresh set of targets.
+export function presentWindow(bar: HTMLElement, view: NonNullable<Display["window"]>, player: Player) {
+  const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]"));
+
+  let cancel = () => {};
+  function tick() {
+    let frame;
+    try {
+      frame = view.sample();
+    } catch (error) {
+      player.failed(error);
+      return;
+    }
+    if (!frame) return player.refresh();
+    const runs = frame.rows.flatMap((row) => row.runs);
+    if (runs.length !== spans.length || runs.some((run, i) => run.text !== spans[i]!.textContent))
+      return player.refresh();
+    runs.forEach((run, i) => {
+      const { color, backgroundColor } = runColors(run);
+      const { style } = spans[i]!;
+      style.setProperty("--fg", color);
+      style.setProperty("--bg", backgroundColor);
+    });
+    bar.classList.add("sampled");
+    schedule(frame.nextChangeMs);
+  }
+  function schedule(delay: number) {
+    const when = nextAnimationSchedule(!document.hidden, document.visibilityState, delay);
+    function display() {
+      const id = requestAnimationFrame(tick);
+      cancel = () => cancelAnimationFrame(id);
+    }
+    if (when.kind === "frame") display();
+    if (when.kind === "timer") {
+      const timer = window.setTimeout(display, when.delayMs);
+      cancel = () => clearTimeout(timer);
+    }
+  }
+  function visible() {
+    cancel();
+    if (!document.hidden) player.refresh();
+  }
+  document.addEventListener("visibilitychange", visible);
+  schedule(view.nextChangeMs());
+  return () => {
+    cancel();
+    document.removeEventListener("visibilitychange", visible);
+    // The next view may reuse these nodes with a different base colour.
+    bar.classList.remove("sampled");
+  };
+}

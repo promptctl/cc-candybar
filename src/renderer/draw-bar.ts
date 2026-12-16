@@ -43,6 +43,7 @@ import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
 import {
   drawDsl,
+  type DrawSelection,
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
@@ -140,6 +141,7 @@ import {
 
 // The renderer's own state, including the world state its views were handed.
 export interface RendererParts {
+  readonly traceRuns?: DrawSelection["traceRuns"];
   readonly hostClock?: string;
   readonly settingsAnimation?: boolean;
   readonly settingsTransactions?: boolean;
@@ -177,7 +179,11 @@ export function windowFrame(
   session: SessionId,
   readings: Readings,
   pointer: Pointer,
-): { frame: Frame; sample?: SceneSample; commit(): void } | null {
+): {
+  frame: Frame;
+  sample?: SceneSample;
+  commit(shown?: (events: readonly DaemonEvent[]) => void): void;
+} | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
   // turns draw. An attached WebKit view owns neither a copy nor a feed.
   return parts.time.during(readings, () => {
@@ -186,7 +192,7 @@ export function windowFrame(
     const following = new Set(parts.feeds.following(session));
     following.add("window");
     const lanes = parts.feeds.feedsOf(session, readings.tick);
-    const { drawn, candidate, sample } = drawRender(
+    const { drawn, candidate, sample, eventsShown, clickShown } = drawRender(
       parts,
       setup,
       { by: "feed", fps: MOVING_FPS, surface: "window" },
@@ -201,9 +207,10 @@ export function windowFrame(
       sample,
       // The panel accepts the frame after this draw returns. A new clock
       // checkpoint can wake the feed, which reads the accepted frame's tick.
-      commit: () =>
+      commit: (shown) =>
         parts.time.during(readings, () => {
-          parts.renderCache.acceptFrame(order, candidate);
+          const accepted = deliver(parts, { order, candidate, clickShown });
+          if (accepted && eventsShown) shown?.(eventsShown);
         }),
     };
   });
@@ -949,6 +956,7 @@ export function drawRender(
       // fields read.
       {
         ...effective,
+        traceRuns: parts.traceRuns,
         decidedBy: settled.decidedBy,
         frameClock: clock,
         settingsHold: shown ?? undefined,

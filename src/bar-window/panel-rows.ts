@@ -1,3 +1,4 @@
+import { motionKey, motionOf } from "./motion.js";
 import { ColorSpec } from "@promptctl/rich-js";
 import type { WireFrame } from "../render/frame.js";
 import type { PanelFrame } from "./panel-protocol.js";
@@ -19,6 +20,7 @@ export function panelRows<Link>(
   return frame.rows.map((row) => ({
     role: row.kind,
     runs: row.runs.map((run) => ({
+      [motionKey]: motionOf(run),
       text: run.text,
       fg: color(run.fg, false),
       bg: color(run.bg, true),

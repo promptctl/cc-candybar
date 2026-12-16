@@ -1,0 +1,197 @@
+import type { Terminal } from "@xterm/xterm";
+import { Tty } from "xterm-readline/lib/tty";
+import { Prompt } from "./prompt";
+import type { Screen } from "./player";
+import { diagnosticMessage } from "../../src/utils/describe-value";
+
+const colors = {
+  note: "38;2;186;178;210",
+  heading: "38;2;250;193;130",
+  tool: "38;2;197;170;255",
+  error: "38;2;255;149;143",
+  success: "38;2;125;224;173",
+  normal: "0",
+};
+export type Tone = keyof typeof colors;
+
+// [LAW:effects-at-boundaries] Text from the project and the model is literal.
+// Only this terminal writes control sequences.
+function literal(text: string) {
+  return text.replace(/[\p{Cc}]/gu, (c) => (c === "\n" ? c : " "));
+}
+
+export function attachShell(
+  terminal: Terminal,
+  run: (command: string) => Promise<void>,
+  interrupt: () => void,
+  measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
+  resize: (cols: number) => void,
+  present: (display: Screen["display"] | undefined, first: number) => void,
+) {
+  const prompt = new Prompt();
+  const tty = new Tty(terminal.cols, terminal.rows, 8, {
+    write: (text) => terminal.write(text),
+    print: (text) => terminal.write(text),
+    println: (text) => terminal.writeln(text),
+  });
+  // [LAW:one-source-of-truth] The initial transcript ends with a newline,
+  // so its last visual row is the prompt. Rewrap it only when the width changes.
+  function wrapOpening(text: string) {
+    tty.col = terminal.cols;
+    return { text, rows: tty.splitIntoVisualRows(text).length };
+  }
+  let opening: ReturnType<typeof wrapOpening> | undefined;
+  let closed = false;
+  let busy = false;
+  let queue = "";
+  let screen: Screen | null = null;
+  let painted: Screen["display"] | undefined;
+  let painting = false;
+  let dirty = false;
+  let cursorRow = 0;
+  let rowsAfterCursor = 0;
+  const up = (n: number) => (n ? "\x1b[" + n + "A" : "");
+  function position() {
+    if (painting || closed) return;
+    const buffer = terminal.buffer.active;
+    const first = buffer.cursorY + rowsAfterCursor + 1;
+    present(painted?.current() ? painted : undefined, first);
+  }
+
+  // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
+  // the old footer at its original width before reflowing the scrollback.
+  // Publish targets only after output, prompt and Candybar settle.
+  function paint() {
+    if (closed || !opening) return;
+    if (painting) {
+      dirty = true;
+      return;
+    }
+    painting = true;
+    const erase = "\r" + up(cursorRow) + "\x1b[J";
+    if (tty.col !== terminal.cols) opening = wrapOpening(opening.text);
+    const { cols, rows } = measure(screen, opening.rows);
+    const bar = screen?.width === cols && screen.display.current() ? screen.display : undefined;
+    if (cols !== terminal.cols || rows !== terminal.rows) {
+      terminal.write(erase, () => {
+        if (closed) return;
+        const changed = cols !== terminal.cols;
+        terminal.resize(cols, rows);
+        if (changed) resize(cols);
+        cursorRow = 0;
+        painting = false;
+        paint();
+      });
+      return;
+    }
+    dirty = false;
+    tty.row = rows;
+    const status = bar?.lines.length ?? 0;
+    const edit = prompt.layout(tty, rows - status);
+    cursorRow = edit.row;
+    rowsAfterCursor = edit.lines.length - cursorRow - 1;
+    // [LAW:one-source-of-truth] xterm owns scrolling in both displays.
+    // The browser draws into reserved rows, the terminal into its own cells.
+    const ansi = bar?.window
+      ? "\r\n".repeat(status)
+      : bar && status
+        ? "\r\n\x1b[?7l" + bar.ansi().slice(0, -1).replaceAll("\n", "\r\n") + "\x1b[?7h"
+        : "";
+    const caret = "\r" + up(rowsAfterCursor + status) + (edit.col ? "\x1b[" + edit.col + "C" : "");
+    const frame = erase + queue + edit.lines.join("\r\n") + ansi + caret;
+    queue = "";
+    function commit() {
+      if (closed) return;
+      painted = bar;
+      painting = false;
+      position();
+      if (dirty) paint();
+    }
+    bar?.beginWrite?.();
+    terminal.write(frame, () => {
+      if (closed) return;
+      if (bar?.current() && !bar.window) bar.commit();
+      // [LAW:one-source-of-truth] Only xterm knows how many rows reflow
+      // used. Growing from the cursor pulls real history into spare rows.
+      // Only with no history left is it safe to insert blanks at the top.
+      const { cursorY, baseY } = terminal.buffer.active;
+      const gap = rows - cursorY - rowsAfterCursor - status - 1;
+      if (!bar || gap <= 0) return commit();
+      if (baseY > 0) {
+        terminal.resize(cols, cursorY + 1);
+        terminal.resize(cols, rows);
+        painting = false;
+        return paint();
+      }
+      terminal.write(`\x1b[${gap}T\x1b[${gap}B`, commit);
+    });
+  }
+  terminal.onScroll(position);
+
+  function write(text: string, tone: Tone = "normal") {
+    for (const line of text.split("\n")) {
+      const ink = /^(?:FAIL|ERROR)/.test(line)
+        ? "error"
+        : line.startsWith("PASS")
+          ? "success"
+          : line.startsWith("WARN")
+            ? "heading"
+            : tone;
+      queue += "\x1b[" + colors[ink] + "m" + literal(line) + "\x1b[0m\r\n";
+    }
+    if (opening && !closed) terminal.scrollToBottom();
+    paint();
+  }
+
+  terminal.onData((data) => {
+    terminal.scrollToBottom();
+    if (data === "\x03") {
+      interrupt();
+      prompt.clear();
+      write("^C", "note");
+    } else if (data === "\x0c") {
+      queue += "\x1b[H\x1b[2J";
+      paint();
+    } else if (!busy) {
+      const command = prompt.input(data);
+      if (command === undefined) return paint();
+      write("❯ " + command);
+      if (!command.trim()) return;
+      busy = true;
+      void run(command.trim())
+        .catch((error) => {
+          if (!closed) write(diagnosticMessage(error), "error");
+        })
+        .finally(() => {
+          busy = false;
+        });
+    }
+  });
+
+  return {
+    write,
+    begin() {
+      opening = wrapOpening(queue);
+      paint();
+    },
+    draw(next: Screen | null, reflow = false) {
+      screen = next;
+      if (
+        !reflow &&
+        next?.display.window &&
+        painted?.window &&
+        !painting &&
+        next.width === terminal.cols &&
+        painted.lines.length === next.display.lines.length
+      ) {
+        painted = next.display;
+        position();
+      } else paint();
+    },
+    paint,
+    close() {
+      closed = true;
+      terminal.dispose();
+    },
+  };
+}

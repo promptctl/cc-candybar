@@ -6,7 +6,7 @@
     "types": []
   },
   "include": [
-    "src/window-app/**/*",
+    "src/window-app/**/*", "site/ui/**/*",
     "test/browser/**/*",
     "scripts/bar-web/**/*.js", "scripts/bar-web/**/*.jsx",
     "scripts/bar-web/**/*.mjs", "scripts/bar-web/**/*.cjs",

@@ -1,0 +1,4 @@
+// Keep Candybar’s bundled rows. The model, branch, task and limits follow the session.
+{
+  globals: { palette: 'tokyo-night' },
+}

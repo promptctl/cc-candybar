@@ -58,6 +58,9 @@ import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
   DEFAULT_RENDERER,
+  PAGE_HOST,
+  HOST_RENDERERS,
+  rendererDescription,
   ENGINE_NAMES,
   type RendererEngine,
   RENDERERS,
@@ -580,7 +583,10 @@ export const GLOBAL_FIELDS = {
   // Whether a placement that appears mid-session fades in over 20 s
   // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
   // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
-  transitions: boolSetting(false, control("fade in/out", "look")),
+  transitions: boolSetting(
+    PAGE_HOST?.transitions ?? false,
+    control(PAGE_HOST ? "transitions" : "fade in/out", "look"),
+  ),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -607,7 +613,7 @@ export const GLOBAL_FIELDS = {
   // four ways, each listed with its long name and what it is, an option a
   // session cannot use yet listing what it needs instead of a click.
   renderer: enumSetting(
-    RENDERER_NAMES,
+    HOST_RENDERERS,
     DEFAULT_RENDERER,
     control(RENDERER_LABEL, "look", { line: 1 }),
     {
@@ -617,7 +623,7 @@ export const GLOBAL_FIELDS = {
         groups: [{ id: RENDERER_SETTING, label: RENDERER_LABEL }],
         entry: (option) => ({
           group: RENDERER_SETTING,
-          description: RENDERERS[option].about,
+          description: rendererDescription(option),
           unavailable: rendererUnavailableVar(option),
         }),
       },

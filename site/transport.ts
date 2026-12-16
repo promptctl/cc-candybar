@@ -13,18 +13,16 @@ import {
   keyedEnvironment,
   plainEnvironment,
 } from "../src/daemon/foundations/session-env";
-import { VERB_COPY } from "../src/click/wire";
+import { VERB_COPY, VERB_RUN } from "../src/click/wire";
 import { daemonWorld } from "../src/host";
 import {
-  describeLink,
   effectsOf,
   HOST_VERBS,
-  linksOf,
 } from "../src/click/read";
 import { createDaemon } from "../src/daemon/daemon";
 import { memoryLimitBytes } from "../src/daemon/limits";
 import { DaemonLog } from "../src/daemon/log";
-import { daemonPaths } from "../src/daemon/paths";
+import { daemonPaths, locations } from "../src/daemon/paths";
 import { productionAdapters } from "../src/daemon/production-adapters";
 import { ephemeralSessionFile } from "../src/daemon/session-state-file";
 import { ephemeralSessionStorage } from "../src/daemon/session-stores";
@@ -35,7 +33,7 @@ import {
   type ReaderRenderRequest,
   type Response,
 } from "../src/daemon/foundations/protocol";
-import { composeBar, parseFrame, type Frame } from "../src/render/frame";
+import { composeBar } from "../src/render/frame";
 import type { ClaudeHookData } from "../src/utils/claude";
 import {
   DURATION,
@@ -51,13 +49,29 @@ import {
   CLAUDE_DIR,
   REPO,
   appendTranscript,
-  forgetWrites,
+  installPlugin,
+  setData,
+  currentConfig,
+  writeConfig,
   newTranscript,
   seedWorld,
   updateRepo,
   type RepoState,
 } from "./world";
-import { TAKEN } from "../src/daemon/foundations/delivery";
+import type { Guide, Meter, Playback } from "./guide-api";
+import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
+import { publishingFrames } from "../src/daemon/foundations/frame-publication";
+import { linkSignerOver } from "../src/click/link-signer";
+import { sessionIdOf } from "../src/daemon/foundations/session-id";
+import type { WindowReader } from "../src/renderer/main";
+import { panelRows } from "../src/bar-window/panel-rows";
+import { instantAt, readingsAt } from "../src/utils/instant";
+import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
+import { supersededBecause, TAKEN } from "../src/daemon/foundations/delivery";
+import { authoringTree, traceRuns, fragments } from "./inspect";
+import { followTerminal } from "./feed";
+import { LiveSession } from "./live-session";
+import type { LiveSource } from "./activity";
 
 // Where the deploy publishes the landscape explorer, relative to this page; null outside the deploy.
 declare const __LANDSCAPE__: string | null;
@@ -77,19 +91,26 @@ const PAUSE_AT_END_MS = 6000;
 
 // ── The session and the scenario clock ──
 //
-// One session for the life of the page: the scenario replaying, looping or
-// being seeked rewrites its transcript and moves its repository, as a session's
-// own turns would, but never takes away what the visitor did in the bar (an
-// open menu, a theme, a draft). Only "new session" starts another.
-let sessionId = crypto.randomUUID();
+// [LAW:one-source-of-truth] This is one recording. Its identity and transcript
+// survive layout changes, so "today" never bills an edit as another Claude run.
+const sessionId = crypto.randomUUID();
 let transcript = "";
 let moment: Required<Moment> = INITIAL_MOMENT;
+// A what-if reading lasts until the visitor resumes or seeks. The transcript
+// stays intact while the Status hook reports the value under investigation.
+let trial: Partial<Record<Meter, number>> | null = null;
+const usageNow = () => ({
+  context: Math.round(moment.context * 100 / CONTEXT_WINDOW),
+  fiveHour: moment.fiveHour,
+  ...trial,
+});
+let prompt = "";
 let applied = 0; // how many STEPS have happened
 let t = 0; // scenario seconds
 let speed = 1;
 let playing = true;
 let serial = 0;
-let endedAt: number | null = null; // when the scenario reached its end, while it holds the last frame
+let endHold = 0; // milliseconds spent playing the final frame
 
 const nowSec = (): number => Date.now() / 1000;
 // A moment of the scenario on the clock: `at` seconds into it is `t - at` seconds ago.
@@ -105,47 +126,92 @@ const onClock = ({
     : { ...rest, headTime: Math.floor(clockAt(headAt)) };
 
 seedWorld(onClock(INITIAL_REPO) as RepoState);
-// The simulated page serves without arming production socket resources.
-// The page is a process main of its own: it reads the machine it runs on (the
-// simulated one, under the node shims) once.
-// [LAW:single-enforcer] Its world is the daemon's: its clock reports into the
-// inbox the page's bar shows task throws from.
-const WORLD = daemonWorld(
-  (host, clock) => new DaemonLog(daemonPaths(host).log, clock),
-);
-const HOST = WORLD.host;
-// The environment the page's session reports: the world's, its Claude Code
-// directory the world's own.
-const SESSION_ENV = {
-  ...plainEnvironment(HOST.env),
-  CLAUDE_CONFIG_DIR: CLAUDE_DIR,
-};
-const paths = daemonPaths(HOST);
-const adapters = productionAdapters(paths, WORLD.log, WORLD.clock);
-const pageDaemon = createDaemon({
-  region: systemRegion(),
-  ...adapters,
-  renderer: inProcessRenderer(),
-  transcriptParser: () => inProcessParser(),
-  paths,
-  host: HOST,
-  bundle: {
-    digest: null,
-    path: "/app/dist/index.mjs",
-    node: [],
-    targets: [],
-  },
-  rendererName: DEFAULT_RENDERER_NAME,
-  // Its picks and history live only as long as the page.
-  sessionStorage: () => ephemeralSessionStorage(),
-  // Its sessions are the page's own, for as long as it is open.
-  sessionBook: () => ephemeralSessionFile(),
-  memoryLimitBytes: memoryLimitBytes(HOST.env),
-  clock: WORLD.clock,
-  exit: (code) => {
-    throw new Error(`the page's daemon asked to exit ${code}`);
-  },
-}).serve();
+// [LAW:effects-at-boundaries] Each preview owns its daemon, session picks,
+// watchers and ephemeral stores. Seeking within a recording keeps them alive.
+function preview(configDir = CLAUDE_DIR) {
+  // [LAW:single-enforcer] The daemon and clock report failures to the same inbox.
+  const world = daemonWorld(
+    (host, clock) => new DaemonLog(daemonPaths(host).log, clock),
+  );
+  const host = world.host;
+  // The environment the page's session reports: the world's, its Claude Code
+  // directory the world's own.
+  const env = {
+    ...plainEnvironment(host.env),
+    CLAUDE_CONFIG_DIR: configDir,
+  };
+  const paths = daemonPaths(host);
+  const adapters = productionAdapters(paths, world.log, world.clock);
+  let read: WindowReader;
+  let surface = { terminal: false };
+  let visible = true;
+  let feed: ReturnType<typeof followTerminal> | undefined;
+  function detach(terminal = surface.terminal) {
+    surface = { terminal };
+    feed?.close();
+    feed = undefined;
+  }
+  const publish = publishingFrames(linkSignerOver(adapters.linkKey));
+  // [LAW:effects-at-boundaries] The window lives here. Consume its declaration
+  // locally so the daemon never starts a second process or places a desktop panel.
+  const renderer = inProcessRenderer(core => ({
+    async answer(input) {
+      const result = await core.answer(input);
+      const { event } = input;
+      if (current?.world === world) {
+        const choice = result.subscriptions.lanes[sessionIdOf(live?.id ?? sessionId)];
+        const terminal = choice?.lane === "statusline";
+        if (choice && terminal !== surface.terminal) {
+          detach(terminal);
+          notify();
+        } else if (!surface.terminal && (event.kind === "world-state" ||
+            event.kind === "config" || event.kind === "session-config" ||
+            event.kind === "effect-done" || result.stored.length)) notify();
+      }
+      return { ...result, subscriptions: { ...result.subscriptions, lanes: {} } };
+    },
+  }), undefined, reader => { read = reader; }, traceRuns);
+  const pageDaemon = createDaemon({
+    region: systemRegion(),
+    ...adapters,
+    renderer,
+    viewing: (id): boolean => current.world === world && id === (live?.id ?? sessionId),
+    transcriptParser: () => inProcessParser(),
+    paths,
+    host,
+    bundle: {
+      digest: null,
+      path: "/app/dist/index.mjs",
+      node: [],
+      targets: [],
+    },
+    rendererName: DEFAULT_RENDERER_NAME,
+    // Its picks and history live only as long as the page.
+    sessionStorage: () => ephemeralSessionStorage(),
+    sessionBook: () => ephemeralSessionFile(),
+    memoryLimitBytes: memoryLimitBytes(host.env),
+    clock: world.clock,
+    exit: (code) => {
+      throw new Error(`the page's daemon asked to exit ${code}`);
+    },
+  }).serve();
+  return { world, env, daemon: pageDaemon, tree: authoringTree(locations(host)),
+    detach, get surface() { return surface; },
+    showing(shown: boolean) {
+      visible = shown;
+      if (!visible) detach();
+    },
+    follow(session: ReturnType<typeof sessionIdOf>) {
+      if (!visible) throw new Error("This terminal is hidden.");
+      return feed ??= followTerminal(pageDaemon, session, notify);
+    },
+    publish, read: (...args: Parameters<WindowReader>) => read(...args),
+    submitted: undefined as {key:string; width: number; ready:Promise<void>} | undefined, hover: null as string | null,
+  };
+}
+
+let current = preview();
+let live: LiveSession | undefined;
 
 function lines(entry: Entry, at: number): object[] {
   const base = {
@@ -229,6 +295,10 @@ function lines(entry: Entry, at: number): object[] {
 }
 
 function happen(step: Step): void {
+  for (const event of step.transcript ?? []) {
+    if (event.kind === "user") prompt = event.text;
+    if (event.kind === "command") prompt = event.name;
+  }
   moment = { ...moment, ...step.hook };
   if (step.repo) updateRepo(onClock(step.repo));
   appendTranscript(
@@ -239,9 +309,10 @@ function happen(step: Step): void {
 
 /** Put the session at `seconds` into the scenario: everything before it has happened. */
 function startAt(seconds: number): void {
-  endedAt = null;
+  endHold = 0;
   transcript = newTranscript(sessionId);
   moment = INITIAL_MOMENT;
+  prompt = "";
   applied = 0;
   t = seconds;
   updateRepo(onClock(INITIAL_REPO));
@@ -250,8 +321,9 @@ function startAt(seconds: number): void {
 }
 
 function hookData(): ClaudeHookData {
-  const now = Math.floor(nowSec());
-  const used = Math.round((moment.context / CONTEXT_WINDOW) * 100);
+  const started = Math.floor(clockAt(0));
+  const { context: used, fiveHour } = usageNow();
+  const tokens = trial?.context === undefined ? moment.context : used * CONTEXT_WINDOW / 100;
   return {
     hook_event_name: "Status",
     session_id: sessionId,
@@ -272,19 +344,19 @@ function hookData(): ClaudeHookData {
       used_percentage: used,
       remaining_percentage: 100 - used,
       current_usage: {
-        input_tokens: 2000,
-        cache_creation_input_tokens: 4000,
-        cache_read_input_tokens: moment.context - 6000,
+        input_tokens: Math.min(tokens, 2000),
+        cache_creation_input_tokens: Math.min(4000, Math.max(0, tokens - 2000)),
+        cache_read_input_tokens: Math.max(0, tokens - 6000),
       },
     },
     rate_limits: {
       five_hour: {
-        used_percentage: moment.fiveHour,
-        resets_at: now + 2 * 3600 + 17 * 60,
+        used_percentage: fiveHour,
+        resets_at: started + 2 * 3600 + 17 * 60,
       },
       seven_day: {
         used_percentage: moment.sevenDay,
-        resets_at: now + 4 * 86400,
+        resets_at: started + 4 * 86400,
       },
     },
   };
@@ -295,45 +367,37 @@ async function daemon(
 ): Promise<Extract<Response, { ok: true }>> {
   // In the page there is no socket, so no reply timer to have fired, and the
   // answer in hand is the one the page draws.
+  const { daemon: pageDaemon } = current;
   const { resp, settled } = await pageDaemon.reply(
     request,
     () => false,
     pageDaemon.stats.accept(),
     () => false,
   );
-  settled(TAKEN);
+  // [LAW:one-source-of-truth] A hook supplies context. Only the displayed
+  // view can accept the animation clocks, gestures and layout of a frame.
+  settled(request.kind === "render" ? supersededBecause("presented by the page") : TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }
 
 // The Frame the daemon draws at `size`.
-async function frame(size: Size): Promise<Frame> {
+async function submit(size: Size) {
+  const hook = live?.hook() ?? hookData();
   const resp = await daemon({
     v: PROTOCOL_VERSION,
     kind: "render",
     encoding: "frame",
-    ...keyedEnvironment(SESSION_ENV),
-    hookData: hookData(),
+    ...keyedEnvironment(current.env),
+    hookData: hook,
     args: ["cc-candybar"],
-    cwd: REPO,
+    cwd: hook.cwd,
     termCols: size.width,
     termRows: size.rows,
   });
   if (!("frame" in resp))
     throw new Error(`a render answered no frame: ${JSON.stringify(resp)}`);
-  return parseFrame(resp.frame);
-}
 
-async function render(size: Size) {
-  const drawn = await frame(size);
-  return {
-    ansi: composeBar(drawn),
-    links: linksOf(drawn).map((l) => ({
-      ...l,
-      does: describeLink(l, sessionId),
-    })),
-    refused: null as string | null,
-  };
 }
 
 // The page's clipboard. The write starts before anything is awaited: a browser
@@ -356,15 +420,26 @@ function copy(text: string): Promise<string | null> {
 // A click carrying a verb that acts on the machine (HOST_VERBS) is never sent
 // to the daemon, as on any bar driven outside a real session. A click that only
 // copies is the page's own to do: its clipboard.
-async function click(url: string, size: Size) {
+async function activate(url: string): Promise<string | null> {
   const effects = effectsOf(url);
+  // [LAW:effects-at-boundaries] Match a single named action to a capability
+  // of this session. The page never executes a command line from a link.
+  const [effect] = effects;
+  if (effects.length === 1 && effect?.verb === VERB_RUN) {
+    const [session,name] = effect.args;
+    const run = session && name && live?.action(session,name);
+    if (run) {
+      run();
+      return null;
+    }
+  }
   const host = effects.filter((e) => HOST_VERBS.has(e.verb));
   if (host.length > 0) {
     const copiesOnly = effects.every((e) => e.verb === VERB_COPY);
     const refused = copiesOnly
       ? await copy(effects.map((e) => e.args.join("/")).join("\n"))
       : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
-    return { ...(await render(size)), refused };
+    return refused;
   }
   let refused: string | null = null;
   try {
@@ -372,21 +447,74 @@ async function click(url: string, size: Size) {
   } catch (e) {
     refused = e instanceof Error ? e.message : String(e);
   }
-  return { ...(await render(size)), refused };
+  return refused;
+}
+
+async function display(size: Size) {
+  const owner = live?.id ?? sessionId;
+  const page = current;
+  const session = sessionIdOf(owner);
+  // [LAW:no-ambient-temporal-coupling] Context changes independently of
+  // paint. A late answer can only open the view of its original session.
+  const key = [size.width, size.rows, serial, t, JSON.stringify(trial)].join("/");
+  if (page.submitted?.key !== key) {
+    // A retained answer at a different width cannot own this grid's targets.
+    if (page.surface.terminal && page.submitted?.width !== size.width) page.detach();
+    page.submitted = {key, width: size.width, ready:submit(size)};
+  }
+  const submission=page.submitted;
+  try {
+    await submission.ready;
+  } catch (error) {
+    if(page.submitted===submission) page.submitted=undefined;
+    throw error;
+  }
+  if (page !== current) throw new Error("This guide session has closed.");
+  const surface = page.surface;
+  const currentView = () => page === current && page.surface === surface;
+  const picture = (drawn: ReturnType<typeof page.publish>) => {
+    const source = currentConfig();
+    const lines = cells(drawn, owner);
+    return { lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView };
+  };
+  if (surface.terminal) {
+    const frame = await page.follow(session).read();
+    if (!frame || !currentView()) throw new Error("This terminal feed has closed.");
+    return { ...picture(frame.cells), ansi: frame.ansi, beginWrite: frame.beginWrite, commit: frame.commit };
+  }
+  const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: page.hover});
+  if (!view) throw new Error("The browser renderer has no session to display.");
+  const drawn = page.publish(view.frame, {renderer: DEFAULT_RENDERER_NAME, session});
+  return { ...picture(drawn), ansi: () => composeBar(drawn),
+    commit: () => { if (currentView()) view.commit(page.daemon.acknowledgeDisplayed); },
+    window: {
+      nextChangeMs: () => (drawn.nextChange - instantAt(page.world.clock))*1000,
+      sample() {
+        if (!currentView()) return;
+        const at = instantAt(page.world.clock);
+        const next = view.sample?.(at);
+        if (!next) return;
+        return { rows: panelRows(next), nextChangeMs: (next.nextChange-at)*1000 };
+      },
+    }
+  };
 }
 
 // ── The player ──
-type Listener = (state: {
-  index: number;
-  playing: boolean;
-  progress: number;
-}) => void;
-const listeners: Listener[] = [];
+type Listener = (state: Playback | null) => void;
+const listeners = new Set<Listener>();
 const notify = (): void => {
+  if (live) {
+    for (const listener of listeners) listener(null);
+    return;
+  }
+  const index = Math.max(0, applied - 1);
+  const { caption } = STEPS[index]!;
   const state = {
-    index: Math.max(0, applied - 1),
+    prompt, seconds: t, speed,
+    caption: trial ? "Testing a different usage level. Play to resume the sample." : caption,
+    usage: usageNow(), adjusting: trial !== null,
     playing,
-    progress: Math.min(1, t / DURATION),
   };
   for (const l of listeners) l(state);
 };
@@ -394,14 +522,13 @@ const notify = (): void => {
 let lastNotified = 0;
 // The scenario moves by the time that actually passed (a background tab's timers
 // are throttled), at the chosen speed; paused, it does not move.
-let lastTick = Date.now();
+let lastTick = performance.now();
 // Playing, the scenario advances; at the end it holds the last frame, then goes round again.
 // Returns whether a step happened.
 function advance(elapsed: number): boolean {
   if (t >= DURATION) {
-    endedAt ??= Date.now();
-    if (Date.now() - endedAt < PAUSE_AT_END_MS) return false;
-    endedAt = null;
+    endHold += elapsed * 1000;
+    if (endHold < PAUSE_AT_END_MS) return false;
     startAt(0);
     return true;
   }
@@ -412,14 +539,20 @@ function advance(elapsed: number): boolean {
   return applied !== before;
 }
 
+// Settle elapsed time at the old speed before changing playback state.
+// A throttled timer must not charge the next play for a long pause.
+function tick(): boolean {
+  const now = performance.now();
+  const elapsed = (now - lastTick) / 1000;
+  lastTick = now;
+  return !live && playing && advance(elapsed);
+}
+
 setInterval(() => {
-  const elapsed = (Date.now() - lastTick) / 1000;
-  lastTick = Date.now();
-  const stepped = playing && advance(elapsed);
-  // A step is drawn at once; while playing, the progress moves each second. The bar's own
-  // per-second redraw — its clocks, and what the daemon's watchers see a moment after a step
-  // or a seek — is the page's, at Claude Code's cadence, whether or not anything plays.
-  if (stepped || (playing && Date.now() - lastNotified > 1000)) {
+  const stepped = tick();
+  // [LAW:no-ambient-temporal-coupling] One cadence for the player and the
+  // daemon's own clocks and watchers. They keep reporting while replay is paused.
+  if (!live && (stepped || Date.now() - lastNotified >= 1000)) {
     lastNotified = Date.now();
     notify();
   }
@@ -427,54 +560,102 @@ setInterval(() => {
 
 startAt(0);
 
-export const transport = {
-  about:
-    'This is <a href="https://github.com/promptctl/cc-candybar">cc-candybar</a>\'s own daemon, compiled for the browser and running in this page against a simulated machine. ' +
-    "The bar replays a few turns of a Claude Code session. Every click is real: open the 🍫 menu, switch themes, arrange segments.",
-  landscape: __LANDSCAPE__,
-  frame,
-  render,
-  click,
-  // A new session over the bundled config: what the visitor's clicks wrote is
-  // undone, and the daemon re-reads the config now, as a save's click does after it writes.
-  restart: async (size: Size) => {
-    forgetWrites();
-    pageDaemon.rediscover();
-    sessionId = crypto.randomUUID();
-    startAt(t);
-    notify();
-    return render(size);
+// A replacement starts with no menu or unsaved picks that could mask a file
+// setting. Seeking a different step in the same session preserves both.
+function newSession(start?: number | LiveSource): void {
+  const previous = current;
+  const retired = start === undefined ? undefined : live;
+  if (start !== undefined) {
+    playing = false;
+    trial = null;
+    if (typeof start === "number") {
+      live = undefined;
+      startAt(start);
+    } else {
+      live = new LiveSession(start);
+    }
+  }
+  previous.detach();
+  current = preview(live?.project.root);
+  void previous.daemon.close()
+    .then(() => retired?.project.close())
+    .catch(error => console.error("Closing the previous preview failed", error));
+  notify();
+}
+
+export const guide: Guide = {
+  showing(visible) {
+    current.showing(visible);
   },
+  hover(action) {
+    if (current.surface.terminal || current.hover === action) return;
+    current.hover = action;
+    notify();
+  },
+  landscape: __LANDSCAPE__,
+  duration: DURATION,
   scenario: {
-    steps: STEPS.map((s) => ({
-      turn: s.turn,
-      caption: s.caption,
-      at: s.at / DURATION,
-    })),
     subscribe: (l: Listener) => {
-      listeners.push(l);
+      listeners.add(l);
       notify();
+      return () => listeners.delete(l);
     },
-    playing: () => playing,
     play: () => {
+      tick();
+      trial = null;
       playing = true;
       notify();
     },
     pause: () => {
+      tick();
       playing = false;
       notify();
     },
     replay: () => {
+      lastTick = performance.now();
+      trial = null;
       startAt(0);
       playing = true;
       notify();
     },
-    seek: (fraction: number) => {
-      startAt(fraction * DURATION);
+    // Fractions lose event boundaries: (52 / 90) * 90 lands before the commit.
+    seekSeconds: (seconds: number) => {
+      playing = false;
+      trial = null;
+      startAt(seconds);
+      notify();
+    },
+    adjust(field: Meter, used: number) {
+      playing = false;
+      trial = { [field]: used };
       notify();
     },
     setSpeed: (n: number) => {
+      tick();
       speed = n;
+      notify();
     },
+  },
+  render: display, activate,
+  bindActions(actions) {
+    if (!live) throw new Error("Open a live project to handle actions.");
+    return live.bindActions(actions);
+  },
+  themes, segments, describe, changeRow, download,
+  installPlugin,
+  setData(name,text) {
+    current.daemon.written(setData(name,text));
+  },
+  record(events) {
+    if (!live) throw new Error("Open a live session before recording activity.");
+    live.append(events);
+    serial++;
+    notify();
+  },
+  apply(text, start) {
+    const warnings = inspectConfig(text, current.world);
+    writeConfig(text);
+    newSession(start);
+    return warnings;
   },
 };

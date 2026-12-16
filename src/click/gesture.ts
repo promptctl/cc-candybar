@@ -23,6 +23,19 @@ export interface Gesture {
 // A gesture as one canonical string: `[ctrl+][alt+][shift+]<button>`.
 export type GestureName = string;
 
+// A matching primary click does not make neighbouring pointer regions
+// interchangeable. Either can have a different modified click.
+export function sameBindings(
+  a: Readonly<Record<GestureName, string>>,
+  b: Readonly<Record<GestureName, string>>,
+) {
+  return (
+    a === b ||
+    (Object.keys(a).length === Object.keys(b).length &&
+      Object.entries(b).every(([gesture, link]) => a[gesture] === link))
+  );
+}
+
 export const PLAIN_CLICK: GestureName = "left";
 
 export function gestureName({ button, modifiers }: Gesture): GestureName {

@@ -22,8 +22,10 @@
 // structural (one segment = one strip item), not a function of matching
 // backgrounds.
 
+import { LANES, RENDERERS, type Renderer } from "../config/lanes.js";
+import type { WebMotion } from "../bar-window/motion.js";
 import { RichText } from "@promptctl/rich-js";
-import type { ColorDepth, ColorRgba, Palette, Style } from "@promptctl/rich-js";
+import type { ColorDepth, Palette, Style } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
 import type {
   ContainerNode,
@@ -392,18 +394,31 @@ export interface NodeRenderCtx {
 export function returnedBy(
   id: string,
   lines: RenderedLines,
+  renderer: Renderer,
 ): Returned<RenderedLine> {
   const own: RenderedLine[] = [];
   const deeper: RenderedLine[] = [];
-  let ground: ColorRgba | undefined;
+  let placement: LaidCell["placement"] | undefined;
   for (const line of lines) {
     (line.band === "own" ? own : deeper).push(line);
-    ground ??= line.cells.find((cell) => cell.placement.id === id)?.placement
-      .ground;
+    placement ??= line.cells.find(
+      (cell) => cell.placement.id === id,
+    )?.placement;
   }
+  // [LAW:one-source-of-truth] Window cues are painted on the canvas.
+  // Pushed terminal cells read the very same observation in their frame.
+  const { lane } = RENDERERS[renderer];
+  const observation =
+    lane && LANES[lane].encoding !== "frame" ? placement?.motion : undefined;
   return {
-    drawing:
-      ground === undefined ? null : { own, opened: deeper.length > 0, ground },
+    drawing: !placement
+      ? null
+      : {
+          own,
+          opened: deeper.length > 0,
+          ground: placement.ground,
+          observation,
+        },
     deeper,
   };
 }
@@ -442,6 +457,7 @@ export interface SegmentStyles {
 // What evaluating one segment's templates produced: the Styles it can wear,
 // its inline fragments, and the rows its open `{{ menu }}`s dropped.
 export interface EvaluatedSegment {
+  readonly motion?: WebMotion;
   readonly styles: SegmentStyles;
   readonly fragments: readonly RichText[];
   readonly lead: readonly RichText[];
@@ -1098,6 +1114,9 @@ function drawnRows(
   ).map((line, i) => ({
     cells: applySegmentLayout(line, {
       ...layout,
+      placement: segment.motion
+        ? { ...layout.placement, motion: segment.motion }
+        : layout.placement,
       lead: i === 0 ? fragmentsToCells(lead, baseStyle) : [],
       trail: i === 0 ? fragmentsToCells(trail, baseStyle) : [],
     }),

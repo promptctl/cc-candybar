@@ -867,20 +867,29 @@ export class WatcherRegistry {
   // sweep. A path whose entry differs fires every slot that names it, by its
   // path, through the slot's debounce, as a directory watch reports a child.
   private readPolled(): void {
-    for (const record of this.polled.values()) {
-      const now = readPolledEntry(record.path);
-      const previous = record.entry;
-      record.entry = now;
-      for (const slot of record.slots) {
-        let changed = false;
-        for (const reference of slot.references) {
-          const seen = reference.observed.get(record.path) ?? previous;
-          reference.observed.delete(record.path);
-          changed ||= now !== seen;
-        }
-        if (changed)
-          this.fire(slot, { kind: "changed", paths: new Set([record.path]) });
+    for (const record of this.polled.values()) this.readPath(record);
+  }
+
+  // [LAW:one-source-of-truth] The producer of a file can report the write
+  // immediately. A later sweep sees the same entry and cannot deliver twice.
+  written(file: string): void {
+    const record = this.polled.get(file);
+    if (record) this.readPath(record);
+  }
+
+  private readPath(record: PolledPath): void {
+    const now = readPolledEntry(record.path);
+    const previous = record.entry;
+    record.entry = now;
+    for (const slot of record.slots) {
+      let changed = false;
+      for (const reference of slot.references) {
+        const seen = reference.observed.get(record.path) ?? previous;
+        reference.observed.delete(record.path);
+        changed ||= now !== seen;
       }
+      if (changed)
+        this.fire(slot, { kind: "changed", paths: new Set([record.path]) });
     }
   }
 

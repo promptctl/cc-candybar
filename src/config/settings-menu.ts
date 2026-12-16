@@ -117,6 +117,7 @@ import {
   SUBMENU_NAMES,
   TABS,
   settingRows,
+  MENU_SETTINGS,
   isSubmenu,
   within,
   type Place,
@@ -139,6 +140,7 @@ import {
   laneFeedVar,
   RENDERERS,
   RENDERER_NAMES,
+  PAGE_HOST,
   RENDERER_SETTING,
   MOVING_FPS,
   type Drawing,
@@ -498,7 +500,7 @@ const RATE_WIDTH = Math.max(
   AT_MOST.length + String(MOVING_FPS).length + FPS_UNIT.length,
 );
 const FRAME_RATE =
-  `{{ if ${LOCAL_WINDOW} }}${"display".padStart(RATE_WIDTH)}{{ else if eq .${drawingVar("by")} "${"feed" satisfies Drawing["by"]}" }}` +
+  `{{ if ${LOCAL_WINDOW} }}${(PAGE_HOST ? "WebKit" : "display").padStart(RATE_WIDTH)}{{ else if eq .${drawingVar("by")} "${"feed" satisfies Drawing["by"]}" }}` +
   `{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}` +
   `{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
 
@@ -544,7 +546,7 @@ const menuControl = (name: SettingName): MenuControl => {
   };
 };
 const CONTROL_BY_NAME = perSetting(menuControl);
-const CONTROLS = Object.values(CONTROL_BY_NAME);
+const CONTROLS = MENU_SETTINGS.map((name) => CONTROL_BY_NAME[name]);
 // What a place holds, the controls inside its submenus included.
 const controlsUnder = (place: Place): readonly MenuControl[] =>
   CONTROLS.filter((c) => within(c.place, place));
@@ -1161,8 +1163,9 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
   // renderer, "" when it can: the picker lists every renderer and reads each
   // one's reason here (globals-fields.ts `rendererUnavailableVar`).
   for (const name of RENDERER_NAMES)
-    artifacts.variables[rendererUnavailableVar(name)] =
-      RENDERERS[name].unavailable;
+    artifacts.variables[rendererUnavailableVar(name)] = PAGE_HOST
+      ? { kind: "template", template: "" }
+      : RENDERERS[name].unavailable;
   artifacts.variables[THEME_DEFAULT_DIFFERS] = {
     kind: "input",
     path: "themeDefault.differs",

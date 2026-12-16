@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { planOutcome } from "../../src/outcome-plan";
 
 const PLUGIN = path.join(__dirname, "../..", "plugin");
 const FILE = "the written config.json5";
@@ -14,7 +15,7 @@ function withPreview(
   inspect: (
     run: (args: readonly string[]) => ReturnType<typeof captured>,
   ) => void,
-  cold = false,
+  firstAnswer?: string,
 ): void {
   const root = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-preview-")),
@@ -43,13 +44,14 @@ printf '%s\\n' "$@" >> "$PREVIEW_CALLS"
 cat >> "$PREVIEW_CALLS.payloads"
 if [[ $PREVIEW_COLD == true && ! -f $PREVIEW_CALLS.warm ]]; then
     touch "$PREVIEW_CALLS.warm"
+    printf '%s' "$PREVIEW_FIRST"
     exit 0
 fi
 cat "\${1#*=}"
 `,
       { mode: 0o700 },
     );
-    inspect((args) => captured(root, bin, script, args, cold));
+    inspect((args) => captured(root, bin, script, args, firstAnswer));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -60,7 +62,7 @@ function captured(
   bin: string,
   script: string,
   args: readonly string[],
-  cold: boolean,
+  firstAnswer?: string,
 ) {
   const calls = path.join(root, "calls");
   const result = spawnSync("bash", [script, ...args], {
@@ -69,7 +71,8 @@ function captured(
       PATH: `${bin}:${process.env.PATH ?? ""}`,
       HOME: root,
       PREVIEW_CALLS: calls,
-      PREVIEW_COLD: String(cold),
+      PREVIEW_COLD: String(firstAnswer !== undefined),
+      PREVIEW_FIRST: firstAnswer ?? "",
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_CONFIG_NOSYSTEM: "1",
     },
@@ -112,7 +115,20 @@ test("a cold retry shares its payload and each compared config gets its own sess
     const sessions = [first, ...rest].map((payload) => payload.session_id);
     expect(new Set(sessions).size).toBe(distinctConfigs.size);
     expect(sessions).toHaveLength(distinctConfigs.size);
-  }, true);
+  }, "");
+});
+
+test.each([
+  ["waiting", planOutcome({ kind: "transient", cause: "unreachable", message: "" }, undefined).output],
+  ["busy", planOutcome({ kind: "busy", phase: "backstop", message: "" }, "/state").output],
+])("the preview waits for the requested bar after a %s response", (_, feedback) => {
+  withPreview((run) => {
+    const result = run([`--config-only=${FILE}`]);
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe(CONTENT);
+    expect(result.payloads).toHaveLength(2);
+    expect(result.payloads[0]).toEqual(result.payloads[1]);
+  }, feedback);
 });
 
 test("template choices are substituted and sent once in isolated mode", () => {

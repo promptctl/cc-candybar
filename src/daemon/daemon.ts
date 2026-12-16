@@ -243,6 +243,9 @@ export interface DaemonAdapters {
 // What a daemon takes from the process that runs it: where its files are, what
 // it does to the machine, and the numbers it runs by.
 export interface DaemonInputs extends DaemonAdapters {
+  // [LAW:effects-at-boundaries] An embedded view has no follower socket.
+  // Its host owns the session until the view closes.
+  readonly viewing?: (session: SessionId) => boolean;
   readonly turnTrace?: TurnTrace;
   readonly region: RendererBoot["region"];
   // The composition root selects the renderer transport.
@@ -304,6 +307,7 @@ export interface PreparedDaemon extends Pick<
 }
 
 export interface ServedDaemon extends DaemonResources {
+  readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   readonly handle: (
     inbound: Inbound,
     timedOut: () => boolean,
@@ -321,6 +325,7 @@ export interface ServedDaemon extends DaemonResources {
   readonly enroll: DeclaredSurfaces["enroll"];
   // The site resets a simulated file that its watches cannot hear.
   readonly rediscover: () => void;
+  readonly written: (file: string) => void;
   // Only the socket owner arms production watchers and the renderer process.
   arm(): void;
 }
@@ -998,7 +1003,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     destination: nameOf,
     clock,
     watched: (sessionId) =>
-      windowFollowers.visible.has(sessionId) || frameFeeds.isWatched(sessionId),
+      inputs.viewing?.(sessionId) ||
+      windowFollowers.visible.has(sessionId) ||
+      frameFeeds.isWatched(sessionId),
     deliver: (event) => {
       const { session } = event;
       // [LAW:single-enforcer] A world state goes to the renderer the collector
@@ -1727,6 +1734,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const admit = <T>(run: () => T, refuse: () => T): T =>
     serving() ? run() : refuse();
   const served: ServedDaemon = {
+    acknowledgeDisplayed,
     stats,
     launcher,
     log,
@@ -1770,6 +1778,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           return () => {};
         },
       ),
+    written: (file) => watcherRegistry.written(file),
     rediscover: () =>
       admit(
         () => configDiscovery.again("asked"),

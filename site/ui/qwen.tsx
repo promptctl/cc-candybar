@@ -1,0 +1,250 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { diagnosticMessage } from "../../src/utils/describe-value";
+import type { Files, Guide } from "../guide-api";
+import { openSession, type View } from "./session";
+import { Target } from "./inspect";
+import { useHomepage, WindowBar } from "./homepage";
+import { Address, Project } from "./project";
+import { Pointer, useTour } from "./tour";
+import type { WorkspaceOptions } from "./terminal";
+import { Bar } from "./bar";
+import type { openConsole } from "./console";
+import type { Player, Screen } from "./player";
+import { Engine, modelRequirement } from "./engine";
+
+interface Props extends WorkspaceOptions {
+  player: Player;
+  screen: Screen | null;
+  guide: Guide;
+  files: Files;
+  reset: () => void;
+}
+
+export function Qwen({
+  guide,
+  files,
+  reset,
+  player,
+  screen,
+  font,
+  light,
+  columns,
+  inspectButton,
+  map,
+  present,
+}: Props) {
+  const site = useHomepage();
+  const shell = useRef<ReturnType<typeof openConsole> | null>(null);
+  const [folded, fold] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const [launched, launch] = useState(false);
+  const session = useRef<ReturnType<typeof openSession> | null>(null);
+  const [view, show] = useState<View>();
+  const [error, fail] = useState("");
+  const [requirement, report] = useState<string>();
+  const [ready, setReady] = useState(false);
+  const tour = useTour({
+    terminal: map ? "ready" : error ? "unavailable" : "loading",
+    requirement: requirement ?? "",
+    progress: view?.progress,
+    loaded: view?.loaded,
+  });
+  useLayoutEffect(() => {
+    let disposed = false;
+    let reason = "Checking WebGPU…";
+    void modelRequirement().then((result) => {
+      reason = result;
+      if (!disposed) report(result);
+    });
+    const app = openSession(guide, files, show, (progress) => new Engine(progress, () => reason));
+    session.current = app;
+    import("./console")
+      .then(({ openConsole }) => {
+        if (disposed) return;
+        app.attach((run, stop) => {
+          const console = openConsole(host.current!, run, stop, (cols) => player.resize(cols), present);
+          shell.current = console;
+          return console;
+        });
+        setReady(true);
+      })
+      .catch((error) => {
+        if (!disposed) fail(diagnosticMessage(error));
+      });
+    return () => {
+      disposed = true;
+      app.close();
+      session.current = null;
+      shell.current = null;
+      present(null);
+    };
+  }, [guide, files, player, present]);
+  useLayoutEffect(() => {
+    shell.current?.draw(screen, light, columns);
+  }, [screen, ready, font, light, columns]);
+  useLayoutEffect(() => {
+    if (tour.map) shell.current?.showPrompt();
+  }, [tour.map]);
+
+  useLayoutEffect(() => {
+    if (launched) {
+      site.dialog.ref.current!.scrollIntoView({ block: "start" });
+      shell.current!.focus();
+    }
+  }, [launched, site.dialog.ref]);
+
+  // [LAW:single-enforcer] The first gesture belongs to the whole workspace.
+  // Only an explicit launch starts the worker. Reset remounts this session.
+  function start() {
+    launch(true);
+    if (!requirement) void session.current!.load();
+  }
+  const status = error
+    ? "Terminal unavailable"
+    : requirement || view?.progress || (view?.loaded ? "Qwen ready" : "Qwen idle");
+  const available = ready && requirement !== undefined;
+  useLayoutEffect(() => {
+    if (!site.home) fold(false);
+  }, [site.home]);
+  const yellow = site.home ? (site.hint ? "Hide hint" : "Show hint") : tour.control.label;
+  const green = site.home ? "Exit full screen preview" : "Maximize preview";
+  const navigate = (path: string) => session.current!.navigate(path);
+  return (
+    <dialog
+      {...site.dialog}
+      className="lab"
+      aria-label="Qwen and Afterglow"
+      data-map={tour.map || undefined}
+      data-ready={view?.loaded || undefined}
+    >
+      {!launched && !error && (
+        <button
+          className="launch"
+          type="button"
+          onClick={start}
+          disabled={!available}
+          aria-labelledby="launch-label"
+          aria-describedby="launch-size"
+        >
+          <span className="launch-copy">
+            <strong id="launch-label">
+              {!available
+                ? "Preparing workspace…"
+                : requirement
+                  ? "Explore workspace"
+                  : "Download Qwen and Launch"}
+            </strong>
+            <span id="launch-size">{requirement || "WebGPU · ~870 MB on first launch"}</span>
+          </span>
+        </button>
+      )}
+      <div className="workspace" inert={!launched && !error}>
+        <div className="titlebar">
+          <div className="stoplights">
+            <Target area="reset">
+              <button
+                type="button"
+                className="stoplight red"
+                disabled={site.home}
+                aria-label={site.home ? "Unavailable" : "Reset workspace"}
+                title={site.home ? undefined : "Reset workspace"}
+                onClick={reset}
+              />
+            </Target>
+            <Target area="tour">
+              <button
+                className="stoplight yellow"
+                type="button"
+                ref={tour.control.ref}
+                title={site.home ? yellow : tour.control.title}
+                aria-label={yellow}
+                aria-expanded={site.home ? site.hint : !!tour.panel}
+                onClick={site.home ? site.toggleHint : tour.control.onClick}
+              />
+            </Target>
+            <Target area="homepage">
+              <button
+                className="stoplight green"
+                type="button"
+                title={green}
+                aria-label={green}
+                ref={site.green}
+                onClick={() => {
+                  tour.dismiss();
+                  if (site.home) site.leave();
+                  else site.enter();
+                }}
+              />
+            </Target>
+          </div>
+          {site.home && view ? (
+            <Address page={view.page} navigate={navigate} />
+          ) : (
+            <>
+              <span className="workspace-name">Qwen · Afterglow</span>
+              <span className="model-note" role="status">
+                {launched && status}
+              </span>
+              {inspectButton}
+            </>
+          )}
+        </div>
+        {site.hint && (
+          <aside className="site-hint" role="status">
+            Try the ticket link, then open Server in Candybar. Compare the request with the routes the app
+            serves.
+          </aside>
+        )}
+        {tour.panel}
+        <div className="stage">
+          <div className="session-layer">
+            <div className={site.home ? "session-window floating" : "session-window"}>
+              {site.home && (
+                <WindowBar name="terminal" fold={fold} folded={folded}>
+                  <span>Qwen · Afterglow</span>
+                  <span className="model-note" role="status">
+                    {status}
+                  </span>
+                </WindowBar>
+              )}
+              <div className="agent-shell">
+                <Target area="prompt">
+                  <Pointer>Terminal</Pointer>
+                  <div
+                    ref={host}
+                    style={{ fontSize: font }}
+                    className="shell-host"
+                    aria-label="Qwen terminal"
+                  />
+                  {error && (
+                    <p className="error" role="alert">
+                      {error}
+                    </p>
+                  )}
+                </Target>
+                <div
+                  className={map?.display.window ? "bounds grid-links web-bar" : "bounds grid-links"}
+                  style={map?.style}
+                >
+                  {map && <Pointer>Candybar</Pointer>}
+                  {map && map.visible > 0 && !(site.home && folded) && (
+                    <Bar visible={map.visible} display={map.display} boxes={map.boxes} player={player} />
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+          {view && (
+            <Project
+              home={site.home}
+              leave={site.leave}
+              view={view}
+              styles={files["poster.css"]!}
+              navigate={navigate}
+            />
+          )}
+        </div>
+      </div>
+    </dialog>
+  );
+}

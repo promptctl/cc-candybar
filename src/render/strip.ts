@@ -96,12 +96,16 @@ function drawSegments(renderable: Renderable, options: StripRenderOptions) {
   };
 }
 
-function draw(renderable: Renderable, options: StripRenderOptions): DrawnRow {
+function draw(
+  renderable: Renderable,
+  options: StripRenderOptions,
+  convert?: Parameters<typeof runLines>[2],
+): DrawnRow {
   const { segments, nextChange, colorSystem } = drawSegments(
     renderable,
     options,
   );
-  return { lines: runLines(segments, colorSystem), nextChange };
+  return { lines: runLines(segments, colorSystem, convert), nextChange };
 }
 
 // [LAW:one-source-of-truth] `Endcaps`/`ColorCompatibility` and their value lists live
@@ -542,6 +546,7 @@ export function drawPreparedStrip(
   motion: RowMotion,
   retain = false,
   at?: number,
+  convert?: Parameters<typeof runLines>[2],
 ): DrawnRow {
   if (!strip) return { lines: [[]], nextChange: Infinity };
   const drawn = {
@@ -563,7 +568,7 @@ export function drawPreparedStrip(
       : strip instanceof SpinnerStrip
         ? at
         : undefined;
-  const row = draw(placed, { ...drawn, time });
+  const row = draw(placed, { ...drawn, time }, convert);
   // [LAW:single-enforcer] Strip and FlexStrip each end their own last line (a
   // block renderable's contract in rich-js), which `runLines` reads as that
   // line's end, so a row is its lines' content and no more. A strip that drew
@@ -579,7 +584,7 @@ export function drawPreparedStrip(
       layoutUntil: () =>
         (fitted?.layout(time) ?? drawSegments(strip, { ...drawn, time }))
           .nextChange,
-      resample: (at) => draw(placed, { ...drawn, time: at }),
+      resample: (at) => draw(placed, { ...drawn, time: at }, convert),
     };
   return row;
 }

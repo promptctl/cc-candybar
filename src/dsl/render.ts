@@ -70,12 +70,13 @@ import {
   stripSeamCols,
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
-import type { Frame } from "../render/frame.js";
+import type { Frame, runOf } from "../render/frame.js";
 import {
   wornBy,
   type MenuFlash,
   type MotionLeft,
   type MotionSource,
+  type RowItem,
   type RowKind,
 } from "../render/effect.js";
 import {
@@ -142,6 +143,7 @@ import {
   createActiveSegmentRef,
   type ActiveSegmentRef,
 } from "../render/active-segment.js";
+import { webMotionFuncs, withMotion } from "../render/web-motion.js";
 import { segmentColorFuncs } from "../render/segment-color.js";
 import { variableScopes, type VarScope } from "./variable-scope.js";
 import {
@@ -786,6 +788,7 @@ export function compileDslConfig({
       // so parse-once/evaluate-many is untouched.
       // `{{ bgOf }}` rides the same record. [LAW:one-source-of-truth]
       ...segmentColorFuncs(activeSegment),
+      ...webMotionFuncs(activeSegment),
       // [LAW:one-type-per-behavior] The per-config sibling of the static
       // themes()/styles() bindings (template-engine/funcs.ts): zero-arg
       // projection of the "styles" option domain. Injected here — not in the
@@ -1254,6 +1257,12 @@ export type DrawSelection = Pick<
   // The renderer drawing the session (`drawingRenderer`,
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
+  // [LAW:locality-or-seam] An in-process surface can retain provenance
+  // while fitted owners and rich-js anchors are both still available.
+  readonly traceRuns?: (
+    config: ValidatedConfig,
+    nodes: readonly CompiledSegmentNode[],
+  ) => (items: readonly RowItem[]) => typeof runOf;
   readonly settingsAnimation?: boolean;
   readonly settingsHold?: ClockReads;
   readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
@@ -1364,7 +1373,9 @@ export function drawDsl(
     revision: registry.stateRevision(),
     width: drawOpts.width,
   };
-  const record = beginRecord(source, returnedBy);
+  const returned = (id: string, lines: readonly RenderedLine[]) =>
+    returnedBy(id, lines, selection.drawingRenderer);
+  const record = beginRecord(source, returned);
   const previous = selection.record;
   const last = recordFrom(previous ?? null, source);
   const wrapped = new Map<LaidCell, readonly number[]>();
@@ -1451,7 +1462,7 @@ export function drawDsl(
       transitions,
       source,
       last,
-      returned: returnedBy,
+      returned,
       hold: (line) => heldLine(line, previous?.sizes),
     },
     flash,
@@ -1586,6 +1597,7 @@ export function drawDsl(
     );
   }
   const lines = renderNode(root, SHOWN, barRoot(decor));
+  const trace = selection.traceRuns?.(config, segmentsUnder(root));
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
@@ -1620,6 +1632,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
+        withMotion(items, clock, trace?.(items)),
       );
       return {
         ...drawn,

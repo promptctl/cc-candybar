@@ -4,6 +4,8 @@
 // the session's transcript; the daemon reads both exactly as it reads a real
 // machine, through node:fs and node:child_process (site/shims).
 
+import type { Files, Plugin } from "./guide-api";
+import catalog from "./catalog.json";
 import { vol } from "./shims/fs";
 import { HOME } from "./shims/os";
 import { programs, RESIDENT, type ProgramRun } from "./shims/child_process";
@@ -29,7 +31,8 @@ export interface RepoState {
 
 let repo: RepoState;
 
-export const CONFIG_FILE = `${HOME}/.config/cc-candybar/config.json5`;
+const CONFIG_DIR = `${HOME}/.config/cc-candybar`;
+export const CONFIG_FILE = `${CONFIG_DIR}/config.json5`;
 const SETTINGS = "{}\n";
 
 /**
@@ -47,7 +50,7 @@ export function seedWorld(state: RepoState): void {
     [`${GIT}/refs/heads/${state.branch}`]: `${state.head}\n`,
     [`${GIT}/logs/refs/stash`]: "0000 1111 demo <demo@example.com> 1759000000 +0000\tWIP on main: try a bigger TTL\n",
     [`${CLAUDE_DIR}/settings.json`]: SETTINGS,
-    [`${HOME}/.config/cc-candybar/.keep`]: "",
+    [`${CONFIG_DIR}/.keep`]: "",
     [`${HOME}/.local/state/.keep`]: "",
     "/tmp/.keep": "",
   });
@@ -97,14 +100,6 @@ programs.set("git", (args) => {
 });
 
 /**
- * Clear the config the settings menu saved. The next render uses the bundled default.
- */
-export function forgetWrites(): void {
-  if (vol.existsSync(CONFIG_FILE)) vol.unlinkSync(CONFIG_FILE);
-  vol.writeFileSync(`${CLAUDE_DIR}/settings.json`, SETTINGS);
-}
-
-/**
  * A session's transcript file, empty, ready to be appended to. A file the
  * session already has is replaced, as /compact replaces it: a new file renamed
  * over the old, so it has a new inode, which the daemon reads as a rewrite and
@@ -112,8 +107,8 @@ export function forgetWrites(): void {
  * new session. (Deleting and recreating would not do: memfs hands the freed
  * inode to the next file, and the daemon would read on from its old offset.)
  */
-export function newTranscript(sessionId: string): string {
-  const dir = `${CLAUDE_DIR}/projects/-home-demo-code-tidepool`;
+export function newTranscript(sessionId: string, root = CLAUDE_DIR): string {
+  const dir = `${root}/projects/-home-demo-code-tidepool`;
   const file = `${dir}/${sessionId}.jsonl`;
   vol.mkdirSync(dir, { recursive: true });
   vol.writeFileSync(`${file}.next`, "");
@@ -124,4 +119,48 @@ export function newTranscript(sessionId: string): string {
 export function appendTranscript(file: string, entries: readonly object[]): void {
   if (entries.length === 0) return;
   vol.appendFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+}
+
+// [LAW:decomposition] The usage reader scans an entire Claude directory for
+// today's totals. Each live session owns a directory, including its lifetime.
+export function observedProject(id: string) {
+  const root = `${HOME}/.sessions/${id}`;
+  const path = newTranscript(id, root);
+  return { root, path, close: () => vol.rmSync(root, { recursive: true }) };
+}
+
+export const pluginPath = (name: Plugin) => `${CONFIG_DIR}/plugins/${name}`;
+
+// The simulated filesystem is the source of the download, including data
+// updates made after the visitor applied a config.
+export function pluginFiles(names: Plugin[]): Files {
+  return Object.fromEntries(names.flatMap(name => Object.values(catalog.plugins[name]).map(file => [
+    `plugins/${name}/${file}`, String(vol.readFileSync(`${pluginPath(name)}/${file}`, "utf8")),
+  ])));
+}
+
+export function installPlugin(name: Plugin, files: Files) {
+  vol.mkdirSync(pluginPath(name), { recursive: true });
+  for (const file of Object.values(catalog.plugins[name])) vol.writeFileSync(`${pluginPath(name)}/${file}`, files[file]!);
+}
+
+// A fresh inode makes even two same-length edits in one tick distinct.
+function replaceFile(file: string, text: string) {
+  vol.writeFileSync(file + ".next", text);
+  vol.renameSync(file + ".next", file);
+}
+
+export function setData(name: Plugin, text: string) {
+  const file=`${pluginPath(name)}/${catalog.plugins[name].data}`;
+  replaceFile(file, text);
+  return file;
+}
+
+export function currentConfig(): string {
+  return vol.existsSync(CONFIG_FILE) ? String(vol.readFileSync(CONFIG_FILE, "utf8")) : "{}\n";
+}
+
+export function writeConfig(text: string): void {
+  replaceFile(CONFIG_FILE,text);
+  vol.writeFileSync(`${CLAUDE_DIR}/settings.json`, SETTINGS);
 }

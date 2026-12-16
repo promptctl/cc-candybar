@@ -16,6 +16,7 @@
 // the background is the thing being computed. Readers get a message naming the
 // phase instead of a plausible-looking wrong color.
 
+import type { WebMotion } from "../bar-window/motion.js";
 import type {
   ColorDepth,
   ColorRgba,
@@ -26,6 +27,7 @@ import type { Disclosure } from "../themes/decor.js";
 import type { PlacementIdentity } from "../config/placement-identity.js";
 
 export interface ActiveSegment {
+  motion?: WebMotion;
   /**
    * The placement's identity: `{{ menu }}` files its state under it, so two
    * placements of one segment open their menus independently. Its segment is
