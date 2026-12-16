@@ -356,17 +356,17 @@ export function dateFunctions(timeZone: string, clock: Clock): FuncMap {
       previous = { zone, calendar: destination(zone) };
     return previous.calendar;
   };
-  const sprig = sprigDatetimeIn(
-    () => clock.civilDate(),
-    () => timeZone,
-    (date, zone) => forZone(zone).partsAt(date),
-    (text) => dateInput(text, calendar),
-    (from, until) =>
+  const sprig = sprigDatetimeIn({
+    clock: () => clock.civilDate(),
+    timeZone: () => timeZone,
+    parts: (date, zone) => forZone(zone).partsAt(date),
+    parseString: (text) => dateInput(text, calendar),
+    onAgoValidity: (from, until) =>
       clock.frame().onValidity?.({
         validFrom: dateBoundary(from),
         validUntil: dateBoundary(until),
       }),
-  );
+  });
   const describe = (date: Date): string => {
     const zone = calendar.nameAt(date, "long");
     const local = apply(

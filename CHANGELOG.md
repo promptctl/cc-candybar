@@ -1,3 +1,9 @@
+## [1.285.1](https://github.com/promptctl/cc-candybar/compare/v1.285.0...v1.285.1) (2026-12-16)
+
+### Bug Fixes
+
+* **render:** use released template and rendering APIs without local patches ([#1131](https://github.com/promptctl/cc-candybar/issues/1131)) ([49c9049](https://github.com/promptctl/cc-candybar/commit/49c9049216ef4cc1cd75d59e8f7b108f983e5364))
+
 ## [1.285.0](https://github.com/promptctl/cc-candybar/compare/v1.284.2...v1.285.0) (2026-12-15)
 
 ### Features
