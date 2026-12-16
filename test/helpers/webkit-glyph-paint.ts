@@ -74,19 +74,52 @@ export async function verifyGlyphPaint(
       nextChangeMs: 0,
     };
   };
-  const observations = [];
-  for (const [from, to] of [
-    [2, 0.375],
-    [0.375, 2],
-  ] as const) {
-    const initial = draw(from),
-      next = draw(to);
+  const numeric = (answer: unknown, probed: string) => {
+    if (typeof answer !== "number")
+      throw new Error(
+        `the ${probed} probe answered ${JSON.stringify(answer)}, not a number`,
+      );
+    return answer;
+  };
+  // Each picture the native probe takes is copied out under its own name.
+  const copyOut = (file: string, name: string) => {
+    if (!images) return;
+    fs.mkdirSync(images.destination, { recursive: true });
+    fs.copyFileSync(
+      path.join(images.source, file),
+      path.join(images.destination, name + ".png"),
+    );
+  };
+  const keepPicture = async (name: string) => {
+    await probe(marker, "", "painted");
+    copyOut("painted.png", name);
+  };
+  const differenceFromKept = async (name: string) => {
+    const meanRgbError = await probe(marker, "", "reference");
+    copyOut("reference.png", name);
+    return numeric(meanRgbError, `reference (${name})`);
+  };
+  const scale = numeric(
+    await probe(marker, "return window.devicePixelRatio"),
+    "display scale",
+  );
+  type Scene = { rows: readonly unknown[]; nextChangeMs: number };
+  // One comparison: what the canvas paints for `next` on a bar mounted as
+  // `first`, against the styled draw of `next`, held to `budget`. The styled
+  // draw is still on the panel while `whileStyled` runs.
+  const comparePainted = async <Seen>(
+    name: string,
+    first: Scene,
+    next: Scene,
+    budget: number,
+    whileStyled: () => Promise<Seen>,
+  ) => {
     await probe(
       marker,
-      `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(initial)}); return true;`,
+      `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(first)});return true`,
     );
     try {
-      const result = (await probe(
+      const painted = (await probe(
         marker,
         `return window.glyphScene.paint(${JSON.stringify(next)})`,
       )) as {
@@ -97,56 +130,65 @@ export async function verifyGlyphPaint(
         after: unknown;
         text: string;
       };
-      expect(result).toMatchObject({ painted: true, added: 0, retained: true });
-      // The mount itself refused anything but a painter.
-      expect(
-        await probe(
-          marker,
-          `return window.glyphScene.outcomes(${JSON.stringify(next)})`,
-        ),
-      ).toEqual([
-        { kind: "passing", why: "empty" },
-        { kind: "lasting", why: "unmeasured" },
-      ]);
-      expect(result.after).toEqual(result.before);
-      expect(result.text).toBe(
-        next.rows.flatMap((row) => row.runs.map((run) => run.text)).join(""),
-      );
-      await probe(marker, "", "painted");
+      expect(painted).toMatchObject({ painted: true, added: 0, retained: true });
+      await keepPicture(`${name}-painted`);
       await probe(
         marker,
         `window.glyphScene.reference(${JSON.stringify(next)});return true`,
       );
-      const meanRgbError = await probe(marker, "", "reference");
-      if (images) {
-        fs.mkdirSync(images.destination, { recursive: true });
-        for (const name of ["painted", "reference"])
-          fs.copyFileSync(
-            path.join(images.source, name + ".png"),
-            path.join(images.destination, `glyph-${from}-to-${to}-${name}.png`),
-          );
-        fs.writeFileSync(
-          path.join(images.destination, `glyph-${from}-to-${to}.json`),
-          JSON.stringify({ from, to, meanRgbError, ...result }, null, 2),
+      const meanRgbError = await differenceFromKept(`${name}-reference`);
+      if (!(meanRgbError < budget))
+        throw new Error(
+          `the painted ${name} differs from its styled draw by a mean RGB error of ${meanRgbError} at scale ${scale}, over its budget of ${budget}`,
         );
-      }
-      expect(meanRgbError).toBeLessThan(0.01);
-      observations.push({ from, to, meanRgbError, ...result });
+      return { painted, meanRgbError, seen: await whileStyled() };
     } finally {
       await probe(marker, "window.glyphScene.close();return true");
     }
+  };
+  // The mean RGB error a painted glyph row may differ from its styled draw by.
+  const glyphBudget = 0.01;
+  const observations = [];
+  for (const [from, to] of [
+    [2, 0.375],
+    [0.375, 2],
+  ] as const) {
+    const next = draw(to);
+    const name = `glyph-${from}-to-${to}`;
+    const { painted: result, meanRgbError } = await comparePainted(
+      name,
+      draw(from),
+      next,
+      glyphBudget,
+      async () =>
+        // The mount itself refused anything but a painter.
+        expect(
+          await probe(
+            marker,
+            `return window.glyphScene.outcomes(${JSON.stringify(next)})`,
+          ),
+        ).toEqual([
+          { kind: "passing", why: "empty" },
+          { kind: "lasting", why: "unmeasured" },
+        ]),
+    );
+    expect(result.after).toEqual(result.before);
+    expect(result.text).toBe(
+      next.rows.flatMap((row) => row.runs.map((run) => run.text)).join(""),
+    );
+    if (images)
+      fs.writeFileSync(
+        path.join(images.destination, `${name}.json`),
+        JSON.stringify({ from, to, meanRgbError, ...result }, null, 2),
+      );
+    observations.push({ from, to, meanRgbError, ...result });
   }
   // A panel run always carries its attribute list.
-  const run = (
-    text: string,
-    bg: string,
-    attrs: string[] = [],
-    fg = "CanvasText",
-  ) => ({
+  const run = (text: string, bg: string, attrs: string[] = []) => ({
     text,
     bg,
     attrs,
-    fg,
+    fg: "CanvasText",
     clickable: true,
     action: "choose",
   });
@@ -154,60 +196,42 @@ export async function verifyGlyphPaint(
     rows: [{ role: "bar", runs }],
     nextChangeMs: 0,
   });
-  // [LAW:verifiable-goals] A ring is the run's ink drawn over its paper. Its
-  // ink here is the fixture's Canvas colour, so a ring that shows against its
-  // paper proves the paper shows against the Canvas too, and a lost rounded
-  // clip and a displaced or missing ring all change pixels. The run is wide
-  // enough for its corners to be visible.
-  const ringed = (attr: string, paper: string, ink = "Canvas") =>
-    view(run(" ".repeat(50), paper, [attr], ink));
+  // [LAW:verifiable-goals] A ring is the run's ink drawn over its paper. No
+  // colour compared here is a system colour: paper and ink differ from each
+  // other and from the Canvas of either appearance, so a lost rounded clip
+  // and a displaced or missing ring change pixels on any machine. The run is
+  // wide enough for its corners to be visible.
+  const ringed = (attr: string, paper: string, ink: string) =>
+    view({ ...run(" ".repeat(50), paper, [attr]), fg: ink });
   // The mean RGB error a painted ring may differ from its styled draw by. A
   // comparison at this budget can see a ring only if the ring's own ink is
-  // worth more than it.
+  // worth more than it, so the one number is the ceiling and the floor.
   const ringBudget = 0.002;
-  const scale = await probe(marker, "return window.devicePixelRatio");
-  const rings = [];
   for (const attr of ["encircle", "frame"]) {
-    const next = ringed(attr, "white");
-    await probe(
-      marker,
-      `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(ringed(attr, "black"))});return true`,
+    const name = `ring-${attr}`;
+    const { meanRgbError, seen: ringInk } = await comparePainted(
+      name,
+      ringed(attr, "green", "yellow"),
+      ringed(attr, "blue", "yellow"),
+      ringBudget,
+      async () => {
+        // The styled ring, then the same run with its ring in its paper's
+        // colour: what moves is the ring's ink.
+        await keepPicture(`${name}-reference`);
+        await probe(
+          marker,
+          `window.glyphScene.reference(${JSON.stringify(ringed(attr, "blue", "blue"))});return true`,
+        );
+        return differenceFromKept(`${name}-ring-erased`);
+      },
     );
-    try {
-      const result = await probe(
-        marker,
-        `return window.glyphScene.paint(${JSON.stringify(next)})`,
+    // Two blank pictures agree whatever was painted.
+    if (!(ringInk > ringBudget))
+      throw new Error(
+        `the ${name} comparison could not see its ring at scale ${scale}: erasing the ring moves the styled draw by a mean RGB error of ${ringInk}, within the budget of ${ringBudget}`,
       );
-      expect(result).toMatchObject({ painted: true, added: 0, retained: true });
-      await probe(marker, "", "painted");
-      await probe(
-        marker,
-        `window.glyphScene.reference(${JSON.stringify(next)});return true`,
-      );
-      const meanRgbError = (await probe(marker, "", "reference")) as number;
-      // The native probe compares against the last picture it kept. Keep the
-      // styled draw, then draw its ring in its paper's colour: what moves is
-      // the ring's ink.
-      await probe(marker, "", "painted");
-      await probe(
-        marker,
-        `window.glyphScene.reference(${JSON.stringify(ringed(attr, "white", "white"))});return true`,
-      );
-      const ringInk = (await probe(marker, "", "reference")) as number;
-      rings.push({ ring: attr, scale, meanRgbError, ringInk });
-    } finally {
-      await probe(marker, "window.glyphScene.close();return true");
-    }
+    observations.push({ ring: attr, scale, meanRgbError, ringInk });
   }
-  // Name every ring whose painted draw left its styled draw, and every ring
-  // the comparison could not have seen: two blank pictures agree.
-  expect(
-    rings.filter(
-      ({ meanRgbError, ringInk }) =>
-        !(meanRgbError < ringBudget && ringInk > ringBudget),
-    ),
-  ).toEqual([]);
-  observations.push(...rings);
   for (const [first, next] of [
     [view(run("A", "green"), run("B", "red")), view(run("👩‍💻", "blue"))],
     [view(run("AB", "gray")), view(run("א", "red"), run("ב", "blue"))],

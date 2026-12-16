@@ -211,7 +211,16 @@ testOnHostedMac(
     await show(
       "await document.fonts.load(getComputedStyle(document.querySelector('main')).fontSize + ' Candybar Powerline', '\uE0B0'); await document.fonts.ready; return true",
     );
-    const glyphs = await verifyGlyphPaint(probe, marker);
+    // The pictures each glyph comparison took go where this run's observations
+    // go, so a failed comparison leaves them behind.
+    const kept = trace || metrics;
+    const glyphs = await verifyGlyphPaint(
+      probe,
+      marker,
+      kept
+        ? { source: assets, destination: path.join(kept, "glyph-pictures") }
+        : undefined,
+    );
     // [LAW:nothing-unseen] The process fixture observes local sampling and
     // output traffic. Only a display capture can speak to presentation.
     const measure = async (effect: string, speed: string) => {
