@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1133",
+      "ref": "refs/pull/1133/merge",
+      "sha": "24918a70267d9abee1261d2fed366a17731ee9f3",
+      "timestamp": "2026-12-16T19:27:32.064Z",
+      "commits": [
+        {
+          "sha": "24918a70267d9abee1261d2fed366a17731ee9f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:25:06Z",
+          "message": "Merge 77286b4f3c0dd3e50bd411dd33aaf8b9620686be into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "77286b4f3c0dd3e50bd411dd33aaf8b9620686be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:24:40-07:00",
+          "message": "fix(render): admit Juiced startup once at the selected renderer\n"
+        },
+        {
+          "sha": "db35df265cd825573797f050d86bc52e308cc572",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:18:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ta0-juiced-glyphs\n"
+        },
+        {
+          "sha": "37831099544c8335acee65ef191dba1a7163bda1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:00:12-07:00",
+          "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1137",
       "ref": "refs/pull/1137/merge",
       "sha": "2440e19b0caf6a16a9b0e04b0fee03e7de280735",
@@ -129,28 +165,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:11:25-07:00",
           "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1133",
-      "ref": "refs/pull/1133/merge",
-      "sha": "cf57cb898549c49f383d547fe682c70c67b3d4c9",
-      "timestamp": "2026-12-16T19:03:05.905Z",
-      "commits": [
-        {
-          "sha": "cf57cb898549c49f383d547fe682c70c67b3d4c9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:01:33-07:00",
-          "message": "Merge 37831099544c8335acee65ef191dba1a7163bda1 into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
-        },
-        {
-          "sha": "37831099544c8335acee65ef191dba1a7163bda1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:00:12-07:00",
-          "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
         }
       ]
     },
