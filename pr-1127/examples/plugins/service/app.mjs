@@ -1,4 +1,5 @@
-import { parse } from "./html.mjs";
+import { parse, pathname, route } from "./html.mjs";
+export { pathname, route };
 
 // [LAW:one-source-of-truth] Both the in-tab host and Node serve these routes.
 // The browser supplies the same index.html that goes into the downloadable kit.
@@ -18,18 +19,6 @@ const page = (title, message) =>
   "</h1><p>" +
   message +
   '</p><a href="/">← Home</a></main>';
-
-// [LAW:one-source-of-truth] Preserve the full location for the preview.
-// The service selects its response by pathname.
-export function route(href, from = home) {
-  const origin = "https://afterglow.local";
-  const base = from.startsWith("/") ? new URL(from, origin) : origin;
-  if (!URL.canParse(href, base)) return href;
-  const url = new URL(href, base);
-  return url.origin === origin ? url.pathname + url.search + url.hash : href;
-}
-
-export const pathname = (location) => location.split(/[?#]/, 1)[0];
 
 // [LAW:parse-dont-validate] Read real anchors, including nested labels, from
 // the served document. Comments, examples and data-href are not destinations.
