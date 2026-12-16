@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1137",
+      "ref": "refs/pull/1137/merge",
+      "sha": "0b82097e1b83a649cba21b0a585f32423e7a8e02",
+      "timestamp": "2026-12-16T19:55:54.087Z",
+      "commits": [
+        {
+          "sha": "0b82097e1b83a649cba21b0a585f32423e7a8e02",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:53:16-07:00",
+          "message": "Merge 6f38c1eef548af0954c8ea5dae239f673488896f into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "6f38c1eef548af0954c8ea5dae239f673488896f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:52:46-07:00",
+          "message": "fix: begin an unrestored file's row at the write that left it\n\nA restoration's row was told only when a later click's retry failed, so\nafter a failed settings write every bar but the clicker's was silent\nuntil someone clicked again. The recovery also kept its own copy of the\ntold-when-its-cause-changes rule, and tracked a restoration by its\ndirectory entry while telling it, and the daemon keying its row, by the\nplanned path.\n\n- remember takes the error that left the restoration pending and tells\n  it, so the row stands from the failed write. A retry that fails the\n  same way tells nothing new, and one that lands clears the row.\n- One teller, toldWhenChanged in foundations/stored-file.ts, serves the\n  stores' toldStanding and the recovery. The cause rule is private to\n  it.\n- A restoration's identity is its directory entry end to end: the\n  teller's subject and the daemon's row key. The row still spells the\n  file as the failed write's own outcome did.\n- The daemon's row-writer takes the error and the two texts, and is the\n  one place that asks whether the write failed.\n"
+        },
+        {
+          "sha": "4d7b5ccd704e00d46700fcb0a8fdbd89b9ff5fb4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:52:37-07:00",
+          "message": "refactor: require a batch's reader and a landing's home\n\nEvery production caller of writeRevisions hands in a reader, and the one\ncaller of performChanges a home, so the optional forms only kept paths\nproduction never takes: a restoration that assumed its file still held\nwhat the batch wrote, and a landing that proved no rebase because it was\nhanded no home.\n\nRevisions.read and performChanges's home are required, and HostWorld's\nhome with it. A test batch names its case with FILES_ONLY, which reads\nthe file where it is, and a rig with no home with NO_HOME. The\nverb-table rig hands its landing the places and no snapshot, so it\nproves no rebased landing, as before.\n"
+        },
+        {
+          "sha": "2ab693f9df90dd5df0547c6defbdee1cdbc42a9c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:27:29-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
+        },
+        {
+          "sha": "edf061ce566a66c18af48e1995879abbd330394a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:21:56-07:00",
+          "message": "fix: say on every bar when a settings restoration fails again\n\nEvery click retries the restorations a failed settings write left\npending. A retry that failed again was swallowed: nothing reached the\nbar or the daemon log, the click went on, and only the next write to\nthat file was refused, without the reason. A config file could stay as\na failed write left it with nobody told why.\n\nThe recovery now tells each retry's standing through the path a store's\nfailed write already takes: the file stands on every bar's warning\nindicator, with why its restoration failed, from the retry that failed\nuntil one lands, and the log says when that began and ended. It is told\nwhen its cause changes, so a click that fails the same way again moves\nno bar and writes no line. The restoration stays pending as before.\n\nA retry whose path can no longer be resolved is told the same way,\nwhere it used to throw into the click that retried it.\n"
+        },
+        {
+          "sha": "395b4cde5dbb3b597767e61064532e5c9d7e9425",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:21:36-07:00",
+          "message": "refactor: require a settings batch's writer, finish and recovery\n\nEvery production caller of performChanges and writeRevisions hands in\nits writer, its last publication and its recovery, so the optional\nparameters only let a caller drop one without saying so: a batch with\nno recovery lost a failed restoration, and the reads carried `?.`.\n\nThey are required now. A turn with no settings commit names its case\nwith NO_FINISH, and a test batch that keeps no restoration names its\ncase with the helpers' NO_RECOVERY. writeRevisions loses its default\nwriter for the same reason.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1134",
       "ref": "refs/pull/1134/merge",
       "sha": "c996da4eb6043f2058cc8d8363dbc4f50d895bda",
@@ -285,35 +335,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:00:12-07:00",
           "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1137",
-      "ref": "refs/pull/1137/merge",
-      "sha": "2440e19b0caf6a16a9b0e04b0fee03e7de280735",
-      "timestamp": "2026-12-16T19:25:22.139Z",
-      "commits": [
-        {
-          "sha": "2440e19b0caf6a16a9b0e04b0fee03e7de280735",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:23:30-07:00",
-          "message": "Merge edf061ce566a66c18af48e1995879abbd330394a into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
-        },
-        {
-          "sha": "edf061ce566a66c18af48e1995879abbd330394a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:21:56-07:00",
-          "message": "fix: say on every bar when a settings restoration fails again\n\nEvery click retries the restorations a failed settings write left\npending. A retry that failed again was swallowed: nothing reached the\nbar or the daemon log, the click went on, and only the next write to\nthat file was refused, without the reason. A config file could stay as\na failed write left it with nobody told why.\n\nThe recovery now tells each retry's standing through the path a store's\nfailed write already takes: the file stands on every bar's warning\nindicator, with why its restoration failed, from the retry that failed\nuntil one lands, and the log says when that began and ended. It is told\nwhen its cause changes, so a click that fails the same way again moves\nno bar and writes no line. The restoration stays pending as before.\n\nA retry whose path can no longer be resolved is told the same way,\nwhere it used to throw into the click that retried it.\n"
-        },
-        {
-          "sha": "395b4cde5dbb3b597767e61064532e5c9d7e9425",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:21:36-07:00",
-          "message": "refactor: require a settings batch's writer, finish and recovery\n\nEvery production caller of performChanges and writeRevisions hands in\nits writer, its last publication and its recovery, so the optional\nparameters only let a caller drop one without saying so: a batch with\nno recovery lost a failed restoration, and the reads carried `?.`.\n\nThey are required now. A turn with no settings commit names its case\nwith NO_FINISH, and a test batch that keeps no restoration names its\ncase with the helpers' NO_RECOVERY. writeRevisions loses its default\nwriter for the same reason.\n"
         }
       ]
     },
