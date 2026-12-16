@@ -142,6 +142,7 @@ private func run() throws {
         return
     }
     guard args.count == 5 else { throw LocationFailure("Expected page, lock, policy, activity") }
+    TestDisplay.requireIsolated()
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     guard NSScreen.main != nil else { throw LocationFailure("No active display") }

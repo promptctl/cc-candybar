@@ -1,7 +1,6 @@
 // The terminal is a real attached tmux PTY. The AppKit fixture supplies its
 // measured screen rectangle. The private daemon and both engines are packaged.
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { daemonArgs } from "../../../src/daemon/acquire";
@@ -11,7 +10,8 @@ import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { paneSessionRecord } from "../../helpers/pane-session-record";
 import {
-  stagePanel,
+  stagePanelWithCover,
+  testOnHostedMac,
   windowStats,
   type TestTerminalPlacement,
 } from "../../helpers/packaged-webkit";
@@ -38,26 +38,17 @@ interface Geometry {
   terminalTop: number;
 }
 
-(process.platform === "darwin" ? test : test.skip)(
+testOnHostedMac(
   "the fitted window follows its terminal while a separate shell keeps receiving fresh status",
   async () => {
     const root = testDir("ccb-checkpoint-");
     const evidence = process.env.CANDYBAR_CHECKPOINT_DIR ?? root;
     fs.mkdirSync(evidence, { recursive: true });
-    const { bundle, assets, probe } = stagePanel(
+    const { bundle, assets, probe } = stagePanelWithCover(
       root,
       sessionProbe("window-session") +
         "\nCandybarSession.captureWindowSession();",
     );
-    fs.writeFileSync(
-      path.join(assets, "fixture-terminal"),
-      "private AppKit terminal",
-    );
-    execFileSync("swiftc", [
-      "bar-window-native/tests/cover/main.swift",
-      "-o",
-      path.join(root, "bin", "fixture-cover"),
-    ]);
     const config = path.join(root, "window.json"),
       remoteConfig = path.join(root, "remote.json");
     const variables = {
@@ -393,6 +384,9 @@ interface Geometry {
       }, "bound WebKit reports unavailability");
       await status("GUI unavailable", { generation });
       expect(await owner("checkpoint-ssh")).toBe(remotePid);
+      // [LAW:verifiable-goals] The replacement needs a presentable surface
+      // for its recording. The normal-level cover check is already complete.
+      fs.writeFileSync(path.join(assets, "fixture-terminal-frontmost"), "");
       fs.renameSync(executable + ".held", executable);
       await eventually(async () => {
         try {
@@ -424,6 +418,18 @@ interface Geometry {
       // The independent fixture uses the same visible rows. Capture the
       // recovered session's updated child before the sibling panel occludes it.
       await fresh("successor-only");
+      // [LAW:no-ambient-temporal-coupling] A fresh terminal reply can arrive
+      // before WebKit presents it. Wait before another panel can cover it.
+      await eventually(
+        async () =>
+          (await probe(
+            "successor-only",
+            `return opener.recordedSession().frames.some(f =>
+              f.session === "after-clear" &&
+              f.dom.flat().map(run => run.text).join("").includes("successor-only"))`,
+          )) === true,
+        "the recovered session presents its own updated label",
+      );
       const sibling = await windowTerminal(
         testDir("ccb-sibling-"),
         "checkpoint",

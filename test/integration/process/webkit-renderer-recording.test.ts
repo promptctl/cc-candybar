@@ -6,12 +6,12 @@ import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { sessionProbe } from "../../helpers/stage-window-replay";
-import { stagePanel } from "../../helpers/packaged-webkit";
+import { stagePanel, testOnHostedMac } from "../../helpers/packaged-webkit";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 import { windowTerminal } from "../../helpers/window-terminal";
 
-(process.platform === "darwin" ? test : test.skip)(
+testOnHostedMac(
   "record a live narrow pending cell and a menu shrunk to the statusline's rows",
   async () => {
     const root = testDir("ccb-replay-");

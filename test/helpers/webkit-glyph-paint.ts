@@ -141,7 +141,7 @@ export async function verifyGlyphPaint(
     text,
     bg,
     attrs,
-    fg: "white",
+    fg: "CanvasText",
     clickable: true,
     action: "choose",
   });
@@ -149,13 +149,14 @@ export async function verifyGlyphPaint(
     rows: [{ role: "bar", runs }],
     nextChangeMs: 0,
   });
-  // Let the ellipse occupy enough of the panel for its corners to be visible.
+  // [LAW:verifiable-goals] Contrast the rounded edge with the panel in
+  // both appearances. White on a light Canvas hid a second outline.
   const ellipse = (bg: string) =>
     view(run(" ".repeat(50), bg, ["encircle"]));
-  const nextEllipse = ellipse("white");
+  const nextEllipse = ellipse("CanvasText");
   await probe(
     marker,
-    `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(ellipse("black"))});return true`,
+    `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(ellipse("Canvas"))});return true`,
   );
   try {
     const result = await probe(

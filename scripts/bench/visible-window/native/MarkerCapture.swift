@@ -135,6 +135,8 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
 }
 
 func observeWindow(_ id: CGWindowID, sampleColors: Bool = false, displayID: UInt32? = nil) {
+    // ScreenCaptureKit can put up a permission dialog before the first sample.
+    TestDisplay.requireIsolated()
     guard #available(macOS 14.0, *) else {
         writeMessage(["kind":"captureUnavailable","reason":"Display-link capture requires macOS 14"])
         return
