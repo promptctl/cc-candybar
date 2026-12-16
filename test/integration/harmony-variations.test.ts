@@ -1,16 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  ColorDepth,
-  Oklch,
-  getThemePalette,
-  resolveColorRef,
-} from "@promptctl/rich-js";
+import { Oklch } from "@promptctl/rich-js";
 import { startBar } from "../../scripts/lib/drive-bar";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { GLOBAL_FIELDS } from "../../src/config/globals-fields";
-import { HARMONY_SCHEMES, decorRole } from "../../src/themes/harmony";
 import { controlOptions } from "../../src/config/setting-control";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { textOf, type Frame } from "../../src/render/frame";
@@ -36,23 +30,19 @@ test("the Tokyo Night example draws split at startup and every knob on the harmo
   try {
     const split = await bar.render();
     expect(textOf(split)).toContain("40°");
-    const p = getThemePalette("tokyo-night")!;
-    // The window of the middle shade on a harmony hue: each rung is fitted
-    // clear of the alerts on its own, so each resolves its own role.
-    const ladder = (hue: Parameters<typeof decorRole>[1]) =>
-      (["-darken-1", "", "-lighten-1"] as const).map(
-        (s) =>
-          resolveColorRef(p, decorRole(p, hue, ColorDepth.TRUECOLOR, s) + s)
-            .hex,
-      );
-    const { hues } = HARMONY_SCHEMES["harmony-split"];
-    // The door, rate and interaction controls occupy the first three places.
-    // Place 3 starts hue 1 and holds it for the run of three.
-    const [branch, review, build, checks, deploy] = backgrounds(split);
-    for (const bg of [branch, review, build])
-      expect(ladder(hues[1]!)).toContain(bg);
-    expect(new Set([branch, review, build]).size).toBeGreaterThan(1);
-    for (const bg of [checks, deploy]) expect(ladder(hues[2]!)).toContain(bg);
+    // docs/harmony.md's table: the door, rate and interaction controls occupy
+    // the first three places, so place 3 starts hue 1 and holds it for the
+    // run of three while its shade changes.
+    expect(backgrounds(split).map((bg) => truecolorOf(bg).hex)).toEqual([
+      "#f2935c",
+      "#db7f4a",
+      "#f2935c",
+      "#caca58",
+      "#b4b544",
+    ]);
+    // Places 0–2, the built-in controls, wear hue 0: split's first spoke,
+    // primary −40°.
+    expect(truecolorOf(runUnder(split, "☝")?.bg).hex).toBe("#93c3ff");
     // Spread, count and run each re-tune split itself.
     const spread = await bar.click("▶", 1);
     expect(spread.refused).toBeNull();
@@ -81,12 +71,58 @@ test("the Tokyo Night example draws split at startup and every knob on the harmo
     const effect = await bar.click("▶", 4);
     expect(effect.refused).toBeNull();
     expect(textOf(effect.rendered)).not.toContain("✨ none");
-    // Another scheme picked from the menu wears the same knobs.
-    await bar.click("schemes");
+    // The menu draws its items on the first hue's ladder: split's first
+    // spoke, primary −67.5° at four hues 45° apart.
+    const opened = await bar.click("schemes");
+    expect(truecolorOf(runUnder(opened.rendered, "duo")?.bg).hex).toBe(
+      "#3dbcf4",
+    );
+    // Another scheme picked from the menu wears the same knobs: stepping
+    // one back re-tunes it.
     const analog = await bar.click("harmony-analogous");
     expect(analog.refused).toBeNull();
     expect(backgrounds(analog.rendered)).not.toEqual(
       backgrounds(effect.rendered),
+    );
+    const fewer = await bar.click("◀", 2);
+    expect(textOf(fewer.rendered)).toContain("×3");
+    expect(backgrounds(fewer.rendered)).not.toEqual(
+      backgrounds(analog.rendered),
+    );
+  } finally {
+    await bar.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("🌈 puts a bar on another variation into a harmony scheme the knobs then shape", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ccb-harmony-pick-"));
+  const config = join(dir, "config.json5");
+  writeFileSync(
+    config,
+    JSON.stringify({
+      globals: { palette: "tokyo-night", variation: "accent" },
+      segments: Object.fromEntries(
+        markers.map((template) => [template, { template }]),
+      ),
+      root: { v: [{ h: markers }, "harmony"] },
+    }),
+  );
+  const bar = await startBar(
+    { config, cwd: dir, width: 160, rows: 40, ssh: false, shell: WORKER_SHELL },
+    startHeldBarDaemon(() => heldClock(new Date(0), reportingClock)),
+  );
+  try {
+    const accent = await bar.render();
+    const opened = await bar.click("🌈 ▸");
+    expect(opened.refused).toBeNull();
+    const triad = await bar.click("harmony-triad");
+    expect(triad.refused).toBeNull();
+    expect(backgrounds(triad.rendered)).not.toEqual(backgrounds(accent));
+    const turned = await bar.click("▶", 2);
+    expect(textOf(turned.rendered)).toContain("×4");
+    expect(backgrounds(turned.rendered)).not.toEqual(
+      backgrounds(triad.rendered),
     );
   } finally {
     await bar.stop();

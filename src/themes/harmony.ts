@@ -12,15 +12,12 @@ import {
 } from "@promptctl/rich-js";
 import { memoPerPalette } from "./palette-memo.js";
 import type { Lineage, RoleShade, RunLength, Variation } from "./decor.js";
-
-import { FAN_SETTINGS, type FanSettings } from "./harmony-settings.js";
+import type { FanSettings } from "./harmony-settings.js";
 
 export type RootHue = "primary" | "secondary" | "accent";
 // A scheme's point: a turn of primary round the hue wheel, or a place on the
 // theme's own primary → secondary → accent arc.
 type SchemePoint = `turn-${number}` | keyof typeof ARC;
-// One spoke of the fan the knobs lay over a point: spread, count, spoke index.
-export type HarmonyPoint = `${SchemePoint}/fan-${number}-${number}-${number}`;
 type Suffix = "" | `-${Exclude<RoleShade, "base">}`;
 type PaletteHue = RootHue | `${RootHue}-${HarmonyHue}`;
 
@@ -132,36 +129,29 @@ function closest(at: Wheel, turn: number): Sample {
   return best;
 }
 
-const fanSamples = memoPerPalette<readonly Sample[]>();
-const spoke = (i: number, count: number, spread: number) =>
-  (i - (count - 1) / 2) * spread;
-// [LAW:one-type-per-behavior] Every harmony hue is a spoke of a fan round a
-// centre on one root's wheel; a scheme's plain point is a fan of one spoke.
-interface Fan {
-  readonly root: RootHue;
-  readonly centre: number;
-  readonly spread: number;
-  readonly count: number;
-}
-function fitFan(
+const fitted = memoPerPalette<readonly Sample[]>();
+// [LAW:one-type-per-behavior] Every harmony hue is fitted as one of a set of
+// turns on one root's wheel: the spokes a scheme lays on that root. Fitting
+// them together keeps them distinct and in angular order, so two points'
+// fans that come near each other still draw different colours.
+function fitTurns(
   p: Palette,
-  fan: Fan,
+  root: RootHue,
+  turns: readonly number[],
   depth: ColorDepth,
   suffix: Suffix,
 ): readonly Sample[] {
-  const { root, centre, spread, count } = fan;
-  const key = `${root}/${centre}/${spread}/${count}/${depth}/${suffix}`;
-  return fanSamples(p, key, () => {
+  return fitted(p, `${root}/${turns.join(",")}/${depth}/${suffix}`, () => {
     const at = wheel(p, root, depth, suffix);
-    const turns =
+    // Anchor every rung on the set fitted at truecolour, then turn the same
+    // rich-js rung only as far as its displayed colour needs at this depth.
+    const anchored =
       depth === ColorDepth.TRUECOLOR && suffix === ""
-        ? Array.from({ length: count }, (_, i) =>
-            wrap(centre + spoke(i, count, spread)),
-          )
-        : fitFan(p, fan, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
-    const unique = [...new Set(turns)].sort((a, b) => a - b);
+        ? turns
+        : fitTurns(p, root, turns, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
+    const unique = [...new Set(anchored)].sort((a, b) => a - b);
     // Cut the circle in the largest empty arc. Exactly coincident spokes
-    // in a fan spanning a full turn are the same hue by construction.
+    // are the same hue by construction.
     const gaps = unique.map((t, i) =>
       wrap(unique[(i + 1) % unique.length]! - t),
     );
@@ -172,7 +162,7 @@ function fitFan(
     const position = (s: Sample) =>
       wrap((s.hue === undefined ? s.turn : s.hue - origin) - cut);
     // Prefer the original spacing. A common correction of up to one alert
-    // margin retains the fan's angles without moving it across the palette.
+    // margin retains the spokes' angles without moving them across the palette.
     for (const offset of offsets(ALERT_MARGIN)) {
       const samples = order.map((t) => at(t + offset));
       if (
@@ -183,7 +173,7 @@ function fitFan(
             (i === 0 || position(s) > position(samples[i - 1]!)),
         )
       ) {
-        return turns.map((t) => samples[order.indexOf(t)]!);
+        return anchored.map((t) => samples[order.indexOf(t)]!);
       }
     }
     // The terminal may collapse several spokes onto one slot. Fit the
@@ -225,48 +215,7 @@ function fitFan(
       last = pick;
       return choices[pick]!;
     });
-    return turns.map((t) => selected[order.indexOf(t)]!);
-  });
-}
-
-// Where a scheme point sits: the root whose wheel it turns, and how far.
-// An arc point between two roots turns the chromatic one to their OKLCH
-// midpoint along the shorter arc.
-function centreOf(
-  p: Palette,
-  point: SchemePoint,
-): { root: RootHue; turn: number } {
-  if (point.startsWith("turn-"))
-    return { root: "primary", turn: Number(point.slice("turn-".length)) };
-  const [a, b] = ARC[point as keyof typeof ARC];
-  const from = Oklch.fromRgba(p.get(a)),
-    to = Oklch.fromRgba(p.get(b));
-  const root = from.c < ACHROMATIC ? b : a;
-  return { root, turn: from.mix(to, 0.5).h - Oklch.fromRgba(p.get(root)).h };
-}
-
-const roles = memoPerPalette<PaletteHue>();
-export function decorRole(
-  p: Palette,
-  hue: RootHue | HarmonyPoint,
-  depth: ColorDepth = ColorDepth.TRUECOLOR,
-  suffix: Suffix = "",
-): PaletteHue {
-  if (hue === "primary" || hue === "secondary" || hue === "accent") return hue;
-  return roles(p, `${hue}|${depth}|${suffix}`, () => {
-    const [point, spokeOf] = hue.split("/fan-") as [SchemePoint, string];
-    const [spread, count, index] = spokeOf.split("-").map(Number);
-    const { root, turn } = centreOf(p, point);
-    // An achromatic root has no hue to turn, so it keeps its own ladder.
-    if (polar(p.get(root)).hue === undefined) return root;
-    // Anchor every rung on the fan fitted at truecolour, then turn the same
-    // rich-js rung only as far as its displayed colour needs at this depth.
-    return fitFan(
-      p,
-      { root, centre: turn, spread: spread!, count: count! },
-      depth,
-      suffix,
-    )[index!]!.role;
+    return anchored.map((t) => selected[order.indexOf(t)]!);
   });
 }
 
@@ -295,34 +244,135 @@ const SCHEME_POINTS = {
   ],
 } as const satisfies Record<string, readonly SchemePoint[]>;
 export type HarmonyName = keyof typeof SCHEME_POINTS;
+export const HARMONY_NAMES = Object.keys(
+  SCHEME_POINTS,
+) as readonly HarmonyName[];
 export const isHarmonyName = (name: string): name is HarmonyName =>
   Object.hasOwn(SCHEME_POINTS, name);
 
+// One spoke of a scheme under the knobs. Spokes go spoke by spoke, each
+// visiting every point, so spoke `index` is spoke ⌊index / points⌋ of point
+// `index mod points`.
+interface Spoke {
+  readonly scheme: HarmonyName;
+  readonly spread: number;
+  readonly count: number;
+  readonly index: number;
+}
+export type HarmonyPoint = `${HarmonyName}/${number}/${number}/${number}`;
+// [LAW:parse-dont-validate] A spoke travels the decor as a string, because
+// hues key its memos. The spelling and its parse sit together, and the parse
+// refuses a string no spoke spells.
+const spokeHue = ({ scheme, spread, count, index }: Spoke): HarmonyPoint =>
+  `${scheme}/${spread}/${count}/${index}`;
+function parseSpoke(hue: HarmonyPoint): Spoke {
+  const [scheme = "", ...numbers] = hue.split("/");
+  const [spread, count, index] = numbers.map(Number);
+  if (
+    !isHarmonyName(scheme) ||
+    numbers.length !== 3 ||
+    !(spread! >= 0) ||
+    !Number.isInteger(count) ||
+    !Number.isInteger(index) ||
+    !(index! >= 0 && index! < count! * SCHEME_POINTS[scheme].length)
+  )
+    throw new Error(`not a harmony spoke: ${hue}`);
+  return { scheme, spread: spread!, count: count!, index: index! };
+}
+
+// Where a scheme point sits: the root whose wheel it turns, and how far.
+// An arc point between two roots turns the chromatic one to their OKLCH
+// midpoint along the shorter arc.
+function centreOf(
+  p: Palette,
+  point: SchemePoint,
+): { root: RootHue; turn: number } {
+  if (point.startsWith("turn-"))
+    return { root: "primary", turn: Number(point.slice("turn-".length)) };
+  const [a, b] = ARC[point as keyof typeof ARC];
+  const from = Oklch.fromRgba(p.get(a)),
+    to = Oklch.fromRgba(p.get(b));
+  const root = polar(p.get(a)).hue === undefined ? b : a;
+  return { root, turn: from.mix(to, 0.5).h - Oklch.fromRgba(p.get(root)).h };
+}
+
+// Every spoke of a scheme in lineage order: the turn it asks of its root.
+const spokeOffset = (i: number, count: number, spread: number) =>
+  (i - (count - 1) / 2) * spread;
+function schemeSpokes(
+  p: Palette,
+  { scheme, spread, count }: Omit<Spoke, "index">,
+): ReadonlyArray<{ readonly root: RootHue; readonly turn: number }> {
+  const centres = SCHEME_POINTS[scheme].map((point) => centreOf(p, point));
+  return Array.from({ length: count }, (_, i) =>
+    centres.map(({ root, turn }) => ({
+      root,
+      turn: wrap(turn + spokeOffset(i, count, spread)),
+    })),
+  ).flat();
+}
+
+const roles = memoPerPalette<PaletteHue>();
+export function decorRole(
+  p: Palette,
+  hue: RootHue | HarmonyPoint,
+  depth: ColorDepth = ColorDepth.TRUECOLOR,
+  suffix: Suffix = "",
+): PaletteHue {
+  if (hue === "primary" || hue === "secondary" || hue === "accent") return hue;
+  return roles(p, `${hue}|${depth}|${suffix}`, () => {
+    const spoke = parseSpoke(hue);
+    const spokes = schemeSpokes(p, spoke);
+    const { root } = spokes[spoke.index]!;
+    // An achromatic root has no hue to turn, so it keeps its own ladder.
+    if (polar(p.get(root)).hue === undefined) return root;
+    const shared = spokes.filter((s) => s.root === root);
+    return fitTurns(
+      p,
+      root,
+      shared.map((s) => s.turn),
+      depth,
+      suffix,
+    )[shared.indexOf(spokes[spoke.index]!)]!.role;
+  });
+}
+
 // [LAW:dataflow-not-control-flow] The knobs shape every scheme the same way:
-// each point becomes a fan of `count` hues `spread` degrees apart, centred on
-// it, and a row holds each hue for `run` places. The hues go spoke by spoke,
-// each spoke visiting every point, so a short row already walks the scheme.
+// each point asks for a fan of `count` hues `spread` degrees apart, centred
+// on it, and a row holds each hue for `run` places. The spokes a scheme lays
+// on one root are fitted together, so they stay distinct and in order there,
+// moved as far as the alert margin and the terminal's depth need. A point on
+// an achromatic root keeps that root's own ladder whatever the knobs.
 // Analogous is the scheme of one point: the plain fan.
+// [LAW:one-type-per-behavior] A menu walks the same sequence as the bar,
+// advancing one hue per disclosure depth.
 // [LAW:no-shared-mutable-globals] One immutable variation per scheme and
-// knob values. Stable identity lets unchanged placements keep their drawing.
+// knob values, owned here. Stable identity lets unchanged placements keep
+// their drawing.
 const built = new Map<string, Variation>();
 export function harmonyVariation(
-  name: HarmonyName,
+  scheme: HarmonyName,
   { harmonySpread, harmonyCount, harmonyRun }: FanSettings,
 ): Variation {
-  const key = `${name}/${harmonySpread}/${harmonyCount}/${harmonyRun}`;
+  // [LAW:one-source-of-truth] A fan of one spoke has no neighbour to stand
+  // apart from, so every spread draws the same look and is the same variation.
+  const spread = harmonyCount > 1 ? harmonySpread : 0;
+  const key = `${scheme}/${spread}/${harmonyCount}/${harmonyRun}`;
   let variation = built.get(key);
   if (variation === undefined) {
-    const hues = Array.from({ length: harmonyCount }, (_, i) =>
-      SCHEME_POINTS[name].map(
-        (point): HarmonyPoint =>
-          `${point}/fan-${harmonySpread}-${harmonyCount}-${i}`,
-      ),
-    ).flat() as unknown as Lineage;
+    const hue = (index: number) =>
+      spokeHue({ scheme, spread, count: harmonyCount, index });
+    const total = harmonyCount * SCHEME_POINTS[scheme].length;
+    const hues: Lineage = [
+      hue(0),
+      ...Array.from({ length: total - 1 }, (_, i) => hue(i + 1)),
+    ];
     variation = {
       hues,
       open: hues,
-      // The settings boundary admitted the integer run in 2..8.
+      // [LAW:types-are-the-program] exception: the loader's integer domain
+      // from FAN_SETTINGS is the one enforcer of a run in 2..8; the knobs
+      // arrive as numbers.
       run: harmonyRun as RunLength,
       keystones: [],
       lightWithHue: true,
@@ -332,34 +382,11 @@ export function harmonyVariation(
   return variation;
 }
 
-// The knob values, interned, so a render that reads them unchanged hands on
-// the same object and nothing downstream sees a changed look.
-const knobs = new Map<string, FanSettings>();
-export function harmonyKnobs({
-  harmonySpread,
-  harmonyCount,
-  harmonyRun,
-}: FanSettings): FanSettings {
-  const key = `${harmonySpread}/${harmonyCount}/${harmonyRun}`;
-  let held = knobs.get(key);
-  if (held === undefined) {
-    held = { harmonySpread, harmonyCount, harmonyRun };
-    knobs.set(key, held);
-  }
-  return held;
-}
-
-const RESTING_KNOBS = harmonyKnobs({
-  harmonySpread: FAN_SETTINGS.harmonySpread.floor,
-  harmonyCount: FAN_SETTINGS.harmonyCount.floor,
-  harmonyRun: FAN_SETTINGS.harmonyRun.floor,
-});
-
-// Every scheme at the knobs' resting values: the catalogue a preview or a
-// table of variations reads. A render builds its own at its knobs.
-export const HARMONY_SCHEMES = Object.fromEntries(
-  Object.keys(SCHEME_POINTS).map((name) => [
+// [LAW:one-source-of-truth] Each scheme's entry of the variation catalogue:
+// the variation the draw's knobs make of it, read only when it is worn.
+export const HARMONY_VARIATIONS = Object.fromEntries(
+  HARMONY_NAMES.map((name) => [
     name,
-    harmonyVariation(name as HarmonyName, RESTING_KNOBS),
+    (knobs: () => FanSettings) => harmonyVariation(name, knobs()),
   ]),
-) as Record<HarmonyName, Variation>;
+) as Record<HarmonyName, (knobs: () => FanSettings) => Variation>;

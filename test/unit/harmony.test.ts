@@ -15,9 +15,10 @@ import {
   type Variation,
 } from "../../src/themes/decor";
 import {
-  HARMONY_SCHEMES,
+  HARMONY_NAMES,
   harmonyVariation,
   type HarmonyName,
+  type HarmonyPoint,
 } from "../../src/themes/harmony";
 
 import { cell } from "../helpers/decor-vocabulary";
@@ -68,6 +69,7 @@ const knobs = (
 });
 // A count of one lays no fan over a point: the plain scheme.
 const plain = (name: HarmonyName) => harmonyVariation(name, knobs(40, 1));
+const rest = knobs(40, 3, 3);
 
 test("plain harmonies step through their own angles and both palette arcs take the short way", () => {
   const p = paletteWithRoots(350, 30, 310);
@@ -101,20 +103,61 @@ test("the knobs lay a fan over every point of a scheme, spoke by spoke", () => {
   expect(harmonyVariation("harmony-square", knobs(20, 2, 5)).run).toBe(5);
 });
 
-test.each(Object.keys(HARMONY_SCHEMES) as HarmonyName[])(
-  "every knob changes what %s draws",
-  (name) => {
-    const p = getThemePalette("tokyo-night")!;
-    const rest = knobs(40, 3, 3);
-    const drawn = (k: ReturnType<typeof knobs>) => {
-      const v = harmonyVariation(name, k);
-      return [baseColours(p, v).map((c) => c.hex), v.run];
-    };
-    for (const turned of [knobs(45, 3, 3), knobs(40, 4, 3), knobs(40, 3, 4)])
-      expect(drawn(turned)).not.toEqual(drawn(rest));
-    expect(harmonyVariation(name, rest).lightWithHue).toBe(true);
+test("at the resting knobs a scheme fans each point 40 degrees either side", () => {
+  const p = paletteWithRoots(350, 30, 310);
+  measured(p, harmonyVariation("harmony-analogous", rest), [310, 350, 30]);
+  measured(
+    p,
+    harmonyVariation("harmony-triad", rest),
+    [310, 70, 190, 350, 110, 230, 30, 150, 270],
+  );
+});
+
+test.each(["tokyo-night", "dracula", "nord"])(
+  "on %s two points' fans that come near each other still draw distinct hues",
+  (theme) => {
+    const p = getThemePalette(theme)!;
+    // The arc's points sit on three different roots' wheels; every other
+    // scheme lays all its spokes on primary's.
+    for (const name of HARMONY_NAMES.filter((n) => n !== "harmony-arc")) {
+      const v = harmonyVariation(name, rest);
+      const hexes = baseColours(p, v).map((c) => c.hex);
+      expect([name, new Set(hexes).size]).toEqual([name, v.hues.length]);
+    }
   },
 );
+
+test.each(HARMONY_NAMES)(
+  "at one hue per point the spread knob leaves %s as it is",
+  (name) => {
+    const p = getThemePalette("tokyo-night")!;
+    const drawn = (spread: number) =>
+      baseColours(p, harmonyVariation(name, knobs(spread, 1))).map(
+        (c) => c.hex,
+      );
+    expect(drawn(5)).toEqual(drawn(90));
+  },
+);
+
+test("a hue no spoke of its scheme spells is refused by name", () => {
+  const p = getThemePalette("tokyo-night")!;
+  // Split has three points, so three hues per point make spokes 0..8.
+  const hue = "harmony-split/40/3/9" as HarmonyPoint;
+  expect(() => decorEntryColour(p, { hue, shade: "base" })).toThrow(
+    "not a harmony spoke: harmony-split/40/3/9",
+  );
+});
+
+test.each(HARMONY_NAMES)("every knob changes what %s draws", (name) => {
+  const p = getThemePalette("tokyo-night")!;
+  const drawn = (k: ReturnType<typeof knobs>) => {
+    const v = harmonyVariation(name, k);
+    return [baseColours(p, v).map((c) => c.hex), v.run];
+  };
+  for (const turned of [knobs(45, 3, 3), knobs(40, 4, 3), knobs(40, 3, 4)])
+    expect(drawn(turned)).not.toEqual(drawn(rest));
+  expect(harmonyVariation(name, rest).lightWithHue).toBe(true);
+});
 
 test("ascending, centred fan spokes and rich-js ladders include the even-count and wrapped cases", () => {
   const p = paletteWithRoots(250, 20, 70);
@@ -122,8 +165,6 @@ test("ascending, centred fan spokes and rich-js ladders include the even-count a
     harmonyVariation("harmony-analogous", knobs(spread, count));
   measured(p, fan(4, 25), [212.5, 237.5, 262.5, 287.5]);
   measured(p, fan(7, 90), [340, 70, 160, 250, 340, 70, 160]);
-  // Catalogue previews and live settings reuse the same cached variation at rest.
-  expect(fan(3, 40)).toBe(HARMONY_SCHEMES["harmony-analogous"]);
   const split = plain("harmony-split").hues[1]!;
   const shades = [
     "darken-3",
@@ -155,8 +196,8 @@ test.each(["tokyo-night", "dracula", "nord"])(
     const alerts = [...HUE_LOCKED_ROOTS].map(
       (role) => Oklch.fromRgba(resolveColorRef(p, role)).h,
     );
-    for (const v of Object.values(HARMONY_SCHEMES)) {
-      for (const colour of baseColours(p, v)) {
+    for (const name of HARMONY_NAMES) {
+      for (const colour of baseColours(p, harmonyVariation(name, rest))) {
         const { h } = Oklch.fromRgba(colour);
         for (const alert of alerts)
           expect(angle(h, alert)).toBeGreaterThanOrEqual(20);
@@ -173,7 +214,7 @@ test.each([
   (name, shade, index, depth) => {
     const palette = getThemePalette(name)!;
     const decor = {
-      variation: HARMONY_SCHEMES["harmony-split"],
+      variation: harmonyVariation("harmony-split", rest),
       shade: SHADES[shade],
     };
     const { tint } = decorationFor(

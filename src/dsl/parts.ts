@@ -240,6 +240,12 @@ function unwrap<T>(answer: Answer<T>): T {
 // [LAW:one-type-per-behavior] A value no template computes, read as a part is.
 const always = <T>(value: T): Derived<T> => ({ read: () => value });
 
+const sameKnobs = sameBy<FanSettings>({
+  harmonySpread: is,
+  harmonyCount: is,
+  harmonyRun: is,
+});
+
 const sameLook = sameBy<RenderLook>({
   basePalette: is,
   palette: is,
@@ -274,8 +280,12 @@ export class ViewParts {
     deep: false,
     equals: (a, b) => a !== undefined && b !== undefined && sameLook(a, b),
   });
-  private readonly knobs = observable.box<FanSettings>(undefined, {
+  // [LAW:one-source-of-truth] The draw's harmony knobs, compared by value so
+  // a draw that leaves them alone changes nothing that reads them. Published
+  // with the look, which the layout reads first.
+  private readonly knobs = observable.box<FanSettings | undefined>(undefined, {
     deep: false,
+    equals: (a, b) => a !== undefined && b !== undefined && sameKnobs(a, b),
   });
   private readonly layout: Derived<PreviewRows>;
   // [LAW:no-ambient-temporal-coupling] A globals rule is evaluated before the

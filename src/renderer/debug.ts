@@ -51,7 +51,7 @@ import {
   type BuildLineOptions,
   type ColorCompatibility,
 } from "../render/strip.js";
-import { HARMONY_SCHEMES } from "../themes/harmony.js";
+import { isHarmonyName } from "../themes/harmony.js";
 import {
   supportsHarmonySettings,
   isHarmonySetting,
@@ -348,7 +348,7 @@ function legacyGlobals(globals: Globals): Globals {
         !(
           key === "variation" &&
           typeof value === "string" &&
-          Object.hasOwn(HARMONY_SCHEMES, value)
+          isHarmonyName(value)
         ),
     ),
   );

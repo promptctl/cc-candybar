@@ -162,7 +162,6 @@ import {
 } from "../config/loader/projections.js";
 import { valueReads } from "../config/loader/value-reads.js";
 import { SEGMENT_TEMPLATE_FIELDS } from "../config/loader/plugins.js";
-import { harmonyKnobs } from "../themes/harmony.js";
 import {
   barRoot,
   bandRoot,
@@ -1359,7 +1358,8 @@ export function drawDsl(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- held for its disposal
   using _bound = bindRender(compiled.menuRuntime.action, parts.binding);
   const { preset, transitions } = selection;
-  const knobs = harmonyKnobs(selection);
+  const { harmonySpread, harmonyCount, harmonyRun } = selection;
+  const knobs = { harmonySpread, harmonyCount, harmonyRun };
   const readKnobs = () => knobs;
   const decor: Decor = {
     variation: variationFor(selection.variation, readKnobs),

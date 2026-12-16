@@ -1,5 +1,6 @@
-// The knobs of the fan laid over every harmony scheme's points, used by
-// config, session migration and rendering. A count of 1 is the plain scheme.
+// The knobs of the fan laid over every harmony scheme's points: their
+// domains for the config and the bar's steppers, and their values for the
+// render. A count of 1 is the plain scheme.
 export const FAN_SETTINGS = {
   harmonySpread: { min: 5, max: 90, step: 5, floor: 40 },
   harmonyCount: { min: 1, max: 7, step: 1, floor: 3 },

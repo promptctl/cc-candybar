@@ -20,7 +20,7 @@ import {
   relativeLuminance,
 } from "@promptctl/rich-js";
 import {
-  VARIATIONS,
+  variationFor,
   SHADES,
   DECOR_HUES,
   bandFor,
@@ -45,6 +45,7 @@ import {
   row,
   shownAt,
 } from "../test/helpers/decor-vocabulary";
+import { atRest } from "../test/helpers/decor";
 
 /** A decor whose menus open in `hue` at every depth, at dial position `shade`: every band a bar can open is one of these at depth 0. */
 const openIn = (hue: DecorHue, shade: ShadeName): Decor => ({
@@ -63,7 +64,7 @@ describe("done-when: a decorated cell's text clears the text floor on every them
         for (const shade of SHADE_NAMES) {
           // The variations' rows between them reach every decorative hue.
           for (const variation of VARIATION_NAMES) {
-            const decor: Decor = { variation: VARIATIONS[variation], shade: SHADES[shade] };
+            const decor: Decor = { variation: variationFor(variation, atRest), shade: SHADES[shade] };
             for (const address of [[row(0, 2), cell(1, 4)], [row(1, 2), cell(2, 4)]]) {
               const entry = decorEntryFor(palette, decor, address, drawnAt);
               const { hue } = entry;
@@ -144,7 +145,7 @@ describe("done-when: text on a state cell is contrast-chosen and clears the text
       const poles = [palette.get("background"), palette.get("foreground")];
       const cells = [
         ...SHADE_NAMES.flatMap((shade) =>
-          [...VARIATIONS.duo.hues, ...VARIATIONS.accent.hues]
+          [...variationFor("duo", atRest).hues, ...variationFor("accent", atRest).hues]
             .flatMap((hue) => SHADES[shade].tones.map((tone) => ({ hue, shade: tone })))
             .map((entry) => decorEntryColour(palette, entry)),
         ),

@@ -36,13 +36,7 @@ import {
   type ColorRgba,
   type Palette,
 } from "@promptctl/rich-js";
-import {
-  HARMONY_SCHEMES,
-  decorRole,
-  harmonyVariation,
-  isHarmonyName,
-  type HarmonyPoint,
-} from "./harmony.js";
+import { HARMONY_VARIATIONS, decorRole, type HarmonyPoint } from "./harmony.js";
 import type { FanSettings } from "./harmony-settings.js";
 import { memoPerPalette } from "./palette-memo.js";
 import { is, sameBy, sameEach } from "../utils/same.js";
@@ -346,23 +340,34 @@ const OPEN_LINEAGES = {
   alternate: ["primary", "secondary"],
 } as const satisfies Record<string, Lineage>;
 
+/**
+ * A variation as the draw's harmony knobs make it. A harmony scheme is built
+ * from them; every other variation is one fixed value and never reads them,
+ * so a derived view that wears none of the schemes does not depend on them.
+ */
+type VariationOf = (knobs: () => FanSettings) => Variation;
+const fixed =
+  (variation: Variation): VariationOf =>
+  () =>
+    variation;
+
 type TuningName =
   `${keyof typeof KEYSTONE_PLACEMENTS}-${keyof typeof OPEN_LINEAGES}`;
 
 // Every keystone placement under every lineage: `door-primary`, `ends-alternate`, …
 // Trial tunings of the accent variation (brandon-menus-sjhy.4fi): marked 🧪
 // in every list of the variations.
-function tunings(): Record<TuningName, Variation> {
+function tunings(): Record<TuningName, VariationOf> {
   const rows = Object.entries(KEYSTONE_PLACEMENTS).flatMap(([at, keystones]) =>
     Object.entries(OPEN_LINEAGES).map(
       ([into, open]) =>
         [
           `${at}-${into}`,
-          { hues: ["secondary"], run: WHOLE_ROW, keystones, open },
+          fixed({ hues: ["secondary"], run: WHOLE_ROW, keystones, open }),
         ] as const,
     ),
   );
-  return Object.fromEntries(rows) as unknown as Record<TuningName, Variation>;
+  return Object.fromEntries(rows) as unknown as Record<TuningName, VariationOf>;
 }
 
 const TUNINGS = tunings();
@@ -376,27 +381,32 @@ const TUNINGS = tunings();
  * holds across two seams before it does.
  */
 export const VARIATIONS = {
-  accent: { hues: ["secondary", "accent"], run: WHOLE_ROW, ...OPENS_TODAY },
-  duo: { hues: ["primary", "secondary"], run: WHOLE_ROW, ...OPENS_TODAY },
-  mono: { hues: ["primary"], run: WHOLE_ROW, ...OPENS_TODAY },
-  alt: { hues: ["secondary", "accent"], run: 3, ...OPENS_TODAY },
+  accent: fixed({
+    hues: ["secondary", "accent"],
+    run: WHOLE_ROW,
+    ...OPENS_TODAY,
+  }),
+  duo: fixed({
+    hues: ["primary", "secondary"],
+    run: WHOLE_ROW,
+    ...OPENS_TODAY,
+  }),
+  mono: fixed({ hues: ["primary"], run: WHOLE_ROW, ...OPENS_TODAY }),
+  alt: fixed({ hues: ["secondary", "accent"], run: 3, ...OPENS_TODAY }),
   // Trial tunings of the accent variation (brandon-menus-sjhy.4fi): one row
   // per keystone placement and open-menu lineage. Every closed cell wears
   // `secondary` but the keystones, which wear the accent, and no depth of an
   // open menu wears it.
   ...TUNINGS,
-  ...HARMONY_SCHEMES,
-} as const satisfies Record<string, Variation>;
+  ...HARMONY_VARIATIONS,
+} as const satisfies Record<string, VariationOf>;
 export type VariationName = keyof typeof VARIATIONS;
 // [LAW:single-enforcer] The variation a name wears under the draw's harmony
-// knobs: every harmony scheme is built from them, the bar's and a placement's
-// alike. The other variations have no knobs and never read them, so a derived
-// view that wears none of the schemes does not depend on the knobs.
+// knobs, the bar's and a placement's alike.
 export const variationFor = (
   name: VariationName,
   knobs: () => FanSettings,
-): Variation =>
-  isHarmonyName(name) ? harmonyVariation(name, knobs()) : VARIATIONS[name];
+): Variation => VARIATIONS[name](knobs);
 
 export const TRIAL_VARIATION_NAMES = Object.keys(
   TUNINGS,
@@ -1647,9 +1657,9 @@ const sameBandRegion = sameBy<Extract<Region, { kind: "band" }>>({
 
 /**
  * What a placement wears of the decor in place of its region's: its own
- * variation and shade, each absent where it follows the bar's. Both are
- * entries of VARIATIONS and SHADES, so a region it wears is one place with
- * every other region dealt the same entries (`sameDecor`).
+ * variation and shade, each absent where it follows the bar's. Both come
+ * from VARIATIONS and SHADES under the draw's knobs, so a region it wears is
+ * one place with every other region dealt the same entries (`sameDecor`).
  */
 export interface Wear {
   readonly variation?: Variation;
