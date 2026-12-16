@@ -212,15 +212,21 @@ testOnHostedMac(
       "await document.fonts.load(getComputedStyle(document.querySelector('main')).fontSize + ' Candybar Powerline', '\uE0B0'); await document.fonts.ready; return true",
     );
     // The pictures each glyph comparison took go where this run's observations
-    // go, so a failed comparison leaves them behind.
+    // go. A run with no such place keeps them only if it fails.
+    const picturesOfAFailure = () => {
+      const made = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-glyph-pictures-"));
+      atTestEnd(`the glyph pictures in ${made}`, () => {
+        if (completed) fs.rmSync(made, { recursive: true, force: true });
+      });
+      return made;
+    };
     const kept = trace || metrics;
-    const glyphs = await verifyGlyphPaint(
-      probe,
-      marker,
-      kept
-        ? { source: assets, destination: path.join(kept, "glyph-pictures") }
-        : undefined,
-    );
+    const glyphs = await verifyGlyphPaint(probe, marker, {
+      source: assets,
+      destination: kept
+        ? path.join(kept, "glyph-pictures")
+        : picturesOfAFailure(),
+    });
     // [LAW:nothing-unseen] The process fixture observes local sampling and
     // output traffic. Only a display capture can speak to presentation.
     const measure = async (effect: string, speed: string) => {

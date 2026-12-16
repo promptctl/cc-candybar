@@ -33,7 +33,7 @@ export const glyphProbe = () =>
 export async function verifyGlyphPaint(
   probe: ReturnType<typeof stagePanel>["probe"],
   marker: string,
-  images?: { source: string; destination: string },
+  images: { source: string; destination: string },
 ) {
   const options: BuildLineOptions = {
     colorCompatibility: "truecolor",
@@ -82,14 +82,12 @@ export async function verifyGlyphPaint(
     return answer;
   };
   // Each picture the native probe takes is copied out under its own name.
-  const copyOut = (file: string, name: string) => {
-    if (!images) return;
-    fs.mkdirSync(images.destination, { recursive: true });
+  fs.mkdirSync(images.destination, { recursive: true });
+  const copyOut = (file: string, name: string) =>
     fs.copyFileSync(
       path.join(images.source, file),
       path.join(images.destination, name + ".png"),
     );
-  };
   const keepPicture = async (name: string) => {
     await probe(marker, "", "painted");
     copyOut("painted.png", name);
@@ -105,14 +103,21 @@ export async function verifyGlyphPaint(
   );
   type Scene = { rows: readonly unknown[]; nextChangeMs: number };
   // One comparison: what the canvas paints for `next` on a bar mounted as
-  // `first`, against the styled draw of `next`, held to `budget`. The styled
-  // draw is still on the panel while `whileStyled` runs.
+  // `first`, against the styled draw of `next`, held to `budget`. The painted
+  // bar is on the panel while `whilePainted` runs, before any picture is
+  // kept, and the styled draw while `whileStyled` runs.
   const comparePainted = async <Seen>(
     name: string,
     first: Scene,
     next: Scene,
     budget: number,
-    whileStyled: () => Promise<Seen>,
+    {
+      whilePainted,
+      whileStyled,
+    }: {
+      whilePainted: () => Promise<void>;
+      whileStyled: () => Promise<Seen>;
+    },
   ) => {
     await probe(
       marker,
@@ -131,6 +136,7 @@ export async function verifyGlyphPaint(
         text: string;
       };
       expect(painted).toMatchObject({ painted: true, added: 0, retained: true });
+      await whilePainted();
       await keepPicture(`${name}-painted`);
       await probe(
         marker,
@@ -139,7 +145,7 @@ export async function verifyGlyphPaint(
       const meanRgbError = await differenceFromKept(`${name}-reference`);
       if (!(meanRgbError < budget))
         throw new Error(
-          `the painted ${name} differs from its styled draw by a mean RGB error of ${meanRgbError} at scale ${scale}, over its budget of ${budget}`,
+          `the painted ${name} differs from its styled draw by a mean RGB error of ${meanRgbError} at scale ${scale}, over its budget of ${budget}; its pictures are in ${images.destination}`,
         );
       return { painted, meanRgbError, seen: await whileStyled() };
     } finally {
@@ -160,27 +166,29 @@ export async function verifyGlyphPaint(
       draw(from),
       next,
       glyphBudget,
-      async () =>
-        // The mount itself refused anything but a painter.
-        expect(
-          await probe(
-            marker,
-            `return window.glyphScene.outcomes(${JSON.stringify(next)})`,
-          ),
-        ).toEqual([
-          { kind: "passing", why: "empty" },
-          { kind: "lasting", why: "unmeasured" },
-        ]),
+      {
+        whilePainted: async () =>
+          // The mount itself refused anything but a painter.
+          expect(
+            await probe(
+              marker,
+              `return window.glyphScene.outcomes(${JSON.stringify(next)})`,
+            ),
+          ).toEqual([
+            { kind: "passing", why: "empty" },
+            { kind: "lasting", why: "unmeasured" },
+          ]),
+        whileStyled: async () => {},
+      },
     );
     expect(result.after).toEqual(result.before);
     expect(result.text).toBe(
       next.rows.flatMap((row) => row.runs.map((run) => run.text)).join(""),
     );
-    if (images)
-      fs.writeFileSync(
-        path.join(images.destination, `${name}.json`),
-        JSON.stringify({ from, to, meanRgbError, ...result }, null, 2),
-      );
+    fs.writeFileSync(
+      path.join(images.destination, `${name}.json`),
+      JSON.stringify({ from, to, meanRgbError, ...result }, null, 2),
+    );
     observations.push({ from, to, meanRgbError, ...result });
   }
   // A panel run always carries its attribute list.
@@ -214,21 +222,24 @@ export async function verifyGlyphPaint(
       ringed(attr, "green", "yellow"),
       ringed(attr, "blue", "yellow"),
       ringBudget,
-      async () => {
-        // The styled ring, then the same run with its ring in its paper's
-        // colour: what moves is the ring's ink.
-        await keepPicture(`${name}-reference`);
-        await probe(
-          marker,
-          `window.glyphScene.reference(${JSON.stringify(ringed(attr, "blue", "blue"))});return true`,
-        );
-        return differenceFromKept(`${name}-ring-erased`);
+      {
+        whilePainted: async () => {},
+        whileStyled: async () => {
+          // The styled ring, then the same run with its ring in its paper's
+          // colour: what moves is the ring's ink.
+          await keepPicture(`${name}-ringed`);
+          await probe(
+            marker,
+            `window.glyphScene.reference(${JSON.stringify(ringed(attr, "blue", "blue"))});return true`,
+          );
+          return differenceFromKept(`${name}-ring-erased`);
+        },
       },
     );
     // Two blank pictures agree whatever was painted.
     if (!(ringInk > ringBudget))
       throw new Error(
-        `the ${name} comparison could not see its ring at scale ${scale}: erasing the ring moves the styled draw by a mean RGB error of ${ringInk}, within the budget of ${ringBudget}`,
+        `the ${name} comparison could not see its ring at scale ${scale}: erasing the ring moves the styled draw by a mean RGB error of ${ringInk}, within the budget of ${ringBudget}; its pictures are in ${images.destination}`,
       );
     observations.push({ ring: attr, scale, meanRgbError, ringInk });
   }
