@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1137",
+      "ref": "refs/pull/1137/merge",
+      "sha": "2440e19b0caf6a16a9b0e04b0fee03e7de280735",
+      "timestamp": "2026-12-16T19:25:22.139Z",
+      "commits": [
+        {
+          "sha": "2440e19b0caf6a16a9b0e04b0fee03e7de280735",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:23:30-07:00",
+          "message": "Merge edf061ce566a66c18af48e1995879abbd330394a into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "edf061ce566a66c18af48e1995879abbd330394a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:21:56-07:00",
+          "message": "fix: say on every bar when a settings restoration fails again\n\nEvery click retries the restorations a failed settings write left\npending. A retry that failed again was swallowed: nothing reached the\nbar or the daemon log, the click went on, and only the next write to\nthat file was refused, without the reason. A config file could stay as\na failed write left it with nobody told why.\n\nThe recovery now tells each retry's standing through the path a store's\nfailed write already takes: the file stands on every bar's warning\nindicator, with why its restoration failed, from the retry that failed\nuntil one lands, and the log says when that began and ended. It is told\nwhen its cause changes, so a click that fails the same way again moves\nno bar and writes no line. The restoration stays pending as before.\n\nA retry whose path can no longer be resolved is told the same way,\nwhere it used to throw into the click that retried it.\n"
+        },
+        {
+          "sha": "395b4cde5dbb3b597767e61064532e5c9d7e9425",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:21:36-07:00",
+          "message": "refactor: require a settings batch's writer, finish and recovery\n\nEvery production caller of performChanges and writeRevisions hands in\nits writer, its last publication and its recovery, so the optional\nparameters only let a caller drop one without saying so: a batch with\nno recovery lost a failed restoration, and the reads carried `?.`.\n\nThey are required now. A turn with no settings commit names its case\nwith NO_FINISH, and a test batch that keeps no restoration names its\ncase with the helpers' NO_RECOVERY. writeRevisions loses its default\nwriter for the same reason.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1136",
       "ref": "refs/pull/1136/merge",
       "sha": "1c360c843f49d9470fe388b41c9ef5897c8c92c9",
