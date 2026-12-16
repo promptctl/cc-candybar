@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "979b6b27e885cd488849fdb4c3bb44444a977a5a",
-      "timestamp": "2026-12-16T04:44:51.384Z",
+      "sha": "d0ce7637f56e6d02e92f36a1286438c018890d16",
+      "timestamp": "2026-12-16T05:03:38.527Z",
       "commits": [
         {
-          "sha": "979b6b27e885cd488849fdb4c3bb44444a977a5a",
+          "sha": "d0ce7637f56e6d02e92f36a1286438c018890d16",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T04:43:22Z",
-          "message": "Merge 2e03785079286e13698091015fda369eba43b675 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-16T05:02:08Z",
+          "message": "Merge 8ef0e7d2fc34e1fc7fcad7ae94d07887481d6da9 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "8ef0e7d2fc34e1fc7fcad7ae94d07887481d6da9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T22:01:57-07:00",
+          "message": "Capture the native WebKit checkpoint in the same task that verifies panel ownership\n\nA covered sibling could become ready after the poll but before a second probe saved its first frame. Take the snapshot only on a successful observation and keep the replay checks strict.\n"
         },
         {
           "sha": "2e03785079286e13698091015fda369eba43b675",
