@@ -38,8 +38,7 @@ test("a reflow hands off every fitted cell once, including shared dividers", () 
     const plan = choreograph(from, to, 15);
     const boundaries = [
       0,
-      ...plan.exits.map((c) => c.end),
-      ...plan.entrances.map((c) => c.start),
+      ...plan.cues.map((c) => (c.kind === "exit" ? c.end : c.start)),
       plan.duration,
     ];
     for (const at of boundaries) {
@@ -56,9 +55,7 @@ test("a reflow hands off every fitted cell once, including shared dividers", () 
       }
       if (at === 0 || at === plan.duration) {
         const picture = at === 0 ? from.picture : to.picture;
-        const expected = picture.lines
-          .flat()
-          .filter((g) => g.part && (g.ink || g.paper));
+        const expected = picture.lines.flat().filter((g) => g.ink || g.paper);
         expect(
           expected.some(
             (g) => g.part?.kind === "join" && g.part.left && g.part.right,

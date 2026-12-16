@@ -77,15 +77,23 @@ export interface Rect {
 // Motion can use terminal cells, DOM ranges or xterm's committed grid.
 export interface MeasuredBar {
   readonly picture: Picture;
-  readonly bounds: ReadonlyMap<Glyph, Rect>;
+  readonly bounds: ReadonlyMap<Glyph, Readonly<Rect>>;
 }
 
-export function inCells(picture: Picture): MeasuredBar {
+export function inCells(
+  picture: Picture,
+  extent: (row: number, from: number, to: number) => Rect = (y, x, to) => ({
+    x,
+    y,
+    w: to - x,
+    h: 1,
+  }),
+): MeasuredBar {
   const bounds = new Map<Glyph, Rect>();
   for (const line of picture.lines)
     for (const glyph of line) {
       const { from, to, row } = glyph;
-      bounds.set(glyph, { x: from, y: row, w: to - from, h: 1 });
+      bounds.set(glyph, extent(row, from, to));
     }
   return { picture, bounds };
 }

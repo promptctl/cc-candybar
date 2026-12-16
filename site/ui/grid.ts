@@ -3,7 +3,7 @@ import type { Cell, Display, Fragment } from "../guide-api";
 import { sealed, Segment } from "@promptctl/rich-js";
 import {
   pictureOfCells,
-  type Glyph,
+  inCells,
   type MeasuredBar,
   type PaintedCell,
   type Rect,
@@ -105,10 +105,7 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
           }),
         ),
       );
-      const bounds = new Map<Glyph, Rect>();
-      for (const line of picture.lines)
-        for (const glyph of line) bounds.set(glyph, extent(glyph.row, glyph.from, glyph.to));
-      return { picture, bounds };
+      return inCells(picture, extent);
     },
     boxes: display.window ? undefined : boxes,
     style: {

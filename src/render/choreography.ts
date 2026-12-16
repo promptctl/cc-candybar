@@ -1,9 +1,9 @@
 import { EASES } from "@promptctl/rich-js";
 import { keyedSeed, mixSeed } from "../utils/seed.js";
-import type { MeasuredBar } from "./picture.js";
+import type { MeasuredBar, Rect } from "./picture.js";
 import {
   changingSections,
-  intersects,
+  intersection,
   neighbours,
   type Section,
 } from "./sections.js";
@@ -26,62 +26,62 @@ export interface Cue extends Beat {
 
 export interface Choreography {
   readonly duration: number;
+  readonly origin?: Point;
   readonly held: readonly Section[];
-  readonly exits: readonly Cue[];
-  readonly entrances: readonly Cue[];
+  readonly cues: readonly Cue[];
 }
 
 type PickInt = (low: number, high: number) => number;
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
 
-function distance(origin: Section, section: Section) {
-  if (intersects(origin, section)) return 0;
+function distance({ x, y }: Point, section: Section) {
   let nearest = Infinity;
-  for (const a of origin.boxes)
-    for (const b of section.boxes)
-      nearest = Math.min(
-        nearest,
-        Math.hypot(
-          a.x + a.w / 2 - (b.x + b.w / 2),
-          a.y + a.h / 2 - (b.y + b.h / 2),
-        ),
-      );
+  for (const b of section.boxes)
+    nearest = Math.min(
+      nearest,
+      Math.hypot(
+        Math.max(b.x - x, 0, x - b.x - b.w),
+        Math.max(b.y - y, 0, y - b.y - b.h),
+      ),
+    );
   return nearest;
 }
 
-// [LAW:domain-language] The strike travels outward at a constant speed.
-// Neighbours can share a beat, but never pull a later wave into the strike.
+// [LAW:domain-language] Distance from a single physical impact sets the
+// beat. Neighbours can travel together, without changing the strike itself.
 function wave(
   sections: Section[],
-  origin: Section,
+  origin: Point,
   span: number,
   pick: PickInt,
+  offset = 0,
 ) {
   const ordered = sections
-    .map((section) => ({ section, d: distance(origin, section) }))
+    .map((section) => ({
+      section,
+      d: Math.max(0, distance(origin, section) - offset),
+    }))
     .sort((a, b) => a.d - b.d);
   const groups: Array<{ members: Section[]; d: number }> = [];
   for (const { section, d } of ordered) {
-    const previous = groups.at(-1);
+    const prev = groups.at(-1);
     if (
-      previous &&
-      previous.members.length === 1 &&
-      previous.d > ordered[0]!.d &&
-      neighbours(previous.members[0]!, section) &&
+      prev &&
+      prev.members.length === 1 &&
+      prev.d > 0 &&
+      neighbours(prev.members[0]!, section) &&
       pick(0, 1)
     ) {
-      previous.members.push(section);
-    } else {
-      groups.push({ members: [section], d });
-    }
+      prev.members.push(section);
+    } else groups.push({ members: [section], d });
   }
-  return groups.map(({ members, d }) => {
-    const first = groups[0]!.d;
-    const range = groups.at(-1)!.d - first;
-    return {
-      members,
-      delay: range ? Math.round((span * (d - first)) / range) : 0,
-    };
-  });
+  return groups.map(({ members, d }) => ({
+    members,
+    delay: d ? Math.round((span * d) / groups.at(-1)!.d) : 0,
+  }));
 }
 
 // [LAW:no-ambient-temporal-coupling] Each side changes speed across its
@@ -102,12 +102,53 @@ function cues(
     ...beat,
     kind,
     section,
-    seed: mixSeed(keyedSeed(seed, section.key)),
+    seed: mixSeed(section.key === null ? seed : keyedSeed(seed, section.key)),
     fromRate: rate(beat.start),
     toRate: rate(beat.end),
   }));
 }
 
+// [LAW:one-source-of-truth] Each intersection gives both a clearance
+// dependency and a candidate point of impact. A very wide surface can cover
+// many labels. Its whole width must clear, but the strike is still local.
+function strike(outgoing: Section[], incoming: Section[], pick: PickInt) {
+  const choose = <T>(items: readonly T[]) => items[pick(0, items.length - 1)]!;
+  const blockers = new Map<Section, Map<Section, Readonly<Rect>>>();
+  for (const next of incoming) {
+    const under = new Map<Section, Readonly<Rect>>();
+    for (const old of outgoing) {
+      const box = intersection(next, old);
+      if (box) under.set(old, box);
+    }
+    blockers.set(next, under);
+  }
+
+  const open = incoming.filter((s) => blockers.get(s)!.size < outgoing.length);
+  const contacts = (open.length ? open : incoming).filter(
+    (s) => blockers.get(s)!.size > 0,
+  );
+  const target = contacts.length ? choose(contacts) : undefined;
+  const box = target
+    ? choose([...blockers.get(target)!.values()])
+    : choose(choose(outgoing.length ? outgoing : incoming).boxes);
+  const origin = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  // When the two bars are disjoint the impact is on the departing bar.
+  // The nearest vacant slot is then the first possible entrance.
+  const offset =
+    !target && open.length
+      ? Math.min(...open.map((s) => distance(origin, s)))
+      : 0;
+  return {
+    origin,
+    blockers,
+    offset,
+    first: target ? [...blockers.get(target)!.keys()] : [],
+  };
+}
+
+// [LAW:types-are-the-program] Omit replace for a full switch, even between
+// identical labels. A set specifies which stationary placements to replay.
+// Added, removed and displaced paint always participates.
 export function choreograph(
   before: MeasuredBar,
   after: MeasuredBar,
@@ -116,51 +157,54 @@ export function choreograph(
 ): Choreography {
   const { outgoing, incoming, held } = changingSections(before, after, replace);
   if (!outgoing.length && !incoming.length)
-    return { duration: 0, held, exits: [], entrances: [] };
-
+    return { duration: 0, held, cues: [] };
   let draw = seed;
   const pick: PickInt = (lo, hi) => lo + (mixSeed(++draw) % (hi - lo + 1));
-  const blockers = new Map(
-    incoming.map((section) => [
-      section,
-      outgoing.filter((old) => intersects(section, old)),
-    ]),
-  );
-
-  // Pick somewhere that can open before the entire bar clears. Its blockers
-  // are at distance zero. At least one independent exit then starts later.
-  const openings = incoming.filter(
-    (s) => blockers.get(s)!.length < outgoing.length,
-  );
-  const origins = openings.length
-    ? openings
-    : outgoing.length
-      ? outgoing
-      : incoming;
-  const origin = origins[pick(0, origins.length - 1)]!;
+  const { origin, blockers, offset, first } = strike(outgoing, incoming, pick);
   const duration = pick(2500, 3000);
   const exits = new Map<Section, Beat>();
   const entrances = new Map<Section, Beat>();
 
-  // The last exit starts its rupture by 655ms, clears within 75ms, and
-  // leaves up to 120ms of air. Even a 610ms entrance leaves 1s to cool.
-  const first = pick(185, 245);
-  for (const { members, delay } of wave(outgoing, origin, 410, pick)) {
-    const impact = first + delay;
-    const start = delay === 0 ? 0 : impact - pick(165, first);
+  // Compress the spread under the first landing when there is also room
+  // elsewhere. Its latest possible arrival (245+180+75+120) still overlaps
+  // the last independent exit (at least 185+410+55).
+  const outside = outgoing.filter((s) => !first.includes(s));
+  const windup = pick(185, 245);
+  const departures = [
+    ...wave(first, origin, outside.length ? 180 : 410, pick),
+    ...wave(outside, origin, 410, pick),
+  ];
+  for (const { members, delay } of departures) {
+    const impact = windup + delay;
+    const start = delay === 0 ? 0 : impact - pick(165, windup);
     const end = impact + pick(55, 75);
     for (const section of members) exits.set(section, { start, impact, end });
   }
 
-  // [LAW:single-enforcer] Only the exits under this group can hold it up.
-  // Light and loose debris are never blockers.
-  for (const { members, delay } of wave(incoming, origin, 800, pick)) {
+  // [LAW:single-enforcer] Reserve a gap after the last underlying exit.
+  // Travel outward from the first opening. Even the latest clearance plus
+  // its gap and 610ms entrance leave at least a second to cool.
+  const clearance = (sections: Section[]) => {
     let clear = 0;
-    for (const section of members)
-      for (const old of blockers.get(section)!)
+    for (const section of sections)
+      for (const old of blockers.get(section)!.keys())
         clear = Math.max(clear, exits.get(old)!.end);
-    // A switch opens on the accepted picture, even beside a vacant slot.
-    const start = Math.max(delay, outgoing.length ? clear + pick(40, 120) : 0);
+    return clear;
+  };
+  const firstClear = Math.max(0, ...first.map((s) => exits.get(s)!.end));
+  const startAt = firstClear + (outgoing.length ? pick(40, 120) : 0);
+  for (const { members, delay } of wave(
+    incoming,
+    origin,
+    850 - startAt,
+    pick,
+    offset,
+  )) {
+    const clear = clearance(members);
+    const start = Math.max(
+      startAt + delay,
+      clear > firstClear ? clear + pick(40, 120) : 0,
+    );
     const end = start + pick(510, 610);
     const impact = end - pick(50, 85);
     for (const section of members)
@@ -168,9 +212,9 @@ export function choreograph(
   }
   return {
     duration,
+    origin,
     held,
-    exits: cues("exit", exits, seed),
-    entrances: cues("enter", entrances, ~seed),
+    cues: [...cues("exit", exits, seed), ...cues("enter", entrances, ~seed)],
   };
 }
 
@@ -210,7 +254,7 @@ export function sample(plan: Choreography, elapsed: number) {
     section,
   }));
   const aftermath: Array<{ cue: Cue; age: number }> = [];
-  for (const cue of [...plan.exits, ...plan.entrances]) {
+  for (const cue of plan.cues) {
     if (elapsed >= cue.impact && elapsed < plan.duration)
       aftermath.push({ cue, age: elapsed - cue.impact });
     if (elapsed < cue.start) {

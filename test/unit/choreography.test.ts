@@ -1,19 +1,27 @@
 import {
+  EASES,
+  scramble,
+  typewriter,
+  type GlyphTransition,
+} from "@promptctl/rich-js";
+import {
   choreograph,
   sample,
   type Choreography,
   type Cue,
 } from "../../src/render/choreography";
 import { inCells, pictureOf, type MeasuredBar } from "../../src/render/picture";
-import { partKey } from "../../src/render/part";
+import { partKey, type Part } from "../../src/render/part";
 
 // Each letter is one painted cell of its placement, dots are transparent.
-const body = (key: string, text: string) => ({
+const painted = (part: Part, text: string) => ({
   text,
   clickable: false,
   attrs: [],
-  [partKey]: { kind: "body", key },
+  [partKey]: part,
 });
+const body = (key: string, text: string) =>
+  painted({ kind: "body", key }, text);
 const bar = (...lines: string[]) =>
   inCells(
     pictureOf(
@@ -32,6 +40,10 @@ function offset(bar: MeasuredBar, dx: number, dy: number): MeasuredBar {
   };
 }
 
+const exits = (plan: Choreography) =>
+  plan.cues.filter((c) => c.kind === "exit");
+const entrances = (plan: Choreography) =>
+  plan.cues.filter((c) => c.kind === "enter");
 const keysAt = (plan: Choreography, ms: number) =>
   sample(plan, ms)
     .solids.map((s) => s.section.key)
@@ -39,8 +51,8 @@ const keysAt = (plan: Choreography, ms: number) =>
 
 test("a replacement owns nothing during the gap, then settles while both impacts cool", () => {
   const plan = choreograph(bar("a"), bar("b"), 10);
-  const out = plan.exits[0]!,
-    into = plan.entrances[0]!;
+  const out = exits(plan)[0]!,
+    into = entrances(plan)[0]!;
   expect(out.impact - out.start).toBeGreaterThanOrEqual(150);
   expect(out.impact - out.start).toBeLessThanOrEqual(300);
   for (const cue of [out, into]) {
@@ -72,12 +84,12 @@ test("empty start, exit only and a no-op have no phantom activity", () => {
   const empty = bar(),
     full = bar("aabbcc");
   const startup = choreograph(empty, full, 71);
-  expect(startup.exits).toHaveLength(0);
+  expect(exits(startup)).toHaveLength(0);
   expect(keysAt(startup, -1)).toEqual([]);
   expect(keysAt(startup, 0)).toHaveLength(1);
   expect(keysAt(startup, startup.duration)).toEqual(["a", "b", "c"]);
   const stop = choreograph(full, empty, 71);
-  expect(stop.entrances).toHaveLength(0);
+  expect(entrances(stop)).toHaveLength(0);
   expect(keysAt(stop, 0)).toEqual(["a", "b", "c"]);
   expect(sample(stop, stop.duration)).toEqual({ solids: [], aftermath: [] });
   expect(choreograph(empty, empty, 71).duration).toBe(0);
@@ -89,23 +101,107 @@ test("only positive-area overlaps block, even across fractional rows in measured
   const next = bar(".b");
   const touching = choreograph(old, next, 3);
   expect(keysAt(touching, 0)).toEqual(["a"]);
-  expect(keysAt(touching, touching.entrances[0]!.start)).toEqual(["a", "b"]);
+  expect(keysAt(touching, entrances(touching)[0]!.start)).toEqual(["a", "b"]);
   const overlap = choreograph(old, offset(next, -0.125, 0.875), 3);
-  expect(overlap.entrances[0]!.start).toBeGreaterThan(overlap.exits[0]!.end);
+  expect(entrances(overlap)[0]!.start).toBeGreaterThan(exits(overlap)[0]!.end);
   const below = choreograph(old, offset(next, -0.125, 1), 3);
-  expect(keysAt(below, below.entrances[0]!.start)).toEqual(["a", "b"]);
+  expect(keysAt(below, entrances(below)[0]!.start)).toEqual(["a", "b"]);
+});
+
+test("fractional xterm cells share an edge even when multiplying and adding round differently", () => {
+  const grid = (line: string) =>
+    inCells(bar(line).picture, (y, x, to) => ({
+      x: x * 8.1,
+      y,
+      w: (to - x) * 8.1,
+      h: 1,
+    }));
+  const plan = choreograph(grid(".....a"), grid("......b"), 15);
+  expect(keysAt(plan, entrances(plan)[0]!.start)).toEqual(["a", "b"]);
+});
+
+test("diagnostic paint without a placement still owns its cells in both directions", () => {
+  const warning = inCells(
+    pictureOf([{ runs: [{ text: "Error", attrs: [], clickable: false }] }]),
+  );
+  const label = bar("abcde");
+  for (const [from, to] of [
+    [warning, label],
+    [label, warning],
+  ] as const) {
+    const plan = choreograph(from, to, 4);
+    expect(Math.min(...entrances(plan).map((c) => c.start))).toBeGreaterThan(
+      Math.max(...exits(plan).map((c) => c.end)),
+    );
+    for (const [at, picture] of [
+      [0, from.picture],
+      [plan.duration, to.picture],
+    ] as const)
+      expect(
+        new Set(sample(plan, at).solids.flatMap((s) => s.section.glyphs)),
+      ).toEqual(new Set(picture.lines.flat()));
+  }
+});
+
+test("a wide label splitting or forming keeps the cascade across its width", () => {
+  const wide = bar("xxxxxx"),
+    pieces = bar("abcdef");
+  const split = choreograph(wide, pieces, 50);
+  const collapse = choreograph(pieces, bar("xxxxx"), 50);
+  const starts = entrances(split).map((c) => c.start);
+  const impacts = exits(collapse)
+    .filter((c) => c.section.key !== "f")
+    .map((c) => c.impact);
+  expect(Math.max(...starts) - Math.min(...starts)).toBeGreaterThan(250);
+  expect(Math.max(...impacts) - Math.min(...impacts)).toBeGreaterThan(100);
+});
+
+test("vacant slots receive the wave from the first actual strike", () => {
+  const plan = choreograph(bar("...ab"), bar("xyz"), 0xffffffff);
+  const start = (key: string) =>
+    entrances(plan).find((c) => c.section.key === key)!.start;
+  expect(start("z")).toBeLessThan(start("x"));
+  expect(start("z")).toBeLessThan(Math.max(...exits(plan).map((c) => c.end)));
+});
+
+test("a changed divider never restarts the neighbouring body", () => {
+  const row = (right?: string) =>
+    inCells(
+      pictureOf([
+        {
+          runs: [
+            body("a", "A"),
+            painted({ kind: "join", left: "a", right }, right ? "|" : ">"),
+            ...(right ? [body(right, right)] : []),
+          ],
+        },
+      ]),
+    );
+  for (const [before, after] of [
+    [row("b"), row("c")],
+    [row("b"), row()],
+    [row(), row("c")],
+  ] as const) {
+    const plan = choreograph(before, after, 31, new Set(["c"]));
+    expect(plan.held.flatMap((s) => s.glyphs.map((g) => g.text))).toEqual([
+      "A",
+    ]);
+    expect(Math.max(...exits(plan).map((c) => c.end))).toBeLessThan(
+      Math.min(...entrances(plan).map((c) => c.start)),
+    );
+  }
 });
 
 test("holes in one wrapped placement stay available while all its pieces leave together", () => {
   const old = bar("aaa", "a.a", "..a");
   const next = bar("..", ".x");
   const plan = choreograph(old, next, 42);
-  expect(keysAt(plan, plan.entrances[0]!.start)).toEqual(["a", "x"]);
-  expect(keysAt(plan, plan.exits[0]!.end)).toEqual(["x"]);
+  expect(keysAt(plan, entrances(plan)[0]!.start)).toEqual(["a", "x"]);
+  expect(keysAt(plan, exits(plan)[0]!.end)).toEqual(["x"]);
 
   const covering = choreograph(bar("aab", "ccd", "..e"), bar("xxx", "xxx"), 4);
-  const enter = covering.entrances[0]!;
-  for (const exit of covering.exits) {
+  const enter = entrances(covering)[0]!;
+  for (const exit of exits(covering)) {
     if (exit.section.key === "e") expect(exit.end).toBeGreaterThan(enter.start);
     else expect(exit.end).toBeLessThan(enter.start);
   }
@@ -115,9 +211,11 @@ test("a chain of shared regions still has independent ends", () => {
   const next = bar("xxxyyy");
   for (const seed of [1, 12, 19]) {
     const plan = choreograph(bar("aabbcc"), next, seed);
-    const [first, last] = [...plan.entrances].sort((a, b) => a.start - b.start);
+    const [first, last] = [...entrances(plan)].sort(
+      (a, b) => a.start - b.start,
+    );
     const missing = first!.section.key === "x" ? "c" : "a";
-    for (const exit of plan.exits) {
+    for (const exit of exits(plan)) {
       if (exit.section.key === missing) {
         expect(Math.max(first!.start, exit.start)).toBeLessThan(
           Math.min(first!.end, exit.end),
@@ -125,7 +223,7 @@ test("a chain of shared regions still has independent ends", () => {
       } else expect(exit.end).toBeLessThan(first!.start);
     }
     expect(last!.start).toBeGreaterThan(
-      Math.max(...plan.exits.map((c) => c.end)),
+      Math.max(...exits(plan).map((c) => c.end)),
     );
   }
 });
@@ -148,14 +246,14 @@ test("a partial update keeps the live reading, but still moves an unselected dis
     after = reading("界", "  ");
   const update = choreograph(before, after, 97, new Set(["changed"]));
   expect(update.held.map((s) => s.glyphs.map((g) => g.text))).toEqual([["界"]]);
-  for (const phase of [update.exits, update.entrances])
+  for (const phase of [exits(update), entrances(update)])
     expect(phase.map((c) => c.section.key).sort()).toEqual([
       "changed",
       "moved",
     ]);
   const full = choreograph(after, after, 97);
   expect(full.held).toHaveLength(0);
-  expect(full.exits).toHaveLength(3);
+  expect(exits(full)).toHaveLength(3);
 });
 
 // [LAW:behavior-not-structure] Compare distance travelled over equal time
@@ -165,7 +263,10 @@ function strides(plan: Choreography, cue: Cue) {
   for (const t of [0.25, 0.5, 0.75]) {
     const frame = sample(plan, cue.start + (cue.end - cue.start) * t);
     const moving = frame.solids.find(
-      (s) => s.phase === "moving" && s.cue === cue,
+      (s) =>
+        s.phase === "moving" &&
+        s.cue.kind === cue.kind &&
+        s.section.key === cue.section.key,
     );
     if (moving?.phase !== "moving") throw new Error("missing moving section");
     expect(moving.linear).toBe(t);
@@ -177,17 +278,17 @@ function strides(plan: Choreography, cue: Cue) {
 
 test("departures accelerate and arrivals decelerate on independent clocks", () => {
   const plan = choreograph(bar("abc"), bar("def"), 35);
-  for (const cue of [...plan.exits, ...plan.entrances]) {
+  for (const cue of plan.cues) {
     const steps = strides(plan, cue);
     if (cue.kind === "enter") steps.reverse();
     expect(steps.every((v, i) => v > 0 && (!i || v > steps[i - 1]!))).toBe(
       true,
     );
   }
-  expect(Math.min(...plan.exits.map((c) => c.fromRate))).toBe(0.7);
-  expect(Math.max(...plan.exits.map((c) => c.toRate))).toBe(1);
-  expect(Math.max(...plan.entrances.map((c) => c.fromRate))).toBe(1);
-  expect(Math.min(...plan.entrances.map((c) => c.toRate))).toBe(0.7);
+  expect(Math.min(...exits(plan).map((c) => c.fromRate))).toBe(0.7);
+  expect(Math.max(...exits(plan).map((c) => c.toRate))).toBe(1);
+  expect(Math.max(...entrances(plan).map((c) => c.fromRate))).toBe(1);
+  expect(Math.min(...entrances(plan).map((c) => c.toRate))).toBe(0.7);
 });
 
 test("a seed varies strike, group, gap, timing and individual choices while distance orders impacts", () => {
@@ -199,26 +300,26 @@ test("a seed varies strike, group, gap, timing and individual choices while dist
     durations = new Set<number>();
   for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
     const plan = choreograph(full, full, seed);
-    const exit = plan.exits[0]!,
-      enter = plan.entrances[0]!;
-    strikes.add(exit.section.key);
+    const exit = exits(plan).sort((a, b) => a.impact - b.impact)[0]!,
+      enter = entrances(plan).sort((a, b) => a.start - b.start)[0]!;
+    strikes.add(exit.section.key!);
     gaps.add(enter.start - exit.end);
     durations.add(plan.duration);
     expect(plan.duration).toBeGreaterThanOrEqual(2500);
     expect(plan.duration).toBeLessThanOrEqual(3000);
     expect(
-      plan.duration - Math.max(...plan.entrances.map((c) => c.end)),
+      plan.duration - Math.max(...entrances(plan).map((c) => c.end)),
     ).toBeGreaterThanOrEqual(1000);
     const x = (c: Cue) => c.section.boxes[0]!.x;
-    const sorted = [...plan.exits].sort(
+    const sorted = [...exits(plan)].sort(
       (a, b) => Math.abs(x(a) - x(exit)) - Math.abs(x(b) - x(exit)),
     );
     expect(sorted.map((c) => c.impact)).toEqual(
       sorted.map((c) => c.impact).sort((a, b) => a - b),
     );
-    for (const cue of plan.entrances) {
+    for (const cue of entrances(plan)) {
       if (cue.section.key === "a") choices.add(cue.seed);
-      const peer = plan.entrances.find(
+      const peer = entrances(plan).find(
         (p) =>
           Math.abs(x(p) - x(cue)) === 1 &&
           p.start === cue.start &&
@@ -234,7 +335,7 @@ test("a seed varies strike, group, gap, timing and individual choices while dist
     expect(variants.size).toBeGreaterThan(1);
 });
 
-test("replay, seeking and effect choice leave ownership unchanged", () => {
+test("replay and seeking leave ownership and progress unchanged", () => {
   const make = () => choreograph(bar("abc", "de"), bar("xxy", "yyz"), 24);
   const direct = sample(make(), 550);
   for (const fps of [30, 120]) {
@@ -245,13 +346,39 @@ test("replay, seeking and effect choice leave ownership unchanged", () => {
     sample(plan, plan.duration);
     expect(sample(plan, 550)).toEqual(direct);
   }
-  const paint = (effect: (cue: Cue) => string) =>
-    direct.solids.map((s) => [
-      s.section.key,
-      s.phase === "moving" ? effect(s.cue) : s.phase,
-    ]);
-  const a = paint((c) => (c.kind === "exit" ? "rupture" : "scramble"));
-  const b = paint((c) => (c.kind === "exit" ? "backspace" : "gather"));
-  expect(a).not.toEqual(b);
-  expect(a.map(([key]) => key)).toEqual(b.map(([key]) => key));
+});
+
+test("the same handoff can drive a real typewriter or scramble", () => {
+  const plan = choreograph(bar("aaaa"), bar("bbbb"), 71);
+  const incoming = entrances(plan)[0]!;
+  const timing = { seconds: 1, ease: EASES.linear };
+  function draw(transition: GlyphTransition, ms: number) {
+    return sample(plan, ms).solids.map((s) => {
+      const cells = s.section.glyphs.map(
+        ({ text: glyph, row, from: col }, index) => ({
+          index,
+          glyph,
+          row,
+          col,
+          seed: index,
+          anchor: undefined,
+          boxFrame: undefined,
+        }),
+      );
+      const frame = transition
+        .effect({ cells, asciiOnly: false })
+        .at(s.phase === "moving" ? s.progress : 1);
+      return { key: s.section.key, text: cells.map(frame).join("") };
+    });
+  }
+  const typed = typewriter(timing),
+    scrambled = scramble(timing, incoming.seed);
+  for (const effect of [typed, scrambled]) {
+    expect(draw(effect, incoming.start - 1)).toEqual([]);
+    expect(draw(effect, incoming.end)).toEqual([{ key: "b", text: "bbbb" }]);
+  }
+  expect(draw(typed, incoming.start)).toEqual([{ key: "b", text: "    " }]);
+  expect(draw(scrambled, incoming.start)).toEqual([
+    { key: "b", text: expect.stringMatching(/^\S{4}$/u) },
+  ]);
 });
