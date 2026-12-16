@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1133",
+      "ref": "refs/pull/1133/merge",
+      "sha": "c91dbc044e4269c998429a53bb8f57cf7101affc",
+      "timestamp": "2026-12-16T19:56:57.918Z",
+      "commits": [
+        {
+          "sha": "c91dbc044e4269c998429a53bb8f57cf7101affc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:54:11-07:00",
+          "message": "Merge b6336e50ad9a737cea286d9d246dbfa9e261a0f6 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "b6336e50ad9a737cea286d9d246dbfa9e261a0f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:53:59-07:00",
+          "message": "fix(render): keep startup on its declared terminal lane\n"
+        },
+        {
+          "sha": "8465a9d173864ccc371ea933a36cf2723c532ab1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:35:58-07:00",
+          "message": "fix(render): commit Juiced startup on frame delivery\n"
+        },
+        {
+          "sha": "77286b4f3c0dd3e50bd411dd33aaf8b9620686be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:24:40-07:00",
+          "message": "fix(render): admit Juiced startup once at the selected renderer\n"
+        },
+        {
+          "sha": "db35df265cd825573797f050d86bc52e308cc572",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:18:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ta0-juiced-glyphs\n"
+        },
+        {
+          "sha": "37831099544c8335acee65ef191dba1a7163bda1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:00:12-07:00",
+          "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1137",
       "ref": "refs/pull/1137/merge",
       "sha": "0b82097e1b83a649cba21b0a585f32423e7a8e02",
@@ -292,49 +342,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:16:42-07:00",
           "message": "fix(proc): a warning sink's throw is the clock's to report, so its launcher still settles\n\nThe launcher called its owner's warning sink from inside Node's own\ncallbacks. Node counts a child's close only after every listener of the\nchild's `error` or `exit` event has returned (internal/child_process: the\nemit, then maybeClose). A sink that threw there unwound that handler, the\nchild never emitted `close`, and `settled()`, which waits on the lifeline's\nclose, never resolved.\n\nEvery call of the sink is now one task of the launcher's clock, so a throw\ngoes where the clock reports any task's and Node's handler runs to its end.\n\nThe new case drives it over a real child: a lifeline that cannot start, and\na sink that hands `process.emitWarning` an Error. Under Jest, Node refuses\nthat Error with ERR_INVALID_ARG_TYPE, because it is a vm context's and Node\ntests `instanceof` its own realm's.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1133",
-      "ref": "refs/pull/1133/merge",
-      "sha": "daaee2f28edd461484ad4cc1c33208ef5156d3f6",
-      "timestamp": "2026-12-16T19:38:38.004Z",
-      "commits": [
-        {
-          "sha": "daaee2f28edd461484ad4cc1c33208ef5156d3f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T19:36:28Z",
-          "message": "Merge 8465a9d173864ccc371ea933a36cf2723c532ab1 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
-        },
-        {
-          "sha": "8465a9d173864ccc371ea933a36cf2723c532ab1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:35:58-07:00",
-          "message": "fix(render): commit Juiced startup on frame delivery\n"
-        },
-        {
-          "sha": "77286b4f3c0dd3e50bd411dd33aaf8b9620686be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:24:40-07:00",
-          "message": "fix(render): admit Juiced startup once at the selected renderer\n"
-        },
-        {
-          "sha": "db35df265cd825573797f050d86bc52e308cc572",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:18:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ta0-juiced-glyphs\n"
-        },
-        {
-          "sha": "37831099544c8335acee65ef191dba1a7163bda1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:00:12-07:00",
-          "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
         }
       ]
     },
