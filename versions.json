@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1143",
+      "ref": "refs/pull/1143/merge",
+      "sha": "ae41e13d9b0cabedc429c3321c3e6d487aadd3fb",
+      "timestamp": "2026-12-16T22:13:57.810Z",
+      "commits": [
+        {
+          "sha": "ae41e13d9b0cabedc429c3321c3e6d487aadd3fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:12:19-07:00",
+          "message": "Merge f222d7bdc4c785c0a3e82ec6b124d34448fa7758 into a1ab99ed06047311ff1082389911f369fb3f64ef\n"
+        },
+        {
+          "sha": "f222d7bdc4c785c0a3e82ec6b124d34448fa7758",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:10:26-07:00",
+          "message": "ci: deal and start the worker tier's files by recorded time\n\nJest's own sequencer deals files to shards by a hash of the path, in\nshards of equal count, and starts a job's files by size where it holds\nno time for them, which is every CI job. Twenty of the tier's files hold\ntwo fifths of its time, so equal counts were several-fold unequal work:\none shard's ordinary time straddled its job's limit while others\nfinished in a third of it.\n\nThe tier's sequencer now deals by weight, heaviest first to the shard\nthat is lightest so far, and starts each job's files longest first. A\nweight is the least a passed run of the file took over several runs of\nmain, kept in a generated table (`pnpm test:weights`). A file the table\ndoes not hold weighs the table's middle weight and is dealt like any\nother. Each job's log says which deal ran and what it was handed.\n"
+        },
+        {
+          "sha": "a0b4a18a4ea4cee3b5ead9c9c8f67d1219f6679d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:03:53-07:00",
+          "message": "ci: fail the gate's report on a file with no record or more than one\n\nA job's reporter counts the files that job was handed, so nothing in the\ngate noticed a file of a run that no job ran, or that two did: the report\nfailed only on a run with no records at all, and summed a repeated file\nas two.\n\nThe report now lists each run's files by Jest's own search under the run's\nconfig and holds the joined records to them. A selected file with no\nrecord in its run, or more than one, is named in the report and fails it,\nafter the report is written.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1137",
       "ref": "refs/pull/1137/merge",
       "sha": "791445b59c122984d8549f13aab66905f49c2b01",
