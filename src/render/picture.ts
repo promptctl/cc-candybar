@@ -1,17 +1,22 @@
 import { cellLen } from "@promptctl/rich-js";
-import type { PanelPaint } from "../bar-window/page-engine.js";
+import type { PanelPaint, PanelRun } from "../bar-window/page-engine.js";
 import { partOf, type Part } from "./part.js";
 
-export type PanelRun = PanelPaint["rows"][number]["runs"][number];
+// [LAW:one-source-of-truth] The panel draws an underline exactly when
+// the fitted run specifies its style, including under a blank cell.
+export const isUnderlined = (run: PanelRun) => run.underline !== undefined;
+
+interface Palette {
+  readonly foreground?: string;
+  readonly background?: string;
+}
 
 // [LAW:one-source-of-truth] Reverse swaps even the host's default colours.
-export function runColors(run: PanelRun) {
+export function runColors(run: PanelRun, palette?: Palette) {
+  const ink = run.fg ?? palette?.foreground ?? "CanvasText";
   return run.attrs.includes("reverse")
-    ? { color: run.bg ?? "Canvas", backgroundColor: run.fg ?? "CanvasText" }
-    : {
-        color: run.fg ?? "CanvasText",
-        backgroundColor: run.bg ?? "transparent",
-      };
+    ? { color: run.bg ?? palette?.background ?? "Canvas", backgroundColor: ink }
+    : { color: ink, backgroundColor: run.bg ?? "transparent" };
 }
 
 // The decorations CSS draws in currentColor.
@@ -24,7 +29,7 @@ const CURRENT_COLOR_ATTRS: ReadonlySet<PanelRun["attrs"][number]> = new Set([
 
 export function needsCurrentColor(run: PanelRun): boolean {
   return (
-    (run.underline !== undefined && !run.underlineColor) ||
+    (isUnderlined(run) && !run.underlineColor) ||
     run.attrs.some((attr) => CURRENT_COLOR_ATTRS.has(attr))
   );
 }
@@ -45,25 +50,18 @@ export interface PaintedCell {
   readonly run: PanelRun;
 }
 
+// [LAW:types-are-the-program] A measured glyph carries its own bounds.
+// There is no separate table of coordinates that can omit a glyph.
 export interface Glyph extends PaintedCell {
   readonly part?: Part;
   readonly ink?: string;
   readonly paper?: string;
-}
-
-interface Span {
-  readonly row: number;
-  readonly from: number;
-  readonly to: number;
-}
-export interface Footprint {
-  readonly glyphs: readonly Glyph[];
-  readonly spans: readonly [Span, ...Span[]];
+  readonly box: Readonly<Rect>;
 }
 
 export interface Picture {
+  readonly units: "cells" | "pixels";
   readonly lines: ReadonlyArray<readonly Glyph[]>;
-  readonly placements: ReadonlyMap<string, Footprint>;
 }
 
 export interface Rect {
@@ -73,33 +71,12 @@ export interface Rect {
   h: number;
 }
 
-// [LAW:one-way-deps] The host supplies positions in one coordinate system.
-// Motion can use terminal cells, DOM ranges or xterm's committed grid.
-export interface MeasuredBar {
-  readonly picture: Picture;
-  readonly bounds: ReadonlyMap<Glyph, Readonly<Rect>>;
-}
+// [LAW:single-enforcer] A gap has a position but obstructs no paint.
+// A standalone accent can have ink and a DOM extent without a terminal column.
+export const solid = ({ ink, paper, box }: Glyph): boolean =>
+  (ink !== undefined || paper !== undefined) && box.w > 0 && box.h > 0;
 
-export function inCells(
-  picture: Picture,
-  extent: (row: number, from: number, to: number) => Rect = (y, x, to) => ({
-    x,
-    y,
-    w: to - x,
-    h: 1,
-  }),
-): MeasuredBar {
-  const bounds = new Map<Glyph, Rect>();
-  for (const line of picture.lines)
-    for (const glyph of line) {
-      const { from, to, row } = glyph;
-      bounds.set(glyph, extent(row, from, to));
-    }
-  return { picture, bounds };
-}
-
-// [LAW:effects-at-boundaries] The draw and its receipts retain the runs.
-// Only a consumer of geometry pays for expanding them into graphemes.
+// [LAW:carrying-cost] Expand fitted runs only for a consumer of geometry.
 export function pictureOf(rows: PanelPaint["rows"]): Picture {
   return pictureOfCells(
     rows.map(({ runs }, row) => {
@@ -123,103 +100,46 @@ export function pictureOf(rows: PanelPaint["rows"]): Picture {
 // the glyphs that survived presentation, including partial clusters.
 export function pictureOfCells(
   cells: ReadonlyArray<readonly PaintedCell[]>,
+  palette?: Palette,
 ): Picture {
-  const placements = new Map<
-    string,
-    { glyphs: Glyph[]; spans: [Span, ...Span[]] }
-  >();
-  function occupy(key: string, glyph: Glyph) {
-    const { row, from, to } = glyph;
-    const placement = placements.get(key);
-    if (!placement) {
-      placements.set(key, { glyphs: [glyph], spans: [{ row, from, to }] });
-      return;
-    }
-    placement.glyphs.push(glyph);
-    const { spans } = placement;
-    const prior = spans.at(-1);
-    if (prior?.row === row && prior.to === from)
-      spans[spans.length - 1] = { row, from: prior.from, to };
-    else spans.push({ row, from, to });
-  }
-
   const lines = cells.map((line) =>
     line.map((cell) => {
       const { run, text, from, to } = cell;
       const part = partOf(run);
-      const { color, backgroundColor } = runColors(run);
+      const { color, backgroundColor } = runColors(run, palette);
       const paper =
         backgroundColor === "transparent" ? undefined : backgroundColor;
       const ink = run.attrs.includes("conceal")
         ? undefined
         : text.trim()
           ? color
-          : run.underline && run.underlineColor
+          : isUnderlined(run) && run.underlineColor
             ? run.underlineColor
             : needsCurrentColor(run)
               ? color
               : undefined;
-      const glyph = { ...cell, part, ink, paper };
-      // A zero-width styling fragment keeps its ink, link and DOM range,
-      // but it cannot claim a cell or keep a hidden placement alive.
-      if (to === from) return glyph;
-      if (part?.kind === "body") occupy(part.key, glyph);
-      if (part?.kind === "join") {
-        if (part.left) occupy(part.left, glyph);
-        if (part.right && part.right !== part.left) occupy(part.right, glyph);
-      }
-      return glyph;
+      return {
+        ...cell,
+        part,
+        ink,
+        paper,
+        box: { x: from, y: cell.row, w: to - from, h: 1 },
+      };
     }),
   );
-  return { lines, placements };
+  return { lines, units: "cells" };
 }
 
-// [LAW:types-are-the-program] A surviving placement can move and resize in one draw.
-export type Change =
-  | { kind: "added"; key: string; after: Footprint }
-  | { kind: "removed"; key: string; before: Footprint }
-  | {
-      kind: "retained";
-      key: string;
-      before: Footprint;
-      after: Footprint;
-      moved: boolean;
-      resized: boolean;
-    };
-
-// [LAW:domain-language] A translation preserves the shape of every wrapped
-// interval. A colour or link change can split a run without changing either.
-export function comparePictures(before: Picture, after: Picture): Change[] {
-  const changes: Change[] = [];
-  for (const [key, old] of before.placements) {
-    const next = after.placements.get(key);
-    if (!next) {
-      changes.push({ kind: "removed", key, before: old });
-      continue;
-    }
-    const dx = next.spans[0].from - old.spans[0].from;
-    const dy = next.spans[0].row - old.spans[0].row;
-    const resized =
-      old.spans.length !== next.spans.length ||
-      old.spans.some((span, i) => {
-        const other = next.spans[i]!;
-        return (
-          span.row + dy !== other.row ||
-          span.from + dx !== other.from ||
-          span.to + dx !== other.to
-        );
-      });
-    changes.push({
-      kind: "retained",
-      key,
-      before: old,
-      after: next,
-      moved: dx !== 0 || dy !== 0,
-      resized,
-    });
-  }
-  for (const [key, added] of after.placements)
-    if (!before.placements.has(key))
-      changes.push({ kind: "added", key, after: added });
-  return changes;
+// [LAW:effects-at-boundaries] All display coordinates come from the host.
+// Keep the underlying column and text offsets for inspection and glyph effects.
+export function inPixels(
+  picture: Picture,
+  extent: (glyph: Glyph) => Rect,
+): Picture {
+  return {
+    units: "pixels",
+    lines: picture.lines.map((line) =>
+      line.map((glyph) => ({ ...glyph, box: extent(glyph) })),
+    ),
+  };
 }

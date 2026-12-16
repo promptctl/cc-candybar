@@ -43,6 +43,7 @@ import {
 import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
 import { type CellPlacement, type RowItem } from "./effect.js";
+import { placementKeyScope } from "../config/placement-identity.js";
 
 // The cells `item` joining `before` finds taken on its line. Measured through
 // the draw that will write them, as a fill's leftover is, and the seam it joins
@@ -301,9 +302,7 @@ function sameLayoutOptions(
 // cached row just as its text does; changing any of it requires a fresh strip.
 function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
   return (
-    a.id === b.id &&
-    a.segment === b.segment &&
-    a.preset === b.preset &&
+    placementKeyScope(a) === placementKeyScope(b) &&
     a.effect === b.effect &&
     a.ground === b.ground &&
     a.light === b.light &&

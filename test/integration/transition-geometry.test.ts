@@ -1,7 +1,8 @@
 import { buildRig } from "../helpers/rig";
 import { panelRows } from "../../src/bar-window/panel-rows";
 import { placementOfKeyScope } from "../../src/config/placement-identity";
-import { comparePictures, inCells, pictureOf } from "../../src/render/picture";
+import { changes as compare, placementsOf } from "../../src/render/sections";
+import { pictureOf } from "../../src/render/picture";
 import { choreograph, sample } from "../../src/render/choreography";
 import { textOf } from "../../src/render/frame";
 
@@ -19,18 +20,14 @@ const custom = (key: string) =>
 test("a reflow hands off every fitted cell once, including shared dividers", () => {
   const rig = buildRig({ source });
   const draw = (width: number) =>
-    inCells(
-      pictureOf(
-        panelRows(
-          rig.draw({ opts: { width, padding: 1, endcaps: "powerline" } }).frame,
-        ),
+    pictureOf(
+      panelRows(
+        rig.draw({ opts: { width, padding: 1, endcaps: "powerline" } }).frame,
       ),
     );
   const wide = draw(64),
     narrow = draw(18);
-  expect(narrow.picture.lines.length).toBeGreaterThan(
-    wide.picture.lines.length,
-  );
+  expect(narrow.lines.length).toBeGreaterThan(wide.lines.length);
   for (const [from, to] of [
     [wide, narrow],
     [narrow, wide],
@@ -54,7 +51,7 @@ test("a reflow hands off every fitted cell once, including shared dividers", () 
         }
       }
       if (at === 0 || at === plan.duration) {
-        const picture = at === 0 ? from.picture : to.picture;
+        const picture = at === 0 ? from : to;
         const expected = picture.lines.flat().filter((g) => g.ink || g.paper);
         expect(
           expected.some(
@@ -75,9 +72,10 @@ test.each(["powerline", "plain"] as const)(
       const { frame } = rig.draw({ opts: { width, padding: 1, endcaps } });
       const rows = panelRows(frame);
       const picture = pictureOf(rows);
-      const [a, b, prose] = [...picture.placements.keys()].filter(custom);
+      const placements = placementsOf(picture);
+      const [a, b, prose] = [...placements.keys()].filter(custom);
       expect(
-        [...picture.placements.keys()]
+        [...placements.keys()]
           .filter(custom)
           .map((key) => placementOfKeyScope(key)?.id),
       ).toEqual(["a", "b", "prose"]);
@@ -86,11 +84,9 @@ test.each(["powerline", "plain"] as const)(
           .map((line) => line.map((g) => g.text).join(""))
           .join("\n"),
       ).toBe(textOf(frame));
-      expect(picture.placements.get(prose!)!.spans.length > 1).toBe(
-        width === 18,
-      );
+      expect(placements.get(prose!)!.boxes.length > 1).toBe(width === 18);
       for (const key of [a, b]) {
-        const body = picture.placements
+        const body = placements
           .get(key!)!
           .glyphs.filter((g) => g.part?.kind === "body");
         expect(
@@ -104,7 +100,7 @@ test.each(["powerline", "plain"] as const)(
         expect(body[0]?.ink).toBeUndefined();
         expect(body[0]?.paper).toBe("#a42460");
       }
-      const shared = picture.placements
+      const shared = placements
         .get(a!)!
         .glyphs.filter((g) => g.part?.kind === "join" && g.part.right === b);
       // At 18 columns the plain separator pushes the second badge to the
@@ -112,11 +108,10 @@ test.each(["powerline", "plain"] as const)(
       const expected =
         endcaps === "powerline" ? "\ue0b0" : width === 18 ? "" : " | ";
       expect(shared.map((g) => g.text).join("")).toBe(expected);
-      for (const g of shared)
-        expect(picture.placements.get(b!)!.glyphs).toContain(g);
-      expect(pictureOf(JSON.parse(JSON.stringify(rows))).placements.size).toBe(
-        0,
-      );
+      for (const g of shared) expect(placements.get(b!)!.glyphs).toContain(g);
+      expect(
+        placementsOf(pictureOf(JSON.parse(JSON.stringify(rows)))).size,
+      ).toBe(0);
     }
   },
 );
@@ -128,10 +123,14 @@ test("same-space replacement, translation and resize use placement identity inde
         buildRig({ source: input }).draw({ opts: { endcaps: "plain" } }).frame,
       ),
     );
-  const changes = comparePictures(
-    draw(source),
-    draw(source.replace('id:"a"', 'id:"new"').replace("é", "wide")),
-  ).filter((c) => custom(c.key));
+  const changes = [
+    ...compare(
+      placementsOf(draw(source)),
+      placementsOf(
+        draw(source.replace('id:"a"', 'id:"new"').replace("é", "wide")),
+      ),
+    ),
+  ].filter((c) => custom(c.key));
   expect(changes.map((c) => [placementOfKeyScope(c.key)?.id, c.kind])).toEqual([
     ["a", "removed"],
     ["b", "retained"],

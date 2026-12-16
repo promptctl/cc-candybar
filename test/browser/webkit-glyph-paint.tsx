@@ -67,13 +67,16 @@ function mountRows(
     );
   render(initial, true);
   const viewport = bar.getBoundingClientRect();
-  // [LAW:verifiable-goals] The motion surface reads text ranges. Check them
-  // against the independent glyph slots the live palette actually paints.
-  const { bounds } = measureBar(bar, pictureOf(initial.rows));
+  // [LAW:verifiable-goals] Check the painter's text ranges against the
+  // independent element boxes WebKit laid out for each glyph.
+  const measured = measureBar(bar, pictureOf(initial.rows));
+  if (!measured) throw Error("Cannot measure the fitted panel");
+  const glyphs = measured.lines.flat();
   const slots = bar.querySelectorAll(".paint-glyph");
-  if (slots.length !== bounds.size) throw Error("Missing glyph bounds");
+  if (slots.length !== glyphs.length) throw Error("Missing glyph bounds");
   let slot = 0;
-  for (const [glyph, box] of bounds) {
+  for (const glyph of glyphs) {
+    const { box } = glyph;
     const rect = slots[slot++]!.getBoundingClientRect();
     if (
       Math.abs(rect.left - viewport.left - box.x) > 1 ||

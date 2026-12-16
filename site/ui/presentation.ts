@@ -1,5 +1,5 @@
 import { nextAnimationSchedule } from "../../src/window-app/animation-scheduler";
-import { runColors } from "../../src/window-app/paint";
+import { runColors } from "../../src/render/picture";
 import type { Player } from "./player";
 import type { Display } from "../guide-api";
 

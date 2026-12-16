@@ -1,11 +1,12 @@
 import { EASES } from "@promptctl/rich-js";
 import { keyedSeed, mixSeed } from "../utils/seed.js";
-import type { MeasuredBar, Rect } from "./picture.js";
+import type { Picture, Rect } from "./picture.js";
 import {
   changingSections,
   intersection,
   neighbours,
   type Section,
+  type Replacement,
 } from "./sections.js";
 
 // All times are elapsed animation milliseconds. An exit ends at clearance,
@@ -31,7 +32,36 @@ export interface Choreography {
   readonly cues: readonly Cue[];
 }
 
-type PickInt = (low: number, high: number) => number;
+// [LAW:no-ambient-temporal-coupling] Each choice is a function of the
+// event, the placement and its purpose. Branches never consume randomness.
+function pick(seed: number, purpose: string, low: number, high: number) {
+  return low + (mixSeed(keyedSeed(seed, purpose)) % (high - low + 1));
+}
+function sectionSeed(seed: number, section: Section) {
+  return mixSeed(section.key === null ? seed : keyedSeed(seed, section.key));
+}
+
+// [LAW:one-source-of-truth] Work backwards from the shortest performance.
+// Even the last possible blocker leaves time for a gap, landing and cooling.
+const durationMin = 2500;
+const cooling = 1000;
+const approachMax = 610;
+const latestStart = durationMin - cooling - approachMax;
+const windupMax = 245;
+const breakMin = 50,
+  breakMax = 100;
+const gapMin = 20,
+  gapMax = 120;
+const waveSpan = latestStart - windupMax - breakMax - gapMax;
+const overlap = 16;
+
+// [LAW:one-type-per-behavior] Both directions use the same integrated
+// speed ramp. Only their easing and the presence of solid paint differ.
+const motion = {
+  exit: { from: 0.7, to: 1, ease: EASES["ease-in"], rest: "waiting" },
+  enter: { from: 1, to: 0.7, ease: EASES["ease-out"], rest: "settled" },
+} as const;
+
 interface Point {
   readonly x: number;
   readonly y: number;
@@ -56,7 +86,7 @@ function wave(
   sections: Section[],
   origin: Point,
   span: number,
-  pick: PickInt,
+  seed: number,
   offset = 0,
 ) {
   const ordered = sections
@@ -65,23 +95,25 @@ function wave(
       d: Math.max(0, distance(origin, section) - offset),
     }))
     .sort((a, b) => a.d - b.d);
-  const groups: Array<{ members: Section[]; d: number }> = [];
+  const groups: Array<{ members: [Section, ...Section[]]; d: number }> = [];
   for (const { section, d } of ordered) {
     const prev = groups.at(-1);
     if (
       prev &&
       prev.members.length === 1 &&
       prev.d > 0 &&
-      neighbours(prev.members[0]!, section) &&
-      pick(0, 1)
+      neighbours(prev.members[0], section) &&
+      pick(sectionSeed(seed, section), "group", 0, 1)
     ) {
       prev.members.push(section);
     } else groups.push({ members: [section], d });
   }
+  const radius = groups.at(-1)?.d ?? 0;
   return groups.map(({ members, d }) => ({
+    seed: sectionSeed(seed, members[0]),
     members,
     // Keep a positive distance distinct from the strike on very long rows.
-    delay: d ? Math.ceil(span * (d / groups.at(-1)!.d)) : 0,
+    delay: d ? Math.ceil(span * (d / radius)) : 0,
   }));
 }
 
@@ -97,13 +129,14 @@ function cues(
   const last = Math.max(...times.map((b) => b.end));
   const rate = (ms: number) => {
     const t = (ms - first) / (last - first);
-    return kind === "exit" ? 0.7 + 0.3 * t : 1 - 0.3 * t;
+    const { from, to } = motion[kind];
+    return from + (to - from) * t;
   };
   return [...beats].map(([section, beat]) => ({
     ...beat,
     kind,
     section,
-    seed: mixSeed(section.key === null ? seed : keyedSeed(seed, section.key)),
+    seed: sectionSeed(seed, section),
     fromRate: rate(beat.start),
     toRate: rate(beat.end),
   }));
@@ -112,8 +145,9 @@ function cues(
 // [LAW:one-source-of-truth] Each intersection gives both a clearance
 // dependency and a candidate point of impact. A very wide surface can cover
 // many labels. Its whole width must clear, but the strike is still local.
-function strike(outgoing: Section[], incoming: Section[], pick: PickInt) {
-  const choose = <T>(items: readonly T[]) => items[pick(0, items.length - 1)]!;
+function strike(outgoing: Section[], incoming: Section[], seed: number) {
+  const choose = <T>(name: string, items: readonly T[]) =>
+    items[pick(seed, name, 0, items.length - 1)]!;
   const blockers = new Map<Section, Map<Section, Readonly<Rect>>>();
   for (const next of incoming) {
     const under = new Map<Section, Readonly<Rect>>();
@@ -124,22 +158,26 @@ function strike(outgoing: Section[], incoming: Section[], pick: PickInt) {
     blockers.set(next, under);
   }
 
+  // [LAW:domain-language] A partial overlap admits interleaving. Only
+  // a full cover needs the whole old bar to leave before any arrival.
   const open = incoming.filter((s) => blockers.get(s)!.size < outgoing.length);
   const contacts = (open.length ? open : incoming).filter(
     (s) => blockers.get(s)!.size > 0,
   );
-  const target = contacts.length ? choose(contacts) : undefined;
+  const target = contacts.length ? choose("target", contacts) : undefined;
   const under = target && blockers.get(target);
   const first = under ? [...under.keys()] : [];
   const sites = under
     ? [...under.values()]
-    : choose(outgoing.length ? outgoing : incoming).boxes;
+    : choose("strike", outgoing.length ? outgoing : incoming).boxes;
   const centres = sites.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
   // [LAW:domain-language] Start where the wave can reach an independent
   // section last. Otherwise a strike beside the only free end would force
   // most of a wide label's neighbours to break in the same display frame.
   const outside = outgoing.filter((s) => !under?.has(s));
   const reach = centres.map((point) => {
+    // A lone blocker clears at the strike. Only a group of blockers
+    // can force the independent section to break too soon.
     if (!outside.length || first.length < 2) return 1;
     const farthest = (parts: Section[]) =>
       Math.max(...parts.map((s) => distance(point, s)));
@@ -148,7 +186,10 @@ function strike(outgoing: Section[], incoming: Section[], pick: PickInt) {
     return free >= covered ? 1 : free / covered;
   });
   const best = Math.max(...reach);
-  const origin = choose(centres.filter((_, i) => reach[i] === best));
+  const origin = choose(
+    "origin",
+    centres.filter((_, i) => reach[i] === best),
+  );
   // When the two bars are disjoint the impact is on the departing bar.
   // The nearest vacant slot is then the first possible entrance.
   const offset =
@@ -167,60 +208,69 @@ function strike(outgoing: Section[], incoming: Section[], pick: PickInt) {
 // identical labels. A set specifies which stationary placements to replay.
 // Added, removed and displaced paint always participates.
 export function choreograph(
-  before: MeasuredBar,
-  after: MeasuredBar,
+  before: Picture,
+  after: Picture,
   seed: number,
-  replace?: ReadonlySet<string>,
+  replace: Replacement = "all",
 ): Choreography {
   const { outgoing, incoming, held } = changingSections(before, after, replace);
   if (!outgoing.length && !incoming.length)
     return { duration: 0, held, cues: [] };
-  let draw = seed;
-  const pick: PickInt = (lo, hi) => lo + (mixSeed(++draw) % (hi - lo + 1));
-  const { origin, blockers, offset, first } = strike(outgoing, incoming, pick);
-  const duration = pick(2500, 3000);
+  const { origin, blockers, offset, first } = strike(outgoing, incoming, seed);
+  const duration = pick(seed, "duration", durationMin, 3000);
   const exits = new Map<Section, Beat>();
   const entrances = new Map<Section, Beat>();
-
-  // [LAW:one-source-of-truth] All exits ride one wave. A wrapped landing
-  // can cover both ends of the bar and leave only the middle independent.
-  // In that case keep the impact order, then let the middle take longer to
-  // break. The last 10ms of impacts + 50ms break + 20ms gap fit within its
-  // 100ms release, so arrival and departure still overlap.
-  const windup = pick(185, 245);
-  const span = 410;
-  const departures = wave(outgoing, origin, span, pick);
+  const windup = pick(seed, "windup", 185, windupMax);
+  const departures = wave(outgoing, origin, waveSpan, seed);
   const independent = departures.findLast((g) =>
     g.members.some((s) => !first.includes(s)),
   );
   const blocked = departures.findLast((g) =>
     g.members.some((s) => first.includes(s)),
   );
-  const tight =
-    independent && blocked && independent.delay - blocked.delay < 180;
-  function impactDelay(delay: number) {
-    if (!tight || independent.delay === span || delay === 0) return delay;
-    const at = independent.delay;
-    return Math.round(
-      delay <= at
-        ? ((span - 10) * delay) / at
-        : span - (10 * (span - delay)) / (span - at),
-    );
+
+  // [LAW:single-enforcer] A wrapped arrival can cover both ends of the
+  // bar. Its final blocker may strike AFTER the last independent exit.
+  // Compress just that tail so even the shortest break, gap and overlap
+  // fit in the independent section's longest break. Keep distance order.
+  const tail = breakMax - breakMin - gapMin - overlap;
+  function impact(delay: number) {
+    if (!independent || !blocked || independent.delay >= waveSpan - tail)
+      return windup + delay;
+    const hinge = independent.delay;
+    const scaled =
+      delay < hinge
+        ? ((waveSpan - tail) * delay) / hinge
+        : waveSpan - (tail * (waveSpan - delay)) / (waveSpan - hinge);
+    return windup + Math.round(scaled);
   }
-  for (const { members, delay } of departures) {
-    const impact = windup + impactDelay(delay);
-    const start = delay === 0 ? 0 : impact - pick(165, windup);
-    const rupture = pick(55, 75);
-    for (const section of members) {
-      const end =
-        impact + (tight ? (first.includes(section) ? 50 : 100) : rupture);
-      exits.set(section, { start, impact, end });
+  const opening =
+    independent && blocked
+      ? impact(independent.delay) + breakMax - overlap
+      : Infinity;
+  const gap = outgoing.length
+    ? Math.min(
+        pick(seed, "gap", 40, gapMax),
+        opening - (blocked ? impact(blocked.delay) + breakMin : 0),
+      )
+    : 0;
+  for (const group of departures) {
+    const hit = impact(group.delay);
+    const start =
+      group.delay === 0 ? 0 : hit - pick(group.seed, "stress", 165, windup);
+    const end = hit + pick(group.seed, "rupture", 55, 75);
+    for (const section of group.members) {
+      const release = first.includes(section)
+        ? Math.min(end, opening - gap)
+        : group === independent && blocked
+          ? hit + breakMax
+          : end;
+      exits.set(section, { start, impact: hit, end: release });
     }
   }
 
-  // [LAW:single-enforcer] Reserve a gap after the last underlying exit.
-  // Travel outward from the first opening. Even the latest clearance plus
-  // its gap and 610ms entrance leave at least a second to cool.
+  // Each group waits for every solid it covers. Later groups can still
+  // arrive first when an earlier one has extra blockers on another row.
   const clearance = (sections: Section[]) => {
     let clear = 0;
     for (const section of sections)
@@ -229,23 +279,22 @@ export function choreograph(
     return clear;
   };
   const firstClear = Math.max(0, ...first.map((s) => exits.get(s)!.end));
-  const startAt =
-    firstClear + (tight ? 20 : outgoing.length ? pick(40, 120) : 0);
-  for (const { members, delay } of wave(
+  const startAt = firstClear + gap;
+  for (const group of wave(
     incoming,
     origin,
-    850 - startAt,
-    pick,
+    latestStart - startAt,
+    ~seed,
     offset,
   )) {
-    const clear = clearance(members);
+    const clear = clearance(group.members);
     const start = Math.max(
-      startAt + delay,
-      clear > firstClear ? clear + pick(40, 120) : 0,
+      startAt + group.delay,
+      clear > firstClear ? clear + pick(group.seed, "gap", 40, gapMax) : 0,
     );
-    const end = start + pick(510, 610);
-    const impact = end - pick(50, 85);
-    for (const section of members)
+    const end = start + pick(group.seed, "gather", 510, approachMax);
+    const impact = end - pick(group.seed, "lock", 50, 85);
+    for (const section of group.members)
       entrances.set(section, { start, impact, end });
   }
   return {
@@ -262,7 +311,6 @@ export type Solid =
       readonly phase: "moving";
       readonly section: Section;
       readonly cue: Cue;
-      readonly linear: number;
       readonly progress: number;
     };
 
@@ -274,12 +322,11 @@ function moving(cue: Cue, elapsed: number): Solid {
   const travel =
     (linear * (2 * fromRate + (toRate - fromRate) * linear)) /
     (fromRate + toRate);
-  const ease = EASES[cue.kind === "exit" ? "ease-in" : "ease-out"];
+  const { ease } = motion[cue.kind];
   return {
     phase: "moving",
     section: cue.section,
     cue,
-    linear,
     progress: ease(travel),
   };
 }
@@ -296,11 +343,11 @@ export function sample(plan: Choreography, elapsed: number) {
     if (elapsed >= cue.impact && elapsed < plan.duration)
       aftermath.push({ cue, age: elapsed - cue.impact });
     if (elapsed < cue.start) {
-      if (cue.kind === "exit")
+      if (motion[cue.kind].rest === "waiting")
         solids.push({ phase: "waiting", section: cue.section });
     } else if (elapsed < cue.end) {
       solids.push(moving(cue, elapsed));
-    } else if (cue.kind === "enter") {
+    } else if (motion[cue.kind].rest === "settled") {
       solids.push({ phase: "settled", section: cue.section });
     }
   }

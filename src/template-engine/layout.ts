@@ -19,7 +19,7 @@
 import { RichText } from "@promptctl/rich-js";
 import type { Style } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
-import { evaluateTemplate } from "./engine.js";
+import { evaluatePlain } from "./engine.js";
 import type { CellPlacement } from "../render/effect.js";
 import { resolvedStyle } from "../render/rich-theme.js";
 import { readPending, type PendingRead } from "../var-system/types.js";
@@ -82,8 +82,7 @@ export function evaluateWhen(
   scope: object,
 ): boolean {
   if (template === undefined) return true;
-  const fragments = evaluateTemplate(template, scope);
-  return fragments.map((f) => f.plain).join("") !== "false";
+  return evaluatePlain(template, scope) !== "false";
 }
 
 // [LAW:types-are-the-program] What a layout node's own `when` decided: shown,

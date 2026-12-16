@@ -131,7 +131,6 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
                   const painted = sample(at);
                   return (
                     painted && {
-                      commit: painted.commit,
                       rows: panelRows(painted, actionOf),
                       nextChangeMs: Math.max(
                         0,

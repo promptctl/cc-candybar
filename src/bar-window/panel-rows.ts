@@ -1,8 +1,7 @@
-import { motionKey, motionOf } from "./motion.js";
 import { partKey, partOf } from "../render/part.js";
 import { ColorSpec } from "@promptctl/rich-js";
-import type { WireFrame } from "../render/frame.js";
-import type { PanelFrame } from "./panel-protocol.js";
+import type { Frame } from "../render/frame.js";
+import type { PanelPaint } from "./page-engine.js";
 
 function color(
   value: string | undefined,
@@ -15,13 +14,12 @@ function color(
 }
 
 export function panelRows<Link>(
-  frame: Pick<WireFrame<Link>, "rows">,
+  frame: Pick<Frame<Link>, "rows">,
   actionOf?: (link: Link) => string | undefined,
-): PanelFrame["rows"] {
+): PanelPaint["rows"] {
   return frame.rows.map((row) => ({
     role: row.kind,
     runs: row.runs.map((run) => ({
-      [motionKey]: motionOf(run),
       [partKey]: partOf(run),
       text: run.text,
       fg: color(run.fg, false),

@@ -590,6 +590,7 @@ test("motion and Inspect use the same committed xterm columns, including the ove
     import unicode from "@xterm/addon-unicode11";
     import { tsImport } from "tsx/esm/api";
     const { hitMap } = await tsImport("./site/ui/grid.ts",import.meta.url);
+    const { placementsOf } = await tsImport("./src/render/sections.ts",import.meta.url);
     const pane={clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left:0,top:0})};
     const term=new xterm.Terminal({allowProposedApi:true,cols:64,rows:30});
     term.loadAddon(new unicode.Unicode11Addon());
@@ -598,12 +599,12 @@ test("motion and Inspect use the same committed xterm columns, including the ove
     const write = async display => {
       await new Promise(done=>term.write("\\x1b[2J\\x1b[H\\x1b[?7l"+display.ansi().slice(0,-1).replaceAll("\\n","\\r\\n")+"\\x1b[?7h",done));
       const map=hitMap(term,grid,display,0);
-      const {picture,bounds}=map.measure();
+      const picture=map.measure();
       for(const [y,line] of picture.lines.entries()){
         const row=term.buffer.active.getLine(y);
         assert.equal(line.map(g=>g.text).join(""),row.translateToString(false).slice(0,line.map(g=>g.text).join("").length));
         for(const glyph of line){
-          const {x,w}=bounds.get(glyph);
+          const {x,w}=glyph.box;
           assert.equal(row.translateToString(false,x,x+w),glyph.text);
           assert.deepEqual([x,x+w],[glyph.from,glyph.to]);
         }
@@ -619,7 +620,7 @@ test("motion and Inspect use the same committed xterm columns, including the ove
         const {window,...display}=await guide.render({width,rows:30});
         const {picture}=await write(display);
         for(const {reading} of display.fragments.flat()) if(reading)
-          assert.ok(picture.placements.has(reading.key),reading.key);
+          assert.ok(placementsOf(picture).has(reading.key),reading.key);
       }
     }
     term.resize(8,30);
@@ -627,9 +628,16 @@ test("motion and Inspect use the same committed xterm columns, including the ove
     const parts=["👩‍💻", "X", "123", "AB"].map(text=>({runs:[{text,clickable:false,attrs:[],[part]:{kind:"body",key:text}}]}));
     const {picture,map}=await write({lines:[parts],fragments:[parts],ansi:()=>"👩‍💻X123AB\\n"});
     assert.equal(map.boxes.get(parts[1]).left,4);
-    assert.deepEqual(picture.placements.get("X").spans,[{row:0,from:4,to:5}]);
+    assert.deepEqual(placementsOf(picture).get("X").boxes,[{x:4,y:0,w:1,h:1}]);
     assert.equal(picture.lines[0].map(g=>g.text).join(""),"👩‍💻X12B");
-    assert.deepEqual(picture.placements.get("AB").spans,[{row:0,from:7,to:8}]);
+    assert.deepEqual(placementsOf(picture).get("AB").boxes,[{x:7,y:0,w:1,h:1}]);
+    const edge=["1234567","x","x","界"].map((text,index)=>({
+      runs:[{text,clickable:true,attrs:[],[part]:{kind:"body",key:String(index)}}]
+    }));
+    const repeated=await write({lines:[edge],fragments:[edge],ansi:()=>"1234567xx界\\n"});
+    assert.deepEqual(edge.map(group=>repeated.map.boxes.get(group).width),[7,0,1,0]);
+    assert.equal(repeated.picture.lines[0].at(-1).part.key,"2");
+    assert.equal(repeated.picture.lines[0].at(-1).offset,7);
     for(const [texts,ansi,shown] of [
       [["123456","👩‍💻"],"123456👩‍💻","123456👩‍"],
       [["12345","👩‍💻","Q"],"12345👩‍💻Q","12345👩‍Q"],
@@ -640,8 +648,8 @@ test("motion and Inspect use the same committed xterm columns, including the ove
       const groups=texts.map(text=>({runs:[{text,clickable:false,attrs:[],[part]:{kind:"body",key:text}}]}));
       const result=await write({lines:[groups],fragments:[groups],ansi:()=>ansi+"\\n"});
       assert.equal(result.picture.lines[0].map(g=>g.text).join(""),shown);
-      assert.equal(result.picture.placements.size,groups.length);
-      assert.equal(result.map.boxes.get(groups[1]).left,result.picture.placements.get(texts[1]).spans[0].from);
+      assert.equal(placementsOf(result.picture).size,groups.length);
+      assert.equal(result.map.boxes.get(groups[1]).left,placementsOf(result.picture).get(texts[1]).boxes[0].x);
     }
     term.dispose();
   `);

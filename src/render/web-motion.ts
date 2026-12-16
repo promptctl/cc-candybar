@@ -2,7 +2,6 @@
 // supplies their extent, even across wraps. Neither labels nor pixel positions
 // are part of a plugin's API.
 import type { FuncMap } from "@promptctl/go-template-js";
-import { placementKeyScope } from "../config/placement-identity.js";
 import {
   type ActiveSegmentRef,
   requireActiveSegment,
@@ -16,7 +15,6 @@ export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
     if (active.bg === undefined)
       throw new Error("Declare web motion in the segment text, lead or trail");
     active.motion = {
-      key: placementKeyScope(active.placement),
       ...active.motion,
       ...reading,
     };

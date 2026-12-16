@@ -36,7 +36,7 @@ import type { VariableStore } from "../var-system/store.js";
 import type { SourceRegistry } from "../var-system/sources.js";
 import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
-import { evaluateTemplate } from "../template-engine/engine.js";
+import { evaluatePlain } from "../template-engine/engine.js";
 import {
   dealDeclaration,
   settingWritePairs,
@@ -1006,12 +1006,6 @@ export function clickSession(
   return renderBinding(runtime, reader).registry.session();
 }
 
-function evalTemplate(tpl: Template<RichText>, scope: object): string {
-  return evaluateTemplate(tpl, scope)
-    .map((f) => f.plain)
-    .join("");
-}
-
 // The current mark, as bold, and the drawn link when the draw offers one: a
 // cell that cannot act is laid exactly as one that can, minus the link.
 function markStyle(
@@ -1272,7 +1266,7 @@ function actionEffects(
         effects: [
           {
             verb: VERB_COPY,
-            args: [evalTemplate(c.text, buildScope(store))],
+            args: [evaluatePlain(c.text, buildScope(store))],
           },
         ],
         active: false,
@@ -1282,7 +1276,7 @@ function actionEffects(
         effects: [
           {
             verb: VERB_OPEN_VSCODE,
-            args: [evalTemplate(c.target, buildScope(store))],
+            args: [evaluatePlain(c.target, buildScope(store))],
           },
         ],
         active: false,
@@ -1412,7 +1406,7 @@ function actionEffects(
             VERB_DELETE_PRESET,
             sessionId,
             c.layer,
-            evalTemplate(c.name, buildScope(store)),
+            evaluatePlain(c.name, buildScope(store)),
           ),
         ],
         active: false,
@@ -1430,11 +1424,11 @@ function actionEffects(
     case "run": {
       const scope = buildScope(store);
       const evaluated = {
-        run: c.argv.map((item) => evalTemplate(item, scope)),
+        run: c.argv.map((item) => evaluatePlain(item, scope)),
         env: Object.fromEntries(
           c.env.map(([variable, value]) => [
             variable,
-            evalTemplate(value, scope),
+            evaluatePlain(value, scope),
           ]),
         ),
       };

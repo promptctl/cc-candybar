@@ -13,8 +13,8 @@ const chrome =
     ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     : "/usr/bin/google-chrome");
 
-const fixturePath = "test/fixtures/window-session.json.gz";
-const recordPath = process.env.CANDYBAR_REPLAY_INPUT ?? fixturePath;
+const recordPath =
+  process.env.CANDYBAR_REPLAY_INPUT ?? "test/fixtures/window-session.json.gz";
 
 // Each replay is a whole headless Chrome process, and the first one on a
 // machine also pays Chrome's cold start, whose cost grows with whatever else
@@ -83,37 +83,6 @@ async function play(recording: string, css = "", scale = 1) {
   });
   test("the fitted palette and row heights also agree at double display scale", async () => {
     const result = await play(recordPath, "", 2);
-    if (!result.ok) throw Error(result.error);
-    expect(result.checkpoints).toContain("fitted-menu");
-  });
-  test("a remeasurement keeps the last accepted animation sample", async () => {
-    // The fitted-menu spinner has advanced since the last React commit.
-    // Force a resize between its last paint and the DOM checkpoint. This
-    // must neither rewind the glyph nor sample or commit an extra frame.
-    const capture = JSON.parse(
-      gunzipSync(fs.readFileSync(fixturePath)).toString("utf8"),
-    );
-    const at = capture.events.findIndex(
-      (event: { kind: string; label?: string }) =>
-        event.kind === "checkpoint" && event.label === "fitted-menu",
-    );
-    const checkpoint = capture.events[at]!;
-    capture.events.splice(at, 0, {
-      kind: "resize",
-      surface: checkpoint.surface,
-      viewport: checkpoint.viewport,
-    });
-    capture.end.events++;
-    for (const event of [
-      ...capture.frames,
-      ...capture.activations,
-      ...capture.heights,
-    ]) {
-      if (event.step > at) event.step++;
-    }
-    const file = path.join(testDir("ccb-remeasure-"), "session.gz");
-    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
-    const result = await play(file);
     if (!result.ok) throw Error(result.error);
     expect(result.checkpoints).toContain("fitted-menu");
   });

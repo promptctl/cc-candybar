@@ -1,6 +1,6 @@
 // [LAW:one-way-deps] The browser view needs the drawn cells and controls, never
 // the host's Node types or the virtual filesystem that supplies them.
-import type { PanelFrame } from "../src/bar-window/panel-protocol";
+import type { PanelRun } from "../src/bar-window/page-engine";
 import type { LiveSource, Observation } from "./activity";
 
 type Catalog = typeof import("./catalog.json");
@@ -18,7 +18,7 @@ export interface Cell {
     label: string;
     internal: boolean;
   };
-  readonly runs: PanelFrame["rows"][number]["runs"];
+  readonly runs: readonly PanelRun[];
 }
 export interface Reading {
   motion?: import("../src/bar-window/motion").WebMotion;

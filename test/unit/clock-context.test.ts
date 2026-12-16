@@ -3,7 +3,7 @@ import {
   bindClock,
   createCcCandybarEngine,
   drawTimeVariable,
-  evaluateTemplate,
+  evaluatePlain,
   hearClockReads,
   timedAnswer,
 } from "../../src/template-engine/engine";
@@ -20,11 +20,9 @@ describe("the clock context", () => {
       '{{ define "status" }}{{ frames 1 "a" 1 "b" }}{{ realtimeFrames 1 "x" 1 "y" }}{{ end }}' +
         '{{ if .active }}{{ include "status" . }}{{ else }}quiet{{ end }}',
     );
-    const render = (active: boolean) =>
-      evaluateTemplate(template, { active })
-        .map((part) => part.plain)
-        .join("");
+    const render = (active: boolean) => evaluatePlain(template, { active });
     expect(render(false)).toBe("quiet");
+    expect(() => render(true)).toThrow(/outside a draw \(frame\)/);
     const observe = (seconds: number) => {
       using draw = bindClock(
         instantOf(new Date(seconds * 1000)),
@@ -35,6 +33,7 @@ describe("the clock context", () => {
     expect(observe(0)).toBe("ax");
     expect(observe(0.5)).toBe("bx");
     expect(observe(1)).toBe("ay");
+    expect(() => render(true)).toThrow(/outside a draw/);
   });
 
   // A kept globals rule settles outside any draw: a branch that reads no

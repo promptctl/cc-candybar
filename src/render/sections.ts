@@ -1,5 +1,5 @@
 import type { Part } from "./part.js";
-import type { Glyph, MeasuredBar, Rect } from "./picture.js";
+import { solid, type Glyph, type Picture, type Rect } from "./picture.js";
 
 // [LAW:types-are-the-program] A diagnostic or handoff has real paint, but
 // no placement identity. It moves as a single anonymous section.
@@ -39,85 +39,120 @@ function occupied(boxes: Box[]) {
   return spans;
 }
 
-// [LAW:one-source-of-truth] Walk the committed lines once per partition.
-// Each shared join appears once here, even though both footprints reference it.
-function sections(bar: MeasuredBar, owner: (part?: Part) => Owner | undefined) {
-  const groups = new Map<Owner, { glyphs: Glyph[]; boxes: Box[] }>();
-  for (const line of bar.picture.lines) {
+// [LAW:one-source-of-truth] A seam belongs to both adjoining placements
+// for inspection. Paint assigns it to exactly one moving neighbour.
+function placements(part: Part): readonly string[] {
+  if (part.kind === "body") return [part.key];
+  if (part.left === undefined) return [part.right];
+  if (part.right === undefined || part.left === part.right) return [part.left];
+  return [part.left, part.right];
+}
+
+type Partition<Key extends Owner> = (part?: Part) => readonly Key[];
+
+function partition<Key extends Owner>(bar: Picture, keys: Partition<Key>) {
+  const groups = new Map<Key, Glyph[]>();
+  for (const line of bar.lines) {
     for (const glyph of line) {
-      const key = owner(glyph.part);
-      if (key === undefined) continue;
-      let group = groups.get(key);
-      if (!group) {
-        group = { glyphs: [], boxes: [] };
-        groups.set(key, group);
+      for (const key of keys(glyph.part)) {
+        const group = groups.get(key);
+        if (group) group.push(glyph);
+        else groups.set(key, [glyph]);
       }
-      group.glyphs.push(glyph);
-      if (glyph.ink === undefined && glyph.paper === undefined) continue;
-      const box = bar.bounds.get(glyph);
-      if (!box)
-        throw new Error(`Missing bounds for ${key} on row ${glyph.row}`);
-      if (box.w > 0 && box.h > 0) group.boxes.push(box);
     }
   }
-  const result = new Map<Owner, Section>();
-  for (const [key, { glyphs, boxes }] of groups)
-    if (boxes.length) result.set(key, { key, glyphs, boxes: occupied(boxes) });
+  const result = new Map<Key, Section>();
+  for (const [key, glyphs] of groups) {
+    const boxes = occupied(glyphs.filter(solid).map((g) => g.box));
+    // [LAW:domain-language] Preserve padding and accents alongside their
+    // label. A fully transparent group has nothing to clear or animate.
+    if (boxes.length) result.set(key, { key, glyphs, boxes });
+  }
   return result;
 }
 
-function sameSpace(a: Section, b: Section) {
-  return (
-    a.boxes.length === b.boxes.length &&
-    a.boxes.every(({ x, y, w, h }, i) => {
-      const other = b.boxes[i]!;
-      return (
-        !difference(x, other.x) &&
-        !difference(y, other.y) &&
-        !difference(x + w, other.x + other.w) &&
-        !difference(y + h, other.y + other.h)
-      );
-    })
-  );
+export function placementsOf(picture: Picture) {
+  return partition(picture, (part) => (part ? placements(part) : []));
 }
 
-// [LAW:decomposition] Decide which bodies and which dividers stay before
-// attaching a divider to a moving neighbour. A|B becoming A|C or just A
-// can change the divider without ever moving A's text.
+// [LAW:domain-language] A translation preserves every occupied interval,
+// even when a wrapped label changes both its position and its shape.
+export function* changes<Key extends Owner>(
+  before: ReadonlyMap<Key, Section>,
+  after: ReadonlyMap<Key, Section>,
+) {
+  for (const [key, old] of before) {
+    const next = after.get(key);
+    if (!next) {
+      yield { kind: "removed", key } as const;
+      continue;
+    }
+    const dx = difference(next.boxes[0]!.x, old.boxes[0]!.x);
+    const dy = difference(next.boxes[0]!.y, old.boxes[0]!.y);
+    const resized =
+      old.boxes.length !== next.boxes.length ||
+      old.boxes.some(({ x, y, w, h }, i) => {
+        const other = next.boxes[i]!;
+        return (
+          difference(x + dx, other.x) ||
+          difference(y + dy, other.y) ||
+          difference(x + dx + w, other.x + other.w) ||
+          difference(y + dy + h, other.y + other.h)
+        );
+      });
+    yield {
+      kind: "retained",
+      key,
+      moved: dx !== 0 || dy !== 0,
+      resized,
+    } as const;
+  }
+  for (const key of after.keys())
+    if (!before.has(key)) yield { kind: "added", key } as const;
+}
+
+// [LAW:decomposition] A|B becoming A|C can move just the divider.
+// Compare the ordered pair of neighbours independently of either body.
+function identity(part?: Part): Owner {
+  if (!part) return null;
+  return part.kind === "body"
+    ? JSON.stringify(part.key)
+    : JSON.stringify([part.left, part.right]);
+}
+
 function retained(
-  before: MeasuredBar,
-  after: MeasuredBar,
+  before: Picture,
+  after: Picture,
   replace: ReadonlySet<string>,
 ) {
-  function candidate(part?: Part) {
-    if (!part) return null;
-    if (part.kind === "body")
-      return replace.has(part.key) ? undefined : JSON.stringify(part.key);
-    if (
-      (part.left !== undefined && replace.has(part.left)) ||
-      (part.right !== undefined && replace.has(part.right))
-    )
-      return undefined;
-    return JSON.stringify([part.left, part.right]);
-  }
-  const old = sections(before, candidate);
+  const candidate: Partition<Owner> = (part) =>
+    part && placements(part).some((key) => replace.has(key))
+      ? []
+      : [identity(part)];
   const kept = new Set<Owner>();
-  for (const [id, next] of sections(after, candidate)) {
-    const prior = old.get(id);
-    if (prior && sameSpace(prior, next)) kept.add(id);
+  for (const change of changes(
+    partition(before, candidate),
+    partition(after, candidate),
+  )) {
+    if (change.kind === "retained" && !change.moved && !change.resized)
+      kept.add(change.key);
   }
-  return (part?: Part) => {
-    const id = candidate(part);
-    return id !== undefined && kept.has(id);
-  };
+  return (part?: Part) => kept.has(identity(part));
 }
 
+export type Replacement = "all" | ReadonlySet<string>;
+
 export function changingSections(
-  before: MeasuredBar,
-  after: MeasuredBar,
-  replace?: ReadonlySet<string>,
+  before: Picture,
+  after: Picture,
+  replace: Replacement,
 ) {
-  const stays = replace ? retained(before, after, replace) : () => false;
+  // [LAW:parse-dont-validate] The host projects both sides onto the same
+  // display space before comparing a terminal bar with a browser bar.
+  if (before.units !== after.units)
+    throw new Error("Cannot compare terminal cells with pixels");
+  const stays =
+    replace === "all" ? () => false : retained(before, after, replace);
   function owner(part?: Part): Owner {
     if (!part) return null;
     if (part.kind === "body") return part.key;
@@ -128,13 +163,14 @@ export function changingSections(
       return part.right;
     return part.left ?? part.right;
   }
-  const moving = (p?: Part) => (stays(p) ? undefined : owner(p));
+  const moving: Partition<Owner> = (p) => (stays(p) ? [] : [owner(p)]);
   return {
-    outgoing: [...sections(before, moving).values()],
-    incoming: [...sections(after, moving).values()],
-    held: replace
-      ? [...sections(after, (p) => (stays(p) ? owner(p) : undefined)).values()]
-      : [],
+    outgoing: [...partition(before, moving).values()],
+    incoming: [...partition(after, moving).values()],
+    held:
+      replace === "all"
+        ? []
+        : [...partition(after, (p) => (stays(p) ? [owner(p)] : [])).values()],
   };
 }
 

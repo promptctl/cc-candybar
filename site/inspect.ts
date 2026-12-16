@@ -1,7 +1,7 @@
 import { actionMembers } from "../src/config/action";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { childrenOf, placementId, type LayoutNode, type ValidatedConfig } from "../src/config/dsl-types";
-import { partOf } from "../src/render/part";
+import { partOf, type FittedRun } from "../src/render/part";
 import type { PlacementIdentity } from "../src/config/placement-identity";
 import { presetRoot } from "../src/config/presets";
 import { parseJson5Syntax } from "../src/config/loader/diagnostics";
@@ -11,7 +11,6 @@ import { declaredVariables, templateActionRefs, templateHelperCalls } from "../s
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { valueReads } from "../src/config/loader/value-reads";
 import type { DrawSelection } from "../src/dsl/render";
-import { motionOf } from "../src/bar-window/motion";
 import type { Frame, Run } from "../src/render/frame";
 import type { Cell, Fragment, Plugin, Reading } from "./guide-api";
 import { loadSnapshot } from "../src/config/dsl-loader";
@@ -32,11 +31,11 @@ const origin = Symbol("placement");
 type Traced = Run & { [origin]?: Trace };
 
 // A sampling clock moves without changing the plugin reading.
-function observation(run: object) {
-  const motion = motionOf(run);
-  if (!motion) return;
-  const { clock: _clock, ...reading } = motion;
-  return reading;
+function observation(run: FittedRun) {
+  const part = partOf(run);
+  if (part?.kind !== "body" || !part.motion) return part;
+  const { clock: _clock, ...motion } = part.motion;
+  return { ...part, motion };
 }
 
 // [LAW:one-source-of-truth] Equal printed bytes may belong to different
@@ -52,6 +51,8 @@ export function sameOrigins(before: Frame<string>, after: Frame<string>) {
           const a = (run as Traced)[origin];
           const b = (next[x] as Traced)[origin];
           return (
+            run.text === next[x]!.text &&
+            run.link === next[x]!.link &&
             compareStructural(run.region, next[x]!.region) &&
             a?.config === b?.config &&
             compareStructural(a?.placement, b?.placement) &&
@@ -105,7 +106,7 @@ export function fragments(
       for (const run of cell.runs) {
         const trace = runs[x++]![origin];
         let reading: Reading | undefined;
-        const part = partOf(run);
+        const part = observation(run);
         if (trace && part?.kind === "body") {
           const {key} = part;
           reading = seen.get(key);
@@ -116,7 +117,7 @@ export function fragments(
               name,
               id,
               preset,
-              motion: observation(run),
+              motion: part.motion,
               value: "",
               links: [],
               explain: () => explain(trace, source, tree),

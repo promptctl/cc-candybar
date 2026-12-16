@@ -46,6 +46,7 @@ import {
 } from "../var-system/sources.js";
 import type { Instant } from "../utils/instant.js";
 import {
+  evaluatePlain,
   evaluateTemplate,
   hearClockReads,
   requireDrawInput,
@@ -731,9 +732,7 @@ export class ViewParts {
           try {
             return {
               kind: "named",
-              name: evaluateTemplate(template, this.scope)
-                .map((f) => f.plain)
-                .join(""),
+              name: evaluatePlain(template, this.scope),
             };
           } catch (e) {
             const pending = readPending(e);

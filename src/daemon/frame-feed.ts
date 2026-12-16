@@ -134,7 +134,6 @@ interface Follower {
   // [LAW:types-are-the-program] A hidden measuring window can confirm
   // bytes without ever presenting them.
   confirmed?: Pick<PendingWrite, "order" | "answer">;
-  presented?: EncodedAnswer["cells"];
   // [LAW:single-enforcer] The transport bounds its outstanding writes. Each
   // carries at most one candidate, replaced when the latest draw is identical.
   readonly writes: Set<PendingWrite>;
@@ -650,12 +649,6 @@ export class FrameFeeds<Req> {
       this.send(session, watched, sub, encoded, done);
   }
 
-  // [LAW:one-source-of-truth] A shared draw can offer a handoff on one
-  // lane and the whole bar on another. Each writer owns its own receipt.
-  displayed(session: SessionId, sub: Subscriber) {
-    return this.watched.get(session)?.followers.get(sub)?.presented;
-  }
-
   // The latest request the daemon holds of `sessionId`, or null when it
   // holds none.
   latest(sessionId: SessionId): Req | null {
@@ -703,9 +696,9 @@ export class FrameFeeds<Req> {
       this.deps.watchingChanged(sessionId, false);
     }
     this.announce();
-    const writes = [...follower.writes];
-    follower.writes.clear();
-    for (const write of writes) settleWrite(write, false);
+    // [LAW:single-enforcer] Detach the draw's receipt now. Only the writer
+    // ends a transport write, which may still flush after a refusal.
+    for (const write of follower.writes) settleWrite(write, false);
   }
 
   private shown(sessionId: SessionId): boolean {
@@ -728,21 +721,15 @@ export class FrameFeeds<Req> {
       return;
     }
     const answer = encoded.answer(sub.lane);
-    // [LAW:one-source-of-truth] Two offers can share bytes but carry
-    // different placement metadata. Present the offer that was accepted.
-    const settle: Delivered = (visible) => {
-      if (visible) follower.presented = answer.cells;
-      done(visible);
-    };
     // [LAW:no-ambient-temporal-coupling] A write overtaken by a newer
     // confirmation can neither carry another offer nor confirm its own.
     const current = (write: PendingWrite) =>
-      write.order > (follower.confirmed?.order ?? 0);
+      !follower.confirmed || write.order > follower.confirmed.order;
     let latest: PendingWrite | undefined;
     for (const write of follower.writes) if (current(write)) latest = write;
     if (latest !== undefined && covers(sub, latest.answer, answer)) {
       const superseded = latest.done;
-      latest.done = settle;
+      latest.done = done;
       superseded(false);
       return;
     }
@@ -752,13 +739,13 @@ export class FrameFeeds<Req> {
       confirmed &&
       covers(sub, confirmed.answer, answer)
     ) {
-      settle(presents(sub));
+      done(presents(sub));
       return;
     }
     const write: PendingWrite = {
       order: ++watched.pushed,
       answer,
-      done: settle,
+      done,
     };
     follower.writes.add(write);
     this.pushed++;
@@ -766,11 +753,11 @@ export class FrameFeeds<Req> {
       // [LAW:effects-at-boundaries] A refusal can detach the subscription
       // while the socket flushes its previous frame. That confirmed write
       // still carried the daemon's event, even after the view receipt ended.
+      if (!follower.writes.delete(write)) return;
       const accepted = delivered && current(write);
+      if (accepted) follower.confirmed = write;
       const displayed = accepted && presents(sub);
       if (displayed) this.deps.acknowledgeDisplayed(answer.displayedEvents);
-      if (!follower.writes.delete(write)) return;
-      if (accepted) follower.confirmed = write;
       settleWrite(write, displayed);
     };
     try {

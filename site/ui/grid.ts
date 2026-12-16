@@ -3,8 +3,7 @@ import type { Cell, Display, Fragment } from "../guide-api";
 import { sealed, Segment } from "@promptctl/rich-js";
 import {
   pictureOfCells,
-  inCells,
-  type MeasuredBar,
+  inPixels,
   type PaintedCell,
   type Rect,
 } from "../../src/render/picture";
@@ -23,7 +22,7 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   const boxes = new Map<Cell | Fragment, { left: number; width: number; top: number; height: number }>();
   const visible = Math.max(0, Math.min(display.lines.length, term.rows - top));
   const cells: PaintedCell[][] = [];
-  const { foreground, background } = term.options.theme ?? {};
+  const palette = term.options.theme;
   function extent(y: number, left: number, right: number): Rect {
     return {
       x: left * width,
@@ -37,39 +36,39 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
     const runs = display.lines[y]!.flatMap((group) => group.runs);
     const line: PaintedCell[] = [];
     cells.push(line);
-    // [LAW:single-enforcer] ANSI removes some input (e.g. unused soft
-    // hyphens). Use the exact encoder's run boundaries before associating
-    // writes with xterm's cells. A glyph can occupy only part of a run.
-    const written = Array.from(
-      sealed(
-        runs.map((r) => new Segment(r.text)),
-        "plain",
-        false,
-      ),
-      (s) => s.text,
-    );
-    const ends: number[] = [];
-    let length = 0;
-    for (const text of written) ends.push((length += text.length));
-    let offset = 0,
-      i = 0;
+    // [LAW:one-source-of-truth] ANSI may drop a soft hyphen or an
+    // extender between runs. Index the UTF-16 offsets the encoder emits.
+    const owners: number[] = [];
+    const written = sealed(runs.map(r => new Segment(r.text)), "plain", false);
+    // With autowrap off a narrow character can overwrite the rightmost
+    // cell. Under Unicode 11 its base code point always has the same width.
+    // A later wide character is refused and cannot own that narrow cell.
+    const edge = row.getCell(cols - 1)!;
+    const last = edge.getWidth() === 1 ? edge.getChars().codePointAt(0) : undefined;
+    let finalWrite: number | undefined;
+    let index = 0;
+    for (const { text } of written) {
+      for (let pos = 0; pos < text.length; pos++) {
+        if (last !== undefined && text.codePointAt(pos) === last) finalWrite = owners.length;
+        owners.push(index);
+      }
+      index++;
+    }
     const widths = runs.map(() => 0);
-    // [LAW:one-source-of-truth] Walk the same occupied intervals as
-    // xterm's translateToString. A widened cell owns its trailing column,
-    // and a standalone mark consumes a buffer slot even at zero ink width.
+    // [LAW:effects-at-boundaries] The buffer exposes both the characters
+    // and the column interval of a cell. A blank buffer slot has no author.
+    let offset = 0;
     for (let column = 0; column < row.length; ) {
       const from = column;
       const cell = row.getCell(column)!;
       column += cell.getWidth() || 1;
       const text = cell.getChars();
       if (!text) continue;
-      // DECAWM is off. Only the last column can be overwritten. Align its
-      // final write from the right, since trailing wide characters may be
-      // refused. No discarded write contributes a glyph or a hit target.
-      if (from === cols - 1 && offset + text.length < length) offset = written.join("").lastIndexOf(text);
-      while (offset >= ends[i]!) i++;
-      const run = runs[i]!;
-      line.push({ row: y, offset, from, to: column, text, run });
+      const start = from === cols - 1 && last !== undefined ? finalWrite : offset;
+      const i = start === undefined ? undefined : owners[start];
+      if (i === undefined)
+        throw new Error(`No fitted run for xterm row ${y}, column ${from}`);
+      line.push({ row: y, offset, from, to: column, text, run: runs[i]! });
       offset += text.length;
       widths[i]! += column - from;
     }
@@ -89,23 +88,8 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   return {
     display,
     visible,
-    measure(): MeasuredBar {
-      const picture = pictureOfCells(
-        cells.map((line) =>
-          line.map((cell) => {
-            const { run } = cell;
-            return {
-              ...cell,
-              run: {
-                ...run,
-                fg: run.fg ?? foreground,
-                bg: run.bg ?? (run.attrs.includes("reverse") ? background : undefined),
-              },
-            };
-          }),
-        ),
-      );
-      return inCells(picture, extent);
+    measure() {
+      return inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to));
     },
     boxes: display.window ? undefined : boxes,
     style: {

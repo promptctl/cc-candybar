@@ -47,14 +47,10 @@ import { dateOf, isDateInstant, type Instant } from "../utils/instant.js";
 import { inputText } from "./input-text.js";
 import { authoredLinks } from "../render/link-style.js";
 
-// [LAW:no-shared-mutable-globals] The draw in progress, written only by
-// `bindClock` for a draw's synchronous walk. Process-wide because a draw is:
-// JS draws one frame at a time. [LAW:no-silent-failure] A clock read with no
-// draw bound throws.
+// [LAW:types-are-the-program] A draw binds one instant to its timeline.
 interface Drawing {
   readonly at: Instant;
   readonly timeline: Timeline;
-  readonly frame: TemplateFrame;
 }
 
 // The validity of everything the active template actually consumed. A raw
@@ -85,16 +81,39 @@ interface ClockContext<D = Drawing | null> {
   readonly collector: Collector;
 }
 type DrawContext = ClockContext<Drawing>;
+// [LAW:no-shared-mutable-globals] exception: MobX evaluates a projection
+// synchronously in the caller's derivation. bindClock excludes nested draws,
+// and timedAnswer restores the outer collector even when a read throws.
 let context: ClockContext | null = null;
 
-// Pass the draw to every evaluation, including named helpers and include.
-// A static expression may run outside a draw or in a cached derivation, so
-// supplying the frame must not itself count as reading the clock.
+// [LAW:single-enforcer] Contextual template functions and Candybar's
+// formatters read the same clock. Passing the context to a static branch
+// does not read time or introduce a dependency on the active draw.
+const templateFrame: TemplateFrame = {
+  get time() {
+    return clockRead("frame").drawing.at;
+  },
+  onValidity(interval) {
+    hear(clockRead("validity").collector.reads, interval);
+  },
+};
+
 export function evaluateTemplate(
   template: Template<RichText>,
   scope: unknown,
 ): RichText[] {
-  return template.evaluate(scope, context?.drawing?.frame);
+  return template.evaluate(scope, templateFrame);
+}
+
+// [LAW:one-source-of-truth] Plain consumers share the same evaluation
+// context and fragment order as the styled segment body.
+export function evaluatePlain(
+  template: Template<RichText>,
+  scope: unknown,
+): string {
+  return evaluateTemplate(template, scope)
+    .map((fragment) => fragment.plain)
+    .join("");
 }
 
 // A projected variable executes inside its caller's derivation. An
@@ -173,19 +192,7 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
   if (context !== null) {
     throw new Error("a draw is already in progress: draws do not nest");
   }
-  const bound: Drawing = {
-    at,
-    timeline,
-    frame: {
-      get time() {
-        clockRead("frame");
-        return at;
-      },
-      onValidity: (interval) => {
-        hear(drawInProgress("validity").collector.reads, interval);
-      },
-    },
-  };
+  const bound: Drawing = { at, timeline };
   const reads = forever();
   const own: DrawContext = {
     drawing: bound,
@@ -268,7 +275,7 @@ const CLOCK: Clock = {
     collector.reads.instant = bound.at;
     return dateOf(bound.at);
   },
-  frame: () => clockRead("frame").drawing.frame,
+  frame: () => templateFrame,
   timeline: () => {
     const { drawing: bound, collector } = clockRead("timeline");
     collector.reads.timeline = bound.timeline;

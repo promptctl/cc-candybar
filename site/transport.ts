@@ -501,7 +501,6 @@ async function display(size: Size) {
         const rows = panelRows(next);
         return { rows, nextChangeMs: (next.nextChange-at)*1000, commit() {
           painted = rows;
-          next.commit();
         } };
       },
     }

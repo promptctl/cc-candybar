@@ -1,6 +1,6 @@
 import { useMemo, useContext, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
-import { motionOf } from "../../src/bar-window/motion";
+import { motionOf } from "../../src/render/part";
 import { MotionLayer } from "../../src/window-app/motion";
 import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
 import type { MouseEvent } from "react";

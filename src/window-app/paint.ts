@@ -1,14 +1,14 @@
 import {
   clusters,
   needsCurrentColor,
+  pictureOf,
   runColors,
-  type PanelRun as Run,
 } from "../render/picture.js";
-export { runColors, type PanelRun as Run } from "../render/picture.js";
 import { cellLen } from "@promptctl/rich-js";
-import type { PanelPaint } from "../bar-window/page-engine.js";
+import type { PanelPaint, PanelRun } from "../bar-window/page-engine.js";
 
 import { colorStops } from "./motion-ink.js";
+import { measureBar } from "./geometry.js";
 
 // [LAW:effects-at-boundaries] Keep the authored chroma until the browser
 // maps it to the display. A terminal's truecolor hex would clip it to sRGB.
@@ -26,9 +26,6 @@ export function ramp(...stops: Parameters<typeof colorStops>) {
     return gradient;
   };
 }
-
-// [LAW:one-source-of-truth] A run is underlined when the wire names a style.
-export const isUnderlined = (run: Run): boolean => run.underline !== undefined;
 
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
 
@@ -59,7 +56,7 @@ interface PlacedRun {
   readonly top: number;
   readonly bottom: number;
   readonly until: number;
-  readonly run: Run;
+  readonly run: PanelRun;
   readonly foreground: string;
 }
 interface PlacedRow {
@@ -92,7 +89,7 @@ const mayReorder =
 // [LAW:one-source-of-truth] Glyph effects preserve terminal columns. UTF-16
 // offsets can change when one wide glyph is replaced by two ASCII glyphs.
 // [LAW:effects-at-boundaries] Reuse row-local scratch only inside this installed scene; swap the column map after validation so a rejected paint keeps its current geometry.
-function textMatches(rowText: string, runs: readonly Run[]): boolean {
+function textMatches(rowText: string, runs: readonly PanelRun[]): boolean {
   let offset = 0;
   for (const run of runs) {
     if (!rowText.startsWith(run.text, offset)) return false;
@@ -101,7 +98,7 @@ function textMatches(rowText: string, runs: readonly Run[]): boolean {
   return offset === rowText.length;
 }
 
-function joinRunText(runs: readonly Run[]): string {
+function joinRunText(runs: readonly PanelRun[]): string {
   let text = "";
   for (const run of runs) text += run.text;
   return text;
@@ -157,10 +154,10 @@ function measure(
   bar: HTMLElement,
   source: PanelPaint["rows"],
 ): PlacedRow[] | undefined {
-  const doc = bar.ownerDocument;
+  const measured = measureBar(bar, pictureOf(source));
+  if (!measured) return;
   const base = bar.getBoundingClientRect();
   const placed: PlacedRow[] = [];
-  const range = doc.createRange();
   const positions: Array<{ element: HTMLElement; x: number; y: number }> = [];
   const offsets: Array<{
     element: HTMLElement;
@@ -181,6 +178,7 @@ function measure(
     const edges: number[] = [];
     const columns = new Map<number, number>([[0, 0]]);
     const slots: GlyphSlot[] = [];
+    const glyphs = measured.lines[y]!;
     let column = 0;
     const runs: PlacedRun[] = [];
     let text = "";
@@ -199,17 +197,16 @@ function measure(
         const node = slot.firstChild as Text | null;
         if (!node || node.nodeType !== Node.TEXT_NODE) return;
         const original = node.data;
-        const width = cellLen(original);
+        const glyph = glyphs[slots.length];
+        if (!glyph || glyph.text !== original) return;
+        const width = glyph.to - glyph.from;
         if (width < 1) return;
-        range.selectNodeContents(slot);
-        const cell = range.getBoundingClientRect();
-        const left = cell.left - base.left,
-          right = cell.right - base.left;
+        const { x: left, w } = glyph.box;
         const prior = edges[column];
         if (prior !== undefined && Math.abs(prior - left) > 1) return;
         // The continuation of a wide character can show two narrow glyphs.
         for (let n = 0; n <= width; n++)
-          edges[column + n] = left + ((right - left) * n) / width;
+          edges[column + n] = left + (w * n) / width;
         column += width;
         text += original;
         columns.set(text.length, column);
@@ -229,6 +226,7 @@ function measure(
         bottom: box.bottom - base.top,
       });
     }
+    if (slots.length !== glyphs.length) return;
     placed.push({
       text,
       runs,
@@ -254,7 +252,7 @@ function measure(
   return placed;
 }
 
-function sameGlyphStyle(run: Run, prior: Run): boolean {
+function sameGlyphStyle(run: PanelRun, prior: PanelRun): boolean {
   if (
     run.clickable !== prior.clickable ||
     run.action !== prior.action ||
@@ -273,8 +271,8 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
 // A spinner can change text without moving a single painted boundary.
 // Compare terminal columns, since equal UTF-16 lengths need not be equally wide.
 function samePaletteRow(
-  before: readonly Run[],
-  after: readonly Run[],
+  before: readonly PanelRun[],
+  after: readonly PanelRun[],
   oldColumns: ReadonlyMap<number, number>,
   columns: ReadonlyMap<number, number>,
 ): boolean {
@@ -354,7 +352,7 @@ export function preparePalette(
         ? defaultPaper
         : color;
   const snap = (pixel: number) => Math.round(pixel * scale) / scale;
-  let published: PanelPaint["rows"] | undefined;
+  let published: PanelPaint | undefined;
   // [LAW:effects-at-boundaries] All DOM measurement belongs to scene
   // installation. A paint tick samples immutable coordinates and writes pixels.
   const paint = (next: PanelPaint): boolean => {
@@ -371,7 +369,7 @@ export function preparePalette(
       if (
         reuse &&
         !samePaletteRow(
-          published![y]!.runs,
+          published!.rows[y]!.runs,
           row.runs,
           oldColumns,
           position.columns,
@@ -380,7 +378,7 @@ export function preparePalette(
         reuse = false;
     }
     if (reuse) {
-      published = next.rows;
+      published = next;
       return true;
     }
     paper.clearRect(0, 0, width, height);
@@ -437,7 +435,7 @@ export function preparePalette(
     }
     background.publish();
     foreground.publish();
-    published = next.rows;
+    published = next;
     return true;
   };
   if (!paint(view)) return lasting("refused");
@@ -445,6 +443,9 @@ export function preparePalette(
   return {
     kind: "painter" as const,
     paint,
+    // [LAW:one-source-of-truth] The same publication that permits palette
+    // reuse restores the visible glyphs after a resize.
+    current: () => published,
     restore() {
       // React owns the semantic tree. Give it its last committed text before
       // reconciliation or measurement, including glyphs whose strings it will reuse.

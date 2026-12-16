@@ -1,7 +1,9 @@
+import type { WebMotion } from "../bar-window/motion.js";
+
 // [LAW:one-source-of-truth] A join occupies one interval, even if its paint
 // comes from two different placements. An endcap names just one side.
 export type Part =
-  | { readonly kind: "body"; readonly key: string }
+  | { readonly kind: "body"; readonly key: string; readonly motion?: WebMotion }
   | { readonly kind: "join"; readonly left: string; readonly right?: string }
   | {
       readonly kind: "join";
@@ -12,6 +14,27 @@ export type Part =
 // [LAW:locality-or-seam] Renderer and host can be bundled separately. Enumerable symbols pass
 // through link publication and are omitted by JSON.
 export const partKey = Symbol.for("cc-candybar.window.part");
-export function partOf(run: object): Part | undefined {
-  return (run as { [partKey]?: Part })[partKey];
+// [LAW:types-are-the-program] Only fitted material has a placement. Plain
+// diagnostic text and decoded wire runs have none.
+export interface FittedRun {
+  readonly [partKey]?: Part;
+}
+
+// [LAW:locality-or-seam] Rich runs and panel runs both keep placement
+// metadata while in memory. Only their plain row types cross JSON.
+export type WithParts<Row extends { readonly runs: readonly object[] }> = Omit<
+  Row,
+  "runs"
+> & { readonly runs: ReadonlyArray<Row["runs"][number] & FittedRun> };
+export function partOf(run: FittedRun): Part | undefined {
+  return run[partKey];
+}
+
+// [LAW:one-source-of-truth] A motion reading belongs to its fitted body.
+// Reading a separator can never create another copy of a meter.
+export function motionOf(run: FittedRun) {
+  const part = partOf(run);
+  return part?.kind === "body" && part.motion
+    ? { ...part.motion, key: part.key }
+    : undefined;
 }

@@ -68,6 +68,8 @@ The indicator and viewer depend on the `cc-candybar://` handler, and that is acc
 
 ## Transitions
 
+The host knows which picture reached its surface. A split feed can show a handoff on one lane and the full bar on another, so the renderer’s shared delivery receipt can’t identify the outgoing glyphs. Use xterm’s committed cells or the panel’s published palette. Placement keys and the two sides of a divider travel on fitted runs in memory. The native wire carries the plain rows.
+
 - A placement that stops drawing is never evaluated again, because the payload that hides it is often one its template fails on. While it dissolves, it replays its own last rows with links removed.
 - Two frames are compared only when they were drawn from the same source: the same loaded config object, preset, width and session-state revision. So a first render, a resize, any state write (a menu opening, say) and a reload fade nothing in.
 - A draw returns its frame, layout record, animation, warnings and menu observations as values. The host confirms delivery to the worker that drew the frame. A statusline reply counts when its write completes. A pushed frame counts when any subscriber accepts it, including one already displaying identical bytes and events. For a reader with Inspect, the placement and observation must also match. A pending identical write confirms its newest matching draw only when it finishes. A dropped or unencodable reply leaves the previous baseline in place. A slow subscriber holds at most one writing frame and the newest pending frame. The layout record and segment cells belong to the same surface. Debug shows the last delivered request's cells when available and the feed's cells for a feed-only view.

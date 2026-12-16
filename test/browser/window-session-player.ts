@@ -382,6 +382,17 @@ export async function playWindowSession(recording: WindowSession) {
         const geometry = edges(layout),
           expected = edges(event.layout);
         same(geometry, expected, "checkpoint " + event.label);
+        // [LAW:behavior-not-structure] Refit what Chrome actually shows.
+        // In particular the fitted-menu spinner may already have advanced
+        // beyond its React view. Resize must preserve it without a new tick.
+        const reads = clock;
+        panel!.dispatchEvent(new Event("resize"));
+        await Promise.resolve();
+        same(panelLayout(panel!), layout, "resize " + event.label);
+        same(presented, event.frames, "resize presentation count");
+        same(clock, reads, "resize clock readings");
+        if (!surface.palette.current())
+          fail("Resize did not publish the fitted palette");
         checkpoints.push(event.label);
         break;
       }

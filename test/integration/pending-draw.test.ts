@@ -248,7 +248,6 @@ describe("a placement whose value is not answered yet draws where it stood", () 
       return {
         session: S, by: "request", target,
         frame: {
-          rows: candidate.frame.rows,
           layout: { record: candidate.memory.record, segments: candidate.segments },
           motion: candidate.memory.motion, diagnostics: frameWarnings([], []),
           copies: new Map(), config: presentations.configOf(cfg),

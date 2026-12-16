@@ -27,7 +27,7 @@ import {
 import type { ColorDepth, ColorRgba, Palette } from "@promptctl/rich-js";
 import type { RichText } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
-import { evaluateTemplate } from "./engine.js";
+import { evaluatePlain } from "./engine.js";
 import type { ActiveSegment } from "../render/active-segment.js";
 import { textOn } from "../themes/decor.js";
 
@@ -109,7 +109,7 @@ export function resolveSegmentColors(
   const { palette, tint, text } = active;
 
   // Phase 1 — background: the authored spec, else the region's tint.
-  const bgSpec = evalToPlainText(bgTemplate, scope);
+  const bgSpec = bgTemplate && evaluatePlain(bgTemplate, scope);
   const filled = bgSpec !== NO_FILL;
   // [LAW:dataflow-not-control-flow] A fill-less cell still has a GROUND for
   // `bgOf`: the theme's own background, the stand-in for the terminal's that
@@ -122,7 +122,7 @@ export function resolveSegmentColors(
 
   // Phase 2 — publish it, then foreground, which may now ask about it.
   active.bg = bgColor;
-  const fgSpec = evalToPlainText(fgTemplate, scope);
+  const fgSpec = fgTemplate && evaluatePlain(fgTemplate, scope);
   // An unauthored fg is chosen for the ground the cell paints: the text the
   // decoration pairs with its tint wherever the cell wears that tint — a
   // threshold resting on its calm arm included — and text chosen for any other
@@ -141,18 +141,6 @@ export function resolveSegmentColors(
     ...(filled && { bgcolor: ColorSpec.fromRgba(bgColor) }),
     ...(fgColor !== undefined && { color: ColorSpec.fromRgba(fgColor) }),
   });
-}
-
-// Evaluate a template against scope and flatten all fragments to plain text.
-// Returns undefined when no template is configured (no bg/fg override).
-function evalToPlainText(
-  template: Template<RichText> | undefined,
-  scope: object,
-): string | undefined {
-  if (template === undefined) return undefined;
-  return evaluateTemplate(template, scope)
-    .map((f) => f.plain)
-    .join("");
 }
 
 // [LAW:one-source-of-truth] The same rich-js checkpoint the `{{ color }}`

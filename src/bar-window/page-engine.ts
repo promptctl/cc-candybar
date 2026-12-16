@@ -1,5 +1,6 @@
 import { ALL_GESTURES, HOVER, type Pointer } from "../click/gesture.js";
 import type { PanelEvent, PanelFrame } from "./panel-protocol.js";
+import type { WithParts } from "../render/part.js";
 
 // [LAW:one-source-of-truth] The window can deliver every button chord and hover.
 export const WINDOW_GESTURES: Pointer["gestures"] = [...ALL_GESTURES, HOVER];
@@ -13,11 +14,15 @@ export interface WindowEnginePorts {
   ended(reason: string): void;
   changed(session: string): void;
 }
+// [LAW:locality-or-seam] An in-process run carries the placement through
+// paint without extending the native panel protocol.
+type PanelRow = WithParts<PanelFrame["rows"][number]>;
+export type PanelRun = PanelRow["runs"][number];
 export interface PanelPaint {
   // A sampled paint can acknowledge acceptance just as a fitted view can.
   // A sample rejected by the painter never commits.
   commit?(): void;
-  readonly rows: PanelFrame["rows"];
+  readonly rows: readonly PanelRow[];
   readonly nextChangeMs: number;
 }
 // [LAW:types-are-the-program] Whether a view paints on the canvas, decided

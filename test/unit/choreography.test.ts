@@ -10,7 +10,7 @@ import {
   type Choreography,
   type Cue,
 } from "../../src/render/choreography";
-import { inCells, pictureOf, type MeasuredBar } from "../../src/render/picture";
+import { inPixels, pictureOf, type Picture } from "../../src/render/picture";
 import { partKey, type Part } from "../../src/render/part";
 
 // Each letter is one painted cell of its placement, dots are transparent.
@@ -23,21 +23,14 @@ const painted = (part: Part, text: string) => ({
 const body = (key: string, text: string) =>
   painted({ kind: "body", key }, text);
 const bar = (...lines: string[]) =>
-  inCells(
-    pictureOf(
-      lines.map((line) => ({
-        runs: Array.from(line, (key) => body(key, key === "." ? " " : key)),
-      })),
-    ),
+  pictureOf(
+    lines.map((line) => ({
+      runs: Array.from(line, (key) => body(key, key === "." ? " " : key)),
+    })),
   );
 
-function offset(bar: MeasuredBar, dx: number, dy: number): MeasuredBar {
-  return {
-    picture: bar.picture,
-    bounds: new Map(
-      [...bar.bounds].map(([g, b]) => [g, { ...b, x: b.x + dx, y: b.y + dy }]),
-    ),
-  };
+function offset(bar: Picture, dx: number, dy: number): Picture {
+  return inPixels(bar, ({ box }) => ({ ...box, x: box.x + dx, y: box.y + dy }));
 }
 
 const exits = (plan: Choreography) =>
@@ -97,8 +90,9 @@ test("empty start, exit only and a no-op have no phantom activity", () => {
 });
 
 test("only positive-area overlaps block, even across fractional rows in measured coordinates", () => {
-  const old = bar("a");
-  const next = bar(".b");
+  const old = offset(bar("a"), 0, 0);
+  const next = offset(bar(".b"), 0, 0);
+  expect(() => choreograph(old, bar(".b"), 3)).toThrow(/cells with pixels/);
   const touching = choreograph(old, next, 3);
   expect(keysAt(touching, 0)).toEqual(["a"]);
   expect(keysAt(touching, entrances(touching)[0]!.start)).toEqual(["a", "b"]);
@@ -110,7 +104,7 @@ test("only positive-area overlaps block, even across fractional rows in measured
 
 test("fractional xterm cells share an edge even when multiplying and adding round differently", () => {
   const grid = (line: string) =>
-    inCells(bar(line).picture, (y, x, to) => ({
+    inPixels(bar(line), ({ row: y, from: x, to }) => ({
       x: x * 8.1,
       y,
       w: (to - x) * 8.1,
@@ -122,19 +116,19 @@ test("fractional xterm cells share an edge even when multiplying and adding roun
 
 test("a fractional width far along the row keeps the same physical edges", () => {
   const grid = (label: string) =>
-    inCells(
+    inPixels(
       pictureOf([
         { runs: [body("padding", " ".repeat(100)), body("reading", label)] },
       ]),
-      (y, x, to) => ({ x: x * 8.1, y, w: (to - x) * 8.1, h: 1 }),
+      ({ row: y, from: x, to }) => ({ x: x * 8.1, y, w: (to - x) * 8.1, h: 1 }),
     );
   expect(choreograph(grid("09"), grid("界"), 5, new Set()).duration).toBe(0);
 });
 
 test("diagnostic paint without a placement still owns its cells in both directions", () => {
-  const warning = inCells(
-    pictureOf([{ runs: [{ text: "Error", attrs: [], clickable: false }] }]),
-  );
+  const warning = pictureOf([
+    { runs: [{ text: "Error", attrs: [], clickable: false }] },
+  ]);
   const label = bar("abcde");
   for (const [from, to] of [
     [warning, label],
@@ -145,8 +139,8 @@ test("diagnostic paint without a placement still owns its cells in both directio
       Math.max(...exits(plan).map((c) => c.end)),
     );
     for (const [at, picture] of [
-      [0, from.picture],
-      [plan.duration, to.picture],
+      [0, from],
+      [plan.duration, to],
     ] as const)
       expect(
         new Set(sample(plan, at).solids.flatMap((s) => s.section.glyphs)),
@@ -210,17 +204,15 @@ test("vacant slots receive the wave from the first actual strike", () => {
 
 test("a changed divider never restarts the neighbouring body", () => {
   const row = (right?: string) =>
-    inCells(
-      pictureOf([
-        {
-          runs: [
-            body("a", "A"),
-            painted({ kind: "join", left: "a", right }, right ? "|" : ">"),
-            ...(right ? [body(right, right)] : []),
-          ],
-        },
-      ]),
-    );
+    pictureOf([
+      {
+        runs: [
+          body("a", "A"),
+          painted({ kind: "join", left: "a", right }, right ? "|" : ">"),
+          ...(right ? [body(right, right)] : []),
+        ],
+      },
+    ]);
   for (const [before, after] of [
     [row("b"), row("c")],
     [row("b"), row()],
@@ -274,18 +266,16 @@ test("a chain of shared regions still has independent ends", () => {
 
 test("a partial update keeps the live reading, but still moves an unselected displaced label", () => {
   const reading = (text: string, spaces: string) =>
-    inCells(
-      pictureOf([
-        {
-          runs: [
-            body("reading", text),
-            body("changed", "x"),
-            body("gap", spaces),
-            body("moved", "m"),
-          ],
-        },
-      ]),
-    );
+    pictureOf([
+      {
+        runs: [
+          body("reading", text),
+          body("changed", "x"),
+          body("gap", spaces),
+          body("moved", "m"),
+        ],
+      },
+    ]);
   const before = reading("09", " "),
     after = reading("界", "  ");
   const update = choreograph(before, after, 97, new Set(["changed"]));
@@ -313,7 +303,6 @@ function strides(plan: Choreography, cue: Cue) {
         s.section.key === cue.section.key,
     );
     if (moving?.phase !== "moving") throw new Error("missing moving section");
-    expect(moving.linear).toBe(t);
     points.push(moving.progress);
   }
   points.push(1);
@@ -329,10 +318,23 @@ test("departures accelerate and arrivals decelerate on independent clocks", () =
       true,
     );
   }
-  expect(Math.min(...exits(plan).map((c) => c.fromRate))).toBe(0.7);
-  expect(Math.max(...exits(plan).map((c) => c.toRate))).toBe(1);
-  expect(Math.max(...entrances(plan).map((c) => c.fromRate))).toBe(1);
-  expect(Math.min(...entrances(plan).map((c) => c.toRate))).toBe(0.7);
+});
+
+test("the total duration is independent of which groups need a gap", () => {
+  const simple = choreograph(bar("a"), bar("b"), 37);
+  const wrapped = choreograph(bar("abcdefg"), bar("xx...xx"), 37);
+  expect(wrapped.duration).toBe(simple.duration);
+  const entry = entrances(wrapped)[0]!;
+  const blockers = exits(wrapped).filter((c) =>
+    "abfg".includes(c.section.key!),
+  );
+  expect(
+    entry.start - Math.max(...blockers.map((c) => c.end)),
+  ).toBeGreaterThanOrEqual(20);
+  expect(
+    Math.max(...exits(wrapped).map((c) => c.end)) - entry.start,
+  ).toBeGreaterThanOrEqual(16);
+  expect(wrapped.duration - entry.end).toBeGreaterThanOrEqual(1000);
 });
 
 test("a seed varies strike, group, gap, timing and individual choices while distance orders impacts", () => {

@@ -20,6 +20,7 @@ import { publishingFrames } from "../../src/daemon/foundations/frame-publication
 import { TEST_SIGNER } from "../helpers/link-signer";
 import type { DeclaredLane, Lane } from "../../src/config/lanes";
 import type { WireFrame } from "../../src/render/frame";
+import { partKey, partOf } from "../../src/render/part";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import { actionTarget } from "../../src/render/drawn-link";
 import { Feeds } from "../../src/renderer/feeds";
@@ -597,69 +598,100 @@ describe("a subscriber", () => {
 });
 
 describe("feed delivery", () => {
-  test("each viewer's picture follows its own confirmed writes of a split frame", () => {
+  test("a delayed completion cannot rewind either lane or cover a newer write", () => {
     const { feeds, took } = rig();
     const writes: WriterDone[] = [];
-    const pane = subscriber("pane", true, (done) => writes.push(done)).sub;
-    const status = subscriber("statusline").sub;
-    const leave = feeds.subscribe(S, pane);
-    feeds.subscribe(S, status);
-    const shown = (viewer: Subscriber) =>
-      feeds.displayed(S, viewer)?.rows[0]?.runs[0]?.text;
-    took([frame(S, "one", "small")]);
-    expect(shown(status)).toBe("small");
-    expect(shown(pane)).toBeUndefined();
-    took([frame(S, "two", "small", 2)]);
-    writes[1]!(true);
-    // A new offer of the original bytes still needs a write after "two".
-    took([frame(S, "one", "small", 3)]);
-    expect(writes).toHaveLength(3);
-    writes[0]!(true);
-    expect(shown(pane)).toBe("two");
-    expect(shown(status)).toBe("small");
-    writes[2]!(true);
-    expect(shown(pane)).toBe("one");
-    leave();
-    expect(shown(pane)).toBeUndefined();
-  });
-
-  test("a hidden write changes deduplication but only a visible offer changes the picture", () => {
-    const { feeds, took } = rig();
-    let shown = true;
-    const viewer = subscriber("pane");
-    const pane = { ...viewer.sub, drawing: () => shown };
-    feeds.subscribe(S, pane);
-    const picture = () => feeds.displayed(S, pane)?.rows[0]?.runs[0]?.text;
-    took([frame(S, "first")]);
-    shown = false;
-    took([frame(S, "second")]);
-    expect(picture()).toBe("first");
-    shown = true;
-    took([frame(S, "second")]);
-    expect(picture()).toBe("second");
-    expect(viewer.sent).toHaveLength(2);
-  });
-
-  test("identical pending and confirmed bytes can carry a new placement", () => {
-    const { feeds, took } = rig();
-    const pane = deferredSubscriber("pane");
+    const pane = subscriber("pane", true, (done) => writes.push(done));
+    const status = subscriber("statusline");
     feeds.subscribe(S, pane.sub);
-    const key = Symbol("placement");
+    feeds.subscribe(S, status.sub);
+    took([frame(S, "one", "small"), frame(S, "two", "small", 2)]);
+    writes[1]!(true);
+    // The first write cannot take another offer after "two" was confirmed.
+    took([frame(S, "one", "small", 3)]);
+    expect(pane.sent).toEqual(["one", "two", "one"].map((v) => ansiAnswer(v)));
+    writes[2]!(false);
+    writes[0]!(true);
+    took([frame(S, "two", "small", 4)]);
+    expect(pane.sent).toHaveLength(3);
+    expect(status.sent).toEqual([ansiAnswer("small", "statusline")]);
+  });
+
+  test("a hidden write can cover a later visible offer without having presented its own draw", () => {
+    const { feeds, took, settled } = rig();
+    let shown = false;
+    const viewer = subscriber("pane");
+    feeds.subscribe(S, { ...viewer.sub, drawing: () => shown });
+    const hidden = frame(S, "same", null, 1);
+    const visible = frame(S, "same", null, 2);
+    took([hidden]);
+    shown = true;
+    took([visible]);
+    expect(settled).toEqual([
+      [hidden, false],
+      [visible, true],
+    ]);
+    expect(viewer.sent).toHaveLength(1);
+  });
+
+  test("an in-process reader receives distinct placements even when ANSI matches", () => {
+    const { feeds, took } = rig();
+    const placement = (cells: Parameters<Subscriber["frame"]>[2]) => {
+      const run = cells?.rows[0]?.runs[0];
+      const part = run && partOf(run);
+      if (part?.kind !== "body") throw new Error("missing placement");
+      return part.key;
+    };
+    const seen: string[] = [];
+    const writes: WriterDone[] = [];
+    feeds.subscribe(S, {
+      ...subscriber("pane").sub,
+      sameCells: (a, b) => placement(a) === placement(b),
+      frame(_json, done, cells) {
+        seen.push(placement(cells));
+        writes.push(done);
+      },
+    });
     const offer = (id: number) => {
       const pushed = frame(S, "same", null, id);
       if (pushed.frame.kind === "drawn")
-        Object.assign(pushed.frame.bar.rows[0]!.runs[0]!, { [key]: id });
+        Object.assign(pushed.frame.bar.rows[0]!.runs[0]!, {
+          [partKey]: { kind: "body", key: String(id) },
+        });
       took([pushed]);
     };
-    const shown = () => feeds.displayed(S, pane.sub)?.rows[0]?.runs[0];
     offer(1);
     offer(2);
-    pane.finish(true);
-    expect(shown()).toMatchObject({ [key]: 2 });
+    writes[0]!(true);
+    writes[1]!(true);
+    offer(2);
     offer(3);
-    expect(shown()).toMatchObject({ [key]: 3 });
-    expect(pane.sent).toHaveLength(1);
+    expect(seen).toEqual(["1", "2", "3"]);
   });
+
+  test.each([true, false])(
+    "a writer may settle a detached event just once (first result %s)",
+    (delivered) => {
+      const { feeds, took, settled, acknowledged } = rig();
+      const writes: WriterDone[] = [];
+      const leave = feeds.subscribe(
+        S,
+        subscriber("pane", true, (done) => writes.push(done)).sub,
+      );
+      const event: DaemonEvent = {
+        kind: "act-failed",
+        about: "act-failed",
+        event: { text: "an act failed", at: 7 as Instant, answered: false },
+      };
+      const pushed = frame(S, "warning", null, 1, [event]);
+      took([pushed]);
+      leave();
+      writes[0]!(delivered);
+      writes[0]!(true);
+      expect(acknowledged).toEqual(delivered ? [event] : []);
+      expect(settled).toEqual([[pushed, false]]);
+    },
+  );
 
   test("a hot viewer replacement receives the same signed bytes without another draw", async () => {
     const r = linkedFeeds();
@@ -1116,7 +1148,6 @@ test("measuring a window receives changed frames while display receipts and even
   const unchanged = frame(S, "menu closed", null, 3, [event]);
   took([first, second, unchanged]);
   expect(measure.sent).toHaveLength(2);
-  expect(feeds.displayed(S, measure.sub)).toBeUndefined();
   expect(settled).toEqual([
     [first, false],
     [second, false],

@@ -1,14 +1,11 @@
 // [LAW:types-are-the-program] A known fraction and activity without a
-// denominator are different readings. The window and renderer are separate
-// bundles sharing an in-memory frame. JSON transport never carries this key.
-export const motionKey = Symbol.for("cc-candybar.window.motion");
+// denominator are different readings.
 export const RESULTS = ["pass", "fail", "warn", "returned"] as const;
 export type Result = (typeof RESULTS)[number];
 export interface WebMotion {
   readonly clock?: { at: number; speed: number };
   readonly signal?: { name: string; value: string };
   readonly trace?: { id: string; target: string; result: Result };
-  readonly key: string;
   readonly light?:
     | { kind: "fill"; fraction: number }
     | { kind: "flow"; beat: number };
@@ -22,8 +19,4 @@ export function signalChanged(
   return (
     !!before && before.name === after?.name && before.value !== after.value
   );
-}
-
-export function motionOf(run: object): WebMotion | undefined {
-  return (run as { [motionKey]?: WebMotion })[motionKey];
 }
