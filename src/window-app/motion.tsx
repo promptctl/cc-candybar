@@ -3,9 +3,9 @@ import { Oklch } from "@promptctl/rich-js";
 import { ramp, motionContext } from "./paint.js";
 import {
   motionOf,
+  observeTrace,
   revealSignal,
-  traceStartedAt,
-  type WebMotion,
+  type FittedWebMotion,
 } from "../bar-window/motion.js";
 
 import { TRACE_MS, traceCall, type Rect } from "./tool-trace.js";
@@ -28,7 +28,7 @@ const wash = ramp(
 );
 
 interface Track {
-  reading: WebMotion;
+  reading: FittedWebMotion;
   background?: string;
   wash?: { at: number; from?: string };
   boxes: Rect[];
@@ -233,14 +233,13 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
             : light?.kind === "flow" &&
               old?.kind === "flow" &&
               old.beat === light.beat;
-        const sent = traceStartedAt(
+        const sent = observeTrace(
           signal,
-          returned.get(signal.key),
+          returned,
           prior?.sent ?? -Infinity,
           now,
           observed,
         );
-        if (signal.trace) returned.set(signal.key, signal.trace.id);
         const priorSignal = prior?.reading.signal;
         const changed = revealSignal(priorSignal, signal);
         const wash = changed

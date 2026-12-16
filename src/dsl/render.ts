@@ -1632,7 +1632,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        withMotion(items, clock, trace?.(items), transitions),
+        withMotion(items, clock, transitions, trace?.(items)),
       );
       return {
         ...drawn,

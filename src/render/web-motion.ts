@@ -9,7 +9,7 @@ import {
 } from "./active-segment.js";
 import { animationAt, type FrameClock, type RowItem } from "./effect.js";
 import { runOf } from "./frame.js";
-import type { WebMotion } from "../bar-window/motion.js";
+import type { FittedWebMotion, WebMotion } from "../bar-window/motion.js";
 import { RESULTS, motionKey } from "../bar-window/motion.js";
 
 export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
@@ -73,16 +73,16 @@ export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
 export function withMotion(
   items: readonly RowItem[],
   clock: FrameClock,
+  transitions: boolean,
   convert = runOf,
-  transitions = false,
 ): typeof runOf {
-  let marked: Map<object, WebMotion> | undefined;
+  let marked: Map<object, FittedWebMotion> | undefined;
   for (const { owner, placement } of items)
     if (placement.motion) {
       const reading = { ...placement.motion, transitions };
       // [LAW:one-source-of-truth] Decorative flow follows the same speed and
       // phase as rich-js. An observed result still ages in real time.
-      (marked ??= new Map<object, WebMotion>()).set(
+      (marked ??= new Map<object, FittedWebMotion>()).set(
         owner,
         reading.light?.kind === "flow"
           ? {

@@ -15,28 +15,36 @@ export function route(href, from = "/") {
 
 export const pathname = (location) => location.split(/[?#]/, 1)[0];
 
-// [LAW:one-source-of-truth] Accept the same stylesheet link the preview inlines.
+// [LAW:one-source-of-truth] A poster link must resolve to the same stylesheet
+// in the preview and the exported server, whose origin is chosen at launch.
 /** @param {string | null | undefined} rel @param {string | null | undefined} href */
 export function linksPosterStylesheet(rel, href, from = "/") {
-  return !!href && rel?.trim().toLowerCase() === "stylesheet" &&
-    pathname(route(href, from)) === posterStylesheet;
+  const address = href?.trim();
+  return !!address && rel?.trim().toLowerCase() === "stylesheet" &&
+    !URL.canParse(address) && !/^[\\/]{2}/.test(address) &&
+    pathname(route(address, from)) === posterStylesheet;
 }
 
 // [LAW:parse-dont-validate] Keep the accepted source verbatim so parsing an
 // edit can establish that it is a page without reformatting the user's file.
 /** @param {string} source */
 export function parsePage(source) {
-  const document = parse(source, { sourceCodeLocationInfo: true });
+  let unfinished = false;
+  const document = parse(source, {
+    sourceCodeLocationInfo: true,
+    onParseError: ({ code }) => { if (code.startsWith("eof-")) unfinished = true; },
+  });
   const html = document.childNodes.find((node) => node.tagName === "html");
   const head = html?.childNodes.find((node) => node.tagName === "head");
   const body = html?.childNodes.find((node) => node.tagName === "body");
   const stylesheet = head?.childNodes.some((node) => {
     if (node.tagName !== "link") return false;
     const attribute = (name) => node.attrs.find((attr) => attr.name === name)?.value;
-    return linksPosterStylesheet(attribute("rel"), attribute("href"));
+    return attribute("disabled") === undefined &&
+      linksPosterStylesheet(attribute("rel"), attribute("href"));
   });
   const end = body?.sourceCodeLocation?.endTag ?? html?.sourceCodeLocation?.endTag;
-  if (!/^<!doctype\s+html\s*>/i.test(source) || !stylesheet || !end)
+  if (!/^<!doctype\s+html\s*>/i.test(source) || !stylesheet || !end || unfinished)
     throw new Error("Qwen did not return a complete HTML page with poster.css. The file is unchanged.");
   return { source };
 }

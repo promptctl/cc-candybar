@@ -1,4 +1,4 @@
-import { motionOf, revealSignal, traceStartedAt } from "../../src/bar-window/motion";
+import { motionOf, observeTrace, revealSignal } from "../../src/bar-window/motion";
 import { withMotion } from "../../src/render/web-motion";
 
 const before = { name: "tests", value: "0" };
@@ -19,8 +19,7 @@ test("enabling transitions does not replay a call observed while they were off",
   let sent = -Infinity;
   function observe(transitions: boolean, now: number, id: string) {
     const current = { ...reading, transitions, trace: { ...trace, id } };
-    sent = traceStartedAt(current, returned.get(current.key), sent, now, true);
-    returned.set(current.key, current.trace.id);
+    sent = observeTrace(current, returned, sent, now, true);
     return sent;
   }
   expect(observe(false, 100, "call-1")).toBe(-Infinity);
@@ -40,7 +39,7 @@ test("the fitted web reading carries the frame's transition setting", () => {
     ReturnType<typeof withMotion>
   >[0];
   for (const transitions of [false, true]) {
-    const convert = withMotion(items, clock, () => ({ text: "Tests" }), transitions);
+    const convert = withMotion(items, clock, transitions, () => ({ text: "Tests" }));
     const reading = motionOf(convert(segment, null));
     expect(reading?.transitions).toBe(transitions);
     expect(reading && revealSignal(before, reading)).toBe(transitions);
