@@ -1,0 +1,1891 @@
+<!doctype html>
+<html lang="en">
+<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf9f3">
+  <link rel="icon" href="../icon.svg">
+  <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=cf57cb898549">
+<title>Segment authoring: a script, a source, a segment, a ramp · cc-candybar</title>
+    <link rel="stylesheet" href="../article.css">
+    <script type="module" src="../reader.js"></script>
+</head>
+<body>
+<a class="skip" href="#article">Skip to main content</a>
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+</svg>
+<header class="wrap top">
+  <a class="brand" href="../"><img width="39" height="39" src="../icon.svg" alt="">cc-candybar</a>
+  <nav aria-label="Main">
+    <a href="../#demo">Live demo</a><a href="../#recipes">Recipes</a><a href="../?recipe=builder#demo" data-builder>Bar builder</a><a href="../docs/index.html">Docs</a>
+  </nav>
+  <a class="github" href="https://github.com/promptctl/cc-candybar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.9 1.3 1.9 1.3 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.1 0 0 1-.4 3.3 1.2a11.4 11.4 0 0 1 6 0c2.2-1.6 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.5.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>GitHub<svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+  </a>
+</header>
+<main class="wrap reading" id="article">
+    <aside>
+      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html" aria-current="page">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#the-decision-rule">The decision rule</a><a href="#step-1--the-script">Step 1 — the script</a><a href="#step-2--the-source-one-shell-variable-one-document">Step 2 — the source: one shell variable, one document</a><a href="#step-3--shaped-variables-what-a-dotted-path-reaches">Step 3 — shaped variables: what a dotted path reaches</a><a href="#step-4--the-template">Step 4 — the template</a><a href="#step-5--colour-a-ramp-over-one-field">Step 5 — colour: a ramp over one field</a><a href="#reshaping-a-bundled-segment-git">Reshaping a bundled segment: git</a><a href="#one-segment-many-placements-settings">One segment, many placements: settings</a><a href="#a-segment-another-program-ships-plugins">A segment another program ships: plugins</a><a href="#mistakes-and-the-errors-they-produce">Mistakes and the errors they produce</a><a href="#before-you-report-done">Before you report done</a></nav>
+    </aside>
+    <article><div class="trail"><span class="eyebrow">Guide / Segments &amp; plugins</span><a class="return" href="../?recipe=checks#demo">Try the live example →</a></div>
+    <!--
+  Segment authoring reference — written for an AGENT config author.
+
+  Snippet contract (enforced by test/integration/doc-snippets.test.ts):
+    ```json5 check:pass   — a complete config expected to load and draw in the fixture.
+    ```json5 check:fail   — a complete config expected to report a diagnostic.
+    ```error              — the expected text of that diagnostic.
+    ```sh stub:<name>     — an executable named <name>, written verbatim onto PATH
+                            before any snippet runs; a `shell` snippet may run it.
+    ```json5 file:<path>  — a file written verbatim at <path>, relative to every
+    ```json file:<path>     config snippet, before any snippet runs.
+    ```render             — fixture frame for the check:pass config above it,
+                            asserted without colour escapes.
+  Every ```json5 block in this file MUST carry one of the two annotations.
+  Do not edit a snippet or a quoted error without running the test — the quoted
+  strings are asserted against the real loader, not transcribed.
+-->
+
+<h1 id="segment-authoring-a-script-a-source-a-segment-a-ramp">Segment authoring: a script, a source, a segment, a ramp</h1><p>You are adding a segment whose data comes from <strong>your own program</strong> — a
+budget tracker, a queue depth, a deploy status — to a bar you read as text
+rather than look at. The whole job is four declarations: a script that prints
+one JSON document, a <code>shell</code> variable that runs it and parses that document,
+a segment template that reads the document&#39;s fields by dotted path, and a
+<code>ramp</code> in the segment&#39;s <code>bg:</code> that turns one of those numbers into a theme
+colour. The script never chooses a colour and the template never branches on
+thresholds: the colour decision lives in the theme system, so it follows a
+theme click and a style pick exactly as the built-in segments do.</p>
+<p>From a source checkout, preview the named config in a sample session.</p>
+<figure class="sample ">
+    <figcaption>bash<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>./plugin/bin/preview.sh --config-only=/path/to/config.json5</code></pre></figure>
+<p>The ordinary daemon draws the preview and may run sources that the config
+requests. Inspect the frame and its <code>⚠</code> diagnostics. Try the changed segment in
+Claude Code with the session&#39;s real environment and data, including source
+updates and the presets that place it.</p>
+<p>A user config merges onto the bundled default by name. Declare only what differs, including the variables and
+segments below, plus the row that places the segment. A row you name under
+<code>root.rows</code> replaces the bundled row of that name wholesale — the bundled
+<code>status</code> row is <code>model · context · autocompact · cacheTimer · block · weekly · activity</code>.
+List each built-in you want to keep beside your segment. The examples below
+use short rows so you can see the new segment in isolation.</p>
+<h2 id="the-decision-rule"><a href="#the-decision-rule">The decision rule</a></h2><ul>
+<li>The value is <strong>already in Claude Code&#39;s hook payload</strong> (model, context,
+cost, rate limits, git) → an <code>input</code> variable, or more likely a built-in
+segment that already shows it. Nothing in this doc applies.</li>
+<li>The value comes from <strong>a program you run</strong> → <code>kind: &quot;shell&quot;</code>. From <strong>a file
+another program keeps current</strong> → <code>kind: &quot;file&quot;</code>. The two differ only in
+how the text arrives; everything after that is identical.</li>
+<li>The program prints <strong>one value</strong> → no <code>parse:</code> (the text, trimmed). <strong>One
+value inside a line</strong> you must slice out → <code>parse: { regex }</code>. <strong>More than
+one field</strong> → <code>parse: { json: true }</code>, and every field is a dotted read.
+One document, one run; never one variable per field.</li>
+<li>A <strong>colour from a number</strong> → <code>ramp</code> in the segment&#39;s <code>bg:</code> or <code>fg:</code>. Not in
+the script, not as an <code>if ge … else if ge …</code> cascade in the template.</li>
+</ul>
+<p>A statusline cell has no tooltip. Anything you want on hover goes in the
+template text or does not exist.</p>
+<h2 id="step-1--the-script"><a href="#step-1--the-script">Step 1 — the script</a></h2><p>Any program that prints one JSON object to stdout and exits 0. Numbers are
+numbers (<code>35</code>, not <code>&quot;35&quot;</code> — a quoted number is a string to the template, and
+<code>ramp</code> refuses strings). The one here is the doc&#39;s own stand-in, shaped like a
+budget tracker&#39;s output; your real script is any program printing the same
+shape, invoked by the same name:</p>
+<figure class="sample ">
+    <figcaption>budget-status<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code><span class="hljs-meta">#!/bin/sh</span>
+<span class="hljs-built_in">printf</span> <span class="hljs-string">&#x27;%s\n&#x27;</span> <span class="hljs-string">&#x27;{&quot;period&quot;: &quot;September&quot;, &quot;spent&quot;: 42.5, &quot;limit&quot;: 120, &quot;spentPct&quot;: 35, &quot;timePct&quot;: 20}&#x27;</span></code></pre></figure>
+<p>The command runs under <code>/bin/sh -c</code> in the directory Claude Code started the
+statusline in — the directory the bar&#39;s git facts are read in — so a command that
+asks about &quot;this repo&quot; answers for the session&#39;s repo. It runs in the
+session&#39;s environment, the one Claude Code gave the statusline, so a script on
+that <code>PATH</code> is found. Each command receives the <a href="../src/config/shell-env.ts">base environment</a>
+defined by <code>SHELL_BASE_ENV</code> and any variables it names in <code>env</code> (Step 2).
+For example, a command that contacts a remote over SSH can declare <code>SSH_AUTH_SOCK</code>.
+A command the
+shell cannot find fails its run with <code>exited with code 127</code>, followed by
+what the shell wrote to stderr, and
+what that failure renders as depends on the <code>default</code> you declare (Step 2).</p>
+<h2 id="step-2--the-source-one-shell-variable-one-document"><a href="#step-2--the-source-one-shell-variable-one-document">Step 2 — the source: one <code>shell</code> variable, one document</a></h2><figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.period }} · {{ .budget.spentPct }}% spent&quot;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>The fixture for this example supplies the numbers below. The rendered rows
+are shown without ANSI colour escapes.</p>
+<figure class="sample ">
+    <figcaption>Rendered output<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code> 🍫   polled  ☝  ⇄ tester@tester-box  ~/c/cc-candybar/src  ⎇ main +2/-1 SU? ▸ 
+ ✱ Opus 4.8 󰶼  ◔ 48,487 (24%)  September · 35% spent </code></pre></figure>
+<p>The bundled <code>identity</code> row is above and this config&#39;s <code>status</code> row below it,
+with the budget segment last; the <code></code> between cells and the <code></code> that opens each row are the powerline joiner,
+and the settings door (<code>🍫</code>) appears in the first row.</p>
+<p>The complete shape of a <code>shell</code> variable:</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>field</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>kind</code></td>
+<td><code>&quot;shell&quot;</code></td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td>the command line, run by <code>/bin/sh -c</code>. A run is ended after 10 s and fails as <code>timed out after 10 s</code>; a cell is a glance, and a program that takes longer belongs in a file another process writes, one started outside the command: the run&#39;s whole process group ends with it, so a helper the command backgrounds is ended too</td>
+</tr>
+<tr>
+<td><code>env</code></td>
+<td>optional — the names of variables the command reads beyond the base set above, such as <code>[&quot;AWS_PROFILE&quot;, &quot;KUBECONFIG&quot;]</code>. Each is read from the session&#39;s environment; one the session has not set stays unset.</td>
+</tr>
+<tr>
+<td><code>parse</code></td>
+<td>absent or <code>{ text: true }</code> → the trimmed text, line breaks folded to spaces; <code>{ regex: &quot;…&quot; }</code> → capture group 1 of the text; <code>{ json: true }</code> → the text parsed once as a document. Exactly one key.</td>
+</tr>
+<tr>
+<td><code>cache</code></td>
+<td><strong>required</strong> — exactly one of <code>{ ttl: &quot;60s&quot; }</code> (re-run on a timer; units <code>ms</code>/<code>s</code>/<code>m</code>/<code>h</code>; a shell <code>ttl</code> below 500 ms is refused: the command never runs, the variable draws its <code>default</code>, the bar&#39;s <code>⚠</code> says why), <code>{ watch_file: &quot;/abs/path&quot; }</code> (re-run when that file changes, checked about once a second, or a symlink on the way to it is re-pointed; a folder is watched for every child, by the OS, which on macOS streams every write in its whole tree, so name a small folder, never a home or repository root; a watch the OS refuses, or a link chain that loops, is reported like a key that throws, below, and while the OS delivers no file events at all the bar&#39;s <code>⚠</code> counts the same warning on a folder), <code>{ depends_on: [&quot;otherVar&quot;] }</code> (run once the declared variables have values, and again when one changes), <code>{ key: &quot;{{ .otherVar }}&quot; }</code> (run once the key template has a value, and again when it changes; a key over a document still waiting for its first scan waits with it; while the key throws, the variable keeps its last value — its <code>default</code> if it never ran — the bar&#39;s <code>⚠</code> indicator counts a warning that it <code>cannot refresh</code>), <code>{ never: true }</code> (run once)</td>
+</tr>
+<tr>
+<td><code>default</code></td>
+<td>what the variable reads whenever a run has nothing to read (the command failed, the file is missing, the output is blank). Until the first run completes the variable is pending and draws <code>…</code>, never the default. Under <code>text</code>/<code>regex</code> it is a string; under <code>json</code> it is a JSON value — normally the document shape, every field your templates read, with placeholder values — and it stands in only when there was nothing to read (the command failed, the file is missing): text that was read and is not JSON is the <code>⚠</code>, default or not</td>
+</tr>
+</tbody></table>
+</div><p>A TTL can span weeks. For example, <code>cache: { ttl: &quot;600h&quot; }</code> schedules the next refresh 25 days after the previous read finishes.</p>
+<p>A run&#39;s identity is what it needs: the command (or the path and read mode),
+the directory it runs in, the values of the variables it runs with, the
+parser, the cache policy and the value its <code>key</code> or <code>depends_on</code> answered.
+Every declaration with that identity — in one config or many, from one
+session or many — shares one run; <code>default</code> is not part of it, so two
+declarations differing only in their default read one program&#39;s output. Two
+sessions whose <code>PATH</code> differs run a shell source once each, and sessions that
+differ only in a variable the source does not see share its run. A source that reads no session&#39;s value therefore runs once
+for its directory. One whose <code>key</code> or <code>depends_on</code> reads a session&#39;s value —
+an <code>input</code> such as <code>session.id</code>, a <code>state</code> or a <code>template</code> variable — runs
+once per distinct value: sessions whose values agree share the run, and a
+session whose value moves starts a run of its own, keeping the last value
+until that run lands. A <code>key</code> or <code>depends_on</code> that reads the clock — a <code>time</code>
+variable, a template calling <code>now</code>, or a variable reading either — is refused
+at load: to re-run on time, use <code>ttl</code> (see &quot;A cache key that reads the clock&quot;
+under Mistakes).</p>
+<p><code>depends_on</code> compares the listed observations in order. A dependency&#39;s read
+failure can trigger a run, and recovery can trigger another. A dependency
+that is still pending cannot supply a first key. An <code>env</code> variable draws as
+pending while the host has no current answer for it. Its fallback applies
+when the host confirms absence or reports a read failure.</p>
+<p>A source runs only when its cache policy says so. Drawing the bar never runs
+one: while the bar moves it is redrawn up to 30 times a second between
+statusline requests, and each of those frames reads the value the source last
+stored, so a <code>ttl: &quot;5s&quot;</code> shell runs once every five seconds however often the
+bar is drawn. <code>cc-candybar daemon-stats</code> lists every source&#39;s runs by what
+asked for each (its first run, its period, a change, a request), its
+failures, and how long its last run took.</p>
+<p>A <code>file</code> variable is the same declaration with <code>path</code> (absolute — <code>~</code> and
+relative paths are refused when the run is subscribed, like a relative
+<code>watch_file</code>, and draw the <code>default</code> beside a <code>⚠</code>; write the full path) in
+place of <code>command</code>, plus an
+optional <code>readMode: &quot;whole&quot; | &quot;first-line&quot;</code> selecting how much of the file
+the parser sees. A file that does not exist yet reads as its <code>default</code>:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;file&quot;</span>,
+      <span class="hljs-attr">path</span>: <span class="hljs-string">&quot;/var/tmp/budget/status.json&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">watch_file</span>: <span class="hljs-string">&quot;/var/tmp/budget/status.json&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.period }} · {{ .budget.spentPct }}% spent&quot;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>A file each checkout keeps its own copy of (a tool that writes its state
+inside the repository) takes <code>path: { checkout: &quot;&lt;path&gt;&quot; }</code>: a path relative
+to the root of the git checkout the session works in. A linked worktree is its
+own checkout, and a directory in no checkout is its own root, so one config
+reads each checkout&#39;s own file. <code>watch_file</code> takes the same form. The path
+stays inside the checkout: an absolute path, <code>~</code> or <code>..</code> is a load error.</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">ticket</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;file&quot;</span>,
+      <span class="hljs-attr">path</span>: { <span class="hljs-attr">checkout</span>: <span class="hljs-string">&quot;.lit/statusline.json&quot;</span> },
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">watch_file</span>: { <span class="hljs-attr">checkout</span>: <span class="hljs-string">&quot;.lit/statusline.json&quot;</span> } },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">id</span>: <span class="hljs-string">&quot;&quot;</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">ticket</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .ticket.id }}&quot;</span>, <span class="hljs-attr">when</span>: <span class="hljs-string">&#x27;{{ ne .ticket.id &quot;&quot; }}&#x27;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;ticket&quot;</span>] } } },
+}</code></pre></figure>
+<p>The <code>default</code> is not optional in practice. Every source draws <code>…</code> in each
+segment reading it until its first run lands — not answered yet, which is no
+fault, and the default is not shown in its place. A <code>json</code> source with no
+<code>default</code> whose run fails or prints nothing — the script is missing, exits
+non-zero — has no document to read, and every segment reading it renders a
+<code>⚠</code> cell.
+Output that is not JSON is that <code>⚠</code> even with a <code>default</code>: a broken writer
+is not an empty one. A <code>text</code>/<code>regex</code> source with no <code>default</code>
+reads as the empty string instead, silently. Give every source a <code>default</code>,
+and give a document default <strong>every field a template reads</strong>: a field that
+exists in the script&#39;s output but not in the default is a <code>⚠</code> whenever the
+default stands in for a run that read nothing.</p>
+<h2 id="step-3--shaped-variables-what-a-dotted-path-reaches"><a href="#step-3--shaped-variables-what-a-dotted-path-reaches">Step 3 — shaped variables: what a dotted path reaches</a></h2><p>A <code>json</code> source publishes a <strong>document</strong>, and the variable owns its whole
+dotted subtree: <code>.budget.spentPct</code> is a field read on the document <code>budget</code>,
+never a variable named <code>budget.spentPct</code>. Two rules follow.</p>
+<p>Every field is a read, not a variable — you declare no <code>budget.spent</code> and no
+<code>budget.limit</code>. The loader knows which variables are documents, so a
+dotted path on a variable that is <em>not</em> one (<code>.budget.spentPct</code> when
+<code>budget</code> is a literal, or undeclared) is a load error naming the path.</p>
+<p>A knob that belongs with the document lives <strong>outside</strong> its namespace. The
+threshold below is <code>budgetWarnAt</code>, not <code>budget.warnAt</code>: with <code>budget</code> a
+document, <code>.budget.warnAt</code> is a field read, and a variable spelled
+<code>budget.warnAt</code> is refused at load: no variable is declared under another
+(Mistakes, below).</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">80</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent{{ if ge .budget.spentPct .budgetWarnAt }} ⚠{{ end }}&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>A <code>literal</code> is <code>{ kind: &quot;literal&quot;, value: &lt;string | number | boolean&gt; }</code>.
+The threshold is a number because it is compared with a number; <code>value: &quot;80&quot;</code>
+would be a string, and a string in a numeric slot is a render error.</p>
+<p>The <code>text</code> and <code>regex</code> arms publish a <strong>string</strong>, whatever the text looked
+like. To do arithmetic or comparison on it, cast at the point of use with
+<code>float64</code> (or <code>int</code>); the regex&#39;s group 1 is the value, so the pattern must
+have a capture group:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budgetPct</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">regex</span>: <span class="hljs-string">&quot;spentPct[^0-9]*([0-9.]+)&quot;</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;0&quot;</span>,
+    },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">80</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budgetPct }}% spent{{ if ge (float64 .budgetPct) .budgetWarnAt }} ⚠{{ end }}&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>Prefer the document whenever the script has a second field to print: a regex
+per field is a spawn per field, and the casts follow you into every template.</p>
+<p>A value computed from others is a <code>template</code> variable, and it is text unless
+it says otherwise. Give it <code>type: &quot;number&quot;</code> (or <code>&quot;boolean&quot;</code>) and it is read
+as one, the way an <code>input</code> is, so one name serves every template that compares
+or ramps it; a template that renders no number is a failed read (a ⚠ naming
+the variable), never a zero:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetAhead</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;template&quot;</span>,
+      <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;number&quot;</span>,
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ subf .budget.spentPct .budget.timePct }}&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent{{ if gt .budgetAhead 10 }} ⚠{{ end }}&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>An <code>input</code> with a present value that cannot be read as its declared type
+also shows a ⚠. Give the variable a <code>default</code> to display a fallback for
+that failure. An answered payload missing the input path still uses the
+empty-value policy, including <code>globals.default_empty_value</code> when it can be
+read as the input&#39;s type. An input with no answer yet draws as
+pending.</p>
+<h2 id="step-4--the-template"><a href="#step-4--the-template">Step 4 — the template</a></h2><p>The template is Go template text over the document&#39;s fields. Format numbers
+with <code>printf</code>, compare fields with <code>gt</code>/<code>ge</code>/<code>lt</code>, and gate the whole segment
+with <code>when</code> on a fact the document carries — here the segment hides while the
+script has reported no limit, which is exactly the <code>default</code> when a run read
+nothing:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">description</span>: <span class="hljs-string">&quot;Spend against this period&#x27;s budget, flagged when it outpaces the clock.&quot;</span>,
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ .budget.period }} ${{ printf &quot;%.2f&quot; .budget.spent }}/{{ .budget.limit }} · {{ .budget.spentPct }}% spent · {{ .budget.timePct }}% elapsed{{ if gt .budget.spentPct .budget.timePct }} ⚑{{ end }}&#x27;</span>,
+      <span class="hljs-attr">when</span>: <span class="hljs-string">&quot;{{ gt .budget.limit 0 }}&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>A segment&#39;s <code>width:</code> is <code>&quot;auto&quot;</code> by default — as wide as its content. Give it a
+positive integer for a fixed column count, or <code>&quot;fill&quot;</code> to take whatever is left of
+the row after the other cells have taken their natural widths (two fills in one row
+split it). A fill never widens a row past the width it was given: when the row is
+already full it takes nothing and the bar wraps exactly as before.</p>
+<p>A spacer that pushes the rest of a row to the right is one segment. Its template
+must render <strong>something</strong> — a single space is enough — because a segment whose
+template renders nothing contributes no cell at all, and a cell is what carries the
+claim on the leftover:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">spacer</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot; &quot;</span>, <span class="hljs-attr">width</span>: <span class="hljs-string">&quot;fill&quot;</span> },
+    <span class="hljs-attr">tail</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .model.display_name }}&quot;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;spacer&quot;</span>, <span class="hljs-string">&quot;tail&quot;</span>] } } },
+}</code></pre></figure>
+<p><code>description:</code> is for whoever picks this segment up next — you in another
+session, or anyone running <code>cc-candybar segments</code>, which prints it beside the
+template. Nothing renders it, it is optional, and it rides the declaration
+rather than living in a list somewhere else, so it moves with the segment. Every
+bundled segment carries one, which is what makes that command a catalogue of
+what the standard library shows; the published JSON schema carries the field
+too, so an editor pointed at <code>$schema</code> completes it. One consequence is worth
+knowing rather than discovering: a declaration under a <strong>bundled</strong> name is a
+per-field delta, so overriding a bundled segment&#39;s <code>template</code> inherits that
+segment&#39;s description — which then describes something that is no longer there.
+If your version means something different, say so there too.</p>
+<p><code>group:</code> files the segment in the library edit mode&#39;s <code>✚</code> opens: one of
+<code>location</code>, <code>git</code>, <code>model-context</code>, <code>cost-limits</code>, <code>activity</code> or
+<code>session-tools</code>, naming what the segment is about. A segment that declares none
+is listed under <code>other</code>, so a new segment of yours appears in the library with
+no further wiring: its <code>description:</code> is the line shown beside its name, and its
+<code>group:</code> the page it stands on. Every bundled segment declares one, and the
+loader refuses any other value, naming the six.</p>
+<p>A segment with no <code>bg:</code> wears a tint the theme derives from its position in
+the row. Authoring a <code>bg:</code> is a statement of meaning — this cell is hot — and
+the next step is how to state it from a number.</p>
+<h3 id="a-long-template-split-across-lines"><a href="#a-long-template-split-across-lines">A long template, split across lines</a></h3><p><code>template:</code> may be an array of strings instead of one: JSON5 has no block
+strings, so a template with several states written as nested conditionals
+becomes one unreadable line otherwise. An array joins with <strong>no</strong> separator —
+you still spell every space and newline you want, across more lines:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">pct</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;input&quot;</span>, <span class="hljs-attr">path</span>: <span class="hljs-string">&quot;pct&quot;</span>, <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;number&quot;</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">gauge</span>: {
+      <span class="hljs-attr">template</span>: [
+        <span class="hljs-string">&quot;{{ .pct }}%&quot;</span>,
+        <span class="hljs-string">&#x27;{{ if gt .pct 90 }} ⚑{{ end }}&#x27;</span>,
+      ],
+    },
+  },
+  <span class="hljs-attr">root</span>: <span class="hljs-string">&quot;gauge&quot;</span>,
+}</code></pre></figure>
+<p>For a template with real repetition — several branches sharing the same
+shape — declare named sub-templates under <code>partials:</code> and dispatch to one
+with the standard <code>{{ template &quot;name&quot; ctx }}</code>. A partial is scoped to the
+segment that declares it: two segments may each name a partial the same
+thing with no collision, and a partial may call any <code>helpers:</code> entry (never
+another segment&#39;s partial):</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">pct</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;input&quot;</span>, <span class="hljs-attr">path</span>: <span class="hljs-string">&quot;pct&quot;</span>, <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;number&quot;</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">gauge</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ template &quot;bar&quot; .pct }}&#x27;</span>,
+      <span class="hljs-attr">partials</span>: {
+        <span class="hljs-attr">bar</span>: [
+          <span class="hljs-string">&quot;{{ . }}%&quot;</span>,
+          <span class="hljs-string">&#x27;{{ if gt . 90 }} ⚑{{ end }}&#x27;</span>,
+        ],
+      },
+    },
+  },
+  <span class="hljs-attr">root</span>: <span class="hljs-string">&quot;gauge&quot;</span>,
+}</code></pre></figure>
+<p>Use <code>{{ template &quot;name&quot; ctx }}</code> to emit a named piece directly. Use <code>include</code>
+when you need its output as a value. Both see the current segment’s partials
+and the shared helpers. Passing <code>.</code> passes the caller’s scope, including its
+placement settings. Template variables and source cache keys can call the shared
+helpers. Each segment’s private partials belong to that segment.</p>
+<figure class="sample ">
+    <figcaption>gotemplate<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{{ define &quot;badge&quot; }}[{{ link &quot;https://example.org/docs&quot; &quot;Docs&quot; }}]{{ end }}
+{{ $badge := include &quot;badge&quot; . | trimPrefix &quot;[&quot; | trimSuffix &quot;]&quot; }}
+{{ with $badge }} · {{ . }}{{ end }}</code></pre></figure>
+<p>This evaluates the badge once, removes the brackets, and later draws <strong>Docs</strong>
+with its original hyperlink. A captured value is rich text. An empty label
+takes the empty branch of <code>with</code>. Painting functions such as <code>bold</code> accept
+the captured value directly. <code>trimPrefix</code> and <code>trimSuffix</code> preserve colours
+and click targets on the characters they keep.</p>
+<p>Use <code>{{ $badge | toString | upper }}</code> for a string-only operation on the
+visible label. <code>printf &quot;%s&quot; $badge</code> also formats the label as plain text.
+Emit <code>{{ $badge }}</code> to keep its styling and actions. Source strings that
+already contain terminal colours or OSC 8 hyperlinks retain them on display.</p>
+<p>A literal include name is checked when the config compiles. A computed name,
+such as <code>{{ include .chosenPiece . }}</code>, is looked up when the segment draws.
+A missing piece reports the requested name.</p>
+<h3 id="show-progress-and-change-on-the-web-surface"><a href="#show-progress-and-change-on-the-web-surface">Show progress and change on the web surface</a></h3><p>Use <a href="./live-sessions.html#give-a-reading-a-live-meter">the meter and service examples</a> to overlay progress, recent output or changed values on a placement. The functions consume template values and occupy zero text cells. Keep the label and its actions usable in a terminal.</p>
+<h2 id="step-5--colour-a-ramp-over-one-field"><a href="#step-5--colour-a-ramp-over-one-field">Step 5 — colour: a <code>ramp</code> over one field</a></h2><figure class="sample ">
+    <figcaption><button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{{ ramp &lt;value&gt; &lt;easing&gt; &lt;position&gt; &lt;colour&gt; [&lt;position&gt; &lt;colour&gt; …] }}</code></pre></figure>
+<p><code>ramp</code> maps a <strong>number</strong> onto a colour through ordered stops and returns a
+<code>#RRGGBB</code> string, so it goes straight into <code>bg:</code> or <code>fg:</code>. Each stop is a
+position followed by a colour; a colour is a palette name (<code>panel</code>,
+<code>warning</code>, <code>error</code>, <code>success</code>, <code>foreground</code>, <code>button-color-foreground</code>, …)
+or a hex literal, resolved against the palette the segment is rendering with,
+so the colour follows a theme click and a style pick. The easing is one of two
+words: <code>&quot;step&quot;</code> holds each stop&#39;s colour until the next position — a
+<code>≥ threshold → next colour</code> cascade written as data — and <code>&quot;linear&quot;</code> blends
+between neighbouring stops in OKLCH. Positions are required, must ascend, and
+the value clamps at both ends; a value exactly on a stop is that stop&#39;s colour.</p>
+<p>The same ramp draws a <strong>gauge</strong>: one value against a fixed maximum, as a row of
+cells, where each cell&#39;s colour is this ramp asked at that cell&#39;s own position
+rather than at the value. <code>{{ gauge &lt;value&gt; &lt;max&gt; &lt;width&gt; &lt;filled&gt; &lt;empty&gt; }}</code>
+alone is monochrome and takes the segment&#39;s <code>fg:</code>; add an easing and
+<code>&quot;&lt;position&gt;:&lt;colour&gt;&quot;</code> stops and the cells are painted individually, so a
+half-full gauge reads two-toned the way a threshold cascade does:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">ctx</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;◔ {{ gauge .context.contextLeft 100 10 &quot;▰&quot; &quot;▱&quot; &quot;step&quot; &quot;0:error&quot; &quot;40:warning&quot; &quot;70:success&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;ctx&quot;</span>] } } },
+}</code></pre></figure>
+<p>A gauge is not a sparkline: the sparkline normalises every sample against its own
+window, so it shows SHAPE over time and cannot say &quot;73 % of the maximum&quot;. Both
+exist and they stay separate.</p>
+<p>When the answer to a threshold is a <strong>word</strong> rather than a colour, <code>cascade</code> is the
+same decision with a text result — the stops ascend and the last one at or below the
+value wins, exactly as in <code>ramp</code>:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">ctx</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;◔ {{ .context.contextLeft }}% {{ cascade .context.contextLeft &quot;0:COMPACT!&quot; &quot;25:tight&quot; &quot;60:roomy&quot; }}&#x27;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .context.contextLeft &quot;step&quot; 0 &quot;error&quot; 25 &quot;warning&quot; 60 (tint) }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;ctx&quot;</span>] } } },
+}</code></pre></figure>
+<p>The calm stop <code>(tint)</code> is the decoration the segment would wear with no <code>bg:</code>
+at all (more on it below). Write the two with the same stop positions and the
+word and the colour change together. A descending pair is a loud error in both, because a silently sorted
+cascade is a different cascade than the one you wrote.</p>
+<p>Every position anyone might tune is a <strong>declared variable</strong> riding in the
+position slot; the only literal positions are the fixed ends of the value&#39;s
+domain (<code>0</code>, and <code>100</code> for a percentage). The knob is then one number to
+edit. The ramp reports a descending pair as a <code>⚠</code> diagnostic. The calm stop is <code>(tint)</code>: the
+decoration the segment would wear with no <code>bg:</code> at all. A calm cell states
+nothing, so it wears what every cell that states nothing wears. A fixed role
+such as <code>panel</code> there paints two calm neighbours as one slab. The
+one-threshold form — calm until the knob, the warning colour from there:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">80</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.period }} ${{ .budget.spent }}/{{ .budget.limit }} · {{ .budget.spentPct }}% spent · {{ .budget.timePct }}% elapsed&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;step&quot; 0 (tint) .budgetWarnAt &quot;warning&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>The complete budget bar, placed in the full bundled status row — the pattern
+the bundled <code>block</code> and <code>weekly</code> segments use: two knobs, a <code>bg:</code> cascade
+calm → <code>warning</code> → <code>error</code>, and the <code>when</code> gate from Step 4. Leave <code>fg:</code> off.
+Text nobody authored is chosen for whatever background the cascade lands on,
+and held to 4.5:1 against it. A hand-picked text colour per stop is a guess that
+some theme breaks (the bundled segments&#39; own guess measured 1.55:1 on
+rose-pine&#39;s <code>warning</code>):</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetHeatAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">50</span> },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">80</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ .budget.period }} ${{ printf &quot;%.2f&quot; .budget.spent }}/{{ .budget.limit }} · {{ .budget.spentPct }}% spent · {{ .budget.timePct }}% elapsed{{ if gt .budget.spentPct .budget.timePct }} ⚑{{ end }}&#x27;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;step&quot; 0 (tint) .budgetHeatAt &quot;warning&quot; .budgetWarnAt &quot;error&quot; }}&#x27;</span>,
+      <span class="hljs-attr">when</span>: <span class="hljs-string">&quot;{{ gt .budget.limit 0 }}&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;cacheTimer&quot;</span>, <span class="hljs-string">&quot;block&quot;</span>, <span class="hljs-string">&quot;weekly&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p>A gradient is the same call with <code>&quot;linear&quot;</code>: green at 0, the warning colour
+at the knob, red at 100, and every value in between a perceptual blend of its
+neighbours:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">80</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;linear&quot; 0 &quot;success&quot; .budgetWarnAt &quot;warning&quot; 100 &quot;error&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<p><code>ramp</code> reads the palette of the segment being rendered, so it is only
+available inside a segment&#39;s <code>template</code>, <code>bg:</code> and <code>fg:</code>. In a variable
+declaration or a layout <code>when</code> there is no segment, and the call fails
+(Mistakes, below).</p>
+<h3 id="harmony-hues-more-colours-from-the-same-theme"><a href="#harmony-hues-more-colours-from-the-same-theme">Harmony hues: more colours from the same theme</a></h3><p>A theme names three decorative hues. When a segment needs another that still
+belongs to the theme, name a <strong>harmony hue</strong>: one of the theme&#39;s hues turned
+round the colour wheel (OKLCH), its lightness and chroma kept, chroma reduced
+only where the screen cannot show the turned hue that vivid. <code>&lt;hue&gt;</code> is the role
+it is built from: <code>primary</code>, <code>secondary</code>, <code>accent</code>, <code>success</code>, <code>warning</code> or
+<code>error</code>.</p>
+<ul>
+<li><code>&lt;hue&gt;-complement</code>: the hue opposite it.</li>
+<li><code>&lt;hue&gt;-split-1</code>, <code>&lt;hue&gt;-split-2</code>: the two hues 30° either side of the
+complement.</li>
+<li><code>&lt;hue&gt;-fan-&lt;spread&gt;-&lt;count&gt;-&lt;n&gt;</code>: <code>&lt;count&gt;</code> hues spaced evenly across
+<code>&lt;spread&gt;</code> degrees, centred on the complement, <code>&lt;n&gt;</code> counting from 1. Write
+the numbers plainly: <code>primary-fan-120-4-2</code>, not <code>primary-fan-120-04-2</code>.
+A fan of two or more hues takes a spread above 0 and below 360, because at
+0 or 360 two of its hues fall on the same angle. For <code>&lt;count&gt;</code> hues evenly
+round the whole wheel, the spread is <code>360 × (count − 1) ÷ count</code>, which is a
+whole number only when <code>&lt;count&gt;</code> divides 360: <code>primary-fan-288-5-n</code> gives
+five hues 72° apart, but seven even hues have no name.</li>
+</ul>
+<p>Every harmony hue takes the suffixes a theme hue takes: <code>-darken-1</code> to
+<code>-darken-3</code>, <code>-lighten-1</code> to <code>-lighten-3</code>, <code>-muted</code>, and the <code>text-</code> prefix
+for text that reads on it (<code>primary-split-1-lighten-2</code>,
+<code>secondary-complement-muted</code>, <code>text-primary-fan-120-4-2</code>). They are palette
+names like any other, so they work in <code>bg:</code>, <code>fg:</code>, <code>ramp</code> and <code>color</code>, and
+they follow a theme click or a style pick:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">model</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .model.display_name }}&quot;</span>, <span class="hljs-attr">bg</span>: <span class="hljs-string">&quot;primary-split-1&quot;</span> },
+    <span class="hljs-attr">ctx</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .context.contextLeft }}% left&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .context.contextLeft &quot;linear&quot; 0 &quot;primary-complement&quot; 100 &quot;primary-fan-120-4-2-lighten-1&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;ctx&quot;</span>] } } },
+}</code></pre></figure>
+<p>A theme hue that is grey has no hue to turn, so its harmony hues are that grey.</p>
+<h2 id="reshaping-a-bundled-segment-git"><a href="#reshaping-a-bundled-segment-git">Reshaping a bundled segment: git</a></h2><p>The bundled git segment is built from the same parts a config can declare,
+so changing what it shows is an override of one part, never a copy of the
+whole template. <code>gitaculous</code> has two forms, each a named helper:
+<code>gitCollapsed</code>, the summary every session starts in, and <code>gitExpanded</code>, every
+fact. The <code>▸</code> at its right edge expands it and the <code>◂</code> collapses it again —
+a <code>cycle</code> action (<code>gitDetail</code>) over a per-session <code>state</code> variable
+(<code>git.detail</code>), so each Claude session keeps its own choice. Both forms
+compose these named <code>helpers</code>, each called as <code>{{ template &quot;&lt;name&gt;&quot; . }}</code>:</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>helper</th>
+<th>renders</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gitBranch</code></td>
+<td><code>⎇ main</code> — present whenever git names a branch</td>
+</tr>
+<tr>
+<td><code>gitRepo</code></td>
+<td><code> cc-candybar</code></td>
+</tr>
+<tr>
+<td><code>gitOperation</code></td>
+<td><code> [rebase]</code></td>
+</tr>
+<tr>
+<td><code>gitSha</code></td>
+<td><code> abc1234</code></td>
+</tr>
+<tr>
+<td><code>gitFlags</code></td>
+<td><code> SU?!1</code> — staged, unstaged, untracked, conflicts</td>
+</tr>
+<tr>
+<td><code>gitAheadBehind</code></td>
+<td><code> +2/-1</code></td>
+</tr>
+<tr>
+<td><code>gitUpstream</code></td>
+<td><code> [origin/main +2/-1]</code> — includes <code>gitAheadBehind</code></td>
+</tr>
+<tr>
+<td><code>gitStash</code></td>
+<td><code> (1 stashed)</code></td>
+</tr>
+<tr>
+<td><code>gitAge</code></td>
+<td><code> ◷ 13m</code> — time since the last commit</td>
+</tr>
+</tbody></table>
+</div><p><code>gitaculous</code> is the git state alone — the checkout&#39;s path is the <code>directory</code>
+segment&#39;s own job (the main checkout, the subdirectory, and a linked
+worktree&#39;s name in a parenthetical, named by the literal variable
+<code>glyph.worktree</code>). <code>gitaculous</code> draws nothing until git answers with a
+branch, and a two-click <code>init</code> that runs <code>git init</code> in the session&#39;s
+directory where there is no repo to answer from.</p>
+<p>If you override <code>gitPaint</code> to hide a token, its separator is hidden with it.
+For example, hiding the ahead count leaves the behind count with its usual
+leading space.</p>
+<p>Every piece except <code>gitBranch</code> renders with its own leading space, or renders
+nothing when its fact is absent, so pieces drop and reorder without leaving a
+doubled space. Each fact&#39;s colour is a variable holding a palette name —
+<code>git.color.branch</code>, <code>.staged</code>, <code>.unstaged</code>, <code>.untracked</code>, <code>.conflicts</code>,
+<code>.ahead</code>, <code>.behind</code>, <code>.stash</code> — painted through the <code>gitPaint</code> helper, which
+keeps it readable on the cell&#39;s background. Everything unpainted wears the
+segment&#39;s quiet <code>fg:</code>.</p>
+<p>The snippets below replace the whole <code>root</code> with the one segment so the
+rendered bar is short; drop the <code>root</code> line to keep the bundled rows.</p>
+<p>Choose what the summary shows — override the form, listing the pieces you
+want in your order:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">helpers</span>: {
+    <span class="hljs-attr">gitCollapsed</span>: <span class="hljs-string">&#x27;{{ template &quot;gitBranch&quot; . }}{{ template &quot;gitFlags&quot; . }}{{ template &quot;gitStash&quot; . }}&#x27;</span>,
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;gitaculous&quot;</span>] },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Rendered output<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code> 🍫   polled  ☝  ⎇ main SU? (1 stashed) ▸ </code></pre></figure>
+<p>Start every session expanded — redeclare the state variable with the other
+default. The arrow still collapses it for the session that clicks:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-string">&quot;git.detail&quot;</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;state&quot;</span>, <span class="hljs-attr">key</span>: <span class="hljs-string">&quot;git-detail&quot;</span>, <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;expanded&quot;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;gitaculous&quot;</span>] },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Rendered output<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code> 🍫   polled  ☝  (git) cc-candybar [rebase] abc1234 SU? ⎇ main [origin/main +2/-1] (1 stashed) ◷ 13m ◂ </code></pre></figure>
+<p>Hide one fact — override its piece with an empty body. A piece is shared, so
+the fact leaves both forms:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">helpers</span>: { <span class="hljs-attr">gitFlags</span>: <span class="hljs-string">&quot;&quot;</span> },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;gitaculous&quot;</span>] },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Rendered output<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code> 🍫   polled  ☝  ⎇ main +2/-1 ▸ </code></pre></figure>
+<p>Hide a fact from one copy only — each optional piece also reads a setting of
+the placement it renders in (<code>aheadBehind</code>, <code>flags</code>, <code>operation</code>, <code>repo</code>,
+<code>sha</code>, <code>stash</code>, <code>upstream</code>, <code>age</code>; every one defaults to <code>true</code>; <code>upstream</code>
+off takes its bracket and the ahead/behind inside it), so two copies of the
+segment can show different facts in either form, and configure mode changes
+them from the bar. A segment of your own that calls one of these pieces
+declares the same setting (the loader names your segment and the setting when
+it does not):</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;gitaculous&quot;</span>, { <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;gitaculous&quot;</span>, <span class="hljs-attr">id</span>: <span class="hljs-string">&quot;gitLean&quot;</span>, <span class="hljs-attr">settings</span>: { <span class="hljs-attr">flags</span>: <span class="hljs-literal">false</span>, <span class="hljs-attr">aheadBehind</span>: <span class="hljs-literal">false</span> } }] },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Rendered output<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code> 🍫   polled  ☝  ⎇ main +2/-1 SU? ▸  ⎇ main ▸ </code></pre></figure>
+<p>Recolour one fact — override its colour variable (any palette name or hex),
+or re-spell it by overriding its piece:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: { <span class="hljs-string">&quot;git.color.behind&quot;</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-string">&quot;error&quot;</span> } },
+  <span class="hljs-attr">helpers</span>: { <span class="hljs-attr">gitBranch</span>: <span class="hljs-string">&#x27;on {{ template &quot;gitPaint&quot; (dict &quot;color&quot; .git.color.branch &quot;text&quot; .git.branch) }}&#x27;</span> },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;gitaculous&quot;</span>] },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Rendered output<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code> 🍫   polled  ☝  on main +2/-1 SU? ▸ </code></pre></figure>
+<h2 id="one-segment-many-placements-settings"><a href="#one-segment-many-placements-settings">One segment, many placements: settings</a></h2><p>A segment&#39;s declaration is its <strong>definition</strong>; each place <code>root</code> names it is
+a <strong>placement</strong> — an instance of that definition. When the same segment should
+show differently in two places, declare what may vary as <code>settings</code>, and let
+each placement set its own values. A template reads its placement&#39;s values
+as <code>.settings.&lt;name&gt;</code>:</p>
+<ul>
+<li><code>settings</code> on the segment maps a name (an identifier) to
+<code>{ label, domain, default }</code>. A domain is <code>&quot;bool&quot;</code>, a list of words, or
+<code>{ min, max, step?, atLeast? }</code> (whole numbers; <code>step</code>, 1 when absent, is
+how far one click of its stepper moves it); the default must be in it.</li>
+<li>A placement is <code>{ seg: &quot;&lt;segment&gt;&quot;, id: &quot;&lt;id&gt;&quot;, settings: { … } }</code>. It sets
+only what differs; every other setting reads its default. A bare
+<code>&quot;modelTag&quot;</code> is the placement <code>{ seg: &quot;modelTag&quot;, id: &quot;modelTag&quot; }</code> with every
+default.</li>
+<li>Every placement in a layout has its own <code>id</code> — a bare one takes its
+segment&#39;s name, so a second placement of one segment names an id of its
+own. The id is the placement&#39;s identity: its menus&#39; open state and edit
+mode&#39;s <code>✖</code> address it.</li>
+</ul>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">modelTag</span>: {
+      <span class="hljs-attr">description</span>: <span class="hljs-string">&quot;The model&#x27;s name, spelled the way each placement asks.&quot;</span>,
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ if .settings.icon }}◆ {{ end }}{{ if eq .settings.length &quot;short&quot; }}{{ trunc .settings.chars .model.display_name }}{{ else }}{{ .model.display_name }}{{ end }}&#x27;</span>,
+      <span class="hljs-attr">settings</span>: {
+        <span class="hljs-attr">icon</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;Icon&quot;</span>, <span class="hljs-attr">domain</span>: <span class="hljs-string">&quot;bool&quot;</span>, <span class="hljs-attr">default</span>: <span class="hljs-literal">false</span> },
+        <span class="hljs-attr">length</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;Length&quot;</span>, <span class="hljs-attr">domain</span>: [<span class="hljs-string">&quot;full&quot;</span>, <span class="hljs-string">&quot;short&quot;</span>], <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;full&quot;</span> },
+        <span class="hljs-attr">chars</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;Characters&quot;</span>, <span class="hljs-attr">domain</span>: { <span class="hljs-attr">min</span>: <span class="hljs-number">1</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">12</span> }, <span class="hljs-attr">default</span>: <span class="hljs-number">4</span> },
+      },
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;modelTag&quot;</span>, { <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;modelTag&quot;</span>, <span class="hljs-attr">id</span>: <span class="hljs-string">&quot;shortTag&quot;</span>, <span class="hljs-attr">settings</span>: { <span class="hljs-attr">length</span>: <span class="hljs-string">&quot;short&quot;</span>, <span class="hljs-attr">icon</span>: <span class="hljs-literal">true</span> } }] },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Rendered output<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code> 🍫   polled  ☝  Opus 4.8  ◆ Opus </code></pre></figure>
+<p>The segment&#39;s <code>when</code>, <code>bg:</code> and <code>fg:</code> read the same <code>.settings</code> as its
+template. No variable may be named <code>settings</code> or <code>settings.&lt;x&gt;</code> — inside a
+segment that name is the placement&#39;s.</p>
+<h3 id="a-setting-by-address"><a href="#a-setting-by-address">A setting by address</a></h3><p>A file can set one placement&#39;s setting without writing any layout:
+<code>placements.&lt;id&gt;.&lt;segment&gt;.&lt;setting&gt;</code>. The id and segment name the
+placement wherever the bar places it, in every preset, so a repository&#39;s
+config can show one segment differently in that repository while the
+arrangement keeps following your own. An address the bar does not place
+sets nothing.</p>
+<p>When files disagree about one setting, the most specific file wins: local
+over project over your own config over the bundled default, whichever form
+each used. Within one file, the address wins over the same setting on a
+layout node. The bar&#39;s own cells have addresses too: their id and segment
+are both the cell&#39;s name, such as <code>&quot;candybar.fps&quot;</code>.</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">modelTag</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ if eq .settings.length &quot;short&quot; }}{{ trunc 4 .model.display_name }}{{ else }}{{ .model.display_name }}{{ end }}&#x27;</span>,
+      <span class="hljs-attr">settings</span>: {
+        <span class="hljs-attr">length</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;Length&quot;</span>, <span class="hljs-attr">domain</span>: [<span class="hljs-string">&quot;full&quot;</span>, <span class="hljs-string">&quot;short&quot;</span>], <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;full&quot;</span> },
+      },
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;modelTag&quot;</span>] },
+  <span class="hljs-attr">placements</span>: { <span class="hljs-attr">modelTag</span>: { <span class="hljs-attr">modelTag</span>: { <span class="hljs-attr">length</span>: <span class="hljs-string">&quot;short&quot;</span> } } },
+}</code></pre></figure>
+<p>Every placement also has built-in look settings. <code>theme</code> is
+the palette that placement renders in. It is <code>&quot;bar&quot;</code> (the bar&#39;s own theme,
+style included) or an installed theme name, which pins that placement to that
+theme whatever the bar&#39;s theme and style are. A segment&#39;s <code>palette:</code> is the
+default for every placement of it; a placement&#39;s own <code>theme</code> overrides it for
+that placement alone, <code>&quot;bar&quot;</code> included. A placement&#39;s <code>effect</code> defaults to
+<code>&quot;bar&quot;</code> and follows the loops selected in <code>globals.effect</code>. To give the cell
+and its seams their own animation, set <code>effect</code> to one or more loop names
+(<code>wheel</code>, <code>shimmer</code>, <code>pulse</code>, <code>sparkle</code>) joined by <code>+</code>. They paint in the
+order written. Each loop starts when you switch it on. Set <code>effect</code> to
+<code>&quot;none&quot;</code> to keep that placement still while the rest of the bar moves. In the
+placement&#39;s effect menu, <code>bar</code> marks inheritance and the checked loops, each
+numbered by the order it paints in, show what the cell currently wears.
+Toggling one of those loops gives the placement its own selection. The
+loops it keeps continue from the same point in their animation. Select
+<code>bar</code> again to rejoin the global animation at its current phase. <code>variation</code>
+and <code>shade</code> default to <code>&quot;bar&quot;</code> and follow <code>globals.variation</code> and
+<code>globals.shade</code>. Set either to one of the bar&#39;s own names (<code>variation: &quot;duo&quot;</code>,
+<code>shade: &quot;muted&quot;</code>) and that placement&#39;s cells are coloured exactly as they
+would be if the whole bar used that value, while every other cell keeps the
+bar&#39;s. A template can read these settings as <code>.settings.theme</code>,
+<code>.settings.effect</code>, <code>.settings.variation</code> and <code>.settings.shade</code>.</p>
+<p>The wrench&#39;s <strong>palette style</strong> control selects a named <code>styles</code> adjustment for
+this copy of the segment. Set <code>settings.paletteStyle</code> to its name to apply it
+once to the placement&#39;s base theme. Omit it or choose <code>&quot;bar&quot;</code> to keep the
+placement&#39;s usual colours. A placement following the bar then wears the bar&#39;s
+current style, and a placement pinned to a theme wears that theme as supplied.
+Use <code>&quot;style:bar&quot;</code> for a style literally named <code>bar</code>. For a style name that
+already starts with <code>style:</code>, prepend another <code>style:</code>. The separate
+<code>paletteStyle</code> key lets segments keep their own custom <code>settings.style</code>.</p>
+<p>During a settings animation, <code>.settings</code> still holds the editable values. Read <code>.shownSettings</code> in the same placement to follow its visible shape or colour. For example, <code>{{ .shownSettings.leftEndcap }}</code> labels the end the bar currently draws. Global setting inputs follow the same convention with <code>{{ .theme.effective }}</code> for the editable theme and <code>{{ .theme.shown }}</code> for the frame. An input alias of <code>theme.shown</code> follows the animation on each draw.</p>
+<p>The wrench has three shape controls. <strong>Left endcap</strong> (<code>settings.leftEndcap</code>)
+and <strong>right endcap</strong> (<code>settings.rightEndcap</code>) choose the two ends of the
+placement. Each defaults to <code>&quot;bar&quot;</code> and follows the global endcaps.
+<strong>Outgoing seam</strong> (<code>settings.seam</code>) chooses the join to the next visible
+placement on the same line. Its default, <code>&quot;ends&quot;</code>, honours the facing endcaps.
+Matching ends draw their catalogue join. Different ends draw the outgoing tail
+and the incoming lead. Choosing a shape such as <code>&quot;prism&quot;</code> draws that whole
+catalogue join, coloured by its current neighbours.</p>
+<p>A segment can already declare a setting named <code>seam</code> or <code>paletteStyle</code>.
+Its template, placement values, and saved picks keep the bare name. For each
+such collision, put the built-in under the quoted key <code>&quot;look:seam&quot;</code> or
+<code>&quot;look:paletteStyle&quot;</code> in the placement&#39;s <code>settings</code>. For example,
+<code>settings: { seam: &quot;hem&quot;, &quot;look:seam&quot;: &quot;prism&quot; }</code> keeps the segment&#39;s
+<code>{{ .settings.seam }}</code> equal to <code>hem</code>. Read its displayed join with
+<code>{{ index .shownSettings &quot;look:seam&quot; }}</code>. The wrench lists both controls.</p>
+<p>The outgoing seam moves with its placement when you rearrange the bar. Hiding
+its neighbour joins it to the next visible cell. A physical line break exposes
+the trailing and leading endcaps on the two lines. On a single-cell line both
+endcaps are visible. Choose <code>&quot;ends&quot;</code> at the wrench to restore the authored join.</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">modelTag</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .model.display_name }}&quot;</span>, <span class="hljs-attr">palette</span>: <span class="hljs-string">&quot;nord&quot;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [
+    <span class="hljs-string">&quot;modelTag&quot;</span>,
+    {
+      <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;modelTag&quot;</span>,
+      <span class="hljs-attr">id</span>: <span class="hljs-string">&quot;barTag&quot;</span>,
+      <span class="hljs-attr">settings</span>: { <span class="hljs-attr">theme</span>: <span class="hljs-string">&quot;bar&quot;</span>, <span class="hljs-attr">effect</span>: <span class="hljs-string">&quot;wheel+pulse&quot;</span>, <span class="hljs-attr">rightEndcap</span>: <span class="hljs-string">&quot;flame&quot;</span> },
+    },
+    { <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;modelTag&quot;</span>, <span class="hljs-attr">id</span>: <span class="hljs-string">&quot;duoTag&quot;</span>, <span class="hljs-attr">settings</span>: { <span class="hljs-attr">paletteStyle</span>: <span class="hljs-string">&quot;vivid&quot;</span>, <span class="hljs-attr">variation</span>: <span class="hljs-string">&quot;duo&quot;</span>, <span class="hljs-attr">shade</span>: <span class="hljs-string">&quot;muted&quot;</span> } },
+  ] },
+}</code></pre></figure>
+<p>A setting is also changeable from the bar. In edit mode every placement
+carries a <code>🔧</code> after its name. Clicking it
+configures that one placement: the <code>+</code>/<code>-</code> chrome goes away and one control
+per setting hangs below the cell, one row each (a toggle for <code>&quot;bool&quot;</code>, a <code>◀ label ▶</code> control over a list for a word
+list, a <code>◀ ▶</code> stepper for <code>{ min, max }</code>, a list of loop toggles for <code>effect</code>, and for <code>theme</code> the theme picker,
+whose swatches show the available themes),
+bounded by the declaration. A change shows at once and is unsaved until <code>💾 save</code>, which
+writes it at the placement&#39;s address in the config file of the level you save
+to (see below). One placement is configured at a time.</p>
+<p>Thresholds a <code>ramp</code> reads are settings too, and a ramp&#39;s stops must ascend.
+Say so in the declaration: <code>atLeast</code> names another range setting this one may
+never fall below. A placement whose values break it fails to load, and a
+stepper click that would break it is refused in the bar with both names, so
+the ramp never sees a descending pair. The bundled <code>block</code>, <code>weekly</code>,
+<code>burnrate</code>, <code>session</code> and <code>today</code> segments declare their thresholds and
+budgets this way — <code>{ seg: &quot;block&quot;, settings: { warnAt: 60, errorAt: 90 } }</code>
+retunes one copy.</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">spend</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .session.cost }}&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .session.cost &quot;step&quot; 0 (tint) .settings.warnAt &quot;warning&quot; .settings.errorAt &quot;error&quot; }}&#x27;</span>,
+      <span class="hljs-attr">settings</span>: {
+        <span class="hljs-attr">warnAt</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;warning at $&quot;</span>, <span class="hljs-attr">domain</span>: { <span class="hljs-attr">min</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">100</span>, <span class="hljs-attr">step</span>: <span class="hljs-number">5</span> }, <span class="hljs-attr">default</span>: <span class="hljs-number">10</span> },
+        <span class="hljs-attr">errorAt</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;error at $&quot;</span>, <span class="hljs-attr">domain</span>: { <span class="hljs-attr">min</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">100</span>, <span class="hljs-attr">step</span>: <span class="hljs-number">5</span>, <span class="hljs-attr">atLeast</span>: <span class="hljs-string">&quot;warnAt&quot;</span> }, <span class="hljs-attr">default</span>: <span class="hljs-number">20</span> },
+      },
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;spend&quot;</span>, { <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;spend&quot;</span>, <span class="hljs-attr">id</span>: <span class="hljs-string">&quot;tightSpend&quot;</span>, <span class="hljs-attr">settings</span>: { <span class="hljs-attr">warnAt</span>: <span class="hljs-number">5</span>, <span class="hljs-attr">errorAt</span>: <span class="hljs-number">5</span> } }] },
+}</code></pre></figure>
+<h2 id="a-segment-another-program-ships-plugins"><a href="#a-segment-another-program-ships-plugins">A segment another program ships: plugins</a></h2><p>When the program whose data you show is someone else&#39;s — a deploy tool, a
+ticket tracker — the segment can ship WITH that program as a <strong>plugin</strong>: two
+files the program owns, and one line in your config. The program&#39;s developer
+writes a DEFINITION once:</p>
+<figure class="sample ">
+    <figcaption>deploy/plugin.json5<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">data</span>: <span class="hljs-string">&quot;./state.json&quot;</span>,
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">status</span>: {
+      <span class="hljs-attr">description</span>: <span class="hljs-string">&quot;The current deploy: its environment and state&quot;</span>,
+      <span class="hljs-attr">when</span>: <span class="hljs-string">&#x27;{{ hasKey .self.data &quot;env&quot; }}&#x27;</span>,
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;⇪ {{ .self.data.env }} {{ template &quot;self.state&quot; .self.data }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">helpers</span>: {
+    <span class="hljs-attr">state</span>: <span class="hljs-string">&#x27;{{ if eq .state &quot;live&quot; }}✓ live{{ else }}… {{ .state }}{{ end }}&#x27;</span>,
+  },
+}</code></pre></figure>
+<p>and the running program rewrites the DATA file — plain JSON — whenever its
+state changes:</p>
+<figure class="sample ">
+    <figcaption>deploy/state.json<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{ <span class="hljs-string">&quot;env&quot;</span>: <span class="hljs-string">&quot;staging&quot;</span>, <span class="hljs-string">&quot;state&quot;</span>: <span class="hljs-string">&quot;rolling&quot;</span> }</code></pre></figure>
+<p>Your config lists the definition (relative to the config file; <code>~</code> works) and
+places its segment like any other:</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-string">&quot;./deploy/plugin.json5&quot;</span>],
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;plugins.deploy.status&quot;</span>] } } },
+}</code></pre></figure>
+<p>Config and plugin definition paths must resolve to regular files. Symlinks to
+regular files work.</p>
+<p>What the definition can say, and what follows from it:</p>
+<ul>
+<li><strong>The folder is the name.</strong> A definition is <code>&lt;name&gt;/plugin.json5</code>, and
+<code>&lt;name&gt;</code> — one lowercase identifier — is the plugin&#39;s name; the file does
+not repeat it.</li>
+<li><strong>Every name is the plugin&#39;s, under <code>plugins.</code>.</strong> A segment, helper or
+action declared as <code>status</code> is <code>plugins.deploy.status</code> everywhere outside
+the definition — in <code>root</code>, in edit mode&#39;s add-segment library (where the
+plugin&#39;s segments appear with their <code>description</code>), and in your templates.
+A plugin replaces, whole, any plugin of its name beneath it (a listed one
+replaces an installed one); listing one name twice is refused. A
+repository&#39;s own plugins sit under <code>repo.</code> instead (see below), so they
+never replace yours.</li>
+<li><strong>The definition calls itself <code>self</code>.</strong> Inside it, <code>.self.data</code>,
+<code>{{ template &quot;self.state&quot; }}</code>, <code>{{ action &quot;self.go&quot; &quot;…&quot; }}</code> and
+<code>do: [&quot;self.go&quot;, …]</code> name the plugin&#39;s own data, helpers and actions, and
+the loader binds <code>self</code> to the namespace the plugin loads under. So one
+definition loads alike installed (<code>plugins.deploy</code>) and shipped in a
+repository (<code>repo.deploy</code>), and <code>cc-candybar plugin install</code> changes
+nothing about it. A definition that spells its own name under the scope
+it did not load in (<code>.plugins.deploy.data</code> in a repository&#39;s <code>deploy</code>) is
+dropped, naming the <code>self</code> spelling to write instead.</li>
+<li><strong>The data is <code>.self.data</code></strong> — <code>.plugins.&lt;plugin&gt;.data</code> from your own
+file. <code>data</code> is optional; a
+definition without it has no data variable. It is a <code>file</code> source with
+<code>parse: { json: true }</code>, watched: a rewrite redraws the bar, nothing is
+re-read per render. A data file that does not exist yet reads as no fields,
+so gate the segment with <code>when: &#39;{{ hasKey .self.data &quot;&lt;field&gt;&quot; }}&#39;</code>;
+blank data reads the same way, and data that is not JSON is a <code>⚠</code> on every
+segment reading it. The app may create the file late and rewrite it any
+way it likes: a read caught mid-rewrite keeps the last document showing.
+<code>data: { checkout: &quot;.lit/statusline.json&quot; }</code> reads it relative to the
+root of the git checkout the session works in instead — each worktree its
+own, a session in no checkout reading from its working directory — so one
+installed definition shows each checkout&#39;s own data. The plugin lit
+installs reads lit&#39;s state this way.</li>
+<li><strong><code>data</code>, <code>sources</code>, <code>variables</code>, <code>segments</code>, <code>helpers</code> and <code>actions</code>,
+each optional.</strong> A definition never edits <code>root</code> — placing a segment is your
+choice. Its <code>variables</code> are a config&#39;s <code>variables:</code>, every kind, checked the
+same way, and named under the plugin: <code>greeting</code> is read as
+<code>.self.greeting</code>. A segment&#39;s <code>vars</code> may be of any kind too; a
+<code>state</code> one reads what the session&#39;s own clicks wrote, so a segment can
+open a detail row of its own (<code>{ kind: &quot;state&quot;, key, default }</code> beside a
+<code>{ set: key, cycle: [...] }</code> action, read as <code>.self.&lt;segment&gt;.&lt;var&gt;</code>).
+A <code>state</code> variable&#39;s <code>key</code> and an action&#39;s <code>set</code> are written
+bare and meet under the plugin&#39;s namespace — a plugin&#39;s session keys are
+namespaced as its names are, so none can clash with the bar&#39;s or your file&#39;s.
+No variable or source may be named <code>data</code>, the data file&#39;s name.
+The plugin name is one lowercase identifier.</li>
+<li><strong>Merge order is bundled &lt; installed plugins &lt; listed plugins &lt; your
+file</strong>, so your file can
+retune a plugin&#39;s segment by its full name, one field at a time
+(<code>segments: { &quot;plugins.deploy.status&quot;: { bg: &quot;error&quot; } }</code>).</li>
+</ul>
+<p>A plugin with no data file derives what it shows from variables of its own:</p>
+<figure class="sample ">
+    <figcaption>hello/plugin.json5<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">model</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;input&quot;</span>, <span class="hljs-attr">path</span>: <span class="hljs-string">&quot;model.display_name&quot;</span> },
+    <span class="hljs-attr">greeting</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;template&quot;</span>, <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;hello, {{ .self.model }}&quot;</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">greeting</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .self.greeting }}&quot;</span> },
+  },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-string">&quot;./hello/plugin.json5&quot;</span>],
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;plugins.hello.greeting&quot;</span>] } } },
+}</code></pre></figure>
+<h3 id="a-value-per-session-sources-and-managed-storage"><a href="#a-value-per-session-sources-and-managed-storage">A value per session: <code>sources</code> and managed storage</a></h3><p>When what the program knows differs per Claude Code session — the ticket a
+session works on, a limit set for one session — the plugin declares a
+<strong>source</strong>, and cc-candybar gives each session a file of its own in the
+plugin&#39;s folder:</p>
+<figure class="sample ">
+    <figcaption><button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>&lt;plugin folder&gt;/session/&lt;session id&gt;.json</code></pre></figure>
+<figure class="sample ">
+    <figcaption>focus/plugin.json5<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">sources</span>: {
+    <span class="hljs-attr">status</span>: { <span class="hljs-attr">scope</span>: <span class="hljs-string">&quot;session&quot;</span>, <span class="hljs-attr">refresh</span>: { <span class="hljs-attr">watch</span>: <span class="hljs-literal">true</span> }, <span class="hljs-attr">read</span>: { <span class="hljs-attr">file</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> } } },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">ticket</span>: {
+      <span class="hljs-attr">description</span>: <span class="hljs-string">&quot;The ticket this session works on&quot;</span>,
+      <span class="hljs-attr">when</span>: <span class="hljs-string">&#x27;{{ hasKey .self &quot;status&quot; }}&#x27;</span>,
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;◎ {{ .self.status.ticket }}&#x27;</span>,
+    },
+  },
+}</code></pre></figure>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-string">&quot;./focus/plugin.json5&quot;</span>],
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>, <span class="hljs-string">&quot;plugins.focus.ticket&quot;</span>] } } },
+}</code></pre></figure>
+<ul>
+<li><strong>The source is the session&#39;s document.</strong> The plugin&#39;s templates read it
+as <code>.self.&lt;source&gt;</code> (<code>.plugins.&lt;plugin&gt;.&lt;source&gt;</code> from your own file), its
+fields by dotted path. The one source
+built is the one above — <code>scope: &quot;session&quot;</code>, <code>refresh: { watch: true }</code>,
+<code>read: { file: { json: true } }</code>, with no path — and anything else drops
+the plugin with an error naming the field and what is built. Its name is
+one identifier, and no variable of the plugin may share it.</li>
+<li><strong>The program writes the whole file, then renames it into place.</strong> Write
+the document to a temporary file in the same <code>session</code> folder and rename
+it over <code>&lt;session id&gt;.json</code>, every time what it knows changes. The rename
+is atomic, so the bar never reads half a document; a file written in
+place can be read half-written, which is not JSON and draws <code>⚠</code>. The
+session id is the <code>session_id</code> Claude Code hands the program&#39;s hooks, and
+<code>{{ .session.id }}</code> in an action. cc-candybar creates the folder when it
+loads the plugin, re-reads a session&#39;s file when it changes, and only
+while a session&#39;s bar reads the source.</li>
+<li><strong>Old files are removed.</strong> A <code>*.json</code> file in the folder that nobody has
+written for 30 days belongs to a session that is gone, and is deleted —
+unless a session&#39;s bar holds it now.</li>
+<li><strong>Until the program writes, there is nothing to read.</strong> No file, or a
+blank one, reads as absent: <code>hasKey .self &quot;&lt;source&gt;&quot;</code> is
+false, so a segment gated on it hides. That gate is the only safe read
+before the first write. An unguarded read is the missing-field error —
+the segment draws <code>⚠</code>. A file that is not JSON draws <code>⚠</code> with the reason and
+the path. A fresh sample session may have no plugin data yet.</li>
+<li><strong>One file, one source.</strong> A plugin&#39;s session file is one document, so a
+plugin declares one source for it and reads its fields. Two sources
+reading the same file drop the plugin, naming both.</li>
+</ul>
+<figure class="sample ">
+    <figcaption>bare/plugin.json5<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">sources</span>: {
+    <span class="hljs-attr">status</span>: { <span class="hljs-attr">scope</span>: <span class="hljs-string">&quot;session&quot;</span>, <span class="hljs-attr">refresh</span>: { <span class="hljs-attr">watch</span>: <span class="hljs-literal">true</span> }, <span class="hljs-attr">read</span>: { <span class="hljs-attr">file</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> } } },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">ticket</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;◎ {{ .self.status.ticket }}&#x27;</span> },
+  },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-string">&quot;./bare/plugin.json5&quot;</span>],
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;plugins.bare.ticket&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>segment &quot;plugins.bare.ticket&quot;: field &quot;plugins.bare.status.ticket&quot; not found on receiver</code></pre></figure>
+<figure class="sample ">
+    <figcaption>twice/plugin.json5<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">sources</span>: {
+    <span class="hljs-attr">ticket</span>: { <span class="hljs-attr">scope</span>: <span class="hljs-string">&quot;session&quot;</span>, <span class="hljs-attr">refresh</span>: { <span class="hljs-attr">watch</span>: <span class="hljs-literal">true</span> }, <span class="hljs-attr">read</span>: { <span class="hljs-attr">file</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> } } },
+    <span class="hljs-attr">title</span>: { <span class="hljs-attr">scope</span>: <span class="hljs-string">&quot;session&quot;</span>, <span class="hljs-attr">refresh</span>: { <span class="hljs-attr">watch</span>: <span class="hljs-literal">true</span> }, <span class="hljs-attr">read</span>: { <span class="hljs-attr">file</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> } } },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">ticket</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;◎ {{ .self.ticket.id }}&#x27;</span> } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-string">&quot;./twice/plugin.json5&quot;</span>],
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;plugins.twice.ticket&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>sources .plugins.twice.ticket and .plugins.twice.title read the same file</code></pre></figure>
+<p>A program the bar runs from a click — to move a value, then show it — is a
+<code>run</code> action (<a href="./interaction-authoring.html">interaction-authoring.md</a>): its
+<code>refreshes</code> names the source the program rewrites, so the segment reads as
+loading until the program exits, and then shows what it wrote.</p>
+<p>A definition that does not load — a missing file, a syntax error, a field it
+may not declare, a template that does not parse or names something nothing
+declares — drops <strong>that plugin only</strong>: the rest of your config renders, a
+template reading its data, a source or a variable, calling its helper or
+binding its action shows <code>⚠</code> naming the drop — a segment of it you placed or
+retuned stands in as that cell — a <code>run</code> of yours that refreshes one of its
+sources still runs, with nothing of it to refresh, the bar&#39;s diagnostics
+indicator offers a message naming the definition and the reason. An INSTALLED plugin
+that does not load is your config&#39;s problem only where it reaches it (a
+placement, a retune, a helper call, an action binding or a <code>refreshes</code>): one
+nothing reaches stays out of the bar&#39;s messages. A
+listed definition is a folder&#39;s <code>plugin.json5</code>, the folder naming the plugin.
+A definition is watched like your config file, so fixing or installing it
+reloads the bar:</p>
+<figure class="sample ">
+    <figcaption>broken/plugin.json5<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{ <span class="hljs-string">&quot;data&quot;</span>: <span class="hljs-string">&quot;./state.json&quot;</span>, <span class="hljs-string">&quot;segments&quot;</span>: {}, <span class="hljs-string">&quot;root&quot;</span>: {} }</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-string">&quot;./broken/plugin.json5&quot;</span>],
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>was not loaded: a plugin definition may not declare &quot;root&quot;</code></pre></figure>
+<h3 id="installing-a-plugin-instead-of-listing-it"><a href="#installing-a-plugin-instead-of-listing-it">Installing a plugin instead of listing it</a></h3><p>An app ships its plugin in its own repository, at
+<code>.cc-candybar/plugins/&lt;name&gt;/plugin.json5</code>, and a user installs it with</p>
+<figure class="sample ">
+    <figcaption>sh<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>cc-candybar plugin install promptctl/links-issue-tracker   <span class="hljs-comment"># a GitHub slug</span>
+cc-candybar plugin install ~/code/links-issue-tracker      <span class="hljs-comment"># a local path</span>
+cc-candybar plugin install https://example.com/app.git     <span class="hljs-comment"># any git URL</span></code></pre></figure>
+<p>which copies each folder&#39;s <code>plugin.json5</code> into a folder of that name in the
+user&#39;s plugin root, and refuses the whole install, with the loader&#39;s
+reason, if any definition would not load. Re-running it updates them,
+replacing only each <code>plugin.json5</code>, so a data file the app keeps beside it
+stays. A plugin installs with no config edit
+because it sits in a plugin root:</p>
+<ul>
+<li><code>$XDG_DATA_HOME/cc-candybar/plugins/&lt;name&gt;/</code> (default
+<code>~/.local/share/cc-candybar/plugins/</code>) — the user&#39;s;</li>
+<li><code>&lt;dir&gt;/cc-candybar/plugins/&lt;name&gt;/</code> for each <code>$XDG_DATA_DIRS</code> entry — a
+package manager&#39;s. Unset, that is <code>/usr/local/share</code> and <code>/usr/share</code>, and
+on macOS Homebrew&#39;s <code>share/</code> before them (<code>$HOMEBREW_PREFIX/share</code>, else
+<code>/opt/homebrew/share</code>);</li>
+<li><code>&lt;repo&gt;/.cc-candybar/plugins/&lt;name&gt;/</code> — a repository&#39;s own, there only in
+sessions working in that repo, once the user has approved the repository
+in the bar (as its <code>.cc-candybar.json5</code> is). Its plugins load under
+<code>repo.</code>, not <code>plugins.</code>: a repo&#39;s <code>lit</code> folder&#39;s <code>ticket</code> is placed as
+<code>repo.lit.ticket</code>, beside an installed <code>lit</code> whose names stay
+<code>plugins.lit.*</code>. Both load side by side, and a name missing from one is
+never looked up in the other. A plugin a repository&#39;s <code>.cc-candybar.json5</code>
+lists is a <code>repo.</code> plugin too. The definition itself is the same file an
+install would copy: it names itself <code>self</code>, never <code>repo.lit</code>.</li>
+</ul>
+<p>A plugin is a folder: a file sitting directly in a root is a drop naming
+where to move it, and a dot-entry (<code>.git</code>, <code>.DS_Store</code>) is ignored. A
+<code>data: { checkout }</code> path stays inside the checkout — an absolute path, <code>~</code>
+or a <code>..</code> that leaves it is refused. The user&#39;s root replaces a package
+manager&#39;s plugin of the same name; a repository&#39;s plugins replace nothing,
+since they live under <code>repo.</code>. An installed plugin&#39;s segments are in the
+add-segment library; it draws something only once a segment of it is
+placed. The roots are watched, so installing or removing a folder reloads
+the bar.</p>
+<p>A placement of a plugin that is not present in the session draws nothing
+without a <code>⚠</code>. Your own config can place
+<code>repo.lit.ticket</code> for every repository that ships <code>lit</code>, and in any other
+directory the cell is simply not there; the same goes for a <code>plugins.</code> cell
+whose plugin is not installed. A placement under a plugin that IS present
+but declares no such segment is an error: the message names the plugin file
+that won and every segment and setting it declares, and clicking it in the
+bar copies a prompt for Claude that names your config file and asks it to
+fix the placement.</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">mine</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;mine&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;mine&quot;</span>, <span class="hljs-string">&quot;repo.lit.ticket&quot;</span>, <span class="hljs-string">&quot;plugins.notinstalled.status&quot;</span>] },
+}</code></pre></figure>
+<h3 id="adding-your-segment-to-the-users-bar-from-a-repo"><a href="#adding-your-segment-to-the-users-bar-from-a-repo">Adding your segment to the user&#39;s bar from a repo</a></h3><p>A repository&#39;s <code>.cc-candybar.json5</code> merges over the user&#39;s config, so it
+could restate a row, but that replaces the user&#39;s row. To add a cell to
+whatever the user already has, list it under <code>insert</code>, beside a placement
+id the user&#39;s bar holds (a bare placement&#39;s id is its segment&#39;s name):</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">lit</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;lit&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>] } } },
+  <span class="hljs-attr">insert</span>: [{ <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;lit&quot;</span>, <span class="hljs-attr">after</span>: <span class="hljs-string">&quot;model&quot;</span> }],
+}</code></pre></figure>
+<p>A segment of the repository&#39;s own plugin is inserted by its <code>repo.</code> name —
+<code>insert: [{ seg: &quot;repo.lit.ticket&quot;, after: &quot;plugins.lit.phase&quot; }]</code> — so it
+draws beside the user&#39;s placements of an installed plugin of the same name
+rather than replacing them.</p>
+<p>Here the file stands alone, so the row it inserts into is its own. In a
+repository, leave <code>root</code> out and the cell lands in the user&#39;s row. Each
+cell takes exactly one of <code>before</code> or <code>after</code>, and an optional <code>id</code>. The
+anchor must be a placement: the bar&#39;s own chrome, such as the settings
+door, is refused. Every
+arrangement places the cell in its own tree, presets included, and one
+whose tree lacks the anchor doesn&#39;t draw it. When that tree is a root or a
+preset some config file writes, the bar warns once per cell, naming your
+file, the cell, the anchor and every tree that lacks it. A root or preset only
+cc-candybar ships has no such placement to sit beside, so it simply draws
+without the cell. A cell a tree already places is not drawn twice: a cell
+without an <code>id</code> is already placed by any placement of its segment, whatever
+its id and however deep; a cell with an <code>id</code> only by a placement with that
+id. A cell whose id the tree holds under another segment, or that would
+clash with the bar once placed, is not drawn, and the bar warns naming your
+file and the entry. The cell shows only where its anchor does: a <code>when</code> that
+hides the anchor hides the cell too. Like the rest of the file, <code>insert</code> takes effect only once the
+user has approved the repository. In edit mode the cell shows which file
+placed it, and offers no remove or move: it is an <code>insert</code> entry, and edit
+mode&#39;s clicks don&#39;t rewrite those, even in the user&#39;s own file. To change
+one, edit the <code>insert</code> list by hand. The cell stays beside its anchor, and if the user removes their
+own copy of it, yours comes back.</p>
+<h2 id="mistakes-and-the-errors-they-produce"><a href="#mistakes-and-the-errors-they-produce">Mistakes and the errors they produce</a></h2><p>Each entry shows a wrong config and its diagnostic. The first seven are load
+errors. The rest illustrate what the daemon reports when a template fails at
+render time.</p>
+<h3 id="a-top-level-regex"><a href="#a-top-level-regex">A top-level <code>regex:</code></a></h3><p>The regex is the parse step&#39;s arm now. The error:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budgetPct</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">regex</span>: <span class="hljs-string">&quot;spentPct[^0-9]*([0-9.]+)&quot;</span>,
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;0&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budgetPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>Unknown shell variable key &quot;regex&quot;. Expected one of: kind, command, env, parse, cache, default</code></pre></figure>
+<h3 id="a-readmode-on-a-shell-source"><a href="#a-readmode-on-a-shell-source">A <code>readMode</code> on a <code>shell</code> source</a></h3><p><code>readMode</code> picks whole-file vs first-line, and only a <code>file</code> source reads a
+file. On a <code>shell</code> source the loader names the stray field rather than
+dropping it:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budgetPct</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">readMode</span>: <span class="hljs-string">&quot;first-line&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">regex</span>: <span class="hljs-string">&quot;spentPct[^0-9]*([0-9.]+)&quot;</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;0&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budgetPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>Unknown shell variable key &quot;readMode&quot;. Expected one of: kind, command, env, parse, cache, default</code></pre></figure>
+<h3 id="a-shell-or-file-source-with-no-cache"><a href="#a-shell-or-file-source-with-no-cache">A <code>shell</code> or <code>file</code> source with no <code>cache:</code></a></h3><p>There is no default policy. The error lists the five:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>shell variables must declare a cache policy (one of: ttl, watch_file, depends_on, key, never)</code></pre></figure>
+<h3 id="a-cache-key-that-reads-the-clock"><a href="#a-cache-key-that-reads-the-clock">A cache key that reads the clock</a></h3><p>A key over a <code>time</code> variable looks like &quot;re-run once an hour&quot;, but the clock
+is read when a frame is drawn, not stored, so no change of it can re-run the
+source. The same refusal covers a <code>depends_on</code> naming a <code>time</code> variable and a
+key calling <code>now</code>. Re-run on a period instead: <code>cache: { ttl: &quot;1h&quot; }</code>.</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">hour</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;time&quot;</span>, <span class="hljs-attr">layout</span>: <span class="hljs-string">&quot;15&quot;</span> },
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">key</span>: <span class="hljs-string">&quot;{{ .hour }}&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>cache.key reads &quot;hour&quot;, which is a time variable: it reads the instant a frame is drawn at</code></pre></figure>
+<h3 id="a-parseregex-with-no-capture-group"><a href="#a-parseregex-with-no-capture-group">A <code>parse.regex</code> with no capture group</a></h3><p>Group 1 is the value; a pattern without one could only ever fail to match, so
+the run is refused, and the variable draws its <code>default</code> beside a <code>⚠</code>:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budgetPct</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">regex</span>: <span class="hljs-string">&quot;spentPct[^0-9]*[0-9.]+&quot;</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;0&quot;</span>,
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budgetPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>refused: parse.regex must contain a capture group — its group 1 is the value; got &quot;spentPct[^0-9]*[0-9.]+&quot;</code></pre></figure>
+<h3 id="two-parse-arms-in-one-parse"><a href="#two-parse-arms-in-one-parse">Two parse arms in one <code>parse:</code></a></h3><figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span>, <span class="hljs-attr">regex</span>: <span class="hljs-string">&quot;(.*)&quot;</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>parse must declare exactly one of: text, regex, json (found: json, regex)</code></pre></figure>
+<h3 id="a-document-default-on-a-text-source"><a href="#a-document-default-on-a-text-source">A document <code>default</code> on a text source</a></h3><p>A <code>default</code> lives in its parse arm&#39;s output domain. Without <code>parse: { json: true }</code> the source is text, and text&#39;s default is a string — the usual cause is
+the <code>parse:</code> line missing, not the default being wrong:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget }}&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>variables.budget.default must be a string, got object</code></pre></figure>
+<h3 id="a-dotted-read-on-a-variable-that-is-not-a-document"><a href="#a-dotted-read-on-a-variable-that-is-not-a-document">A dotted read on a variable that is not a document</a></h3><p><code>.budget.spentPct</code> resolves only when <code>budget</code> is a <code>json</code>-parsed source. On
+a literal, a text source, or nothing at all, the loader rejects the path —
+the same text either way:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">35</span> } },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>Template references unknown variable &quot;.budget.spentPct&quot;</code></pre></figure>
+<h3 id="a--in-a-file-path"><a href="#a--in-a-file-path">A <code>~</code> in a file path</a></h3><p>Paths are absolute and <code>~</code> is not expanded. The run is refused rather than
+read a file nobody meant — a relative path would name one
+directory for the daemon and another for the session&#39;s shell commands:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;file&quot;</span>,
+      <span class="hljs-attr">path</span>: <span class="hljs-string">&quot;~/.cache/budget/status.json&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">watch_file</span>: <span class="hljs-string">&quot;~/.cache/budget/status.json&quot;</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>refused: file.path must be an absolute path (`~` and relative paths are not expanded), got &quot;~/.cache/budget/status.json&quot;</code></pre></figure>
+<h3 id="a-json-source-whose-script-prints-something-that-is-not-json"><a href="#a-json-source-whose-script-prints-something-that-is-not-json">A <code>json</code> source whose script prints something that is not JSON</a></h3><p>The stand-in for a script that has broken:</p>
+<figure class="sample ">
+    <figcaption>budget-broken<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code><span class="hljs-meta">#!/bin/sh</span>
+<span class="hljs-built_in">echo</span> <span class="hljs-string">&#x27;budget: unavailable&#x27;</span></code></pre></figure>
+<p>Every segment reading the document renders <code>⚠</code> naming the variable, then the
+reason: <code>JSON parse failed: Unexpected token &#39;b&#39;, &quot;budget: unavailable</code> for
+this script (each followed by <code> in output of &quot;&lt;command&gt;&quot; in &lt;cwd&gt;</code>),
+<code>shell &quot;budget-broken&quot; exited with code 127 in &lt;cwd&gt;: &lt;the shell&#39;s stderr&gt;</code>
+for one the shell
+cannot find, <code>file unreadable: &lt;path&gt;</code> for a <code>file</code> source. A <code>default</code>
+renders in place of the last two — there was nothing to read — but never in
+place of the first: a script that printed something that is not JSON is
+broken, and the bar says so whatever its <code>default</code> is:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-broken&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>segment &quot;budget&quot;: variable &quot;budget&quot;: JSON parse failed</code></pre></figure>
+<h3 id="a-default-missing-a-field-the-template-reads"><a href="#a-default-missing-a-field-the-template-reads">A <code>default</code> missing a field the template reads</a></h3><p>Whenever the default is what reads — before the first run, after a failed
+one — a template reaching a field the default lacks throws. Here the command
+does not exist, so the source uses its default. A working script may supply
+the field once its first result arrives. A typo in a field name
+(<code>.budget.spentPercent</code>) produces the same diagnostic:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-missing&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.period }} · {{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>segment &quot;budget&quot;: field &quot;budget.period&quot; not found on receiver</code></pre></figure>
+<h3 id="a-knob-declared-inside-the-documents-namespace"><a href="#a-knob-declared-inside-the-documents-namespace">A knob declared inside the document&#39;s namespace</a></h3><p>With <code>budget</code> a document, <code>.budget.warnAt</code> would name two things: the variable
+<code>budget.warnAt</code> and the document&#39;s own <code>warnAt</code> field. No variable may be
+declared under another, so the loader refuses the config and names both. Move
+the knob out of the namespace (<code>budgetWarnAt</code>):</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-string">&quot;budget.warnAt&quot;</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">80</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;step&quot; 0 (tint) .budget.warnAt &quot;error&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>variable &quot;budget.warnAt&quot; is declared under the variable &quot;budget&quot;</code></pre></figure>
+<h3 id="a-threshold-declared-as-a-string"><a href="#a-threshold-declared-as-a-string">A threshold declared as a string</a></h3><p><code>ramp</code> takes numbers in its value and position slots. The error counts
+arguments from 1 — <code>arg 5</code> is the second stop&#39;s position, the knob:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-string">&quot;80&quot;</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;step&quot; 0 (tint) .budgetWarnAt &quot;error&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>function &quot;ramp&quot; arg 5: expected float</code></pre></figure>
+<p>A regex-sourced value in the value slot fails the same way at <code>arg 1</code>; cast
+it with <code>float64</code> (Step 3).</p>
+<h3 id="a-ramp-with-descending-positions"><a href="#a-ramp-with-descending-positions">A <code>ramp</code> with descending positions</a></h3><p>The ramp refuses to sort. A literal sitting between two knobs is how this
+happens to a config that once passed — lowering the knob below the literal
+makes a descending pair the user cannot repair from the knob:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">40</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;step&quot; 0 (tint) 50 &quot;warning&quot; .budgetWarnAt &quot;error&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>ColorRamp stops must be in ascending position order; stop 2 at 40 follows stop 1 at 50</code></pre></figure>
+<h3 id="a-stop-with-a-position-and-no-colour"><a href="#a-stop-with-a-position-and-no-colour">A stop with a position and no colour</a></h3><figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetWarnAt</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;literal&quot;</span>, <span class="hljs-attr">value</span>: <span class="hljs-number">80</span> },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span>,
+      <span class="hljs-attr">bg</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;step&quot; 0 (tint) .budgetWarnAt }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>ramp's last stop (position 80) has no color — stops are &lt;position&gt; &lt;color&gt; pairs</code></pre></figure>
+<p>An easing other than <code>&quot;linear&quot;</code>/<code>&quot;step&quot;</code> fails the same way, naming both; a
+misspelled palette name fails with <code>color reference &quot;eror&quot; did not resolve</code>.</p>
+<h3 id="a-harmony-hue-past-the-end-of-its-fan"><a href="#a-harmony-hue-past-the-end-of-its-fan">A harmony hue past the end of its fan</a></h3><p>A fan of four has hues 1 to 4, and the split complements are <code>split-1</code> and
+<code>split-2</code>. A harmony name that breaks one of these rules fails as any unknown
+palette name does, and the message ends with the rule it broke:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">globals</span>: { <span class="hljs-attr">palette</span>: <span class="hljs-string">&quot;nord&quot;</span> },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">model</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .model.display_name }}&quot;</span>, <span class="hljs-attr">bg</span>: <span class="hljs-string">&quot;primary-fan-120-4-5&quot;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>color reference &quot;primary-fan-120-4-5&quot; did not resolve — no such variable in palette &quot;nord&quot; — as a harmony name: a fan is fan-&lt;spread&gt;-&lt;count&gt;-&lt;n&gt; and n runs from 1 to count</code></pre></figure>
+<h3 id="a-ramp-outside-a-segment"><a href="#a-ramp-outside-a-segment">A <code>ramp</code> outside a segment</a></h3><p>In a variable template there is no segment to take a palette from, and <code>ramp</code>
+is registered per-segment against the palette of the one currently rendering —
+so the function is not there to call. The variable reads as that failure: the
+segment renders a <code>⚠</code> cell that names the variable. A <code>default</code> on the variable is how
+you say such a failure is tolerable; without one it is loud. Put the <code>ramp</code> in
+the segment&#39;s <code>bg:</code> and read the document field there:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+    <span class="hljs-attr">budgetColor</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;template&quot;</span>,
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ ramp .budget.spentPct &quot;step&quot; 0 &quot;panel&quot; 80 &quot;error&quot; }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span>, <span class="hljs-attr">bg</span>: <span class="hljs-string">&quot;{{ .budgetColor }}&quot;</span> },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;budget&quot;</span>] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>segment &quot;budget&quot;: variable &quot;budgetColor&quot;: function &quot;ramp&quot; is not registered (did you mean: wrap, frame?)</code></pre></figure>
+<p>In a layout node&#39;s <code>when</code> the call itself is refused, naming the reason:</p>
+<figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">variables</span>: {
+    <span class="hljs-attr">budget</span>: {
+      <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;shell&quot;</span>,
+      <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;budget-status&quot;</span>,
+      <span class="hljs-attr">parse</span>: { <span class="hljs-attr">json</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">cache</span>: { <span class="hljs-attr">ttl</span>: <span class="hljs-string">&quot;60s&quot;</span> },
+      <span class="hljs-attr">default</span>: { <span class="hljs-attr">period</span>: <span class="hljs-string">&quot;?&quot;</span>, <span class="hljs-attr">spent</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">limit</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">spentPct</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">timePct</span>: <span class="hljs-number">0</span> },
+    },
+  },
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">budget</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .budget.spentPct }}% spent&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [
+    <span class="hljs-string">&quot;model&quot;</span>,
+    { <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;budget&quot;</span>, <span class="hljs-attr">when</span>: <span class="hljs-string">&#x27;{{ ne (ramp .budget.spentPct &quot;step&quot; 0 &quot;panel&quot;) &quot;&quot; }}&#x27;</span> },
+  ] } } },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{{ color }} / {{ ramp }} / {{ gauge }} is only available inside a segment's templates — there is no active segment here.</code></pre></figure>
+<h3 id="a-second-placement-without-an-id-of-its-own"><a href="#a-second-placement-without-an-id-of-its-own">A second placement without an id of its own</a></h3><figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">modelTag</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .model.display_name }}&quot;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;modelTag&quot;</span>, <span class="hljs-string">&quot;modelTag&quot;</span>] },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>root has 2 placements with the id &quot;modelTag&quot;</code></pre></figure>
+<h3 id="a-placement-setting-a-value-outside-its-domain"><a href="#a-placement-setting-a-value-outside-its-domain">A placement setting a value outside its domain</a></h3><figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">modelTag</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .model.display_name }}&quot;</span>,
+      <span class="hljs-attr">settings</span>: { <span class="hljs-attr">length</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;Length&quot;</span>, <span class="hljs-attr">domain</span>: [<span class="hljs-string">&quot;full&quot;</span>, <span class="hljs-string">&quot;short&quot;</span>], <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;full&quot;</span> } },
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [{ <span class="hljs-attr">seg</span>: <span class="hljs-string">&quot;modelTag&quot;</span>, <span class="hljs-attr">settings</span>: { <span class="hljs-attr">length</span>: <span class="hljs-string">&quot;tiny&quot;</span> } }] },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>placement &quot;modelTag&quot; of segment &quot;modelTag&quot; sets &quot;length&quot; to &quot;tiny&quot;, but it must be one of &quot;full&quot;, &quot;short&quot;</code></pre></figure>
+<h3 id="a-template-reading-a-setting-its-segment-does-not-declare"><a href="#a-template-reading-a-setting-its-segment-does-not-declare">A template reading a setting its segment does not declare</a></h3><figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: { <span class="hljs-attr">modelTag</span>: { <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ if .settings.icon }}◆ {{ end }}{{ .model.display_name }}&#x27;</span> } },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;modelTag&quot;</span>] },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>Template reads &quot;.settings.icon&quot;, but segment &quot;modelTag&quot; has no setting &quot;icon&quot;</code></pre></figure>
+<h3 id="a-segment-declaring-theme"><a href="#a-segment-declaring-theme">A segment declaring <code>theme</code></a></h3><figure class="sample negative">
+    <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">modelTag</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&quot;{{ .model.display_name }}&quot;</span>,
+      <span class="hljs-attr">settings</span>: { <span class="hljs-attr">theme</span>: { <span class="hljs-attr">label</span>: <span class="hljs-string">&quot;Theme&quot;</span>, <span class="hljs-attr">domain</span>: [<span class="hljs-string">&quot;nord&quot;</span>, <span class="hljs-string">&quot;dracula&quot;</span>], <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;nord&quot;</span> } },
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;modelTag&quot;</span>] },
+}</code></pre></figure>
+<figure class="sample negative">
+    <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>setting &quot;theme&quot; is one every placement already has</code></pre></figure>
+<h2 id="before-you-report-done"><a href="#before-you-report-done">Before you report done</a></h2><ol>
+<li>Draw the changed config and inspect the <code>⚠</code> diagnostics. In a live
+session, observe what the segment draws before and after its sources settle.</li>
+<li>You ran the real script by hand: one JSON object on stdout, exit 0,
+numbers unquoted, and the daemon can find it by the <code>command</code> you wrote.</li>
+<li>The <code>default</code> carries every field any template reads, with placeholder
+values, and you decided what the segment shows while the default is what
+reads — hidden behind a <code>when</code> (Step 4), or visible with placeholders.</li>
+<li>The document&#39;s namespace holds only the document: no <code>budget.*</code> variable
+beside a <code>budget</code> source.</li>
+<li>Every <code>ramp</code> position after <code>0</code> that someone might tune is a declared
+numeric variable, and the declared values ascend.</li>
+<li>The script prints no colour and the template contains no threshold
+cascade; the colour is one <code>ramp</code> in <code>bg:</code> over one field the script
+printed, and there is no <code>fg:</code> — the text is chosen on whatever the ramp
+resolves to.</li>
+</ol>
+
+    <div class="end"><a href="#article">Back to top ↑</a><a class="return" href="../?recipe=checks#demo">Try the live example →</a></div></article></main>
+<footer class="wrap"><a class="brand" href="../"><img width="32" height="32" src="../icon.svg" alt="">cc-candybar</a>
+  <a href="https://github.com/promptctl/cc-candybar/blob/main/LICENSE">MIT license</a>
+  <a href="https://www.npmjs.com/package/@promptctl/cc-candybar">npm ↗</a>
+  <a href="https://github.com/promptctl/cc-candybar">GitHub ↗</a>
+  <a href="#top">Back to top ↑</a>
+</footer>
+<div role="status" id="notice"></div>
+<script><!-- gh-pages-multiplexer:nav-widget -->
+(function(){
+  var MANIFEST_URL = "../versions.json";
+  var INDEX_URL = "../_versions/";
+  var CURRENT = "pr-1133";
+  var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
+  var LABEL_TEMPLATE = "{version}";
+  var POSITION = "right 80%";
+  var COLOR = "#f97316";
+  var SHADOW_CSS = "\n:host { all: initial; }\n*, *::before, *::after { box-sizing: border-box; }\n.root {\n  --widget-bg: #ffffff;\n  --widget-bg-hover: #f6f8fa;\n  --widget-fg: #1f2328;\n  --widget-fg-muted: #656d76;\n  --widget-border: #d0d7de;\n  --widget-accent: #0969da;\n  --widget-accent-hover: #0550ae;\n  --widget-current-bg: #ddf4ff;\n  /* Handle colors — intentionally bright and theme-independent so the tab is obvious on any host page.\n     --handle-bg is overridden at runtime by the user's --widget-color when set. The hover state\n     uses CSS filter rather than a separate color variable, so it works for any base color. */\n  --handle-bg: #f97316;\n  --handle-fg: #ffffff;\n  /* Drawer geometry (single source of truth for the slide math). */\n  --panel-width: 240px;\n  --handle-width: 44px;\n  --peek: 10px;\n  /* Position and edge are runtime-configurable. The drawer's center sits on this y-line. */\n  --position-y: 80%;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  font-size: 13px;\n  line-height: 1.4;\n  color: var(--widget-fg);\n}\n@media (prefers-color-scheme: dark) {\n  .root {\n    --widget-bg: #161b22;\n    --widget-bg-hover: #21262d;\n    --widget-fg: #e6edf3;\n    --widget-fg-muted: #8d96a0;\n    --widget-border: #30363d;\n    --widget-accent: #2f81f7;\n    --widget-accent-hover: #539bf5;\n    --widget-current-bg: #0c2d6b;\n  }\n}\n.drawer {\n  position: fixed;\n  /* The drawer's vertical center sits on --position-y (configurable; default 80%). */\n  top: var(--position-y);\n  display: flex;\n  flex-direction: row;\n  align-items: center;\n  z-index: 2147483647;\n  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);\n  will-change: transform;\n}\n@media (prefers-reduced-motion: reduce) {\n  .drawer { transition: none; }\n}\n/* [LAW:dataflow-not-control-flow] Edge variant is data: a class on the drawer picks\n   the right anchor + transform direction. No JS state-toggling for layout — only the\n   class assignment at construction time, then CSS does the rest. */\n.drawer.edge-right {\n  right: 0;\n  transform: translate(var(--panel-width), -50%);\n}\n.drawer.edge-right:hover:not(.open) {\n  transform: translate(calc(var(--panel-width) - var(--peek)), -50%);\n}\n.drawer.edge-right.open {\n  transform: translate(0, -50%);\n}\n.drawer.edge-left {\n  left: 0;\n  flex-direction: row-reverse;\n  transform: translate(calc(-1 * var(--panel-width)), -50%);\n}\n.drawer.edge-left:hover:not(.open) {\n  transform: translate(calc(-1 * (var(--panel-width) - var(--peek))), -50%);\n}\n.drawer.edge-left.open {\n  transform: translate(0, -50%);\n}\n.handle {\n  width: var(--handle-width);\n  background: var(--handle-bg);\n  color: var(--handle-fg);\n  border: none;\n  cursor: pointer;\n  /* Padding is content-driven; the icon and label have their own transitions and the\n     handle shrink-wraps to match (no min-height). */\n  padding: 8px 6px;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 0;\n  font-family: inherit;\n  font-weight: 600;\n  letter-spacing: 0.01em;\n  flex: 0 0 auto;\n  transition: padding 180ms ease-out, filter 180ms ease-out;\n}\n/* [LAW:single-enforcer] Hover darkening uses CSS filter rather than a separate\n   --handle-bg-hover variable so it works for any user-provided color without forcing\n   the user to specify two shades. */\n.handle:hover { filter: brightness(0.92); }\n.handle:focus-visible {\n  outline: 2px solid #ffffff;\n  outline-offset: -4px;\n}\n/* Right-edge handle: rounded LEFT side (the side facing the viewport). */\n.drawer.edge-right .handle {\n  border-top-left-radius: 14px;\n  border-bottom-left-radius: 14px;\n  box-shadow: -4px 0 16px rgba(0,0,0,0.22), inset 1px 0 0 rgba(255,255,255,0.15);\n}\n/* Left-edge handle: rounded RIGHT side (the side facing the viewport). */\n.drawer.edge-left .handle {\n  border-top-right-radius: 14px;\n  border-bottom-right-radius: 14px;\n  box-shadow: 4px 0 16px rgba(0,0,0,0.22), inset -1px 0 0 rgba(255,255,255,0.15);\n}\n/* [LAW:dataflow-not-control-flow] Closed state shows a small icon only. Hover or open\n   state expands the icon and reveals the label. The CSS always applies, the difference\n   is data — the .open class and the :hover pseudo. No JS state-toggling for these. */\n.handle svg {\n  width: 12px;\n  height: 12px;\n  flex-shrink: 0;\n  display: block;\n  transition: width 180ms ease-out, height 180ms ease-out;\n}\n.drawer:hover .handle svg,\n.drawer.open .handle svg {\n  width: 22px;\n  height: 22px;\n}\n.handle .ver {\n  font-size: 11px;\n  line-height: 1.15;\n  max-width: 40px;\n  max-height: 0;\n  margin-top: 0;\n  opacity: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n  text-align: center;\n  transition: max-height 180ms ease-out, opacity 180ms ease-out, margin-top 180ms ease-out;\n}\n.drawer:hover .handle .ver,\n.drawer.open .handle .ver {\n  max-height: 16px;\n  margin-top: 6px;\n  opacity: 1;\n}\n.panel {\n  width: var(--panel-width);\n  max-height: 60vh;\n  overflow-y: auto;\n  background: var(--widget-bg);\n  color: var(--widget-fg);\n  border: 1px solid var(--widget-border);\n  padding: 12px;\n  flex: 0 0 auto;\n}\n.drawer.edge-right .panel {\n  border-right: none;\n  box-shadow: -8px 0 24px rgba(0,0,0,0.18);\n}\n.drawer.edge-left .panel {\n  border-left: none;\n  box-shadow: 8px 0 24px rgba(0,0,0,0.18);\n}\n.panel h2 { font-size: 13px; margin: 0 0 8px 0; font-weight: 600; }\n.index-link {\n  display: block;\n  padding: 8px 12px;\n  color: var(--widget-accent);\n  text-decoration: none;\n  border-radius: 6px;\n  margin-bottom: 4px;\n}\n.index-link:hover { background: var(--widget-bg-hover); }\n.index-link:focus-visible { outline: 2px solid var(--widget-accent); outline-offset: 2px; }\n.rows { display: flex; flex-direction: column; gap: 2px; }\n.row {\n  display: block;\n  padding: 8px 12px;\n  border-radius: 6px;\n  text-decoration: none;\n  color: var(--widget-fg);\n}\n.row:hover { background: var(--widget-bg-hover); }\n.row:focus-visible { outline: 2px solid var(--widget-accent); outline-offset: 2px; }\n.row .ver { font-weight: 600; }\n.row.current { background: var(--widget-current-bg); cursor: default; }\n.row .ref { font-family: ui-monospace, \"SF Mono\", Menlo, Consolas, monospace; font-size: 12px; color: var(--widget-fg-muted); }\n.badge {\n  display: inline-block;\n  font-size: 10px;\n  padding: 1px 6px;\n  border-radius: 10px;\n  background: var(--widget-accent);\n  color: #fff;\n  margin-left: 6px;\n  vertical-align: middle;\n}\n.state { padding: 8px 12px; color: var(--widget-fg-muted); }\n@media (max-width: 600px) {\n  .root { --panel-width: calc(100vw - 72px); }\n}\n";
+  var SHADOW_HTML = "\n<div class=\"root\">\n  <div class=\"drawer\" role=\"region\" aria-label=\"Version switcher\">\n    <button class=\"handle\" type=\"button\" aria-expanded=\"false\" aria-controls=\"gh-pm-nav-panel\" aria-label=\"Switch version\">\n      <span class=\"icon-slot\"><\/span>\n      <span class=\"ver\"><\/span>\n    <\/button>\n    <div class=\"panel\" id=\"gh-pm-nav-panel\" role=\"dialog\" aria-label=\"Versions\">\n      <h2>Versions<\/h2>\n      <a class=\"index-link\" href=\"\">← Index<\/a>\n      <div class=\"rows\"><div class=\"state\">Loading versions…<\/div><\/div>\n    <\/div>\n  <\/div>\n<\/div>\n";
+  if (customElements.get('gh-pm-nav')) return;
+  var GhPmNav = function(){};
+  GhPmNav.prototype = Object.create(HTMLElement.prototype);
+  function defineEl(){
+    class GhPmNav extends HTMLElement {
+      constructor(){
+        super();
+        var root = this.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>' + SHADOW_CSS + '</style>' + SHADOW_HTML;
+        this._root = root;
+        this._open = false;
+        this._loaded = false;
+        this._versions = null;
+        this._error = null;
+        this._drawer = root.querySelector('.drawer');
+        this._handle = root.querySelector('.handle');
+        this._panel = root.querySelector('.panel');
+        this._rows = root.querySelector('.rows');
+        this._indexLink = root.querySelector('.index-link');
+        this._indexLink.setAttribute('href', INDEX_URL);
+        // Inject custom icon SVG into the icon-slot. innerHTML in Shadow DOM does NOT
+        // execute scripts, so even malformed SVG is safe to render.
+        var iconSlot = root.querySelector('.handle .icon-slot');
+        if (iconSlot) { iconSlot.innerHTML = ICON_SVG; }
+        // Substitute {version} in the label template, then assign via textContent
+        // (no HTML interpretation).
+        var verSpan = root.querySelector('.handle .ver');
+        var labelText = LABEL_TEMPLATE.split('{version}').join(CURRENT);
+        if (verSpan) { verSpan.textContent = labelText; }
+        this._handle.setAttribute('aria-label', 'Switch version (current: ' + CURRENT + ')');
+        // Apply position: parse "<edge> <vertical%>" and set drawer class + CSS var.
+        var posParts = POSITION.trim().split(/\s+/);
+        var edge = (posParts[0] === 'left') ? 'left' : 'right';
+        var verticalY = posParts[1] || '80%';
+        this._drawer.classList.add('edge-' + edge);
+        var rootEl = root.querySelector('.root');
+        if (rootEl) {
+          rootEl.style.setProperty('--position-y', verticalY);
+          if (COLOR) { rootEl.style.setProperty('--handle-bg', COLOR); }
+        }
+        this._onDocClick = this._onDocClick.bind(this);
+        this._onKey = this._onKey.bind(this);
+        this._handle.addEventListener('click', this._toggle.bind(this));
+      }
+      _toggle(){
+        this._open ? this._close() : this._open_();
+      }
+      _open_(){
+        this._open = true;
+        this._drawer.classList.add('open');
+        this._handle.setAttribute('aria-expanded', 'true');
+        document.addEventListener('click', this._onDocClick, true);
+        document.addEventListener('keydown', this._onKey, true);
+        if (!this._loaded) { this._fetch(); }
+        var first = this._panel.querySelector('a, button, [tabindex]');
+        if (first) first.focus();
+      }
+      _close(){
+        this._open = false;
+        this._drawer.classList.remove('open');
+        this._handle.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('click', this._onDocClick, true);
+        document.removeEventListener('keydown', this._onKey, true);
+        this._handle.focus();
+      }
+      _onDocClick(e){
+        var path = e.composedPath ? e.composedPath() : [];
+        if (path.indexOf(this) === -1) { this._close(); }
+      }
+      _onKey(e){
+        if (e.key === 'Escape') { this._close(); }
+      }
+      _fetch(){
+        var self = this;
+        fetch(MANIFEST_URL).then(function(r){
+          if (!r.ok) throw new Error('manifest http ' + r.status);
+          return r.json();
+        }).then(function(data){
+          self._loaded = true;
+          self._versions = (data && data.versions) || [];
+          self._render();
+        }).catch(function(err){
+          self._loaded = true;
+          self._error = err;
+          self._render();
+        });
+      }
+      _render(){
+        if (this._error) {
+          this._rows.innerHTML = '<div class="state">Could not load versions</div>';
+          return;
+        }
+        var versions = this._versions || [];
+        var html = '';
+        for (var i = 0; i < versions.length; i++) {
+          var v = versions[i];
+          var name = String(v.version || '');
+          var ref = String(v.ref || '');
+          var isCurrent = (name === CURRENT);
+          var safeName = name.replace(/[&<>"']/g, function(c){
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+          });
+          var safeRef = ref.replace(/[&<>"']/g, function(c){
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+          });
+          if (isCurrent) {
+            html += '<div class="row current"><span class="ver">' + safeName + '</span><span class="badge">current</span><div class="ref">' + safeRef + '</div></div>';
+          } else {
+            html += '<a class="row" href="../' + encodeURIComponent(name) + '/"><span class="ver">' + safeName + '</span><div class="ref">' + safeRef + '</div></a>';
+          }
+        }
+        if (!html) { html = '<div class="state">No versions</div>'; }
+        this._rows.innerHTML = html;
+      }
+    }
+    customElements.define('gh-pm-nav', GhPmNav);
+  }
+  defineEl();
+  var el = document.createElement('gh-pm-nav');
+  (document.body || document.documentElement).appendChild(el);
+})();
+</script></body>
+</html>

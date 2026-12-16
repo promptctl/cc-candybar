@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1133",
+      "ref": "refs/pull/1133/merge",
+      "sha": "cf57cb898549c49f383d547fe682c70c67b3d4c9",
+      "timestamp": "2026-12-16T19:03:05.905Z",
+      "commits": [
+        {
+          "sha": "cf57cb898549c49f383d547fe682c70c67b3d4c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:01:33-07:00",
+          "message": "Merge 37831099544c8335acee65ef191dba1a7163bda1 into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
+        },
+        {
+          "sha": "37831099544c8335acee65ef191dba1a7163bda1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:00:12-07:00",
+          "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1132",
       "ref": "refs/pull/1132/merge",
       "sha": "340c25a6075141b3181b7670e91c410756e1f83d",
