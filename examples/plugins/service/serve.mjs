@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { Service, operate, pollMs } from "./app.mjs";
+import { pathname, posterStylesheet } from "./html.mjs";
 
 const file = (name) => new URL(name, import.meta.url);
 const read = (name) => readFileSync(file(name), "utf8");
@@ -26,13 +27,14 @@ function publish(active = true) {
   renameSync(file("service.tmp"), file("service.json"));
 }
 const server = createServer((req, res) => {
-  const path = (req.url ?? "/").split("?")[0] ?? "/";
-  const result = service.get(path);
+  const location = req.url ?? "/";
+  const path = pathname(location);
+  const result = service.get(location);
   if (!result) {
     res.writeHead(503).end();
     return;
   }
-  const mime = path === "/health" ? "application/json" : path === "/poster.css" ? "text/css" : "text/html";
+  const mime = path === "/health" ? "application/json" : path === posterStylesheet ? "text/css" : "text/html";
   res
     .writeHead(result.status, {
       "Content-Type": mime + "; charset=utf-8",

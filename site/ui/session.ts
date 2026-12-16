@@ -1,6 +1,7 @@
 import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
+import { parsePage } from "../../examples/plugins/service/html.mjs";
 import { qwen, type Observation } from "../activity";
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type ToolStep, type Inspection } from "../repair";
@@ -247,9 +248,12 @@ export function openSession(
     navigate("/");
     return "index.html · server " + service.state + "\n" + service.report();
   }
-  function save(html: string) {
-    if (html === service.app.html) return "Qwen returned the same file. No changes.";
-    return "Saved " + commit(html, service.app.html);
+  // [LAW:single-enforcer] Only a model's proposed edit crosses this boundary.
+  // Undo restores a previously saved file, which can predate this acceptance rule.
+  function savePage(html: string) {
+    const page = parsePage(html);
+    if (page.source === service.app.html) return "Qwen returned the same file. No changes.";
+    return "Saved " + commit(page.source, service.app.html);
   }
   function remember(text: string) {
     history = (history + "\n" + text).slice(-1500);
@@ -288,7 +292,7 @@ export function openSession(
           source: service.app.html,
           history,
           inspect,
-          write: save,
+          savePage,
           output(text, step) {
             if (closed) return;
             if (step === "CHAT") return write("Qwen › " + text);
