@@ -141,10 +141,10 @@ export function performChanges(
   changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
   book: TrustBook,
   files: ConfigWriteFiles & Partial<Pick<RendererConfigs, "snapshotOf">>,
-  write?: WriteConfigFile,
-  finish?: () => void,
-  recovery?: RewriteRecovery,
-  home?: string,
+  write: WriteConfigFile,
+  finish: () => void,
+  recovery: Pick<RewriteRecovery, "holds" | "remember">,
+  home: string,
 ): ConfigLanding {
   const rebased: LandedLayer[] = [];
   const toProve = new Map<string, RenderOrigin>();
@@ -184,7 +184,7 @@ export function performChanges(
         prior.will,
         list,
         JSON5_DIALECT,
-        home !== undefined && files.snapshotOf !== undefined,
+        files.snapshotOf !== undefined,
       );
       if (applied.kind === "incomplete")
         return refused(`${file}: ${applied.reason}`);
@@ -211,7 +211,7 @@ export function performChanges(
     }
     // A concurrent edit invalidates the renderer's proof of the full result.
     // Read the final chain once per rebased origin before the first rename.
-    if (files.snapshotOf && home !== undefined)
+    if (files.snapshotOf)
       for (const origin of toProve.values()) {
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)
@@ -265,7 +265,7 @@ export function performChanges(
       ...rewrites.values(),
       ...(bookWrite ? [bookWrite.rewrite] : []),
     ]) {
-      if (recovery?.holds(file))
+      if (recovery.holds(file))
         return refused(
           `a previous settings write still needs to restore ${file}`,
         );

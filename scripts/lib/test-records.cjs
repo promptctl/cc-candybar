@@ -34,6 +34,20 @@ const NO_TEST_MESSAGE = "Your test suite must contain at least one test.";
  * @typedef {RanRecord | NeverRanRecord} FileRecord
  */
 
+/**
+ * [LAW:one-source-of-truth] A test file's name: its path from the root, as the
+ * platform writes it. A record carries it, the worker tier's weights are keyed
+ * by it and looked up by it, and a run's selection is held to its records by
+ * it. A second rule that disagreed with this one would fail nothing: every file
+ * would read as unweighed and the deal would go by count.
+ * @param {string} rootDir
+ * @param {string} testPath the file's absolute path
+ * @returns {string}
+ */
+function fileOf(rootDir, testPath) {
+  return path.relative(rootDir, testPath);
+}
+
 /** @param {string} file path relative to the repository root @returns {string} */
 function layerOf(file) {
   const [root, layer, child] = file.split(path.sep);
@@ -80,7 +94,7 @@ function caseRecord(test) {
  * @returns {RanRecord}
  */
 function recordOf(result, rootDir, run) {
-  const file = path.relative(rootDir, result.testFilePath);
+  const file = fileOf(rootDir, result.testFilePath);
   const cases = result.testResults.map(caseRecord);
   // Jest counts a failing test by its status, so a skipped case with a failing hook
   // contributes the failure recorded on the case.
@@ -96,6 +110,20 @@ function recordOf(result, rootDir, run) {
     outcome: outcomeOf({ ...result, numFailingTests: result.numFailingTests + uncounted }),
     cases,
   };
+}
+
+/**
+ * [LAW:one-source-of-truth] A records file's text as its records: one record a
+ * line, as the reporter writes them (test/test-records-reporter.cjs). Every
+ * line ends in a newline, so the piece after the last is empty and no record.
+ * @param {string} text
+ * @returns {FileRecord[]}
+ */
+function parseRecords(text) {
+  return text
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line));
 }
 
 /**
@@ -123,6 +151,55 @@ function neverRan(selected, records, run) {
 function missingRuns(records, expected) {
   const present = new Set(records.map((record) => record.run));
   return expected.filter((run) => !present.has(run));
+}
+
+// What a run holds of a file it has no record of.
+const NO_RECORD = Object.freeze({ ran: 0, neverRan: 0 });
+
+/**
+ * [LAW:single-enforcer] The one place a run's records are held to the files its
+ * config selects. A job's reporter counts the files that job was handed, so a
+ * file the worker tier's deal hands to no shard is lost in no job, and one
+ * handed to two is run in each without either knowing. Only the joined records
+ * beside the whole selection show either.
+ *
+ * A file ran once when its run holds one record of it and that record is of a
+ * file that ran. A never-ran record is a job saying it was handed the file and
+ * got no result of it, so it is no run of the file, alone or beside a record
+ * that ran. What a file that ran did, passed or failed or skipped, is Jest's
+ * exit code to judge and not this check's.
+ * @param {ReadonlyArray<{ run: string, files: readonly string[] }>} selected each run's files, relative to the repository root
+ * @param {FileRecord[]} records
+ * @returns {{ run: string, file: string, ran: number, neverRan: number }[]} every selected file that did not run once, with the records its run holds of it: how many of a file that ran, and how many of one that never ran
+ */
+function notRunOnce(selected, records) {
+  return selected.flatMap(({ run, files }) => {
+    /** @type {Map<string, { ran: number, neverRan: number }>} */
+    const held = new Map();
+    for (const record of records) {
+      if (record.run !== run) continue;
+      const { ran, neverRan } = held.get(record.file) ?? NO_RECORD;
+      const lost = record.outcome === "never-ran" ? 1 : 0;
+      held.set(record.file, { ran: ran + 1 - lost, neverRan: neverRan + lost });
+    }
+    return [...files]
+      .sort()
+      .map((file) => ({ run, file, ...(held.get(file) ?? NO_RECORD) }))
+      .filter(({ ran, neverRan }) => ran !== 1 || neverRan !== 0);
+  });
+}
+
+/** @param {ReturnType<typeof notRunOnce>} found @returns {string[]} the report's lines, none for a run whose every file ran once */
+function renderNotRunOnce(found) {
+  return found.length === 0
+    ? []
+    : [
+        "",
+        "Files without exactly one record, or whose one record is of a file that never ran:",
+        ...found.map(
+          ({ run, file, ran, neverRan }) => `- ${file}: records in the ${run} run: ${ran} ran, ${neverRan} never ran`,
+        ),
+      ];
 }
 
 /** @param {FileRecord[]} records */
@@ -200,11 +277,15 @@ function renderSummary({ layers, runs, wallMs, notPassed }) {
 }
 
 module.exports = {
+  fileOf,
   layerOf,
   missingRuns,
   neverRan,
+  notRunOnce,
   outcomeOf,
+  parseRecords,
   recordOf,
+  renderNotRunOnce,
   renderSummary,
   summarise,
 };

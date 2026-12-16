@@ -549,7 +549,7 @@ describe("Antigravity CLI transcript steps it cannot read", () => {
   test("an empty model is no model, and a step with no tool calls ends its turn", () => {
     const read = planner({ model: "" });
     if (read.kind !== "entry") throw new Error(`step not read: ${JSON.stringify(read)}`);
-    expect(read.entry.message.model).toBeUndefined();
+    expect(read.entry.message.model).toBeNull();
     expect(read.entry.message.stopReason).toBe("end_turn");
     expect(read.entry.activity).toBeUndefined();
   });

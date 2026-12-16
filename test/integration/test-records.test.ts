@@ -87,6 +87,84 @@ describe("test records", () => {
     const ran = records.recordOf(result("test/a.test.ts"), ROOT, "worker");
     expect(records.missingRuns([ran], ["worker", "process"])).toEqual(["process"]);
   });
+
+  describe("a run's records against the files its config selects", () => {
+    const recorded = (file: string, run: string) => records.recordOf(result(file), ROOT, run);
+    const selected = [
+      { run: "worker", files: ["test/b.test.ts", "test/a.test.ts", "test/c.test.ts"] },
+      { run: "process", files: ["test/p.test.ts"] },
+    ];
+
+    it("finds nothing when every selected file has its one record", () => {
+      const all = [
+        recorded("test/a.test.ts", "worker"),
+        recorded("test/b.test.ts", "worker"),
+        recorded("test/c.test.ts", "worker"),
+        recorded("test/p.test.ts", "process"),
+      ];
+      expect(records.notRunOnce(selected, all)).toEqual([]);
+      expect(records.renderNotRunOnce(records.notRunOnce(selected, all))).toEqual([]);
+    });
+
+    it("names a file no job ran and a file two jobs ran, each with its run and what the run holds of it", () => {
+      const all = [
+        recorded("test/a.test.ts", "worker"),
+        recorded("test/c.test.ts", "worker"),
+        recorded("test/c.test.ts", "worker"),
+        recorded("test/p.test.ts", "process"),
+      ];
+      const found = records.notRunOnce(selected, all);
+      expect(found).toEqual([
+        { run: "worker", file: "test/b.test.ts", ran: 0, neverRan: 0 },
+        { run: "worker", file: "test/c.test.ts", ran: 2, neverRan: 0 },
+      ]);
+      expect(records.renderNotRunOnce(found)).toEqual([
+        "",
+        "Files without exactly one record, or whose one record is of a file that never ran:",
+        "- test/b.test.ts: records in the worker run: 0 ran, 0 never ran",
+        "- test/c.test.ts: records in the worker run: 2 ran, 0 never ran",
+      ]);
+    });
+
+    it("counts a file's record only in the run that selects it", () => {
+      // The same path recorded by another run is no record of this one.
+      const all = [recorded("test/p.test.ts", "worker")];
+      expect(records.notRunOnce([{ run: "process", files: ["test/p.test.ts"] }], all)).toEqual([
+        { run: "process", file: "test/p.test.ts", ran: 0, neverRan: 0 },
+      ]);
+    });
+
+    it("names a file the run lost: its one record is of a file that never ran", () => {
+      const lost = records.neverRan(["test/a.test.ts"], [], "worker");
+      const found = records.notRunOnce([{ run: "worker", files: ["test/a.test.ts"] }], lost);
+      expect(found).toEqual([{ run: "worker", file: "test/a.test.ts", ran: 0, neverRan: 1 }]);
+      expect(records.renderNotRunOnce(found)).toEqual([
+        "",
+        "Files without exactly one record, or whose one record is of a file that never ran:",
+        "- test/a.test.ts: records in the worker run: 0 ran, 1 never ran",
+      ]);
+    });
+
+    it("names a file one job ran and another lost, which was handed to two", () => {
+      const all = [recorded("test/a.test.ts", "worker"), ...records.neverRan(["test/a.test.ts"], [], "worker")];
+      const found = records.notRunOnce([{ run: "worker", files: ["test/a.test.ts"] }], all);
+      expect(found).toEqual([{ run: "worker", file: "test/a.test.ts", ran: 1, neverRan: 1 }]);
+      expect(records.renderNotRunOnce(found)).toEqual([
+        "",
+        "Files without exactly one record, or whose one record is of a file that never ran:",
+        "- test/a.test.ts: records in the worker run: 1 ran, 1 never ran",
+      ]);
+    });
+
+    it("does not name a file whose one record failed or was skipped, which is Jest's exit code to judge", () => {
+      const all = [
+        records.recordOf(result("test/a.test.ts", { numFailingTests: 1 }), ROOT, "worker"),
+        records.recordOf(result("test/b.test.ts", { numPassingTests: 0 }), ROOT, "worker"),
+      ];
+      expect(all.map((record) => record.outcome)).toEqual(["failed", "skipped"]);
+      expect(records.notRunOnce([{ run: "worker", files: ["test/a.test.ts", "test/b.test.ts"] }], all)).toEqual([]);
+    });
+  });
 });
 
 test("a skipped case carrying a hook failure is recorded as failed in both the case and the file", () => {

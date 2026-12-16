@@ -280,14 +280,14 @@ export function mainRenderer(
         return;
       }
       case "context": {
-        const { context, worldState } = event;
+        const { context, worldState, startup } = event;
         const session = context.sighting.sessionId;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
         // [LAW:one-source-of-truth] A view cannot observe a new context
         // while it is still bound to the previous origin's config.
         runInAction(() => {
-          parts.worldStates.open(context, worldState);
+          parts.worldStates.open(context, worldState, startup);
           // Its facts as this renderer took it.
           contextFacts(parts.worldStates.requestOf(session), record);
           noteFacts(record, { encoding: context.encoding });
@@ -580,8 +580,10 @@ export function mainRenderer(
   // [LAW:no-ambient-temporal-coupling] An offered delivery still needs
   // pruning if collection throws and the next turn retains the same origins.
   let pruneOwed = false;
-  const declare = (configOffered: boolean): void => {
-    pruneOwed ||= configOffered;
+  const declare = (event: Event): void => {
+    pruneOwed ||=
+      event.kind === "config" ||
+      (event.kind === "click" && event.coldConfig !== undefined);
     // [LAW:single-enforcer] The views follow what this turn moved before the
     // declaration names them, so it names the entries they draw now.
     parts.renderCache.settleViews();
@@ -598,6 +600,8 @@ export function mainRenderer(
       parts.renderCache.prune(new Set(next.plan.configs.map(originKey)));
       pruneOwed = false;
     }
+    if (next !== observed || (event.kind === "context" && event.startup))
+      parts.worldStates.selectStartupLanes(next.plan.lanes);
     observed = next;
     subscriptions = next.plan;
   };
@@ -640,12 +644,7 @@ export function mainRenderer(
 
     for (const store of storeOrder)
       collect(store, () => stored.push(...stores[store].drain()));
-    collect("subscriptions", () =>
-      declare(
-        event.kind === "config" ||
-          (event.kind === "click" && event.coldConfig !== undefined),
-      ),
-    );
+    collect("subscriptions", () => declare(event));
     // [LAW:one-source-of-truth] The wake has its own collector. A failed
     // subscription declaration leaves the last one standing and the next
     // due turn still receives the current tick.
@@ -826,7 +825,7 @@ function build(
     holdClickError(sessionState, session, reason, now());
   const acts = new ActsOnTheirWay(mint, actFailed);
   const navigationHistory = new NavigationHistory(new StoredMoves());
-  const worldStates = new WorldStates();
+  const worldStates = new WorldStates(log);
   const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
       clock: time.clock,
