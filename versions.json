@@ -4,15 +4,22 @@
     {
       "version": "pr-1141",
       "ref": "refs/pull/1141/merge",
-      "sha": "f2da8c8ef640610b33a15293bc82c402c982fa33",
-      "timestamp": "2026-12-16T20:59:49.155Z",
+      "sha": "d7f05d68a053b2b7b236539be9cee0cd2c160e17",
+      "timestamp": "2026-12-16T21:03:18.885Z",
       "commits": [
         {
-          "sha": "f2da8c8ef640610b33a15293bc82c402c982fa33",
+          "sha": "d7f05d68a053b2b7b236539be9cee0cd2c160e17",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:57:31-07:00",
-          "message": "Merge bc7dc53a7fc22801fb4437c8b9be709aafa1d612 into e319829e3732145dcc1f9c69f86964cb8c9ae357\n"
+          "timestamp": "2026-12-16T21:01:42Z",
+          "message": "Merge 6de60a67260ba4187c159c4bb8f85478189d5419 into e319829e3732145dcc1f9c69f86964cb8c9ae357\n"
+        },
+        {
+          "sha": "6de60a67260ba4187c159c4bb8f85478189d5419",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T14:01:02-07:00",
+          "message": "ci: a linter that cannot be extracted fails as one not fetched\n\nThe fetch step promises a failure that names the program and what went\nwrong. A download that failed and a digest that did not match ended that\nway; an archive that did not hold the program's path ended by `set -e`\nwith tar's own line and no annotation. The extraction now ends through the\nsame `Linter not fetched` annotation as the other two.\n\nTicket: candybar-later-fixes-nwu9.h1y\n"
         },
         {
           "sha": "bc7dc53a7fc22801fb4437c8b9be709aafa1d612",
