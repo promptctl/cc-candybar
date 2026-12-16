@@ -95,8 +95,13 @@ function weigher(weights) {
 const heavierFirst = (a, b) => b.weight - a.weight || compareText(a.file, b.file);
 
 /**
- * Deals weighed entries to shards: heaviest first, each to the shard that is
- * lightest so far, the one with fewer entries where two weigh the same.
+ * Deals weighed entries to shards by longest-processing-time-first (LPT)
+ * scheduling: heaviest first, each to the shard that is lightest so far, the
+ * one with fewer entries where two weigh the same. The heaviest-first order is
+ * what bounds the result. A shard is the lightest when it takes an entry, and
+ * the last it takes is its lightest, so no shard ends heavier than another by
+ * more than its own lightest entry, and the heaviest shard is within 4/3 of
+ * the least any deal could make it (Graham's bound for LPT).
  *
  * [LAW:types-are-the-program] Each entry is pushed to one shard in one pass, so
  * the shards are a partition of the entries whatever the weights are; the
