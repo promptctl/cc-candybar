@@ -1,18 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 
-const storageKey = "afterglow-tour:" + location.pathname;
-// [LAW:types-are-the-program] Only numbered stages show the tour.
-type Stage = "offer" | "closed" | 1 | 2 | 3;
-
-function firstVisit(): Stage {
-  try {
-    if (localStorage.getItem(storageKey)) return "closed";
-  } catch (error) {
-    console.warn("Cannot read the saved tour preference", error);
-  }
-  return "offer";
-}
+type Stage = 0 | 1 | 2 | 3;
 
 const invitations = [
   "You want some candy?",
@@ -41,23 +30,7 @@ function invitation() {
   }
 }
 
-function Invitation({ start, picking }: { start: () => void; picking: boolean }) {
-  const [phrase] = useState(invitation);
-  return (
-    <button
-      className="tour-start"
-      type="button"
-      disabled={picking}
-      aria-label={phrase + " Start tour"}
-      onClick={start}
-    >
-      <span>{phrase}</span> <Icon name="next" />
-    </button>
-  );
-}
-
 interface Workspace {
-  picking: boolean;
   terminal: "loading" | "unavailable" | "ready";
   requirement: string;
   progress?: string;
@@ -71,7 +44,7 @@ function firstRequest({ requirement, progress, loaded }: Workspace) {
     return "Follow Qwen’s progress in Candybar. When it’s idle, send a request in the terminal or try buying a ticket again.";
   return (
     "Try buying a ticket. " +
-    (loaded ? "" : "Click the red light to download Qwen. Wait for “Qwen ready”. ") +
+    (loaded ? "" : "Your next message will reload Qwen. ") +
     "Type a request in the terminal and press Enter. Try the link again."
   );
 }
@@ -97,20 +70,13 @@ export function Pointer({ children }: { children: string }) {
 }
 
 export function useTour(workspace: Workspace) {
-  const { picking, terminal } = workspace;
-  const [stage, set] = useState(firstVisit);
+  const { terminal } = workspace;
+  const [stage, set] = useState<Stage>(0);
+  const [phrase] = useState(invitation);
   const panel = useRef<HTMLDivElement>(null);
   const replay = useRef<HTMLButtonElement>(null);
-  const active = typeof stage === "number";
-
-  function dismiss() {
-    set("closed");
-    try {
-      localStorage.setItem(storageKey, "seen");
-    } catch (error) {
-      console.warn("Cannot save the tour preference", error);
-    }
-  }
+  const active = stage !== 0;
+  const dismiss = () => set(0);
   function finish() {
     dismiss();
     replay.current?.focus({ preventScroll: true });
@@ -120,10 +86,7 @@ export function useTour(workspace: Workspace) {
     if (!active) return;
     const card = panel.current!;
     card.querySelector<HTMLButtonElement>(".tour-next")!.focus({ preventScroll: true });
-    // On a short display the map needs the space the tool row takes.
-    const lab = card.closest(".lab")!;
-    if (lab.clientHeight <= innerHeight) lab.scrollIntoView({ block: "nearest" });
-    else (stage === 2 ? card : lab).scrollIntoView({ block: "start" });
+    card.closest(".lab")!.scrollIntoView({ block: "nearest" });
   }, [active, stage]);
 
   // [LAW:no-ambient-temporal-coupling] Both keyboard and pointer navigation
@@ -138,15 +101,10 @@ export function useTour(workspace: Workspace) {
     map: stage === 2,
     control: {
       ref: replay,
-      play: stage === "closed",
-      label: stage === "closed" ? "Start tour" : "Skip tour",
-      onClick: stage === "closed" ? () => set(1) : finish,
+      label: active ? "Stop tutorial" : "Start tutorial",
+      title: active ? "Stop tutorial" : "Start tutorial · " + phrase,
+      onClick: active ? finish : () => set(1),
     },
-    // [LAW:effects-at-boundaries] A click inside the iframe cannot bubble
-    // out. The invitation’s hit area covers the contents of the window.
-    // Reserve its space during Inspect without intercepting a pick or recording a skip.
-    offering: stage === "offer" && !picking,
-    invitation: stage === "offer" && <Invitation picking={picking} start={() => set(1)} />,
     panel: active && (
       <div
         className="tour"
@@ -181,13 +139,13 @@ export function useTour(workspace: Workspace) {
           )}
           {stage === 2 && (
             <p>
-              Only Qwen can edit the source. Use Candybar to track Qwen’s session, the app’s status and test
+              Only Qwen can edit index.html. Use Candybar to track Qwen’s session, the app’s status and test
               results. Select a reading to rerun tests or restart the server.
             </p>
           )}
           {stage === 3 && (
             <p>
-              {firstRequest(workspace)} Use <strong>Inspect</strong> to see how a reading works.
+              {firstRequest(workspace)} Use <strong>⌖ Inspect</strong> to see how a reading works.
             </p>
           )}
         </div>

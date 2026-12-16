@@ -46,6 +46,33 @@ export function openConsole(
   });
 
   const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
+  const pane = host.closest<HTMLElement>(".agent-shell")!;
+  // [LAW:effects-at-boundaries] xterm scrolls its own buffer. At large
+  // font sizes the pane can also scroll. Follow the caret on input and
+  // reflow, never on a timer that would interrupt reading the bar.
+  let follow = true;
+  terminal.onData(() => {
+    follow = true;
+  });
+  terminal.onResize(() => {
+    follow = true;
+  });
+  function revealCursor() {
+    const { cursorX, cursorY } = terminal.buffer.active;
+    const box = grid.getBoundingClientRect();
+    const bounds = pane.getBoundingClientRect();
+    const width = box.width / terminal.cols;
+    const height = box.height / terminal.rows;
+    const x = box.left - bounds.left + cursorX * width;
+    const y = box.top - bounds.top + cursorY * height;
+    if (x < 0 || x + width > pane.clientWidth) pane.scrollLeft += x - pane.clientWidth / 2;
+    if (y < 0 || y + height > pane.clientHeight) pane.scrollTop += y - pane.clientHeight * 0.6;
+  }
+  function showPrompt() {
+    terminal.scrollToBottom();
+    revealCursor();
+  }
+  terminal.textarea!.addEventListener("focus", showPrompt);
   let columns = 0;
   function measure(screen: Screen | null, openingRows: number) {
     const font = fontSize();
@@ -59,6 +86,10 @@ export function openConsole(
   }
 
   const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first) => {
+    if (display && follow) {
+      follow = false;
+      revealCursor();
+    }
     present(display ? hitMap(terminal, grid, display, first) : null);
   });
   const observer = new ResizeObserver(shell.paint);
@@ -67,10 +98,10 @@ export function openConsole(
     get columns() {
       return terminal.cols;
     },
-    showPrompt() {
-      host.closest<HTMLElement>(".agent-shell")!.scrollLeft = 0;
-      terminal.scrollToBottom();
+    focus() {
+      terminal.focus();
     },
+    showPrompt,
     begin: shell.begin,
     write: shell.write,
     draw(next: Screen | null, light: boolean, width: number) {
@@ -86,6 +117,7 @@ export function openConsole(
     },
     close() {
       observer.disconnect();
+      terminal.textarea!.removeEventListener("focus", showPrompt);
       shell.close();
     },
   };

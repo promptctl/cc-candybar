@@ -279,7 +279,6 @@ export function openSession(
       working("Loading…");
       try {
         await model.load();
-        if (!closed) shell?.write("Qwen ready · type a request and press Enter.", "success");
       } catch (error) {
         if (!closed) shell?.write(diagnosticMessage(error), "error");
       } finally {

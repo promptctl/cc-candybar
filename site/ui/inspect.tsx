@@ -19,9 +19,9 @@ const workspace = {
     "Source · index.html",
     "This read-only file supplies the homepage. Watch Qwen draft changes here. The server, tests and download use the last saved version until a complete edit lands.",
   ],
-  model: [
-    "Download Qwen",
-    "Choose this to start a local WebGPU model. The first load downloads about 870 MB. Candybar and the site work independently. Inspecting this control never loads the model.",
+  window: [
+    "Floating window",
+    "Drag the handle to move the window. Minimize it to read the terminal underneath, then restore it to keep working.",
   ],
   reset: [
     "Reset workspace",
@@ -29,23 +29,11 @@ const workspace = {
   ],
   tour: [
     "Workspace tour",
-    "The yellow control starts or skips the tour without changing the current session.",
+    "The yellow light starts or stops the three-step tutorial without changing your session.",
   ],
   homepage: [
     "Afterglow homepage",
-    "The green control opens the site with the same terminal floating over it. Return with Workspace or Escape.",
-  ],
-  workflow: [
-    "Choose a workflow",
-    "Switch to a different demo or connect to Claude Code. Switching ends the current Qwen session.",
-  ],
-  config: [
-    "Edit Candybar",
-    "Open the JSON5 editor to change the layout and readings on your bar. Apply your changes to see them in this session.",
-  ],
-  kit: [
-    "Get plugin kit",
-    "Download your applied Candybar configuration and any plugins it uses. The saved Afterglow project comes with the service plugin. The model and conversation stay in the browser.",
+    "Maximize the site with the same terminal floating over it. Use the green light again or press Escape to return.",
   ],
   replay: [
     "Session replay",
@@ -97,16 +85,15 @@ export function PickLabel() {
 // out of the embedded document and the terminal, including an active prompt.
 export function Target({
   area,
-  name = workspace[area][0],
   className,
   children,
 }: {
   area: Area;
-  name?: string;
   className?: string;
   children: ReactNode;
 }) {
   const pick = useContext(Picker);
+  const [name] = workspace[area];
   return (
     <div className={className} data-area={area}>
       <div style={{ display: "contents" }} inert={!!pick}>

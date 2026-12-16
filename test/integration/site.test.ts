@@ -533,11 +533,11 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     };
     const drawn=async width=>({display:await guide.render({width,rows:18}),width,time:null});
     const wide=await drawn(80),narrow=await drawn(36);
-    let cols=80, painted, resize, opening;
+    let cols=80, rows=18, painted, resize, opening;
     const commands=[];
-    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},(_,rows)=>{
-      opening=rows;
-      return {cols,rows:18};
+    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},(_,initial)=>{
+      opening=initial;
+      return {cols,rows};
     },
       width=>{resize=width},(display,first)=>painted?.(display,first));
     const buffer=term.buffer.active;
@@ -552,7 +552,9 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       shell.write("Incident");
       const loaded=waitForFrame(display=>display===wide.display);
       shell.begin();
-      await loaded;
+      const initial=await loaded;
+      assert.equal(initial+wide.display.lines.length,term.rows,"the opening bar rests at the bottom");
+      assert.equal(buffer.baseY,0,"the opening does not create blank scrollback");
       assert.equal(opening,3,"ticket, incident and prompt");
       const printed=waitForFrame(()=>all().includes("next lin!e"));
       // All of this arrives before xterm completes the first repaint.
@@ -571,6 +573,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       cols=36;
       shell.draw(narrow);
       const first=await reflowed;
+      assert.equal(first+narrow.display.lines.length,term.rows);
       assert.equal(resize,36);
       assert.equal(opening,4,"the opening ticket now occupies two rows");
       assert.equal(row(first-1),"next lin!e");
@@ -594,6 +597,39 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       term.input("\\x1b[A");
       await recalled;
       assert.equal(all().split("Boot ·").length,2);
+      const taller=waitForFrame(display=>display===narrow.display && term.rows===31);
+      rows=31;
+      shell.paint();
+      const last=await taller;
+      assert.equal(last+narrow.display.lines.length,term.rows);
+      assert.equal(row(last-1),"next lin!e");
+      assert.match(all(),/WARN  Boot\\nQwen ready/);
+      // A short floating terminal pushes part of the transcript into
+      // scrollback. Restoring the workspace must bring that history back.
+      const trace=Array.from({length:22},(_,i)=>"request "+i).join("\\n");
+      const logged=waitForFrame(()=>all().includes("request 21"));
+      shell.write(trace);
+      await logged;
+      const resizeRows=async height=>{
+        const resized=waitForFrame(display=>display===narrow.display && term.rows===height);
+        rows=height;
+        shell.paint();
+        return await resized;
+      };
+      const previousBase=buffer.baseY;
+      await resizeRows(14);
+      assert.ok(buffer.baseY>previousBase);
+      const restored=await resizeRows(31);
+      assert.equal(buffer.baseY,previousBase,"toggling the preview adds no history");
+      assert.ok(all().includes(trace),"older and newer output stay together");
+      assert.equal(row(restored-1),"next lin!e");
+      const extended=waitForFrame((_,first)=>row(first-1)==="more");
+      term.input("\\x1b\\r");term.input("more");await extended;
+      const shrunk=waitForFrame((_,first)=>row(first-1)==="next lin!e");
+      term.input("\\x15");term.input("\\x1b[A");
+      await shrunk;
+      assert.ok(all().includes(trace));
+      assert.equal(buffer.baseY,previousBase,"draft edits preserve the transcript");
     } finally {
       shell.close();
     }
@@ -713,8 +749,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     const exported=agentReading.reading.explain();
     assert.equal(exported.isolated,false);
     assert.match(exported.config,/"activity"/);
-    // [LAW:behavior-not-structure] A canceled download leaves the red
-    // control available for another attempt. It changes to Reset once ready.
+    // [LAW:behavior-not-structure] A cancelled launch can try again
+    // without replacing the project being monitored.
     const loading=session.load();
     workers[0].send({type:"loading",progress:0.37});
     assert.equal(view.progress,"Loading 37%");

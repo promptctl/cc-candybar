@@ -4,9 +4,11 @@
 
 ## Take the on-call shift
 
-Doors open in an hour. Nobody can get tickets. On your first visit, click inside the blue outline for a three-step tour. The yellow light skips or replays the tour without changing the project or loading Qwen. Try the site, open a reading in Candybar and decide what to investigate.
+Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace or focus it with Tab. Choose **Download Qwen and Launch** to start the local model. On touchscreens the invitation is already visible. If your browser lacks WebGPU, choose **Explore workspace** to use the site and Candybar without the model.
 
-The homepage is a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. The read-only editor shows the file behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
+The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
+
+The floating window opens on **Preview**, a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. Select **index.html** to see the read-only source behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
 
 ## Operate the project from Candybar
 
@@ -26,7 +28,7 @@ A request can involve one model call to choose a tool and another to answer or e
 
 ## Use the terminal
 
-Hover over the workspace or focus its controls to see the download size. Click the red light to download Qwen without sending a request. Sending a first message also loads it. [WebLLM](https://github.com/mlc-ai/web-llm) downloads about 870 MB of [Qwen2.5 Coder 1.5B weights](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.
+Launching starts the download without sending a request. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://github.com/mlc-ai/web-llm) downloads about 870 MB of [Qwen2.5 Coder 1.5B weights](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.
 
 | Input | Action |
 |---|---|
@@ -37,11 +39,11 @@ Hover over the workspace or focus its controls to see the download size. Click t
 | `Shift+Enter` | Add a line to your draft |
 | `Ctrl+C` | Interrupt the model or clear a draft prompt |
 
-The console operates on the sample project. Once Qwen is ready, the red light resets the workspace to its original files and an empty history. Download your changes before leaving the session.
+The console operates on the sample project. The red light in the workspace stops Qwen and resets the project and conversation. Download your changes before leaving or resetting the session. **Edit Candybar** and **Get service kit** are below the workspace.
 
 ## Inspect a reading and take it home
 
-Choose **Inspect**. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and model control without activating them. Press Escape to exit.
+Choose **⌖** at the right of the toolbar. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and stoplights without activating them. Press Escape to exit.
 
 Choose **Copy row config** for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.
 

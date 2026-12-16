@@ -78,6 +78,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
       type="button"
       ref={button}
       data-inspect
+      aria-label="Inspect"
       aria-controls="inspect"
       aria-expanded={inspect}
       aria-pressed={picking}
@@ -86,7 +87,13 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
         pick(!picking);
       }}
     >
-      <Icon name="builder" /> <span>Inspect</span>
+      {embedded ? (
+        <span aria-hidden="true">⌖</span>
+      ) : (
+        <>
+          <Icon name="builder" /> <span>Inspect</span>
+        </>
+      )}
     </button>
   );
   return (
@@ -197,7 +204,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
           </select>
         </div>
       )}
-      <section hidden={!inspect} id="inspect" aria-label="Bar inspector">
+      <section inert={picking} hidden={!inspect} id="inspect" aria-label="Bar inspector">
         {inspect && (
           <button className="close-inspect" onClick={close}>
             Close

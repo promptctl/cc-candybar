@@ -10,7 +10,6 @@ import { Icon } from "./icons";
 import { Player, type Screen } from "./player";
 import { keys, recipes, type Recipe } from "./recipes";
 import { Terminal } from "./terminal";
-import { Target } from "./inspect";
 import { Claude } from "./claude";
 import { Qwen } from "./qwen";
 import type { LiveSource } from "../activity";
@@ -119,7 +118,7 @@ function App({ guide, files, library, local }: Props) {
     }
   }
 
-  function load(target: Recipe, initial = false) {
+  function load(target: Recipe) {
     const { scenario } = guide;
     const start =
       target === "claude" || target === "qwen" ? target : Object.values(recipes[target].moments)[0];
@@ -130,11 +129,15 @@ function App({ guide, files, library, local }: Props) {
     expand(false);
     setColumns(target === "narrow" ? 48 : 0);
     if (target === "session" && !matchMedia("(prefers-reduced-motion: reduce)").matches) scenario.play();
-    if (!initial || location.hash === "#demo") {
-      demo.current!.focus({ preventScroll: true });
-      demo.current!.scrollIntoView({ block: "start" });
-    }
   }
+
+  // [LAW:no-ambient-temporal-coupling] Fit the selected demo after its
+  // layout has replaced the previous recipe and its scroll margin.
+  useLayoutEffect(() => {
+    if (location.hash !== "#demo") return;
+    demo.current!.focus({ preventScroll: true });
+    demo.current!.scrollIntoView({ block: "start" });
+  }, [key]);
 
   function choose(target: Recipe) {
     if (target === key) {
@@ -164,7 +167,7 @@ function App({ guide, files, library, local }: Props) {
   const openBuilder = useEffectEvent((event: MouseEvent) => follow(event, "builder"));
   useLayoutEffect(() => {
     const stop = player.listen();
-    load(key, true);
+    load(key);
     const onNavigation = () => navigate();
     const build = (event: MouseEvent) => openBuilder(event);
     const link = document.querySelector<HTMLAnchorElement>("[data-builder]")!;
@@ -294,17 +297,6 @@ function App({ guide, files, library, local }: Props) {
                 {...options}
                 screen={screen}
                 player={player}
-                workflow={workflow}
-                fileButtons={
-                  <div className="file-buttons">
-                    <Target area="config" name={editLabel}>
-                      {editButton}
-                    </Target>
-                    <Target area="kit" name={downloadLabel}>
-                      {downloadButton}
-                    </Target>
-                  </div>
-                }
                 key={revision}
                 guide={guide}
                 files={library.service}
@@ -321,8 +313,10 @@ function App({ guide, files, library, local }: Props) {
             />
           ) : null}
         </Terminal>
-        {key !== "qwen" && (
-          <div className="shelf">
+        <div className="shelf">
+          {key === "qwen" ? (
+            workflow
+          ) : (
             <div className="moments">
               {!live && <span>Jump to</span>}
               {moments.map(([label, seconds]) => (
@@ -349,12 +343,12 @@ function App({ guide, files, library, local }: Props) {
                 </a>
               )}
             </div>
-            <div className="file-buttons">
-              {editButton}
-              {downloadButton}
-            </div>
+          )}
+          <div className="file-buttons">
+            {editButton}
+            {downloadButton}
           </div>
-        )}
+        </div>
         <div className="lesson">
           <span aria-hidden="true">✦</span>
           <p>

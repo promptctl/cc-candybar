@@ -60,7 +60,7 @@ export function attachShell(
 
   // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
   // the old footer at its original width before reflowing the scrollback.
-  // One write commits output, prompt and Candybar before publishing targets.
+  // Publish targets only after output, prompt and Candybar settle.
   function paint() {
     if (closed || !opening) return;
     if (painting) {
@@ -97,11 +97,27 @@ export function attachShell(
     const caret = "\r" + up(rowsAfterCursor + status) + (edit.col ? "\x1b[" + edit.col + "C" : "");
     const frame = erase + queue + edit.lines.join("\r\n") + ansi + caret;
     queue = "";
-    terminal.write(frame, () => {
+    function commit() {
       painted = bar;
       painting = false;
       position();
       if (dirty) paint();
+    }
+    terminal.write(frame, () => {
+      if (closed) return;
+      // [LAW:one-source-of-truth] Only xterm knows how many rows reflow
+      // used. Growing from the cursor pulls real history into spare rows.
+      // Only with no history left is it safe to insert blanks at the top.
+      const { cursorY, baseY } = terminal.buffer.active;
+      const gap = rows - cursorY - rowsAfterCursor - status - 1;
+      if (!bar || gap <= 0) return commit();
+      if (baseY > 0) {
+        terminal.resize(cols, cursorY + 1);
+        terminal.resize(cols, rows);
+        painting = false;
+        return paint();
+      }
+      terminal.write(`\x1b[${gap}T\x1b[${gap}B`, commit);
     });
   }
   terminal.onScroll(position);
