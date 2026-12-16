@@ -38,12 +38,12 @@ export function traceCall(
   });
   const out = t < 0.5;
   const color = out
-    ? "#7cffff"
+    ? "oklch(0.93 0.15 192)"
     : {
-        fail: "#ff3357",
-        pass: "#10ef97",
-        warn: "#ffbc32",
-        returned: "#b89fff",
+        fail: "oklch(0.66 0.265 17)",
+        pass: "oklch(0.84 0.225 157)",
+        warn: "oklch(0.84 0.19 81)",
+        returned: "oklch(0.76 0.165 297)",
       }[call.result];
   ctx.save();
   ctx.globalAlpha = Math.min(1, (1 - t) * 6);
@@ -51,10 +51,10 @@ export function traceCall(
   ctx.moveTo(a.x, a.y);
   ctx.quadraticCurveTo(mid, top, b.x, b.y);
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(30,14,57,.34)";
+  ctx.strokeStyle = "oklch(0.21 0.08 296 / 0.34)";
   ctx.stroke();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(255,255,255,.46)";
+  ctx.strokeStyle = "oklch(1 0 0 / 0.46)";
   ctx.stroke();
   const u = (1 - Math.cos(t * Math.PI * 2)) / 2;
   const head = at(u);
@@ -72,7 +72,7 @@ export function traceCall(
   ctx.arc(head.x, head.y, 4, 0, 2 * Math.PI);
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
-  ctx.fillStyle = "white";
+  ctx.fillStyle = "oklch(1 0 0)";
   ctx.fill();
   ctx.stroke();
   ctx.restore();

@@ -1,7 +1,27 @@
 import { useLayoutEffect, useRef } from "react";
+import { Oklch } from "@promptctl/rich-js";
+import { ramp, motionContext } from "./motion-ink.js";
 import { motionOf, type WebMotion } from "../bar-window/motion.js";
 
 import { TRACE_MS, traceCall, type Rect } from "./tool-trace.js";
+
+const meter = ramp(
+  [0, new Oklch(1, 0, 0, 0.02)],
+  [1, new Oklch(0.66, 0.16, 236, 0.36)],
+);
+const highlight = ramp(
+  [0, new Oklch(0.83, 0.18, 222, 0)],
+  [0.34, new Oklch(0.86, 0.17, 211, 0.25)],
+  [0.5, new Oklch(1, 0, 0, 0.52)],
+  [1, new Oklch(1, 0, 0, 0)],
+);
+const wash = ramp(
+  [0, new Oklch(1, 0, 0, 0)],
+  [0.42, new Oklch(1, 0, 0, 0.25)],
+  [0.5, new Oklch(1, 0, 0, 0.65)],
+  [1, new Oklch(1, 0, 0, 0)],
+);
+
 interface Track {
   reading: WebMotion;
   background?: string;
@@ -54,13 +74,10 @@ function illuminate(
         ? ((elapsed / 8250) % 1) * (total + 2 * h) - h
         : fraction * total);
     const edge = Math.max(0, Math.min(head - x, w));
-    const fade = ctx.createLinearGradient(0, y, 0, y + h);
-    fade.addColorStop(0, "rgba(255,255,255,.02)");
-    fade.addColorStop(1, "rgba(14,155,215,.36)");
     if (!flowing) {
-      ctx.fillStyle = fade;
+      ctx.fillStyle = meter(ctx.createLinearGradient(0, y, 0, y + h));
       ctx.fillRect(x, y, edge, h);
-      ctx.fillStyle = "#087aa8";
+      ctx.fillStyle = "oklch(0.55 0.14 233)";
       ctx.fillRect(x, y + h - 3, edge, 3);
     }
     if (flowing || edge > 0) {
@@ -70,15 +87,11 @@ function illuminate(
           : 1;
       const size = h * (flowing ? 1.25 : 0.6);
       const glint = ctx.createLinearGradient(head - size, 0, head + size, 0);
-      glint.addColorStop(0, "transparent");
-      glint.addColorStop(0.34, "rgba(60,220,255,.25)");
-      glint.addColorStop(0.5, "rgba(255,255,255,.52)");
-      glint.addColorStop(1, "transparent");
-      ctx.fillStyle = glint;
+      ctx.fillStyle = highlight(glint);
       ctx.fillRect(x, y, w, h);
       ctx.shadowBlur = 6;
-      ctx.shadowColor = "#4ce8ff";
-      ctx.fillStyle = "#f0ffff";
+      ctx.shadowColor = "oklch(0.87 0.17 208)";
+      ctx.fillStyle = "oklch(0.99 0.016 190)";
       ctx.fillRect(head - 1, y + h * 0.72, 2, h * 0.28);
     }
     ctx.restore();
@@ -107,13 +120,9 @@ function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
     }
     ctx.globalAlpha = 1 - phase;
     const sweep = ctx.createLinearGradient(seam - h, y, seam + h, y + h);
-    sweep.addColorStop(0, "rgba(255,255,255,0)");
-    sweep.addColorStop(0.42, "rgba(255,255,255,.25)");
-    sweep.addColorStop(0.5, "rgba(255,255,255,.65)");
-    sweep.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = sweep;
+    ctx.fillStyle = wash(sweep);
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = "oklch(1 0 0)";
     ctx.fillRect(x, y + h - 2, Math.max(0, seam - x), 2);
     ctx.restore();
   }
@@ -126,7 +135,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   const host = canvas.parentElement!;
   const win = doc.defaultView!;
   const media = win.matchMedia("(prefers-reduced-motion: reduce)");
-  const ctx = canvas.getContext("2d")!;
+  const ctx = motionContext(canvas)!;
   let tracks = new Map<string, Track>();
   let cancel = () => {};
   // [LAW:no-ambient-temporal-coupling] Track completed calls independently

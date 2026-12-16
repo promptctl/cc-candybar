@@ -1,3 +1,19 @@
+import { Oklch } from "@promptctl/rich-js";
+import { motionContext, ramp } from "./motion-ink.js";
+
+const strands = [
+  new Oklch(0.86, 0.18, 205),
+  new Oklch(0.76, 0.25, 338),
+  new Oklch(0.87, 0.17, 81),
+].map((color) =>
+  ramp(
+    [0, new Oklch(0.995, 0, 0)],
+    [0.08, color],
+    [0.55, new Oklch(color.l, color.c, color.h, 0.75)],
+    [1, new Oklch(color.l, color.c, color.h, 0)],
+  ),
+);
+
 // [LAW:locality-or-seam] The panel owns pixel motion. Its transparent canvas
 // survives frame replacement while the runs underneath own every click.
 export function mountPrismWake(
@@ -6,13 +22,12 @@ export function mountPrismWake(
   scope?: HTMLElement,
 ) {
   const document = canvas.ownerDocument;
-  const ink = canvas.getContext("2d");
+  const ink = motionContext(canvas);
   if (!ink) return () => {};
   const context = ink;
   const lifetimeEvents = new AbortController();
   const on = { signal: lifetimeEvents.signal };
   const lifetime = 580;
-  const colors = ["#35e9ff", "#ff64d8", "#ffc96a"];
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const trail: Array<{ x: number; y: number; time: number; distance: number }> =
     [];
@@ -48,7 +63,7 @@ export function mountPrismWake(
     const fade = 1 - Math.max(0, now - tip.time) / lifetime;
     context.lineCap = "round";
     context.lineJoin = "round";
-    colors.forEach((color, strand) => {
+    strands.forEach((paintStrand, strand) => {
       context.beginPath();
       trail.forEach((point, i) => {
         const before = trail[i - 1] ?? point;
@@ -76,11 +91,7 @@ export function mountPrismWake(
         tip.y,
         tip.distance - tail.distance,
       );
-      light.addColorStop(0, "#fffcf1");
-      light.addColorStop(0.08, color);
-      light.addColorStop(0.55, color + "c0");
-      light.addColorStop(1, color + "00");
-      context.strokeStyle = light;
+      context.strokeStyle = paintStrand(light);
       context.lineWidth = 4;
       context.globalAlpha = 0.17 * fade;
       context.stroke();
