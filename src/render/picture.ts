@@ -30,12 +30,12 @@ export function needsCurrentColor(run: PanelRun): boolean {
 }
 
 // [LAW:one-source-of-truth] Use the same cluster boundaries for WebKit
-// painting and motion. Segment a line before attributing it to individual
-// runs so a style boundary cannot separate an accent from its base.
+// painting and motion. Each styled run owns its own WebKit slots, even
+// when an adjacent run would change its grapheme boundaries.
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 export const clusters = (text: string) => segmenter.segment(text);
 
-export interface Glyph {
+export interface PaintedCell {
   readonly row: number;
   // UTF-16 within this physical line, for DOM ranges and terminal buffers.
   readonly offset: number;
@@ -43,6 +43,9 @@ export interface Glyph {
   readonly to: number;
   readonly text: string;
   readonly run: PanelRun;
+}
+
+export interface Glyph extends PaintedCell {
   readonly part?: Part;
   readonly ink?: string;
   readonly paper?: string;
@@ -65,11 +68,29 @@ export interface Picture {
 
 // [LAW:effects-at-boundaries] The draw and its receipts retain the runs.
 // Only a consumer of geometry pays for expanding them into graphemes.
-export function pictureOf(
-  rows: PanelPaint["rows"],
-  // A terminal can allocate a different number of cells to a cluster
-  // than the fitter did. Its committed columns own the whole footprint.
-  columnAt?: (row: number, offset: number) => number,
+export function pictureOf(rows: PanelPaint["rows"]): Picture {
+  return pictureOfCells(
+    rows.map(({ runs }, row) => {
+      let offset = 0,
+        from = 0;
+      const line: PaintedCell[] = [];
+      for (const run of runs) {
+        for (const { segment: text } of clusters(run.text)) {
+          const to = from + cellLen(text);
+          line.push({ row, offset, from, to, text, run });
+          from = to;
+          offset += text.length;
+        }
+      }
+      return line;
+    }),
+  );
+}
+
+// [LAW:one-source-of-truth] A host that has its own cell buffer supplies
+// the glyphs that survived presentation, including partial clusters.
+export function pictureOfCells(
+  cells: ReadonlyArray<readonly PaintedCell[]>,
 ): Picture {
   const placements = new Map<
     string,
@@ -90,49 +111,34 @@ export function pictureOf(
     else spans.push({ row, from, to });
   }
 
-  const lines = rows.map(({ runs }, row) => {
-    const line: Glyph[] = [];
-    let index = 0,
-      start = 0,
-      from = 0;
-    for (const { segment: text, index: offset } of clusters(
-      runs.map((run) => run.text).join(""),
-    )) {
-      while (offset >= start + runs[index]!.text.length)
-        start += runs[index++]!.text.length;
-      const run = runs[index]!;
-      const to = columnAt
-        ? columnAt(row, offset + text.length)
-        : from + cellLen(text);
-      // A terminal whose right edge was overwritten assigns no columns
-      // to the glyphs it discarded.
-      if (columnAt && to === from) continue;
+  const lines = cells.map((line) =>
+    line.map((cell) => {
+      const { run, text, from, to } = cell;
       const part = partOf(run);
       const { color, backgroundColor } = runColors(run);
       const paper =
         backgroundColor === "transparent" ? undefined : backgroundColor;
-      const foreground =
-        !run.attrs.includes("conceal") &&
-        (text.trim() || needsCurrentColor(run));
-      const ink = foreground
-        ? color
-        : run.underline
-          ? run.underlineColor
-          : undefined;
-      const glyph = { row, offset, from, to, text, run, part, ink, paper };
-      line.push(glyph);
-      // WebKit still needs the text offset of a zero-width control. It
-      // cannot claim a cell or keep a hidden placement alive.
-      if (to === from) continue;
+      const ink = run.attrs.includes("conceal")
+        ? undefined
+        : text.trim()
+          ? color
+          : run.underline && run.underlineColor
+            ? run.underlineColor
+            : needsCurrentColor(run)
+              ? color
+              : undefined;
+      const glyph = { ...cell, part, ink, paper };
+      // A zero-width styling fragment keeps its ink, link and DOM range,
+      // but it cannot claim a cell or keep a hidden placement alive.
+      if (to === from) return glyph;
       if (part?.kind === "body") occupy(part.key, glyph);
       if (part?.kind === "join") {
         if (part.left) occupy(part.left, glyph);
         if (part.right && part.right !== part.left) occupy(part.right, glyph);
       }
-      from = to;
-    }
-    return line;
-  });
+      return glyph;
+    }),
+  );
   return { lines, placements };
 }
 

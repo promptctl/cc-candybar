@@ -207,7 +207,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // [LAW:one-source-of-truth] Releasing a sampled palette restores
         // base glyphs. Refit and present the current draw together so a
         // resize never leaves an earlier sample recorded over that base.
-        if (panelReady && displayed?.canvas.kind === "sampled") refresh();
+        if (panelReady && displayed?.canvas.kind === "sampled") schedule();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);

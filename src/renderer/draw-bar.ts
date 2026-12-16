@@ -270,7 +270,11 @@ export function renderFrame(
     const handoff = statusline === bar ? null : statusline;
     const receipt = prepare({
       order: parts.renderCache.presentations.nextOrder(),
-      candidate,
+      // [LAW:one-source-of-truth] Any subscriber can acknowledge the draw.
+      // Only the host knows which variant that subscriber actually saw.
+      candidate: handoff
+        ? { ...candidate, frame: { ...candidate.frame, rows: null } }
+        : candidate,
       clickShown: null,
     });
     return {

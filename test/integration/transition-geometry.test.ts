@@ -104,9 +104,11 @@ test("painted blanks, transparent gaps and accents across a link boundary", () =
     },
   ]).lines;
   expect(line!.map(({ text, ink, paper }) => [text, ink, paper])).toEqual([
-    ["á", "#ee0000", undefined],
+    ["a", "#ee0000", undefined],
+    ["\u0301", "#ee0000", undefined],
     [" ", undefined, undefined],
     [" ", "#0033ff", undefined],
     [" ", undefined, "#ee0000"],
   ]);
+  expect(line![1]).toMatchObject({ from: 1, to: 1, run: { clickable: true } });
 });

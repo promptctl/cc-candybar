@@ -597,6 +597,27 @@ describe("a subscriber", () => {
 });
 
 describe("feed delivery", () => {
+  test("each viewer's picture follows its own confirmed writes of a split frame", () => {
+    const { feeds, took } = rig();
+    const writes: WriterDone[] = [];
+    const pane = subscriber("pane", true, (done) => writes.push(done)).sub;
+    const status = subscriber("statusline").sub;
+    const leave = feeds.subscribe(S, pane);
+    feeds.subscribe(S, status);
+    const shown = (viewer: Subscriber) =>
+      feeds.displayed(S, viewer)?.rows[0]?.runs[0]?.text;
+    took([frame(S, "one", "small")]);
+    expect(shown(status)).toBe("small");
+    expect(shown(pane)).toBeUndefined();
+    took([frame(S, "two", "small", 2)]);
+    writes[1]!(true);
+    writes[0]!(true);
+    expect(shown(pane)).toBe("two");
+    expect(shown(status)).toBe("small");
+    leave();
+    expect(shown(pane)).toBeUndefined();
+  });
+
   test("a hot viewer replacement receives the same signed bytes without another draw", async () => {
     const r = linkedFeeds();
     const old = subscriber("pane");

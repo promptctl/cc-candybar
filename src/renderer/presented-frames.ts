@@ -37,7 +37,9 @@ export interface FrameLayout {
 // [LAW:types-are-the-program] The immutable observations one draw produces.
 // The renderer only keeps this value when the host confirms its presentation.
 export interface FrameObservation {
-  readonly rows: Frame["rows"];
+  // A split feed has no single outgoing picture. FrameFeeds owns the
+  // confirmed cells of each subscriber in that case.
+  readonly rows: Frame["rows"] | null;
   readonly layout: FrameLayout;
   readonly motion: DrawnFrame["memory"]["motion"];
   readonly diagnostics: FrameWarnings;
@@ -57,11 +59,10 @@ export interface FrameCandidate {
 
 interface AcceptedFrame extends Omit<
   FrameObservation,
-  "layout" | "copies" | "motion" | "menu" | "rows"
+  "layout" | "copies" | "motion" | "menu"
 > {
   readonly id: number;
   readonly paint?: number;
-  readonly rows: Frame["rows"] | null;
   readonly target: symbol;
   // Once its view retires, keep presentation facts that do not hold a layout.
   readonly layout: FrameLayout | null;
@@ -222,7 +223,7 @@ export class PresentedFrames {
     const feed = prior?.surfaces.feed;
     if (
       !prior ||
-      !feed?.layout ||
+      !feed?.rows ||
       feed.id !== base ||
       paint <= (feed.paint ?? base)
     )

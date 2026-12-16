@@ -132,7 +132,11 @@ interface PendingWrite {
 interface Follower {
   confirmed:
     | { readonly kind: "none" }
-    | { readonly kind: "took"; readonly answer: EncodedAnswer };
+    | {
+        readonly kind: "took";
+        readonly answer: EncodedAnswer;
+        readonly order: number;
+      };
   // [LAW:single-enforcer] The transport bounds its outstanding writes. Each
   // carries at most one candidate, replaced when the latest draw is identical.
   readonly writes: Set<PendingWrite>;
@@ -649,6 +653,13 @@ export class FrameFeeds<Req> {
       this.send(session, watched, sub, encoded, done);
   }
 
+  // [LAW:one-source-of-truth] A shared draw can offer a handoff on one
+  // lane and the whole bar on another. Each writer owns its own receipt.
+  displayed(session: SessionId, sub: Subscriber) {
+    const receipt = this.watched.get(session)?.followers.get(sub)?.confirmed;
+    return receipt?.kind === "took" ? receipt.answer.cells : undefined;
+  }
+
   // The latest request the daemon holds of `sessionId`, or null when it
   // holds none.
   latest(sessionId: SessionId): Req | null {
@@ -741,7 +752,7 @@ export class FrameFeeds<Req> {
     const write: PendingWrite = { answer, done };
     follower.writes.add(write);
     this.pushed++;
-    watched.pushed++;
+    const order = ++watched.pushed;
     const finished: Delivered = (delivered) => {
       // [LAW:effects-at-boundaries] A refusal can detach the subscription
       // while the socket flushes its previous frame. That confirmed write
@@ -749,7 +760,11 @@ export class FrameFeeds<Req> {
       const displayed = delivered && presents(sub);
       if (displayed) this.deps.acknowledgeDisplayed(answer.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = { kind: "took", answer };
+      // [LAW:no-ambient-temporal-coupling] Completion order can differ from
+      // submission order. An old receipt cannot rewind a subscriber.
+      const latest = follower.confirmed;
+      if (delivered && (latest.kind === "none" || latest.order < order))
+        follower.confirmed = { kind: "took", answer, order };
       settleWrite(write, displayed);
     };
     try {

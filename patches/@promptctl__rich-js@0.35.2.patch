@@ -283,11 +283,12 @@ index ecbeeb5..9d0a7ed 100644
  export type { ColorSystemName, DetectColorOptions, OutputTarget, DestinationOptions, UnderlineSupport } from "./core/color.js";
  export type { TextOrder } from "./core/text-order.js";
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
-@@ -48,7 +48,7 @@
+@@ -48,7 +48,8 @@
  export { Measurement, measureRenderables } from "./core/measure.js";
  export { Span, RichText, RichTextBuilder } from "./core/text.js";
  export type { Direction, RichTextOptions, WrapOptions } from "./core/text.js";
 -export { Strip, CellSeparator, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
++export { sealed } from "./core/seal.js";
 +export { Strip, CellSeparator, joinedCell, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
  export type { StyledRenderable, Separator, JoinContext, SeparatorSeam, EndCaps, SeamForm, CapsForm, SeamCell, JoinCell, CellColor, Paint, SeparatorSpec, } from "./core/strip.js";
  export { renderToString, segmentToString, segmentsToString, } from "./core/render.js";
@@ -304,11 +305,12 @@ index e2565fa..52eaed0 100644
  // Perceptually-uniform color space (manipulation, adjustment).
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
  // Themes — semantic palettes (distinct from ColorTable quantization LUTs)
-@@ -61,7 +61,7 @@
+@@ -61,7 +61,8 @@
  // Text
  export { Span, RichText, RichTextBuilder } from "./core/text.js";
  // Strip + Separator
 -export { Strip, CellSeparator, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
++export { sealed } from "./core/seal.js";
 +export { Strip, CellSeparator, joinedCell, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
  // renderToString — stateless one-shot emission
  export { renderToString, segmentToString, segmentsToString, } from "./core/render.js";

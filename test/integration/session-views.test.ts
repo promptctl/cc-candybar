@@ -635,6 +635,8 @@ test("a frame on screen stays copyable across a reload's successor view, and goe
     "late from the retired view",
   );
   cache.acceptFrame(1 as EffectId, delivered);
+  const outgoing = copyCandidate(cache, view, "feed", "still on screen");
+  cache.acceptFrame(3 as EffectId, outgoing);
   configure(dir, 1);
   cache.configs.again();
   expect(cache.acceptFrame(2 as EffectId, delayed)).toBeNull();
@@ -645,9 +647,14 @@ test("a frame on screen stays copyable across a reload's successor view, and goe
     cache.presentations.layout(S_COPY, "request", delivered.target),
   ).toBeUndefined();
   expect(cache.presentations.displayed(S_COPY, "request")).toBe(delivered.frame.rows);
+  const painted = [{kind: "bar" as const, runs: [{text:"painted"}]}];
+  cache.presentations.acceptPaint(S_COPY, 3, 4, painted);
+  expect(cache.presentations.displayed(S_COPY, "feed")).toBe(painted);
   expect(cache.drawnCopy(S_COPY, "request", "7")).toBe("the message");
   // The host retires the session: its view closes, and its frames.
   cache.retireSession(S_COPY);
+  cache.presentations.acceptPaint(S_COPY, 3, 5, painted);
+  expect(cache.presentations.displayed(S_COPY, "feed")).toBeUndefined();
   expect(cache.presentations.displayed(S_COPY, "request")).toBeUndefined();
   expect(cache.stats.views).toBe(0);
   expect(cache.drawnCopy(S_COPY, "request", "7")).toBeUndefined();
