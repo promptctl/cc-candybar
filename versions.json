@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1140",
+      "ref": "refs/pull/1140/merge",
+      "sha": "b7ccd2eb23fbdcd3faf319fcd87449477077b373",
+      "timestamp": "2026-12-16T19:52:44.437Z",
+      "commits": [
+        {
+          "sha": "b7ccd2eb23fbdcd3faf319fcd87449477077b373",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:50:12-07:00",
+          "message": "Merge 434ba7e1fce661574efd4985d1955972a7a6c5d8 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "434ba7e1fce661574efd4985d1955972a7a6c5d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:49:26-07:00",
+          "message": "fix(recording): refuse config text a landing answers or a turn writes\n\nA settings commit answers its click with the session's config layer as\nthe host left it on disk, and a rebased landing with the changes it made\nover a file as it stood. No earlier input handed the renderer either\ntext, and the export gate checked neither, so a hand-written\n`actions.<name>.env` in a session's config reached a recording through\nthe commit's `effect-done`. A turn's `session-config` write, the layer's\ntwo texts, was exported unchecked as well.\n\nThe gate now rules on every exported record through a table with one\nentry per field, and on every union through one table per form (`Rules`,\n`FormRules`), so a field or a form added to those types does not compile\nuntil it has a rule. The rules themselves are the ones the gate had: a\nconfig text's, a config change's, a pick's.\n\nConfig changes a turn returns (an effect to land, a settings commit's\nlayer, a step of the history it writes) are held to the rule a handed\nhistory's changes are.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1138",
       "ref": "refs/pull/1138/merge",
       "sha": "d6c4ea62a54768c1afa9fa9160f824097262c12c",
