@@ -1,3 +1,9 @@
+## [1.285.2](https://github.com/promptctl/cc-candybar/compare/v1.285.1...v1.285.2) (2026-12-16)
+
+### Bug Fixes
+
+* correct guide and renderer defects found reviewing [#1120](https://github.com/promptctl/cc-candybar/issues/1120) ([#1127](https://github.com/promptctl/cc-candybar/issues/1127)) ([678ef2b](https://github.com/promptctl/cc-candybar/commit/678ef2baf92454c18f56f88452bb553adf72856d))
+
 ## [1.285.1](https://github.com/promptctl/cc-candybar/compare/v1.285.0...v1.285.1) (2026-12-16)
 
 ### Bug Fixes
