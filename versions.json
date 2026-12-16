@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1136",
+      "ref": "refs/pull/1136/merge",
+      "sha": "1ff650bf742eaaad6067cb3c1a20888e282c58bb",
+      "timestamp": "2026-12-16T21:53:06.748Z",
+      "commits": [
+        {
+          "sha": "1ff650bf742eaaad6067cb3c1a20888e282c58bb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:51:46Z",
+          "message": "Merge b983a4427ce3cfd4bba5b6f5c3bc0d577999e047 into 9a35122a35a5c524fa059a048f1916b78c864650\n"
+        },
+        {
+          "sha": "b983a4427ce3cfd4bba5b6f5c3bc0d577999e047",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T14:51:43-07:00",
+          "message": "Merge branch 'main' into conditionals/complete-values"
+        },
+        {
+          "sha": "460e2244396e3cd1ab7e54924596734d16eac409",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:44:07-07:00",
+          "message": "docs: say once how a session's sums become the payload's nulls\n\nThree comments in the usage store each restated one rule: the sums are\nzero for a session no response is folded for, the payload states null\nfor it, and one projection turns one into the other. The rule is said at\nthe projection, and the speed sample and the sums' type keep only what\nis their own.\n"
+        },
+        {
+          "sha": "f208f8003943fd58fb3878e0b07b51a3aaaac54b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:37:26-07:00",
+          "message": "refactor: name what a message that is no response says of usage and model\n\nAntigravity's parse wrote `{ usage: NO_USAGE, model: null }` by hand on\neach of its three steps that are no response. That fact is one value,\nNOT_A_RESPONSE, beside NO_USAGE, and those steps and the feed test's\nentries that are no response carry it.\n"
+        },
+        {
+          "sha": "e8f4d42db47da25b6cc75883e898c42d28406d77",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:30:35-07:00",
+          "message": "refactor: declare the unstated usage as the variant it is\n\nNO_USAGE was annotated as the whole `Usage` union, which widened away\nits `stated: false`. It is checked against `Usage` and keeps its own\ntype.\n"
+        },
+        {
+          "sha": "444c8698a8bfc188bb2caa2a4b3846caad2e7c7d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:18:30-07:00",
+          "message": "refactor: keep a session's sums complete in the usage store\n\nThe store held each session's totals in the payload's shape, whose token\nbreakdown is null for a session no response is folded for, so the speed\nsample read `tokenBreakdown ?? emptyBreakdown()` to count that session's\nzero.\n\nA record now holds its sums as the merge of its files gives them, every\none a number, and the `session` payload is read from them where it is\nhanded out. That reading is the one place a session with no counted\nresponse becomes totals of null, so the sample reads the breakdown as it\nstands.\n\nThe payload, the wire and the bar are unchanged: an empty session still\nstates null totals, and its speed sample still counts zero.\n"
+        },
+        {
+          "sha": "26af2a28909174ea0f9c4ce2e6b550b41b29d313",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:15:14-07:00",
+          "message": "fix: decide in the parse what model a message names\n\nA parsed entry's model was absent when its message named none, and the\nusage store spelled that absence a second way: the fold read\n`model ?? null` for its tally of unpriced responses, and the price asked\n`model === undefined`. Claude Code's dialect kept an empty model as a\nname, so the price table was asked for the rates of \"\" and the log read\n\"1 response of  has no price\"; Antigravity's dialect read the same empty\nstring as no model.\n\nOne reading, shared by every dialect, now says what a message names: its\nmodel's name, or null for a message that names none, an empty name being\nnone. The fold tallies by that answer as it stands, and the price asks a\ntable only for a name.\n\nWhat the bar shows is unchanged: a response with an empty model had no\nprice before and has none now. Its log line reads \"naming no model\".\n"
+        },
+        {
+          "sha": "583ccb9fe3eb22f856d5a8ff1b07c5c1f2865dd3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:13:09-07:00",
+          "message": "refactor: parse every message's token counts, stated or not\n\nA parsed entry carried no usage when its message stated none, so\ntokenCounts read each count through `?.` and `?? 0`, and the price, the\ncontext fold and the cache timer each answered the absent usage for\nthemselves.\n\nThe parse now gives every entry its counts: the ones a usage states, an\nunwritten one being zero, and all zero for a message that states none.\nWhether the message states a usage is a fact of its own on those counts\n(`stated`), and the type lets an unstated usage hold no count but zero.\nOnly the session's totals read it, since they count a response only for\nthe usage it states: a session of none has no totals, where a response\nstating zero gives it totals of zero.\n\nWhat the bar shows is unchanged. The site's activity feed still carries a\nusage only for a message that states one.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9a35122a35a5c524fa059a048f1916b78c864650",
@@ -198,63 +262,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:19:48-07:00",
           "message": "fix(window): draw the frame ring from the run's own box, as encircle does\n\nWhile the canvas paints a bar, each run holds an inline block that reserves\nits measured advance, and that block is taller than the run's text box.\nWebKit draws an outline around a run's descendants as well as the run, so\nat double display scale a framed run's ring sat one device pixel outside\nits fill. The encircled run already draws its ring as an inset shadow,\nwhich takes the run's own box in both draws. The frame now shares that\nrule.\n\nThe glyph comparison now runs for both rings. Its document states its own\nCanvas instead of following the machine's appearance, and the ring's ink\ndiffers from its paper, so a ring that moved or went missing changes\npixels wherever the comparison runs.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1136",
-      "ref": "refs/pull/1136/merge",
-      "sha": "449bb1c897658b3da17912e60cdcf77cba06cbbb",
-      "timestamp": "2026-12-16T19:48:02.836Z",
-      "commits": [
-        {
-          "sha": "449bb1c897658b3da17912e60cdcf77cba06cbbb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T19:45:07Z",
-          "message": "Merge 460e2244396e3cd1ab7e54924596734d16eac409 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
-        },
-        {
-          "sha": "460e2244396e3cd1ab7e54924596734d16eac409",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:44:07-07:00",
-          "message": "docs: say once how a session's sums become the payload's nulls\n\nThree comments in the usage store each restated one rule: the sums are\nzero for a session no response is folded for, the payload states null\nfor it, and one projection turns one into the other. The rule is said at\nthe projection, and the speed sample and the sums' type keep only what\nis their own.\n"
-        },
-        {
-          "sha": "f208f8003943fd58fb3878e0b07b51a3aaaac54b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:37:26-07:00",
-          "message": "refactor: name what a message that is no response says of usage and model\n\nAntigravity's parse wrote `{ usage: NO_USAGE, model: null }` by hand on\neach of its three steps that are no response. That fact is one value,\nNOT_A_RESPONSE, beside NO_USAGE, and those steps and the feed test's\nentries that are no response carry it.\n"
-        },
-        {
-          "sha": "e8f4d42db47da25b6cc75883e898c42d28406d77",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:30:35-07:00",
-          "message": "refactor: declare the unstated usage as the variant it is\n\nNO_USAGE was annotated as the whole `Usage` union, which widened away\nits `stated: false`. It is checked against `Usage` and keeps its own\ntype.\n"
-        },
-        {
-          "sha": "444c8698a8bfc188bb2caa2a4b3846caad2e7c7d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:18:30-07:00",
-          "message": "refactor: keep a session's sums complete in the usage store\n\nThe store held each session's totals in the payload's shape, whose token\nbreakdown is null for a session no response is folded for, so the speed\nsample read `tokenBreakdown ?? emptyBreakdown()` to count that session's\nzero.\n\nA record now holds its sums as the merge of its files gives them, every\none a number, and the `session` payload is read from them where it is\nhanded out. That reading is the one place a session with no counted\nresponse becomes totals of null, so the sample reads the breakdown as it\nstands.\n\nThe payload, the wire and the bar are unchanged: an empty session still\nstates null totals, and its speed sample still counts zero.\n"
-        },
-        {
-          "sha": "26af2a28909174ea0f9c4ce2e6b550b41b29d313",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:15:14-07:00",
-          "message": "fix: decide in the parse what model a message names\n\nA parsed entry's model was absent when its message named none, and the\nusage store spelled that absence a second way: the fold read\n`model ?? null` for its tally of unpriced responses, and the price asked\n`model === undefined`. Claude Code's dialect kept an empty model as a\nname, so the price table was asked for the rates of \"\" and the log read\n\"1 response of  has no price\"; Antigravity's dialect read the same empty\nstring as no model.\n\nOne reading, shared by every dialect, now says what a message names: its\nmodel's name, or null for a message that names none, an empty name being\nnone. The fold tallies by that answer as it stands, and the price asks a\ntable only for a name.\n\nWhat the bar shows is unchanged: a response with an empty model had no\nprice before and has none now. Its log line reads \"naming no model\".\n"
-        },
-        {
-          "sha": "583ccb9fe3eb22f856d5a8ff1b07c5c1f2865dd3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:13:09-07:00",
-          "message": "refactor: parse every message's token counts, stated or not\n\nA parsed entry carried no usage when its message stated none, so\ntokenCounts read each count through `?.` and `?? 0`, and the price, the\ncontext fold and the cache timer each answered the absent usage for\nthemselves.\n\nThe parse now gives every entry its counts: the ones a usage states, an\nunwritten one being zero, and all zero for a message that states none.\nWhether the message states a usage is a fact of its own on those counts\n(`stated`), and the type lets an unstated usage hold no count but zero.\nOnly the session's totals read it, since they count a response only for\nthe usage it states: a session of none has no totals, where a response\nstating zero gives it totals of zero.\n\nWhat the bar shows is unchanged. The site's activity feed still carries a\nusage only for a message that states one.\n"
         }
       ]
     },
