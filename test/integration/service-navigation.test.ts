@@ -14,6 +14,7 @@ test("service navigation preserves locations while responses use the pathname", 
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="https://example.org/poster.css"><body>ok</body>'), /complete HTML page/);
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="https://afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="//afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
+    assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="/\t/afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="poster.css"><body>unfinished'), /complete HTML page/);
 
     const location = route("./tickets?seat=4#pay");

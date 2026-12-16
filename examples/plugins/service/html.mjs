@@ -19,7 +19,7 @@ export const pathname = (location) => location.split(/[?#]/, 1)[0];
 // in the preview and the exported server, whose origin is chosen at launch.
 /** @param {string | null | undefined} rel @param {string | null | undefined} href */
 export function linksPosterStylesheet(rel, href, from = "/") {
-  const address = href?.trim();
+  const address = href?.replace(/[\t\n\r]/g, "").trim();
   return !!address && rel?.trim().toLowerCase() === "stylesheet" &&
     !URL.canParse(address) && !/^[\\/]{2}/.test(address) &&
     pathname(route(address, from)) === posterStylesheet;
