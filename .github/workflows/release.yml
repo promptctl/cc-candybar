@@ -268,7 +268,10 @@ jobs:
           done
 
       # One record per test file, kept so a number about the suite is read from
-      # a run and not remembered. The report fails on a run that left none.
+      # a run and not remembered. The report fails on a run that left none, and
+      # on a file a run's config selects that has no record or more than one:
+      # a shard's reporter counts only the files that shard was dealt, so this
+      # is where every file of a run is seen to have run once.
       - name: Report tests by layer
         run: pnpm test:report --runs unit,worker,process
 

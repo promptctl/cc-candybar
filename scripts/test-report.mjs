@@ -4,14 +4,20 @@
 // number here is one a record holds. It is given the runs it is a report of,
 // because a run that left no records has to fail the report and not read as quiet.
 //
+// It fails, too, on a file a run's config selects that the run's records hold
+// no record of, or more than one, naming each: a file no job ran is a test that
+// stopped running in a run that reads green.
+//
 //   node scripts/test-report.mjs --runs worker,process
 
 import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
+import { selectedFiles } from "./lib/selected-files.mjs";
+
 const require = createRequire(import.meta.url);
-const { missingRuns, renderSummary, summarise } = require("./lib/test-records.cjs");
+const { missingRuns, notRunOnce, renderNotRunOnce, renderSummary, summarise } = require("./lib/test-records.cjs");
 
 const runsAt = process.argv.indexOf("--runs");
 const runs = runsAt === -1 ? [] : (process.argv[runsAt + 1] ?? "").split(",").filter(Boolean);
@@ -28,8 +34,16 @@ const records = runs.flatMap((run) =>
 const missing = missingRuns(records, runs);
 if (missing.length > 0) throw new Error(`no records for ${missing.join(", ")}`);
 
-const report = renderSummary(summarise(records));
+const selected = await Promise.all(runs.map(async (run) => ({ run, files: await selectedFiles(run) })));
+const notOnce = notRunOnce(selected, records);
+
+const report = [renderSummary(summarise(records)), ...renderNotRunOnce(notOnce)].join("\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Tests by layer\n\n${report}\n`);
+}
+// [LAW:no-silent-failure] After the report is written, so a run that lost a
+// file still shows everything its records hold.
+if (notOnce.length > 0) {
+  throw new Error(`${notOnce.length} selected files do not have exactly one record; the report above names each`);
 }

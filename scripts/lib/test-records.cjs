@@ -125,6 +125,41 @@ function missingRuns(records, expected) {
   return expected.filter((run) => !present.has(run));
 }
 
+/**
+ * [LAW:single-enforcer] The one place a run's records are held to the files its
+ * config selects. A job's reporter counts the files that job was handed, so a
+ * file the worker tier's deal hands to no shard is lost in no job, and one
+ * handed to two is run in each without either knowing. Only the joined records
+ * beside the whole selection show either.
+ * @param {ReadonlyArray<{ run: string, files: readonly string[] }>} selected each run's files, relative to the repository root
+ * @param {FileRecord[]} records
+ * @returns {{ run: string, file: string, records: number }[]} every selected file whose run holds no record of it, or more than one
+ */
+function notRunOnce(selected, records) {
+  return selected.flatMap(({ run, files }) => {
+    /** @type {Map<string, number>} */
+    const counts = new Map();
+    for (const record of records) {
+      if (record.run === run) counts.set(record.file, (counts.get(record.file) ?? 0) + 1);
+    }
+    return [...files]
+      .sort()
+      .map((file) => ({ run, file, records: counts.get(file) ?? 0 }))
+      .filter((found) => found.records !== 1);
+  });
+}
+
+/** @param {ReturnType<typeof notRunOnce>} found @returns {string[]} the report's lines, none for a run whose every file has its one record */
+function renderNotRunOnce(found) {
+  return found.length === 0
+    ? []
+    : [
+        "",
+        "Files without exactly one record:",
+        ...found.map(({ run, file, records }) => `- ${file}: ${records} records in the ${run} run`),
+      ];
+}
+
 /** @param {FileRecord[]} records */
 function summarise(records) {
   /** @type {Map<string, { layer: string, files: number, cases: number, durationMs: number, neverRan: number }>} */
@@ -203,8 +238,10 @@ module.exports = {
   layerOf,
   missingRuns,
   neverRan,
+  notRunOnce,
   outcomeOf,
   recordOf,
+  renderNotRunOnce,
   renderSummary,
   summarise,
 };
