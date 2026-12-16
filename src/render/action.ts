@@ -68,7 +68,11 @@ import {
   EXPRESSION_SLOT_OF_KEY,
 } from "../config/setting-projections.js";
 import { actionValueSpelling } from "../config/loader/persist-target.js";
-import { memberDomainOf, type SettingRow } from "../config/setting-table.js";
+import {
+  keyDomain,
+  memberDomainOf,
+  type SettingRow,
+} from "../config/setting-table.js";
 import { controlApply } from "../config/setting-control.js";
 import type { MemberDomain } from "../config/member-domain.js";
 import type { ExpressionSlot } from "../themes/policy.js";
@@ -646,7 +650,7 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "set-option",
-        spell: actionValueSpelling("set", action.set) ?? String,
+        spell: actionValueSpelling("set", action.set),
         key: action.set,
         stateVar,
         options: [...domain.members],
@@ -656,7 +660,7 @@ function compileAction(
       };
     }
     if ("toggleMember" in action) {
-      const domain = memberDomainOf(settings.get(action.set));
+      const domain = memberDomainOf(keyDomain(settings, action.set));
       if (domain === undefined)
         throw new Error(
           `toggleMember action "${name}" needs a multi-select setting at "${action.set}"`,
@@ -704,7 +708,7 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "persist-option",
-        spell: actionValueSpelling("persist", action.persist) ?? String,
+        spell: actionValueSpelling("persist", action.persist),
         key: action.persist,
         layer,
         stateVar,

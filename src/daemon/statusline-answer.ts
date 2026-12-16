@@ -6,7 +6,6 @@
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
-  Present,
   RequestId,
   TurnOutcome,
 } from "../renderer-interface/interface.js";
@@ -29,6 +28,7 @@ import type { FrameSeen } from "./foundations/sightings";
 import type { Collector } from "./collector.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { SessionId } from "./foundations/session-id.js";
+import type { HeardPresent } from "./heard-frames.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
 import type { Rendered, Stated } from "./stated-troubles.js";
@@ -65,7 +65,7 @@ type Ending =
   | {
       readonly kind: "answered";
       readonly turn: HostTurn;
-      readonly answer: Present;
+      readonly answer: HeardPresent;
     }
   // No frame answers: the draw threw, presented nothing, or was refused for
   // the daemon's close or the recipient's leaving.
@@ -172,10 +172,10 @@ export async function answerStatusline(
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
   // for each.
-  const settledPresents = new WeakSet<Present>();
+  const settledPresents = new WeakSet<HeardPresent>();
   const settle = (
     turn: HostTurn,
-    present: Present,
+    present: HeardPresent,
     reason: string | null,
   ): void => {
     if (settledPresents.has(present)) return;
@@ -189,7 +189,7 @@ export async function answerStatusline(
   // Typed by its initializer: the draw assigns it inside `answered`, which
   // the compiler does not follow into the catch.
   let made = null as {
-    readonly present: Present;
+    readonly present: HeardPresent;
     readonly turn: HostTurn;
   } | null;
   // [LAW:no-silent-failure] A failed lookup leaves the location unknown. The
@@ -234,10 +234,10 @@ export async function answerStatusline(
     // threw answers nothing, so its frame is refused too, though it still says
     // what the draw met. A change was the host's to perform as the turn
     // answered.
-    const drawnBy = (turn: HostTurn): Present | null => {
-      const done = (effect: Present, reason: string): void =>
+    const drawnBy = (turn: HostTurn): HeardPresent | null => {
+      const done = (effect: HeardPresent, reason: string): void =>
         settle(turn, effect, reason);
-      let drawn: Present | null = null;
+      let drawn: HeardPresent | null = null;
       for (const effect of turn.effects) {
         switch (effect.kind) {
           case "present":
@@ -396,7 +396,7 @@ export async function answerStatusline(
         failureOf(new Error(`presented no statusline frame for request ${id}`)),
         stated,
       );
-    const done = (present: Present, reason: string | null): void =>
+    const done = (present: HeardPresent, reason: string | null): void =>
       settle(ending.turn, present, reason);
     const presented = ending.answer;
     const encodeFrom = clock.monotonic();

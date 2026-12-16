@@ -36,12 +36,11 @@ import type { LogLevel } from "../utils/logger";
 import { sameDaemonEvent, type DaemonEvent } from "../utils/event-hold.js";
 import type { Pointer } from "../click/gesture";
 import type {
-  FeedFrame,
   LaneViewers,
-  PushedFrame,
   SessionViewers,
   Viewers,
 } from "../renderer-interface/interface";
+import type { HeardFeedFrame, HeardFrame } from "./heard-frames.js";
 
 // A subscriber holds the ANSI answer for its own display.
 type Delivered = (delivered: boolean) => void;
@@ -230,7 +229,7 @@ function settleWrite(write: PendingWrite, delivered: boolean): void {
 // [LAW:single-enforcer] Encode the host's structured frame once for all of
 // its subscribers. With no separate handoff there is only one presentation.
 function encodeFeed(
-  frame: FeedFrame,
+  frame: HeardFeedFrame,
   publish: PublishFrame,
   source: FrameSource,
   encode: Watched["encode"],
@@ -257,7 +256,7 @@ function encodeFeed(
         answer = {
           cells,
           json: JSON.stringify(encode[LANES[lane].encoding](cells)),
-          displayedEvents: frame.displayedEvents ?? [],
+          displayedEvents: frame.displayedEvents,
         };
         answers.set(lane, answer);
       }
@@ -590,8 +589,8 @@ export class FrameFeeds<Req> {
   // sent to each of its subscribers whose lane's answer it changed.
   took(
     renderer: RendererName,
-    frames: readonly PushedFrame[],
-    settled: (pushed: PushedFrame, delivered: boolean) => void,
+    frames: readonly HeardFrame[],
+    settled: (pushed: HeardFrame, delivered: boolean) => void,
   ): void {
     for (const pushed of frames) {
       const { session, frame } = pushed;

@@ -54,9 +54,11 @@ import { ConfigError } from "../../src/config/dsl-loader";
 import { testVerbContext, effectsOf, CLICK_VERBS } from "../helpers/click";
 import { linkClick } from "../helpers/click";
 import {
+  effectsUrl,
   encodeSegments,
   parseEffects,
   VERB_DISPATCH,
+  VERB_STEP_CONFIG,
 } from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
 import { deriveConfigActionValidators } from "../../src/config/gates/config-validators";
@@ -849,6 +851,87 @@ describe("persist action click → the config file", () => {
     durable.write(narrow.replace("globals: {},", "globals: { padding: 12 },"));
     await click(url);
     expect(globalsInFile()).toEqual({ padding: 2 });
+  });
+
+  // A persist stepper steps as a session one does: a range with no grid wraps
+  // from its bound, and one on a grid stops on it.
+  test("a persist stepper over a range with no grid wraps from its bound", async () => {
+    const { render, click } = buildPersistRuntime(SRC2);
+    const url = ownUrls(render())[2]!;
+    durable.write(SRC2.replace("globals: {},", "globals: { padding: 16 },"));
+    await click(url);
+    expect(globalsInFile()).toEqual({ padding: 0 });
+  });
+
+  test("a persist stepper over a range on a grid stops on its bound", async () => {
+    const onGrid = SRC2.replace(
+      "persist: 'padding', min: 0, max: 16, by: 1",
+      "persist: 'harmonySpread', min: 5, max: 90, by: 5",
+    );
+    const { render, click } = buildPersistRuntime(onGrid);
+    const url = ownUrls(render())[2]!;
+    durable.write(
+      onGrid.replace("globals: {},", "globals: { harmonySpread: 85 },"),
+    );
+    await click(url);
+    expect(globalsInFile()).toEqual({ harmonySpread: 90 });
+    await click(url);
+    expect(globalsInFile()).toEqual({ harmonySpread: 90 });
+  });
+
+  // A stepper may name a preset's own globals. Its field is the one the plain
+  // key names, so it steps in that field's range: off a grid it wraps, and on
+  // one it stops on the bound and takes only a step along the grid.
+  const atPreset = (field: string, stepper: string, held: number): string =>
+    SRC2.replace(
+      "persist: 'padding', min: 0, max: 16, by: 1",
+      `persist: 'presets.roomy.globals.${field}', ${stepper}`,
+    ).replace(
+      "root: 'bar',",
+      `root: 'bar', presets: { roomy: { globals: { ${field}: ${held} } } },`,
+    );
+  const SPREAD_STEPPER = "min: 5, max: 90, by: 5";
+
+  test("a persist stepper at a preset's own globals key over a range with no grid wraps from its bound", async () => {
+    const { render, click } = buildPersistRuntime(
+      atPreset("padding", "min: 0, max: 16, by: 1", 16),
+    );
+    await click(ownUrls(render())[2]!);
+    expect(durable.parsed().presets).toEqual({
+      roomy: { globals: { padding: 0 } },
+    });
+  });
+
+  test("a persist stepper at a preset's own globals key over a range on a grid stops on its bound", async () => {
+    const { render, click } = buildPersistRuntime(
+      atPreset("harmonySpread", SPREAD_STEPPER, 90),
+    );
+    await click(ownUrls(render())[2]!);
+    expect(durable.parsed().presets).toEqual({
+      roomy: { globals: { harmonySpread: 90 } },
+    });
+  });
+
+  test("a persist stepper at a preset's own globals key refuses a step off its field's grid, and leaves the file", async () => {
+    const { render, click } = buildPersistRuntime(
+      atPreset("harmonySpread", SPREAD_STEPPER, 40),
+    );
+    const [drawn] = effectsOf(ownUrls(render())[2]!);
+    // The drawn link steps by the 5 its action declares; this is that click
+    // with a delta of 3.
+    expect(drawn).toMatchObject({ verb: VERB_STEP_CONFIG });
+    expect(drawn!.args[3]).toBe("5");
+    const offGrid = effectsUrl([
+      {
+        verb: VERB_STEP_CONFIG,
+        args: drawn!.args.map((arg, at) => (at === 3 ? "3" : arg)),
+      },
+    ]);
+    const before = durable.text();
+    await expect(click(offGrid)).rejects.toThrow(
+      "step delta must be a multiple of 5, got 3",
+    );
+    expect(durable.text()).toBe(before);
   });
 
   // brandon-settings-2ov: a preset whose fragment names a field wins over
