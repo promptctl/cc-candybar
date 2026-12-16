@@ -581,7 +581,11 @@ const eventProblem = formHeldTo<Event, "kind">("kind", {
       }),
     ),
   },
-  context: { worldState: worldProblem, context: contextProblem },
+  context: {
+    worldState: worldProblem,
+    context: contextProblem,
+    startup: holdsNoText,
+  },
   "world-state": { worldState: worldProblem },
   "effect-done": {
     session: holdsNoText,
@@ -643,6 +647,7 @@ export const recordingBootProblem = heldTo<
     settingsSchema: holdsNoText,
     settingsReels: holdsNoText,
     settingsTransactions: holdsNoText,
+    juicedStartup: holdsNoText,
     locations: hostsOwn,
     region: hostsOwn,
     memoryLimitBytes: holdsNoText,
