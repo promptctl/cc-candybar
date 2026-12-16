@@ -2,17 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1131",
-      "ref": "refs/pull/1131/merge",
-      "sha": "3ecf9e6b11f6e3f6c3bffd4be63c423537adbc67",
-      "timestamp": "2026-12-16T14:33:58.015Z",
+      "version": "pr-1129",
+      "ref": "refs/pull/1129/merge",
+      "sha": "8c01ac9b09581a1aac70ece2129c91b6509dc72d",
+      "timestamp": "2026-12-16T14:36:20.893Z",
       "commits": [
         {
-          "sha": "3ecf9e6b11f6e3f6c3bffd4be63c423537adbc67",
+          "sha": "8c01ac9b09581a1aac70ece2129c91b6509dc72d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T07:32:30-07:00",
-          "message": "Merge 24ce19fdd9a1222f9a95659cc9eb282a0d29aff4 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+          "timestamp": "2026-12-16T14:34:15Z",
+          "message": "Merge d83fac9f4388dfa136f31bcc316dfcebd0b74c94 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+        },
+        {
+          "sha": "d83fac9f4388dfa136f31bcc316dfcebd0b74c94",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T07:33:51-07:00",
+          "message": "fix(render): integrate the released rendering APIs into the transitions draft\n\nBring in the dependency update from #1131. Resolve the obsolete Rich patch by taking the published packages and ask joinOwners for the actual fitted separator owners, including embedded caps.\n"
         },
         {
           "sha": "24ce19fdd9a1222f9a95659cc9eb282a0d29aff4",
@@ -22,33 +29,18 @@
           "message": "fix(render): consume the released date, frame and portable rendering APIs\n\nUse @promptctl/go-template-js 0.17.0 with @promptctl/rich-js 0.36.0. Pass the bound frame at evaluation time so shared and nested templates see the right draw. Drop both package patches, the stale peer exception and the local segmentation dependency injection.\n"
         },
         {
-          "sha": "3285998555c23184d7e40473ffa5e68ea6f6e54d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T06:55:46-07:00",
-          "message": "fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1129",
-      "ref": "refs/pull/1129/merge",
-      "sha": "daf45c33898470769d2beb6babbbce0aa5c8f423",
-      "timestamp": "2026-12-16T14:13:44.651Z",
-      "commits": [
-        {
-          "sha": "daf45c33898470769d2beb6babbbce0aa5c8f423",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T07:12:08-07:00",
-          "message": "Merge 4ef0a3dd2b5bf63f0299860a40f2c0df772cffda into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
-        },
-        {
           "sha": "4ef0a3dd2b5bf63f0299860a40f2c0df772cffda",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T07:12:02-07:00",
           "message": "feat(render): choreograph seeded handoffs between fitted bars (#1130)\n\n* feat(render): choreograph seeded handoffs between fitted bars\n\n* fix(render): separate physical impact, clearance and retained paint\n\n* fix(render): keep one impact order across partially covered rows\n\n* fix(render): choose a strike that keeps the cascade visible"
+        },
+        {
+          "sha": "3285998555c23184d7e40473ffa5e68ea6f6e54d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:55:46-07:00",
+          "message": "fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n"
         },
         {
           "sha": "3f7f736c606effd59ee28c9c3cfe0ff6f13a37dc",
@@ -343,6 +335,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1131",
+      "ref": "refs/pull/1131/merge",
+      "sha": "3ecf9e6b11f6e3f6c3bffd4be63c423537adbc67",
+      "timestamp": "2026-12-16T14:33:58.015Z",
+      "commits": [
+        {
+          "sha": "3ecf9e6b11f6e3f6c3bffd4be63c423537adbc67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T07:32:30-07:00",
+          "message": "Merge 24ce19fdd9a1222f9a95659cc9eb282a0d29aff4 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+        },
+        {
+          "sha": "24ce19fdd9a1222f9a95659cc9eb282a0d29aff4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T07:32:07-07:00",
+          "message": "fix(render): consume the released date, frame and portable rendering APIs\n\nUse @promptctl/go-template-js 0.17.0 with @promptctl/rich-js 0.36.0. Pass the bound frame at evaluation time so shared and nested templates see the right draw. Drop both package patches, the stale peer exception and the local segmentation dependency injection.\n"
+        },
+        {
+          "sha": "3285998555c23184d7e40473ffa5e68ea6f6e54d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:55:46-07:00",
+          "message": "fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n"
         }
       ]
     },
