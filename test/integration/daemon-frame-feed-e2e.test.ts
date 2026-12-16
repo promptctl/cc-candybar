@@ -289,25 +289,31 @@ const closedSummary = async (env: NodeJS.ProcessEnv, sessionId: string): Promise
   return line!;
 };
 
-// [LAW:no-ambient-temporal-coupling] A session's bar once its first transcript
-// read has ended and its renderer holds what the read left: what a case that
-// reads a feed's wake counts opens its feed on. A render is asked until its
-// bar draws nothing pending, which says nothing of a lane the bar does not
-// read, and a view tells its feed when anything in its session's world state
-// moves. So a feed opened while that read is out counts each lane the read
-// lands as a `data` wake, whatever the bar reads.
+// [LAW:no-ambient-temporal-coupling] The statusline lane's `framesOf`, for a
+// feed opened once its session has settled: its first transcript read has
+// ended and its renderer holds what the read left. What a case that measures
+// a quiet feed, by the wakes it counts or the frames it draws, gets its feed
+// from. A render is asked until its bar draws nothing pending, which says
+// nothing of a lane the bar does not read, and a view tells its feed when
+// anything in its session's world state moves. So a feed opened while that
+// read is out is woken by each lane the read lands, whatever the bar reads: a
+// `data` wake it counts, and a frame it draws ahead of the bar's own next.
 // The read's end is the daemon's own line. The render asked after it takes the
 // world state at its own slot, so the renderer holds all the read left before
-// this returns, and a delivery still queued behind it brings an equal state,
+// the feed opens, and a delivery still queued behind it brings an equal state,
 // which wakes nothing. Asked of a session that has rendered: its first request
 // is what starts the read.
-const settled = async (
-  sockPath: string,
-  env: NodeJS.ProcessEnv,
-  sessionId: string,
-  cwd: string,
-  args: string[],
-): Promise<Frame> => {
+async function settledFramesOf(
+  session: {
+    readonly sockPath: string;
+    readonly env: NodeJS.ProcessEnv;
+    readonly sessionId: string;
+    readonly cwd: string;
+    readonly args: string[];
+  },
+  during: Parameters<typeof framesOf>[2],
+): Promise<Pushed[]> {
+  const { sockPath, env, sessionId, cwd, args } = session;
   const read = `] transcript refresh sid=${valueOf(sessionId)} `;
   await loggedLines(
     env,
@@ -317,8 +323,9 @@ const settled = async (
     (ended) => ended.length > 0,
     `the end of ${sessionId}'s first transcript read`,
   );
-  return render(sockPath, sessionId, cwd, {}, args);
-};
+  await render(sockPath, sessionId, cwd, {}, args);
+  return framesOf(sockPath, sessionId, during);
+}
 
 // [LAW:no-ambient-temporal-coupling] The transcript parser a daemon here is
 // built over, with a gate a case shuts: a parse that arrives while it is shut
@@ -494,9 +501,16 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       new RegExp(`${POLLED}.*a still mark`, "su"),
     );
     let drawn = 0;
-    const frames = await framesOf(
-      sockPath,
-      "feed-still",
+    // The feed opens on a settled session, so the draws counted are the still
+    // bar's own.
+    const frames = await settledFramesOf(
+      {
+        sockPath,
+        env,
+        sessionId: "feed-still",
+        cwd: projectDir,
+        args: args("still"),
+      },
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
         const before = (await feedStats()).drawn;
@@ -550,9 +564,15 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, "feed-beat", projectDir, {}, args("beat"));
     let drawn = 0;
     let pushed = 0;
-    const frames = await framesOf(
-      sockPath,
-      "feed-beat",
+    // The feed opens on a settled session, so every draw counted is a turn's.
+    const frames = await settledFramesOf(
+      {
+        sockPath,
+        env,
+        sessionId: "feed-beat",
+        cwd: projectDir,
+        args: args("beat"),
+      },
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
         // [LAW:no-ambient-temporal-coupling] The renderer counts a draw and
@@ -603,15 +623,20 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const bar = await render(sockPath, sid, projectDir, {}, args("warned"));
     await click(sockPath, viewerLink(bar, "open")!.url);
     let drawn = 0;
-    await framesOf(sockPath, sid, async ({ received, waitFor }) => {
-      await waitFor(
-        () => bars(received).some((o) => /\[1\/1\]/u.test(textOf(o))),
-        "a frame showing the viewer",
-      );
-      const before = await feedStats();
-      await sleep(2000);
-      drawn = (await feedStats()).drawn - before.drawn;
-    });
+    // The feed opens on a settled session, so the draws counted are the
+    // viewer's own.
+    await settledFramesOf(
+      { sockPath, env, sessionId: sid, cwd: projectDir, args: args("warned") },
+      async ({ received, waitFor }) => {
+        await waitFor(
+          () => bars(received).some((o) => /\[1\/1\]/u.test(textOf(o))),
+          "a frame showing the viewer",
+        );
+        const before = await feedStats();
+        await sleep(2000);
+        drawn = (await feedStats()).drawn - before.drawn;
+      },
+    );
     // The viewer is still text: two still periods, not sixty moving ones.
     expect(drawn).toBeLessThanOrEqual(4);
   });
@@ -675,13 +700,15 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, sid, projectDir, {}, argv);
     // The feed opens on a settled session, so the wakes it counts are the
     // rewrite's.
-    await settled(sockPath, env, sid, projectDir, argv);
-    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
-      await waitFor(() => received.length > 0, "the bar before the write");
-      writeAtomic(statusFile, "red");
-      poll.sweep();
-      await waitFor(() => shows(received, "status red"), "the rewritten value");
-    });
+    const frames = await settledFramesOf(
+      { sockPath, env, sessionId: sid, cwd: projectDir, args: argv },
+      async ({ received, waitFor }) => {
+        await waitFor(() => received.length > 0, "the bar before the write");
+        writeAtomic(statusFile, "red");
+        poll.sweep();
+        await waitFor(() => shows(received, "status red"), "the rewritten value");
+      },
+    );
     expect(bars(frames).map(textOf)).toEqual([
       expect.stringContaining("status green"),
       expect.stringContaining("status red"),
@@ -1345,13 +1372,15 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, sid, cwd, {}, args("idleFeedWarning"));
     await gate.held();
     gate.open();
-    await settled(sockPath, env, sid, cwd, args("idleFeedWarning"));
-    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
-      await waitFor(
-        () => received.some((f) => shows([f], "⚠ 1")),
-        "a frame that counts the warning",
-      );
-    });
+    const frames = await settledFramesOf(
+      { sockPath, env, sessionId: sid, cwd, args: args("idleFeedWarning") },
+      async ({ received, waitFor }) => {
+        await waitFor(
+          () => received.some((f) => shows([f], "⚠ 1")),
+          "a frame that counts the warning",
+        );
+      },
+    );
     // [LAW:verifiable-goals] The feed itself first meets the warning. Only
     // its next ordinary idle draw can show the count it just recorded.
     expect(shows([frames[0]!], "⚠ 1")).toBe(false);
@@ -1489,13 +1518,11 @@ test("a file source rewritten between requests is pushed within the feed's spaci
   );
   const argv = ["cc-candybar", "--config", config];
   await render(sockPath, sid, projectDir, {}, argv);
+  let wrote = 0;
   // The feed opens on a settled session, so the wakes it counts are the
   // rewrites'.
-  await settled(sockPath, env, sid, projectDir, argv);
-  let wrote = 0;
-  const frames = await framesOf(
-    sockPath,
-    sid,
+  const frames = await settledFramesOf(
+    { sockPath, env, sessionId: sid, cwd: projectDir, args: argv },
     async ({ received, elapsed, waitFor, untilWritten }) => {
       await waitFor(() => received.length > 0, "the bar before the write");
       // [LAW:no-ambient-temporal-coupling] The watch has no ready signal, so
