@@ -51,25 +51,23 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
       i = 0;
     const widths = runs.map(() => 0);
     // [LAW:one-source-of-truth] Walk the same occupied intervals as
-    // xterm's translateToString. A widened cell owns its trailing column.
-    for (let from = 0; from < row.length; ) {
-      const cell = row.getCell(from)!;
+    // xterm's translateToString. A widened cell owns its trailing column,
+    // and a standalone mark consumes a buffer slot even at zero ink width.
+    for (let column = 0; column < row.length; ) {
+      const from = column;
+      const cell = row.getCell(column)!;
+      column += cell.getWidth() || 1;
       const text = cell.getChars();
-      if (!text) {
-        from++;
-        continue;
-      }
+      if (!text) continue;
       // DECAWM is off. Only the last column can be overwritten. Align its
       // final write from the right, since trailing wide characters may be
       // refused. No discarded write contributes a glyph or a hit target.
       if (from === cols - 1 && offset + text.length < length) offset = written.join("").lastIndexOf(text);
       while (offset >= ends[i]!) i++;
       const run = runs[i]!;
-      const to = from + cell.getWidth();
-      line.push({ row: y, offset, from, to, text, run });
+      line.push({ row: y, offset, from, to: column, text, run });
       offset += text.length;
-      widths[i]! += cell.getWidth();
-      from = to;
+      widths[i]! += column - from;
     }
     function place(groups: readonly (Cell | Fragment)[]) {
       let x = 0,
