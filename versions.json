@@ -2,45 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1131",
-      "ref": "refs/pull/1131/merge",
-      "sha": "1d779ca2a4b2287fcae919e2ce4fa05bd3b26e3f",
-      "timestamp": "2026-12-16T17:25:55.277Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "49c9049216ef4cc1cd75d59e8f7b108f983e5364",
+      "timestamp": "2026-12-16T17:37:57.631Z",
       "commits": [
         {
-          "sha": "1d779ca2a4b2287fcae919e2ce4fa05bd3b26e3f",
+          "sha": "49c9049216ef4cc1cd75d59e8f7b108f983e5364",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T17:24:14Z",
-          "message": "Merge a55e291062a0d346c9aa62df1bc95f4698e8b49f into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
-        },
-        {
-          "sha": "a55e291062a0d346c9aa62df1bc95f4698e8b49f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:24:07-07:00",
-          "message": "fix(window): redraw before exposing an older glyph on a refused refit\n"
-        },
-        {
-          "sha": "95ddc7f2f81bee82a99a90da36c6504eae069737",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:19:24-07:00",
-          "message": "fix(render): bind template clocks once and retain WebKit frames across reflow\n\nAdapt Rich animation functions at registration so existing template evaluation and clock diagnostics keep working. Let the fitted palette own the accepted frame and reinstall it during reflow, including after a temporary collapse. Use Rich's boundaries for WebKit glyph slots and verify both resize sequences against the recorded presentation log.\n"
-        },
-        {
-          "sha": "24ce19fdd9a1222f9a95659cc9eb282a0d29aff4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T07:32:07-07:00",
-          "message": "fix(render): consume the released date, frame and portable rendering APIs\n\nUse @promptctl/go-template-js 0.17.0 with @promptctl/rich-js 0.36.0. Pass the bound frame at evaluation time so shared and nested templates see the right draw. Drop both package patches, the stale peer exception and the local segmentation dependency injection.\n"
-        },
-        {
-          "sha": "3285998555c23184d7e40473ffa5e68ea6f6e54d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T06:55:46-07:00",
-          "message": "fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n"
+          "timestamp": "2026-12-16T10:36:22-07:00",
+          "message": "fix(render): use released template and rendering APIs without local patches (#1131)\n\n* fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n\n* fix(render): consume the released date, frame and portable rendering APIs\n\nUse @promptctl/go-template-js 0.17.0 with @promptctl/rich-js 0.36.0. Pass the bound frame at evaluation time so shared and nested templates see the right draw. Drop both package patches, the stale peer exception and the local segmentation dependency injection.\n\n* fix(render): bind template clocks once and retain WebKit frames across reflow\n\nAdapt Rich animation functions at registration so existing template evaluation and clock diagnostics keep working. Let the fitted palette own the accepted frame and reinstall it during reflow, including after a temporary collapse. Use Rich's boundaries for WebKit glyph slots and verify both resize sequences against the recorded presentation log.\n\n* fix(window): redraw before exposing an older glyph on a refused refit"
         }
       ]
     },
@@ -414,21 +386,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T05:34:29-07:00",
           "message": "fix: correct guide and renderer defects found reviewing #1120\n\nTracks candybar-live-bar-61r6.9j2\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5c9f1f3d3bb78503a8356b777cadfa5313ec7df1",
-      "timestamp": "2026-12-16T12:23:52.650Z",
-      "commits": [
-        {
-          "sha": "5c9f1f3d3bb78503a8356b777cadfa5313ec7df1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T05:22:38-07:00",
-          "message": "docs(site): try and customize Candybar layouts on GitHub Pages (#1120)\n\n* docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n\n* test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n\n* fix(site): keep replay totals, row edits and exports tied to the applied configuration\n\n* fix(preview): wait for a rendered bar when the daemon is starting or busy\n\n* fix(pages): preserve local links and SVG icons on versioned deployments\n\n* feat(site): inspect a single live bar, try release workflows and browse rendered guides\n\nRun the same browser daemon for frames, clicks, ANSI and portable file-backed examples. Build version-relative HTML and raw reference files from the checked Markdown. Reuse the new per-file diagnostics when preflighting edits.\n\n* fix(site): keep each recipe reproducible and verify the files it actually loads\n\nMake status snapshots distinguish missing probes, older releases, launch failures and signals. Restore each recipe’s own sample data and keep controls on one display. Resolve example plugins through real file discovery and give independent browser scenarios independent probes.\n\n* feat(site): follow local Claude Code and run a tool-using Qwen release check in the browser\n\nDrive Candybar from observed model and tool events. Bundle a loopback-only reader for one selected transcript, run Qwen in an on-demand WebGPU worker and export its tested rollout rule.\n\nTracks candybar-docs-1n9k.ap4\n\n* fix(site): isolate active transcript totals and preserve readings on navigation\n\n* feat(site): put a ticket site, xterm.js and live Candybar monitor beside local Qwen\n\nLet the visitor direct a local coding session with a single support ticket. Serve the saved HTML through the same app as the Node kit, track probes and test results independently, and show edits in a read-only source pane.\n\n* fix(site): keep Afterglow readings faithful to the served page and completed edits\n\nResolve anchor destinations from parsed HTML in the preview and standalone kit. Start observations independently of the terminal, keep rejected generations in token totals, and only finish tools that returned. Exercise the production session from boot to exported HTML.\n\n* fix(site): fit the xterm prompt on phones and serve the poster with relative styles\n\n* feat(site): inspect live placements and reproduce their source, data and actions (candybar-live-bar-61r6.wla)\n\n* feat(site): guide the first visit and load Qwen without inference (candybar-live-bar-61r6.y8x)\n\n* feat(site): dispatch named project actions and open boot logs from Candybar (candybar-live-bar-61r6.bdf)\n\n* feat(service): probe the live health route from its own reading (candybar-live-bar-61r6.1wl)\n\n* feat(service): disclose latest results and rerun tests against the saved page (candybar-live-bar-61r6.6ft)\n\n* feat(site): interrupt Qwen from its activity and discard stale drafts (candybar-live-bar-61r6.wt6)\n\n* feat(service): manage the HTTP listener from the process reading (candybar-live-bar-61r6.7en)\n\n* feat(site): restore the previous saved page independently from bar settings (candybar-live-bar-61r6.ufj)\n\n* feat(site): show the current tool and its actual result without rerunning it (candybar-live-bar-61r6.1pk)\n\n* feat(site): explain reported context and session usage on the live bar (candybar-live-bar-61r6.5w6)\n\n* fix(site): render Candybar below the prompt in one xterm and verify its installed controls\n\nUse the committed terminal cells for actions and inspection. Preserve multiline input through background writes and reflow, and let Tab leave the prompt. Key browser assets to each Pages deployment.\n\nKeep dependent placements and plugin instructions in copied configs. Publish the service state only after binding the listener, retaining boot evidence and control on failure. Cover actual xterm output and an occupied port in the exported kit.\n\ncandybar-live-bar-61r6\n\n* fix(site): reflect GPU availability and model state when replaying the tour (candybar-live-bar-61r6.y8x)\n\n* test(window): record the pointer trail in the WebKit task that paints it\n\nThe trail fades in 580 ms. A pixel probe could see the path while a later trip through the native bridge captured an empty canvas. Step the pending frame and verify both the path and the replay checkpoint in the same call, with local cleanup.\n\n* feat(site): start a three-step tour on demand over a full-width terminal\n\nThe first click belongs to the workspace, including the embedded site. Anchor four labels to the live panes and Candybar cells. Keep the app and source side by side beneath one terminal, fit the two-row statusline at 96 columns, and cover the installed service readings. (candybar-live-bar-61r6.y8x)\n\n* fix(site): wait for the live bar and fit the opening transcript at narrow widths\n\nKeep the workspace map reachable only with a committed terminal frame, anchor the arrow in the visible pane, and preserve an inspection when the tour closes. Count the opening rows with the prompt layout so large text does not push the support ticket into scrollback.\n\ncandybar-live-bar-61r6.y8x\n\n* feat(site): open Afterglow from a single workspace toolbar\n\nKeep the running site and xterm mounted as the green light opens the homepage. Red shows the model download on hover and becomes reset once ready. Yellow controls the tour, with a first-visit invitation pinned by cookie. Inspect names targets in place while details stay below the window.\n\ncandybar-live-bar-61r6.y8x\n\n* fix(site): keep inspection and floating terminal actions on their targets\n\nPreserve the tour during inspection, use the live control names and limit the download gesture to the red light in the toolbar. Measure Candybar targets in the scrolled terminal and leave Escape to the page.\n\nRefs candybar-live-bar-61r6.y8x\n\n* feat(site): launch Afterglow into a full-height terminal with floating project tabs\n\nKeep the prompt and Candybar at the bottom as xterm reflows. Share the live project and terminal between the workspace and maximized preview, with contextual stoplights and a single launch gesture.\n\nRefs candybar-live-bar-61r6.y8x\n\n* feat(web): drive Qwen with the live WebKit window and reusable motion from service readings\n\nUse the fitted renderer for the bar and its gestures, reserve its rows in xterm and retain color-only samples. Attach measured progress, completed calls and changed observations to the same placements in the installed window and the guide. Keep labels usable without animation.\n\n* fix(web): animate Deal on first use and honor reduced motion\n\nStart the guide with transitions enabled unless the browser asks to reduce motion. Keep explicit picks and the installed defaults. Share the display receipt with the renderer, fit the overlay through reflow, and retain only visible interactions.\n\n* Notify Candybar of browser file writes without waiting for the next poll\n\n* Drive the existing Qwen terminal from the Juiced feed and inspect accepted cells\n\n* Keep browser motion in OKLCH through Display P3 presentation\n\n* Show measured ANSI progress and animate changed readings on the accepted frame clock\n\n* Guide the live comparison and verify that ANSI and Inspect can change independently\n\n* Capture the native WebKit checkpoint in the same task that verifies panel ownership\n\nA covered sibling could become ready after the poll but before a second probe saved its first frame. Take the snapshot only on a successful observation and keep the replay checks strict."
         }
       ]
     },
