@@ -13,6 +13,7 @@ import {
   configEffectOutcome,
   performChanges,
 } from "../../src/daemon/effect-interpreter";
+import { NO_FINISH, writeConfigFile } from "../../src/daemon/file-rewrites";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import {
   PROTOCOL_VERSION,
@@ -35,6 +36,7 @@ import { readTextIfPresent } from "../../src/utils/regular-text";
 import { sendDaemonRequest } from "../../scripts/lib/daemon/wire";
 import { hostOf } from "../../scripts/lib/host";
 import { click, drawnLink, linkTo, render } from "../helpers/daemon-e2e";
+import { NO_HOME, NO_RECOVERY } from "../helpers/file-rewrites";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { testDir } from "../helpers/test-end";
@@ -306,11 +308,17 @@ describe("a layer's changes land over a file edited by hand since the click read
           },
         ],
         NO_ANSWERS,
+        // No snapshot is handed in, so the landing proves no chain and loads
+        // none against a home.
         {
           path: () => user,
           repoDir: () => null,
           readText: readTextIfPresent,
         },
+        writeConfigFile,
+        NO_FINISH,
+        NO_RECOVERY,
+        NO_HOME,
       ),
     );
   }
