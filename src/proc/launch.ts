@@ -1355,7 +1355,16 @@ export function createLauncher(
       inherited: owner.inherited,
       signal: owner.signal,
       stats: owner.stats,
-      observeWarnings: owner.observeWarnings,
+      // [LAW:single-enforcer] The one call of the owner's sink, as a task of
+      // the clock, so what it throws is the clock's to report. The launcher
+      // warns from inside Node's own callbacks, and Node counts a child's close
+      // only once every `error` and `exit` listener has returned: a throw that
+      // reached Node there would cost the child its `close`, which `settled`
+      // waits on.
+      observeWarnings: (change) =>
+        clock.detach(`${change.kind} warning`, () =>
+          owner.observeWarnings(change),
+        ),
       clock,
     },
 
