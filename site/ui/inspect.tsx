@@ -1,9 +1,8 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import type { Guide, Plugin, Reading } from "../guide-api";
+import type { Guide, Plugin, Reading, Display } from "../guide-api";
 import { download } from "./download";
 import { examples } from "./feeds";
 import catalog from "../catalog.json";
-import type { Display } from "../guide-api";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 
 const workspace = {
@@ -147,23 +146,34 @@ function Source({
         </dd>
         {motion && (
           <>
-            <dt>WebKit</dt>
+            <dt>Motion</dt>
             <dd>
               {motion.signal && (
                 <>
-                  Sweep on change · {motion.signal.name} = {motion.signal.value}.{" "}
+                  Change · {motion.signal.name} = {motion.signal.value}.{" "}
                 </>
               )}
               {motion.light?.kind === "fill" && (
                 <>Meter · {Number((motion.light.fraction * 100).toFixed(2))}% filled. </>
               )}
-              {motion.light?.kind === "flow" && <>Activity band · beat {motion.light.beat}. </>}
+              {motion.light?.kind === "flow" && <>Activity · beat {motion.light.beat}. </>}
               {motion.trace && (
                 <>
                   Tool path → {motion.trace.target} · {motion.trace.result}.{" "}
                 </>
               )}
-              The terminal keeps the text and controls. The web surface adds light over these cells.
+              {(motion.signal || motion.trace) && (
+                <>
+                  WebKit adds a sweep or tool path. Juiced briefly lights the changed reading with transitions
+                  on.{" "}
+                </>
+              )}
+              {motion.light && (
+                <>
+                  For ANSI, use <code>gauge</code> for a measured value or <code>rendererSpinner</code> for
+                  ongoing work.
+                </>
+              )}
             </dd>
           </>
         )}

@@ -1373,7 +1373,9 @@ export function drawDsl(
     revision: registry.stateRevision(),
     width: drawOpts.width,
   };
-  const record = beginRecord(source, returnedBy);
+  const returned = (id: string, lines: readonly RenderedLine[]) =>
+    returnedBy(id, lines, selection.drawingRenderer);
+  const record = beginRecord(source, returned);
   const previous = selection.record;
   const last = recordFrom(previous ?? null, source);
   const wrapped = new Map<LaidCell, readonly number[]>();
@@ -1460,7 +1462,7 @@ export function drawDsl(
       transitions,
       source,
       last,
-      returned: returnedBy,
+      returned,
       hold: (line) => heldLine(line, previous?.sizes),
     },
     flash,

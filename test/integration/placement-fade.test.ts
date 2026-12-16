@@ -9,7 +9,7 @@ import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { plainOf, textOf, type Frame as DrawnFrame, type Run } from "../../src/render/frame";
+import { composeBar, plainOf, textOf, type Frame as DrawnFrame, type Run } from "../../src/render/frame";
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import {
   DEFAULT_TERMINAL_THEME,
@@ -109,7 +109,7 @@ function renderer(
     render: (
       { shown, when }: Frame,
       effects: SessionEffects<RenderedLine>,
-      selection: { transitions?: boolean; bar?: EffectName } = {},
+      selection: { transitions?: boolean; bar?: EffectName; drawingRenderer?: "juiced" } = {},
     ): DrawnFrame =>
       drawPayload(
         cfg,
@@ -120,6 +120,7 @@ function renderer(
         when,
         opts,
         selectionFor(cfg, {
+          ...(selection.drawingRenderer && {drawingRenderer:selection.drawingRenderer}),
           effect: decidedEffect(selection.bar ?? "none"),
           effects,
           ...(selection.transitions !== undefined && {
@@ -517,4 +518,41 @@ describe("a session's state revision moves with every change to it, whoever writ
     undoOf(history, SID_S, NO_LAYERS);
     expect(state.revision(SID_S)).not.toBe(before);
   });
+});
+
+test.each([
+  '{{ webSignal "tests" (printf "%v" .shown) }}',
+  '{{ if .shown }}{{ webTrace "7" "tests" "pass" }}{{ end }}',
+  '{{ webTrace "7" "tests" "pass" }}{{ webSignal "tests" (printf "%v" .shown) }}',
+])("a changed reading fades once in Juiced at a stable width — %s", (mark) => {
+  const cfg = parseAndValidate("<reading>", `{
+    globals: { juicedSpeed: "5x" },
+    variables: { shown: { kind: "input", path: "shown", type: "boolean", default: false } },
+    segments: { result: { template: '${mark}Tests ✓', bg: "success" } },
+    root: "result",
+  }`, undefined, DEFAULT_DSL_CONFIG);
+  const view = renderer(cfg);
+  const fx = new SessionEffects<RenderedLine>("s");
+  const draw = (s: number, on: boolean, transitions = true) =>
+    view.render({ shown: on, when: at(s) }, fx, { transitions, drawingRenderer: "juiced" });
+  try {
+    const base = draw(0, false);
+    const changed = draw(1, true);
+    const rewound = draw(0, true);
+    expect(composeBar(rewound)).toBe(composeBar(changed));
+    const halfway = draw(1.3, true);
+    const settled = draw(2, true);
+    expect(textOf(changed)).toContain("Tests ✓");
+    expect(textOf(halfway)).toBe(textOf(changed));
+    // Compare what a terminal actually prints. Inspect keeps the new reading
+    // after the change has settled, even when the ANSI is back at rest.
+    expect(composeBar(changed)).not.toBe(composeBar(halfway));
+    expect(composeBar(halfway)).not.toBe(composeBar(settled));
+    expect(composeBar(settled)).toBe(composeBar(base));
+    expect(settled.nextChange).toBe(Infinity);
+    expect(draw(3, true).rows).toEqual(settled.rows);
+    expect(composeBar(draw(4, false, false))).toBe(composeBar(base));
+  } finally {
+    view.dispose();
+  }
 });

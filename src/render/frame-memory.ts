@@ -15,6 +15,7 @@
 // roots, so a frame compared against the other's would fade and dissolve
 // what only one of them draws.
 
+import type { WebMotion } from "../bar-window/motion.js";
 import type { AnimationTime } from "../utils/instant.js";
 import type { ColorRgba, Effect, TransitionName } from "@promptctl/rich-js";
 
@@ -42,6 +43,9 @@ export interface Drawing<Line> {
   readonly own: readonly Line[];
   readonly opened: boolean;
   readonly ground: ColorRgba;
+  // The observation a terminal placement last displayed, independent of
+  // changing counters or the intermediate frames of a tool call.
+  readonly observation?: WebMotion | undefined;
 }
 
 // [LAW:types-are-the-program] The lines a placement returned, divided: what

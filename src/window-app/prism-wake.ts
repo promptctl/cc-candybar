@@ -1,5 +1,5 @@
 import { Oklch } from "@promptctl/rich-js";
-import { motionContext, ramp } from "./motion-ink.js";
+import { motionContext, ramp } from "./paint.js";
 
 const strands = [
   new Oklch(0.86, 0.18, 205),

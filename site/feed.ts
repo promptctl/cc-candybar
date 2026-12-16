@@ -26,6 +26,7 @@ export function followTerminal(
     release = resolve;
   });
   let queued: Parameters<Subscriber["frame"]>[1] | undefined;
+  let writing: typeof queued;
 
   // [LAW:no-ambient-temporal-coupling] Replace only the queued picture.
   // Once xterm takes the bytes its own callback owns that one receipt.
@@ -36,6 +37,9 @@ export function followTerminal(
     latest = picture;
     queued = receipt;
     previous?.(false);
+    // The error is presented immediately, outside the xterm queue. Retire
+    // the older write before it can acknowledge over the error.
+    if (picture instanceof Error) writing?.(false);
     if (first) release();
     else changed();
   }
@@ -59,6 +63,7 @@ export function followTerminal(
       let receipt: typeof queued = done;
       function settle(delivered: boolean) {
         if (queued === settle) queued = undefined;
+        if (writing === settle) writing = undefined;
         const complete = receipt;
         receipt = undefined;
         complete?.(delivered && active);
@@ -68,7 +73,10 @@ export function followTerminal(
           cells,
           ansi: () => reply.output,
           beginWrite() {
-            if (queued === settle) queued = undefined;
+            if (queued === settle) {
+              writing = settle;
+              queued = undefined;
+            }
           },
           commit: () => settle(true),
         },
@@ -88,6 +96,7 @@ export function followTerminal(
       active = false;
       leave();
       queued?.(false);
+      writing?.(false);
       release();
     },
   };

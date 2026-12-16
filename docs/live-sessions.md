@@ -64,7 +64,19 @@ Here is the context meter in the service kit. Use it inside a segment that has a
 
 `webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
 
-These helpers draw over the fitted segment in the WebKit window. They add no characters to a terminal. Keep the text alongside them for terminal users and readers who reduce motion.
+WebKit draws the light over a fitted segment. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
+
+### Animate an ANSI statusline
+
+This segment expects a service plugin that reports a label, a busy flag and an optional loading fraction between 0 and 1. The gauge shows measured progress. The spinner runs only during work without a known total on a pushed terminal. Both keep a fixed number of columns as the values change.
+
+```json5
+{
+  template: '{{ $ansi := and (eq .drawing.by "feed") (ne .drawing.surface "window") }}{{ $move := and $ansi .transitions.effective }}{{ with .plugins.service.data.agent }}{{ if and $ansi (hasKey . "fraction") }}{{ gauge .fraction 1 8 "█" "░" }} {{ else if and $move .busy }}{{ rendererSpinner }} {{ end }}{{ .label }}{{ end }}',
+}
+```
+
+Enable `globals.transitions` for a brief change of background when a `webSignal` value changes or a new `webTrace` call returns. The same templates work in Juiced and the tmux pane. Use the result as the signal value, leaving the sample count in the text. A second 503 then updates the count quietly. Choose **⌖** and select Qwen’s activity to copy the full template with its Stop and Undo actions.
 
 ### Trace a tool result
 

@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef } from "react";
 import { Oklch } from "@promptctl/rich-js";
-import { ramp, motionContext } from "./motion-ink.js";
-import { motionOf, type WebMotion } from "../bar-window/motion.js";
+import { ramp, motionContext } from "./paint.js";
+import {
+  motionOf,
+  signalChanged,
+  type WebMotion,
+} from "../bar-window/motion.js";
 
 import { TRACE_MS, traceCall, type Rect } from "./tool-trace.js";
 
@@ -236,11 +240,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
             : (prior?.sent ?? -Infinity);
         if (signal.trace) returned.set(signal.key, signal.trace.id);
         const priorSignal = prior?.reading.signal;
-        const changed =
-          signal.signal &&
-          priorSignal &&
-          priorSignal.name === signal.signal.name &&
-          priorSignal.value !== signal.signal.value;
+        const changed = signalChanged(priorSignal, signal.signal);
         const wash = changed
           ? { at: now, from: prior?.background }
           : priorSignal && priorSignal.name === signal.signal?.name

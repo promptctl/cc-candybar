@@ -13,6 +13,17 @@ export interface WebMotion {
     | { kind: "fill"; fraction: number }
     | { kind: "flow"; beat: number };
 }
+// [LAW:one-source-of-truth] Sample counts may change while the observed
+// outcome holds. A different named signal starts a new baseline.
+export function signalChanged(
+  before: WebMotion["signal"],
+  after: WebMotion["signal"],
+): boolean {
+  return (
+    !!before && before.name === after?.name && before.value !== after.value
+  );
+}
+
 export function motionOf(run: object): WebMotion | undefined {
   return (run as { [motionKey]?: WebMotion })[motionKey];
 }

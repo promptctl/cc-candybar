@@ -8,14 +8,16 @@
 // origin, the row effects rich-js has already measured, and the previous
 // placements a transition compares with or replays as it dissolves.
 
-import type { WebMotion } from "../bar-window/motion.js";
+import { signalChanged, type WebMotion } from "../bar-window/motion.js";
 import {
   Animation,
   DEFAULT_TERMINAL_THEME,
+  Oklch,
   EFFECT_CATALOGUE,
   Effected,
   TerminalTheme,
   Timeline,
+  tween,
   confined,
   layered,
   type ColorRgba,
@@ -478,6 +480,33 @@ function closingFlash(
   return () => idle;
 }
 
+// [LAW:one-source-of-truth] Fade a changed reading toward its new
+// background. Keep its label visible throughout and stop scheduling at rest.
+function readingFade(since: AnimationTime): Passage {
+  // Like a placement fade this runs on the configured animation clock.
+  const fade = tween(0.28, 0, {
+    seconds: 3.6, // 720 ms at the standard 5x pushed speed.
+    ease: (p) => 1 - (1 - p) ** 2,
+  });
+  const rise = Animation.map(fade, (strength): CellFrame => {
+    return (look, { pair }) => {
+      if (!strength || pair.terminal.bg) return look;
+      const bg = Oklch.fromRgba(look.bg);
+      const pole = Oklch.fromRgba(look.fg).l < bg.l ? 1 : 0;
+      return {
+        ...look,
+        bg: bg.mix(new Oklch(pole, 0, bg.h), strength).toRgba(),
+      };
+    };
+  });
+  return {
+    name: "fade",
+    since,
+    done: (t) => fade.validUntil(t) === Infinity,
+    effect: () => rise,
+  };
+}
+
 // [LAW:types-are-the-program] A session's motion as its last kept frame left
 // it: one value a frame reads and returns its successor of. It is the
 // session's, not a surface's: every surface of a session animates in phase.
@@ -692,17 +721,20 @@ export class SessionEffects<Line> {
       id: string,
       drawing: Drawing<Line>,
       last: Placed<Line> | undefined,
-    ): Placed<Line> => ({
-      drawing,
-      passage:
-        before === null
-          ? null
-          : last === undefined || last.passage?.name === "dissolve"
-            ? begin("fade", id, drawing)
-            : last.passage !== null && !over(last.passage)
-              ? last.passage
-              : null,
-    });
+    ): Placed<Line> => {
+      if (before === null) return { drawing, passage: null };
+      if (!last || last.passage?.name === "dissolve")
+        return { drawing, passage: begin("fade", id, drawing) };
+      const was = last.drawing.observation;
+      const now = drawing.observation;
+      if (
+        signalChanged(was?.signal, now?.signal) ||
+        (now?.trace && now.trace.id !== was?.trace?.id)
+      )
+        return { drawing, passage: readingFade(at) };
+      const passage = last.passage;
+      return { drawing, passage: passage && !over(passage) ? passage : null };
+    };
     const gone = (
       id: string,
       last: Placed<Line> | undefined,

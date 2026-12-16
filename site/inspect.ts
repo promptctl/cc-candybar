@@ -30,6 +30,14 @@ interface Trace {
 const origin = Symbol("placement");
 type Traced = Run & { [origin]?: Trace };
 
+// A sampling clock moves without changing the plugin reading.
+function observation(run: object) {
+  const motion = motionOf(run);
+  if (!motion) return;
+  const { clock: _clock, ...reading } = motion;
+  return reading;
+}
+
 // [LAW:one-source-of-truth] Equal printed bytes may belong to different
 // placements. A change to an inspected setting also merits a new picture.
 export function sameOrigins(before: Frame<string>, after: Frame<string>) {
@@ -43,9 +51,11 @@ export function sameOrigins(before: Frame<string>, after: Frame<string>) {
           const a = (run as Traced)[origin];
           const b = (next[x] as Traced)[origin];
           return (
+            compareStructural(run.region, next[x]!.region) &&
             a?.config === b?.config &&
-            a?.placement.id === b?.placement.id &&
-            compareStructural(a?.settings, b?.settings)
+            compareStructural(a?.placement, b?.placement) &&
+            compareStructural(a?.settings, b?.settings) &&
+            compareStructural(observation(run), observation(next[x]!))
           );
         })
       );
@@ -121,7 +131,7 @@ export function fragments(
               name,
               id,
               preset,
-              motion: motionOf(run),
+              motion: observation(run),
               value: "",
               links: [],
               explain: () => explain(trace, source, tree),
