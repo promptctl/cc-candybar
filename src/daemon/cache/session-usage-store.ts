@@ -119,30 +119,44 @@ export const TRANSCRIPT_LISTING: TranscriptListing = {
 const SPEED_RING_CAPACITY = 64;
 
 function speedSampleOf(
-  { usage, turnOpen }: SessionRecord,
+  { sums, turnOpen }: SessionRecord,
   atMs: number,
 ): SpeedSample {
   // Prompt-side = raw input plus both cache lanes (all tokens fed to the model);
   // output = generated. total = the same sum the store's `tokens` projection
-  // uses, so `total === input + output`. [LAW:one-source-of-truth] The empty
-  // session states no breakdown; its sample counts zero.
-  const b = usage.tokenBreakdown ?? emptyBreakdown();
+  // uses, so `total === input + output`. A session no response is folded for
+  // counts zero.
+  const b = sums.breakdown;
   const input = b.input + b.cacheCreation + b.cacheRead;
   const output = b.output;
   return { input, output, total: input + output, atMs, turnOpen };
 }
 
+// [LAW:types-are-the-program] What a session's files sum to, as the store
+// holds it: every sum a number, zero for a session no response is folded for.
+// The nulls the `session` payload states for that session are its
+// projection's (usageFrom), so the store's own readers of the sums ask
+// nothing.
+interface SessionSums {
+  // Responses whose usage is folded.
+  readonly responses: number;
+  // Those of them no price was found for, which `cost` leaves out.
+  readonly unpriced: number;
+  readonly cost: number;
+  readonly breakdown: TokenBreakdown;
+}
+
 interface SessionRecord {
   // [LAW:one-source-of-truth] `files` is canonical (main transcript + agent
   // sidechains, each its own incremental FileFold, which carries the lines it
-  // dropped); `usage`/`days` are derived beside mergeFolds and re-synced on
+  // dropped); `sums`/`days` are derived beside mergeFolds and re-synced on
   // every ingest — the single writer.
   files: Map<string, Folded<FileFold>>;
   // Each sidechain whose first line cannot say whose it is, which no file in
   // `files` stands for. Kept so the record that replaces this one logs only
   // the ones it adds.
   unowned: readonly UnownedSidechain[];
-  usage: TranscriptUsage;
+  sums: SessionSums;
   days: DayLedgers;
   turnOpen: boolean;
   // The main transcript's stamp at the fold, null while none has been read.
@@ -247,16 +261,19 @@ function emptyBreakdown(): TokenBreakdown {
 }
 
 // [LAW:types-are-the-program] A session nothing has been folded for, built
-// fresh for each slot: no transcript read, so no stamp and no path.
-const emptyRecord = (): SessionRecord => ({
-  files: new Map(),
-  unowned: [],
-  usage: EMPTY_USAGE,
-  days: new Map(),
-  turnOpen: false,
-  transcriptStamp: null,
-  transcriptPath: null,
-});
+// fresh for each slot: no transcript read, so no stamp and no path, and its
+// sums and days are the merge of no files.
+const emptyRecord = (): SessionRecord => {
+  const files = new Map<string, Folded<FileFold>>();
+  return {
+    files,
+    unowned: [],
+    ...mergeFolds(files),
+    turnOpen: false,
+    transcriptStamp: null,
+    transcriptPath: null,
+  };
+};
 
 function addBreakdown(into: TokenBreakdown, add: TokenBreakdown): void {
   into.input += add.input;
@@ -424,38 +441,44 @@ function lossLines(prior: SessionRecord, record: SessionRecord): string[] {
 }
 
 // [LAW:effects-at-boundaries] Pure merge of a session's file folds into the
-// derived record shape the read path serves. `entries === 0` across all files is
-// the empty session (all-null TranscriptUsage, whose fields the payload drops) — the
-// same distinction the old `entries.length === 0` arm carried.
+// sums and days its record holds.
 function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
-  usage: TranscriptUsage;
+  sums: SessionSums;
   days: DayLedgers;
 } {
-  let count = 0;
+  let responses = 0;
   let unpriced = 0;
   let cost = 0;
-  const bd = emptyBreakdown();
+  const breakdown = emptyBreakdown();
   const draft = new DayLedgersDraft();
   for (const { value: f } of files.values()) {
-    count += f.entries;
+    responses += f.entries;
     for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
-    addBreakdown(bd, f.breakdown);
+    addBreakdown(breakdown, f.breakdown);
     draft.union(f.days);
   }
-  const days = draft.done();
-  if (count === 0) return { usage: EMPTY_USAGE, days };
-  const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
+  return { sums: { responses, unpriced, cost, breakdown }, days: draft.done() };
+}
+
+// [LAW:one-source-of-truth] The `session` payload's reading of a session's
+// sums, and the one place a sum becomes a null: a session no response is
+// folded for states no totals, which is not totals of zero, and the payload
+// drops each field of it.
+function usageFrom(sums: SessionSums): TranscriptUsage {
+  const { responses, unpriced, cost, breakdown } = sums;
+  if (responses === 0) return EMPTY_USAGE;
   return {
-    usage: {
-      // A session none of whose responses could be priced has no cost to
-      // state, which is not a cost of nothing.
-      calculatedCost: count > unpriced ? cost : null,
-      unpriced,
-      tokens,
-      tokenBreakdown: bd,
-    },
-    days,
+    // A session none of whose responses could be priced has no cost to
+    // state, which is not a cost of nothing.
+    calculatedCost: responses > unpriced ? cost : null,
+    unpriced,
+    tokens:
+      breakdown.input +
+      breakdown.output +
+      breakdown.cacheCreation +
+      breakdown.cacheRead,
+    tokenBreakdown: breakdown,
   };
 }
 
@@ -667,11 +690,11 @@ export class SessionUsageStore {
     return {
       // [LAW:no-silent-failure] A failed transcript parse flows out as
       // `failed`; an unknown or empty session is the empty record, whose
-      // all-null totals the payload drops one by one, so the hook's cost
-      // still lands over a session with no record.
+      // totals read all null and the payload drops one by one, so the hook's
+      // cost still lands over a session with no record.
       usage: async () => {
         const record = await refresh.record;
-        return record.kind === "ok" ? ok(record.value.usage) : record;
+        return record.kind === "ok" ? ok(usageFrom(record.value.sums)) : record;
       },
       speed: (nowMs) => this.observed(sessionId, refresh, nowMs),
     };
@@ -686,7 +709,7 @@ export class SessionUsageStore {
     if (slot === undefined) return PENDING;
     const failure = slot.failure.get();
     if (failure !== null) return failed(failure, "read");
-    return ok(slot.record.usage);
+    return ok(usageFrom(slot.record.sums));
   }
 
   // A refresh's ingest of its session, whose outcome the session's slot keeps
