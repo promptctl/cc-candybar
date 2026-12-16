@@ -1,8 +1,0 @@
-// These percentages warn about the 5-hour window. They do not change your plan.
-{
-  globals: { palette: 'dracula' },
-  root: { v: [
-    { h: ['model', 'session', 'context'] },
-    { h: [{ seg: 'block', settings: { warnAt: 70, errorAt: 90 } }, 'weekly', 'burnrate'] },
-  ] },
-}
