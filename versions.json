@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1141",
-      "ref": "refs/pull/1141/merge",
-      "sha": "d7f05d68a053b2b7b236539be9cee0cd2c160e17",
-      "timestamp": "2026-12-16T21:03:18.885Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b54aab888b98e589bfec129eb3c8471523a7b29d",
+      "timestamp": "2026-12-16T21:06:49.577Z",
       "commits": [
         {
-          "sha": "d7f05d68a053b2b7b236539be9cee0cd2c160e17",
+          "sha": "b54aab888b98e589bfec129eb3c8471523a7b29d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T21:01:42Z",
-          "message": "Merge 6de60a67260ba4187c159c4bb8f85478189d5419 into e319829e3732145dcc1f9c69f86964cb8c9ae357\n"
-        },
-        {
-          "sha": "6de60a67260ba4187c159c4bb8f85478189d5419",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:01:02-07:00",
-          "message": "ci: a linter that cannot be extracted fails as one not fetched\n\nThe fetch step promises a failure that names the program and what went\nwrong. A download that failed and a digest that did not match ended that\nway; an archive that did not hold the program's path ended by `set -e`\nwith tar's own line and no annotation. The extraction now ends through the\nsame `Linter not fetched` annotation as the other two.\n\nTicket: candybar-later-fixes-nwu9.h1y\n"
-        },
-        {
-          "sha": "bc7dc53a7fc22801fb4437c8b9be709aafa1d612",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:56:43-07:00",
-          "message": "ci: run the workflow lint from pinned release assets, in a job of its own\n\nThe workflow lint was a docker:// step of Static checks. A hosted runner\npulls a docker:// step's image while it sets the job up, so when Docker Hub\nrefuses the anonymous pull from the runners' shared addresses the job fails\nbefore checkout and none of its checks run: lint, typecheck, the drift\nguards, the protocol guard and the Rust tests go with it, and the gate with\nthem.\n\nThe lint is now the job `workflow-lint`, which the gate needs. It fetches\nactionlint 1.7.12 and shellcheck 0.11.0 from their projects' GitHub\nreleases and uses each only if the archive has the sha256 pinned in the\nworkflow. A linter that is not fetched fails that job's fetch step with an\nannotation naming the program and what went wrong, and Static checks no\nlonger waits on it.\n\nshellcheck 0.11.0 is the one the image at the old digest held: the binary\nin the release archive is the image's, byte for byte. It is named by path\nand has to answer before the lint starts, because actionlint otherwise\ntakes whichever shellcheck is on the PATH, the runner's included, and drops\none it cannot run without saying so. pyflakes, which the image also held,\nreads only steps run by Python; no workflow has one, so it is switched off\nrather than left to whichever the runner has.\n\nTicket: candybar-later-fixes-nwu9.h1y\n"
+          "timestamp": "2026-12-16T14:05:14-07:00",
+          "message": "ci: run the workflow lint from pinned release assets, in a job of its own (#1141)\n\n* ci: run the workflow lint from pinned release assets, in a job of its own\n\nThe workflow lint was a docker:// step of Static checks. A hosted runner\npulls a docker:// step's image while it sets the job up, so when Docker Hub\nrefuses the anonymous pull from the runners' shared addresses the job fails\nbefore checkout and none of its checks run: lint, typecheck, the drift\nguards, the protocol guard and the Rust tests go with it, and the gate with\nthem.\n\nThe lint is now the job `workflow-lint`, which the gate needs. It fetches\nactionlint 1.7.12 and shellcheck 0.11.0 from their projects' GitHub\nreleases and uses each only if the archive has the sha256 pinned in the\nworkflow. A linter that is not fetched fails that job's fetch step with an\nannotation naming the program and what went wrong, and Static checks no\nlonger waits on it.\n\nshellcheck 0.11.0 is the one the image at the old digest held: the binary\nin the release archive is the image's, byte for byte. It is named by path\nand has to answer before the lint starts, because actionlint otherwise\ntakes whichever shellcheck is on the PATH, the runner's included, and drops\none it cannot run without saying so. pyflakes, which the image also held,\nreads only steps run by Python; no workflow has one, so it is switched off\nrather than left to whichever the runner has.\n\nTicket: candybar-later-fixes-nwu9.h1y\n\n* ci: a linter that cannot be extracted fails as one not fetched\n\nThe fetch step promises a failure that names the program and what went\nwrong. A download that failed and a digest that did not match ended that\nway; an archive that did not hold the program's path ended by `set -e`\nwith tar's own line and no annotation. The extraction now ends through the\nsame `Linter not fetched` annotation as the other two.\n\nTicket: candybar-later-fixes-nwu9.h1y"
         }
       ]
     },
@@ -254,21 +240,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:49:26-07:00",
           "message": "fix(recording): refuse config text a landing answers or a turn writes\n\nA settings commit answers its click with the session's config layer as\nthe host left it on disk, and a rebased landing with the changes it made\nover a file as it stood. No earlier input handed the renderer either\ntext, and the export gate checked neither, so a hand-written\n`actions.<name>.env` in a session's config reached a recording through\nthe commit's `effect-done`. A turn's `session-config` write, the layer's\ntwo texts, was exported unchecked as well.\n\nThe gate now rules on every exported record through a table with one\nentry per field, and on every union through one table per form (`Rules`,\n`FormRules`), so a field or a form added to those types does not compile\nuntil it has a rule. The rules themselves are the ones the gate had: a\nconfig text's, a config change's, a pick's.\n\nConfig changes a turn returns (an effect to land, a settings commit's\nlayer, a step of the history it writes) are held to the rule a handed\nhistory's changes are.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e319829e3732145dcc1f9c69f86964cb8c9ae357",
-      "timestamp": "2026-12-16T20:28:46.124Z",
-      "commits": [
-        {
-          "sha": "e319829e3732145dcc1f9c69f86964cb8c9ae357",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:27:09-07:00",
-          "message": "feat(render): assemble Juiced bars from fitted glyphs (#1133)\n\n* feat(render): assemble Juiced bars from fitted glyphs\n\n* fix(render): admit Juiced startup once at the selected renderer\n\n* fix(render): commit Juiced startup on frame delivery\n\n* fix(render): keep startup on its declared terminal lane\n\n* fix(daemon): preserve statusline answer callers"
         }
       ]
     },
