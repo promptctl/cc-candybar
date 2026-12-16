@@ -4,15 +4,43 @@
     {
       "version": "pr-1143",
       "ref": "refs/pull/1143/merge",
-      "sha": "9ada877958811845ce0dcfb2166dfd431af13a2a",
-      "timestamp": "2026-12-16T22:43:04.875Z",
+      "sha": "817e1c49898e1ce0144d4a3462316629818b6654",
+      "timestamp": "2026-12-16T23:03:22.928Z",
       "commits": [
         {
-          "sha": "9ada877958811845ce0dcfb2166dfd431af13a2a",
+          "sha": "817e1c49898e1ce0144d4a3462316629818b6654",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:41:37Z",
-          "message": "Merge abf0dedfda4eedebc52a51222d5762849f752229 into 4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29\n"
+          "timestamp": "2026-12-16T23:02:01Z",
+          "message": "Merge 123301e97a4115d042310d7126bb6052624242d4 into 4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29\n"
+        },
+        {
+          "sha": "123301e97a4115d042310d7126bb6052624242d4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T16:00:27-07:00",
+          "message": "docs: name the deal's rule in its comment\n\n`deal` is longest-processing-time-first (LPT) scheduling. Its comment\nsays so, and says what the heaviest-first order bounds: no shard ends\nheavier than another by more than its own lightest entry, and the\nheaviest is within 4/3 of the least any deal could make it.\n"
+        },
+        {
+          "sha": "11b23fbc75a6a54f18ac30ece11ca05584dc2e11",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T16:00:22-07:00",
+          "message": "test: draw the deal's lists from the shared seeded generator\n\nThe unit file wrote its own generator, whose first values follow a small\nseed so closely that it spent two draws to get past them. The lists now\ndraw from `seededRng` and `drawInt` (test/helpers/seeded-trees.ts), which\nthe colour properties already use and which has no such start. The seeds\nand the bounds of the case that the lists are not empty ones are as they\nwere.\n"
+        },
+        {
+          "sha": "2abf70d70526c7979439e3302abe2f0105413cee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:59:36-07:00",
+          "message": "ci: parse a records file in one place\n\nThe report and the weights' generator each carried the same four lines\nthat turn a records file's text into records. `parseRecords` in\nscripts/lib/test-records.cjs, the module that owns the record, is that\nparse, and both call it. Each script still reads its own file and says\nwhat a missing one means there.\n"
+        },
+        {
+          "sha": "1ba48f0bac42325f7889da7f5f17bdbda3fa3eed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:59:05-07:00",
+          "message": "ci: fail the report on a file whose one record is of a file that never ran\n\nThe completeness check counted a file's records, so a file whose one\nrecord is `never-ran` passed it, and a case pinned that. The report's own\nheader says it fails on a file no job ran.\n\nA selected file now passes only when its run holds exactly one record of\nit and that record is of a file that ran. Every other file is named with\nwhat its run holds of it, how many records that ran and how many that\nnever ran, so a file handed to two jobs, one of which lost it, is named\ntoo. What a file that ran did, failed and skipped included, stays Jest's\nexit code to judge.\n\nNo CI run holds a never-ran record today, so no current verdict changes.\n"
         },
         {
           "sha": "abf0dedfda4eedebc52a51222d5762849f752229",
