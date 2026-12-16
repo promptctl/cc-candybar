@@ -2,6 +2,315 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1129",
+      "ref": "refs/pull/1129/merge",
+      "sha": "781ae48668137c4c1406f6d9867de6a9dd7d6e33",
+      "timestamp": "2026-12-16T13:11:35.639Z",
+      "commits": [
+        {
+          "sha": "781ae48668137c4c1406f6d9867de6a9dd7d6e33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:10:00-07:00",
+          "message": "Merge 3f7f736c606effd59ee28c9c3cfe0ff6f13a37dc into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+        },
+        {
+          "sha": "3f7f736c606effd59ee28c9c3cfe0ff6f13a37dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:09:42-07:00",
+          "message": "Record the published guide base (identical trees at 8ef0e7d2f and 5c9f1f3d3)\n"
+        },
+        {
+          "sha": "a92bb659a89de407f94ece2ba587d2618104ee7e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:08:51-07:00",
+          "message": "feat(render): expose the fitted picture of each presented placement (#1128)\n\n* feat(render): expose the fitted picture of each presented placement\n\nCarry identity through fitted rows and retain shared join cells. Use the existing host receipts for WebKit samples so transitions start from visible ink. Project glyphs and measured bounds only on demand.\n\n* fix(render): keep accepted rows across reloads and measure the committed terminal columns\n\n* fix(render): read glyphs and receipts from each display, including partial terminal clusters\n\n* fix(render): remeasure accepted paint without advancing time and retire obsolete offers\n\n* fix(site): traverse terminal buffer slots even for zero-width marks"
+        },
+        {
+          "sha": "8ef0e7d2fc34e1fc7fcad7ae94d07887481d6da9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T22:01:57-07:00",
+          "message": "Capture the native WebKit checkpoint in the same task that verifies panel ownership\n\nA covered sibling could become ready after the poll but before a second probe saved its first frame. Take the snapshot only on a successful observation and keep the replay checks strict.\n"
+        },
+        {
+          "sha": "2e03785079286e13698091015fda369eba43b675",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:43:05-07:00",
+          "message": "Guide the live comparison and verify that ANSI and Inspect can change independently\n"
+        },
+        {
+          "sha": "cc192f2a53d8b425f2cfe6451e8f16696c0a3531",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:41:47-07:00",
+          "message": "Show measured ANSI progress and animate changed readings on the accepted frame clock\n"
+        },
+        {
+          "sha": "61492372d728dd991a7d1808855e0e18e9783745",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:35:15-07:00",
+          "message": "Keep browser motion in OKLCH through Display P3 presentation\n"
+        },
+        {
+          "sha": "7381362150820256070a5e4bc50496164fca70cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:32:50-07:00",
+          "message": "Drive the existing Qwen terminal from the Juiced feed and inspect accepted cells\n"
+        },
+        {
+          "sha": "2d0c36f154b4c7e9fe4baad97942103d37919dfa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:23:32-07:00",
+          "message": "Notify Candybar of browser file writes without waiting for the next poll\n"
+        },
+        {
+          "sha": "f68de52818276db93858780b90d2b3a495f65981",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:16:55-07:00",
+          "message": "fix(web): animate Deal on first use and honor reduced motion\n\nStart the guide with transitions enabled unless the browser asks to reduce motion. Keep explicit picks and the installed defaults. Share the display receipt with the renderer, fit the overlay through reflow, and retain only visible interactions.\n"
+        },
+        {
+          "sha": "14069e4bb8c3f485b463a646f5194dcfe725d3e7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:07:45-07:00",
+          "message": "feat(web): drive Qwen with the live WebKit window and reusable motion from service readings\n\nUse the fitted renderer for the bar and its gestures, reserve its rows in xterm and retain color-only samples. Attach measured progress, completed calls and changed observations to the same placements in the installed window and the guide. Keep labels usable without animation.\n"
+        },
+        {
+          "sha": "17e7262aa89b078e2c8a9d1e9b45cea113735067",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T19:56:10-07:00",
+          "message": "feat(site): launch Afterglow into a full-height terminal with floating project tabs\n\nKeep the prompt and Candybar at the bottom as xterm reflows. Share the live project and terminal between the workspace and maximized preview, with contextual stoplights and a single launch gesture.\n\nRefs candybar-live-bar-61r6.y8x\n"
+        },
+        {
+          "sha": "ca810545be40e131d7e10fa5ad246a3be6b452b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T16:06:32-07:00",
+          "message": "fix(site): keep inspection and floating terminal actions on their targets\n\nPreserve the tour during inspection, use the live control names and limit the download gesture to the red light in the toolbar. Measure Candybar targets in the scrolled terminal and leave Escape to the page.\n\nRefs candybar-live-bar-61r6.y8x\n"
+        },
+        {
+          "sha": "b63b111638538d2f111cf4ab3284ede119808fae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T15:54:42-07:00",
+          "message": "feat(site): open Afterglow from a single workspace toolbar\n\nKeep the running site and xterm mounted as the green light opens the homepage. Red shows the model download on hover and becomes reset once ready. Yellow controls the tour, with a first-visit invitation pinned by cookie. Inspect names targets in place while details stay below the window.\n\ncandybar-live-bar-61r6.y8x\n"
+        },
+        {
+          "sha": "e3c8a4f5d2c348e0988a5e19cbb5f7970d002313",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T15:16:04-07:00",
+          "message": "fix(site): wait for the live bar and fit the opening transcript at narrow widths\n\nKeep the workspace map reachable only with a committed terminal frame, anchor the arrow in the visible pane, and preserve an inspection when the tour closes. Count the opening rows with the prompt layout so large text does not push the support ticket into scrollback.\n\ncandybar-live-bar-61r6.y8x\n"
+        },
+        {
+          "sha": "64206a944b4b5be5bd9c2271721c5f16fa9b8821",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T15:05:39-07:00",
+          "message": "feat(site): start a three-step tour on demand over a full-width terminal\n\nThe first click belongs to the workspace, including the embedded site. Anchor four labels to the live panes and Candybar cells. Keep the app and source side by side beneath one terminal, fit the two-row statusline at 96 columns, and cover the installed service readings. (candybar-live-bar-61r6.y8x)\n"
+        },
+        {
+          "sha": "4788fc56a7fdad255619d78a88e22d583ce7e1eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T13:20:56-07:00",
+          "message": "test(window): record the pointer trail in the WebKit task that paints it\n\nThe trail fades in 580 ms. A pixel probe could see the path while a later trip through the native bridge captured an empty canvas. Step the pending frame and verify both the path and the replay checkpoint in the same call, with local cleanup.\n"
+        },
+        {
+          "sha": "11c1526a75996dc543846a4b18bb0d0cdb054c49",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T13:06:04-07:00",
+          "message": "fix(site): reflect GPU availability and model state when replaying the tour (candybar-live-bar-61r6.y8x)\n"
+        },
+        {
+          "sha": "c62646627c69e5866f6aadc0070680f1a089dbca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T13:03:23-07:00",
+          "message": "fix(site): render Candybar below the prompt in one xterm and verify its installed controls\n\nUse the committed terminal cells for actions and inspection. Preserve multiline input through background writes and reflow, and let Tab leave the prompt. Key browser assets to each Pages deployment.\n\nKeep dependent placements and plugin instructions in copied configs. Publish the service state only after binding the listener, retaining boot evidence and control on failure. Cover actual xterm output and an occupied port in the exported kit.\n\ncandybar-live-bar-61r6\n"
+        },
+        {
+          "sha": "1a2d00b9c5c02b8c82a3572f1446548d6b992b39",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:40:00-07:00",
+          "message": "feat(site): explain reported context and session usage on the live bar (candybar-live-bar-61r6.5w6)\n"
+        },
+        {
+          "sha": "4601a205b857d187b8c7343ca3822a10dc15856d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:35:34-07:00",
+          "message": "feat(site): show the current tool and its actual result without rerunning it (candybar-live-bar-61r6.1pk)\n"
+        },
+        {
+          "sha": "e3875ba78a151c90738e56d9c7c556c752af0f39",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:34:22-07:00",
+          "message": "feat(site): restore the previous saved page independently from bar settings (candybar-live-bar-61r6.ufj)\n"
+        },
+        {
+          "sha": "45fbbdec21489b683e2fd6e3e475fbf27a99a172",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:33:19-07:00",
+          "message": "feat(service): manage the HTTP listener from the process reading (candybar-live-bar-61r6.7en)\n"
+        },
+        {
+          "sha": "9559c6652c835dcb0aeb1d799873f249b66c5246",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:32:02-07:00",
+          "message": "feat(site): interrupt Qwen from its activity and discard stale drafts (candybar-live-bar-61r6.wt6)\n"
+        },
+        {
+          "sha": "3f203bf43c2f4a8ae4c3db54c16fe07acc99cf52",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:31:03-07:00",
+          "message": "feat(service): disclose latest results and rerun tests against the saved page (candybar-live-bar-61r6.6ft)\n"
+        },
+        {
+          "sha": "a44debef4dcfec6d4eee8693e52a8f3a9c04b739",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:30:12-07:00",
+          "message": "feat(service): probe the live health route from its own reading (candybar-live-bar-61r6.1wl)\n"
+        },
+        {
+          "sha": "3d0dd20effc9121a7bc2dc620eab9223042d0ffb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:29:37-07:00",
+          "message": "feat(site): dispatch named project actions and open boot logs from Candybar (candybar-live-bar-61r6.bdf)\n"
+        },
+        {
+          "sha": "bb437cfd74343efb9f0d2cb2f713a7ec49594632",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:27:34-07:00",
+          "message": "feat(site): guide the first visit and load Qwen without inference (candybar-live-bar-61r6.y8x)\n"
+        },
+        {
+          "sha": "4bd1ac5c3705d7020b31aa95c64f88ad362c9501",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T12:25:41-07:00",
+          "message": "feat(site): inspect live placements and reproduce their source, data and actions (candybar-live-bar-61r6.wla)\n"
+        },
+        {
+          "sha": "fae32087ab0860d27cc9049d1fc3396631f14d67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T10:01:55-07:00",
+          "message": "fix(site): fit the xterm prompt on phones and serve the poster with relative styles\n"
+        },
+        {
+          "sha": "5c44526030c7e7cad847a700468233ef65964e87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T09:57:56-07:00",
+          "message": "fix(site): keep Afterglow readings faithful to the served page and completed edits\n\nResolve anchor destinations from parsed HTML in the preview and standalone kit. Start observations independently of the terminal, keep rejected generations in token totals, and only finish tools that returned. Exercise the production session from boot to exported HTML.\n"
+        },
+        {
+          "sha": "ad3c9f6710ffb177784ecb5891515f8016a4ce24",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T09:46:14-07:00",
+          "message": "feat(site): put a ticket site, xterm.js and live Candybar monitor beside local Qwen\n\nLet the visitor direct a local coding session with a single support ticket. Serve the saved HTML through the same app as the Node kit, track probes and test results independently, and show edits in a read-only source pane.\n"
+        },
+        {
+          "sha": "5f861a0a62c7b6ed0974dc4c4883a4db755ad9d2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T05:51:58-07:00",
+          "message": "fix(site): isolate active transcript totals and preserve readings on navigation\n"
+        },
+        {
+          "sha": "1316e846aa010c55e89a61b76aab8812c9eafec5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T05:38:57-07:00",
+          "message": "feat(site): follow local Claude Code and run a tool-using Qwen release check in the browser\n\nDrive Candybar from observed model and tool events. Bundle a loopback-only reader for one selected transcript, run Qwen in an on-demand WebGPU worker and export its tested rollout rule.\n\nTracks candybar-docs-1n9k.ap4\n"
+        },
+        {
+          "sha": "433ee79cc61e8ec2715eadec26dd6c66f958bcb1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T05:19:14-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/candybar-guide\n"
+        },
+        {
+          "sha": "43402163a889a4a1f82199351fc2425bc5d88870",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:17:20-07:00",
+          "message": "fix(site): keep each recipe reproducible and verify the files it actually loads\n\nMake status snapshots distinguish missing probes, older releases, launch failures and signals. Restore each recipe’s own sample data and keep controls on one display. Resolve example plugins through real file discovery and give independent browser scenarios independent probes.\n"
+        },
+        {
+          "sha": "bad4b5d98f554fb5cb6230eae37f7422fa5e9985",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:02:45-07:00",
+          "message": "feat(site): inspect a single live bar, try release workflows and browse rendered guides\n\nRun the same browser daemon for frames, clicks, ANSI and portable file-backed examples. Build version-relative HTML and raw reference files from the checked Markdown. Reuse the new per-file diagnostics when preflighting edits.\n"
+        },
+        {
+          "sha": "afd80c71a0cc5b3d7f01f524f6eaf0562a69b1af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T02:47:31-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/candybar-guide\n"
+        },
+        {
+          "sha": "ab7b6cb7b5fe38e1e581f8aee7e20abdd20f1a7c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:19-07:00",
+          "message": "fix(pages): preserve local links and SVG icons on versioned deployments\n"
+        },
+        {
+          "sha": "49c7927c0752205dfe0ddc8d772115d94b09f91b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:23:18-07:00",
+          "message": "fix(preview): wait for a rendered bar when the daemon is starting or busy\n"
+        },
+        {
+          "sha": "0809567fc6cf7065acce956adb695d48de360b1e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:17:43-07:00",
+          "message": "fix(site): keep replay totals, row edits and exports tied to the applied configuration\n"
+        },
+        {
+          "sha": "e87ea577fc00ca858fab3f154ab744e49cc63b06",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:12:20-07:00",
+          "message": "test(client): link the Node recorder to avoid ETXTBSY during concurrent forks\n"
+        },
+        {
+          "sha": "e46f8ffd0a9f2eb185ed3773e3158ceea2c10169",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:01:40-07:00",
+          "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1127",
       "ref": "refs/pull/1127/merge",
       "sha": "92accaaf7a7c53deaf75e28205d76206cfae0c39",
