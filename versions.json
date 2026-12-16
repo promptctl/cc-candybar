@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1135",
+      "ref": "refs/pull/1135/merge",
+      "sha": "ed60411fc6929d6907bdbf5993a6a0964816ac87",
+      "timestamp": "2026-12-16T19:20:20.935Z",
+      "commits": [
+        {
+          "sha": "ed60411fc6929d6907bdbf5993a6a0964816ac87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:18:44-07:00",
+          "message": "Merge e5cf8ea197458c6285805f3896729ef6ec126f42 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "e5cf8ea197458c6285805f3896729ef6ec126f42",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:16:52-07:00",
+          "message": "fix(proc): a process main warns its stderr with a message, never an Error\n\n`process.emitWarning` takes an object only when it is `instanceof` its own\nrealm's Error (internal/process/warning) and throws ERR_INVALID_ARG_TYPE at\nany other. Jest runs src in a vm context, so every Error src makes there is\nrefused, while a string passes from any realm.\n\nThe stderr sink is now handed a `Warning`, which has a message and no Error\nto pass, so a refused job signal is warned as its message like every other\nchange. That message already names the refusal's cause.\n\nThe refused-escalation case runs Node's own emitWarning in place of a\nstand-in that took what Node refuses, and reads what the launcher's tasks\nthrew from its clock.\n"
+        },
+        {
+          "sha": "b90ac0662170bffeedbfd2ed2ecff7b9adad7364",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:16:42-07:00",
+          "message": "fix(proc): a warning sink's throw is the clock's to report, so its launcher still settles\n\nThe launcher called its owner's warning sink from inside Node's own\ncallbacks. Node counts a child's close only after every listener of the\nchild's `error` or `exit` event has returned (internal/child_process: the\nemit, then maybeClose). A sink that threw there unwound that handler, the\nchild never emitted `close`, and `settled()`, which waits on the lifeline's\nclose, never resolved.\n\nEvery call of the sink is now one task of the launcher's clock, so a throw\ngoes where the clock reports any task's and Node's handler runs to its end.\n\nThe new case drives it over a real child: a lifeline that cannot start, and\na sink that hands `process.emitWarning` an Error. Under Jest, Node refuses\nthat Error with ERR_INVALID_ARG_TYPE, because it is a vm context's and Node\ntests `instanceof` its own realm's.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "bac94a9f1c26492fe72e4eecf2ed318740f3b8e7",
