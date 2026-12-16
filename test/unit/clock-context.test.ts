@@ -3,7 +3,6 @@ import {
   bindClock,
   createCcCandybarEngine,
   drawTimeVariable,
-  evaluateTemplate,
   hearClockReads,
   timedAnswer,
 } from "../../src/template-engine/engine";
@@ -21,10 +20,13 @@ describe("the clock context", () => {
         '{{ if .active }}{{ include "status" . }}{{ else }}quiet{{ end }}',
     );
     const render = (active: boolean) =>
-      evaluateTemplate(template, { active })
+      template.evaluate({ active })
         .map((part) => part.plain)
         .join("");
     expect(render(false)).toBe("quiet");
+    expect(() => render(true)).toThrow(
+      /the clock was read outside a draw \(frame\)/,
+    );
     const observe = (seconds: number) => {
       using draw = bindClock(
         instantOf(new Date(seconds * 1000)),

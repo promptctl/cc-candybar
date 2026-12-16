@@ -36,7 +36,6 @@ import type { VariableStore } from "../var-system/store.js";
 import type { SourceRegistry } from "../var-system/sources.js";
 import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
-import { evaluateTemplate } from "../template-engine/engine.js";
 import {
   dealDeclaration,
   settingWritePairs,
@@ -1007,7 +1006,8 @@ export function clickSession(
 }
 
 function evalTemplate(tpl: Template<RichText>, scope: object): string {
-  return evaluateTemplate(tpl, scope)
+  return tpl
+    .evaluate(scope)
     .map((f) => f.plain)
     .join("");
 }

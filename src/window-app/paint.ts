@@ -1,4 +1,4 @@
-import { cellLen } from "@promptctl/rich-js";
+import { cellLen, graphemes } from "@promptctl/rich-js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 
 import { colorStops } from "./motion-ink.js";
@@ -35,7 +35,6 @@ export function runColors(run: Run) {
       };
 }
 
-const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
 
 function isEmojiGlyph(text: string): boolean {
@@ -45,14 +44,14 @@ function isEmojiGlyph(text: string): boolean {
 // Leave multi-code-point emoji to the font rasterizer. Clipping a single
 // foreground paint to the entire glyph would flatten its original colors.
 export function glyphs(value: string) {
-  return Array.from(
-    clusters.segment(value),
-    ({ segment: text, index: offset }) => ({
-      text,
-      offset,
-      emoji: isEmojiGlyph(text),
-    }),
-  );
+  // [LAW:one-source-of-truth] The glyph slots and cell positions use Rich's
+  // boundaries, even when a WebKit build has older Unicode data.
+  let offset = 0;
+  return graphemes(value).map((text) => {
+    const glyph = { text, offset, emoji: isEmojiGlyph(text) };
+    offset += text.length;
+    return glyph;
+  });
 }
 
 type CanvasDocument = Document & {
@@ -127,8 +126,9 @@ function updateText(row: PlacedRow, text: string): boolean {
   slotEmoji.fill(false);
   let column = 0,
     index = 0,
-    runIndex = 0;
-  for (const { segment, index: offset } of clusters.segment(text)) {
+    runIndex = 0,
+    offset = 0;
+  for (const segment of graphemes(text)) {
     const emoji = isEmojiGlyph(segment);
     while (index < row.slots.length && row.slots[index]!.until <= column)
       index++;
@@ -144,7 +144,8 @@ function updateText(row: PlacedRow, text: string): boolean {
     // backgrounds and the font's native advance. Reconcile their new runs.
     const run = row.runs[runIndex];
     if (!run || column > run.until) return false;
-    columns.set(offset + segment.length, column);
+    offset += segment.length;
+    columns.set(offset, column);
   }
   if (column !== row.edges.length - 1) return false;
   for (let i = 0; i < row.slots.length; i++) {
@@ -334,6 +335,7 @@ export function preparePalette(
   bar: HTMLElement,
   view: PanelPaint,
   scale: number,
+  current: PanelPaint = view,
 ) {
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
@@ -378,12 +380,11 @@ export function preparePalette(
         ? defaultPaper
         : color;
   const snap = (pixel: number) => Math.round(pixel * scale) / scale;
-  let published: PanelPaint["rows"] | undefined;
   // [LAW:effects-at-boundaries] All DOM measurement belongs to scene
   // installation. A paint tick samples immutable coordinates and writes pixels.
-  const paint = (next: PanelPaint): boolean => {
+  const paint = (next: PanelPaint, previous?: PanelPaint["rows"]): boolean => {
     if (next.rows.length !== rows.length) return false;
-    let reuse = published !== undefined;
+    let reuse = previous;
     for (const [y, row] of next.rows.entries()) {
       const position = rows[y]!;
       const oldColumns = position.columns;
@@ -394,19 +395,11 @@ export function preparePalette(
       }
       if (
         reuse &&
-        !samePaletteRow(
-          published![y]!.runs,
-          row.runs,
-          oldColumns,
-          position.columns,
-        )
+        !samePaletteRow(reuse[y]!.runs, row.runs, oldColumns, position.columns)
       )
-        reuse = false;
+        reuse = undefined;
     }
-    if (reuse) {
-      published = next.rows;
-      return true;
-    }
+    if (reuse) return true;
     paper.clearRect(0, 0, width, height);
     ink.clearRect(0, 0, width, height);
     for (const [y, row] of next.rows.entries()) {
@@ -461,25 +454,37 @@ export function preparePalette(
     }
     background.publish();
     foreground.publish();
-    published = next.rows;
     return true;
   };
-  if (!paint(view)) return lasting("refused");
+  const restore = () => {
+    // React owns the semantic tree. Give it its last committed text before
+    // reconciliation or measurement, including glyphs whose strings it will reuse.
+    for (const row of rows)
+      for (const slot of row.slots) {
+        if (slot.node.data === slot.original) continue;
+        slot.node.data = slot.original;
+        if (slot.element.classList.contains("paint-emoji") !== slot.emoji)
+          slot.element.classList.toggle("paint-emoji", slot.emoji);
+      }
+    bar.classList.remove("painted");
+  };
+  // [LAW:no-ambient-temporal-coupling] Refit an accepted frame using the new
+  // geometry. If it no longer fits, leave the DOM ready for a fitted draw.
+  if (!paint(current)) {
+    restore();
+    return lasting("refused");
+  }
   bar.classList.add("painted");
+  // [LAW:one-source-of-truth] Reflow reads the same frame as palette reuse.
+  let published = current;
   return {
     kind: "painter" as const,
-    paint,
-    restore() {
-      // React owns the semantic tree. Give it its last committed text before
-      // reconciliation or measurement, including glyphs whose strings it will reuse.
-      for (const row of rows)
-        for (const slot of row.slots) {
-          if (slot.node.data === slot.original) continue;
-          slot.node.data = slot.original;
-          if (slot.element.classList.contains("paint-emoji") !== slot.emoji)
-            slot.element.classList.toggle("paint-emoji", slot.emoji);
-        }
-      bar.classList.remove("painted");
+    paint(next: PanelPaint): boolean {
+      if (!paint(next, published.rows)) return false;
+      published = next;
+      return true;
     },
+    presented: (): PanelPaint => published,
+    restore,
   };
 }

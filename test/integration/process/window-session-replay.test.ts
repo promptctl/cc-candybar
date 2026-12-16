@@ -66,6 +66,18 @@ async function play(recording: string, css = "", scale = 1) {
   return result;
 }
 
+// [LAW:single-enforcer] Keep mutation tests on the same recording codec and
+// player as an unmodified capture.
+function readRecording(file: string) {
+  return JSON.parse(gunzipSync(fs.readFileSync(file)).toString("utf8"));
+}
+
+function playModified(capture: ReturnType<typeof readRecording>) {
+  const file = path.join(testDir("ccb-mutated-"), "session.gz");
+  fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
+  return play(file);
+}
+
 (process.env.CHROME_BIN || process.env.CI || fs.existsSync(chrome)
   ? describe
   : describe.skip)("Chrome window replay", () => {
@@ -86,59 +98,57 @@ async function play(recording: string, css = "", scale = 1) {
     if (!result.ok) throw Error(result.error);
     expect(result.checkpoints).toContain("fitted-menu");
   });
-  test("a remeasurement keeps the last accepted animation sample", async () => {
-    // The fitted-menu spinner has advanced since the last React commit.
-    // Force a resize between its last paint and the DOM checkpoint. This
-    // must neither rewind the glyph nor sample or commit an extra frame.
-    const capture = JSON.parse(
-      gunzipSync(fs.readFileSync(fixturePath)).toString("utf8"),
-    );
-    const at = capture.events.findIndex(
-      (event: { kind: string; label?: string }) =>
-        event.kind === "checkpoint" && event.label === "fitted-menu",
-    );
-    const checkpoint = capture.events[at]!;
-    capture.events.splice(at, 0, {
-      kind: "resize",
-      surface: checkpoint.surface,
-      viewport: checkpoint.viewport,
-    });
-    capture.end.events++;
-    for (const event of [
-      ...capture.frames,
-      ...capture.activations,
-      ...capture.heights,
-    ]) {
-      if (event.step > at) event.step++;
-    }
-    const file = path.join(testDir("ccb-remeasure-"), "session.gz");
-    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
-    const result = await play(file);
-    if (!result.ok) throw Error(result.error);
-    expect(result.checkpoints).toContain("fitted-menu");
-  });
+  test.each(["resize", "collapse and restore"])(
+    "a %s keeps the last accepted animation sample",
+    async (change) => {
+      // [LAW:verifiable-goals] The checked-in recording fixes the spinner phase:
+      // its last canvas paint has a different glyph from the last React view.
+      // The replay checks DOM text, clock reads and the full presentation log.
+      const capture = readRecording(fixturePath);
+      const at = capture.events.findIndex(
+        (event: { kind: string; label?: string }) =>
+          event.kind === "checkpoint" && event.label === "fitted-menu",
+      );
+      if (at < 0) throw Error("The fixture has no fitted-menu checkpoint");
+      const checkpoint = capture.events[at];
+      const resize = {
+        kind: "resize",
+        surface: checkpoint.surface,
+        viewport: checkpoint.viewport,
+      };
+      const events =
+        change === "resize"
+          ? [resize]
+          : [{ ...resize, viewport: [0, 0] }, resize];
+      capture.events.splice(at, 0, ...events);
+      capture.end.events += events.length;
+      for (const event of [
+        ...capture.frames,
+        ...capture.activations,
+        ...capture.heights,
+      ]) {
+        if (event.step > at) event.step += events.length;
+      }
+      const result = await playModified(capture);
+      if (!result.ok) throw Error(result.error);
+      expect(result.checkpoints).toContain("fitted-menu");
+      expect(result.presented).toBe(capture.frames.length);
+    },
+  );
   test("a repeated outbound sequence differs at the transport even with the right target", async () => {
-    const capture = JSON.parse(
-      gunzipSync(fs.readFileSync(recordPath)).toString("utf8"),
-    );
+    const capture = readRecording(recordPath);
     capture.activations[1].message.sequence =
       capture.activations[0].message.sequence;
-    const file = path.join(testDir("ccb-sequence-"), "session.gz");
-    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
-    const result = await play(file);
+    const result = await playModified(capture);
     expect(result.ok).toBe(false);
     expect(result.error).toContain(
       "actions sent to the host.1.message.sequence",
     );
   });
   test("a changed run identifies the first differing frame and field", async () => {
-    const capture = JSON.parse(
-      gunzipSync(fs.readFileSync(recordPath)).toString("utf8"),
-    );
+    const capture = readRecording(recordPath);
     capture.frames[0].rows[0].runs[0].fg = "wrong color";
-    const file = path.join(testDir("ccb-mutated-"), "session.gz");
-    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
-    const result = await play(file);
+    const result = await playModified(capture);
     expect(result.ok).toBe(false);
     expect(result.error).toContain("frame 1.rows.0.runs.0.fg");
   });
@@ -151,26 +161,20 @@ async function play(recording: string, css = "", scale = 1) {
     expect(result.error).toMatch(/final menu rows do not fit|rowHeights/);
   });
   test("a wrong accepted local color paint cannot pass as a fitted view", async () => {
-    const capture = JSON.parse(
-      gunzipSync(fs.readFileSync(recordPath)).toString("utf8"),
-    );
+    const capture = readRecording(recordPath);
     const frame = capture.frames.findIndex(
       (frame: { kind: string }) => frame.kind === "paint",
     );
     expect(frame).toBeGreaterThan(0);
     capture.frames[frame].rows[0].runs[0].fg = "wrong palette";
-    const file = path.join(testDir("ccb-mutated-"), "session.gz");
-    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
-    const result = await play(file);
+    const result = await playModified(capture);
     expect(result.ok).toBe(false);
     expect(result.error).toContain(
       "frame " + (frame + 1) + ".rows.0.runs.0.fg",
     );
   });
   test("an omitted press cannot reproduce the accepted frame or action history", async () => {
-    const capture = JSON.parse(
-      gunzipSync(fs.readFileSync(recordPath)).toString("utf8"),
-    );
+    const capture = readRecording(recordPath);
     const press = capture.events.findIndex(
       (e: { kind: string }) => e.kind === "press",
     );
@@ -178,9 +182,7 @@ async function play(recording: string, css = "", scale = 1) {
     // An unbound button still commits the displayed view. Only the action
     // is absent, so the event and presentation indices remain intact.
     capture.events[press].press.button = 4;
-    const file = path.join(testDir("ccb-mutated-"), "session.gz");
-    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
-    const result = await play(file);
+    const result = await playModified(capture);
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/end.activations|actions sent to the host/);
   });

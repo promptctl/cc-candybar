@@ -1,8 +1,3 @@
-// [LAW:one-source-of-truth] One Engine instance covers all segment template
-// evaluation. Callers parse their template once (engine.parse(src)) and call
-// evaluateTemplate(template, scope) per render — the expensive parse step is not
-// repeated per render cycle.
-
 import { PLUGIN_CONTEXT } from "../config/loader/plugin-scope.js";
 import { pluginContext } from "./scope.js";
 import { disposeSymbol } from "../utils/dispose-symbol.js";
@@ -12,7 +7,7 @@ import {
   include,
   type EngineConfig,
   type Engine,
-  type Template,
+  type TemplateFunc,
   type FuncMap,
   sprigDefaults,
   sprigLists,
@@ -47,10 +42,6 @@ import { dateOf, isDateInstant, type Instant } from "../utils/instant.js";
 import { inputText } from "./input-text.js";
 import { authoredLinks } from "../render/link-style.js";
 
-// [LAW:no-shared-mutable-globals] The draw in progress, written only by
-// `bindClock` for a draw's synchronous walk. Process-wide because a draw is:
-// JS draws one frame at a time. [LAW:no-silent-failure] A clock read with no
-// draw bound throws.
 interface Drawing {
   readonly at: Instant;
   readonly timeline: Timeline;
@@ -85,17 +76,9 @@ interface ClockContext<D = Drawing | null> {
   readonly collector: Collector;
 }
 type DrawContext = ClockContext<Drawing>;
+// [LAW:no-shared-mutable-globals] bindClock owns the synchronous draw scope.
+// timedAnswer temporarily replaces its collector and restores it on exit.
 let context: ClockContext | null = null;
-
-// Pass the draw to every evaluation, including named helpers and include.
-// A static expression may run outside a draw or in a cached derivation, so
-// supplying the frame must not itself count as reading the clock.
-export function evaluateTemplate(
-  template: Template<RichText>,
-  scope: unknown,
-): RichText[] {
-  return template.evaluate(scope, context?.drawing?.frame);
-}
 
 // A projected variable executes inside its caller's derivation. An
 // intervening ordinary computed has its own identity and may never read the
@@ -177,10 +160,7 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     at,
     timeline,
     frame: {
-      get time() {
-        clockRead("frame");
-        return at;
-      },
+      time: at,
       onValidity: (interval) => {
         hear(drawInProgress("validity").collector.reads, interval);
       },
@@ -303,14 +283,30 @@ const animation = withAnimation(textConfig, {
   timeline: CLOCK.timeline,
 });
 const realtime = withAnimation(textConfig);
+// [LAW:single-enforcer] Bind the draw at the clock function, including in
+// helper templates. Raw evaluation and static branches need no frame setup.
+function bindAnimationFrame(
+  binding: TemplateFunc | undefined,
+  name: string,
+): TemplateFunc {
+  if (binding?.contextual !== true) {
+    throw new Error(`rich-js did not register a contextual ${name} function`);
+  }
+  const { contextual: _contextual, fn, ...signature } = binding;
+  const invoke = fn as (frame: TemplateFrame, ...args: never[]) => unknown;
+  return {
+    ...signature,
+    fn: (...args: never[]) => invoke(CLOCK.frame(), ...args),
+  };
+}
+
 function animationPair(
   config: EngineConfig<RichText>,
 ): Required<Pick<FuncMap, "frames" | "stepped">> {
-  const { frames, stepped } = config.funcs ?? {};
-  if (frames === undefined || stepped === undefined) {
-    throw new Error("rich-js did not register frames and stepped");
-  }
-  return { frames, stepped };
+  return {
+    frames: bindAnimationFrame(config.funcs?.frames, "frames"),
+    stepped: bindAnimationFrame(config.funcs?.stepped, "stepped"),
+  };
 }
 const sessionPair = animationPair(animation);
 const realtimePair = animationPair(realtime);
@@ -326,7 +322,7 @@ export const CLOCK_FUNCTIONS: ReadonlySet<string> = new Set([
 ]);
 
 // [LAW:one-source-of-truth] The functions that read the drawn depth: rich-js's one DrawnAt-reading
-// binding, registered from this table over richTextFuncs' own.
+// binding, registered under Candybar's readableOn name.
 const DEPTH_BINDINGS = { readableOn: ensureContrastFunc } as const;
 
 // [LAW:single-enforcer] fromString/toString are declared once here.
