@@ -8,7 +8,6 @@ import os from "node:os";
 import path from "node:path";
 
 import { processProbe } from "../../helpers/host";
-import { warningOf } from "../../../src/proc/launch";
 import { systemLauncher } from "../../../src/proc/system-launcher";
 import { clockOver, systemTimers } from "../../../src/time";
 import { eventually, testAnswer } from "../../helpers/test-end";
@@ -61,52 +60,42 @@ describe("a launcher settles", () => {
     expect(processProbe.alive(lifeline)).toBe(false);
   });
 
-  // The sink hands Node each warning as an Error, and under Jest Node throws
-  // at it: `process.emitWarning` takes an object only when it is `instanceof`
-  // its own realm's Error, and this file's Error is a vm context's. The
-  // lifeline cannot start, so the launcher warns from inside its child's
+  // The lifeline cannot start, so the launcher warns from inside its child's
   // `error` event, and Node counts a child's close only once every listener of
   // that event has returned. A real child, since a scripted one has no such
-  // handler for a throw to cut short. The case ends its own launcher within
-  // its own timeout: left to the file's end, one that never settled fails the
-  // whole file there, and no case's result is reported.
-  test(
-    "though its warning sink throws at the Error it is handed, inside the lifeline's own end",
-    async () => {
-      const closing = new AbortController();
-      const threw: Array<{ task: string; thrown: unknown }> = [];
-      const launcher = systemLauncher(
-        {
-          stats: UNMETERED,
-          // No awk on this path.
-          inherited: { PATH: dir },
-          signal: closing.signal,
-          observeWarnings: (change) =>
-            process.emitWarning(new Error(warningOf(change).message)),
+  // handler for a throw to cut short. The case ends its own launcher: left to
+  // the file's end, one that never settled fails the whole file there, and no
+  // case's result is reported.
+  test("though its warning sink throws, which is its clock's to report", async () => {
+    const closing = new AbortController();
+    const sinkThrow = new Error("the owner's sink threw");
+    const threw: Array<{ task: string; thrown: unknown }> = [];
+    const launcher = systemLauncher(
+      {
+        stats: UNMETERED,
+        // No awk on this path.
+        inherited: { PATH: dir },
+        signal: closing.signal,
+        observeWarnings: () => {
+          throw sinkThrow;
         },
-        clockOver(systemTimers, (task, thrown) => threw.push({ task, thrown })),
-      );
-      expect(
-        await launcher.launch({
-          ...OWNER_CONTEXT,
-          bin: "/bin/echo",
-          args: [],
-          category: "user-shell",
-        }),
-      ).toMatchObject({ ok: true });
-      closing.abort();
-      expect(
-        await testAnswer(launcher.settled(), "the launcher settling"),
-      ).toEqual({ unreaped: [] });
-      expect(threw).toEqual([
-        {
-          task: "lifeline warning",
-          thrown: expect.objectContaining({ code: "ERR_INVALID_ARG_TYPE" }),
-        },
-      ]);
-    },
-    5_000,
-  );
+      },
+      clockOver(systemTimers, (task, thrown) => threw.push({ task, thrown })),
+    );
+    expect(
+      await launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: "/bin/echo",
+        args: [],
+        category: "user-shell",
+      }),
+    ).toMatchObject({ ok: true });
+    closing.abort();
+    expect(
+      await testAnswer(launcher.settled(), "the launcher settling"),
+    ).toEqual({ unreaped: [] });
+    expect(threw).toEqual([{ task: "lifeline warning", thrown: sinkThrow }]);
+  });
 
   test("with what a killed child wrote while the loop was busy", async () => {
     const { closing, launcher } = scope();
