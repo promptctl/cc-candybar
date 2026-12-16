@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1142",
-      "ref": "refs/pull/1142/merge",
-      "sha": "16344d96e9981833bc54e2a2b5905f2c2f1d66ed",
-      "timestamp": "2026-12-16T21:47:18.527Z",
-      "commits": [
-        {
-          "sha": "16344d96e9981833bc54e2a2b5905f2c2f1d66ed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:43:48-07:00",
-          "message": "Merge 9b98c54eae29408cc5ba846b15e96a794cb7c1ee into f6248778fba8c65220a75e0369c3e6ff7c5f02b2\n"
-        },
-        {
-          "sha": "9b98c54eae29408cc5ba846b15e96a794cb7c1ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:43:46-07:00",
-          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.obc"
-        },
-        {
-          "sha": "c538c7d5bbb59c51573043ad84baf9787f6ae9af",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:26:15-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "b8bc2005fc95031c7fe2b031ce0447e4619bdb54",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:26:07-07:00",
-          "message": "docs(feeds): say what the data and interaction wakes are counted for\n\n- `data`: the view runs one reaction over everything it draws from and\n  reports any move in it as one change, so a lane its bar never reads\n  wakes the feed too.\n- `interaction`: counted for a click that moved the session's state, a\n  session's settings heard from the host, a session removed, the end\n  of a click's file change, and an act that ended failed or refused.\n"
-        },
-        {
-          "sha": "8bb1d6c8571dcf44f10f72b8af99e675e3623dd5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:26:05-07:00",
-          "message": "test(feeds): open the draw-counting feeds on a settled session too\n\nThree more cases count the frames a quiet feed draws, and a late\ntranscript read's wake is a frame drawn under their open feed:\n\n- The bar that turns once a second holds every draw to a push. The\n  wake's draw between two turns shows the same glyph and is pushed to\n  nobody, so the case never sees its draws caught up.\n- The still bar and the viewer over a moving bar bound their draws from\n  above. One burst of late lanes moves the next frame and adds none;\n  each burst after it adds one.\n\nThe precondition moves into the one function the six cases get their\nfeed from, `settledFramesOf`, so none of them can open that feed\nwithout it.\n"
-        },
-        {
-          "sha": "73ac73d40331b2eeb34f1b5e5a3f4838210e3777",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:11:23-07:00",
-          "message": "docs(feeds): say a data wake is anything a view draws from moving\n\nThe comment on the wake causes said a `data` wake is a value the bar\nreads changing. A view tells its feed of everything it draws from as\none change, so a lane no bar reads wakes it too.\n"
-        },
-        {
-          "sha": "7f328b35db3ec394051689a595f4e9939ce36814",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:11:20-07:00",
-          "message": "test(feeds): open a wake-counting feed on a settled session\n\nA feed test that reads its feed's wake counts opened the feed straight\nafter the session's first render. That render's answer does not wait\nfor the session's first transcript read, and a view wakes its feed for\nanything in its session's world state, so each lane the read landed\nunder the open feed was counted as a `data` wake.\n\n- The idle-lane case reads every cause as 0, and failed whenever the\n  read ended after the feed opened.\n- The two file-source cases read `data` as at least 1, and passed on\n  those wakes alone, with the file never rewritten.\n\n`settled` is the one precondition the three share: the daemon's own\nline for the read's end, then a render, which hands the renderer the\nworld state the read left.\n\nThe idle-lane case forces the order it failed on. Its daemon is built\nover a transcript parser with a gate the case shuts, so the session's\nfirst read is still out when its first render is answered.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f6248778fba8c65220a75e0369c3e6ff7c5f02b2",
-      "timestamp": "2026-12-16T21:45:36.947Z",
+      "sha": "9a35122a35a5c524fa059a048f1916b78c864650",
+      "timestamp": "2026-12-16T21:52:14.651Z",
       "commits": [
         {
-          "sha": "f6248778fba8c65220a75e0369c3e6ff7c5f02b2",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-16T21:43:23Z",
-          "message": "chore(release): set `package.json` to 1.287.1\n\n## [1.287.1](https://github.com/promptctl/cc-candybar/compare/v1.287.0...v1.287.1) (2026-12-16)\n\n### Bug Fixes\n\n* **proc:** a launcher settles though its warning sink throws, and a process main warns with a message ([#1135](https://github.com/promptctl/cc-candybar/issues/1135)) ([93c5caa](https://github.com/promptctl/cc-candybar/commit/93c5caad8ae3ca916750cda32e25848804cf16d7))\n* **recording:** rule on every field a recording holds, and refuse config text a landing answers or a turn writes ([#1140](https://github.com/promptctl/cc-candybar/issues/1140)) ([99ccf3a](https://github.com/promptctl/cc-candybar/commit/99ccf3a06b261d747fd7018a2494c070270ed520))\n"
+          "sha": "9a35122a35a5c524fa059a048f1916b78c864650",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T14:50:45-07:00",
+          "message": "test(feeds): open a feed that counts wakes or draws on a settled session (#1142)\n\n* test(feeds): open a wake-counting feed on a settled session\n\nA feed test that reads its feed's wake counts opened the feed straight\nafter the session's first render. That render's answer does not wait\nfor the session's first transcript read, and a view wakes its feed for\nanything in its session's world state, so each lane the read landed\nunder the open feed was counted as a `data` wake.\n\n- The idle-lane case reads every cause as 0, and failed whenever the\n  read ended after the feed opened.\n- The two file-source cases read `data` as at least 1, and passed on\n  those wakes alone, with the file never rewritten.\n\n`settled` is the one precondition the three share: the daemon's own\nline for the read's end, then a render, which hands the renderer the\nworld state the read left.\n\nThe idle-lane case forces the order it failed on. Its daemon is built\nover a transcript parser with a gate the case shuts, so the session's\nfirst read is still out when its first render is answered.\n\n* docs(feeds): say a data wake is anything a view draws from moving\n\nThe comment on the wake causes said a `data` wake is a value the bar\nreads changing. A view tells its feed of everything it draws from as\none change, so a lane no bar reads wakes it too.\n\n* test(feeds): open the draw-counting feeds on a settled session too\n\nThree more cases count the frames a quiet feed draws, and a late\ntranscript read's wake is a frame drawn under their open feed:\n\n- The bar that turns once a second holds every draw to a push. The\n  wake's draw between two turns shows the same glyph and is pushed to\n  nobody, so the case never sees its draws caught up.\n- The still bar and the viewer over a moving bar bound their draws from\n  above. One burst of late lanes moves the next frame and adds none;\n  each burst after it adds one.\n\nThe precondition moves into the one function the six cases get their\nfeed from, `settledFramesOf`, so none of them can open that feed\nwithout it.\n\n* docs(feeds): say what the data and interaction wakes are counted for\n\n- `data`: the view runs one reaction over everything it draws from and\n  reports any move in it as one change, so a lane its bar never reads\n  wakes the feed too.\n- `interaction`: counted for a click that moved the session's state, a\n  session's settings heard from the host, a session removed, the end\n  of a click's file change, and an act that ended failed or refused."
         }
       ]
     },
