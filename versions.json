@@ -2,32 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
-      "timestamp": "2026-12-16T17:43:05.539Z",
-      "commits": [
-        {
-          "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-16T17:40:49Z",
-          "message": "chore(release): set `package.json` to 1.285.1\n\n## [1.285.1](https://github.com/promptctl/cc-candybar/compare/v1.285.0...v1.285.1) (2026-12-16)\n\n### Bug Fixes\n\n* **render:** use released template and rendering APIs without local patches ([#1131](https://github.com/promptctl/cc-candybar/issues/1131)) ([49c9049](https://github.com/promptctl/cc-candybar/commit/49c9049216ef4cc1cd75d59e8f7b108f983e5364))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1129",
       "ref": "refs/pull/1129/merge",
-      "sha": "62a3b7dc841b383ae8f5d4445c1ae8a294e9354f",
-      "timestamp": "2026-12-16T17:23:06.335Z",
+      "sha": "8a175f9671dd38e4eafd24699324a42a908eac92",
+      "timestamp": "2026-12-16T17:44:33.964Z",
       "commits": [
         {
-          "sha": "62a3b7dc841b383ae8f5d4445c1ae8a294e9354f",
+          "sha": "8a175f9671dd38e4eafd24699324a42a908eac92",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:21:35-07:00",
-          "message": "Merge 087eac8ddd7b8bb2885b1463343216d0ea6bedd6 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+          "timestamp": "2026-12-16T17:43:05Z",
+          "message": "Merge e08814e6156cea210d031323f1c7a5405fc301f8 into a5b91150d37bac3240e8b23487b3c58b4b21ebc9\n"
+        },
+        {
+          "sha": "e08814e6156cea210d031323f1c7a5405fc301f8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T10:42:55-07:00",
+          "message": "perf(render): compare only fitted join shapes on layout reuse\n\nThe current draw supplies the placement and effect. Exercise an unchanged label as its owner and then its link change separately.\n"
+        },
+        {
+          "sha": "3388aa9c7aeb5728c2c392932bdaa849cd81328a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T10:39:59-07:00",
+          "message": "Merge main after #1131 into Candybar transitions\n\nUse the released template clock binding for raw and nested evaluations, preserving one helper for plain text. Use main's accepted palette for resize and keep the fitted glyph bounds and color rules shared with motion. Preserve the native replay suite, including collapse and refusal.\n"
+        },
+        {
+          "sha": "87e5fb3c344f60f4dcd639c12b0074d5d2686ad5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T10:37:29-07:00",
+          "message": "fix(render): align transitions and controls with visible glyphs\n\nUse xterm grapheme cells, actual column spans and the active terminal defaults. Exclude clipped WebKit material, preserve accepted samples across collapsed sizes and acknowledge cached warnings on their first visible display. Classify translations at the precision of both positions.\n"
         },
         {
           "sha": "087eac8ddd7b8bb2885b1463343216d0ea6bedd6",
@@ -357,6 +363,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
+      "timestamp": "2026-12-16T17:43:05.539Z",
+      "commits": [
+        {
+          "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-16T17:40:49Z",
+          "message": "chore(release): set `package.json` to 1.285.1\n\n## [1.285.1](https://github.com/promptctl/cc-candybar/compare/v1.285.0...v1.285.1) (2026-12-16)\n\n### Bug Fixes\n\n* **render:** use released template and rendering APIs without local patches ([#1131](https://github.com/promptctl/cc-candybar/issues/1131)) ([49c9049](https://github.com/promptctl/cc-candybar/commit/49c9049216ef4cc1cd75d59e8f7b108f983e5364))\n"
         }
       ]
     },
