@@ -18,21 +18,38 @@ const ROOT_LAYER = "root";
 // only difference. On a jest upgrade, compare it with the scheduler's.
 const NO_TEST_MESSAGE = "Your test suite must contain at least one test.";
 
+// A run that is not sharded is one job, which runs every file of the run.
+const WHOLE_RUN = Object.freeze({ index: 1, count: 1 });
+
 /**
  * @typedef {"passed" | "failed" | "errored" | "empty" | "skipped"} RanOutcome
  * @typedef {{ name: string, outcome: string, durationMs: number }} CaseRecord
+ * The job of its run that was handed a file: job `index` of `count`, from 1.
+ * @typedef {{ index: number, count: number }} Shard
  * A file that ran. `startedAt` and `endedAt` are epoch milliseconds, so a run's
  * wall time is read off its records. They are null for a file whose result jest
  * built itself (no test, failed to load), which carries zeros there.
  * @typedef {{
- *   file: string, layer: string, run: string, count: number, durationMs: number,
+ *   file: string, layer: string, run: string, shard: Shard, count: number, durationMs: number,
  *   startedAt: number | null, endedAt: number | null, outcome: RanOutcome, cases: CaseRecord[],
  * }} RanRecord
  * A file the run selected and produced no result for. It has no count and no
  * time, because a zero there would be summed into its layer as a measurement.
- * @typedef {{ file: string, layer: string, run: string, outcome: "never-ran" }} NeverRanRecord
+ * @typedef {{ file: string, layer: string, run: string, shard: Shard, outcome: "never-ran" }} NeverRanRecord
  * @typedef {RanRecord | NeverRanRecord} FileRecord
  */
+
+/**
+ * [LAW:dataflow-not-control-flow] The shard a job is, from what Jest's config
+ * holds of it (`globalConfig.shard`), which is nothing for a run that is not
+ * sharded. That run is shard 1 of 1, so every record names a shard, every run
+ * is a list of shards, and no view over the records asks whether one is there.
+ * @param {{ shardIndex: number, shardCount: number } | undefined} shard
+ * @returns {Shard}
+ */
+function shardOf(shard) {
+  return shard === undefined ? WHOLE_RUN : { index: shard.shardIndex, count: shard.shardCount };
+}
 
 /**
  * [LAW:one-source-of-truth] A test file's name: its path from the root, as the
@@ -91,9 +108,10 @@ function caseRecord(test) {
  * @param {{ testFilePath: string, testResults: Array<{ ancestorTitles: string[], title: string, status: string, failureMessages: string[], duration?: number | null }>, perfStats: { runtime: number, start: number, end: number }, testExecError?: { message?: string }, numFailingTests: number, numPassingTests: number }} result
  * @param {string} rootDir
  * @param {string} run
+ * @param {Shard} shard the job that ran the file
  * @returns {RanRecord}
  */
-function recordOf(result, rootDir, run) {
+function recordOf(result, rootDir, run, shard) {
   const file = fileOf(rootDir, result.testFilePath);
   const cases = result.testResults.map(caseRecord);
   // Jest counts a failing test by its status, so a skipped case with a failing hook
@@ -103,6 +121,7 @@ function recordOf(result, rootDir, run) {
     file,
     layer: layerOf(file),
     run,
+    shard,
     count: cases.length,
     durationMs: result.perfStats.runtime,
     startedAt: result.perfStats.start || null,
@@ -132,13 +151,14 @@ function parseRecords(text) {
  * @param {string[]} selected paths relative to the repository root
  * @param {FileRecord[]} records
  * @param {string} run
+ * @param {Shard} shard the job that was handed the files and lost them
  * @returns {NeverRanRecord[]}
  */
-function neverRan(selected, records, run) {
+function neverRan(selected, records, run, shard) {
   const seen = new Set(records.map((record) => record.file));
   return selected
     .filter((file) => !seen.has(file))
-    .map((file) => ({ file, layer: layerOf(file), run, outcome: "never-ran" }));
+    .map((file) => ({ file, layer: layerOf(file), run, shard, outcome: "never-ran" }));
 }
 
 /**
@@ -287,5 +307,6 @@ module.exports = {
   recordOf,
   renderNotRunOnce,
   renderSummary,
+  shardOf,
   summarise,
 };

@@ -192,6 +192,7 @@ describe("weights from the records of several runs", () => {
     file,
     layer: "integration",
     run: "worker",
+    shard: { index: 1, count: 8 },
     count: 1,
     durationMs,
     startedAt: 0,
@@ -215,7 +216,7 @@ describe("weights from the records of several runs", () => {
         record("test/a.test.ts", "failed", 40),
         record("test/a.test.ts", "passed", 7_000),
         record("test/b.test.ts", "errored", 3),
-        { file: "test/c.test.ts", layer: "integration", run: "worker", outcome: "never-ran" as const },
+        { file: "test/c.test.ts", layer: "integration", run: "worker", shard: { index: 1, count: 8 }, outcome: "never-ran" as const },
       ],
       TIER,
     );

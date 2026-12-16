@@ -10,7 +10,7 @@
 
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
-const { fileOf, neverRan, recordOf } = require("../scripts/lib/test-records.cjs");
+const { fileOf, neverRan, recordOf, shardOf } = require("../scripts/lib/test-records.cjs");
 
 // The files the config selects, by jest's own search. Imported here and not at
 // the top so a test of the reporter does not load jest.
@@ -29,13 +29,15 @@ class TestRecordsReporter {
   constructor(globalConfig, options) {
     this.globalConfig = globalConfig;
     this.run = options.run;
+    // The job this process is, of its run's: every record it writes names it.
+    this.shard = shardOf(globalConfig.shard);
     this.select = options.select ?? selectedBySearch;
     this.records = [];
     this.error = undefined;
   }
 
   onTestResult(_test, result) {
-    this.records.push(recordOf(result, this.globalConfig.rootDir, this.run));
+    this.records.push(recordOf(result, this.globalConfig.rootDir, this.run, this.shard));
   }
 
   async onRunComplete(contexts, results) {
@@ -49,6 +51,7 @@ class TestRecordsReporter {
               (await this.select(this.globalConfig, contexts)).map((file) => fileOf(rootDir, file)),
               this.records,
               this.run,
+              this.shard,
             );
       // The search knows the config's files and not a narrowing of them, so a
       // run that lost files it cannot name has no honest record of which.

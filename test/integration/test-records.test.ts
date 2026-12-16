@@ -6,6 +6,8 @@ import { createRequire } from "node:module";
 const records = createRequire(__filename)("../../scripts/lib/test-records.cjs");
 
 const ROOT = "/repo";
+// The shard of a run that is not sharded.
+const UNSHARDED = { index: 1, count: 1 };
 // The shape jest gives a reporter. A file with no test arrives as a failed
 // suite whose exec error says so, and a file that fails to load arrives the
 // same way with its own message.
@@ -18,9 +20,9 @@ const result = (file: string, over: object = {}, root = ROOT) => ({
   numPassingTests: 1,
   ...over,
 });
-type Row = { file: string; outcome: string };
+type Row = { file: string; outcome: string; shard: { index: number; count: number } };
 const outcome = (over: object) =>
-  records.recordOf(result("test/a.test.ts", over), ROOT, "all").outcome;
+  records.recordOf(result("test/a.test.ts", over), ROOT, "all", UNSHARDED).outcome;
 
 describe("test records", () => {
   it("places a file in the first directory under test/ that holds it", () => {
@@ -44,19 +46,19 @@ describe("test records", () => {
   });
 
   it("gives a file the run lost a record with no count and no time", () => {
-    const ran = records.recordOf(result("test/a.test.ts"), ROOT, "all");
-    expect(records.neverRan(["test/a.test.ts", "test/b.test.ts"], [ran], "all")).toEqual([
-      { file: "test/b.test.ts", layer: "root", run: "all", outcome: "never-ran" },
+    const ran = records.recordOf(result("test/a.test.ts"), ROOT, "all", UNSHARDED);
+    expect(records.neverRan(["test/a.test.ts", "test/b.test.ts"], [ran], "all", UNSHARDED)).toEqual([
+      { file: "test/b.test.ts", layer: "root", run: "all", shard: UNSHARDED, outcome: "never-ran" },
     ]);
   });
 
   it("sums every record into its layer and states each run's wall time", () => {
     const at = (start: number, end: number) => ({ perfStats: { runtime: 100, start, end } });
     const all = [
-      records.recordOf(result("test/unit/a.test.ts", at(1_000, 3_000)), ROOT, "worker"),
-      records.recordOf(result("test/b.test.ts", at(2_000, 6_000)), ROOT, "worker"),
-      records.recordOf(result("test/c.test.ts", { numFailingTests: 1, ...at(10_000, 11_000) }), ROOT, "process"),
-      ...records.neverRan(["test/d.test.ts"], [], "process"),
+      records.recordOf(result("test/unit/a.test.ts", at(1_000, 3_000)), ROOT, "worker", UNSHARDED),
+      records.recordOf(result("test/b.test.ts", at(2_000, 6_000)), ROOT, "worker", UNSHARDED),
+      records.recordOf(result("test/c.test.ts", { numFailingTests: 1, ...at(10_000, 11_000) }), ROOT, "process", UNSHARDED),
+      ...records.neverRan(["test/d.test.ts"], [], "process", UNSHARDED),
     ];
     const summary = records.summarise(all);
     expect(summary.layers).toEqual([
@@ -79,17 +81,17 @@ describe("test records", () => {
       testExecError: NO_TEST,
       perfStats: { runtime: 0, start: 0, end: 0 },
     });
-    const ran = records.recordOf(result("test/b.test.ts"), ROOT, "all");
-    expect(records.summarise([records.recordOf(built, ROOT, "all"), ran]).wallMs).toBe(100);
+    const ran = records.recordOf(result("test/b.test.ts"), ROOT, "all", UNSHARDED);
+    expect(records.summarise([records.recordOf(built, ROOT, "all", UNSHARDED), ran]).wallMs).toBe(100);
   });
 
   it("names a run that left no records", () => {
-    const ran = records.recordOf(result("test/a.test.ts"), ROOT, "worker");
+    const ran = records.recordOf(result("test/a.test.ts"), ROOT, "worker", UNSHARDED);
     expect(records.missingRuns([ran], ["worker", "process"])).toEqual(["process"]);
   });
 
   describe("a run's records against the files its config selects", () => {
-    const recorded = (file: string, run: string) => records.recordOf(result(file), ROOT, run);
+    const recorded = (file: string, run: string) => records.recordOf(result(file), ROOT, run, UNSHARDED);
     const selected = [
       { run: "worker", files: ["test/b.test.ts", "test/a.test.ts", "test/c.test.ts"] },
       { run: "process", files: ["test/p.test.ts"] },
@@ -135,7 +137,7 @@ describe("test records", () => {
     });
 
     it("names a file the run lost: its one record is of a file that never ran", () => {
-      const lost = records.neverRan(["test/a.test.ts"], [], "worker");
+      const lost = records.neverRan(["test/a.test.ts"], [], "worker", UNSHARDED);
       const found = records.notRunOnce([{ run: "worker", files: ["test/a.test.ts"] }], lost);
       expect(found).toEqual([{ run: "worker", file: "test/a.test.ts", ran: 0, neverRan: 1 }]);
       expect(records.renderNotRunOnce(found)).toEqual([
@@ -146,7 +148,7 @@ describe("test records", () => {
     });
 
     it("names a file one job ran and another lost, which was handed to two", () => {
-      const all = [recorded("test/a.test.ts", "worker"), ...records.neverRan(["test/a.test.ts"], [], "worker")];
+      const all = [recorded("test/a.test.ts", "worker"), ...records.neverRan(["test/a.test.ts"], [], "worker", UNSHARDED)];
       const found = records.notRunOnce([{ run: "worker", files: ["test/a.test.ts"] }], all);
       expect(found).toEqual([{ run: "worker", file: "test/a.test.ts", ran: 1, neverRan: 1 }]);
       expect(records.renderNotRunOnce(found)).toEqual([
@@ -158,8 +160,8 @@ describe("test records", () => {
 
     it("does not name a file whose one record failed or was skipped, which is Jest's exit code to judge", () => {
       const all = [
-        records.recordOf(result("test/a.test.ts", { numFailingTests: 1 }), ROOT, "worker"),
-        records.recordOf(result("test/b.test.ts", { numPassingTests: 0 }), ROOT, "worker"),
+        records.recordOf(result("test/a.test.ts", { numFailingTests: 1 }), ROOT, "worker", UNSHARDED),
+        records.recordOf(result("test/b.test.ts", { numPassingTests: 0 }), ROOT, "worker", UNSHARDED),
       ];
       expect(all.map((record) => record.outcome)).toEqual(["failed", "skipped"]);
       expect(records.notRunOnce([{ run: "worker", files: ["test/a.test.ts", "test/b.test.ts"] }], all)).toEqual([]);
@@ -171,7 +173,7 @@ test("a skipped case carrying a hook failure is recorded as failed in both the c
   const file = records.recordOf(result("test/a.test.ts", {
     testResults: [{ ancestorTitles: ["suite"], title: "case", status: "pending", failureMessages: ["beforeAll failed"], duration: 5 }],
     numFailingTests: 0,
-  }), ROOT, "worker");
+  }), ROOT, "worker", UNSHARDED);
   expect(file.cases).toEqual([{ name: "suite › case", outcome: "failed", durationMs: 5 }]);
   expect(file.outcome).toBe("failed");
   expect(records.renderSummary(records.summarise([file]))).toContain("- test/a.test.ts: failed");
@@ -212,6 +214,21 @@ describe("the records reporter", () => {
       ["empty.test.ts", "empty"],
       ["lost.test.ts", "never-ran"],
     ]);
+    // Jest's config holds no shard for this run, and the file it lost is a record like the others.
+    expect(written(root).map((r) => r.shard)).toEqual([UNSHARDED, UNSHARDED, UNSHARDED]);
+  });
+
+  it("names in each record the shard Jest's config says its job is", async () => {
+    const root = path.join(dir, "sharded");
+    const Reporter = createRequire(__filename)("../test-records-reporter.cjs");
+    const reporter = new Reporter(
+      { rootDir: root, shard: { shardIndex: 3, shardCount: 8 } },
+      { run: "worker", select: async () => [] },
+    );
+    reporter.onTestResult({}, result("test/ran.test.ts", {}, root));
+    await reporter.onRunComplete(new Set(), scheduled(1));
+    expect(reporter.getLastError()).toBeUndefined();
+    expect(written(root).map((r) => r.shard)).toEqual([{ index: 3, count: 8 }]);
   });
 
   it("fails the run when the records cannot be written", async () => {
