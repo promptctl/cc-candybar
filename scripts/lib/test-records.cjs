@@ -113,6 +113,20 @@ function recordOf(result, rootDir, run) {
 }
 
 /**
+ * [LAW:one-source-of-truth] A records file's text as its records: one record a
+ * line, as the reporter writes them (test/test-records-reporter.cjs). Every
+ * line ends in a newline, so the piece after the last is empty and no record.
+ * @param {string} text
+ * @returns {FileRecord[]}
+ */
+function parseRecords(text) {
+  return text
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line));
+}
+
+/**
  * Without a record of its own, a file the run lost would vanish from every
  * count, which is how a lost file passes for a green run.
  * @param {string[]} selected paths relative to the repository root
@@ -269,6 +283,7 @@ module.exports = {
   neverRan,
   notRunOnce,
   outcomeOf,
+  parseRecords,
   recordOf,
   renderNotRunOnce,
   renderSummary,

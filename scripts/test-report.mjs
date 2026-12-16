@@ -18,7 +18,9 @@ import { createRequire } from "node:module";
 import { selectedFiles } from "./lib/selected-files.mjs";
 
 const require = createRequire(import.meta.url);
-const { missingRuns, notRunOnce, renderNotRunOnce, renderSummary, summarise } = require("./lib/test-records.cjs");
+const { missingRuns, notRunOnce, parseRecords, renderNotRunOnce, renderSummary, summarise } = require(
+  "./lib/test-records.cjs",
+);
 
 const runsAt = process.argv.indexOf("--runs");
 const runs = runsAt === -1 ? [] : (process.argv[runsAt + 1] ?? "").split(",").filter(Boolean);
@@ -26,12 +28,7 @@ if (runs.length === 0) throw new Error("--runs needs the runs to report, such as
 
 const dir = path.resolve(import.meta.dirname, "..", "test-records");
 // [LAW:no-silent-failure] A missing file throws here, naming the run.
-const records = runs.flatMap((run) =>
-  readFileSync(path.join(dir, `${run}.jsonl`), "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line)),
-);
+const records = runs.flatMap((run) => parseRecords(readFileSync(path.join(dir, `${run}.jsonl`), "utf8")));
 const missing = missingRuns(records, runs);
 if (missing.length > 0) throw new Error(`no records for ${missing.join(", ")}`);
 

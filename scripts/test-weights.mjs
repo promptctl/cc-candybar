@@ -13,9 +13,9 @@ import path from "node:path";
 
 import { selectedFiles } from "./lib/selected-files.mjs";
 
-const { WEIGHTS_FILE, parseWeights, serializeWeights, weigh } = createRequire(import.meta.url)(
-  "./lib/shard-weights.cjs",
-);
+const require = createRequire(import.meta.url);
+const { WEIGHTS_FILE, parseWeights, serializeWeights, weigh } = require("./lib/shard-weights.cjs");
+const { parseRecords } = require("./lib/test-records.cjs");
 
 // The run the workflow shards, so the one whose files are dealt by weight.
 const RUN = "worker";
@@ -27,12 +27,7 @@ if (dirs.length === 0) {
 
 // [LAW:no-silent-failure] A directory without the run's records throws here,
 // naming the file it lacks.
-const records = dirs.flatMap((dir) =>
-  readFileSync(path.join(dir, `${RUN}.jsonl`), "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line)),
-);
+const records = dirs.flatMap((dir) => parseRecords(readFileSync(path.join(dir, `${RUN}.jsonl`), "utf8")));
 const files = await selectedFiles(RUN);
 const table = serializeWeights(weigh(records, files));
 // Read back through the deal's own parse before it is written, so a table the
