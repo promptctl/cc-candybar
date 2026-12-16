@@ -30,14 +30,15 @@ function isEmojiGlyph(text: string): boolean {
 
 // Leave multi-code-point emoji to the font rasterizer. Clipping a single
 // foreground paint to the entire glyph would flatten its original colors.
-// [LAW:one-source-of-truth] Fit, initial slots and subsequent samples all
-// use rich-js's cluster boundaries. DOM offsets count UTF-16 units.
-export function* glyphs(value: string) {
+export function glyphs(value: string) {
+  // [LAW:one-source-of-truth] The glyph slots and cell positions use Rich's
+  // boundaries, even when a WebKit build has older Unicode data.
   let offset = 0;
-  for (const text of graphemes(value)) {
-    yield { text, offset, emoji: isEmojiGlyph(text) };
+  return graphemes(value).map((text) => {
+    const glyph = { text, offset, emoji: isEmojiGlyph(text) };
     offset += text.length;
-  }
+    return glyph;
+  });
 }
 
 type CanvasDocument = Document & {
@@ -112,8 +113,10 @@ function updateText(row: PlacedRow, text: string): boolean {
   slotEmoji.fill(false);
   let column = 0,
     index = 0,
-    runIndex = 0;
-  for (const { text: segment, offset, emoji } of glyphs(text)) {
+    runIndex = 0,
+    offset = 0;
+  for (const segment of graphemes(text)) {
+    const emoji = isEmojiGlyph(segment);
     while (index < row.slots.length && row.slots[index]!.until <= column)
       index++;
     const slot = row.slots[index];
@@ -128,7 +131,8 @@ function updateText(row: PlacedRow, text: string): boolean {
     // backgrounds and the font's native advance. Reconcile their new runs.
     const run = row.runs[runIndex];
     if (!run || column > run.until) return false;
-    columns.set(offset + segment.length, column);
+    offset += segment.length;
+    columns.set(offset, column);
   }
   if (column !== row.edges.length - 1) return false;
   for (let i = 0; i < row.slots.length; i++) {
@@ -304,7 +308,7 @@ export function preparePalette(
   bar: HTMLElement,
   view: PanelPaint,
   scale: number,
-  initial: PanelPaint = view,
+  current: PanelPaint = view,
 ) {
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
@@ -349,12 +353,11 @@ export function preparePalette(
         ? defaultPaper
         : color;
   const snap = (pixel: number) => Math.round(pixel * scale) / scale;
-  let published: PanelPaint | undefined;
   // [LAW:effects-at-boundaries] All DOM measurement belongs to scene
   // installation. A paint tick samples immutable coordinates and writes pixels.
-  const paint = (next: PanelPaint): boolean => {
+  const paint = (next: PanelPaint, previous?: PanelPaint["rows"]): boolean => {
     if (next.rows.length !== rows.length) return false;
-    let reuse = published !== undefined;
+    let reuse = previous;
     for (const [y, row] of next.rows.entries()) {
       const position = rows[y]!;
       const oldColumns = position.columns;
@@ -365,19 +368,11 @@ export function preparePalette(
       }
       if (
         reuse &&
-        !samePaletteRow(
-          published!.rows[y]!.runs,
-          row.runs,
-          oldColumns,
-          position.columns,
-        )
+        !samePaletteRow(reuse[y]!.runs, row.runs, oldColumns, position.columns)
       )
-        reuse = false;
+        reuse = undefined;
     }
-    if (reuse) {
-      published = next;
-      return true;
-    }
+    if (reuse) return true;
     paper.clearRect(0, 0, width, height);
     ink.clearRect(0, 0, width, height);
     for (const [y, row] of next.rows.entries()) {
@@ -432,7 +427,6 @@ export function preparePalette(
     }
     background.publish();
     foreground.publish();
-    published = next;
     return true;
   };
   const restore = () => {
@@ -447,19 +441,23 @@ export function preparePalette(
       }
     bar.classList.remove("painted");
   };
-  // [LAW:effects-at-boundaries] Measure the React slots but publish only
-  // the accepted sample. A refused sample may already have altered text.
-  if (!paint(initial)) {
+  // [LAW:no-ambient-temporal-coupling] Refit an accepted frame using the new
+  // geometry. If it no longer fits, leave the DOM ready for a fitted draw.
+  if (!paint(current)) {
     restore();
     return lasting("refused");
   }
   bar.classList.add("painted");
+  // [LAW:one-source-of-truth] Reflow reads the same frame as palette reuse.
+  let published = current;
   return {
     kind: "painter" as const,
-    paint,
-    // [LAW:one-source-of-truth] The same publication that permits palette
-    // reuse restores the visible glyphs after a resize.
-    current: () => published,
+    paint(next: PanelPaint): boolean {
+      if (!paint(next, published.rows)) return false;
+      published = next;
+      return true;
+    },
+    presented: (): PanelPaint => published,
     restore,
   };
 }

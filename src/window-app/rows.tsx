@@ -85,7 +85,7 @@ function Row({
         >
           {paintable ? (
             <span className="paint-ink">
-              {Array.from(glyphs(run.text), ({ text, emoji, offset }) => (
+              {glyphs(run.text).map(({ text, emoji, offset }) => (
                 <span
                   className={emoji ? "paint-glyph paint-emoji" : "paint-glyph"}
                   key={offset}

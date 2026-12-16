@@ -16,14 +16,11 @@ import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
 import type { RendererBridge } from "./renderer-bridge.js";
 
-// [LAW:no-defensive-null-guards] What paints the displayed view's next frame
-// on the canvas. A bar the canvas cannot paint paints none: React draws it.
-const UNPAINTED = {
-  paintNext: (): PanelPaint | undefined => undefined,
-  current: (): PanelPaint | undefined => undefined,
-  restore: nothing,
-};
-type Painter = typeof UNPAINTED;
+interface Painter {
+  paintNext(): PanelPaint | undefined;
+  presented(): PanelPaint;
+  restore(): void;
+}
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
   // The page's one warning path, the engine's port and the painter's alike.
@@ -76,28 +73,33 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const model = observable.box(sample(), { deep: false });
       let panelReady = false;
       let pending = false;
-      let paint = UNPAINTED;
+      // [LAW:types-are-the-program] With no measured painter, React owns
+      // the display and the next animation tick draws a fitted view.
+      let paint: Painter | undefined;
       // [LAW:no-silent-failure] Each lasting reason the canvas cannot paint is
       // warned of once, so a bar drawn through React for good is visible.
       const warned = new Set<string>();
-      function painterOf(view: PanelView, initial?: PanelPaint): Painter {
+      function painterOf(
+        view: PanelView,
+        current?: PanelPaint,
+      ): Painter | undefined {
         const { canvas } = view;
-        if (canvas.kind === "still") return UNPAINTED;
+        if (canvas.kind === "still") return undefined;
         const palette = preparePalette(
           bar,
           view,
           child.devicePixelRatio,
-          initial,
+          current,
         );
-        if (palette.kind === "passing") return UNPAINTED;
+        if (palette.kind === "passing") return undefined;
         if (palette.kind === "lasting") {
           if (!warned.has(palette.why))
             warn(`the window bar cannot paint on its canvas: ${palette.why}`);
           warned.add(palette.why);
-          return UNPAINTED;
+          return undefined;
         }
         return {
-          current: palette.current,
+          presented: palette.presented,
           paintNext: () => {
             const frame = canvas.sample();
             return frame && palette.paint(frame) ? frame : undefined;
@@ -105,10 +107,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           restore: palette.restore,
         };
       }
-      function installPalette(initial?: PanelPaint) {
-        paint.restore();
-        paint = UNPAINTED;
-        if (panelReady && displayed) paint = painterOf(displayed, initial);
+      function installPalette(current?: PanelPaint) {
+        paint?.restore();
+        paint =
+          panelReady && displayed ? painterOf(displayed, current) : undefined;
       }
       // One tick is scheduled at a time, by a frame or by a timer.
       let cancelTick = nothing;
@@ -117,8 +119,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         cancelTick = nothing;
       }
       function refresh() {
-        paint.restore();
-        paint = UNPAINTED;
+        paint?.restore();
+        paint = undefined;
         const next = sample();
         flushSync(() => runInAction(() => model.set(next)));
       }
@@ -127,7 +129,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         const tick = () => {
           cancelTick = nothing;
           if (pending) return;
-          const frame = paint.paintNext();
+          const frame = paint?.paintNext();
           if (frame) {
             frame.commit?.();
             animate(frame.nextChangeMs);
@@ -210,16 +212,17 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       });
       flushSync(() => root.render(<Bar />));
       const remeasure = () => {
-        // [LAW:effects-at-boundaries] While collapsed there is no new
-        // geometry. Keep the accepted palette until ResizeObserver gets
-        // a drawable size instead of treating the empty panel as a refusal.
+        // [LAW:no-ambient-temporal-coupling] A collapsed viewport has no
+        // geometry to install. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
         fit();
-        // [LAW:one-source-of-truth] Refit the last accepted paint. Resizing
-        // neither moves the clock nor acknowledges another presentation.
-        const applied = paint.current();
-        installPalette(applied);
-        if (panelReady && applied && !paint.current()) refresh();
+        // Refit the accepted frame without advancing the clock.
+        const previous = paint;
+        installPalette(previous?.presented());
+        // [LAW:no-ambient-temporal-coupling] If the canvas can no longer fit
+        // the frame, draw synchronously before the browser can show the
+        // older React text restored for measurement.
+        if (previous && !paint) refresh();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
@@ -334,7 +337,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           resize.disconnect();
           sessionViews.delete(schedule);
           if (!sessionViews.size) views.delete(source.session);
-          paint = UNPAINTED;
+          paint = undefined;
           root.unmount();
         },
       };
