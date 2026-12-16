@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "4d4fb2f2ba73a6ecadec3f65fd061038cdd63a09",
+      "timestamp": "2026-12-16T21:12:09.363Z",
+      "commits": [
+        {
+          "sha": "4d4fb2f2ba73a6ecadec3f65fd061038cdd63a09",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-16T21:10:18Z",
+          "message": "chore(release): set `package.json` to 1.287.0\n\n## [1.287.0](https://github.com/promptctl/cc-candybar/compare/v1.286.0...v1.287.0) (2026-12-16)\n\n### Features\n\n* **render:** assemble Juiced bars from fitted glyphs ([#1133](https://github.com/promptctl/cc-candybar/issues/1133)) ([e319829](https://github.com/promptctl/cc-candybar/commit/e319829e3732145dcc1f9c69f86964cb8c9ae357))\n\n### Bug Fixes\n\n* hold a preset-scoped stepper to its field's grid, and answer a control domain and a frame's displayed events once ([#1139](https://github.com/promptctl/cc-candybar/issues/1139)) ([81ab4f4](https://github.com/promptctl/cc-candybar/commit/81ab4f4a751ec956dd463f92baf72b282b22caa6))\n* **window:** isolate native tests and correct WebKit's encircle stroke ([#1132](https://github.com/promptctl/cc-candybar/issues/1132)) ([bac94a9](https://github.com/promptctl/cc-candybar/commit/bac94a9f1c26492fe72e4eecf2ed318740f3b8e7))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1134",
       "ref": "refs/pull/1134/merge",
       "sha": "743c1cef8face0a757f7fce974e56ff3f629f188",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:11:25-07:00",
           "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b54aab888b98e589bfec129eb3c8471523a7b29d",
-      "timestamp": "2026-12-16T21:06:49.577Z",
-      "commits": [
-        {
-          "sha": "b54aab888b98e589bfec129eb3c8471523a7b29d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:05:14-07:00",
-          "message": "ci: run the workflow lint from pinned release assets, in a job of its own (#1141)\n\n* ci: run the workflow lint from pinned release assets, in a job of its own\n\nThe workflow lint was a docker:// step of Static checks. A hosted runner\npulls a docker:// step's image while it sets the job up, so when Docker Hub\nrefuses the anonymous pull from the runners' shared addresses the job fails\nbefore checkout and none of its checks run: lint, typecheck, the drift\nguards, the protocol guard and the Rust tests go with it, and the gate with\nthem.\n\nThe lint is now the job `workflow-lint`, which the gate needs. It fetches\nactionlint 1.7.12 and shellcheck 0.11.0 from their projects' GitHub\nreleases and uses each only if the archive has the sha256 pinned in the\nworkflow. A linter that is not fetched fails that job's fetch step with an\nannotation naming the program and what went wrong, and Static checks no\nlonger waits on it.\n\nshellcheck 0.11.0 is the one the image at the old digest held: the binary\nin the release archive is the image's, byte for byte. It is named by path\nand has to answer before the lint starts, because actionlint otherwise\ntakes whichever shellcheck is on the PATH, the runner's included, and drops\none it cannot run without saying so. pyflakes, which the image also held,\nreads only steps run by Python; no workflow has one, so it is switched off\nrather than left to whichever the runner has.\n\nTicket: candybar-later-fixes-nwu9.h1y\n\n* ci: a linter that cannot be extracted fails as one not fetched\n\nThe fetch step promises a failure that names the program and what went\nwrong. A download that failed and a digest that did not match ended that\nway; an archive that did not hold the program's path ended by `set -e`\nwith tar's own line and no annotation. The extraction now ends through the\nsame `Linter not fetched` annotation as the other two.\n\nTicket: candybar-later-fixes-nwu9.h1y"
         }
       ]
     },
