@@ -55,7 +55,7 @@ import type {
   CheckedRenderRequest,
   SessionContext,
 } from "../renderer-interface/request-context.js";
-import { UNKNOWN, UNKNOWN_TAG } from "../renderer-interface/unknown.js";
+import { noFormFor, UNKNOWN_TAG } from "../renderer-interface/unknown.js";
 import { validateHookData } from "../utils/schema-validator.js";
 import { agentOf } from "../agents/registry.js";
 import { isEnvironmentOutput } from "./environment-output.js";
@@ -176,16 +176,19 @@ const each =
 // type does not compile until it has a rule here: no field reaches a
 // recording that this gate has not ruled on. A nested table is typed by the
 // type its field declares, since a rule written for a record of fewer fields
-// still compiles where one of more is held.
+// still compiles where one of more is held. A field a symbol names has no
+// entry: a recording is JSON, which writes none.
 export type Rules<T> = {
-  readonly [Field in keyof T]-?: (held: NonNullable<T[Field]>) => string | null;
+  readonly [Field in keyof T & string]-?: (
+    held: NonNullable<T[Field]>,
+  ) => string | null;
 };
 
-// The tables of a union's forms, by the tag that tells them apart, which no
-// table rules on: a form added to the union does not compile until it has
-// its table.
-export type FormRules<U, Tag extends keyof U> = {
-  readonly [Form in U[Tag] & PropertyKey]: Rules<
+// The tables of a union's forms, by the tag that tells them apart: a form
+// added to the union does not compile until it has its table. A form's tag
+// has no entry in its table, since choosing the table is its rule.
+export type FormRules<U, Tag extends keyof U & string> = {
+  readonly [Form in U[Tag] & string]: Rules<
     Omit<Extract<U, Record<Tag, Form>>, Tag>
   >;
 };
@@ -193,17 +196,30 @@ export type FormRules<U, Tag extends keyof U> = {
 // A field no rule refuses a value of.
 const admitted = (): null => null;
 
-// [LAW:single-enforcer] The one walk of a record by its table, in the order
-// the table lists its fields. A field that holds nothing (null, or left out)
-// has nothing to export.
+// [LAW:no-silent-failure] What the types rule out can still arrive: a record
+// another build made, or one this build made wrong. A field with no rule and
+// a form with no table are refused by name, as an item the wire has no form
+// for is (src/renderer-interface/unknowns-in.ts).
+const noRule = (what: string, named: string): string =>
+  `${noFormFor("daemon", what, named)}; record with a daemon of the renderer's build`;
+
+// [LAW:single-enforcer] The one walk of a record by its table. Every field
+// the record itself holds has a rule or the record is refused, and the rules
+// are then asked in the order the table lists them. A field that holds
+// nothing (null, or left out) has nothing to export.
 function problemIn<T extends object>(
   record: T,
   rules: Rules<T>,
 ): string | null {
-  return firstProblem(Object.keys(rules) as Array<keyof T>, (field) => {
-    const held = record[field];
-    return held == null ? null : rules[field](held);
-  });
+  return (
+    firstProblem(Object.keys(record), (field) =>
+      Object.hasOwn(rules, field) ? null : noRule("field", field),
+    ) ??
+    firstProblem(Object.keys(rules) as Array<keyof T & string>, (field) => {
+      const held = record[field];
+      return held == null ? null : rules[field](held);
+    })
+  );
 }
 
 const heldTo =
@@ -211,16 +227,27 @@ const heldTo =
   (record: T): string | null =>
     problemIn(record, rules);
 
-// [LAW:single-enforcer] The one place a form meets its table.
-const formHeldTo =
-  <U extends object, Tag extends keyof U>(tag: Tag, rules: FormRules<U, Tag>) =>
-  (form: U): string | null =>
-    problemIn(
-      form,
-      // [LAW:types-are-the-program] exception: the checker cannot follow that
-      // the table at a form's tag is that form's, which `FormRules` states.
-      rules[form[tag] as keyof typeof rules] as unknown as Rules<U>,
-    );
+// [LAW:single-enforcer] The one place a form meets its table, or is refused
+// for having none.
+function formHeldTo<U extends object, Tag extends keyof U & string>(
+  tag: Tag,
+  forms: FormRules<U, Tag>,
+): (form: U) => string | null {
+  // [LAW:types-are-the-program] exception: the checker cannot follow that
+  // the table at a form's tag is that form's, which `FormRules` states. Each
+  // table is told its tag, the one field of a form no table lists.
+  const tables = new Map(
+    Object.entries<object>(forms).map(([named, rules]) => [
+      named,
+      { ...rules, [tag]: admitted } as unknown as Rules<U>,
+    ]),
+  );
+  return (form) => {
+    const named = String(form[tag]);
+    const rules = tables.get(named);
+    return rules === undefined ? noRule(tag, named) : problemIn(form, rules);
+  };
+}
 
 // [LAW:parse-dont-validate] A change holds a setting's text, not its file's,
 // so each text it carries is checked as the document it was part of: set at
@@ -591,7 +618,7 @@ const effectProblem = formHeldTo<Effect, "kind">("kind", {
   },
   // An effect this daemon has no form for refuses the capture where its
   // entry is written.
-  [UNKNOWN_TAG]: { ...NAMED, named: admitted, [UNKNOWN]: admitted },
+  [UNKNOWN_TAG]: { ...NAMED, named: admitted },
 });
 
 // [LAW:single-enforcer] Config text reaches a renderer only in an input,

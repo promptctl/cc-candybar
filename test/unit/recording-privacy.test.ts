@@ -1038,6 +1038,58 @@ test("config changes a turn makes are refused as a handed history's are", () => 
   ).toBeNull();
 });
 
+// [LAW:no-silent-failure] The types say every field has a rule and every form
+// a table. What reaches the gate at run time is held to the same: a record
+// holding a field with no rule, or a form with no table, is refused by that
+// field's or form's name, whatever it holds.
+test("a field with no rule and a form with no table refuse the capture by name", async () => {
+  const { request, output } = await draw(
+    '{ segments: { sent: { template: "plain" } }, root: { h: ["sent"] } }',
+  );
+  const BUILD = "; record with a daemon of the renderer's build";
+  expect(recordingInputProblem(request)).toBeNull();
+  expect(recordingOutputProblem(output)).toBeNull();
+  // No type holds these shapes, so no real path makes them.
+  const unruled: ReadonlyArray<readonly [string | null, string]> = [
+    [
+      recordingInputProblem({ ...request, carried: ACTION_CONFIG } as EventInput),
+      'this daemon has no field "carried"',
+    ],
+    [
+      recordingInputProblem({
+        ...request,
+        event: { ...request.event, carried: ACTION_CONFIG } as unknown as Event,
+      }),
+      'this daemon has no field "carried"',
+    ],
+    [
+      recordingOutputProblem({
+        ...output,
+        carried: ACTION_CONFIG,
+      } as RendererOutput),
+      'this daemon has no field "carried"',
+    ],
+    [
+      recordingInputProblem(
+        input({ kind: "replayed", text: ACTION_CONFIG } as unknown as Event),
+      ),
+      'this daemon has no kind "replayed"',
+    ],
+    [
+      recordingOutputProblem({
+        ...output,
+        stored: [
+          { kind: "put", store: "drafts", key: SESSION, value: ACTION_CONFIG },
+        ] as unknown as readonly StoreWrite[],
+      }),
+      'this daemon has no store "drafts"',
+    ],
+  ];
+  expect(unruled.map(([problem]) => problem)).toEqual(
+    unruled.map(([, said]) => said + BUILD),
+  );
+});
+
 // [LAW:types-are-the-program] The gate's coverage of a record is the type
 // checker's: typecheck covers test/, and an `@ts-expect-error` that stops
 // erroring fails it.
@@ -1048,7 +1100,11 @@ type UnruledField = Ruled<
   // @ts-expect-error a field a record gains has no rule in the table it had
   Rules<Landed>
 >;
-type Formed<U, Tag extends keyof U, Table extends FormRules<U, Tag>> = Table;
+type Formed<
+  U,
+  Tag extends keyof U & string,
+  Table extends FormRules<U, Tag>,
+> = Table;
 type UnruledForm = Formed<
   EffectOutcome | { readonly kind: "partial"; readonly text: string },
   "kind",
