@@ -386,6 +386,13 @@ export async function playWindowSession(recording: WindowSession) {
         // In particular the fitted-menu spinner may already have advanced
         // beyond its React view. Resize must preserve it without a new tick.
         const reads = clock;
+        const bar = panel!.document.querySelector("main")!;
+        const oldWidth = bar.style.width;
+        bar.style.width = "0";
+        panel!.dispatchEvent(new Event("resize"));
+        same(presented, event.frames, "collapsed presentation count");
+        same(clock, reads, "collapsed clock readings");
+        bar.style.width = oldWidth;
         panel!.dispatchEvent(new Event("resize"));
         await Promise.resolve();
         same(panelLayout(panel!), layout, "resize " + event.label);

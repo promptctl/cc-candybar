@@ -1,6 +1,6 @@
 import { DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
 import { Terminal } from "@xterm/xterm";
-import { Unicode11Addon } from "@xterm/addon-unicode11";
+import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { FitAddon } from "@xterm/addon-fit";
 import { hitMap, type HitMap } from "./grid";
 import type { Screen } from "./player";
@@ -54,8 +54,9 @@ export function openConsole(
     scrollback: 1500,
   });
   const fit = new FitAddon();
-  terminal.loadAddon(new Unicode11Addon());
-  terminal.unicode.activeVersion = "11";
+  // [LAW:one-source-of-truth] Keep joined emoji in a single buffer cell
+  // so browser font shaping cannot move a link away from its column.
+  terminal.loadAddon(new UnicodeGraphemesAddon());
   terminal.loadAddon(fit);
   terminal.open(host);
   fit.fit();

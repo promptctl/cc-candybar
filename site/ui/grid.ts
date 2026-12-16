@@ -41,20 +41,22 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
     const owners: number[] = [];
     const written = sealed(runs.map(r => new Segment(r.text)), "plain", false);
     // With autowrap off a narrow character can overwrite the rightmost
-    // cell. Under Unicode 11 its base code point always has the same width.
-    // A later wide character is refused and cannot own that narrow cell.
+    // cell. A later wide character is refused and cannot own that cell.
     const edge = row.getCell(cols - 1)!;
     const last = edge.getWidth() === 1 ? edge.getChars().codePointAt(0) : undefined;
     let finalWrite: number | undefined;
     let index = 0;
     for (const { text } of written) {
       for (let pos = 0; pos < text.length; pos++) {
+        // [LAW:effects-at-boundaries] xterm's UTF-32 decoder consumes
+        // byte-order marks anywhere in a write, even inside a styled run.
+        if (text.charCodeAt(pos) === 0xfeff) continue;
         if (last !== undefined && text.codePointAt(pos) === last) finalWrite = owners.length;
         owners.push(index);
       }
       index++;
     }
-    const widths = runs.map(() => 0);
+    const spans: Array<{ from: number; to: number } | undefined> = [];
     // [LAW:effects-at-boundaries] The buffer exposes both the characters
     // and the column interval of a cell. A blank buffer slot has no author.
     let offset = 0;
@@ -68,17 +70,29 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
       const i = start === undefined ? undefined : owners[start];
       if (i === undefined)
         throw new Error(`No fitted run for xterm row ${y}, column ${from}`);
-      line.push({ row: y, offset, from, to: column, text, run: runs[i]! });
+      // [LAW:one-source-of-truth] SGR 39 and 49 select the active terminal
+      // theme. The panel has already resolved them against its own palette.
+      const source = runs[i]!;
+      const fg = cell.isFgDefault() ? undefined : source.fg;
+      const bg = cell.isBgDefault() ? undefined : source.bg;
+      const run = fg === source.fg && bg === source.bg ? source : { ...source, fg, bg };
+      line.push({ row: y, offset, from, to: column, text, run });
       offset += text.length;
-      widths[i]! += column - from;
+      spans[i] = { from: spans[i]?.from ?? from, to: column };
     }
+    // [LAW:single-enforcer] A refused wide write can leave a hole before
+    // the last cell. Both click and Inspect targets use buffer coordinates.
     function place(groups: readonly (Cell | Fragment)[]) {
-      let x = 0,
-        run = 0;
+      let run = 0;
       for (const group of groups) {
-        const start = x;
-        for (let n = 0; n < group.runs.length; n++) x += widths[run++]!;
-        const rect = extent(y, start, x);
+        let start, end = 0;
+        for (const _ of group.runs) {
+          const span = spans[run++];
+          if (!span) continue;
+          start ??= span.from;
+          end = span.to;
+        }
+        const rect = extent(y, start ?? end, end);
         boxes.set(group, { left: rect.x, width: rect.w, top: rect.y, height: rect.h });
       }
     }

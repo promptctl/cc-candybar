@@ -1,4 +1,4 @@
-import { cellLen } from "@promptctl/rich-js";
+import { cellLen, graphemes } from "@promptctl/rich-js";
 import type { PanelPaint, PanelRun } from "../bar-window/page-engine.js";
 import { partOf, type Part } from "./part.js";
 
@@ -33,12 +33,6 @@ export function needsCurrentColor(run: PanelRun): boolean {
     run.attrs.some((attr) => CURRENT_COLOR_ATTRS.has(attr))
   );
 }
-
-// [LAW:one-source-of-truth] Use the same cluster boundaries for WebKit
-// painting and motion. Each styled run owns its own WebKit slots, even
-// when an adjacent run would change its grapheme boundaries.
-const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-export const clusters = (text: string) => segmenter.segment(text);
 
 export interface PaintedCell {
   readonly row: number;
@@ -84,7 +78,9 @@ export function pictureOf(rows: PanelPaint["rows"]): Picture {
         from = 0;
       const line: PaintedCell[] = [];
       for (const run of runs) {
-        for (const { segment: text } of clusters(run.text)) {
+        // [LAW:one-source-of-truth] Preserve the boundaries rich-js fitted
+        // per styled run, including independently addressable prepends.
+        for (const text of graphemes(run.text)) {
           const to = from + cellLen(text);
           line.push({ row, offset, from, to, text, run });
           from = to;

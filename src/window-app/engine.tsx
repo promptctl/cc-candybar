@@ -21,7 +21,6 @@ import type { RendererBridge } from "./renderer-bridge.js";
 const UNPAINTED = {
   paintNext: (): PanelPaint | undefined => undefined,
   current: (): PanelPaint | undefined => undefined,
-  paint: (_frame: PanelPaint) => false,
   restore: nothing,
 };
 type Painter = typeof UNPAINTED;
@@ -81,10 +80,15 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // [LAW:no-silent-failure] Each lasting reason the canvas cannot paint is
       // warned of once, so a bar drawn through React for good is visible.
       const warned = new Set<string>();
-      function painterOf(view: PanelView): Painter {
+      function painterOf(view: PanelView, initial?: PanelPaint): Painter {
         const { canvas } = view;
         if (canvas.kind === "still") return UNPAINTED;
-        const palette = preparePalette(bar, view, child.devicePixelRatio);
+        const palette = preparePalette(
+          bar,
+          view,
+          child.devicePixelRatio,
+          initial,
+        );
         if (palette.kind === "passing") return UNPAINTED;
         if (palette.kind === "lasting") {
           if (!warned.has(palette.why))
@@ -93,7 +97,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           return UNPAINTED;
         }
         return {
-          paint: palette.paint,
           current: palette.current,
           paintNext: () => {
             const frame = canvas.sample();
@@ -102,10 +105,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           restore: palette.restore,
         };
       }
-      function installPalette() {
+      function installPalette(initial?: PanelPaint) {
         paint.restore();
         paint = UNPAINTED;
-        if (panelReady && displayed) paint = painterOf(displayed);
+        if (panelReady && displayed) paint = painterOf(displayed, initial);
       }
       // One tick is scheduled at a time, by a frame or by a timer.
       let cancelTick = nothing;
@@ -207,12 +210,16 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       });
       flushSync(() => root.render(<Bar />));
       const remeasure = () => {
+        // [LAW:effects-at-boundaries] While collapsed there is no new
+        // geometry. Keep the accepted palette until ResizeObserver gets
+        // a drawable size instead of treating the empty panel as a refusal.
+        if (!bar.clientWidth || !bar.clientHeight) return;
         fit();
         // [LAW:one-source-of-truth] Refit the last accepted paint. Resizing
         // neither moves the clock nor acknowledges another presentation.
         const applied = paint.current();
-        installPalette();
-        if (panelReady && applied && !paint.paint(applied)) refresh();
+        installPalette(applied);
+        if (panelReady && applied && !paint.current()) refresh();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);

@@ -12,6 +12,7 @@ import {
 } from "../../src/render/choreography";
 import { inPixels, pictureOf, type Picture } from "../../src/render/picture";
 import { partKey, type Part } from "../../src/render/part";
+import { changes, placementsOf } from "../../src/render/sections";
 
 // Each letter is one painted cell of its placement, dots are transparent.
 const painted = (part: Part, text: string) => ({
@@ -41,6 +42,16 @@ const keysAt = (plan: Choreography, ms: number) =>
   sample(plan, ms)
     .solids.map((s) => s.section.key)
     .sort();
+
+test("a fitted prepend can enter separately from the following letter", () => {
+  const next = pictureOf([{ runs: [body("label", "ൎകA")] }]);
+  const [arrival] = entrances(choreograph(bar(), next, 42));
+  expect(arrival!.section.glyphs.map((g) => [g.text, g.from, g.to])).toEqual([
+    ["ൎ", 0, 1],
+    ["ക", 1, 2],
+    ["A", 2, 3],
+  ]);
+});
 
 test("a replacement owns nothing during the gap, then settles while both impacts cool", () => {
   const plan = choreograph(bar("a"), bar("b"), 10);
@@ -123,6 +134,23 @@ test("a fractional width far along the row keeps the same physical edges", () =>
       ({ row: y, from: x, to }) => ({ x: x * 8.1, y, w: (to - x) * 8.1, h: 1 }),
     );
   expect(choreograph(grid("09"), grid("界"), 5, new Set()).duration).toBe(0);
+});
+
+test("moving in either direction on a fractional grid preserves a label's size", () => {
+  const at = (column: number) =>
+    placementsOf(
+      inPixels(bar(".".repeat(column) + "AA"), ({ row: y, from, to }) => ({
+        x: from * 8.1,
+        y,
+        w: (to - from) * 8.1,
+        h: 1,
+      })),
+    );
+  for (const [from, to] of [[100, 1], [100, 0], [1, 100]] as const) {
+    expect([...changes(at(from), at(to))]).toEqual([
+      { kind: "retained", key: "A", moved: true, resized: false },
+    ]);
+  }
 });
 
 test("diagnostic paint without a placement still owns its cells in both directions", () => {

@@ -24,6 +24,12 @@ export function measureBar(
     const line = lines[y]!;
     if (line.textContent !== glyphs.map((g) => g.text).join("")) return;
     const row = line.getBoundingClientRect();
+    // [LAW:effects-at-boundaries] A range includes text hidden by overflow.
+    // Preserve each slot, but only the visible part can block an arrival.
+    const left = Math.max(row.left, base.left);
+    const right = Math.min(row.right, base.right);
+    const top = Math.max(row.top, base.top);
+    const height = Math.max(0, Math.min(row.bottom, base.bottom) - top);
     const walker = doc.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode() as Text | null;
     let start = 0;
@@ -42,11 +48,12 @@ export function measureBar(
       const [last, index] = boundary(glyph.offset + glyph.text.length - 1);
       range.setEnd(last, index + 1);
       const box = range.getBoundingClientRect();
+      const x = Math.min(right, Math.max(left, box.left));
       return {
-        x: box.left - base.left,
-        y: row.top - base.top,
-        w: box.width,
-        h: row.height,
+        x: x - base.left,
+        y: top - base.top,
+        w: Math.max(0, Math.min(right, box.right) - x),
+        h: height,
       };
     });
   }

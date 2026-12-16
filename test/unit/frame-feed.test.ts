@@ -617,20 +617,29 @@ describe("feed delivery", () => {
     expect(status.sent).toEqual([ansiAnswer("small", "statusline")]);
   });
 
-  test("a hidden write can cover a later visible offer without having presented its own draw", () => {
-    const { feeds, took, settled } = rig();
+  test("a hidden write can answer its event once when the same frame becomes visible", () => {
+    const { feeds, took, settled, acknowledged } = rig();
     let shown = false;
     const viewer = subscriber("pane");
     feeds.subscribe(S, { ...viewer.sub, drawing: () => shown });
-    const hidden = frame(S, "same", null, 1);
-    const visible = frame(S, "same", null, 2);
+    const event: DaemonEvent = {
+      kind: "act-failed",
+      about: "act-failed",
+      event: { text: "an act failed", at: 7 as Instant, answered: false },
+    };
+    const hidden = frame(S, "warning", null, 1, [event]);
+    const visible = frame(S, "warning", null, 2, [event]);
     took([hidden]);
+    expect(acknowledged).toEqual([]);
     shown = true;
     took([visible]);
+    expect(acknowledged).toEqual([event]);
     expect(settled).toEqual([
       [hidden, false],
       [visible, true],
     ]);
+    took([frame(S, "warning", null, 3, [event])]);
+    expect(acknowledged).toEqual([event]);
     expect(viewer.sent).toHaveLength(1);
   });
 

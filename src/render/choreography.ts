@@ -165,24 +165,28 @@ function strike(outgoing: Section[], incoming: Section[], seed: number) {
     (s) => blockers.get(s)!.size > 0,
   );
   const target = contacts.length ? choose("target", contacts) : undefined;
-  const under = target && blockers.get(target);
-  const first = under ? [...under.keys()] : [];
-  const sites = under
-    ? [...under.values()]
+  const first = target
+    ? blockers.get(target)!
+    : new Map<Section, Readonly<Rect>>();
+  const sites = first.size
+    ? [...first.values()]
     : choose("strike", outgoing.length ? outgoing : incoming).boxes;
   const centres = sites.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
   // [LAW:domain-language] Start where the wave can reach an independent
   // section last. Otherwise a strike beside the only free end would force
   // most of a wide label's neighbours to break in the same display frame.
-  const outside = outgoing.filter((s) => !under?.has(s));
+  const outside = outgoing.filter((s) => !first.has(s));
   const reach = centres.map((point) => {
     // A lone blocker clears at the strike. Only a group of blockers
     // can force the independent section to break too soon.
-    if (!outside.length || first.length < 2) return 1;
-    const farthest = (parts: Section[]) =>
-      Math.max(...parts.map((s) => distance(point, s)));
+    if (!outside.length || first.size < 2) return 1;
+    const farthest = (parts: Iterable<Section>) => {
+      let radius = 0;
+      for (const s of parts) radius = Math.max(radius, distance(point, s));
+      return radius;
+    };
     const free = farthest(outside);
-    const covered = farthest(first);
+    const covered = farthest(first.keys());
     return free >= covered ? 1 : free / covered;
   });
   const best = Math.max(...reach);
@@ -223,10 +227,10 @@ export function choreograph(
   const windup = pick(seed, "windup", 185, windupMax);
   const departures = wave(outgoing, origin, waveSpan, seed);
   const independent = departures.findLast((g) =>
-    g.members.some((s) => !first.includes(s)),
+    g.members.some((s) => !first.has(s)),
   );
   const blocked = departures.findLast((g) =>
-    g.members.some((s) => first.includes(s)),
+    g.members.some((s) => first.has(s)),
   );
 
   // [LAW:single-enforcer] A wrapped arrival can cover both ends of the
@@ -260,7 +264,7 @@ export function choreograph(
       group.delay === 0 ? 0 : hit - pick(group.seed, "stress", 165, windup);
     const end = hit + pick(group.seed, "rupture", 55, 75);
     for (const section of group.members) {
-      const release = first.includes(section)
+      const release = first.has(section)
         ? Math.min(end, opening - gap)
         : group === independent && blocked
           ? hit + breakMax
@@ -271,14 +275,12 @@ export function choreograph(
 
   // Each group waits for every solid it covers. Later groups can still
   // arrive first when an earlier one has extra blockers on another row.
-  const clearance = (sections: Section[]) => {
+  const clearance = (under: Iterable<Section>) => {
     let clear = 0;
-    for (const section of sections)
-      for (const old of blockers.get(section)!.keys())
-        clear = Math.max(clear, exits.get(old)!.end);
+    for (const old of under) clear = Math.max(clear, exits.get(old)!.end);
     return clear;
   };
-  const firstClear = Math.max(0, ...first.map((s) => exits.get(s)!.end));
+  const firstClear = clearance(first.keys());
   const startAt = firstClear + gap;
   for (const group of wave(
     incoming,
@@ -287,7 +289,9 @@ export function choreograph(
     ~seed,
     offset,
   )) {
-    const clear = clearance(group.members);
+    const clear = Math.max(
+      ...group.members.map((s) => clearance(blockers.get(s)!.keys())),
+    );
     const start = Math.max(
       startAt + group.delay,
       clear > firstClear ? clear + pick(group.seed, "gap", 40, gapMax) : 0,

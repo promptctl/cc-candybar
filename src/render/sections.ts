@@ -12,10 +12,12 @@ export interface Section {
 }
 
 // [LAW:single-enforcer] On a fractional grid, 5 * width + width can exceed
-// 6 * width by a rounding error. Only forgive arithmetic noise at that edge.
-function difference(a: number, b: number) {
-  const error = Number.EPSILON * Math.max(Math.abs(a), Math.abs(b)) * 2;
-  return Math.abs(a - b) <= error ? 0 : a - b;
+// 6 * width by a rounding error. Translating towards zero still carries
+// the original coordinate's precision.
+function difference(a: number, b: number, shift = 0) {
+  const magnitude = Math.max(Math.abs(a), Math.abs(b), Math.abs(shift));
+  const delta = a + shift - b;
+  return Math.abs(delta) <= Number.EPSILON * magnitude * 2 ? 0 : delta;
 }
 
 // Preserve glyph order for paint. Compare occupied intervals in physical
@@ -94,10 +96,10 @@ export function* changes<Key extends Owner>(
       old.boxes.some(({ x, y, w, h }, i) => {
         const other = next.boxes[i]!;
         return (
-          difference(x + dx, other.x) ||
-          difference(y + dy, other.y) ||
-          difference(x + dx + w, other.x + other.w) ||
-          difference(y + dy + h, other.y + other.h)
+          difference(x, other.x, dx) ||
+          difference(y, other.y, dy) ||
+          difference(x + w, other.x + other.w, dx) ||
+          difference(y + h, other.y + other.h, dy)
         );
       });
     yield {

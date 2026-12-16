@@ -124,16 +124,23 @@ interface Noted<Req> {
 
 const ignored: Delivered = () => {};
 
-interface PendingWrite {
+interface Write {
   readonly order: number;
   readonly answer: EncodedAnswer;
+}
+
+interface PendingWrite extends Write {
   done: Delivered;
 }
 
+// [LAW:types-are-the-program] A hidden measuring window can confirm
+// bytes before a visible frame answers the events they carry.
+interface ConfirmedWrite extends Write {
+  acknowledged: boolean;
+}
+
 interface Follower {
-  // [LAW:types-are-the-program] A hidden measuring window can confirm
-  // bytes without ever presenting them.
-  confirmed?: Pick<PendingWrite, "order" | "answer">;
+  confirmed?: ConfirmedWrite;
   // [LAW:single-enforcer] The transport bounds its outstanding writes. Each
   // carries at most one candidate, replaced when the latest draw is identical.
   readonly writes: Set<PendingWrite>;
@@ -706,6 +713,17 @@ export class FrameFeeds<Req> {
     return noted === undefined || this.deps.shown(noted.req);
   }
 
+  // [LAW:single-enforcer] A writer's first visible use of these bytes
+  // answers their events, whether freshly delivered or already cached.
+  private present(sub: Subscriber, write: ConfirmedWrite): boolean {
+    if (!presents(sub)) return false;
+    if (!write.acknowledged) {
+      write.acknowledged = true;
+      this.deps.acknowledgeDisplayed(write.answer.displayedEvents);
+    }
+    return true;
+  }
+
   // The offered frame's answer for this lane. An identical outstanding write
   // can carry the latest candidate, but only the writer can confirm it.
   private send(
@@ -739,7 +757,7 @@ export class FrameFeeds<Req> {
       confirmed &&
       covers(sub, confirmed.answer, answer)
     ) {
-      done(presents(sub));
+      done(this.present(sub, confirmed));
       return;
     }
     const write: PendingWrite = {
@@ -754,11 +772,9 @@ export class FrameFeeds<Req> {
       // while the socket flushes its previous frame. That confirmed write
       // still carried the daemon's event, even after the view receipt ended.
       if (!follower.writes.delete(write)) return;
-      const accepted = delivered && current(write);
-      if (accepted) follower.confirmed = write;
-      const displayed = accepted && presents(sub);
-      if (displayed) this.deps.acknowledgeDisplayed(answer.displayedEvents);
-      settleWrite(write, displayed);
+      if (!delivered || !current(write)) return settleWrite(write, false);
+      follower.confirmed = { order: write.order, answer, acknowledged: false };
+      settleWrite(write, this.present(sub, follower.confirmed));
     };
     try {
       sub.frame(answer.json, finished, answer.cells);

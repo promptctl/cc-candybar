@@ -86,6 +86,19 @@ function mountRows(
         `Motion misses the displayed glyph ${glyph.text} at column ${glyph.from}`,
       );
   }
+  // [LAW:behavior-not-structure] A no-wrap bar can extend past the
+  // viewport. Its cut edge clips one glyph and excludes all later ones.
+  const first = slots[0]!.getBoundingClientRect();
+  bar.style.width = first.width / 2 + "px";
+  const clipped = measureBar(bar, pictureOf(initial.rows));
+  const edge = bar.getBoundingClientRect().width;
+  if (
+    !clipped ||
+    Math.abs(clipped.lines[0]![0]!.box.w - edge) > 1 ||
+    clipped.lines[0]!.slice(1).some((glyph) => glyph.box.w > 0)
+  )
+    throw Error("Motion includes glyphs outside the visible panel");
+  bar.style.removeProperty("width");
   const lastRow = bar.lastElementChild?.getBoundingClientRect();
   if (!lastRow || lastRow.height <= 0 || lastRow.bottom > viewport.bottom + 0.5)
     throw Error("Glyph fixture rows extend outside the visible panel");

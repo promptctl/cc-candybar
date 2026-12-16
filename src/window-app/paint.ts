@@ -1,10 +1,5 @@
-import {
-  clusters,
-  needsCurrentColor,
-  pictureOf,
-  runColors,
-} from "../render/picture.js";
-import { cellLen } from "@promptctl/rich-js";
+import { needsCurrentColor, pictureOf, runColors } from "../render/picture.js";
+import { cellLen, graphemes } from "@promptctl/rich-js";
 import type { PanelPaint, PanelRun } from "../bar-window/page-engine.js";
 
 import { colorStops } from "./motion-ink.js";
@@ -35,12 +30,14 @@ function isEmojiGlyph(text: string): boolean {
 
 // Leave multi-code-point emoji to the font rasterizer. Clipping a single
 // foreground paint to the entire glyph would flatten its original colors.
-export function glyphs(value: string) {
-  return Array.from(clusters(value), ({ segment: text, index: offset }) => ({
-    text,
-    offset,
-    emoji: isEmojiGlyph(text),
-  }));
+// [LAW:one-source-of-truth] Fit, initial slots and subsequent samples all
+// use rich-js's cluster boundaries. DOM offsets count UTF-16 units.
+export function* glyphs(value: string) {
+  let offset = 0;
+  for (const text of graphemes(value)) {
+    yield { text, offset, emoji: isEmojiGlyph(text) };
+    offset += text.length;
+  }
 }
 
 type CanvasDocument = Document & {
@@ -116,8 +113,7 @@ function updateText(row: PlacedRow, text: string): boolean {
   let column = 0,
     index = 0,
     runIndex = 0;
-  for (const { segment, index: offset } of clusters(text)) {
-    const emoji = isEmojiGlyph(segment);
+  for (const { text: segment, offset, emoji } of glyphs(text)) {
     while (index < row.slots.length && row.slots[index]!.until <= column)
       index++;
     const slot = row.slots[index];
@@ -308,6 +304,7 @@ export function preparePalette(
   bar: HTMLElement,
   view: PanelPaint,
   scale: number,
+  initial: PanelPaint = view,
 ) {
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
@@ -438,7 +435,24 @@ export function preparePalette(
     published = next;
     return true;
   };
-  if (!paint(view)) return lasting("refused");
+  const restore = () => {
+    // React owns the semantic tree. Give it its last committed text before
+    // reconciliation or measurement, including glyphs whose strings it will reuse.
+    for (const row of rows)
+      for (const slot of row.slots) {
+        if (slot.node.data === slot.original) continue;
+        slot.node.data = slot.original;
+        if (slot.element.classList.contains("paint-emoji") !== slot.emoji)
+          slot.element.classList.toggle("paint-emoji", slot.emoji);
+      }
+    bar.classList.remove("painted");
+  };
+  // [LAW:effects-at-boundaries] Measure the React slots but publish only
+  // the accepted sample. A refused sample may already have altered text.
+  if (!paint(initial)) {
+    restore();
+    return lasting("refused");
+  }
   bar.classList.add("painted");
   return {
     kind: "painter" as const,
@@ -446,17 +460,6 @@ export function preparePalette(
     // [LAW:one-source-of-truth] The same publication that permits palette
     // reuse restores the visible glyphs after a resize.
     current: () => published,
-    restore() {
-      // React owns the semantic tree. Give it its last committed text before
-      // reconciliation or measurement, including glyphs whose strings it will reuse.
-      for (const row of rows)
-        for (const slot of row.slots) {
-          if (slot.node.data === slot.original) continue;
-          slot.node.data = slot.original;
-          if (slot.element.classList.contains("paint-emoji") !== slot.emoji)
-            slot.element.classList.toggle("paint-emoji", slot.emoji);
-        }
-      bar.classList.remove("painted");
-    },
+    restore,
   };
 }
