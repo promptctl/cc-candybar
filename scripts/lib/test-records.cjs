@@ -131,10 +131,24 @@ function recordOf(result, rootDir, run, shard) {
   };
 }
 
+// [LAW:one-source-of-truth] A records file is one record a line, each line
+// ended by a newline, and the two functions below are all that knows it: a
+// job's reporter writes its file with the first and every reader reads with
+// the second. The gate joins a run by setting its jobs' files one after
+// another (.github/workflows/release.yml), which reads as every job's records
+// because no line is left open at a file's end.
+
 /**
- * [LAW:one-source-of-truth] A records file's text as its records: one record a
- * line, as the reporter writes them (test/test-records-reporter.cjs). Every
- * line ends in a newline, so the piece after the last is empty and no record.
+ * @param {readonly FileRecord[]} records
+ * @returns {string}
+ */
+function serializeRecords(records) {
+  return records.map((record) => JSON.stringify(record)).join("\n") + "\n";
+}
+
+/**
+ * An empty line is no record. The piece after the last newline is one, and so
+ * is the whole file of a job that ran nothing.
  * @param {string} text
  * @returns {FileRecord[]}
  */
@@ -307,6 +321,7 @@ module.exports = {
   recordOf,
   renderNotRunOnce,
   renderSummary,
+  serializeRecords,
   shardOf,
   summarise,
 };
