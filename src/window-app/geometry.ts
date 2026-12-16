@@ -1,10 +1,4 @@
-import type { Glyph, Picture } from "../render/picture.js";
-import type { Rect } from "./tool-trace.js";
-
-export interface MeasuredBar {
-  readonly picture: Picture;
-  readonly bounds: ReadonlyMap<Glyph, Rect>;
-}
+import type { Glyph, MeasuredBar, Picture, Rect } from "../render/picture.js";
 
 // [LAW:one-source-of-truth] A sample can split and merge colour runs. Walk
 // the committed text in order, across links and painter slots alike. Ranges

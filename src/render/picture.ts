@@ -66,6 +66,30 @@ export interface Picture {
   readonly placements: ReadonlyMap<string, Footprint>;
 }
 
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+// [LAW:one-way-deps] The host supplies positions in one coordinate system.
+// Motion can use terminal cells, DOM ranges or xterm's committed grid.
+export interface MeasuredBar {
+  readonly picture: Picture;
+  readonly bounds: ReadonlyMap<Glyph, Rect>;
+}
+
+export function inCells(picture: Picture): MeasuredBar {
+  const bounds = new Map<Glyph, Rect>();
+  for (const line of picture.lines)
+    for (const glyph of line) {
+      const { from, to, row } = glyph;
+      bounds.set(glyph, { x: from, y: row, w: to - from, h: 1 });
+    }
+  return { picture, bounds };
+}
+
 // [LAW:effects-at-boundaries] The draw and its receipts retain the runs.
 // Only a consumer of geometry pays for expanding them into graphemes.
 export function pictureOf(rows: PanelPaint["rows"]): Picture {

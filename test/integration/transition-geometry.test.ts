@@ -1,7 +1,8 @@
 import { buildRig } from "../helpers/rig";
 import { panelRows } from "../../src/bar-window/panel-rows";
 import { placementOfKeyScope } from "../../src/config/placement-identity";
-import { comparePictures, pictureOf } from "../../src/render/picture";
+import { comparePictures, inCells, pictureOf } from "../../src/render/picture";
+import { choreograph, sample } from "../../src/render/choreography";
 import { textOf } from "../../src/render/frame";
 
 const source = `{
@@ -14,6 +15,60 @@ const source = `{
 
 const custom = (key: string) =>
   !placementOfKeyScope(key)?.id.startsWith("candybar.");
+
+test("a reflow hands off every fitted cell once, including shared dividers", () => {
+  const rig = buildRig({ source });
+  const draw = (width: number) =>
+    inCells(
+      pictureOf(
+        panelRows(
+          rig.draw({ opts: { width, padding: 1, endcaps: "powerline" } }).frame,
+        ),
+      ),
+    );
+  const wide = draw(64),
+    narrow = draw(18);
+  expect(narrow.picture.lines.length).toBeGreaterThan(
+    wide.picture.lines.length,
+  );
+  for (const [from, to] of [
+    [wide, narrow],
+    [narrow, wide],
+  ] as const) {
+    const plan = choreograph(from, to, 15);
+    const boundaries = [
+      0,
+      ...plan.exits.map((c) => c.end),
+      ...plan.entrances.map((c) => c.start),
+      plan.duration,
+    ];
+    for (const at of boundaries) {
+      const occupied = new Set<string>();
+      const painted = sample(plan, at)
+        .solids.flatMap((s) => s.section.glyphs)
+        .filter((g) => g.ink || g.paper);
+      for (const g of painted) {
+        for (let x = g.from; x < g.to; x++) {
+          const cell = [g.row, x].join(",");
+          expect(occupied.has(cell)).toBe(false);
+          occupied.add(cell);
+        }
+      }
+      if (at === 0 || at === plan.duration) {
+        const picture = at === 0 ? from.picture : to.picture;
+        const expected = picture.lines
+          .flat()
+          .filter((g) => g.part && (g.ink || g.paper));
+        expect(
+          expected.some(
+            (g) => g.part?.kind === "join" && g.part.left && g.part.right,
+          ),
+        ).toBe(true);
+        expect(new Set(painted)).toEqual(new Set(expected));
+      }
+    }
+  }
+});
 
 test.each(["powerline", "plain"] as const)(
   "fitted %s joins, cell widths and independent links survive publication",

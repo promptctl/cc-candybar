@@ -1,11 +1,6 @@
 import type { WebMotion } from "../bar-window/motion.js";
+import type { Rect } from "../render/picture.js";
 
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 export const TRACE_MS = 1250;
 type Call = NonNullable<WebMotion["trace"]>;
 interface Point {
