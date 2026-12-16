@@ -6,7 +6,7 @@
 
 The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display. You can operate the service without installing Claude Code, tmux or a window helper.
 
-Try **🍫 → 🎨 look → ✨ effect → wheel**. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
+Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **transitions** checkbox controls the reels and fades. The guide starts with these on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
 Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace or focus it with Tab. Choose **Download Qwen and Launch** to start the local model. On touchscreens the invitation is already visible. If your browser lacks WebGPU, choose **Explore workspace** to use the site and Candybar without the model.
 

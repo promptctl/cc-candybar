@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "0447db4f7a5763e268bb1f722e8c7073b797287b",
-      "timestamp": "2026-12-16T04:09:17.112Z",
+      "sha": "e0203c43be50d8e774378e91d9febd79f79abb3a",
+      "timestamp": "2026-12-16T04:18:22.276Z",
       "commits": [
         {
-          "sha": "0447db4f7a5763e268bb1f722e8c7073b797287b",
+          "sha": "e0203c43be50d8e774378e91d9febd79f79abb3a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T04:07:57Z",
-          "message": "Merge 14069e4bb8c3f485b463a646f5194dcfe725d3e7 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-16T04:17:10Z",
+          "message": "Merge f68de52818276db93858780b90d2b3a495f65981 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "f68de52818276db93858780b90d2b3a495f65981",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:16:55-07:00",
+          "message": "fix(web): animate Deal on first use and honor reduced motion\n\nStart the guide with transitions enabled unless the browser asks to reduce motion. Keep explicit picks and the installed defaults. Share the display receipt with the renderer, fit the overlay through reflow, and retain only visible interactions.\n"
         },
         {
           "sha": "14069e4bb8c3f485b463a646f5194dcfe725d3e7",
