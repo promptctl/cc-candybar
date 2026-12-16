@@ -4,15 +4,22 @@
     {
       "version": "pr-1129",
       "ref": "refs/pull/1129/merge",
-      "sha": "781ae48668137c4c1406f6d9867de6a9dd7d6e33",
-      "timestamp": "2026-12-16T13:11:35.639Z",
+      "sha": "daf45c33898470769d2beb6babbbce0aa5c8f423",
+      "timestamp": "2026-12-16T14:13:44.651Z",
       "commits": [
         {
-          "sha": "781ae48668137c4c1406f6d9867de6a9dd7d6e33",
+          "sha": "daf45c33898470769d2beb6babbbce0aa5c8f423",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T06:10:00-07:00",
-          "message": "Merge 3f7f736c606effd59ee28c9c3cfe0ff6f13a37dc into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+          "timestamp": "2026-12-16T07:12:08-07:00",
+          "message": "Merge 4ef0a3dd2b5bf63f0299860a40f2c0df772cffda into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+        },
+        {
+          "sha": "4ef0a3dd2b5bf63f0299860a40f2c0df772cffda",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T07:12:02-07:00",
+          "message": "feat(render): choreograph seeded handoffs between fitted bars (#1130)\n\n* feat(render): choreograph seeded handoffs between fitted bars\n\n* fix(render): separate physical impact, clearance and retained paint\n\n* fix(render): keep one impact order across partially covered rows\n\n* fix(render): choose a strike that keeps the cascade visible"
         },
         {
           "sha": "3f7f736c606effd59ee28c9c3cfe0ff6f13a37dc",
