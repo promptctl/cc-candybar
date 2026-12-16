@@ -37,12 +37,14 @@ Use the default scheduling policy and a host-driven request while the owner is d
 
 ## Reproduce
 
-On a logged-in Mac with an unlocked display, run the following command with a fresh output directory.
+The [WebKit panel lifetime workflow](../../.github/workflows/webkit-lifetime.yml) exercises these cases on a GitHub-hosted Mac. Even the background service check opens and covers windows. The native fixtures refuse to do that on a developer's desktop or a self-hosted runner.
+
+Download the observations for a workflow run by substituting its ID for `RUN_ID`.
 
 ```sh
-python3 bar-window-native/tests/lifetime/run.py /tmp/candybar-webkit-lifetime --dwell 2 --detached 120
+gh run download RUN_ID -n webkit-lifetime -D lifetime
 ```
 
 The report contains power source, OS, commit, native and JavaScript identities, request latency, timer and animation counts. The trace retains individual requests and replies. Each case measures visible, fully covered, ordered out, detached/closed and reopened states. The covering panel is opaque and contains the target in WindowServer order. Reopening attaches the retained view to a fresh window. Each case then kills the peer and initializes a replacement. A host-side read of the native process suppression flag samples the GUI peer while idle, before the first terminal request wakes it. This flag describes the GUI process. WebContent has its own scheduler.
 
-Use `--background-only` on a locked desktop to verify service and recovery. The report still records visibility and covering-window evidence for each case. The full command requires an unlocked display and observed animation callbacks during visible phases. Neither command measures physical display refresh or end-to-end statusline latency. The visible-window benchmark and the production engine checkpoint measure those separately.
+The workflow requires an unlocked display and observed animation callbacks during visible phases. Check `dwell` and `detached` in `report.json` before comparing runs. These probes measure service and recovery. They cannot establish physical display refresh or end-to-end statusline latency.

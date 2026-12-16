@@ -333,13 +333,15 @@ do {
     exit(EXIT_FAILURE)
 }
 guard args.count == 5, args[1] == "renderer" else { exit(EX_USAGE) }
+let page = URL(fileURLWithPath: args[2])
+let visibleTerminal = FileManager.default.fileExists(atPath: page.deletingLastPathComponent().appendingPathComponent("fixture-terminal").path)
+if visibleTerminal { TestDisplay.requireIsolated() }
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let page = URL(fileURLWithPath: args[2])
 do {
     let peer: RendererPeer
     var terminal: TestTerminal?
-    if FileManager.default.fileExists(atPath: page.deletingLastPathComponent().appendingPathComponent("fixture-terminal").path) {
+    if visibleTerminal {
         guard let screen = NSScreen.screens.first else { throw LocationFailure("no test display") }
         let target = NSPanel(contentRect: NSRect(x: screen.frame.minX+8, y:screen.frame.maxY-620, width:1168, height:576),
                              styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
@@ -353,7 +355,11 @@ do {
             FixtureTerminal(target,report)
         }
     } else {
-        peer = try RendererPeer(page: page, path: args[3], generation: args[4])
+        // [LAW:effects-at-boundaries] A DOM-only test has no terminal. It
+        // must never discover a window from the process running the suite.
+        peer = try RendererPeer(page: page, path: args[3], generation: args[4]) { _,_,_ in
+            throw LocationFailure("The DOM fixture has no terminal window")
+        }
     }
     let driver = Driver(page.deletingLastPathComponent(), opener: peer.directPanelTestOpener,
                         attachedPanels: { peer.directPanelTestChildren },
