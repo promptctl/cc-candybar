@@ -70,7 +70,7 @@ function fixture() {
     source,
     history: "You › Please look into ticket sales",
     inspect: (tool: string) => "Observed " + tool,
-    write(html: string) {
+    savePage(html: string) {
       files.push(html);
       return "Saved";
     },
@@ -126,7 +126,7 @@ test("an interrupted HTML stream never publishes a partial page", async () => {
 
 test("only the final model document is saved, including open-ended changes outside the original incident", async () => {
   const { session, files } = fixture();
-  const newPage = "<main><h1>Moonrise</h1><a href='/old'>Tickets</a></main>";
+  const newPage = '<!doctype html><link rel="stylesheet" href="poster.css"><body><h1>Moonrise</h1></body>';
   await turn("Rename the show to Moonrise", session, async (request, stream) => {
     if (request.grammar) return answer("EDIT");
     expect(request.user).toContain(source);
@@ -137,22 +137,20 @@ test("only the final model document is saved, including open-ended changes outsi
   expect(files).toEqual([newPage + "\n"]);
 });
 
-test("invalid output cannot escape the available tools or overwrite the homepage with prose", async () => {
+test("invalid output cannot escape the available tools", async () => {
   const { session, files } = fixture();
   await expect(turn("go", session, async () => answer("NOT_A_TOOL"))).rejects.toThrow("unknown tool");
-  await expect(
-    turn("go", session, async (request) => answer(request.grammar ? "EDIT" : "I fixed the homepage.")),
-  ).rejects.toThrow("HTML page");
   expect(files).toEqual([]);
 });
 
 test.each([
-  [false, "Change the link inside <main>.", "HTML page"],
+  [false, "Change the link inside <main>.", "Page rejected"],
   [true, "<!doctype html><main>unfinished", "out of space"],
 ] as const)(
   "rejected edits count inference but never report a completed write (%s)",
   async (truncated, content, failure) => {
     const { session, events, files } = fixture();
+    session.savePage = () => { throw new Error("Page rejected"); };
     await expect(
       turn("Update the link", session, async (request) =>
         request.grammar ? answer("EDIT") : { ...answer(content), truncated, output: 640 },

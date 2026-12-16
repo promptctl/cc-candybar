@@ -3,13 +3,21 @@
 export const RESULTS = ["pass", "fail", "warn", "returned"] as const;
 export type Result = (typeof RESULTS)[number];
 export interface WebMotion {
-  readonly clock?: { at: number; speed: number };
   readonly signal?: { name: string; value: string };
   readonly trace?: { id: string; target: string; result: Result };
   readonly light?:
     | { kind: "fill"; fraction: number }
     | { kind: "flow"; beat: number };
 }
+
+// [LAW:types-are-the-program] A fitted reading always carries its frame's
+// transition setting. Template declarations have no setting of their own.
+export interface FittedWebMotion extends WebMotion {
+  readonly key: string;
+  readonly transitions: boolean;
+  readonly clock?: { at: number; speed: number };
+}
+
 // [LAW:one-source-of-truth] The author chooses which reading to track.
 // A different named signal starts a new baseline.
 export function signalChanged(
@@ -19,4 +27,29 @@ export function signalChanged(
   return (
     !!before && before.name === after?.name && before.value !== after.value
   );
+}
+
+// A web reading retains its value even when the transition is disabled.
+export function revealSignal(
+  before: WebMotion["signal"],
+  after: FittedWebMotion,
+): boolean {
+  return after.transitions === true && signalChanged(before, after.signal);
+}
+
+// [LAW:no-ambient-temporal-coupling] An observed call is consumed even when
+// transitions are off. Enabling them later must not replay that call.
+export function observeTrace(
+  reading: FittedWebMotion,
+  returned: Map<string, string>,
+  previous: number,
+  now: number,
+  observed: boolean,
+): number {
+  if (!reading.trace) return -Infinity;
+  const { id } = reading.trace;
+  const isNew = returned.get(reading.key) !== id;
+  returned.set(reading.key, id);
+  if (!reading.transitions) return -Infinity;
+  return observed && isNew ? now : previous;
 }

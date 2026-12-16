@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
 import { Oklch } from "@promptctl/rich-js";
 import { ramp, motionContext } from "./paint.js";
-import { signalChanged, type WebMotion } from "../bar-window/motion.js";
+import {
+  observeTrace,
+  revealSignal,
+  type FittedWebMotion,
+} from "../bar-window/motion.js";
 import { motionOf } from "../render/part.js";
-import type { PanelRun } from "../render/picture.js";
-
-import type { Rect } from "../render/picture.js";
+import type { PanelRun, Rect } from "../render/picture.js";
 import { TRACE_MS, traceCall } from "./tool-trace.js";
 
 const meter = ramp(
@@ -26,7 +28,7 @@ const wash = ramp(
 );
 
 interface Track {
-  reading: WebMotion;
+  reading: FittedWebMotion;
   background?: string;
   wash?: { at: number; from?: string };
   boxes: Rect[];
@@ -231,18 +233,20 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
             : light?.kind === "flow" &&
               old?.kind === "flow" &&
               old.beat === light.beat;
-        const sent =
-          observed &&
-          signal.trace &&
-          signal.trace.id !== returned.get(signal.key)
-            ? now
-            : (prior?.sent ?? -Infinity);
-        if (signal.trace) returned.set(signal.key, signal.trace.id);
+        const sent = observeTrace(
+          signal,
+          returned,
+          prior?.sent ?? -Infinity,
+          now,
+          observed,
+        );
         const priorSignal = prior?.reading.signal;
-        const changed = signalChanged(priorSignal, signal.signal);
+        const changed = revealSignal(priorSignal, signal);
         const wash = changed
           ? { at: now, from: prior?.background }
-          : priorSignal && priorSignal.name === signal.signal?.name
+          : signal.transitions &&
+              priorSignal &&
+              priorSignal.name === signal.signal?.name
             ? prior?.wash
             : undefined;
         const background = run.bg;

@@ -1635,7 +1635,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        display && fittedRuns(items, clock, trace),
+        display && fittedRuns(items, clock, transitions, trace),
       );
       return {
         ...drawn,

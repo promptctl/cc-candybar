@@ -1,5 +1,7 @@
 import { buildRig } from "../helpers/rig";
 import { panelRows } from "../../src/bar-window/panel-rows";
+import { revealSignal } from "../../src/bar-window/motion";
+import { motionOf } from "../../src/render/part";
 import { placementOfKeyScope } from "../../src/config/placement-identity";
 import { changes as compare, placementsOf } from "../../src/render/sections";
 import { pictureOf } from "../../src/render/picture";
@@ -113,6 +115,32 @@ test.each(["powerline", "plain"] as const)(
         placementsOf(pictureOf(JSON.parse(JSON.stringify(rows)))).size,
       ).toBe(0);
     }
+  },
+);
+
+test.each([false, true])(
+  "a fitted web signal follows globals.transitions = %s across repeated labels",
+  (transitions) => {
+    const rig = buildRig({
+      source: `{
+        globals: { transitions: ${transitions} },
+        segments: { check: { template: '{{ webSignal "tests" "1" }}Tests' } },
+        root: { h: [{seg: "check", id: "a"}, {seg: "check", id: "b"}] },
+      }`,
+    });
+    const rows = panelRows(rig.draw().frame);
+    const signals = new Set<string>();
+    for (const run of rows.flatMap((row) => row.runs)) {
+      const reading = motionOf(run);
+      if (!reading?.signal) continue;
+      signals.add(placementOfKeyScope(reading.key)!.id);
+      expect(reading.signal).toEqual({ name: "tests", value: "1" });
+      expect(revealSignal({ name: "tests", value: "0" }, reading)).toBe(
+        transitions,
+      );
+    }
+    expect(signals).toEqual(new Set(["a", "b"]));
+    rig.dispose();
   },
 );
 

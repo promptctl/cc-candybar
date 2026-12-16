@@ -27,6 +27,7 @@ function joinPart(
 export function fittedRuns(
   items: readonly RowItem[],
   clock: FrameClock,
+  transitions: boolean,
   trace?: (id: string) => Readonly<Record<symbol, unknown>> | undefined,
 ): typeof runOf {
   const owners = new Map(
@@ -34,17 +35,14 @@ export function fittedRuns(
       const reading = placement.motion;
       // [LAW:one-source-of-truth] Decorative flow follows the same speed and
       // phase as rich-js. An observed result still ages in real time.
-      const motion =
+      const flow =
         reading?.light?.kind === "flow"
-          ? {
-              ...reading,
-              clock: { at: animationAt(clock), speed: clock.timeline.rate },
-            }
-          : reading;
+          ? { at: animationAt(clock), speed: clock.timeline.rate }
+          : undefined;
       const part: Part = {
         kind: "body",
         key: placementKeyScope(placement),
-        motion,
+        motion: reading && { ...reading, transitions, clock: flow },
       };
       const metadata = {
         ...trace?.(placement.id),

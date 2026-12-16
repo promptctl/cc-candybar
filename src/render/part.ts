@@ -1,9 +1,13 @@
-import type { WebMotion } from "../bar-window/motion.js";
+import type { FittedWebMotion } from "../bar-window/motion.js";
 
 // [LAW:one-source-of-truth] A join occupies one interval, even if its paint
 // comes from two different placements. An endcap names just one side.
 export type Part =
-  | { readonly kind: "body"; readonly key: string; readonly motion?: WebMotion }
+  | {
+      readonly kind: "body";
+      readonly key: string;
+      readonly motion?: Omit<FittedWebMotion, "key">;
+    }
   | { readonly kind: "join"; readonly left: string; readonly right?: string }
   | {
       readonly kind: "join";
@@ -31,7 +35,7 @@ export function partOf(run: FittedRun): Part | undefined {
 
 // [LAW:one-source-of-truth] A motion reading belongs to its fitted body.
 // Reading a separator can never create another copy of a meter.
-export function motionOf(run: FittedRun) {
+export function motionOf(run: FittedRun): FittedWebMotion | undefined {
   const part = partOf(run);
   return part?.kind === "body" && part.motion
     ? { ...part.motion, key: part.key }

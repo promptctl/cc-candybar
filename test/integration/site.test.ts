@@ -290,6 +290,12 @@ describe("the dev server", () => {
       expect(result()).toMatchObject({env:"staging", status:200, release:"a1b2c3", ms:expect.any(Number)});
       await expect(run("/unavailable")).rejects.toMatchObject({code:1});
       expect(result()).toMatchObject({env:"staging", status:503, release:"a1b2c3"});
+      for (const invalid of ["not a URL", ""]) {
+        await run("/ready");
+        await expect(promisify(execFile)(process.execPath, [probe, "production", invalid]))
+          .rejects.toMatchObject({code:1});
+        expect(result()).toMatchObject({env:"production", status:0, release:""});
+      }
     } finally {
       endpoint.close();
     }
@@ -312,11 +318,11 @@ describe("the dev server", () => {
 
 // [LAW:behavior-not-structure] Drive the public guide against the actual
 // downloads. A page may serve the right JSON5 and still show the previous bar.
-function probeGuide(scenario: string) {
+function probeGuide(...scenarios: string[]) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-guide-"));
   try {
     buildSite([out]);
-    probed(`
+    const harness = `
       import assert from "node:assert/strict";
       import { unzipSync, strFromU8 } from "fflate";
       import { readFileSync } from "node:fs";
@@ -326,6 +332,9 @@ function probeGuide(scenario: string) {
       const size = { width: 120, rows: 40 };
       const text = display => display.lines.flat(2).flatMap(c => c.runs.map(r => r.text)).join("");
       const draw = () => guide.render(size);
+      const use = (name, time) => {
+        assert.deepEqual(guide.apply(example("recipes/" + name + ".json5"), time), []);
+      };
       const motion=(display,label)=>display.fragments.flat().find(part=>part.reading?.value.includes(label))?.reading?.motion;
       const until = async value => {
         console.error("waiting for " + value);
@@ -337,9 +346,10 @@ function probeGuide(scenario: string) {
         }
       };
       guide.scenario.pause();
-      ${scenario}
-      process.exit(0);
-    `);
+    `;
+    // [LAW:no-ambient-temporal-coupling] Independent visits share the built
+    // guide but start with their own session state and probe deadline.
+    for (const scenario of scenarios) probed(harness + scenario + "\nprocess.exit(0);\n");
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }
@@ -352,9 +362,6 @@ test("a visitor can compare sessions, edit and export the running guide's config
         assert.ok(item, "no " + name + " on " + text(display));
         assert.equal(await guide.activate(item.link.url), null);
         return draw();
-      };
-      const use = (name, time) => {
-        assert.deepEqual(guide.apply(example("recipes/" + name + ".json5"), time), []);
       };
       // [LAW:behavior-not-structure] Sample the installed WebKit reader
       // on a fixed wall clock. No other event supplies these intermediate colours.
@@ -410,10 +417,16 @@ test("a visitor can compare sessions, edit and export the running guide's config
       const exported = strFromU8(new Uint8Array(guide.download().bytes));
       assert.equal(exported, edit);
 
+      use("narrow", 27);
+      await until("75% left");
+      guide.apply(exported);
+      assert.match(text(await draw()), /available/);
+  `, `
+      const compacted = new Intl.NumberFormat().format(13_000);
       const custom = "// My bar\\n{globals:{palette:'dracula', endcaps:'plain'}, root:{h:['model','context']}}";
       const themed = guide.changeRow(custom, {palette:"gruvbox"});
       const moved = guide.changeRow(themed, {move:"context",anchor:"model",relation:"before"});
-      guide.apply(moved);
+      assert.deepEqual(guide.apply(moved, 43), []);
       const bar = await until(compacted);
       assert.deepEqual(guide.describe(bar.source).row, {names:["context", "model"], palette:"gruvbox"});
       assert.ok(bar.source.includes("// My bar") && bar.source.includes("endcaps:'plain'"));
@@ -435,10 +448,6 @@ test("a visitor can compare sessions, edit and export the running guide's config
       await until("91%");
       guide.scenario.adjust("fiveHour", 72);
       assert.match(text(await draw()), /72%/);
-      use("narrow", 27);
-      await until("75% left");
-      guide.apply(exported);
-      assert.match(text(await draw()), /available/);
   `);
 });
 
@@ -920,7 +929,11 @@ test("the exported supervisor keeps controls and startup evidence when its port 
       await control("start");
       assert.equal(read().state,"running");
       assert.equal(read().errors,0);
-      assert.equal((await fetch(url+"/health")).status,503);
+      const probe=await fetch(new URL("/health?check=1",url));
+      assert.equal(probe.status,503);
+      assert.match(probe.headers.get("content-type"),/^application[/]json/);
+      await control("server");
+      await waitFor(/^GET .*check=1.*503$/);
     } finally {
       if(conflict.listening) conflict.close();
       if(child.exitCode===null && child.signalCode===null) {
@@ -1199,7 +1212,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Start server");
     assert.equal(view.page.body,original);
     await until("/health 503");
-    proposed="<main><h1>Nothing to click</h1></main>";
+    proposed='<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>';
     await run("Remove all links");
     const broken=await until("Server failed");
     assert.equal(signals(broken).server,"failed");
@@ -1283,6 +1296,16 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
     await action("✓ Read");
     assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
+    choice="EDIT"; proposed="<main>partial";
+    await assert.rejects(run("Make an incomplete edit"), /complete HTML page/);
+    assert.equal(view.source,original);
+    assert.equal(strFromU8(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/index.html"]),original);
+    proposed='<!doctype html><body>Missing stylesheet</body>';
+    await assert.rejects(run("Remove the stylesheet"), /complete HTML page/);
+    assert.equal(view.source,original);
+    proposed=original+'<p class="';
+    await assert.rejects(run("Add a paragraph"), /complete HTML page/);
+    assert.equal(view.page.body,original);
     session.close();
     guide.apply(examples.recipes.qwen,"qwen");
     const fresh = openSession(guide,files,next=>view=next,()=>({stop(){}}));
