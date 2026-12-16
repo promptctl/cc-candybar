@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "81ab4f4a751ec956dd463f92baf72b282b22caa6",
+      "timestamp": "2026-12-16T20:14:20.860Z",
+      "commits": [
+        {
+          "sha": "81ab4f4a751ec956dd463f92baf72b282b22caa6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:11:02-07:00",
+          "message": "fix: hold a preset-scoped stepper to its field's grid, and answer a control domain and a frame's displayed events once (#1139)\n\n* refactor(config): answer whether a key is a setting once, at the table\n\nA setting's control domain was read as optional by four functions, each\nending in `domain?.kind === …`. The absence had two sources: a session\nkey no setting is declared at (the plain `state` key a stepper or a\ntoggle names), and a `set` or `persist` key no globals field holds.\n\nThe settings table answers the first where the lookup happens: a key\nwith no row holds free text, the `text` arm `FieldDomain` already has,\nso `memberDomainOf` and `stepDeltaIssue` take a domain and ask only its\nkind. A stepper's key is proved a range or free text before the step,\nso `stepWithin` takes those two kinds alone; a stepper over a setting of\nanother kind, which the load refuses, throws there.\n\n`actionValueSpelling` is total: a key no set-valued field holds spells\na value as written, one arm per domain kind, so its callers stop\ndefaulting to `String` or testing for a missing spelling.\n\nNo step lands on another value. New tests pin a step over a range on a\ngrid, a range off one, and a preset's own globals key.\n\n* refactor(daemon): read a frame's displayed events once, where an answer is taken\n\nA frame names the daemon events it showed in an optional field, and the\ndaemon asked whether it was there twice inland: `?? []` in the feeds'\nencoding and `!== undefined` in the statusline receipt.\n\nThe wire keeps the field optional. Every renderer since the field was\nadded leaves it out of a frame that showed nothing, and the host takes\nrenderers of other builds unversioned, so requiring it would refuse\nframes this daemon reads today.\n\nThe host now reads the absence where it takes a renderer's answer, the\none point every transport's answer passes (`heardOutput`). The turn's\neffects and the frames handed to the feeds hold a list from there on, so\nthe feeds and the statusline answer read `displayedEvents` plainly.\n\nThe statusline receipt asked the same question for a second reason: a\nfeed frame's receipt passed through it carrying no events, because the\nfeeds answer those at each subscriber's write. The two are now two\nfunctions: a receipt, and a statusline frame's settlement, which\nacknowledges the frame's list and then issues the receipt.\n\nA delivered statusline frame that showed nothing acknowledges the empty\nlist, where before the acknowledgement was skipped.\n\n* fix(click): hold a preset-scoped persist stepper to its field's grid\n\n`step-config` read a persist key's domain from the settings table, which\nis keyed by session key. A globals field's plain persist key spells its\nsession key, so it found its range. `presets.<name>.globals.<field>`\nspells none, so its stepper stepped as free text: from its bound it\nwrapped where the field's grid says stop, and it took a delta off the\ngrid, which the load refuses for the same key.\n\nA persist key's range now comes from its target's field, for the plain\nspelling and the preset-scoped one alike. `steppedRange` in\npersist-target.ts is that one source: the load reads it to refuse a\nstepper where no integer is held and to check the delta, in place of\n`holdsInteger`, and the click reads it to step. A stepper at a key with\nno such field, which the load refuses, throws at the click.\n\nOne click changes: a stepper at `presets.<name>.globals.harmonySpread`,\n`harmonyCount` or `harmonyRun` stepped from its bound now stays on it,\nand a delta off the grid is refused with the multiple-of message.\nSession steppers and every other persist stepper land as before."
+        }
+      ]
+    },
+    {
       "version": "pr-1134",
       "ref": "refs/pull/1134/merge",
       "sha": "75fb385325838cb353f8f375c845d0370d9831df",
@@ -91,49 +106,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:19:48-07:00",
           "message": "fix(window): draw the frame ring from the run's own box, as encircle does\n\nWhile the canvas paints a bar, each run holds an inline block that reserves\nits measured advance, and that block is taller than the run's text box.\nWebKit draws an outline around a run's descendants as well as the run, so\nat double display scale a framed run's ring sat one device pixel outside\nits fill. The encircled run already draws its ring as an inset shadow,\nwhich takes the run's own box in both draws. The frame now shares that\nrule.\n\nThe glyph comparison now runs for both rings. Its document states its own\nCanvas instead of following the machine's appearance, and the ring's ink\ndiffers from its paper, so a ring that moved or went missing changes\npixels wherever the comparison runs.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1139",
-      "ref": "refs/pull/1139/merge",
-      "sha": "91925b7a77c575c807f9d0fe68623be78a6e9dab",
-      "timestamp": "2026-12-16T20:00:41.941Z",
-      "commits": [
-        {
-          "sha": "91925b7a77c575c807f9d0fe68623be78a6e9dab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T19:58:36Z",
-          "message": "Merge 2edb37a4f325a935e4fe44c6ff022b2bbd7cf59b into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
-        },
-        {
-          "sha": "2edb37a4f325a935e4fe44c6ff022b2bbd7cf59b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:55:02-07:00",
-          "message": "fix(click): hold a preset-scoped persist stepper to its field's grid\n\n`step-config` read a persist key's domain from the settings table, which\nis keyed by session key. A globals field's plain persist key spells its\nsession key, so it found its range. `presets.<name>.globals.<field>`\nspells none, so its stepper stepped as free text: from its bound it\nwrapped where the field's grid says stop, and it took a delta off the\ngrid, which the load refuses for the same key.\n\nA persist key's range now comes from its target's field, for the plain\nspelling and the preset-scoped one alike. `steppedRange` in\npersist-target.ts is that one source: the load reads it to refuse a\nstepper where no integer is held and to check the delta, in place of\n`holdsInteger`, and the click reads it to step. A stepper at a key with\nno such field, which the load refuses, throws at the click.\n\nOne click changes: a stepper at `presets.<name>.globals.harmonySpread`,\n`harmonyCount` or `harmonyRun` stepped from its bound now stays on it,\nand a delta off the grid is refused with the multiple-of message.\nSession steppers and every other persist stepper land as before.\n"
-        },
-        {
-          "sha": "635b75a653f006e1d212ca0c97cb03040924065d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:50:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "dbcc72f8ae5eb6712eb21279e172275f76b7b80a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:46:17-07:00",
-          "message": "refactor(daemon): read a frame's displayed events once, where an answer is taken\n\nA frame names the daemon events it showed in an optional field, and the\ndaemon asked whether it was there twice inland: `?? []` in the feeds'\nencoding and `!== undefined` in the statusline receipt.\n\nThe wire keeps the field optional. Every renderer since the field was\nadded leaves it out of a frame that showed nothing, and the host takes\nrenderers of other builds unversioned, so requiring it would refuse\nframes this daemon reads today.\n\nThe host now reads the absence where it takes a renderer's answer, the\none point every transport's answer passes (`heardOutput`). The turn's\neffects and the frames handed to the feeds hold a list from there on, so\nthe feeds and the statusline answer read `displayedEvents` plainly.\n\nThe statusline receipt asked the same question for a second reason: a\nfeed frame's receipt passed through it carrying no events, because the\nfeeds answer those at each subscriber's write. The two are now two\nfunctions: a receipt, and a statusline frame's settlement, which\nacknowledges the frame's list and then issues the receipt.\n\nA delivered statusline frame that showed nothing acknowledges the empty\nlist, where before the acknowledgement was skipped.\n"
-        },
-        {
-          "sha": "3581929a5de3e66164a823b319694c3aef9a1d5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:19:41-07:00",
-          "message": "refactor(config): answer whether a key is a setting once, at the table\n\nA setting's control domain was read as optional by four functions, each\nending in `domain?.kind === …`. The absence had two sources: a session\nkey no setting is declared at (the plain `state` key a stepper or a\ntoggle names), and a `set` or `persist` key no globals field holds.\n\nThe settings table answers the first where the lookup happens: a key\nwith no row holds free text, the `text` arm `FieldDomain` already has,\nso `memberDomainOf` and `stepDeltaIssue` take a domain and ask only its\nkind. A stepper's key is proved a range or free text before the step,\nso `stepWithin` takes those two kinds alone; a stepper over a setting of\nanother kind, which the load refuses, throws there.\n\n`actionValueSpelling` is total: a key no set-valued field holds spells\na value as written, one arm per domain kind, so its callers stop\ndefaulting to `String` or testing for a missing spelling.\n\nNo step lands on another value. New tests pin a step over a range on a\ngrid, a range off one, and a preset's own globals key.\n"
         }
       ]
     },
@@ -384,21 +356,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:16:42-07:00",
           "message": "fix(proc): a warning sink's throw is the clock's to report, so its launcher still settles\n\nThe launcher called its owner's warning sink from inside Node's own\ncallbacks. Node counts a child's close only after every listener of the\nchild's `error` or `exit` event has returned (internal/child_process: the\nemit, then maybeClose). A sink that threw there unwound that handler, the\nchild never emitted `close`, and `settled()`, which waits on the lifeline's\nclose, never resolved.\n\nEvery call of the sink is now one task of the launcher's clock, so a throw\ngoes where the clock reports any task's and Node's handler runs to its end.\n\nThe new case drives it over a real child: a lifeline that cannot start, and\na sink that hands `process.emitWarning` an Error. Under Jest, Node refuses\nthat Error with ERR_INVALID_ARG_TYPE, because it is a vm context's and Node\ntests `instanceof` its own realm's.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "bac94a9f1c26492fe72e4eecf2ed318740f3b8e7",
-      "timestamp": "2026-12-16T19:15:15.425Z",
-      "commits": [
-        {
-          "sha": "bac94a9f1c26492fe72e4eecf2ed318740f3b8e7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:13:19-07:00",
-          "message": "fix(window): isolate native tests and correct WebKit's encircle stroke (#1132)\n\n* fix(window): paint a single inset stroke for encircled glyphs\n\nWebKit outlines both the rounded run and its inline glyph container. Keep the stroke inside the rounded background and exercise the edge against the system canvas in either appearance. Keep the RGB error budget unchanged.\n\n* test(window): reserve visible fixtures and screen capture for hosted Macs\n\nKeep local WebKit tests off screen even with a prebuilt helper or CI=true. Guard native entry points too, including the lifetime and stacking fixtures. Run the window ordering check on the hosted Mac and document local headless replay.\n\nAfter WebKit restarts, wait for its recorded successor frame before opening another panel over it. A fresh terminal reply alone says nothing about presentation.\n\n* docs(window): put the replay command in the published renderer guide\n\n* test(site): let the owning test stop its guide probes\n\nThe motion and Inspect probe hit a separate 30-second synchronous child timeout. Run probes under the existing Jest test lifetime, report their progress on cancellation and clean up their build directory at test end."
         }
       ]
     },
