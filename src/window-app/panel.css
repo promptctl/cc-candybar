@@ -22,10 +22,12 @@ main {
 .dim { opacity: .65; }
 .italic { font-style: italic; }
 .conceal { color: transparent !important; }
-.frame { outline: 1px solid currentColor; outline-offset: -1px; }
-/* WebKit outlines the inline glyph container too. Keep the stroke inside
- * the same rounded background in the styled and canvas-painted rows. */
-.encircle { box-shadow: inset 0 0 0 1px currentColor; border-radius: 50%; }
+/* A ring is an inset shadow because WebKit draws a run's outline around an
+ * inline-block child taller than its text box, and a painted run holds one.
+ * The shadow lies under the run's ink, where an outline lies over it.
+ * [LAW:one-source-of-truth] Both rings take their stroke from one declaration. */
+.frame, .encircle { box-shadow: inset 0 0 0 1px currentColor; }
+.encircle { border-radius: 50%; }
 .blink { animation: blink 1.2s steps(1) infinite; }
 .blink2 { animation: blink .6s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
