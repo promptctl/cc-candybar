@@ -329,8 +329,9 @@ function probeGuide(scenario: string) {
       const motion=(display,label)=>display.fragments.flat().find(part=>part.reading?.value.includes(label))?.reading?.motion;
       const until = async value => {
         console.error("waiting for " + value);
-        for (;;) {
+        for (let attempt=0;;attempt++) {
           const result = await draw();
+          if(attempt===120) throw new Error("Missing " + value + " in " + text(result));
           if (value instanceof RegExp ? value.test(text(result)) : text(result).includes(value)) return result;
           await new Promise(resolve => setTimeout(resolve, 50));
         }
@@ -362,7 +363,7 @@ test("a visitor can compare sessions, edit and export the running guide's config
       Date.now=()=>time;
       guide.apply('{globals:{effect:"wheel",transitions:false},root:{h:["model"]}}',"qwen");
       const moving=await draw();
-      moving.window.commit();
+      moving.commit();
       const colors=()=>moving.window.sample()?.rows.flatMap(r=>r.runs.map(s=>[s.fg,s.bg]));
       const start=colors();
       assert.ok(start?.length);
@@ -684,6 +685,61 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       shell.draw({width:cols,display:refreshed,time:null});
       assert.equal(await update,reserved);
       assert.equal(buffer.baseY,previousBase);
+
+      // Hold a real ANSI write while the service and menu change. The
+      // old grid must not acquire the new frame's actions, even on resize.
+      const cursorBeforeSwitch=buffer.cursorX;
+      size.width=cols;
+      const activate=async label=>{
+        const picture=await until(label);
+        const action=picture.lines.flat().find(cell=>cell.link?.label.includes(label));
+        assert.ok(action, "missing " + label + " in " + text(picture));
+        assert.equal(await guide.activate(action.link.url),null);
+      };
+      await activate("🍫");
+      await activate("look");
+      await activate("renderer");
+      await activate("juiced statusline");
+      const stream=await until("≤30 fps");
+      assert.ok(!stream.window);
+      assert.equal(web.current(),false);
+      assert.ok(stream.lines.length>narrow.display.lines.length,"the menu wraps");
+      await activate("✖");
+      const write=term.write.bind(term);
+      let flush;
+      term.write=(chunk,callback)=>{flush=()=>write(chunk,callback);term.write=write};
+      shell.draw({display:stream,width:cols,time:null});
+      assert.ok(flush);
+      shell.write("Test run finished");
+      const project={state:"running",warnings:0,errors:0,passed:4,failed:0,status:200,probes:2,failures:1,detail:""};
+      guide.setData("service",JSON.stringify(project));
+      const healed=await until("4 pass");
+      assert.ok(healed.fragments.flat().some(part=>part.reading?.name==="plugins.service.tests"));
+      shell.draw({display:healed,width:cols,time:null});
+      assert.doesNotMatch(all(),/4 pass/);
+      const arrived=waitForFrame(display=>display===healed);
+      flush();
+      const line=await arrived;
+      healed.commit();
+      assert.match(all(),/Test run finished\\n❯ my draft\\nnext lin!e/);
+      assert.match(all(),/Tests · 4 pass · 0 fail/);
+      assert.ok(hitMap(term,grid,healed,line).boxes.size);
+      assert.equal(buffer.cursorX,cursorBeforeSwitch);
+      guide.showing(false);
+      assert.equal(healed.current(),false);
+      guide.showing(true);
+      const resumed=await until("4 pass");
+      assert.ok(resumed.current() && !resumed.window);
+      await activate("🍫");
+      await activate("look");
+      await activate("renderer");
+      await until(/WebKit window +Draw/);
+      await activate("WebKit window");
+      const restoredBar=await draw();
+      assert.ok(restoredBar.window,text(restoredBar));
+      assert.equal(resumed.current(),false);
+      stream.commit(); // the previous write cannot reclaim the bar
+      assert.ok((await draw()).window);
     } finally {
       shell.close();
     }
@@ -821,12 +877,24 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     const loaded=await until("Loading 37%");
     assert.deepEqual(motion(loaded,"Loading").light,{kind:"fill",fraction:.37});
     assert.equal(motion(loaded,"Context").light.fraction,0);
-    loaded.window.commit();
+    loaded.commit();
     assert.equal(motion(await draw(),"Loading").light.fraction,.37);
     assert.equal(view.loaded,false);
+    await activate("🍫");
+    await activate("look");
+    await activate("renderer");
+    await activate("juiced statusline");
+    const pushed=await until("≤30 fps");
+    assert.ok(!pushed.window);
+    assert.match(pushed.ansi(),/Loading 37%/);
+    pushed.commit();
     await activate("Stop Qwen");
     await loading;
     assert.ok(workers[0].stopped);
+    await until("Interrupted");
+    await activate("WebKit window");
+    assert.ok((await draw()).window);
+    await activate("✖");
     assert.equal(motion(await until("Interrupted"),"Interrupted")?.light,undefined);
     assert.equal(view.loaded,false);
     assert.equal(view.progress,"");
@@ -934,7 +1002,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     size.width = 120;
     assert.match(text(fitted),/WebKit/);
     assert.doesNotMatch(text(fitted),/polled/);
-    fitted.window.commit();
+    fitted.commit();
     assert.equal(fitted.lines.length, 2, text(fitted));
     const rows = fitted.lines.map(line => text({ lines: [line] }));
     assert.match(rows[0], /Server running.*Boot · 1 warn.*Tests · 2 pass · 2 fail/);

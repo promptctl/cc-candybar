@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Guide } from "../guide-api";
+import type { HitMap } from "./grid";
+import type { Guide, Display } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
@@ -12,6 +13,8 @@ const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) %
 
 // [LAW:locality-or-seam] Embedded controls share the terminal’s inspector and title bar.
 export interface WorkspaceOptions {
+  map: HitMap | null;
+  present: (map: HitMap | null) => void;
   font: number | undefined;
   light: boolean;
   columns: number;
@@ -59,6 +62,8 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
   const embedded = typeof children === "function";
+  const [map, present] = useState<HitMap | null>(null);
+  const display = embedded ? map?.display : screen?.display;
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
   const time = screen?.time;
@@ -119,7 +124,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
       <Picker.Provider value={picking ? choose : null}>
         <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
           {embedded ? (
-            children({ font, light, columns, inspectButton })
+            children({ font, light, columns, inspectButton, map, present })
           ) : children ? (
             <>{children}</>
           ) : (
@@ -210,8 +215,8 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
             Close
           </button>
         )}
-        {selected && <Inspection {...{ selected, guide, copy, screen }} />}
-        {inspect && <Inspector {...{ player, screen, light, setLight, font, setFont }} />}
+        {selected && <Inspection {...{ selected, guide, copy, display }} />}
+        {inspect && <Inspector {...{ player, display, light, setLight, font, setFont }} />}
       </section>
     </div>
   );
@@ -219,19 +224,20 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
 
 function Inspector({
   player,
-  screen,
+  display,
   light,
   setLight,
   font,
   setFont,
-}: Pick<Props, "player" | "screen"> & {
+}: Pick<Props, "player"> & {
+  display: Display | undefined;
   light: boolean;
   setLight: (next: boolean) => void;
   font?: number;
   setFont: (n: number | undefined) => void;
 }) {
   const links =
-    screen?.display.lines.flatMap((line) => line.flatMap((cell) => (cell.link ? [cell.link] : []))) ?? [];
+    display?.lines.flatMap((line) => line.flatMap((cell) => (cell.link ? [cell.link] : []))) ?? [];
   const keys = useKeys(links.map((link) => link.url));
   return (
     <>
@@ -263,13 +269,13 @@ function Inspector({
         </label>
         <button onClick={() => player.refresh()}>Redraw</button>
         <button
-          disabled={!screen}
+          disabled={!display}
           onClick={() => {
-            if (screen)
+            if (display)
               download({
                 filename: "candybar.ansi",
                 type: "application/octet-stream",
-                bytes: new TextEncoder().encode(screen.display.ansi()).buffer,
+                bytes: new TextEncoder().encode(display.ansi()).buffer,
               });
           }}
         >
@@ -284,7 +290,7 @@ function Inspector({
         </p>
         {links.map((link, i) => (
           <div className="destination" key={keys[i]}>
-            <button onClick={() => player.follow(link)}>{link.label || "Space"}</button>
+            <button onClick={() => display && player.follow(display, link)}>{link.label || "Space"}</button>
             <span>{link.description}</span>
           </div>
         ))}

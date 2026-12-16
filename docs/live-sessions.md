@@ -4,7 +4,7 @@
 
 ## Take the on-call shift
 
-The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display. You can operate the service without installing Claude Code, tmux or a window helper.
+The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display or select **juiced statusline**. Juiced streams ANSI into the same xterm as your prompt. The bar shows its animation ceiling of 30 fps. The open picker shows the measured feed rate beside a moving spinner. Actions can trigger an immediate draw. You can operate the service without installing Claude Code, tmux or a window helper.
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **transitions** checkbox controls the reels and fades. The guide starts with these on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 

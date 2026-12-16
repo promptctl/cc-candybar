@@ -55,7 +55,7 @@ export function attachShell(
     if (painting || closed) return;
     const buffer = terminal.buffer.active;
     const first = buffer.cursorY + rowsAfterCursor + 1;
-    present(painted, first);
+    present(painted?.current() ? painted : undefined, first);
   }
 
   // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
@@ -71,7 +71,7 @@ export function attachShell(
     const erase = "\r" + up(cursorRow) + "\x1b[J";
     if (tty.col !== terminal.cols) opening = wrapOpening(opening.text);
     const { cols, rows } = measure(screen, opening.rows);
-    const bar = screen?.width === cols ? screen.display : undefined;
+    const bar = screen?.width === cols && screen.display.current() ? screen.display : undefined;
     if (cols !== terminal.cols || rows !== terminal.rows) {
       terminal.write(erase, () => {
         if (closed) return;
@@ -101,13 +101,16 @@ export function attachShell(
     const frame = erase + queue + edit.lines.join("\r\n") + ansi + caret;
     queue = "";
     function commit() {
+      if (closed) return;
       painted = bar;
       painting = false;
       position();
       if (dirty) paint();
     }
+    bar?.beginWrite?.();
     terminal.write(frame, () => {
       if (closed) return;
+      if (bar?.current() && !bar.window) bar.commit();
       // [LAW:one-source-of-truth] Only xterm knows how many rows reflow
       // used. Growing from the cursor pulls real history into spare rows.
       // Only with no history left is it safe to insert blanks at the top.

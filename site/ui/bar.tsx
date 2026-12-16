@@ -19,6 +19,7 @@ function identity(part: Part) {
 }
 
 interface Props {
+  display: Display;
   player: Player;
   boxes?: HitMap["boxes"];
 }
@@ -26,6 +27,7 @@ interface Props {
 // [LAW:one-source-of-truth] The same controls handle touch, keyboard and
 // inspection in every workflow. With xterm the glyphs are already painted.
 function Line({
+  display,
   line,
   player,
   boxes,
@@ -75,7 +77,7 @@ function Line({
               onMouseLeave={() => mark("")}
               onFocus={() => mark(key)}
               onBlur={() => mark("")}
-              onClick={() => pick({ key, name, id })}
+              onClick={() => display.current() && pick({ key, name, id })}
             >
               {content}
             </button>
@@ -98,8 +100,8 @@ function Line({
             const url = link.gestures?.[key];
             if (url) {
               event.preventDefault();
-              player.follow({ ...link, url, internal: true });
-            } else if (key === PLAIN_CLICK) player.follow(link);
+              player.follow(display, { ...link, url, internal: true });
+            } else if (key === PLAIN_CLICK) player.follow(display, link);
           }
           return (
             <button
@@ -125,12 +127,7 @@ function Line({
   );
 }
 
-export function Bar({
-  display,
-  player,
-  boxes,
-  visible = Infinity,
-}: Props & { display: Display; visible?: number }) {
+export function Bar({ display, player, boxes, visible = Infinity }: Props & { visible?: number }) {
   const pick = useContext(Picker);
   const [highlight, mark] = useState("");
   const bar = useRef<HTMLDivElement>(null);
@@ -151,8 +148,8 @@ export function Bar({
     return mountPrismWake(window, wake.current!, bar.current!);
   }, [trail]);
   useLayoutEffect(() => {
-    display.window?.commit();
-  }, [display]);
+    if (!boxes && display.current()) display.commit();
+  }, [display, boxes]);
   useLayoutEffect(() => () => player.hover(null), [player, picking]);
   useLayoutEffect(() => {
     const view = display.window;
@@ -182,7 +179,7 @@ export function Bar({
       role="group"
     >
       {lines.map((line, y) => (
-        <Line clipped={y >= visible} key={keys[y]} {...{ line, player, boxes, highlight, mark }} />
+        <Line clipped={y >= visible} key={keys[y]} {...{ display, line, player, boxes, highlight, mark }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
       {display.window && <MotionLayer surface="page" runs={runs} />}

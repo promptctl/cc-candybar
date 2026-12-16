@@ -69,6 +69,7 @@ import { instantAt, readingsAt } from "../src/utils/instant";
 import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
 import { supersededBecause, TAKEN } from "../src/daemon/foundations/delivery";
 import { authoringTree, traceRuns, fragments } from "./inspect";
+import { followTerminal } from "./feed";
 import { LiveSession } from "./live-session";
 import type { LiveSource } from "./activity";
 
@@ -142,6 +143,14 @@ function preview(configDir = CLAUDE_DIR) {
   const paths = daemonPaths(host);
   const adapters = productionAdapters(paths, world.log, world.clock);
   let read: WindowReader;
+  let surface = { terminal: false };
+  let visible = true;
+  let feed: ReturnType<typeof followTerminal> | undefined;
+  function detach(terminal = surface.terminal) {
+    surface = { terminal };
+    feed?.close();
+    feed = undefined;
+  }
   const publish = publishingFrames(linkSignerOver(adapters.linkKey));
   // [LAW:effects-at-boundaries] The window lives here. Consume its declaration
   // locally so the daemon never starts a second process or places a desktop panel.
@@ -149,9 +158,16 @@ function preview(configDir = CLAUDE_DIR) {
     async answer(input) {
       const result = await core.answer(input);
       const { event } = input;
-      if (current?.world === world && (event.kind === "world-state" ||
-          event.kind === "config" || event.kind === "session-config" ||
-          event.kind === "effect-done" || result.stored.length)) notify();
+      if (current?.world === world) {
+        const choice = result.subscriptions.lanes[sessionIdOf(live?.id ?? sessionId)];
+        const terminal = choice?.lane === "statusline";
+        if (choice && terminal !== surface.terminal) {
+          detach(terminal);
+          notify();
+        } else if (!surface.terminal && (event.kind === "world-state" ||
+            event.kind === "config" || event.kind === "session-config" ||
+            event.kind === "effect-done" || result.stored.length)) notify();
+      }
       return { ...result, subscriptions: { ...result.subscriptions, lanes: {} } };
     },
   }), undefined, reader => { read = reader; }, traceRuns);
@@ -180,8 +196,17 @@ function preview(configDir = CLAUDE_DIR) {
     },
   }).serve();
   return { world, env, daemon: pageDaemon, tree: authoringTree(locations(host)),
+    detach, get surface() { return surface; },
+    showing(shown: boolean) {
+      visible = shown;
+      if (!visible) detach();
+    },
+    follow(session: ReturnType<typeof sessionIdOf>) {
+      if (!visible) throw new Error("This terminal is hidden.");
+      return feed ??= followTerminal(pageDaemon, session, notify);
+    },
     publish, read: (...args: Parameters<WindowReader>) => read(...args),
-    submitted: undefined as {key:string; ready:Promise<void>} | undefined, hover: null as string | null,
+    submitted: undefined as {key:string; width: number; ready:Promise<void>} | undefined, hover: null as string | null,
   };
 }
 
@@ -432,7 +457,11 @@ async function display(size: Size) {
   // [LAW:no-ambient-temporal-coupling] Context changes independently of
   // paint. A late answer can only open the view of its original session.
   const key = [size.width, size.rows, serial, t, JSON.stringify(trial)].join("/");
-  if(page.submitted?.key !== key) page.submitted = {key, ready:submit(size)};
+  if (page.submitted?.key !== key) {
+    // A retained answer at a different width cannot own this grid's targets.
+    if (page.surface.terminal && page.submitted?.width !== size.width) page.detach();
+    page.submitted = {key, width: size.width, ready:submit(size)};
+  }
   const submission=page.submitted;
   try {
     await submission.ready;
@@ -441,16 +470,27 @@ async function display(size: Size) {
     throw error;
   }
   if (page !== current) throw new Error("This guide session has closed.");
+  const surface = page.surface;
+  const currentView = () => page === current && page.surface === surface;
+  const picture = (drawn: ReturnType<typeof page.publish>) => {
+    const source = currentConfig();
+    const lines = cells(drawn, owner);
+    return { lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView };
+  };
+  if (surface.terminal) {
+    const frame = await page.follow(session).read();
+    if (!frame || !currentView()) throw new Error("This terminal feed has closed.");
+    return { ...picture(frame.cells), ansi: frame.ansi, beginWrite: frame.beginWrite, commit: frame.commit };
+  }
   const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: page.hover});
   if (!view) throw new Error("The browser renderer has no session to display.");
-  const source = currentConfig();
   const drawn = page.publish(view.frame, {renderer: DEFAULT_RENDERER_NAME, session});
-  const lines = cells(drawn, owner);
-  return { lines, fragments: fragments(drawn, lines, source, page.tree), ansi: () => composeBar(drawn), source,
+  return { ...picture(drawn), ansi: () => composeBar(drawn),
+    commit: () => { if (currentView()) view.commit(page.daemon.acknowledgeDisplayed); },
     window: {
-      commit: () => { if (page === current) view.commit(page.daemon.acknowledgeDisplayed); },
       nextChangeMs: () => (drawn.nextChange - instantAt(page.world.clock))*1000,
       sample() {
+        if (!currentView()) return;
         const at = instantAt(page.world.clock);
         const next = view.sample?.(at);
         if (!next) return;
@@ -535,6 +575,7 @@ function newSession(start?: number | LiveSource): void {
       live = new LiveSession(start);
     }
   }
+  previous.detach();
   current = preview(live?.project.root);
   void previous.daemon.close()
     .then(() => retired?.project.close())
@@ -543,8 +584,11 @@ function newSession(start?: number | LiveSource): void {
 }
 
 export const guide: Guide = {
+  showing(visible) {
+    current.showing(visible);
+  },
   hover(action) {
-    if (current.hover === action) return;
+    if (current.surface.terminal || current.hover === action) return;
     current.hover = action;
     notify();
   },
@@ -605,7 +649,7 @@ export const guide: Guide = {
   record(events) {
     if (!live) throw new Error("Open a live session before recording activity.");
     live.append(events);
-    current.submitted = undefined;
+    serial++;
     notify();
   },
   apply(text, start) {

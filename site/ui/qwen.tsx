@@ -8,7 +8,6 @@ import { Address, Project } from "./project";
 import { Pointer, useTour } from "./tour";
 import type { WorkspaceOptions } from "./terminal";
 import { Bar } from "./bar";
-import type { HitMap } from "./grid";
 import type { openConsole } from "./console";
 import type { Player, Screen } from "./player";
 import { Engine, modelRequirement } from "./engine";
@@ -21,11 +20,22 @@ interface Props extends WorkspaceOptions {
   reset: () => void;
 }
 
-export function Qwen({ guide, files, reset, player, screen, font, light, columns, inspectButton }: Props) {
+export function Qwen({
+  guide,
+  files,
+  reset,
+  player,
+  screen,
+  font,
+  light,
+  columns,
+  inspectButton,
+  map,
+  present,
+}: Props) {
   const site = useHomepage();
   const shell = useRef<ReturnType<typeof openConsole> | null>(null);
   const [folded, fold] = useState(false);
-  const [map, present] = useState<HitMap | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const [launched, launch] = useState(false);
   const session = useRef<ReturnType<typeof openSession> | null>(null);
@@ -66,8 +76,9 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
       app.close();
       session.current = null;
       shell.current = null;
+      present(null);
     };
-  }, [guide, files, player]);
+  }, [guide, files, player, present]);
   useLayoutEffect(() => {
     shell.current?.draw(screen, light, columns);
   }, [screen, ready, font, light, columns]);

@@ -17,6 +17,7 @@ export class Player {
   private time?: Playback | null;
   private lastSource = "";
   private dirty = false;
+  private visible = true;
   private drawing = false;
 
   constructor(
@@ -26,10 +27,23 @@ export class Player {
   ) {}
 
   listen() {
-    return this.guide.scenario.subscribe((time) => {
+    const visibility = () => {
+      this.visible = !document.hidden;
+      this.guide.showing(this.visible);
+      if (this.visible) this.refresh();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
+    const stop = this.guide.scenario.subscribe((time) => {
       this.time = time;
       this.refresh();
     });
+    return () => {
+      this.visible = false;
+      stop();
+      document.removeEventListener("visibilitychange", visibility);
+      this.guide.showing(false);
+    };
   }
 
   resize(width: number) {
@@ -49,7 +63,8 @@ export class Player {
     this.guide.hover(action);
   }
 
-  follow({ url, internal, label }: NonNullable<Cell["link"]>) {
+  follow(display: Display, { url, internal, label }: NonNullable<Cell["link"]>) {
+    if (!display.current()) return;
     if (!internal) {
       if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener");
       else this.tell(`This demo cannot open ${url}`);
@@ -80,7 +95,7 @@ export class Player {
     this.drawing = true;
     queueMicrotask(async () => {
       try {
-        while (this.dirty && this.time !== undefined) {
+        while (this.visible && this.dirty && this.time !== undefined) {
           this.dirty = false;
           await this.draw(this.time);
         }
@@ -95,13 +110,13 @@ export class Player {
     const size = { width, rows: 40 };
     try {
       const display = await this.guide.render(size);
-      if (generation !== this.generation) return;
+      if (!this.visible || generation !== this.generation || !display.current()) return;
       this.show({ display, width, time });
       if (this.lastSource && display.source !== this.lastSource)
         this.tell("The preview file changed. Your download includes the saved settings.");
       this.lastSource = display.source;
     } catch (e) {
-      if (generation === this.generation) this.failed(e);
+      if (this.visible && generation === this.generation) this.failed(e);
     }
   }
 }

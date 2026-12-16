@@ -17,6 +17,7 @@ import { loadSnapshot } from "../src/config/dsl-loader";
 import { describe, guideSnapshot } from "./preview";
 import { HOME, pluginFiles } from "./world";
 import catalog from "./catalog.json";
+import { compareStructural } from "mobx";
 
 interface Trace {
   config: ValidatedConfig;
@@ -28,6 +29,29 @@ interface Trace {
 // a run without becoming part of the wire format or the installed renderer.
 const origin = Symbol("placement");
 type Traced = Run & { [origin]?: Trace };
+
+// [LAW:one-source-of-truth] Equal printed bytes may belong to different
+// placements. A change to an inspected setting also merits a new picture.
+export function sameOrigins(before: Frame<string>, after: Frame<string>) {
+  return (
+    before.rows.length === after.rows.length &&
+    before.rows.every(({ runs }, y) => {
+      const next = after.rows[y]!.runs;
+      return (
+        runs.length === next.length &&
+        runs.every((run, x) => {
+          const a = (run as Traced)[origin];
+          const b = (next[x] as Traced)[origin];
+          return (
+            a?.config === b?.config &&
+            a?.placement.id === b?.placement.id &&
+            compareStructural(a?.settings, b?.settings)
+          );
+        })
+      );
+    })
+  );
+}
 
 export const traceRuns: NonNullable<DrawSelection["traceRuns"]> = (config, nodes) => {
   const byId = new Map(nodes.map((node) => [node.placement.id, node]));

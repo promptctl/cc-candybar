@@ -142,12 +142,14 @@ declare const __CANDYBAR_PAGE__: { readonly transitions: boolean };
 export const PAGE_HOST =
   typeof __CANDYBAR_PAGE__ !== "undefined" ? __CANDYBAR_PAGE__ : undefined;
 export const HOST_RENDERERS: readonly Renderer[] = PAGE_HOST
-  ? ["web"]
+  ? ["web", "juiced"]
   : RENDERER_NAMES;
 export const DEFAULT_RENDERER: Renderer = HOST_RENDERERS[0]!;
 export function rendererDescription(name: Renderer): string {
   return PAGE_HOST
-    ? "Draw the live bar in this page at display speed"
+    ? name === "juiced"
+      ? `Stream ANSI directly into the terminal, up to ${MOVING_FPS} fps`
+      : "Draw the live bar in this page at display speed"
     : RENDERERS[name].about;
 }
 // The setting that holds a session's renderer, and the glyph that marks it

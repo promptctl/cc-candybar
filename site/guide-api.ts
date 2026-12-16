@@ -44,8 +44,10 @@ export interface Fragment {
   runs: Cell["runs"];
 }
 export interface Display {
+  current(): boolean;
+  beginWrite?(): void;
+  commit(): void;
   readonly window?: {
-    commit(): void;
     nextChangeMs(): number;
     sample(): import("../src/bar-window/page-engine").PanelPaint | undefined;
   };
@@ -101,6 +103,7 @@ export interface Guide {
   record(events: readonly Observation[]): void;
   render(size: { width: number; rows: number }): Promise<Display>;
   bindActions(actions: ReadonlyMap<string, () => void>): () => void;
+  showing(visible: boolean): void;
   hover(action: string | null): void;
   activate(url: string): Promise<string | null>;
 }

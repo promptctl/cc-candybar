@@ -60,7 +60,17 @@ export interface Subscriber {
   // sees none.
   readonly owner: PointerOwner | null;
   // The writer reports completion or replacement for each offered chunk.
-  readonly frame: (json: string, done: Delivered) => void;
+  // An in-process writer also gets the signed cells behind the bytes,
+  // including the action and authoring metadata that ANSI cannot carry.
+  readonly frame: (
+    json: string,
+    done: Delivered,
+    cells?: ReturnType<PublishFrame>,
+  ) => void;
+  readonly sameCells?: (
+    before: ReturnType<PublishFrame>,
+    after: ReturnType<PublishFrame>,
+  ) => boolean;
   readonly refused: (resp: Refusal) => void;
   // An enrolled pane keeps its handoff while hidden.
   readonly drawing: () => boolean;
@@ -169,6 +179,7 @@ function ownerOf(watched: Watched): HeldPointer | null {
 type Handed = { readonly kind: "unknown" } | { kind: "handed"; json: string };
 
 interface EncodedAnswer {
+  readonly cells?: ReturnType<PublishFrame>;
   readonly json: string;
   readonly displayedEvents: readonly DaemonEvent[];
 }
@@ -188,8 +199,16 @@ const failedFeed = (refusal: Refusal): EncodedFeed => {
 // [LAW:one-source-of-truth] Equal indicator bytes may stand for different
 // events. A previous write covers the offer if it can confirm all of its
 // still-unanswered occurrences as well as its bytes.
-const covers = (prior: EncodedAnswer, offered: EncodedAnswer): boolean =>
+const covers = (
+  sub: Subscriber,
+  prior: EncodedAnswer,
+  offered: EncodedAnswer,
+): boolean =>
   prior.json === offered.json &&
+  (!sub.sameCells ||
+    !prior.cells ||
+    !offered.cells ||
+    sub.sameCells(prior.cells, offered.cells)) &&
   offered.displayedEvents.every((event) =>
     prior.displayedEvents.some((seen) => sameDaemonEvent(seen, event)),
   );
@@ -226,10 +245,10 @@ function encodeFeed(
     answer(lane) {
       let answer = answers.get(lane);
       if (answer === undefined) {
+        const cells = answerOf(shown, lane);
         answer = {
-          json: JSON.stringify(
-            encode[LANES[lane].encoding](answerOf(shown, lane)),
-          ),
+          cells,
+          json: JSON.stringify(encode[LANES[lane].encoding](cells)),
           displayedEvents: frame.displayedEvents ?? [],
         };
         answers.set(lane, answer);
@@ -704,7 +723,7 @@ export class FrameFeeds<Req> {
     const answer = encoded.answer(sub.lane);
     let latest: PendingWrite | undefined;
     for (const write of follower.writes) latest = write;
-    if (latest !== undefined && covers(latest.answer, answer)) {
+    if (latest !== undefined && covers(sub, latest.answer, answer)) {
       const superseded = latest.done;
       latest.done = done;
       superseded(false);
@@ -714,7 +733,7 @@ export class FrameFeeds<Req> {
     if (
       latest === undefined &&
       confirmed.kind === "took" &&
-      covers(confirmed.answer, answer)
+      covers(sub, confirmed.answer, answer)
     ) {
       done(presents(sub));
       return;
@@ -734,7 +753,7 @@ export class FrameFeeds<Req> {
       settleWrite(write, displayed);
     };
     try {
-      sub.frame(answer.json, finished);
+      sub.frame(answer.json, finished, answer.cells);
     } catch (error) {
       this.deps.log(
         "error",

@@ -3,7 +3,7 @@ import type { Guide, Plugin, Reading } from "../guide-api";
 import { download } from "./download";
 import { examples } from "./feeds";
 import catalog from "../catalog.json";
-import type { Screen } from "./player";
+import type { Display } from "../guide-api";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 
 const workspace = {
@@ -236,12 +236,12 @@ function Source({
 
 export function Inspection({
   selected,
-  screen,
+  display,
   guide,
   copy,
 }: {
   selected: Selection;
-  screen: Screen | null;
+  display: Display | undefined;
   guide: Guide;
   copy: (s: string) => Promise<void>;
 }) {
@@ -253,7 +253,7 @@ export function Inspection({
   const target = "area" in selected ? workspace[selected.area] : undefined;
   const reading =
     "key" in selected
-      ? screen?.display.fragments.flat().find((f) => f.reading?.key === selected.key)?.reading
+      ? display?.fragments.flat().find((f) => f.reading?.key === selected.key)?.reading
       : undefined;
   return (
     <div className="inspection" ref={panel} tabIndex={-1}>
