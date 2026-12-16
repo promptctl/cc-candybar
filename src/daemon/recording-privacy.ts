@@ -20,6 +20,7 @@ import {
   type Address,
   type Change as ConfigChange,
 } from "../config/config-changes.js";
+import type { PlacementSeed } from "../config/layout-ops.js";
 import { isPlainObject } from "../config/loader/validate-core.js";
 import { synthesizeSettingsMenu } from "../config/settings-menu.js";
 import { sessionKeyKind } from "../config/session-key.js";
@@ -27,6 +28,7 @@ import { stateGateOf, type Gate } from "../config/gates/state-validators.js";
 import type { WorldState } from "../facts/world-state.js";
 import type { WireFrame } from "../render/frame.js";
 import type {
+  CommandReply,
   Effect,
   EffectOutcome,
   Event,
@@ -64,6 +66,8 @@ import { noFormFor, UNKNOWN_TAG } from "../renderer-interface/unknown.js";
 import { validateHookData } from "../utils/schema-validator.js";
 import { agentOf } from "../agents/registry.js";
 import { isEnvironmentOutput } from "./environment-output.js";
+import type { DebugSnapshot } from "./foundations/debug-types.js";
+import type { SessionId } from "./foundations/session-id.js";
 
 const SESSION_ENVIRONMENT =
   "a declared environment source supplied a value; record with that variable unset";
@@ -201,8 +205,56 @@ export type FormRules<U, Tag extends keyof U & string> = {
   >;
 };
 
-// A field no rule refuses a value of.
-const admitted = (): null => null;
+// Whether a type can hold text. A number, a boolean and a literal tag cannot,
+// nor can the two ids a checkpoint makes of a string (a session's, a
+// placement seed). A plain `string` can, and so can any other branded one
+// and whatever is not one of these, a record included: a record is ruled on
+// by its own table.
+type HoldsText<T> =
+  T extends ReadonlyArray<infer Item>
+    ? HoldsText<Item>
+    : T extends number | boolean | null | undefined | SessionId | PlacementSeed
+      ? false
+      : T extends string
+        ? string extends T
+          ? true
+          : T extends object
+            ? true
+            : false
+        : true;
+type Textless<V> = [HoldsText<V>] extends [false] ? V : never;
+
+// [LAW:types-are-the-program] A field admitted without a look, because its
+// type can hold no text. Given to a field whose type can, it does not
+// compile, so a text field is never admitted by this rule.
+export const holdsNoText = <V>(_held: Textless<V>): null => null;
+
+// The admissions of a field that holds text. Each says what the text is and
+// why none of it is an action's environment.
+
+// The host's own text: a digest, seed or clock it minted, its locale, a path
+// it resolved, its word for what it could not read. It says where a config
+// lies or what the host is, and quotes nothing a config says.
+const hostsOwn = (_text: unknown): null => null;
+
+// What a renderer made of inputs this gate ruled on, and of nothing else: it
+// holds an action's environment only if one of them did, and that input is
+// refused.
+const ofRuledInputs = (_text: unknown): null => null;
+
+// What a client says back of a frame this host drew: the words of a link it
+// clicked, the name of a region it hovers. A click names a run by its action
+// alone: the environment the frame evaluated is the link's evidence, which
+// the host keeps and sends no renderer.
+const saidBackOfAFrame = (_text: unknown): null => null;
+
+// The host's words for what did not happen. Of a config they quote at most
+// the setting a change addressed, and a change addresses a persist target,
+// none of which lies in an action's environment; of a file that does not
+// parse, the character or key it stopped at. What a run's program printed
+// after it was given an environment marks its outcome, which is refused
+// whole.
+const quotesAPersistTarget = (_reason: string): null => null;
 
 // [LAW:no-silent-failure] What the types rule out can still arrive: a record
 // another build made, or one this build made wrong. A field with no rule and
@@ -247,7 +299,7 @@ function formHeldTo<U extends object, Tag extends keyof U & string>(
   const tables = new Map(
     Object.entries<object>(forms).map(([named, rules]) => [
       named,
-      { ...rules, [tag]: admitted } as unknown as Rules<U>,
+      { ...rules, [tag]: holdsNoText } as unknown as Rules<U>,
     ]),
   );
   return (form) => {
@@ -273,11 +325,11 @@ const placedAt = (at: Address, text: string): string =>
 // A plugin's definition as discovery read it. One it could not read holds
 // the read's error and none of the file.
 const pluginProblem = heldTo<PluginFile>({
-  scope: admitted,
-  path: admitted,
+  scope: holdsNoText,
+  path: hostsOwn,
   definition: formHeldTo<PluginFile["definition"], "kind">("kind", {
-    text: { text: configTextProblem, dir: admitted, storage: admitted },
-    unreadable: { error: admitted },
+    text: { text: configTextProblem, dir: hostsOwn, storage: hostsOwn },
+    unreadable: { error: hostsOwn },
   }),
 });
 
@@ -286,22 +338,24 @@ const pluginProblem = heldTo<PluginFile>({
 const configProblem = heldTo<ConfigSnapshot>({
   chain: each(
     heldTo<Layer>({
-      role: admitted,
-      path: admitted,
+      role: holdsNoText,
+      path: hostsOwn,
       content: formHeldTo<LayerContent, "kind">("kind", {
         text: { text: configTextProblem },
         absent: {},
-        unreadable: { error: admitted },
+        unreadable: { error: hostsOwn },
       }),
+      // Each is named by its entry in the layer's own `plugins` list, a span
+      // of the text `content` holds to its rule.
       listed: (listed) => firstProblem(Object.values(listed), pluginProblem),
     }),
   ),
   plugins: each(pluginProblem),
-  repo: admitted,
-  strays: admitted,
-  checkout: admitted,
-  notices: admitted,
-  watch: admitted,
+  repo: hostsOwn,
+  strays: hostsOwn,
+  checkout: hostsOwn,
+  notices: hostsOwn,
+  watch: hostsOwn,
 });
 
 function frameHasActionEnvironment({ rows }: WireFrame): boolean {
@@ -408,8 +462,8 @@ const historyHeldTo = (session: Rules<SessionStep>) => {
   const step = formHeldTo<StepChange, "kind">("kind", {
     session,
     layer: {
-      role: admitted,
-      digest: admitted,
+      role: holdsNoText,
+      digest: hostsOwn,
       changes: (changes) => {
         const problem = firstProblem(changes, configChangeProblem);
         return problem === null
@@ -436,9 +490,9 @@ const handedHistoryProblem = historyHeldTo({
 
 // A pick a turn's own history holds is one the turn made.
 const writtenHistoryProblem = historyHeldTo({
-  key: admitted,
-  before: admitted,
-  after: admitted,
+  key: ofRuledInputs,
+  before: ofRuledInputs,
+  after: ofRuledInputs,
 });
 
 // [LAW:single-enforcer] A guarded draft exports both sides of its write.
@@ -450,11 +504,11 @@ const editProblem = heldTo<StoredEdit>({
           (before === undefined || known(key, before)) && known(key, value),
       ),
     ),
-  files: each(heldTo<EditFile>({ path: admitted, text: configTextProblem })),
+  files: each(heldTo<EditFile>({ path: hostsOwn, text: configTextProblem })),
   base: configProblem,
   history: handedHistoryProblem,
   navigation: visitsProblem,
-  origin: admitted,
+  origin: hostsOwn,
 });
 
 // [LAW:effects-at-boundaries] Refuse unproven historical values at export,
@@ -481,7 +535,6 @@ type Landed = Extract<EffectOutcome, { readonly kind: "ok" }>;
 // files as they stand, which no earlier input handed the renderer: the
 // session's config layer once its picks landed, and a layer's changes made
 // again over a file that had moved. Both are config text, held to its rule.
-// A reason is the host's words for what did not happen.
 const landingProblem = formHeldTo<EffectOutcome, "kind">("kind", {
   ok: {
     sessionConfig: heldTo<NonNullable<Landed["sessionConfig"]>>({
@@ -489,22 +542,22 @@ const landingProblem = formHeldTo<EffectOutcome, "kind">("kind", {
     }),
     rebased: each(
       heldTo<LandedLayer>({
-        digest: admitted,
+        digest: hostsOwn,
         changes: each(configChangeProblem),
       }),
     ),
   },
-  failed: { reason: admitted },
-  refused: { reason: admitted },
-  closing: { reason: admitted },
-  skipped: { reason: admitted },
+  failed: { reason: quotesAPersistTarget },
+  refused: { reason: quotesAPersistTarget },
+  closing: { reason: quotesAPersistTarget },
+  skipped: { reason: quotesAPersistTarget },
 });
 
 type Start = Extract<Event, { readonly kind: "start" }>;
 
 const eventProblem = formHeldTo<Event, "kind">("kind", {
   start: {
-    viewers: admitted,
+    viewers: saidBackOfAFrame,
     sessions: each(
       heldTo<SessionConfig>({
         worldState: worldProblem,
@@ -513,7 +566,7 @@ const eventProblem = formHeldTo<Event, "kind">("kind", {
     ),
     configs: each(
       heldTo<Start["configs"][number]>({
-        origin: admitted,
+        origin: hostsOwn,
         config: configProblem,
         retained: (retained) =>
           typeof retained === "object" ? configProblem(retained) : null,
@@ -523,8 +576,8 @@ const eventProblem = formHeldTo<Event, "kind">("kind", {
   context: { worldState: worldProblem, context: contextProblem },
   "world-state": { worldState: worldProblem },
   "effect-done": {
-    session: admitted,
-    of: admitted,
+    session: holdsNoText,
+    of: holdsNoText,
     // The mark of a session environment is no field of an outcome's type, so
     // it is read off the outcome whole.
     outcome: (outcome) =>
@@ -532,26 +585,26 @@ const eventProblem = formHeldTo<Event, "kind">("kind", {
         ? ENVIRONMENT_OUTPUT
         : landingProblem(outcome),
   },
-  config: { origin: admitted, config: configProblem },
-  request: { id: admitted, context: contextProblem },
+  config: { origin: hostsOwn, config: configProblem },
+  request: { id: holdsNoText, context: contextProblem },
   click: {
-    click: admitted,
-    placementSeed: admitted,
-    received: admitted,
+    click: saidBackOfAFrame,
+    placementSeed: holdsNoText,
+    received: holdsNoText,
     coldConfig: configProblem,
     context: heldTo<SessionContext>({
-      session: admitted,
-      durable: admitted,
+      session: holdsNoText,
+      durable: hostsOwn,
       live: contextProblem,
     }),
   },
-  "session-config": { session: admitted, text: configTextProblem },
-  "session-removed": { session: admitted },
-  retire: { session: admitted },
-  viewers: { viewers: admitted },
-  due: { pendingClicks: admitted },
+  "session-config": { session: holdsNoText, text: configTextProblem },
+  "session-removed": { session: holdsNoText },
+  retire: { session: holdsNoText },
+  viewers: { viewers: saidBackOfAFrame },
+  due: { pendingClicks: holdsNoText },
   stats: {},
-  debug: { what: admitted },
+  debug: { what: holdsNoText },
   "close-journal": {},
   "close-views": {},
 });
@@ -560,12 +613,12 @@ const eventProblem = formHeldTo<Event, "kind">("kind", {
 // The check reads the checked renderer input, never the host's environment
 // book.
 export const recordingInputProblem = heldTo<EventInput>({
-  kind: admitted,
-  at: admitted,
-  tick: admitted,
-  released: admitted,
+  kind: holdsNoText,
+  at: holdsNoText,
+  tick: holdsNoText,
+  released: holdsNoText,
   handed: each(
-    heldTo<HandedSession>({ session: admitted, stored: storedProblem }),
+    heldTo<HandedSession>({ session: holdsNoText, stored: storedProblem }),
   ),
   event: eventProblem,
 });
@@ -576,33 +629,33 @@ export const recordingInputProblem = heldTo<EventInput>({
 export const recordingBootProblem = heldTo<
   Extract<RecordingEntry, { readonly kind: "boot" }>
 >({
-  kind: admitted,
+  kind: holdsNoText,
   input: heldTo<RendererBoot>({
-    hostClock: admitted,
-    settingsSchema: admitted,
-    settingsReels: admitted,
-    settingsTransactions: admitted,
-    locations: admitted,
-    region: admitted,
-    memoryLimitBytes: admitted,
+    hostClock: hostsOwn,
+    settingsSchema: holdsNoText,
+    settingsReels: holdsNoText,
+    settingsTransactions: holdsNoText,
+    locations: hostsOwn,
+    region: hostsOwn,
+    memoryLimitBytes: holdsNoText,
   }),
   result: formHeldTo<RecordedConstruction, "kind">("kind", {
     built: {},
-    refused: { failure: admitted },
+    refused: { failure: ofRuledInputs },
   }),
 });
 
-const PUT = { kind: admitted, key: admitted };
+const PUT = { kind: holdsNoText, key: holdsNoText };
 
 // [LAW:effects-at-boundaries] A recording carries what a turn wrote of a
 // session as well as what a hand-off read of it, and a write is exported
 // whole: the config layer's two texts, a history's changes and an edit are
-// held to the rules a handed session's are. Picks and visits hold values,
-// never a config's text, and their origin is judged where a session is
+// held to the rules a handed session's are. The picks and visits a turn
+// writes are the turn's own; the origin of one is judged where a session is
 // handed in.
 const writeProblem = formHeldTo<StoreWrite, "store">("store", {
-  "session-state": { ...PUT, value: admitted },
-  navigation: { ...PUT, value: admitted },
+  "session-state": { ...PUT, value: ofRuledInputs },
+  navigation: { ...PUT, value: ofRuledInputs },
   "settings-history": { ...PUT, value: writtenHistoryProblem },
   edit: { ...PUT, value: editProblem },
   "session-config": {
@@ -628,72 +681,97 @@ function declarationProblem(declaration: string): string | null {
   return declares.value ? ACTION_ENVIRONMENT : null;
 }
 
-const NAMED = { id: admitted, session: admitted };
+const NAMED = { id: holdsNoText, session: holdsNoText };
 // The changes to one layer's file, as a click's change and a settings
 // commit's layer both hold them.
-const LAYER_CHANGES = { target: admitted, changes: each(configChangeProblem) };
+const LAYER_CHANGES = {
+  target: ofRuledInputs,
+  changes: each(configChangeProblem),
+};
 type Commit = Extract<Effect, { readonly kind: "settings-commit" }>;
 
 const effectProblem = formHeldTo<Effect, "kind">("kind", {
   present: {
     ...NAMED,
-    surface: admitted,
-    request: admitted,
+    surface: holdsNoText,
+    request: holdsNoText,
     frame: frameProblem,
-    displayedEvents: admitted,
-    trouble: admitted,
+    displayedEvents: ofRuledInputs,
+    trouble: ofRuledInputs,
   },
   change: { ...NAMED, ...LAYER_CHANGES },
   "settings-commit": {
     ...NAMED,
-    picks: admitted,
+    picks: ofRuledInputs,
     layers: each(heldTo<Commit["layers"][number]>(LAYER_CHANGES)),
   },
-  copy: { ...NAMED, text: admitted },
-  open: { ...NAMED, target: admitted },
-  "type-slash": { ...NAMED, agent: admitted, pane: admitted, line: admitted },
+  copy: { ...NAMED, text: ofRuledInputs },
+  open: { ...NAMED, target: ofRuledInputs },
+  "type-slash": {
+    ...NAMED,
+    agent: ofRuledInputs,
+    pane: ofRuledInputs,
+    line: ofRuledInputs,
+  },
   run: {
     ...NAMED,
-    action: admitted,
+    action: ofRuledInputs,
     declaration: declarationProblem,
-    capture: admitted,
-    cwd: admitted,
-    refreshes: admitted,
+    capture: holdsNoText,
+    cwd: ofRuledInputs,
+    refreshes: ofRuledInputs,
   },
   "approve-repo": {
     ...NAMED,
-    origin: admitted,
-    dir: admitted,
-    answer: admitted,
+    origin: ofRuledInputs,
+    dir: ofRuledInputs,
+    answer: holdsNoText,
   },
   // An effect this daemon has no form for refuses the capture where its
   // entry is written.
-  [UNKNOWN_TAG]: { ...NAMED, named: admitted },
+  [UNKNOWN_TAG]: { ...NAMED, named: ofRuledInputs },
 });
 
-// [LAW:single-enforcer] Config text reaches a renderer only in an input,
-// where it is held to its rule, so what a turn says of its inputs (its
-// record, diagnostics, reply, failure and subscriptions) is admitted. What a
-// turn makes that holds config text or an action's evaluated environment by
-// its type (a write, an effect, a frame) is held to that rule again.
+// [LAW:single-enforcer] A debug reply's config is the config as a file
+// writes it, its actions and their environments among it, so it is held to
+// the one rule a config text has, as the text it spells.
+const replyProblem = formHeldTo<CommandReply, "kind">("kind", {
+  stats: { stats: ofRuledInputs },
+  debug: {
+    snapshot: formHeldTo<DebugSnapshot, "what">("what", {
+      vars: { vars: ofRuledInputs },
+      segments: { segments: ofRuledInputs },
+      config: { config: (config) => configTextProblem(JSON.stringify(config)) },
+    }),
+  },
+  "close-journal": {},
+  "close-views": {},
+});
+
+// [LAW:single-enforcer] What a turn answers holds text taken from config: a
+// frame's words, a copied text, an opened target, a run's name and
+// declaration, the changes a click made, the picks it wrote. Each field
+// that holds text says how it is held: to a rule, where its type holds
+// config text or an action's environment by what it is, and otherwise by
+// the admission of what a renderer made of ruled inputs.
 const ANSWER = {
-  record: admitted,
-  diagnostics: admitted,
-  subscriptions: admitted,
-  wake: admitted,
+  record: ofRuledInputs,
+  diagnostics: ofRuledInputs,
+  subscriptions: ofRuledInputs,
+  wake: holdsNoText,
   stored: each(writeProblem),
   effects: each(effectProblem),
   frames: each(
     heldTo<PushedFrame>({
-      session: admitted,
+      session: holdsNoText,
       frame: formHeldTo<FeedFrame, "kind">("kind", {
         drawn: {
-          receipt: admitted,
+          receipt: holdsNoText,
           bar: frameProblem,
           handoff: frameProblem,
-          displayedEvents: admitted,
+          displayedEvents: ofRuledInputs,
         },
-        failed: { message: admitted },
+        failed: { message: ofRuledInputs },
       }),
     }),
   ),
@@ -702,7 +780,7 @@ const ANSWER = {
 export const recordingOutputProblem = formHeldTo<RendererOutput, "kind">(
   "kind",
   {
-    answered: { reply: admitted, ...ANSWER },
-    threw: { failure: admitted, secondary: admitted, ...ANSWER },
+    answered: { reply: replyProblem, ...ANSWER },
+    threw: { failure: ofRuledInputs, secondary: ofRuledInputs, ...ANSWER },
   },
 );

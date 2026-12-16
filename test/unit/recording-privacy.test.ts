@@ -36,18 +36,23 @@ import {
   environmentKey,
   variableOf,
 } from "../../src/daemon/foundations/session-env";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
 import { documentOf } from "../../src/daemon/foundations/stored-file";
 import type { RunReading } from "../../src/daemon/readings";
 import {
+  holdsNoText,
   recordingInputProblem,
   recordingOutputProblem,
   type FormRules,
   type Rules,
 } from "../../src/daemon/recording-privacy";
+import type { SlashLine } from "../../src/claude-input/slash-line";
 import type { WorldState } from "../../src/facts/world-state";
 import { parseFrame, textOf } from "../../src/render/frame";
 import {
@@ -552,6 +557,37 @@ test("a click on a run action returns its declaration, which is refused as the a
       ),
     }),
   ).toMatch(/declaration could not be inspected/);
+});
+
+// [LAW:single-enforcer] A debug command answers with the config as a file
+// writes it, its actions and their environments among it: config text by
+// what it is, held to the rule a config text has.
+test("a debug command's reply is refused when the config it spells holds an action environment", async () => {
+  const debugged = async (text: string, what: "config" | "vars" | "segments") => {
+    const { renderer } = await draw(text);
+    const output = await renderer.answer(input({ kind: "debug", what }));
+    if (output.kind === "threw") throw new Error(output.failure.detail);
+    return output;
+  };
+  const carrying = await debugged(ACTION_CONFIG, "config");
+  expect(carrying.reply).toMatchObject({
+    kind: "debug",
+    snapshot: { what: "config" },
+  });
+  expect(JSON.stringify(carrying.reply)).toContain(ACTION_SECRET);
+  const problem = recordingOutputProblem(carrying);
+  expect(problem).toMatch(/an action supplies environment/);
+  expect(problem).not.toContain(ACTION_SECRET);
+
+  const plain = ACTION_CONFIG.replace(
+    `, env: { EXAMPLE: "${ACTION_SECRET}" }`,
+    "",
+  );
+  for (const what of ["config", "vars", "segments"] as const) {
+    const output = await debugged(plain, what);
+    expect(output.reply).toMatchObject({ kind: "debug", snapshot: { what } });
+    expect([what, recordingOutputProblem(output)]).toEqual([what, null]);
+  }
 });
 
 test("recording can start from picks saved under menu keys since retired, and toggles menus open", () => {
@@ -1114,6 +1150,39 @@ type UnruledField = Ruled<
   // @ts-expect-error a field a record gains has no rule in the table it had
   Rules<Landed>
 >;
+// The rule that admits a field without a look fits a field whose type can
+// hold no text, and no other: a tag, a number, an id a checkpoint made.
+interface Sampled {
+  readonly kind: "sampled";
+  readonly at: Tick;
+  readonly session: SessionId | null;
+  readonly released: readonly SessionId[];
+  readonly said: string;
+  readonly maybeSaid: string | null;
+  readonly line: SlashLine;
+  readonly words: readonly string[];
+  readonly held: { readonly count: number };
+}
+test("the rule that admits a field without a look fits only a field whose type holds no text", () => {
+  const sampled: Rules<Sampled> = {
+    kind: holdsNoText,
+    at: holdsNoText,
+    session: holdsNoText,
+    released: holdsNoText,
+    // @ts-expect-error a string is text
+    said: holdsNoText,
+    // @ts-expect-error a string or nothing is text
+    maybeSaid: holdsNoText,
+    // @ts-expect-error a branded string that is no id is text
+    line: holdsNoText,
+    // @ts-expect-error a list of strings is text
+    words: holdsNoText,
+    // @ts-expect-error a record is not read for what it holds
+    held: holdsNoText,
+  };
+  expect(Object.keys(sampled)).toHaveLength(9);
+  expect(holdsNoText(SESSION)).toBeNull();
+});
 type Formed<
   U,
   Tag extends keyof U & string,
