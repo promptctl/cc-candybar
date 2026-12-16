@@ -172,7 +172,7 @@ const ctx = await context({
   alias,
   inject: [shim("globals.ts")],
   define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __SOURCE_DIGEST__: "undefined",
-    __LANDSCAPE__: JSON.stringify(landscape),
+    __LANDSCAPE__: JSON.stringify(landscape), __CANDYBAR_PAGE__: "true",
     __PACKAGE_VERSION__: version },
   logLevel: "warning",
   metafile: true,

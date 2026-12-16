@@ -70,6 +70,7 @@ const ZONE_ROWS = {
   "tsdown.config.ts": "tools",
   [PANEL_ROOT]: "window-app",
   "src/bar-window/page-engine.ts": "shared",
+  "src/bar-window/motion.ts": "shared",
   "src/bar-window/panel-rows.ts": "shared",
   "src/bar-window/panel-protocol.ts": "shared",
   "src/bar-window/window-schema.ts": "shared",

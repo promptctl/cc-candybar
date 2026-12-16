@@ -1,3 +1,4 @@
+import { motionOf } from "../bar-window/motion.js";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { glyphs, isUnderlined, runColors, type Run } from "./paint.js";
 import type { PanelFrame } from "../bar-window/panel-protocol.js";
@@ -75,6 +76,7 @@ function Row({
         <span
           key={keys[x]}
           data-run={x}
+          data-motion={motionOf(run)?.key}
           data-action={run.action}
           role={run.clickable ? "button" : undefined}
           className={run.attrs.join(" ")}

@@ -12,6 +12,9 @@ import {
   LANE_NAMES,
   RENDERERS,
   RENDERER_NAMES,
+  PAGE_HOST,
+  HOST_RENDERERS,
+  rendererDescription,
   RENDERER_SETTING,
   rendererOf,
   type Renderer,
@@ -59,11 +62,11 @@ export const EDIT_MODE_HELP = [
 // bar faster than Claude Code reruns its statusline (once a second at best),
 // from frames the daemon pushes.
 const rendererLine = (name: Renderer): string =>
-  `${RENDERERS[name].label}: ${RENDERERS[name].about}`;
+  `${RENDERERS[name].label}: ${rendererDescription(name)}`;
 const ATTACH_LINE = `for ${RENDERERS.juiced.label}, start Claude Code with the attach command (cc-candybar --help prints it)`;
 export const RENDERER_HELP: readonly string[] = [
-  ...RENDERER_NAMES.map(rendererLine),
-  ATTACH_LINE,
+  ...HOST_RENDERERS.map(rendererLine),
+  ...(PAGE_HOST ? [] : [ATTACH_LINE]),
 ];
 
 export const HELP_TEXT = `

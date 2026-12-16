@@ -8,7 +8,11 @@
 // [LAW:effects-at-boundaries] Pure over the frame.
 
 import { cellLen } from "@promptctl/rich-js";
-import { PLAIN_CLICK, type GestureName } from "../click/gesture.js";
+import {
+  sameBindings,
+  PLAIN_CLICK,
+  type GestureName,
+} from "../click/gesture.js";
 import { isBarLink } from "../click/wire.js";
 import type { Frame, Run } from "./frame.js";
 
@@ -35,9 +39,7 @@ const linksOf = (run: Run<string>): Hit["links"] | null =>
     : null;
 
 const sameRegion = (a: Hit, links: Hit["links"], run: Run<string>): boolean =>
-  a.action === (run.region?.name ?? null) &&
-  Object.keys(a.links).length === Object.keys(links).length &&
-  Object.entries(links).every(([gesture, link]) => a.links[gesture] === link);
+  a.action === (run.region?.name ?? null) && sameBindings(a.links, links);
 
 export function hitMapOf(frame: Pick<Frame<string>, "rows">): HitMap {
   return frame.rows.map(({ runs }) => {

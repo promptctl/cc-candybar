@@ -41,7 +41,7 @@ async function run(request: InferenceRequest | { type: "load" }) {
     if (partial?.finish_reason === "length") truncated = true;
     if (partial?.delta.content) {
       content += partial.delta.content;
-      if (document) emit({ type: "chunk", text: content });
+      emit({ type: "chunk", text: document ? content : partial.delta.content });
     }
     if (chunk.usage) usage = chunk.usage;
   }

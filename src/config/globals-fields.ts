@@ -58,6 +58,8 @@ import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
   DEFAULT_RENDERER,
+  HOST_RENDERERS,
+  rendererDescription,
   ENGINE_NAMES,
   type RendererEngine,
   RENDERERS,
@@ -607,7 +609,7 @@ export const GLOBAL_FIELDS = {
   // four ways, each listed with its long name and what it is, an option a
   // session cannot use yet listing what it needs instead of a click.
   renderer: enumSetting(
-    RENDERER_NAMES,
+    HOST_RENDERERS,
     DEFAULT_RENDERER,
     control(RENDERER_LABEL, "look", { line: 1 }),
     {
@@ -617,7 +619,7 @@ export const GLOBAL_FIELDS = {
         groups: [{ id: RENDERER_SETTING, label: RENDERER_LABEL }],
         entry: (option) => ({
           group: RENDERER_SETTING,
-          description: RENDERERS[option].about,
+          description: rendererDescription(option),
           unavailable: rendererUnavailableVar(option),
         }),
       },

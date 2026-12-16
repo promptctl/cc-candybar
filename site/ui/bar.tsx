@@ -1,8 +1,14 @@
-import { useContext, useState } from "react";
+import { useMemo, useContext, useLayoutEffect, useRef, useState } from "react";
+import { mountPrismWake } from "../../src/window-app/prism-wake";
+import { motionOf } from "../../src/bar-window/motion";
+import { MotionLayer } from "../../src/window-app/motion";
+import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
+import type { MouseEvent } from "react";
 import type { Cell, Display, Fragment } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
 import type { HitMap } from "./grid";
 import { Picker } from "./inspect";
+import { presentWindow } from "./presentation";
 import type { Player } from "./player";
 
 type Part = Cell & Fragment;
@@ -23,10 +29,12 @@ function Line({
   line,
   player,
   boxes,
+  clipped,
   highlight,
   mark,
 }: Props & {
   line: readonly Part[];
+  clipped: boolean;
   highlight: string;
   mark: (key: string) => void;
 }) {
@@ -35,7 +43,7 @@ function Line({
   // Reuse a positional slot only while it still represents the same action.
   const keys = useKeys(line.map(identity));
   return (
-    <div className="line">
+    <div className="line" inert={clipped}>
       {line.map((part, x) => {
         const { link, reading, runs } = part;
         const style = boxes?.get(part);
@@ -43,7 +51,13 @@ function Line({
         const content = boxes
           ? null
           : runs.map((run, i) => (
-              <span key={i} className={run.attrs.join(" ")} style={styleOf(run)}>
+              <span
+                data-ink=""
+                data-motion={motionOf(run)?.key}
+                key={i}
+                className={run.attrs.join(" ")}
+                style={styleOf(run)}
+              >
                 {run.text}
               </span>
             ));
@@ -67,7 +81,26 @@ function Line({
             </button>
           );
         }
-        if (!pick && link)
+        if (!pick && link) {
+          const action = runs[0]?.action ?? null;
+          function follow(event: MouseEvent) {
+            const button = BUTTONS[event.button];
+            if (!button || !link) return;
+            const held = {
+              ctrl: event.ctrlKey,
+              alt: event.altKey,
+              shift: event.shiftKey,
+            };
+            const key = gestureName({
+              button,
+              modifiers: new Set(MODIFIERS.filter((m) => held[m])),
+            });
+            const url = link.gestures?.[key];
+            if (url) {
+              event.preventDefault();
+              player.follow({ ...link, url, internal: true });
+            } else if (key === PLAIN_CLICK) player.follow(link);
+          }
           return (
             <button
               key={"action/" + keys[x] + "/" + identity(part)}
@@ -75,21 +108,53 @@ function Line({
               style={style}
               title={link.description}
               aria-label={link.label || link.description}
-              onClick={() => player.follow(link)}
+              onPointerEnter={() => player.hover(action)}
+              onPointerLeave={() => player.hover(null)}
+              onFocus={() => player.hover(action)}
+              onBlur={() => player.hover(null)}
+              onClick={follow}
+              onAuxClick={(event) => {
+                if (event.button === 1) follow(event);
+              }}
+              onContextMenu={follow}
             >
               {content}
             </button>
           );
+        }
         return content && <span key={keys[x]}>{content}</span>;
       })}
     </div>
   );
 }
 
-export function Bar({ display, player, boxes }: Props & { display: Display }) {
+export function Bar({
+  display,
+  player,
+  boxes,
+  visible = Infinity,
+}: Props & { display: Display; visible?: number }) {
   const pick = useContext(Picker);
   const [highlight, mark] = useState("");
+  const bar = useRef<HTMLDivElement>(null);
+  const wake = useRef<HTMLCanvasElement>(null);
+  const picking = !!pick;
+  const trail = !!display.window && !picking;
+  useLayoutEffect(() => {
+    if (!trail) return;
+    return mountPrismWake(window, wake.current!, bar.current!);
+  }, [trail]);
+  useLayoutEffect(() => {
+    display.window?.commit();
+  }, [display]);
+  useLayoutEffect(() => () => player.hover(null), [player, picking]);
+  useLayoutEffect(() => {
+    const view = display.window;
+    if (!view) return;
+    return presentWindow(bar.current!, view, player);
+  }, [display, player, picking]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
+  const runs = useMemo(() => lines.flatMap((line) => line.flatMap((part) => part.runs)), [lines]);
   const keys = useKeys(
     lines.map((line) => {
       const anchor = line.find((cell) => cell.link || cell.reading);
@@ -98,13 +163,16 @@ export function Bar({ display, player, boxes }: Props & { display: Display }) {
   );
   return (
     <div
+      ref={bar}
       className={pick ? "bar picking" : "bar"}
       aria-label={pick ? "Choose a segment" : "Interactive statusline"}
       role="group"
     >
       {lines.map((line, y) => (
-        <Line key={keys[y]} {...{ line, player, boxes, highlight, mark }} />
+        <Line clipped={y >= visible} key={keys[y]} {...{ line, player, boxes, highlight, mark }} />
       ))}
+      {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
+      {display.window && <MotionLayer surface="page" runs={runs} />}
     </div>
   );
 }

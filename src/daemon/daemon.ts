@@ -243,6 +243,9 @@ export interface DaemonAdapters {
 // What a daemon takes from the process that runs it: where its files are, what
 // it does to the machine, and the numbers it runs by.
 export interface DaemonInputs extends DaemonAdapters {
+  // [LAW:effects-at-boundaries] An embedded view has no follower socket.
+  // Its host owns the session until the view closes.
+  readonly viewing?: (session: SessionId) => boolean;
   readonly turnTrace?: TurnTrace;
   readonly region: RendererBoot["region"];
   // The composition root selects the renderer transport.
@@ -998,7 +1001,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     destination: nameOf,
     clock,
     watched: (sessionId) =>
-      windowFollowers.visible.has(sessionId) || frameFeeds.isWatched(sessionId),
+      inputs.viewing?.(sessionId) ||
+      windowFollowers.visible.has(sessionId) ||
+      frameFeeds.isWatched(sessionId),
     deliver: (event) => {
       const { session } = event;
       // [LAW:single-enforcer] A world state goes to the renderer the collector

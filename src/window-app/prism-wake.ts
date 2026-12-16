@@ -1,6 +1,10 @@
 // [LAW:locality-or-seam] The panel owns pixel motion. Its transparent canvas
 // survives frame replacement while the runs underneath own every click.
-export function mountPrismWake(window: Window, canvas: HTMLCanvasElement) {
+export function mountPrismWake(
+  window: Window,
+  canvas: HTMLCanvasElement,
+  scope?: HTMLElement,
+) {
   const document = canvas.ownerDocument;
   const ink = canvas.getContext("2d");
   if (!ink) return () => {};
@@ -88,15 +92,20 @@ export function mountPrismWake(window: Window, canvas: HTMLCanvasElement) {
     frame = window.requestAnimationFrame(paint);
   }
 
-  document.documentElement.addEventListener("pointerenter", clear, on);
+  (scope ?? document.documentElement).addEventListener(
+    "pointerenter",
+    clear,
+    on,
+  );
   document.addEventListener("visibilitychange", clear, on);
   motion.addEventListener("change", clear, on);
-  document.addEventListener(
+  (scope ?? document.documentElement).addEventListener(
     "pointermove",
     (event) => {
       if (motion.matches || document.hidden) return;
-      const x = event.clientX;
-      const y = event.clientY;
+      const box = scope && canvas.getBoundingClientRect();
+      const x = event.clientX - (box?.left ?? 0);
+      const y = event.clientY - (box?.top ?? 0);
       const now = event.timeStamp;
       const last = trail[trail.length - 1];
       if (!last || now - last.time >= lifetime) {

@@ -90,10 +90,13 @@ export function attachShell(
     const edit = prompt.layout(tty, rows - status);
     cursorRow = edit.row;
     rowsAfterCursor = edit.lines.length - cursorRow - 1;
-    // [LAW:one-source-of-truth] The daemon has already wrapped these
-    // rows. Use its ANSI, including SGR and OSC 8, on the same terminal.
-    const ansi =
-      bar && status ? "\r\n\x1b[?7l" + bar.ansi().slice(0, -1).replaceAll("\n", "\r\n") + "\x1b[?7h" : "";
+    // [LAW:one-source-of-truth] xterm owns scrolling in both displays.
+    // The browser draws into reserved rows, the terminal into its own cells.
+    const ansi = bar?.window
+      ? "\r\n".repeat(status)
+      : bar && status
+        ? "\r\n\x1b[?7l" + bar.ansi().slice(0, -1).replaceAll("\n", "\r\n") + "\x1b[?7h"
+        : "";
     const caret = "\r" + up(rowsAfterCursor + status) + (edit.col ? "\x1b[" + edit.col + "C" : "");
     const frame = erase + queue + edit.lines.join("\r\n") + ansi + caret;
     queue = "";
@@ -168,9 +171,19 @@ export function attachShell(
       opening = wrapOpening(queue);
       paint();
     },
-    draw(next: Screen | null) {
+    draw(next: Screen | null, reflow = false) {
       screen = next;
-      paint();
+      if (
+        !reflow &&
+        next?.display.window &&
+        painted?.window &&
+        !painting &&
+        next.width === terminal.cols &&
+        painted.lines.length === next.display.lines.length
+      ) {
+        painted = next.display;
+        position();
+      } else paint();
     },
     paint,
     close() {

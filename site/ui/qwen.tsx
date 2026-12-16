@@ -24,6 +24,7 @@ interface Props extends WorkspaceOptions {
 export function Qwen({ guide, files, reset, player, screen, font, light, columns, inspectButton }: Props) {
   const site = useHomepage();
   const shell = useRef<ReturnType<typeof openConsole> | null>(null);
+  const [folded, fold] = useState(false);
   const [map, present] = useState<HitMap | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const [launched, launch] = useState(false);
@@ -91,6 +92,9 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
     ? "Terminal unavailable"
     : requirement || view?.progress || (view?.loaded ? "Qwen ready" : "Qwen idle");
   const available = ready && requirement !== undefined;
+  useLayoutEffect(() => {
+    if (!site.home) fold(false);
+  }, [site.home]);
   const yellow = site.home ? (site.hint ? "Hide hint" : "Show hint") : tour.control.label;
   const green = site.home ? "Exit full screen preview" : "Maximize preview";
   const navigate = (path: string) => session.current!.navigate(path);
@@ -185,7 +189,7 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
           <div className="session-layer">
             <div className={site.home ? "session-window floating" : "session-window"}>
               {site.home && (
-                <WindowBar name="terminal">
+                <WindowBar name="terminal" onFold={fold}>
                   <span>Qwen · Afterglow</span>
                   <span className="model-note" role="status">
                     {status}
@@ -207,9 +211,14 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
                     </p>
                   )}
                 </Target>
-                <div className="bounds grid-links" style={map?.style}>
+                <div
+                  className={map?.display.window ? "bounds grid-links web-bar" : "bounds grid-links"}
+                  style={map?.style}
+                >
                   {map && <Pointer>Candybar</Pointer>}
-                  {map && <Bar display={map.display} boxes={map.boxes} player={player} />}
+                  {map && map.visible > 0 && !(site.home && folded) && (
+                    <Bar visible={map.visible} display={map.display} boxes={map.boxes} player={player} />
+                  )}
                 </div>
               </div>
             </div>

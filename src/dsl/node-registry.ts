@@ -22,6 +22,7 @@
 // structural (one segment = one strip item), not a function of matching
 // backgrounds.
 
+import type { WebMotion } from "../bar-window/motion.js";
 import { RichText } from "@promptctl/rich-js";
 import type { ColorDepth, ColorRgba, Palette, Style } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
@@ -442,6 +443,7 @@ export interface SegmentStyles {
 // What evaluating one segment's templates produced: the Styles it can wear,
 // its inline fragments, and the rows its open `{{ menu }}`s dropped.
 export interface EvaluatedSegment {
+  readonly motion?: WebMotion;
   readonly styles: SegmentStyles;
   readonly fragments: readonly RichText[];
   readonly lead: readonly RichText[];
@@ -1098,6 +1100,9 @@ function drawnRows(
   ).map((line, i) => ({
     cells: applySegmentLayout(line, {
       ...layout,
+      placement: segment.motion
+        ? { ...layout.placement, motion: segment.motion }
+        : layout.placement,
       lead: i === 0 ? fragmentsToCells(lead, baseStyle) : [],
       trail: i === 0 ? fragmentsToCells(trail, baseStyle) : [],
     }),

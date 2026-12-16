@@ -155,6 +155,7 @@ export function cells(frame: Frame, session: string): Cell[][] {
           ? undefined
           : {
               url,
+              gestures: frame.rows[y]!.runs[start]!.region?.gestures,
               label: text.trim(),
               internal: isBarLink(url),
               description: describeAction(url, text.trim(), session),

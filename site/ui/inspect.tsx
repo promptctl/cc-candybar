@@ -129,6 +129,7 @@ function Source({
     }
   }, [reading]);
   if ("error" in info) return <p role="alert">{info.error}</p>;
+  const motion = reading.motion;
   const plugins = Object.keys(info.files) as Plugin[];
   return (
     <>
@@ -144,6 +145,30 @@ function Source({
         <dd>
           {reading.id} · {reading.preset}
         </dd>
+        {motion && (
+          <>
+            <dt>WebKit</dt>
+            <dd>
+              {motion.signal && (
+                <>
+                  Sweep on change · {motion.signal.name} = {motion.signal.value}.{" "}
+                </>
+              )}
+              {motion.light?.kind === "fill" && (
+                <>Meter · {Number((motion.light.fraction * 100).toFixed(2))}% filled. </>
+              )}
+              {motion.light?.kind === "flow" && (
+                <>Activity band · {motion.light.beat ? "output received" : "waiting for output"}. </>
+              )}
+              {motion.trace && (
+                <>
+                  Tool path → {motion.trace.target} · {motion.trace.result}.{" "}
+                </>
+              )}
+              The terminal keeps the text and controls. The web surface adds light over these cells.
+            </dd>
+          </>
+        )}
         {!!info.inputs.length && (
           <>
             <dt>Reads</dt>

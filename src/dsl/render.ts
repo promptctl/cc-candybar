@@ -143,6 +143,7 @@ import {
   createActiveSegmentRef,
   type ActiveSegmentRef,
 } from "../render/active-segment.js";
+import { webMotionFuncs, withMotion } from "../render/web-motion.js";
 import { segmentColorFuncs } from "../render/segment-color.js";
 import { variableScopes, type VarScope } from "./variable-scope.js";
 import {
@@ -787,6 +788,7 @@ export function compileDslConfig({
       // so parse-once/evaluate-many is untouched.
       // `{{ bgOf }}` rides the same record. [LAW:one-source-of-truth]
       ...segmentColorFuncs(activeSegment),
+      ...webMotionFuncs(activeSegment),
       // [LAW:one-type-per-behavior] The per-config sibling of the static
       // themes()/styles() bindings (template-engine/funcs.ts): zero-arg
       // projection of the "styles" option domain. Injected here — not in the
@@ -1628,7 +1630,9 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        trace?.(items),
+        items.some((item) => item.placement.motion)
+          ? withMotion(items, trace?.(items))
+          : trace?.(items),
       );
       return {
         ...drawn,

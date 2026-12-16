@@ -105,6 +105,7 @@ export function openConsole(
     begin: shell.begin,
     write: shell.write,
     draw(next: Screen | null, light: boolean, width: number) {
+      const reflow = columns !== width || terminal.options.fontSize !== fontSize();
       columns = width;
       const background = light ? "#fbf9f3" : "#191923";
       if (terminal.options.theme?.background !== background)
@@ -113,7 +114,7 @@ export function openConsole(
           foreground: light ? "#1e192a" : "#f1ebff",
           cursor: light ? "#6031c0" : "#c9afff",
         };
-      shell.draw(next);
+      shell.draw(next, reflow);
     },
     close() {
       observer.disconnect();

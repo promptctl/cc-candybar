@@ -15,12 +15,13 @@ export async function modelRequirement() {
 
 // [LAW:no-ambient-temporal-coupling] A worker owns the model across requests.
 // Terminating it also settles its one in-flight initialization or generation.
+export type Progress = (text: string, fraction?: number, output?: boolean) => void;
 export class Engine {
   private worker?: Worker;
   private reject?: (err: Error) => void;
   ready = false;
   constructor(
-    private progress: (text: string) => void,
+    private progress: Progress,
     private requirement: () => string,
   ) {}
 
@@ -52,9 +53,14 @@ export class Engine {
         if (agent !== this.worker) return;
         switch (data.type) {
           case "loading":
-            this.progress("Loading " + Math.round(data.progress * 100) + "%");
+            this.progress("Loading " + Math.round(data.progress * 100) + "%", data.progress);
             break;
           case "chunk":
+            this.progress(
+              "grammar" in request && request.grammar ? "Thinking…" : stream ? "Editing…" : "Writing…",
+              undefined,
+              true,
+            );
             stream?.(data.text);
             break;
           case "error":

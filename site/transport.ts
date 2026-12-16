@@ -33,7 +33,7 @@ import {
   type ReaderRenderRequest,
   type Response,
 } from "../src/daemon/foundations/protocol";
-import { composeBar, parseFrame, type Frame } from "../src/render/frame";
+import { composeBar } from "../src/render/frame";
 import type { ClaudeHookData } from "../src/utils/claude";
 import {
   DURATION,
@@ -60,7 +60,14 @@ import {
 } from "./world";
 import type { Guide, Meter, Playback } from "./guide-api";
 import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
-import { TAKEN } from "../src/daemon/foundations/delivery";
+import { publishingFrames } from "../src/daemon/foundations/frame-publication";
+import { linkSignerOver } from "../src/click/link-signer";
+import { sessionIdOf } from "../src/daemon/foundations/session-id";
+import type { WindowReader } from "../src/renderer/main";
+import { panelRows } from "../src/bar-window/panel-rows";
+import { instantAt, readingsAt } from "../src/utils/instant";
+import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
+import { supersededBecause, TAKEN } from "../src/daemon/foundations/delivery";
 import { authoringTree, traceRuns, fragments } from "./inspect";
 import { LiveSession } from "./live-session";
 import type { LiveSource } from "./activity";
@@ -134,10 +141,25 @@ function preview(configDir = CLAUDE_DIR) {
   };
   const paths = daemonPaths(host);
   const adapters = productionAdapters(paths, world.log, world.clock);
+  let read: WindowReader;
+  const publish = publishingFrames(linkSignerOver(adapters.linkKey));
+  // [LAW:effects-at-boundaries] The window lives here. Consume its declaration
+  // locally so the daemon never starts a second process or places a desktop panel.
+  const renderer = inProcessRenderer(core => ({
+    async answer(input) {
+      const result = await core.answer(input);
+      const { event } = input;
+      if (current?.world === world && (event.kind === "world-state" ||
+          event.kind === "config" || event.kind === "session-config" ||
+          event.kind === "effect-done" || result.stored.length)) notify();
+      return { ...result, subscriptions: { ...result.subscriptions, lanes: {} } };
+    },
+  }), undefined, reader => { read = reader; }, traceRuns);
   const pageDaemon = createDaemon({
     region: systemRegion(),
     ...adapters,
-    renderer: inProcessRenderer(undefined, undefined, undefined, traceRuns),
+    renderer,
+    viewing: (id): boolean => current.world === world && id === (live?.id ?? sessionId),
     transcriptParser: () => inProcessParser(),
     paths,
     host,
@@ -157,7 +179,10 @@ function preview(configDir = CLAUDE_DIR) {
       throw new Error(`the page's daemon asked to exit ${code}`);
     },
   }).serve();
-  return { world, env, daemon: pageDaemon, tree: authoringTree(locations(host)) };
+  return { world, env, daemon: pageDaemon, tree: authoringTree(locations(host)),
+    publish, read: (...args: Parameters<WindowReader>) => read(...args),
+    submitted: "", hover: null as string | null,
+  };
 }
 
 let current = preview();
@@ -324,13 +349,15 @@ async function daemon(
     pageDaemon.stats.accept(),
     () => false,
   );
-  settled(TAKEN);
+  // [LAW:one-source-of-truth] A hook supplies context. Only the displayed
+  // view can accept the animation clocks, gestures and layout of a frame.
+  settled(request.kind === "render" ? supersededBecause("presented by the page") : TAKEN);
   if (!resp.ok) throw new Error(`${resp.error} (${resp.code})`);
   return resp;
 }
 
 // The Frame the daemon draws at `size`.
-async function frame(size: Size): Promise<Frame> {
+async function submit(size: Size) {
   const hook = live?.hook() ?? hookData();
   const resp = await daemon({
     v: PROTOCOL_VERSION,
@@ -345,7 +372,7 @@ async function frame(size: Size): Promise<Frame> {
   });
   if (!("frame" in resp))
     throw new Error(`a render answered no frame: ${JSON.stringify(resp)}`);
-  return parseFrame(resp.frame);
+
 }
 
 // The page's clipboard. The write starts before anything is awaited: a browser
@@ -400,11 +427,38 @@ async function activate(url: string): Promise<string | null> {
 
 async function display(size: Size) {
   const owner = live?.id ?? sessionId;
+  const page = current;
+  const session = sessionIdOf(owner);
+  // [LAW:no-ambient-temporal-coupling] Context changes independently of
+  // paint. A late answer can only open the view of its original session.
+  const key = [size.width, size.rows, serial, t, JSON.stringify(trial)].join("/");
+  if (page.submitted !== key) {
+    page.submitted = key;
+    try {
+      await submit(size);
+    } catch (error) {
+      page.submitted = "";
+      throw error;
+    }
+  }
+  if (page !== current) throw new Error("This guide session has closed.");
+  const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: page.hover});
+  if (!view) throw new Error("The browser renderer has no session to display.");
   const source = currentConfig();
-  const { tree } = current;
-  const drawn = await frame(size);
+  const drawn = page.publish(view.frame, {renderer: DEFAULT_RENDERER_NAME, session});
   const lines = cells(drawn, owner);
-  return { lines, fragments: fragments(drawn, lines, source, tree), ansi: () => composeBar(drawn), source };
+  return { lines, fragments: fragments(drawn, lines, source, page.tree), ansi: () => composeBar(drawn), source,
+    window: {
+      commit: view.commit,
+      nextChangeMs: () => (drawn.nextChange - instantAt(page.world.clock))*1000,
+      sample() {
+        const at = instantAt(page.world.clock);
+        const next = view.sample?.(at);
+        if (!next) return;
+        return { rows: panelRows(next), nextChangeMs: (next.nextChange-at)*1000 };
+      },
+    }
+  };
 }
 
 // ── The player ──
@@ -459,7 +513,7 @@ setInterval(() => {
   const stepped = tick();
   // [LAW:no-ambient-temporal-coupling] One cadence for the player and the
   // daemon's own clocks and watchers. They keep reporting while replay is paused.
-  if (stepped || Date.now() - lastNotified >= 1000) {
+  if (!live && (stepped || Date.now() - lastNotified >= 1000)) {
     lastNotified = Date.now();
     notify();
   }
@@ -490,6 +544,11 @@ function newSession(start?: number | LiveSource): void {
 }
 
 export const guide: Guide = {
+  hover(action) {
+    if (current.hover === action) return;
+    current.hover = action;
+    notify();
+  },
   landscape: __LANDSCAPE__,
   duration: DURATION,
   scenario: {
@@ -544,6 +603,7 @@ export const guide: Guide = {
   record(events) {
     if (!live) throw new Error("Open a live session before recording activity.");
     live.append(events);
+    current.submitted = "";
     notify();
   },
   apply(text, start) {

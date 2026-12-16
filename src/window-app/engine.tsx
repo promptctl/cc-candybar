@@ -1,3 +1,4 @@
+import { MotionLayer } from "./motion.js";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { observable, runInAction } from "mobx";
@@ -184,10 +185,18 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           }
         }, [result]);
         return result.view ? (
-          <FrameRows
-            rows={result.view.rows}
-            paintable={result.view.canvas.kind === "sampled"}
-          />
+          <>
+            <FrameRows
+              rows={result.view.rows}
+              paintable={result.view.canvas.kind === "sampled"}
+            />
+            {panelReady && (
+              <MotionLayer
+                surface="panel"
+                runs={result.view.rows.flatMap((row) => row.runs)}
+              />
+            )}
+          </>
         ) : (
           <div role="alert">{result.error}</div>
         );
@@ -293,8 +302,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             const ready = event.state === "ready";
             if (panelReady === ready) return;
             panelReady = ready;
-            if (panelReady) schedule();
-            else cancelAnimation();
+            if (!panelReady) cancelAnimation();
+            schedule();
           } else if (event.action !== hover) {
             hover = event.action;
             schedule();

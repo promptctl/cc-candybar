@@ -1,10 +1,11 @@
+import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
 import { qwen, type Observation } from "../activity";
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type ToolStep, type Inspection } from "../repair";
 import type { openConsole } from "./console";
-import type { Engine } from "./engine";
+import type { Engine, Progress } from "./engine";
 
 // [LAW:one-source-of-truth] Count the reports that reach the transcript,
 // including the selector and a rejected edit. Never estimate streamed work.
@@ -77,7 +78,7 @@ export function openSession(
   guide: Guide,
   files: Files,
   show: (view: View) => void,
-  connect: (progress: (text: string) => void) => Pick<Engine, "infer" | "stop" | "load" | "ready">,
+  connect: (progress: Progress) => Pick<Engine, "infer" | "stop" | "load" | "ready">,
 ) {
   let service = launch(guide, files);
   let page: Page | null = null;
@@ -86,13 +87,45 @@ export function openSession(
   let previous: string | undefined;
   let draft: string | undefined;
   let progress = "";
+  let fraction: number | undefined;
+  let beat = 0;
+  let settled = "Idle";
+  let interrupted = false;
+  let call: WebMotion["trace"];
+  // Capture evidence at the return, while a later manual operation cannot
+  // yet change what the agent saw. A file save only confirms a write.
+  function returned(id: string, action: ToolStep["action"]): WebMotion["trace"] {
+    const state = service.snapshot();
+    switch (action) {
+      case "HEALTH":
+        return {
+          id,
+          target: "health",
+          result: state.state === "running" && state.status === 200 ? "pass" : "fail",
+        };
+      case "TEST":
+        return { id, target: "tests", result: state.failed ? "fail" : "pass" };
+      case "LOGS":
+        return {
+          id,
+          target: "boot",
+          result: state.errors ? "fail" : state.warnings ? "warn" : "pass",
+        };
+      case "EDIT":
+      case "ROUTES":
+      case "ACCESS":
+        return { id, target: "server", result: "returned" };
+      case "SOURCE":
+        return;
+    }
+  }
   let latest:
     | ToolStep
     | { action: ToolStep["action"]; state: "interrupted" }
     | { action: ToolStep["action"]; state: "failed"; error: string }
     | undefined;
   function activity() {
-    const state = progress || "Idle";
+    const state = progress || settled;
     if (!latest) return { label: state, body: state + " · No tools called yet." };
     const tool = tools[latest.action].call;
     const target = latest.action === "TEST" ? "Test index.html" : tool;
@@ -101,14 +134,21 @@ export function openSession(
       case "pending":
         return { label: state, body: title + " · pending" };
       case "returned":
-        return { label: state + " · ✓ " + tool.split(" ")[0], body: title + " · returned\n" + latest.result };
+        const reading = call && call.result !== "returned" ? " · " + call.result : "";
+        return {
+          label: state + " · ✓ " + tool.split(" ")[0] + reading,
+          body: title + " · returned\n" + latest.result,
+        };
       case "interrupted":
         return {
           label: state + " · " + tool.split(" ")[0] + " interrupted",
           body: title + " · interrupted before a result",
         };
       case "failed":
-        return { label: state + " · " + tool.split(" ")[0] + " failed", body: title + " · " + latest.error };
+        return {
+          label: state + " · " + tool.split(" ")[0] + " failed",
+          body: title + " · " + latest.error,
+        };
     }
   }
   let closed = false;
@@ -133,19 +173,39 @@ export function openSession(
         "service",
         JSON.stringify({
           ...service.snapshot(),
-          agent: { busy: !!progress, label: activity().label, undo: canUndo() },
+          agent: {
+            busy: !!progress,
+            fraction,
+            beat,
+            call,
+            label: activity().label,
+            undo: canUndo(),
+          },
         }),
       );
   }
-  function working(state: string) {
-    if (progress === state) return;
+  function working(state: string, portion?: number, output = false) {
+    // Output brightens a band. It is neither a token count nor a progress estimate.
+    const now = Date.now();
+    const pulse = output && now - beat >= 140;
+    if (progress === state && fraction === portion && !pulse) return;
+    if (!progress && state) {
+      beat = 0;
+      interrupted = false;
+      settled = "Ready";
+    }
+    if (pulse) beat = now;
+    fraction = portion;
     progress = state;
     display();
     publish();
   }
   function interrupt() {
     if (latest?.state === "pending") latest = { action: latest.action, state: "interrupted" };
-    if (progress) model.stop();
+    if (progress) {
+      interrupted = true;
+      model.stop();
+    }
   }
   function navigate(path: string) {
     if (closed) return;
@@ -220,6 +280,7 @@ export function openSession(
     if (progress) return write("Qwen is still loading. Send your request when it’s ready.", "note");
     working(model.ready ? "Thinking…" : "Loading…");
     try {
+      const id = crypto.randomUUID();
       const notes = await turn(
         message,
         {
@@ -231,6 +292,7 @@ export function openSession(
             if (closed) return;
             if (step === "CHAT") return write("Qwen › " + text);
             latest = step;
+            call = step.state === "returned" ? returned(id, step.action) : undefined;
             if (step.state === "pending") {
               working(step.action === "EDIT" ? "Editing…" : "Reading…");
               write("◆ " + text, "tool");
@@ -249,14 +311,19 @@ export function openSession(
             guide.record([event]);
           },
           now: Date.now,
-          id: crypto.randomUUID(),
+          id,
         },
         model.infer,
       );
       remember(notes);
     } catch (err) {
+      settled = interrupted ? "Interrupted" : "Failed";
       if (latest?.state === "pending")
-        latest = { action: latest.action, state: "failed", error: diagnosticMessage(err) };
+        latest = {
+          action: latest.action,
+          state: "failed",
+          error: diagnosticMessage(err),
+        };
       if (!closed) guide.record([{ kind: "interrupt", at: Date.now() }]);
       throw err;
     } finally {
@@ -280,6 +347,7 @@ export function openSession(
       try {
         await model.load();
       } catch (error) {
+        settled = interrupted ? "Interrupted" : "Failed";
         if (!closed) shell?.write(diagnosticMessage(error), "error");
       } finally {
         working("");

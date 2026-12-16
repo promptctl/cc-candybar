@@ -10,6 +10,7 @@ import { declaredVariables, templateActionRefs, templateHelperCalls } from "../s
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { valueReads } from "../src/config/loader/value-reads";
 import type { DrawSelection } from "../src/dsl/render";
+import { motionOf } from "../src/bar-window/motion";
 import { runOf, type Frame, type Run } from "../src/render/frame";
 import type { Cell, Fragment, Plugin, Reading } from "./guide-api";
 import { loadSnapshot } from "../src/config/dsl-loader";
@@ -34,7 +35,12 @@ export const traceRuns: NonNullable<DrawSelection["traceRuns"]> = (config, nodes
     const owners = new Map<object, Trace>();
     for (const { owner, placement } of items) {
       const node = byId.get(placement.id);
-      if (node) owners.set(owner, { config, placement: node.placement, settings: { ...node.shownSettings } });
+      if (node)
+        owners.set(owner, {
+          config,
+          placement: node.placement,
+          settings: { ...node.shownSettings },
+        });
     }
     return (segment, depth) => {
       const run: Traced = runOf(segment, depth);
@@ -91,6 +97,7 @@ export function fragments(
               name,
               id,
               preset,
+              motion: motionOf(run),
               value: "",
               links: [],
               explain: () => explain(trace, source, tree),
@@ -159,7 +166,11 @@ function explain(
   ].filter((text): text is string => typeof text === "string");
   const helpers = { ...config.helpers, ...decl.partials };
   const variables = new Map(declaredVariables(config));
-  const fold = valueReads({ names: new Set(variables.keys()), helpers, actions: config.actions });
+  const fold = valueReads({
+    names: new Set(variables.keys()),
+    helpers,
+    actions: config.actions,
+  });
   const actions = new Set(templates.flatMap((t) => templateActionRefs(t, helpers).map((a) => a.name)));
   for (const key of actions) {
     const a = config.actions[key];
@@ -188,7 +199,10 @@ function explain(
     if (!installed.includes(p) && ![name, ...inputs, ...reached, ...actions, ...calls].some(owns)) continue;
     const filesFor = pluginFiles([p]);
     const read = (file: string) => filesFor["plugins/" + p + "/" + file]!;
-    files[p] = { data: read(catalog.plugins[p].data), source: read(catalog.plugins[p].definition) };
+    files[p] = {
+      data: read(catalog.plugins[p].data),
+      source: read(catalog.plugins[p].definition),
+    };
   }
   const generated = !plugin && !authored && !builtin;
   const origin = plugin

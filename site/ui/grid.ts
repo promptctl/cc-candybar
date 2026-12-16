@@ -13,7 +13,7 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   const top = first + buffer.baseY - buffer.viewportY;
   const boxes = new Map<Cell | Fragment, { left: number; width: number; top: number; height: number }>();
   const visible = Math.max(0, Math.min(display.lines.length, term.rows - top));
-  for (let y = 0; y < visible; y++) {
+  for (let y = 0; !display.window && y < visible; y++) {
     const row = buffer.getLine(buffer.baseY + first + y)!;
     const columns = new Map([[0, 0]]);
     let offset = 0;
@@ -31,7 +31,12 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
         for (const run of group.runs) end += run.text.length;
         const left = columns.get(start) ?? term.cols;
         const right = columns.get(end) ?? term.cols;
-        boxes.set(group, { left: left * width, width: (right - left) * width, top: y * height, height });
+        boxes.set(group, {
+          left: left * width,
+          width: (right - left) * width,
+          top: y * height,
+          height,
+        });
       }
     }
     place(display.lines[y]!);
@@ -39,13 +44,16 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   }
   return {
     display,
-    boxes,
+    visible,
+    boxes: display.window ? undefined : boxes,
     style: {
       // [LAW:one-source-of-truth] Both axes are relative to the pane's
       // content. Its viewport can scroll in either direction at large sizes.
       left: box.left - pane.left - parent.clientLeft + parent.scrollLeft,
       top: box.top - pane.top - parent.clientTop + parent.scrollTop + top * height,
       width: box.width,
+      lineHeight: height + "px",
+      fontSize: term.options.fontSize,
       height: visible * height,
     },
   };

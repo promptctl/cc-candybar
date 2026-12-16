@@ -54,7 +54,15 @@ export function useHomepage() {
 
 // [LAW:composability] Either surface can float over the other. The title
 // strip and its controls exist only on the floating surface.
-export function WindowBar({ name, children }: { name: string; children?: ReactNode }) {
+export function WindowBar({
+  name,
+  children,
+  onFold,
+}: {
+  name: string;
+  children?: ReactNode;
+  onFold?: (value: boolean) => void;
+}) {
   const [folded, fold] = useState(false);
   const label = (folded ? "Restore " : "Minimize ") + name;
   return (
@@ -73,7 +81,10 @@ export function WindowBar({ name, children }: { name: string; children?: ReactNo
           title={label}
           aria-label={label}
           aria-expanded={!folded}
-          onClick={() => fold(!folded)}
+          onClick={() => {
+            fold(!folded);
+            onFold?.(!folded);
+          }}
         >
           {folded ? "+" : "−"}
         </button>

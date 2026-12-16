@@ -8,6 +8,7 @@
 // origin, the row effects rich-js has already measured, and the previous
 // placements a transition compares with or replays as it dissolves.
 
+import type { WebMotion } from "../bar-window/motion.js";
 import {
   Animation,
   DEFAULT_TERMINAL_THEME,
@@ -50,6 +51,7 @@ import type {
 // and of its fade; its effect is the bar's (`FOLLOW_BAR`) or its own — `none`
 // included, a still cell on a moving bar; its ground is what it fades in from.
 export interface CellPlacement extends PlacementEndcaps {
+  readonly motion?: WebMotion;
   readonly id: string;
   readonly effect: PlacementEffect;
   // [LAW:one-source-of-truth] The placement's palette's `background`

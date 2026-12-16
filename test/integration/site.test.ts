@@ -172,7 +172,7 @@ describe("the dev server", () => {
     expect(segment).not.toContain("transport.js");
     expect(fs.readFileSync(path.join(built, "live.html"), "utf8")).toContain('url=./?inspect#demo');
     const links = fs.readFileSync(path.join(built, "llms.txt"), "utf8").matchAll(/\]\(\.\/([^)]*)\)/g);
-    const documents = Array.from(links, match => match[1]!);
+    const documents = Array.from(links, match => match[1]!.split("#")[0]!);
     expect(documents).toContain("schema/cc-candybar.schema.json");
     for (const doc of documents.filter(name => name.endsWith(".md"))) {
       const file = path.join(built, doc);
@@ -326,6 +326,7 @@ function probeGuide(scenario: string) {
       const size = { width: 120, rows: 40 };
       const text = display => display.lines.flat(2).flatMap(c => c.runs.map(r => r.text)).join("");
       const draw = () => guide.render(size);
+      const motion=(display,label)=>display.lines.flat().flatMap(cell=>cell.runs).find(run=>run.text.includes(label))?.[Symbol.for("cc-candybar.window.motion")];
       const until = async value => {
         console.error("waiting for " + value);
         for (;;) {
@@ -354,6 +355,24 @@ test("a visitor can compare sessions, edit and export the running guide's config
       const use = (name, time) => {
         assert.deepEqual(guide.apply(example("recipes/" + name + ".json5"), time), []);
       };
+      // [LAW:behavior-not-structure] Sample the installed WebKit reader
+      // on a fixed wall clock. No other event supplies these intermediate colours.
+      const now = Date.now;
+      let time = now();
+      Date.now=()=>time;
+      guide.apply('{globals:{effect:"wheel",transitions:false},root:{h:["model"]}}',"qwen");
+      const moving=await draw();
+      moving.window.commit();
+      const colors=()=>moving.window.sample()?.rows.flatMap(r=>r.runs.map(s=>[s.fg,s.bg]));
+      const start=colors();
+      assert.ok(start?.length);
+      // At the default speed the first 150 ms can round to the same
+      // truecolor triplet. Cross several color steps in this one held view.
+      time+=1200;
+      const later=colors();
+      assert.ok(later?.length);
+      assert.notDeepEqual(later,start);
+      Date.now=now;
       use("session", 27);
       const opened = await click(await until("Finding the race"), "🍫");
       assert.match(text(opened), /🎨 look/);
@@ -514,6 +533,24 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
     assert.match(updated.value,/r105/);
     guide.apply(examples.recipes.context);
     assert.ok(!readings(await draw()).some(r=>r.key===status.key));
+    guide.apply(examples.recipes.qwen,"qwen");
+    const project={state:"running",warnings:1,errors:0,passed:2,failed:2,status:503,probes:1,failures:1,detail:""};
+    guide.setData("service",JSON.stringify(project));
+    const tests=readings(await until("2 fail")).find(r=>r.name==="plugins.service.tests");
+    assert.equal(tests.motion.signal.value,"2/2");
+    const row=tests.explain();
+    assert.match(row.code,/webSignal/);
+    const kit=unzipSync(new Uint8Array(guide.download(["service"]).bytes));
+    guide.installPlugin("service", Object.fromEntries(Object.entries(kit)
+      .filter(([path])=>path.startsWith("plugins/service/")&&!path.endsWith("/"))
+      .map(([path,bytes])=>[path.slice("plugins/service/".length),strFromU8(bytes)])));
+    guide.apply(row.config,0);
+    guide.setData("service",JSON.stringify({...project,passed:4,failed:0}));
+    const copied=await until("4 pass");
+    const checked=readings(copied).find(r=>r.key===tests.key);
+    assert.equal(checked.motion.signal.value,"4/0");
+    assert.match(copied.ansi(),/pass/);
+    assert.doesNotMatch(text(copied),/Stop Qwen|Undo index.html/);
   `);
 });
 
@@ -531,7 +568,11 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:term.rows}),
       closest:()=>pane
     };
-    const drawn=async width=>({display:await guide.render({width,rows:18}),width,time:null});
+    // Exercise the exported ANSI representation against real xterm cells.
+    const drawn=async width=>{
+      const {window, ...display}=await guide.render({width,rows:18});
+      return {display,width,time:null};
+    };
     const wide=await drawn(80),narrow=await drawn(36);
     let cols=80, rows=18, painted, resize, opening;
     const commands=[];
@@ -630,6 +671,19 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       await shrunk;
       assert.ok(all().includes(trace));
       assert.equal(buffer.baseY,previousBase,"draft edits preserve the transcript");
+      const web=await guide.render({width:cols,rows});
+      const visible=waitForFrame(display=>display===web);
+      shell.draw({width:cols,display:web,time:null});
+      const reserved=await visible;
+      assert.equal(row(reserved-1),"next lin!e");
+      assert.ok(all().includes(trace));
+      assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
+      assert.equal(hitMap(term,grid,web,reserved).boxes,undefined);
+      const refreshed={...web};
+      const update=waitForFrame(display=>display===refreshed);
+      shell.draw({width:cols,display:refreshed,time:null});
+      assert.equal(await update,reserved);
+      assert.equal(buffer.baseY,previousBase);
     } finally {
       shell.close();
     }
@@ -737,6 +791,13 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
       assert.ok(link,"no control for "+label+" on "+text(f));
       assert.equal(await guide.activate(link.url),null);
     };
+    await activate("🍫");
+    await activate("look");
+    await activate("renderer");
+    const picker=await until("WebKit window");
+    assert.match(text(picker),/local display/);
+    assert.doesNotMatch(text(picker),/native statusline|tmux pane|needs an attached/);
+    await activate("✖");
     await activate("Context");
     assert.match(output.at(-1),/No usage reported.*4,096/);
     await activate("Idle");
@@ -754,10 +815,16 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     const loading=session.load();
     workers[0].send({type:"loading",progress:0.37});
     assert.equal(view.progress,"Loading 37%");
+    const loaded=await until("Loading 37%");
+    assert.deepEqual(motion(loaded,"Loading").light,{kind:"fill",fraction:.37});
+    assert.equal(motion(loaded,"Context").light.fraction,0);
+    loaded.window.commit();
+    assert.equal(motion(await draw(),"Loading").light.fraction,.37);
     assert.equal(view.loaded,false);
     await activate("Stop Qwen");
     await loading;
     assert.ok(workers[0].stopped);
+    assert.equal(motion(await until("Interrupted"),"Interrupted")?.light,undefined);
     assert.equal(view.loaded,false);
     assert.equal(view.progress,"");
     const resume=session.load();
@@ -765,6 +832,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     workers[1].send({type:"ready"});
     await resume;
     assert.equal(view.loaded,true);
+    assert.equal(motion(await until("Ready"),"Ready")?.light,undefined);
     assert.equal(view.progress,"");
     assert.equal(view.source,first);
     await activate("Server running");
@@ -772,7 +840,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     const old=workers[1];
     assert.match(old.request.user,/Routes.*GET .tickets.*Change the page/s);
     old.done("EDIT");
-    await until("Editing");
+    assert.equal(motion(await until("Editing"),"Editing").light.kind,"flow");
     old.send({type:"chunk",text:"<main>partial"});
     assert.equal(view.draft,"<main>partial");
     await activate("Editing");
@@ -844,7 +912,15 @@ test("the project serves the saved editor, probes before xterm loads and exports
     }));
     assert.equal(view.page.body,original);
     assert.equal(view.source,original);
-    const initial=text(await until("/health 503"));
+    const baseline=await until("/health 503");
+    const initial=text(baseline);
+    const signals=frame=>Object.fromEntries(frame.lines.flat().flatMap(c=>c.runs.flatMap(run=>{
+      const change=run[Symbol.for("cc-candybar.window.motion")]?.signal;
+      return change?[[change.name,change.value]]:[];
+    })));
+    const failing=signals(baseline);
+    assert.equal(failing.tests,"2/2");
+    assert.equal(failing.health,"running/503");
     assert.match(initial,/Server running/);
     assert.match(initial,/1 warn/);
     assert.match(initial,/2 pass · 2 fail/);
@@ -853,11 +929,15 @@ test("the project serves the saved editor, probes before xterm loads and exports
     size.width = 96;
     const fitted = await until("0 tokens");
     size.width = 120;
+    assert.match(text(fitted),/WebKit/);
+    assert.doesNotMatch(text(fitted),/polled/);
+    fitted.window.commit();
     assert.equal(fitted.lines.length, 2, text(fitted));
     const rows = fitted.lines.map(line => text({ lines: [line] }));
     assert.match(rows[0], /Server running.*Boot · 1 warn.*Tests · 2 pass · 2 fail/);
     assert.match(rows[1], /health 503.*0 tokens.*Context 0/);
     await until(/503 · (?!1\\/1 )([0-9]+)\\/\\1 failed/);
+    assert.deepEqual(signals(await draw()),failing);
     const brokenZip = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),original);
     session.navigate("/book");
@@ -904,7 +984,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await until("/health 503");
     proposed="<main><h1>Nothing to click</h1></main>";
     await run("Remove all links");
-    const crash=text(await until("Server failed"));
+    const broken=await until("Server failed");
+    assert.equal(signals(broken).server,"failed");
+    const crash=text(broken);
     assert.match(crash,/1 err/);
     assert.equal(view.page,null);
     await action("/health");
@@ -928,7 +1010,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(view.source,repaired);
     assert.equal(view.page.body,repaired);
     assert.equal(view.draft,undefined);
-    assert.match(text(await until("/health 200")),/Boot · Clean.*4 pass · 0 fail/);
+    const green=await until("/health 200");
+    assert.match(text(green),/Boot · Clean.*4 pass · 0 fail/);
+    assert.deepEqual(signals(green),{server:"running",boot:"0/0",tests:"4/0",health:"running/200"});
     await action("/health");
     assert.match(output.at(-1),/200 .*ready/);
     await action("Tests ·");
@@ -953,12 +1037,33 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("✓ Edit");
     assert.match(output.at(-1),/Edit index.html.*returned.*Saved index.html/s);
     await action("Undo index.html");
+    assert.deepEqual(signals(await until("/health 503")),failing);
+    proposed=original.replace("<h1>Afterglow</h1>","");
+    await run("Remove the event name");
+    assert.equal(signals(await until("1 pass · 3 fail")).boot,"2/0");
+    proposed=repaired.replace("<h1>Afterglow</h1>","");
+    await run("Fix just the ticket link");
+    const partial=signals(await until("2 pass · 2 fail"));
+    assert.equal(partial.tests,"2/2");
+    assert.equal(partial.health,"running/503");
+    assert.equal(partial.boot,"1/0");
+    proposed=original;
+    await run("Restore the initial site");
+    await until("Boot · 1 warn");
     choice="TEST"; proposed="Some checks failed.";
     await run("Check the site");
+    const failedTool=await until("✓ Test · fail");
+    const evidence=motion(failedTool,"✓ Test").trace;
+    assert.equal(evidence.target,"tests");
+    assert.equal(evidence.result,"fail");
+    assert.equal(motion(failedTool,"Tests ·").signal.name,evidence.target);
+    await action("/health");
+    assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"manual checks don't originate calls");
     await action("✓ Test");
     assert.match(output.at(-1),/Test index.html.*returned.*FAIL  Ticket link/s);
     choice="SOURCE"; proposed="This is a homepage.";
     await run("Read the file");
+    assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
     await action("✓ Read");
     assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
     session.close();

@@ -45,6 +45,10 @@ export class Player {
     return notices;
   }
 
+  hover(action: string | null) {
+    this.guide.hover(action);
+  }
+
   follow({ url, internal, label }: NonNullable<Cell["link"]>) {
     if (!internal) {
       if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener");
@@ -64,6 +68,10 @@ export class Player {
       },
       (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),
     );
+  }
+
+  failed(error: unknown) {
+    this.tell("Bar update failed. " + diagnosticMessage(error), true);
   }
 
   refresh() {
@@ -93,7 +101,7 @@ export class Player {
         this.tell("The preview file changed. Your download includes the saved settings.");
       this.lastSource = display.source;
     } catch (e) {
-      if (generation === this.generation) this.tell(`Bar update failed. ${diagnosticMessage(e)}`);
+      if (generation === this.generation) this.failed(e);
     }
   }
 }

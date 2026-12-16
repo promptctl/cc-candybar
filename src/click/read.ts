@@ -3,6 +3,7 @@
 // drive-bar harness, the benchmark, and the page that runs the daemon in the
 // browser (site/) read links through here, the one same way.
 
+import { sameBindings } from "./gesture.js";
 import type { Frame } from "../render/frame";
 import { hrefOfDrawnLink } from "../render/drawn-link.js";
 import {
@@ -56,7 +57,14 @@ export function linkStretches({ runs }: Frame["rows"][number]) {
     if (text === "") continue;
     const url = link === undefined ? undefined : hrefOfDrawnLink(link);
     const last = stretches.at(-1);
-    if (last !== undefined && last.url === url) {
+    const previous = last && runs[last.start]!.region;
+    const region = runs[start]!.region;
+    if (
+      last &&
+      last.url === url &&
+      previous?.name === region?.name &&
+      (!previous || !region || sameBindings(previous.gestures, region.gestures))
+    ) {
       last.text += text;
       last.end = start + 1;
     } else {

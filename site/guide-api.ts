@@ -11,10 +11,17 @@ export interface Examples {
 }
 export type Files = Record<string, string>;
 export interface Cell {
-  readonly link?: { url: string; description: string; label: string; internal: boolean };
+  readonly link?: {
+    url: string;
+    gestures?: Readonly<Record<string, string>>;
+    description: string;
+    label: string;
+    internal: boolean;
+  };
   readonly runs: PanelFrame["rows"][number]["runs"];
 }
 export interface Reading {
+  motion?: import("../src/bar-window/motion").WebMotion;
   key: string;
   name: string;
   id: string;
@@ -37,6 +44,11 @@ export interface Fragment {
   runs: Cell["runs"];
 }
 export interface Display {
+  readonly window?: {
+    commit(): void;
+    nextChangeMs(): number;
+    sample(): import("../src/bar-window/page-engine").PanelPaint | undefined;
+  };
   readonly fragments: readonly (readonly Fragment[])[];
   ansi(): string;
   readonly lines: readonly (readonly Cell[])[];
@@ -89,5 +101,6 @@ export interface Guide {
   record(events: readonly Observation[]): void;
   render(size: { width: number; rows: number }): Promise<Display>;
   bindActions(actions: ReadonlyMap<string, () => void>): () => void;
+  hover(action: string | null): void;
   activate(url: string): Promise<string | null>;
 }
