@@ -371,7 +371,14 @@ The host signs frames with the execution identity. A terminal drawn by the WebKi
 
 On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine.
 
-To exercise the host and both engines locally, build the bundle and native helper, then run `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`. Local tests keep WebKit off screen. The [WebKit panel lifetime workflow](../../.github/workflows/webkit-lifetime.yml) runs the visible tests on its own Mac. You can [replay its recordings in headless Chrome](../../scripts/bench/visible-window/README.md#replay-the-native-window-in-chrome).
+To exercise the host and both engines locally, build the bundle and native helper, then run `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`. Local tests keep WebKit off screen. The [WebKit panel lifetime workflow](https://github.com/promptctl/cc-candybar/actions/workflows/webkit-lifetime.yml) runs the visible tests on its own Mac.
+
+To replay a real session before and after a renderer restart in headless Chrome, replace `RUN_ID` with the workflow run ID.
+
+```sh
+gh run download RUN_ID -n webkit-live-checkpoint -D live-checkpoint
+CANDYBAR_CHECKPOINT_DIR="$PWD/live-checkpoint" pnpm test:process --runInBand --testPathPatterns=window-session-replay
+```
 
 
 ### Color animation in a related WebKit panel
