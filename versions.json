@@ -4,15 +4,22 @@
     {
       "version": "pr-1133",
       "ref": "refs/pull/1133/merge",
-      "sha": "c91dbc044e4269c998429a53bb8f57cf7101affc",
-      "timestamp": "2026-12-16T19:56:57.918Z",
+      "sha": "a9acee93d0392af1c42cfb4d432bf1642b95f100",
+      "timestamp": "2026-12-16T19:59:02.118Z",
       "commits": [
         {
-          "sha": "c91dbc044e4269c998429a53bb8f57cf7101affc",
+          "sha": "a9acee93d0392af1c42cfb4d432bf1642b95f100",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:54:11-07:00",
-          "message": "Merge b6336e50ad9a737cea286d9d246dbfa9e261a0f6 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+          "timestamp": "2026-12-16T19:54:59Z",
+          "message": "Merge 209860f371064bc392b2e5d99649dbf857649e1c into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "209860f371064bc392b2e5d99649dbf857649e1c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:54:46-07:00",
+          "message": "fix(daemon): preserve statusline answer callers\n"
         },
         {
           "sha": "b6336e50ad9a737cea286d9d246dbfa9e261a0f6",
