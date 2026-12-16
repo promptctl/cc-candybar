@@ -4,7 +4,7 @@
 
 ## Take the on-call shift
 
-The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display. You can operate the service without installing Claude Code, tmux or a window helper.
+The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display or select **juiced statusline**. Juiced streams ANSI into the same xterm as your prompt. The bar shows its animation ceiling of 30 fps. The open picker shows the measured feed rate beside a moving spinner. Actions can trigger an immediate draw. You can operate the service without installing Claude Code, tmux or a window helper.
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **transitions** checkbox controls the reels and fades. The guide starts with these on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
@@ -13,6 +13,13 @@ Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace o
 The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
 
 The floating window opens on **Preview**, a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. Select **index.html** to see the read-only source behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
+
+## Compare both renderers in one session
+
+1. Follow **Get tickets** in the preview. Leave the failed request on screen. Ask Qwen to run the tests and explain the failures.
+2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. The same terminal now prints the bar in ANSI. Watch the spinner beside the active task and the frame counter in the picker. Close the menu to see the project.
+3. Start typing a follow-up. Switch back to **WebKit window** without sending it. Your draft, the failed request, test results and usage stay in place. Try **⌖** on Tests to see the code behind the reading.
+4. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
 
 ## Operate the project from Candybar
 
@@ -64,7 +71,19 @@ Here is the context meter in the service kit. Use it inside a segment that has a
 
 `webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
 
-These helpers draw over the fitted segment in the WebKit window. They add no characters to a terminal. Keep the text alongside them for terminal users and readers who reduce motion.
+WebKit draws the light over a fitted segment. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
+
+### Animate an ANSI statusline
+
+This segment expects a service plugin that reports a label, a busy flag and an optional loading fraction between 0 and 1. The gauge shows measured progress. The spinner runs only during work without a known total on a pushed terminal. Both keep a fixed number of columns as the values change.
+
+```json5
+{
+  template: '{{ $ansi := and (eq .drawing.by "feed") (ne .drawing.surface "window") }}{{ $move := and $ansi .transitions.effective }}{{ with .plugins.service.data.agent }}{{ if and $ansi (hasKey . "fraction") }}{{ gauge .fraction 1 8 "█" "░" }} {{ else if and $move .busy }}{{ rendererSpinner }} {{ end }}{{ .label }}{{ end }}',
+}
+```
+
+Enable `globals.transitions` for a brief change of background when a `webSignal` value changes or a new `webTrace` call returns. The same templates work in Juiced and the tmux pane. Use the result as the signal value, leaving the sample count in the text. A second 503 then updates the count quietly. Choose **⌖** and select Qwen’s activity to copy the full template with its Stop and Undo actions.
 
 ### Trace a tool result
 

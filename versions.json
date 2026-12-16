@@ -4,15 +4,50 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "e0203c43be50d8e774378e91d9febd79f79abb3a",
-      "timestamp": "2026-12-16T04:18:22.276Z",
+      "sha": "979b6b27e885cd488849fdb4c3bb44444a977a5a",
+      "timestamp": "2026-12-16T04:44:51.384Z",
       "commits": [
         {
-          "sha": "e0203c43be50d8e774378e91d9febd79f79abb3a",
+          "sha": "979b6b27e885cd488849fdb4c3bb44444a977a5a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T04:17:10Z",
-          "message": "Merge f68de52818276db93858780b90d2b3a495f65981 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-16T04:43:22Z",
+          "message": "Merge 2e03785079286e13698091015fda369eba43b675 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "2e03785079286e13698091015fda369eba43b675",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:43:05-07:00",
+          "message": "Guide the live comparison and verify that ANSI and Inspect can change independently\n"
+        },
+        {
+          "sha": "cc192f2a53d8b425f2cfe6451e8f16696c0a3531",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:41:47-07:00",
+          "message": "Show measured ANSI progress and animate changed readings on the accepted frame clock\n"
+        },
+        {
+          "sha": "61492372d728dd991a7d1808855e0e18e9783745",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:35:15-07:00",
+          "message": "Keep browser motion in OKLCH through Display P3 presentation\n"
+        },
+        {
+          "sha": "7381362150820256070a5e4bc50496164fca70cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:32:50-07:00",
+          "message": "Drive the existing Qwen terminal from the Juiced feed and inspect accepted cells\n"
+        },
+        {
+          "sha": "2d0c36f154b4c7e9fe4baad97942103d37919dfa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:23:32-07:00",
+          "message": "Notify Candybar of browser file writes without waiting for the next poll\n"
         },
         {
           "sha": "f68de52818276db93858780b90d2b3a495f65981",
