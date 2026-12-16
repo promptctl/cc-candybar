@@ -29,7 +29,7 @@ A grey terminal slot has no hue. Candybar avoids an exact alert slot, including 
 
 ## Tuning the knobs
 
-Place the bundled `harmony` segment anywhere in your root. Its 🌈 opens the harmony variations, and the arrows step the three knobs; the bar redraws in the scheme you picked. The effect arrows step through the catalogue, and clicking the effect name clears it. Lighting effects on a harmony placement use that placement’s harmony hue as their light. The wheel turns the colours already on the cell.
+Place the bundled `harmony` segment anywhere in your root. Its 🌈 arrows step through the harmony variations, and clicking the scheme’s name returns to `harmony-analogous`. The next arrows step the three knobs, and the bar redraws in the scheme you picked. The effect arrows step through the catalogue, and clicking the effect name clears it. Lighting effects on a harmony placement use that placement’s harmony hue as their light. The wheel turns the colours already on the cell.
 
 The spokes a scheme lays on one palette root are fitted together, so two points’ fans that come near each other still draw distinct hues. They first move together by up to 20° to retain their spacing. If the terminal still merges them, Candybar uses distinct safe slots in angular order within each spoke’s neighbourhood. An indexed terminal can show fewer hues than requested. For example, Catppuccin Mocha’s analogous fan at 5° spacing and count 7 has seven distinct base colours in truecolour, three at 256 colours and one white slot at 16 colours.
 

@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1134",
+      "ref": "refs/pull/1134/merge",
+      "sha": "e01b78aaa2be3dec9d5010b6c06195c69c7332e2",
+      "timestamp": "2026-12-16T20:20:27.294Z",
+      "commits": [
+        {
+          "sha": "e01b78aaa2be3dec9d5010b6c06195c69c7332e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T20:18:52Z",
+          "message": "Merge 83162d4f60bbee493a333d657477868a93770029 into 81ab4f4a751ec956dd463f92baf72b282b22caa6\n"
+        },
+        {
+          "sha": "83162d4f60bbee493a333d657477868a93770029",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:18:40-07:00",
+          "message": "fix(config): the harmony segment steps through the schemes with a carousel\n\nBundled controls open carousels, not menu grids, and the segment's own\neffect control is one. The scheme carousel also shows which scheme is in\nforce, and its name returns to harmony-analogous as the effect's name\nreturns to none.\n"
+        },
+        {
+          "sha": "4b3e44fda4f23b904bc688485573c2397c66d00b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:05:49-07:00",
+          "message": "fix(themes): a spoke parses only its own spelling, a scheme is fitted once, and the harmony domain change bumps the settings schema\n\nReview pass 2 on the harmony knobs:\n- The spoke parse accepts only a string that spells its own spoke back,\n  and an index past the scheme's spokes is refused by name.\n- Each scheme's roles are fitted once per palette, depth and rung, and\n  decorRole indexes them.\n- harmonyCount's domain now starts at 1 and fan left the variation enum,\n  so the settings schema is 3: an older host checks picks against its\n  own domains and would refuse a count of 1 after the gate passed it.\n- The tests' resting knobs come from the loader's floors, and the\n  distinct-hue test runs over a grid of knobs.\n"
+        },
+        {
+          "sha": "ee73733de8b85fc657977f97ecc6fd6e7efd7e38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:51:47-07:00",
+          "message": "fix(themes): a scheme's spokes on one root are fitted together, and the catalogue builds every variation from the knobs\n\nReview pass 1 on the harmony knobs:\n- Fit every spoke a scheme lays on one palette root as one set, so two\n  points' fans that come near each other draw distinct hues (split and\n  golden repeated a colour at the default knobs).\n- The variation catalogue holds a builder per name; a harmony scheme is\n  built from the draw's knobs and nothing reads it at resting values.\n- A spoke travels as a string with its spelling and a refusing parse side\n  by side; a fan of one spoke has one identity whatever the spread.\n- 🌈 opens the harmony variations, so the knobs have a scheme to shape.\n- The knobs box compares by value; the interning map is gone.\n- Tests pin the drawn colours and the default angles instead of asking\n  the production fit for its own answer.\n"
+        },
+        {
+          "sha": "69be9ca0cf120576157933a90011d53331921449",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:11:25-07:00",
+          "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1133",
       "ref": "refs/pull/1133/merge",
       "sha": "3c808ce1ca2ee9d18460dbb729170ebb85cc425a",
@@ -77,42 +120,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T13:11:02-07:00",
           "message": "fix: hold a preset-scoped stepper to its field's grid, and answer a control domain and a frame's displayed events once (#1139)\n\n* refactor(config): answer whether a key is a setting once, at the table\n\nA setting's control domain was read as optional by four functions, each\nending in `domain?.kind === …`. The absence had two sources: a session\nkey no setting is declared at (the plain `state` key a stepper or a\ntoggle names), and a `set` or `persist` key no globals field holds.\n\nThe settings table answers the first where the lookup happens: a key\nwith no row holds free text, the `text` arm `FieldDomain` already has,\nso `memberDomainOf` and `stepDeltaIssue` take a domain and ask only its\nkind. A stepper's key is proved a range or free text before the step,\nso `stepWithin` takes those two kinds alone; a stepper over a setting of\nanother kind, which the load refuses, throws there.\n\n`actionValueSpelling` is total: a key no set-valued field holds spells\na value as written, one arm per domain kind, so its callers stop\ndefaulting to `String` or testing for a missing spelling.\n\nNo step lands on another value. New tests pin a step over a range on a\ngrid, a range off one, and a preset's own globals key.\n\n* refactor(daemon): read a frame's displayed events once, where an answer is taken\n\nA frame names the daemon events it showed in an optional field, and the\ndaemon asked whether it was there twice inland: `?? []` in the feeds'\nencoding and `!== undefined` in the statusline receipt.\n\nThe wire keeps the field optional. Every renderer since the field was\nadded leaves it out of a frame that showed nothing, and the host takes\nrenderers of other builds unversioned, so requiring it would refuse\nframes this daemon reads today.\n\nThe host now reads the absence where it takes a renderer's answer, the\none point every transport's answer passes (`heardOutput`). The turn's\neffects and the frames handed to the feeds hold a list from there on, so\nthe feeds and the statusline answer read `displayedEvents` plainly.\n\nThe statusline receipt asked the same question for a second reason: a\nfeed frame's receipt passed through it carrying no events, because the\nfeeds answer those at each subscriber's write. The two are now two\nfunctions: a receipt, and a statusline frame's settlement, which\nacknowledges the frame's list and then issues the receipt.\n\nA delivered statusline frame that showed nothing acknowledges the empty\nlist, where before the acknowledgement was skipped.\n\n* fix(click): hold a preset-scoped persist stepper to its field's grid\n\n`step-config` read a persist key's domain from the settings table, which\nis keyed by session key. A globals field's plain persist key spells its\nsession key, so it found its range. `presets.<name>.globals.<field>`\nspells none, so its stepper stepped as free text: from its bound it\nwrapped where the field's grid says stop, and it took a delta off the\ngrid, which the load refuses for the same key.\n\nA persist key's range now comes from its target's field, for the plain\nspelling and the preset-scoped one alike. `steppedRange` in\npersist-target.ts is that one source: the load reads it to refuse a\nstepper where no integer is held and to check the delta, in place of\n`holdsInteger`, and the click reads it to step. A stepper at a key with\nno such field, which the load refuses, throws at the click.\n\nOne click changes: a stepper at `presets.<name>.globals.harmonySpread`,\n`harmonyCount` or `harmonyRun` stepped from its bound now stays on it,\nand a delta off the grid is refused with the multiple-of message.\nSession steppers and every other persist stepper land as before."
-        }
-      ]
-    },
-    {
-      "version": "pr-1134",
-      "ref": "refs/pull/1134/merge",
-      "sha": "75fb385325838cb353f8f375c845d0370d9831df",
-      "timestamp": "2026-12-16T20:09:13.103Z",
-      "commits": [
-        {
-          "sha": "75fb385325838cb353f8f375c845d0370d9831df",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T20:06:02Z",
-          "message": "Merge 4b3e44fda4f23b904bc688485573c2397c66d00b into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
-        },
-        {
-          "sha": "4b3e44fda4f23b904bc688485573c2397c66d00b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:05:49-07:00",
-          "message": "fix(themes): a spoke parses only its own spelling, a scheme is fitted once, and the harmony domain change bumps the settings schema\n\nReview pass 2 on the harmony knobs:\n- The spoke parse accepts only a string that spells its own spoke back,\n  and an index past the scheme's spokes is refused by name.\n- Each scheme's roles are fitted once per palette, depth and rung, and\n  decorRole indexes them.\n- harmonyCount's domain now starts at 1 and fan left the variation enum,\n  so the settings schema is 3: an older host checks picks against its\n  own domains and would refuse a count of 1 after the gate passed it.\n- The tests' resting knobs come from the loader's floors, and the\n  distinct-hue test runs over a grid of knobs.\n"
-        },
-        {
-          "sha": "ee73733de8b85fc657977f97ecc6fd6e7efd7e38",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:51:47-07:00",
-          "message": "fix(themes): a scheme's spokes on one root are fitted together, and the catalogue builds every variation from the knobs\n\nReview pass 1 on the harmony knobs:\n- Fit every spoke a scheme lays on one palette root as one set, so two\n  points' fans that come near each other draw distinct hues (split and\n  golden repeated a colour at the default knobs).\n- The variation catalogue holds a builder per name; a harmony scheme is\n  built from the draw's knobs and nothing reads it at resting values.\n- A spoke travels as a string with its spelling and a refusing parse side\n  by side; a fan of one spoke has one identity whatever the spread.\n- 🌈 opens the harmony variations, so the knobs have a scheme to shape.\n- The knobs box compares by value; the interning map is gone.\n- Tests pin the drawn colours and the default angles instead of asking\n  the production fit for its own answer.\n"
-        },
-        {
-          "sha": "69be9ca0cf120576157933a90011d53331921449",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:11:25-07:00",
-          "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
         }
       ]
     },
