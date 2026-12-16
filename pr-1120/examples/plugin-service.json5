@@ -10,7 +10,7 @@
     window: {
       description: "Input tokens in the most recent request and context capacity",
       when: '{{ gt .context.maxTokens 0 }}',
-      template: '{{ $text := printf "Context %s/%s" (formatInteger .context.totalTokens) (formatInteger .context.maxTokens) }}{{ if hasKey .plugins.service.data "agent" }}{{ action "plugins.service.usage" $text }}{{ else }}{{ $text }}{{ end }}',
+      template: '{{ webMeter .context.totalTokens .context.maxTokens }}{{ $text := printf "Context %s/%s" (formatInteger .context.totalTokens) (formatInteger .context.maxTokens) }}{{ if hasKey .plugins.service.data "agent" }}{{ action "plugins.service.usage" $text }}{{ else }}{{ $text }}{{ end }}',
     },
   },
   root: { v: [

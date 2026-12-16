@@ -490,6 +490,10 @@ A literal include name is checked when the config compiles. A computed name,
 such as `{{ include .chosenPiece . }}`, is looked up when the segment draws.
 A missing piece reports the requested name.
 
+### Show progress and change on the web surface
+
+Use [the meter and service examples](./live-sessions.md#give-a-reading-a-live-meter) to overlay progress, recent output or changed values on a placement. The functions consume template values and occupy zero text cells. Keep the label and its actions usable in a terminal.
+
 ## Step 5 — colour: a `ramp` over one field
 
 ```

@@ -4,6 +4,10 @@
 
 ## Take the on-call shift
 
+The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display. You can operate the service without installing Claude Code, tmux or a window helper.
+
+Try **🍫 → 🎨 look → ✨ effect → wheel**. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
+
 Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace or focus it with Tab. Choose **Download Qwen and Launch** to start the local model. On touchscreens the invitation is already visible. If your browser lacks WebGPU, choose **Explore workspace** to use the site and Candybar without the model.
 
 The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
@@ -12,7 +16,7 @@ The floating window opens on **Preview**, a working view of the site served insi
 
 ## Operate the project from Candybar
 
-Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|
@@ -46,6 +50,31 @@ The console operates on the sample project. The red light in the workspace stops
 Choose **⌖** at the right of the toolbar. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and stoplights without activating them. Press Escape to exit.
 
 Choose **Copy row config** for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.
+
+### Give a reading a live meter
+
+Here is the context meter in the service kit. Use it inside a segment that has a positive capacity.
+
+```json5
+{
+  when: '{{ gt .context.maxTokens 0 }}',
+  template: '{{ webMeter .context.totalTokens .context.maxTokens }}Context {{ .context.totalTokens }}/{{ .context.maxTokens }}',
+}
+```
+
+`webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
+
+These helpers draw over the fitted segment in the WebKit window. They add no characters to a terminal. Keep the text alongside them for terminal users and readers who reduce motion.
+
+### Trace a tool result
+
+Ask Qwen to run the tests. When the result arrives the activity segment sends a pulse to Tests. The return is red for failure, green for success, amber for warnings and violet for a neutral return such as a saved file. The label and transcript update immediately. Select the activity segment for the actual output. Manual clicks and periodic probes have no Qwen call ID.
+
+A plugin can pair `{{ webSignal "tests" (printf "%v/%v" .passed .failed) }}` at the destination with `{{ webTrace .id "tests" .result }}` in the calling segment. Give each completed call a unique ID and one of `pass`, `fail`, `warn` or `returned`. Keep that result in the label too. The trace needs both segments in view and is suppressed under reduced motion.
+
+### Show what changed
+
+The service plugin watches process state, boot warning and error counts, test counts and health status independently. On a changed `webSignal` value a brief sweep reveals the new color. Try stopping the server and starting it again. Then compare the next two health probes. More samples of the same failure leave the bar still. A saved file can fix the route while leaving a missing heading and a degraded health check.
 
 ## Use the monitor in a real terminal
 

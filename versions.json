@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "7c59b435d05ae58e88d001b8ecb4e8859acdb8cd",
-      "timestamp": "2026-12-16T02:57:49.775Z",
+      "sha": "0447db4f7a5763e268bb1f722e8c7073b797287b",
+      "timestamp": "2026-12-16T04:09:17.112Z",
       "commits": [
         {
-          "sha": "7c59b435d05ae58e88d001b8ecb4e8859acdb8cd",
+          "sha": "0447db4f7a5763e268bb1f722e8c7073b797287b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T02:56:21Z",
-          "message": "Merge 17e7262aa89b078e2c8a9d1e9b45cea113735067 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-16T04:07:57Z",
+          "message": "Merge 14069e4bb8c3f485b463a646f5194dcfe725d3e7 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "14069e4bb8c3f485b463a646f5194dcfe725d3e7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T21:07:45-07:00",
+          "message": "feat(web): drive Qwen with the live WebKit window and reusable motion from service readings\n\nUse the fitted renderer for the bar and its gestures, reserve its rows in xterm and retain color-only samples. Attach measured progress, completed calls and changed observations to the same placements in the installed window and the guide. Keep labels usable without animation.\n"
         },
         {
           "sha": "17e7262aa89b078e2c8a9d1e9b45cea113735067",

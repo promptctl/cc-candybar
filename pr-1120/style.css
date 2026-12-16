@@ -91,7 +91,8 @@ section{scroll-margin-top:22px}
 .conversation div+div b{color:#ffa279}
 .bounds{min-height:72px;overflow:auto;scrollbar-color:#66647d transparent}
 .measure{position:absolute;opacity:0;pointer-events:none}
-.bar{color-scheme:dark;width:max-content;color:#e9e5fa;padding:3px}
+.bar .prism-wake{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bar{position:relative;color-scheme:dark;width:max-content;color:#e9e5fa;padding:3px}
 .line{white-space:pre;width:max-content;font:inherit;line-height:1.04;min-height:1.5em}
 .line button{display:inline;appearance:none;font:inherit;line-height:inherit;font-variant-ligatures:none;white-space:inherit;padding:0;border:0;background:none;color:inherit;border-radius:0}
 .line button:is(:hover,:focus-visible){filter:brightness(1.25);outline:2px solid white;outline-offset:1px}
@@ -141,7 +142,7 @@ section{scroll-margin-top:22px}
 .lesson strong{color:var(--ink)}
 #editor,.workbench .feed,fieldset.builder{margin-top:22px;background:white;padding:22px;border-radius:14px;border:1px solid var(--line);min-width:0}
 #editor label,legend{font:700 16px var(--font)}
-textarea{width:100%;padding:16px;margin:12px 0 4px;display:block;min-height:8em;resize:vertical;background:#201e2c;color:#f4edff;border:none;border-radius:8px;tab-size:2}
+textarea:not(.xterm-helper-textarea){width:100%;padding:16px;margin:12px 0 4px;display:block;min-height:8em;resize:vertical;background:#201e2c;color:#f4edff;border:none;border-radius:8px;tab-size:2}
 #editor p,.feed p,.hint{margin:10px 0 16px}
 #editor a{margin-left:auto}
 .error{background:#ffede6;color:#862500}
@@ -368,11 +369,19 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .agent-shell [data-area=prompt]{flex:1;min-height:min-content;display:flex;flex-direction:column}
 .shell-host .xterm{contain:size}
 /* Anchor the label in the visible pane. Fixed-width cell buttons keep their pixel offsets. */
-.grid-links{position:absolute;min-height:0;max-width:100%;overflow:visible;pointer-events:none;z-index:4}
+.grid-links{position:absolute;min-height:0;max-width:none;overflow:visible;pointer-events:none;z-index:4}
 .grid-links :is(.bar,.line){display:contents}
 .grid-links button{position:absolute;appearance:none;pointer-events:auto;background:none;color:inherit;padding:0;border:0;border-radius:0}
 .grid-links button:is(:hover,:focus-visible,.highlight){outline:2px solid #fff;outline-offset:-1px;background:#fff2}
 .grid-links button.highlight{outline-color:#83ffe1;cursor:crosshair}
+.grid-links.web-bar{font:inherit;pointer-events:auto}
+.web-bar .bar{overflow:clip;max-height:100%}
+.web-bar .bar,.web-bar .line{display:block;min-height:0;padding:0;line-height:inherit}
+.web-bar .line button{position:static;vertical-align:top}
+.web-bar .line [data-ink]{display:inline-block;vertical-align:top}
+.bar.sampled [data-ink]:not(.conceal){color:var(--fg)!important}
+.bar.sampled [data-ink]{background-color:var(--bg)!important}
+.web-bar .line button:is(:focus-visible,:hover,.highlight){outline-offset:-1px}
 .light .shell-host{background:#fbf9f3}
 .pane-heading{position:relative;background:var(--pane);border-bottom:1px solid var(--edge);padding:0 12px;min-height:34px;font-size:12px}
 .pane-heading b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

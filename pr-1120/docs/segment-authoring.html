@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=7c59b435d05a">
+  <link rel="stylesheet" href="../style.css?v=0447db4f7a57">
 <title>Segment authoring: a script, a source, a segment, a ramp · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -483,6 +483,7 @@ already contain terminal colours or OSC 8 hyperlinks retain them on display.</p>
 <p>A literal include name is checked when the config compiles. A computed name,
 such as <code>{{ include .chosenPiece . }}</code>, is looked up when the segment draws.
 A missing piece reports the requested name.</p>
+<h3 id="show-progress-and-change-on-the-web-surface"><a href="#show-progress-and-change-on-the-web-surface">Show progress and change on the web surface</a></h3><p>Use <a href="./live-sessions.html#give-a-reading-a-live-meter">the meter and service examples</a> to overlay progress, recent output or changed values on a placement. The functions consume template values and occupy zero text cells. Keep the label and its actions usable in a terminal.</p>
 <h2 id="step-5--colour-a-ramp-over-one-field"><a href="#step-5--colour-a-ramp-over-one-field">Step 5 — colour: a <code>ramp</code> over one field</a></h2><figure class="sample ">
     <figcaption><button type="button" hidden data-copy>Copy</button></figcaption>
     <pre><code>{{ ramp &lt;value&gt; &lt;easing&gt; &lt;position&gt; &lt;colour&gt; [&lt;position&gt; &lt;colour&gt; …] }}</code></pre></figure>
