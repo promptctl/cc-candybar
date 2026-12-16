@@ -66,7 +66,7 @@ export function collected(
     >,
   cleanups: Array<() => void>,
 ): Collected {
-  const worldStates = new WorldStates();
+  const worldStates = new WorldStates(deps.log);
   let served: Served | null = null;
   let routed: Pick<RendererHost, "deliver"> | null = null;
   const cache = (): Served => {

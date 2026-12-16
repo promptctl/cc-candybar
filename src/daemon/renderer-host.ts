@@ -40,8 +40,6 @@ import {
   type EventInput,
   type HoldingMove,
   type Notification,
-  type Present,
-  type PushedFrame,
   type RendererOutput,
   type TimedRenderer,
   type Timed,
@@ -82,6 +80,12 @@ import {
   type ApproveRepo,
   type ConfigLanding,
 } from "./effect-interpreter.js";
+import {
+  heardOutput,
+  type Heard,
+  type HeardFrame,
+  type HeardPresent,
+} from "./heard-frames.js";
 import type { RendererStores } from "./session-stores.js";
 import type { RewriteRecovery, WriteConfigFile } from "./file-rewrites.js";
 import { outlives, type HostAct, type HostOutcome } from "./acts.js";
@@ -108,11 +112,20 @@ export type HostTurn = TakenTurn & {
 // [LAW:nothing-unseen] A click's turn, and where the time of its slot went:
 // its event is the one that states it.
 export type ClickTurn = HostTurn & { readonly stages: Stages };
-type SettlePresentation = (
-  effect: Pick<Present, "id" | "session" | "displayedEvents">,
+// A frame's receipt, the `effect-done` its renderer is owed: `reason` is null
+// for a frame a client took.
+type Receipt = (
+  effect: Pick<Effect, "id" | "session">,
   reason: string | null,
 ) => void;
-type TakenTurn = TurnOutcome & {
+// A statusline frame's receipt, which also answers the daemon events the
+// frame showed once its client took it. A feed frame's are answered by the
+// feeds, as each subscriber's write shows them.
+type SettlePresentation = (
+  present: Pick<HeardPresent, "id" | "session" | "displayedEvents">,
+  reason: string | null,
+) => void;
+type TakenTurn = Heard<TurnOutcome> & {
   readonly settlePresentation: SettlePresentation;
   readonly queuedMs: number;
   readonly turnMs: number | null;
@@ -406,8 +419,8 @@ export function rendererHost(
     // Where the frames an output's feeds drew go: the host's feeds, which
     // send each subscriber what changed for it.
     readonly frames: (
-      frames: readonly PushedFrame[],
-      settled: (frame: PushedFrame, delivered: boolean) => void,
+      frames: readonly HeardFrame[],
+      settled: (frame: HeardFrame, delivered: boolean) => void,
     ) => void;
     // [LAW:single-enforcer] The renderer's stores: where every output's
     // stored writes go, before any later input, and which sessions the
@@ -556,7 +569,7 @@ export function rendererHost(
       failure,
       record: [],
       effects: [],
-      settlePresentation: receiptFor(generation),
+      settlePresentation: settling(receiptFor(generation)),
       queuedMs,
       turnMs: null,
       hopMs: null,
@@ -600,12 +613,12 @@ export function rendererHost(
     const receipt = receiptFor(generation);
     const session = sessionOfEvent(input.event);
     let release = (): void => {};
-    let output: Timed<RendererOutput>;
+    let answered: Timed<RendererOutput>;
     let sentAt: Monotonic;
     try {
       if (session !== null) release = collector.referenceSession(session);
       sentAt = clock.monotonic();
-      output = await renderer.answer(input);
+      answered = await renderer.answer(input);
     } catch (thrown) {
       recordTaken("session release", release);
       // [LAW:one-source-of-truth] No renderer answered, so none is counted
@@ -616,6 +629,9 @@ export function rendererHost(
       if (input.event.kind === "start") endedStart({ kind: "threw", failure });
       return unanswered(failure, queuedMs);
     }
+    // [LAW:parse-dont-validate] Every transport's answer arrives here, so
+    // here its frames are read: past this line each holds its events as a list.
+    let output = heardOutput(answered);
     recordDiagnostics(output.diagnostics);
     if (isCommand(input.event)) {
       if (output.kind === "answered") requireReply(input.event, output.reply);
@@ -655,7 +671,7 @@ export function rendererHost(
       // The renderer's own record leads: a render's line opens with its
       // session, as every reader of the log finds it.
       record: [...answer.record, ...finalization, ...movedFacts(input)],
-      settlePresentation: receipt,
+      settlePresentation: settling(receipt),
       queuedMs,
       turnMs,
       // [LAW:no-silent-failure] A clock that cannot be read leaves the hop
@@ -742,9 +758,9 @@ export function rendererHost(
   // batch, publishes the output, and settles every effect.
   const landInSlot = async (
     event: Event,
-    output: RendererOutput,
+    output: Heard<RendererOutput>,
     captures: readonly RunEvidence[],
-    receipt: SettlePresentation,
+    receipt: Receipt,
     actsOn: ActsOn,
     stages: Stager,
   ): Promise<{
@@ -1001,9 +1017,9 @@ export function rendererHost(
   // was not served, which discovery now follows.
   // [LAW:no-silent-failure] A taker's throw is the daemon's, on every bar.
   const took = (
-    { subscriptions, wake: nextWake, frames, stored }: RendererOutput,
+    { subscriptions, wake: nextWake, frames, stored }: Heard<RendererOutput>,
     requested: RenderOrigin | null,
-    receipt: SettlePresentation,
+    receipt: Receipt,
     stages: Stager,
   ): ConfigFollowing => {
     // [LAW:effects-at-boundaries] A failed replacement still owes its own
@@ -1022,7 +1038,7 @@ export function rendererHost(
         ),
       );
       const settled = (
-        { session, frame }: PushedFrame,
+        { session, frame }: HeardFrame,
         delivered: boolean,
       ): void => {
         if (frame.kind === "drawn" && owed.delete(frame.receipt))
@@ -1184,16 +1200,20 @@ export function rendererHost(
       outcome,
     },
   });
+  // [LAW:effects-at-boundaries] The write can acknowledge a daemon event
+  // after its renderer has gone. Only the local receipt needs the generation
+  // that issued it.
+  const settling =
+    (receipt: Receipt): SettlePresentation =>
+    (present, reason) => {
+      if (reason === null) world.acknowledgeDisplayed(present.displayedEvents);
+      receipt(present, reason);
+    };
   // Worker-local effect IDs start again at boot. A socket can finish after
   // its worker exits, or while the replacement's start is heading the mailbox.
   const receiptFor =
-    (issuer: number): SettlePresentation =>
+    (issuer: number): Receipt =>
     (effect, reason) => {
-      // [LAW:effects-at-boundaries] The write can acknowledge a daemon
-      // event after its renderer has gone. Only the local receipt needs
-      // the generation that issued it.
-      if (reason === null && effect.displayedEvents !== undefined)
-        world.acknowledgeDisplayed(effect.displayedEvents);
       if (issuer !== generation) return;
       const retired = "the renderer that drew the frame has ended";
       unawaited("frame receipt", () =>

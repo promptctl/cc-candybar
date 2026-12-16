@@ -65,6 +65,7 @@ export interface RendererBoot extends Grows {
   readonly settingsSchema?: number;
   readonly settingsReels?: true;
   readonly settingsTransactions?: true;
+  readonly juicedStartup?: true;
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
@@ -287,6 +288,10 @@ export type Notification =
       // one value, so a renderer never holds a context beside a document read
       // at another request's keys.
       readonly worldState: WorldState;
+      // [LAW:no-ambient-temporal-coupling] This request introduces a fresh
+      // session, including its initial engine handoff. Restored contexts
+      // use the collector's live facts without this arrival's admission.
+      readonly startup?: true;
     }
   | {
       // [LAW:one-source-of-truth] What discovery found at `origin`, which the

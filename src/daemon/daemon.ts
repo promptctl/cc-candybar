@@ -1149,6 +1149,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       settingsSchema: CURRENT_SETTINGS_SCHEMA,
       settingsReels: true,
       settingsTransactions: true,
+      juicedStartup: true,
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,
@@ -1643,7 +1644,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    selectedAfterContext: async (session, first, turn) => {
+    selectedAfterContext: async (session, first, turn, contextNotice) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
       if (!previous || !route || route.bundle !== previous.bundleName)
@@ -1700,7 +1701,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         if (!serving()) return failureOf(new DaemonClosing("render"));
         const live = collector.currentSession(session);
         return live && nameOf(session) === host.name
-          ? { kind: "event", event: { kind: "context", ...live } }
+          ? { kind: "event", event: contextNotice(live) }
           : failureOf(new BadVerbArgs("session moved during engine handoff"));
       });
       return { host, configured };
