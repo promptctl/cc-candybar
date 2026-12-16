@@ -4,15 +4,22 @@
     {
       "version": "pr-1120",
       "ref": "refs/pull/1120/merge",
-      "sha": "601817f2313be04480d5437860390b489a47cd35",
-      "timestamp": "2026-12-15T23:07:58.878Z",
+      "sha": "7c59b435d05ae58e88d001b8ecb4e8859acdb8cd",
+      "timestamp": "2026-12-16T02:57:49.775Z",
       "commits": [
         {
-          "sha": "601817f2313be04480d5437860390b489a47cd35",
+          "sha": "7c59b435d05ae58e88d001b8ecb4e8859acdb8cd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T16:06:51-07:00",
-          "message": "Merge ca810545be40e131d7e10fa5ad246a3be6b452b3 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+          "timestamp": "2026-12-16T02:56:21Z",
+          "message": "Merge 17e7262aa89b078e2c8a9d1e9b45cea113735067 into fa8764c92429011a7007cd3e8e1f80de6215cc61\n"
+        },
+        {
+          "sha": "17e7262aa89b078e2c8a9d1e9b45cea113735067",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T19:56:10-07:00",
+          "message": "feat(site): launch Afterglow into a full-height terminal with floating project tabs\n\nKeep the prompt and Candybar at the bottom as xterm reflows. Share the live project and terminal between the workspace and maximized preview, with contextual stoplights and a single launch gesture.\n\nRefs candybar-live-bar-61r6.y8x\n"
         },
         {
           "sha": "ca810545be40e131d7e10fa5ad246a3be6b452b3",
