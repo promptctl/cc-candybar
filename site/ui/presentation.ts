@@ -1,5 +1,5 @@
 import { nextAnimationSchedule } from "../../src/window-app/animation-scheduler";
-import { runColors } from "../../src/window-app/paint";
+import { cssColors } from "../../src/window-app/rows";
 import type { Player } from "./player";
 import type { Display } from "../guide-api";
 
@@ -8,6 +8,19 @@ import type { Display } from "../guide-api";
 export function presentWindow(bar: HTMLElement, view: NonNullable<Display["window"]>, player: Player) {
   const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]"));
 
+  function paint(rows: NonNullable<typeof view.painted>) {
+    const runs = rows.flatMap((row) => row.runs);
+    if (runs.length !== spans.length || runs.some((run, i) => run.text !== spans[i]!.textContent))
+      return false;
+    runs.forEach((run, i) => {
+      const { color, backgroundColor } = cssColors(run);
+      const { style } = spans[i]!;
+      style.setProperty("--fg", color);
+      style.setProperty("--bg", backgroundColor);
+    });
+    bar.classList.add("sampled");
+    return true;
+  }
   let cancel = () => {};
   function tick() {
     let frame;
@@ -17,17 +30,8 @@ export function presentWindow(bar: HTMLElement, view: NonNullable<Display["windo
       player.failed(error);
       return;
     }
-    if (!frame) return player.refresh();
-    const runs = frame.rows.flatMap((row) => row.runs);
-    if (runs.length !== spans.length || runs.some((run, i) => run.text !== spans[i]!.textContent))
-      return player.refresh();
-    runs.forEach((run, i) => {
-      const { color, backgroundColor } = runColors(run);
-      const { style } = spans[i]!;
-      style.setProperty("--fg", color);
-      style.setProperty("--bg", backgroundColor);
-    });
-    bar.classList.add("sampled");
+    if (!frame || !paint(frame.rows)) return player.refresh();
+    frame.commit?.();
     schedule(frame.nextChangeMs);
   }
   function schedule(delay: number) {
@@ -46,6 +50,7 @@ export function presentWindow(bar: HTMLElement, view: NonNullable<Display["windo
     cancel();
     if (!document.hidden) player.refresh();
   }
+  if (view.painted && !paint(view.painted)) return player.refresh();
   document.addEventListener("visibilitychange", visible);
   schedule(view.nextChangeMs());
   return () => {

@@ -20,6 +20,7 @@ import { publishingFrames } from "../../src/daemon/foundations/frame-publication
 import { TEST_SIGNER } from "../helpers/link-signer";
 import type { DeclaredLane, Lane } from "../../src/config/lanes";
 import type { WireFrame } from "../../src/render/frame";
+import { partKey, partOf } from "../../src/render/part";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
 import { actionTarget } from "../../src/render/drawn-link";
 import { Feeds } from "../../src/renderer/feeds";
@@ -597,6 +598,110 @@ describe("a subscriber", () => {
 });
 
 describe("feed delivery", () => {
+  test("a delayed completion cannot rewind either lane or cover a newer write", () => {
+    const { feeds, took } = rig();
+    const writes: WriterDone[] = [];
+    const pane = subscriber("pane", true, (done) => writes.push(done));
+    const status = subscriber("statusline");
+    feeds.subscribe(S, pane.sub);
+    feeds.subscribe(S, status.sub);
+    took([frame(S, "one", "small"), frame(S, "two", "small", 2)]);
+    writes[1]!(true);
+    // The first write cannot take another offer after "two" was confirmed.
+    took([frame(S, "one", "small", 3)]);
+    expect(pane.sent).toEqual(["one", "two", "one"].map((v) => ansiAnswer(v)));
+    writes[2]!(false);
+    writes[0]!(true);
+    took([frame(S, "two", "small", 4)]);
+    expect(pane.sent).toHaveLength(3);
+    expect(status.sent).toEqual([ansiAnswer("small", "statusline")]);
+  });
+
+  test("a hidden write can answer its event once when the same frame becomes visible", () => {
+    const { feeds, took, settled, acknowledged } = rig();
+    let shown = false;
+    const viewer = subscriber("pane");
+    feeds.subscribe(S, { ...viewer.sub, drawing: () => shown });
+    const event: DaemonEvent = {
+      kind: "act-failed",
+      about: "act-failed",
+      event: { text: "an act failed", at: 7 as Instant, answered: false },
+    };
+    const hidden = frame(S, "warning", null, 1, [event]);
+    const visible = frame(S, "warning", null, 2, [event]);
+    took([hidden]);
+    expect(acknowledged).toEqual([]);
+    shown = true;
+    took([visible]);
+    expect(acknowledged).toEqual([event]);
+    expect(settled).toEqual([
+      [hidden, false],
+      [visible, true],
+    ]);
+    took([frame(S, "warning", null, 3, [event])]);
+    expect(acknowledged).toEqual([event]);
+    expect(viewer.sent).toHaveLength(1);
+  });
+
+  test("an in-process reader receives distinct placements even when ANSI matches", () => {
+    const { feeds, took } = rig();
+    const placement = (cells: Parameters<Subscriber["frame"]>[2]) => {
+      const run = cells?.rows[0]?.runs[0];
+      const part = run && partOf(run);
+      if (part?.kind !== "body") throw new Error("missing placement");
+      return part.key;
+    };
+    const seen: string[] = [];
+    const writes: WriterDone[] = [];
+    feeds.subscribe(S, {
+      ...subscriber("pane").sub,
+      sameCells: (a, b) => placement(a) === placement(b),
+      frame(_json, done, cells) {
+        seen.push(placement(cells));
+        writes.push(done);
+      },
+    });
+    const offer = (id: number) => {
+      const pushed = frame(S, "same", null, id);
+      if (pushed.frame.kind === "drawn")
+        Object.assign(pushed.frame.bar.rows[0]!.runs[0]!, {
+          [partKey]: { kind: "body", key: String(id) },
+        });
+      took([pushed]);
+    };
+    offer(1);
+    offer(2);
+    writes[0]!(true);
+    writes[1]!(true);
+    offer(2);
+    offer(3);
+    expect(seen).toEqual(["1", "2", "3"]);
+  });
+
+  test.each([true, false])(
+    "a writer may settle a detached event just once (first result %s)",
+    (delivered) => {
+      const { feeds, took, settled, acknowledged } = rig();
+      const writes: WriterDone[] = [];
+      const leave = feeds.subscribe(
+        S,
+        subscriber("pane", true, (done) => writes.push(done)).sub,
+      );
+      const event: DaemonEvent = {
+        kind: "act-failed",
+        about: "act-failed",
+        event: { text: "an act failed", at: 7 as Instant, answered: false },
+      };
+      const pushed = frame(S, "warning", null, 1, [event]);
+      took([pushed]);
+      leave();
+      writes[0]!(delivered);
+      writes[0]!(true);
+      expect(acknowledged).toEqual(delivered ? [event] : []);
+      expect(settled).toEqual([[pushed, false]]);
+    },
+  );
+
   test("a hot viewer replacement receives the same signed bytes without another draw", async () => {
     const r = linkedFeeds();
     const old = subscriber("pane");

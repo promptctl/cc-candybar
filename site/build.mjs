@@ -107,7 +107,7 @@ const ctx = await context({
       console: path.join(here, "ui", "console.ts"),
       xterm: path.join(here, "..", "node_modules", "@xterm", "xterm", "css", "xterm.css"),
       "XTERM-LICENSE": path.join(here, "..", "node_modules", "@xterm", "xterm", "LICENSE"),
-      "UNICODE-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-unicode11", "LICENSE"),
+      "UNICODE-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-unicode-graphemes", "LICENSE"),
       "FIT-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-fit", "LICENSE"),
       "READLINE-LICENSE": path.join(here, "..", "node_modules", "xterm-readline", "LICENSE-MIT"),
       guide: path.join(here, "ui", "index.tsx"),

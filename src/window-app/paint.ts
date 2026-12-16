@@ -1,7 +1,14 @@
+import {
+  needsCurrentColor,
+  pictureOf,
+  runColors,
+  type PanelRun,
+} from "../render/picture.js";
 import { cellLen, graphemes } from "@promptctl/rich-js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 
 import { colorStops } from "./motion-ink.js";
+import { measureBar } from "./geometry.js";
 
 // [LAW:effects-at-boundaries] Keep the authored chroma until the browser
 // maps it to the display. A terminal's truecolor hex would clip it to sRGB.
@@ -18,21 +25,6 @@ export function ramp(...stops: Parameters<typeof colorStops>) {
     for (const [at, color] of colors) gradient.addColorStop(at, color);
     return gradient;
   };
-}
-
-export type Run = PanelPaint["rows"][number]["runs"][number];
-
-// [LAW:one-source-of-truth] A run is underlined when the wire names a style.
-export const isUnderlined = (run: Run): boolean => run.underline !== undefined;
-
-// [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
-export function runColors(run: Run) {
-  return run.attrs.includes("reverse")
-    ? { color: run.bg ?? "Canvas", backgroundColor: run.fg ?? "CanvasText" }
-    : {
-        color: run.fg ?? "CanvasText",
-        backgroundColor: run.bg ?? "transparent",
-      };
 }
 
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
@@ -54,7 +46,7 @@ export function glyphs(value: string) {
   });
 }
 
-type CanvasDocument = Document & {
+export type CanvasDocument = Document & {
   getCSSCanvasContext?(
     type: "2d",
     name: string,
@@ -67,7 +59,7 @@ interface PlacedRun {
   readonly top: number;
   readonly bottom: number;
   readonly until: number;
-  readonly run: Run;
+  readonly run: PanelRun;
   readonly foreground: string;
 }
 interface PlacedRow {
@@ -100,7 +92,7 @@ const mayReorder =
 // [LAW:one-source-of-truth] Glyph effects preserve terminal columns. UTF-16
 // offsets can change when one wide glyph is replaced by two ASCII glyphs.
 // [LAW:effects-at-boundaries] Reuse row-local scratch only inside this installed scene; swap the column map after validation so a rejected paint keeps its current geometry.
-function textMatches(rowText: string, runs: readonly Run[]): boolean {
+function textMatches(rowText: string, runs: readonly PanelRun[]): boolean {
   let offset = 0;
   for (const run of runs) {
     if (!rowText.startsWith(run.text, offset)) return false;
@@ -109,7 +101,7 @@ function textMatches(rowText: string, runs: readonly Run[]): boolean {
   return offset === rowText.length;
 }
 
-function joinRunText(runs: readonly Run[]): string {
+function joinRunText(runs: readonly PanelRun[]): string {
   let text = "";
   for (const run of runs) text += run.text;
   return text;
@@ -167,10 +159,10 @@ function measure(
   bar: HTMLElement,
   source: PanelPaint["rows"],
 ): PlacedRow[] | undefined {
-  const doc = bar.ownerDocument;
+  const measured = measureBar(bar, pictureOf(source));
+  if (!measured) return;
   const base = bar.getBoundingClientRect();
   const placed: PlacedRow[] = [];
-  const range = doc.createRange();
   const positions: Array<{ element: HTMLElement; x: number; y: number }> = [];
   const offsets: Array<{
     element: HTMLElement;
@@ -191,6 +183,7 @@ function measure(
     const edges: number[] = [];
     const columns = new Map<number, number>([[0, 0]]);
     const slots: GlyphSlot[] = [];
+    const glyphs = measured.lines[y]!;
     let column = 0;
     const runs: PlacedRun[] = [];
     let text = "";
@@ -209,20 +202,19 @@ function measure(
         const node = slot.firstChild as Text | null;
         if (!node || node.nodeType !== Node.TEXT_NODE) return;
         const original = node.data;
-        const width = cellLen(original);
+        const glyph = glyphs[slots.length];
+        if (!glyph || glyph.text !== original) return;
+        const width = glyph.to - glyph.from;
         if (width < 1) return;
-        range.selectNodeContents(slot);
-        const cell = range.getBoundingClientRect();
-        const left = cell.left - base.left,
-          right = cell.right - base.left;
-        const prior = edges[column];
+        const { x: left, w } = glyph.advance;
+        const prior = edges[glyph.from];
         if (prior !== undefined && Math.abs(prior - left) > 1) return;
         // The continuation of a wide character can show two narrow glyphs.
         for (let n = 0; n <= width; n++)
-          edges[column + n] = left + ((right - left) * n) / width;
-        column += width;
+          edges[glyph.from + n] = left + (w * n) / width;
+        column = glyph.to;
         text += original;
-        columns.set(text.length, column);
+        columns.set(glyph.offset + original.length, glyph.to);
         slots.push({
           node,
           element: slot,
@@ -239,6 +231,7 @@ function measure(
         bottom: box.bottom - base.top,
       });
     }
+    if (slots.length !== glyphs.length) return;
     placed.push({
       text,
       runs,
@@ -264,7 +257,7 @@ function measure(
   return placed;
 }
 
-function sameGlyphStyle(run: Run, prior: Run): boolean {
+function sameGlyphStyle(run: PanelRun, prior: PanelRun): boolean {
   if (
     run.clickable !== prior.clickable ||
     run.action !== prior.action ||
@@ -280,26 +273,11 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
   );
 }
 
-// The decorations CSS draws in currentColor.
-const CURRENT_COLOR_ATTRS: ReadonlySet<Run["attrs"][number]> = new Set([
-  "strike",
-  "overline",
-  "frame",
-  "encircle",
-]);
-
-function needsCurrentColor(run: Run): boolean {
-  return (
-    (isUnderlined(run) && !run.underlineColor) ||
-    run.attrs.some((attr) => CURRENT_COLOR_ATTRS.has(attr))
-  );
-}
-
 // A spinner can change text without moving a single painted boundary.
 // Compare terminal columns, since equal UTF-16 lengths need not be equally wide.
 function samePaletteRow(
-  before: readonly Run[],
-  after: readonly Run[],
+  before: readonly PanelRun[],
+  after: readonly PanelRun[],
   oldColumns: ReadonlyMap<number, number>,
   columns: ReadonlyMap<number, number>,
 ): boolean {
@@ -420,7 +398,7 @@ export function preparePalette(
           index++;
         const { color, backgroundColor } = runColors(run);
         const currentColorSensitive = needsCurrentColor(run);
-        if (backgroundColor !== "transparent")
+        if (backgroundColor !== undefined)
           paper.fillStyle = resolve(backgroundColor);
         let paperFrom = from;
         for (let i = index; i < position.runs.length; i++) {
@@ -431,7 +409,7 @@ export function preparePalette(
           if (currentColorSensitive && color !== placed.foreground)
             return false;
           const paperTo = Math.min(placed.until, to);
-          if (backgroundColor !== "transparent") {
+          if (backgroundColor !== undefined) {
             const x = snap(position.edges[paperFrom]!);
             const y = snap(Math.max(placed.top, position.top));
             paper.fillRect(

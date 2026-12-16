@@ -1,9 +1,17 @@
-import { motionOf } from "../bar-window/motion.js";
+import { motionOf } from "../render/part.js";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import { glyphs, isUnderlined, runColors, type Run } from "./paint.js";
-import type { PanelFrame } from "../bar-window/panel-protocol.js";
+import { glyphs } from "./paint.js";
+import { isUnderlined, runColors, type PanelRun } from "../render/picture.js";
+import type { PanelPaint } from "../bar-window/page-engine.js";
 
-export function styleOf(run: Run): CSSProperties {
+// [LAW:effects-at-boundaries] Clear the previous background explicitly in
+// both the fitted DOM and a later paint of the same span.
+export function cssColors(run: PanelRun) {
+  const { color, backgroundColor } = runColors(run);
+  return { color, backgroundColor: backgroundColor ?? "transparent" };
+}
+
+export function styleOf(run: PanelRun): CSSProperties {
   const { attrs } = run;
   const underlined = isUnderlined(run);
   const lines = [
@@ -12,7 +20,7 @@ export function styleOf(run: Run): CSSProperties {
     attrs.includes("overline") && "overline",
   ].filter(Boolean);
   return {
-    ...runColors(run),
+    ...cssColors(run),
     textDecorationLine: lines.join(" "),
     textDecorationStyle:
       run.underline === "single"
@@ -57,7 +65,7 @@ export function useKeys(signatures: string[]): readonly number[] {
   return current.map((item) => item.key);
 }
 
-function runIdentity(run: Run): string {
+function runIdentity(run: PanelRun): string {
   return run.action ? "action/" + run.action : "text/" + run.text;
 }
 function Row({
@@ -65,7 +73,7 @@ function Row({
   y,
   paintable,
 }: {
-  row: PanelFrame["rows"][number];
+  row: PanelPaint["rows"][number];
   y: number;
   paintable: boolean;
 }) {
@@ -105,7 +113,7 @@ function Row({
 export function FrameRows({
   rows,
   paintable = false,
-}: Pick<PanelFrame, "rows"> & { paintable?: boolean }) {
+}: Pick<PanelPaint, "rows"> & { paintable?: boolean }) {
   const keys = useKeys(
     rows.map((row) => {
       if (row.role === "bar") return "bar";

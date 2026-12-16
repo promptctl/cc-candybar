@@ -47,6 +47,7 @@ import type {
 import {
   createCcCandybarEngine,
   drawTimeVariable,
+  evaluatePlain,
 } from "../template-engine/engine.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
@@ -893,11 +894,7 @@ export class SourceRegistry {
       name,
       opts.type,
       opts.derivation,
-      () =>
-        parsedTpl
-          .evaluate(buildScope(this.options.store))
-          .map((f) => f.plain)
-          .join(""),
+      () => evaluatePlain(parsedTpl, buildScope(this.options.store)),
       opts.varDefault,
     );
   }
@@ -1099,12 +1096,7 @@ export class SourceRegistry {
         // source never ran again and nothing said why.
         return this.answeredUnder(name, () => {
           try {
-            return ok(
-              parsedKey
-                .evaluate(buildScope(this.options.store))
-                .map((f) => f.plain)
-                .join(""),
-            );
+            return ok(evaluatePlain(parsedKey, buildScope(this.options.store)));
           } catch (e) {
             const pending = readPending(e);
             return pending !== undefined

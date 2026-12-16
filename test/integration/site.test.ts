@@ -593,15 +593,110 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
   `);
 });
 
+test("motion and Inspect use the same committed xterm columns, including the overwritten edge", () => {
+  probeGuide(`
+    import xterm from "@xterm/xterm";
+    import unicode from "@xterm/addon-unicode-graphemes";
+    import { tsImport } from "tsx/esm/api";
+    const { hitMap } = await tsImport("./site/ui/grid.ts",import.meta.url);
+    const { placementsOf } = await tsImport("./src/render/sections.ts",import.meta.url);
+    const pane={clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left:0,top:0})};
+    const term=new xterm.Terminal({allowProposedApi:true,cols:64,rows:30});
+    term.loadAddon(new unicode.UnicodeGraphemesAddon());
+    const grid={getBoundingClientRect:()=>({left:0,top:0,width:term.cols,height:term.rows}),closest:()=>pane};
+    const commit = async display => {
+      await new Promise(done=>term.write("\\x1b[2J\\x1b[H\\x1b[?7l"+display.ansi().slice(0,-1).replaceAll("\\n","\\r\\n")+"\\x1b[?7h",done));
+      const map=hitMap(term,grid,display,0);
+      return {map,picture:map.measure()};
+    };
+    const write = async display => {
+      const {map,picture}=await commit(display);
+      for(const [y,line] of picture.lines.entries()){
+        const row=term.buffer.active.getLine(y);
+        assert.equal(line.map(g=>g.text).join(""),row.translateToString(false).slice(0,line.map(g=>g.text).join("").length));
+        for(const glyph of line){
+          const {x,w}=glyph.box;
+          assert.equal(row.translateToString(false,x,x+w),glyph.text);
+          assert.deepEqual([x,x+w],[glyph.from,glyph.to]);
+        }
+      }
+      return {map,picture};
+    };
+    for(const endcaps of ["plain","powerline"]){
+      guide.apply(JSON.stringify({globals:{endcaps,padding:1,transitions:false},segments:{
+        badge:{template:"é界"},prose:{template:"a longer line that will wrap here"}},
+        root:{h:[{seg:"badge",id:"a"},{seg:"badge",id:"b"},"prose"]}}),"qwen");
+      for (const width of [18,64]){
+        term.resize(width,30);
+        const {window,...display}=await guide.render({width,rows:30});
+        const {picture}=await write(display);
+        for(const {reading} of display.fragments.flat()) if(reading)
+          assert.ok(placementsOf(picture).has(reading.key),reading.key);
+      }
+    }
+    term.resize(8,30);
+    const part=Symbol.for("cc-candybar.window.part");
+    const { composeBar } = await tsImport("./src/render/frame.ts",import.meta.url);
+    const { panelRows } = await tsImport("./src/bar-window/panel-rows.ts",import.meta.url);
+    const styled=async (texts)=>{
+      const runs=texts.map((text,i)=>({text,fg:i===1?"default":"#663399",
+        bg:text===" "?"default":undefined,link:text==="X"?"https://example.org/":undefined,
+        [part]:{kind:"body",key:String(i)}}));
+      const frame={depth:"truecolor",rows:[{kind:"bar",runs}]};
+      const groups=panelRows(frame)[0].runs.map(run=>({runs:[run]}));
+      const fragments=groups.map(({runs})=>({runs}));
+      const {map,picture}=await commit({lines:[groups],fragments:[fragments],ansi:()=>composeBar(frame)});
+      return {picture,links:groups.map(g=>map.boxes.get(g)),targets:fragments.map(g=>map.boxes.get(g))};
+    };
+    for(const [texts,x] of [
+      [["👩‍💻👩‍💻","界","X"],6],
+      [["123456界","界","X"],7],
+      [["ab","c\uFEFF","X","Z"],3],
+    ]){
+      const {picture,links,targets}=await styled(texts);
+      assert.equal(term.buffer.active.getLine(0).getCell(x).getChars(),"X");
+      assert.deepEqual(placementsOf(picture).get("2").boxes,[{x,y:0,w:1,h:1}]);
+      for(const boxes of [links,targets]) assert.deepEqual([boxes[2].left,boxes[2].width],[x,1]);
+    }
+    term.options.theme={foreground:"#1e192a",background:"#fbf9f3"};
+    const reset=await styled(["a","│"," "]);
+    assert.equal(reset.picture.lines[0][1].ink,"#1e192a");
+    assert.equal(reset.picture.lines[0][2].paper,undefined);
+    const edge=["1234567","x","x","界"].map((text,index)=>({
+      runs:[{text,clickable:true,attrs:[],[part]:{kind:"body",key:String(index)}}]
+    }));
+    const repeated=await write({lines:[edge],fragments:[edge],ansi:()=>"1234567xx界\\n"});
+    assert.deepEqual(edge.map(group=>repeated.map.boxes.get(group)?.width),[7,undefined,1,undefined]);
+    assert.equal(repeated.picture.lines[0].at(-1).part.key,"2");
+    assert.equal(repeated.picture.lines[0].at(-1).offset,7);
+    for(const [texts,ansi,shown] of [
+      [["123456","👩‍💻"],"123456👩‍💻","123456👩‍💻"],
+      [["12345","👩‍💻","Q"],"12345👩‍💻Q","12345👩‍💻Q"],
+      [["👩‍💻","1234界́"],"👩‍💻1234界́","👩‍💻1234界́"],
+      [["a\u00adb","X"],"abX","abX"],
+      [["\u0301","X"],"\u0301X","\u0301X"],
+    ]){
+      const groups=texts.map(text=>({runs:[{text,clickable:false,attrs:[],[part]:{kind:"body",key:text}}]}));
+      const result=await write({lines:[groups],fragments:[groups],ansi:()=>ansi+"\\n"});
+      assert.equal(result.picture.lines[0].map(g=>g.text).join(""),shown);
+      assert.equal(placementsOf(result.picture).size,groups.length);
+      assert.equal(result.map.boxes.get(groups[1]).left,placementsOf(result.picture).get(texts[1]).boxes[0].x);
+    }
+    term.dispose();
+  `);
+});
+
 test("one xterm keeps a multiline draft, caret and live actions through overlapping logs and reflow", () => {
   probeGuide(`
     import xterm from "@xterm/xterm";
+    import unicode from "@xterm/addon-unicode-graphemes";
     import { tsImport } from "tsx/esm/api";
     const { attachShell }=await tsImport("./site/ui/shell.ts",import.meta.url);
     const { hitMap }=await tsImport("./site/ui/grid.ts",import.meta.url);
     guide.installPlugin("service",examples.plugins.service);
     guide.apply(examples.recipes.qwen,"qwen");
-    const term=new xterm.Terminal({cols:80,rows:18});
+    const term=new xterm.Terminal({allowProposedApi:true,cols:80,rows:18});
+    term.loadAddon(new unicode.UnicodeGraphemesAddon());
     const pane={clientLeft:1,clientTop:1,scrollLeft:4,scrollTop:6,getBoundingClientRect:()=>({left:10,top:10})};
     const grid={
       getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:term.rows}),
@@ -717,7 +812,9 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(reserved-1),"next lin!e");
       assert.ok(all().includes(trace));
       assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
-      assert.equal(hitMap(term,grid,web,reserved).boxes,undefined);
+      const windowMap=hitMap(term,grid,web,reserved);
+      assert.equal(windowMap.boxes,undefined);
+      assert.equal(windowMap.measure,undefined);
       const refreshed={...web};
       const update=waitForFrame(display=>display===refreshed);
       shell.draw({width:cols,display:refreshed,time:null});

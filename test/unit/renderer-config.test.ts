@@ -35,6 +35,7 @@ import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-nam
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import { parseFrame, textOf } from "../../src/render/frame";
+import { partOf } from "../../src/render/part";
 import { timed } from "../../src/renderer-interface/interface";
 import type {
   EffectId,
@@ -217,6 +218,10 @@ test("a session's bar draws from the layer text its origin's snapshot carries", 
   // The context waited for its origin, and its output named it.
   expect(named.subscriptions.configs).toHaveLength(1);
   expect(bar).toContain(SAID);
+  // This renderer sends only JSON. It has no local display to inspect.
+  expect(parseFrame(frame).rows.some((row) => row.runs.some(partOf))).toBe(
+    false,
+  );
   expect(indicatorLinkOf(frame)).toBeUndefined();
   // The one load is the view's opening, from the layer the snapshot carries.
   expect(configLoads(opened)).toEqual([

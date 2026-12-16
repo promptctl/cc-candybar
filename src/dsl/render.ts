@@ -70,13 +70,12 @@ import {
   stripSeamCols,
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
-import type { Frame, runOf } from "../render/frame.js";
+import type { Frame } from "../render/frame.js";
 import {
   wornBy,
   type MenuFlash,
   type MotionLeft,
   type MotionSource,
-  type RowItem,
   type RowKind,
 } from "../render/effect.js";
 import {
@@ -143,7 +142,8 @@ import {
   createActiveSegmentRef,
   type ActiveSegmentRef,
 } from "../render/active-segment.js";
-import { webMotionFuncs, withMotion } from "../render/web-motion.js";
+import { webMotionFuncs } from "../render/web-motion.js";
+import { fittedRuns } from "../render/fitted-runs.js";
 import { segmentColorFuncs } from "../render/segment-color.js";
 import { variableScopes, type VarScope } from "./variable-scope.js";
 import {
@@ -1236,6 +1236,15 @@ export type RenderWarning =
   // wears, so the bar wears what lies beneath it (src/dsl/stale-warnings.ts).
   | StaleWarning;
 
+// [LAW:locality-or-seam] Only a display sharing the renderer's heap can
+// read fitted identities. An inspector can attach authoring data as well.
+export interface LocalDisplay {
+  readonly traceRuns?: (
+    config: ValidatedConfig,
+    nodes: readonly CompiledSegmentNode[],
+  ) => (id: string) => Readonly<Record<symbol, unknown>> | undefined;
+}
+
 // [LAW:locality-or-seam] The per-render RESOLUTION the caller performs and hands
 // down — the values that are neither config (compiled once) nor payload (input
 // data), but the session's live choices resolved against the config: which
@@ -1254,20 +1263,13 @@ export type DrawSelection = Pick<
   EffectiveGlobals,
   ValuedField | "preset" | "decidedBy"
 > & {
-  // The renderer drawing the session (`drawingRenderer`,
-  // src/config/lanes.ts), whose speed the session's animation clock runs at.
-  // It is the chosen renderer only while that renderer's lane draws.
-  // [LAW:locality-or-seam] An in-process surface can retain provenance
-  // while fitted owners and rich-js anchors are both still available.
-  readonly traceRuns?: (
-    config: ValidatedConfig,
-    nodes: readonly CompiledSegmentNode[],
-  ) => (items: readonly RowItem[]) => typeof runOf;
+  readonly display?: LocalDisplay;
   readonly settingsAnimation?: boolean;
   readonly settingsHold?: ClockReads;
   readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
   readonly retainScene?: boolean;
   readonly layerIds?: LayerIdentities;
+  // The chosen renderer supplies the animation speed only while its lane draws.
   readonly drawingRenderer: Renderer;
   // What the render draws its motion from: the session's effect memory, which
   // says when its effect came into force (the effect's own t = 0) and the
@@ -1597,7 +1599,8 @@ export function drawDsl(
     );
   }
   const lines = renderNode(root, SHOWN, barRoot(decor));
-  const trace = selection.traceRuns?.(config, segmentsUnder(root));
+  const { display } = selection;
+  const trace = display?.traceRuns?.(config, segmentsUnder(root));
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
@@ -1632,7 +1635,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        withMotion(items, clock, transitions, trace?.(items)),
+        display && fittedRuns(items, clock, transitions, trace),
       );
       return {
         ...drawn,

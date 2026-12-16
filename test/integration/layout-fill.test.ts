@@ -70,6 +70,8 @@ const fixed = (text: string): LaidCell => ({
   placement: {
     id: text,
     effect: "bar",
+    preset: "test",
+    segment: "label",
     ground: DEFAULT_TERMINAL_THEME.backgroundColor,
     leftEndcap: "bar",
     rightEndcap: "bar",

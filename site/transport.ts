@@ -170,7 +170,7 @@ function preview(configDir = CLAUDE_DIR) {
       }
       return { ...result, subscriptions: { ...result.subscriptions, lanes: {} } };
     },
-  }), undefined, reader => { read = reader; }, traceRuns);
+  }), undefined, { attach: reader => { read = reader; }, traceRuns });
   const pageDaemon = createDaemon({
     region: systemRegion(),
     ...adapters,
@@ -485,16 +485,23 @@ async function display(size: Size) {
   const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: page.hover});
   if (!view) throw new Error("The browser renderer has no session to display.");
   const drawn = page.publish(view.frame, {renderer: DEFAULT_RENDERER_NAME, session});
+  // [LAW:no-ambient-temporal-coupling] Inspect replaces the DOM controls
+  // without changing the view. Its first paint still belongs to this draw.
+  let painted: ReturnType<typeof panelRows> | undefined;
   return { ...picture(drawn), ansi: () => composeBar(drawn),
     commit: () => { if (currentView()) view.commit(page.daemon.acknowledgeDisplayed); },
     window: {
+      get painted() { return painted; },
       nextChangeMs: () => (drawn.nextChange - instantAt(page.world.clock))*1000,
       sample() {
         if (!currentView()) return;
         const at = instantAt(page.world.clock);
         const next = view.sample?.(at);
         if (!next) return;
-        return { rows: panelRows(next), nextChangeMs: (next.nextChange-at)*1000 };
+        const rows = panelRows(next);
+        return { rows, nextChangeMs: (next.nextChange-at)*1000, commit() {
+          painted = rows;
+        } };
       },
     }
   };

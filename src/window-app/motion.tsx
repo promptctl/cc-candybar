@@ -2,13 +2,13 @@ import { useLayoutEffect, useRef } from "react";
 import { Oklch } from "@promptctl/rich-js";
 import { ramp, motionContext } from "./paint.js";
 import {
-  motionOf,
   observeTrace,
   revealSignal,
   type FittedWebMotion,
 } from "../bar-window/motion.js";
-
-import { TRACE_MS, traceCall, type Rect } from "./tool-trace.js";
+import { motionOf } from "../render/part.js";
+import type { PanelRun, Rect } from "../render/picture.js";
+import { TRACE_MS, traceCall } from "./tool-trace.js";
 
 const meter = ramp(
   [0, new Oklch(1, 0, 0, 0.02)],
@@ -218,7 +218,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   media.addEventListener("change", layout);
   doc.addEventListener("visibilitychange", layout);
   return {
-    show(runs: readonly object[]) {
+    show(runs: readonly PanelRun[]) {
       const now = win.performance.now();
       const next = new Map<string, Track>();
       for (const run of runs) {
@@ -249,7 +249,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
               priorSignal.name === signal.signal?.name
             ? prior?.wash
             : undefined;
-        const background = (run as { bg?: string }).bg;
+        const background = run.bg;
         next.set(signal.key, {
           reading: signal,
           fitted: now,
@@ -291,7 +291,7 @@ export function MotionLayer({
   runs,
   surface,
 }: {
-  runs: readonly object[];
+  runs: readonly PanelRun[];
   surface: Surface;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);

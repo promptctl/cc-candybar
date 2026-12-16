@@ -27,8 +27,10 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
   const receive = rendererPeer({
     ...ports,
     build: (boot) => {
-      const built = mainRendererOf(boot, (view) => {
-        read = view;
+      const built = mainRendererOf(boot, {
+        attach(view) {
+          read = view;
+        },
       });
       if (built.kind === "refused") return built;
       return {

@@ -23,6 +23,7 @@ import {
 import { sanitizeText } from "./diagnostic-text.js";
 import type { DrawnMotion } from "./drawn-motion.js";
 import type { RowKind } from "./effect.js";
+import type { WithParts } from "./part.js";
 import { permanentGlyphText } from "./error-glyph.js";
 import { linkFromStyle } from "./link-style.js";
 import { ATTRIBUTE_NAMES, type Attribute } from "./attribute-names.js";
@@ -76,10 +77,10 @@ export interface Row<Link = DrawnLink> {
 // render — a `globals.effect` rule, placements that fade as they come and go,
 // or a placement wearing its own effect that is not drawn now (hidden by its
 // `when`, or in a closed body) — which no still cell can say.
-export interface Frame<Link = DrawnLink> {
+interface FrameBody<Line> {
   // The depth the colours were drawn at.
   readonly depth: ColorCompatibility;
-  readonly rows: ReadonlyArray<Row<Link>>;
+  readonly rows: readonly Line[];
   // The moment, in wall seconds, the frame next changes without new data, or
   // Infinity: what a feed drawing it waits for (src/daemon/frame-feed.ts).
   readonly nextChange: number;
@@ -88,8 +89,13 @@ export interface Frame<Link = DrawnLink> {
   readonly pending: readonly string[];
 }
 
-// A Frame as it crosses the wire: JSON writes Infinity as null.
-export type WireFrame<Link = DrawnLink> = Omit<Frame<Link>, "nextChange"> & {
+// [LAW:types-are-the-program] The fitted picture retains placement
+// metadata in memory. JSON carries plain rows and writes Infinity as null.
+export type Frame<Link = DrawnLink> = FrameBody<WithParts<Row<Link>>>;
+export type WireFrame<Link = DrawnLink> = Omit<
+  FrameBody<Row<Link>>,
+  "nextChange"
+> & {
   readonly nextChange: number | null;
 };
 

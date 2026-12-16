@@ -7,6 +7,7 @@ import {
   include,
   type EngineConfig,
   type Engine,
+  type Template,
   type TemplateFunc,
   type FuncMap,
   sprigDefaults,
@@ -76,7 +77,7 @@ interface ClockContext<D = Drawing | null> {
   readonly collector: Collector;
 }
 type DrawContext = ClockContext<Drawing>;
-// [LAW:no-shared-mutable-globals] bindClock owns the synchronous draw scope.
+// [LAW:no-shared-mutable-globals] exception: bindClock owns the synchronous draw scope.
 // timedAnswer temporarily replaces its collector and restores it on exit.
 let context: ClockContext | null = null;
 
@@ -399,4 +400,16 @@ export function createCcCandybarEngine(opts: {
       ...(extraFuncs ?? {}),
     },
   });
+}
+
+// [LAW:one-source-of-truth] Plain consumers flatten the same styled
+// fragments in order. Animation bindings supply the clock on demand.
+export function evaluatePlain(
+  template: Template<RichText>,
+  scope: unknown,
+): string {
+  return template
+    .evaluate(scope)
+    .map((fragment) => fragment.plain)
+    .join("");
 }

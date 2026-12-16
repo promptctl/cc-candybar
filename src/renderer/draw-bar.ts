@@ -43,7 +43,7 @@ import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
 import {
   drawDsl,
-  type DrawSelection,
+  type LocalDisplay,
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
@@ -141,7 +141,7 @@ import {
 
 // The renderer's own state, including the world state its views were handed.
 export interface RendererParts {
-  readonly traceRuns?: DrawSelection["traceRuns"];
+  readonly display?: LocalDisplay;
   readonly hostClock?: string;
   readonly settingsAnimation?: boolean;
   readonly settingsTransactions?: boolean;
@@ -956,7 +956,7 @@ export function drawRender(
       // fields read.
       {
         ...effective,
-        traceRuns: parts.traceRuns,
+        display: parts.display,
         decidedBy: settled.decidedBy,
         frameClock: clock,
         settingsHold: shown ?? undefined,

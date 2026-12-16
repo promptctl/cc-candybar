@@ -1,5 +1,4 @@
-import { motionOf, observeTrace, revealSignal } from "../../src/bar-window/motion";
-import { withMotion } from "../../src/render/web-motion";
+import { observeTrace, revealSignal } from "../../src/bar-window/motion";
 
 const before = { name: "tests", value: "0" };
 const after = { key: "tests", signal: { name: "tests", value: "1" } };
@@ -27,21 +26,4 @@ test("enabling transitions does not replay a call observed while they were off",
   expect(observe(true, 300, "call-2")).toBe(300);
   expect(observe(false, 400, "call-2")).toBe(-Infinity);
   expect(observe(true, 500, "call-2")).toBe(-Infinity);
-});
-
-test("the fitted web reading carries the frame's transition setting", () => {
-  const owner = {};
-  const items = [{ owner, placement: { motion: after } }] as unknown as Parameters<
-    typeof withMotion
-  >[0];
-  const clock = {} as Parameters<typeof withMotion>[1];
-  const segment = { style: { anchor: { owner } } } as unknown as Parameters<
-    ReturnType<typeof withMotion>
-  >[0];
-  for (const transitions of [false, true]) {
-    const convert = withMotion(items, clock, transitions, () => ({ text: "Tests" }));
-    const reading = motionOf(convert(segment, null));
-    expect(reading?.transitions).toBe(transitions);
-    expect(reading && revealSignal(before, reading)).toBe(transitions);
-  }
 });

@@ -37,6 +37,7 @@ describe("the clock context", () => {
     expect(observe(0)).toBe("ax");
     expect(observe(0.5)).toBe("bx");
     expect(observe(1)).toBe("ay");
+    expect(() => render(true)).toThrow(/outside a draw \(frame\)/);
   });
 
   // A kept globals rule settles outside any draw: a branch that reads no

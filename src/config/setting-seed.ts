@@ -1,9 +1,7 @@
 import type { Tick } from "../utils/instant.js";
+import { keyedSeed } from "../utils/seed.js";
 
 // Each setting gets an independent strip, reproducible from the host receipt.
 export function settingSeed(received: Tick, key: string): number {
-  let seed = Math.round(received * 1000);
-  for (const char of key)
-    seed = Math.imul(seed ^ char.codePointAt(0)!, 16777619);
-  return seed >>> 0;
+  return keyedSeed(Math.round(received * 1000), key);
 }
