@@ -813,7 +813,6 @@ function actionSource(
   const key = raw[write];
   if (typeof key !== "string") return raw;
   const spell = actionValueSpelling(write, key);
-  if (spell === undefined) return raw;
   if (typeof raw.to === "string") return { ...raw, to: spell(raw.to) };
   const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
   const members = raw[memberField];
