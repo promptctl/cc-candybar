@@ -51,7 +51,7 @@ interface Session {
   source: string;
   history: string;
   inspect: (tool: Inspection) => string;
-  write: (html: string) => string;
+  savePage: (html: string) => string;
   output: (line: string, step: ToolStep | "CHAT") => void;
   preview: (html: string) => void;
   record: (event: Observation) => void;
@@ -153,10 +153,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
   usage(result, "finish");
   if (changing) {
     if (result.truncated) throw new Error("Qwen ran out of space. The incomplete edit was discarded.");
-    const next = documentText(result.content);
-    if (!/^<(?:!doctype\s+html|html|main|body)(?=[\s>])/i.test(next))
-      throw new Error("Qwen did not return an HTML page. The file is unchanged.");
-    returned(action, session.write(next + "\n"));
+    returned(action, session.savePage(documentText(result.content) + "\n"));
   } else {
     if (!result.content) throw new Error("Qwen returned an empty response.");
     session.output(result.content, "CHAT");

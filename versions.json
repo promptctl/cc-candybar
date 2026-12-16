@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1127",
-      "ref": "refs/pull/1127/merge",
-      "sha": "809c8f971335eeb0d25c095c468deed271f732cb",
-      "timestamp": "2026-12-16T18:06:27.003Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "678ef2baf92454c18f56f88452bb553adf72856d",
+      "timestamp": "2026-12-16T18:12:20.285Z",
       "commits": [
         {
-          "sha": "809c8f971335eeb0d25c095c468deed271f732cb",
+          "sha": "678ef2baf92454c18f56f88452bb553adf72856d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:03:57Z",
-          "message": "Merge 699d890b470739c945f564d801bfd0ac2be76b85 into a5b91150d37bac3240e8b23487b3c58b4b21ebc9\n"
-        },
-        {
-          "sha": "699d890b470739c945f564d801bfd0ac2be76b85",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:03:45-07:00",
-          "message": "fix(guide): classify stylesheet links after URL whitespace normalization\n"
-        },
-        {
-          "sha": "636d26a4a5f4e1c6d98a6c82493a14f590694c9d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:00:55-07:00",
-          "message": "fix(guide): address preview, probe, and motion review findings\n"
-        },
-        {
-          "sha": "a07b0a5204b50de5131650d387111b9ac8c74b48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:51:17-07:00",
-          "message": "fix(guide): validate page edits at the save boundary\n"
-        },
-        {
-          "sha": "e9ef2f48de3cbd450b97aa74fe085c6661f84d9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:47:31-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/land-1127\n"
-        },
-        {
-          "sha": "36293f95b3555ae7c61ed07645b4afb2c9cbc857",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T05:39:18-07:00",
-          "message": "fix: address stylesheet and trace findings from review\n"
-        },
-        {
-          "sha": "34963fdf0e92f382d8890759dd1bbbb406557d2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T05:34:29-07:00",
-          "message": "fix: correct guide and renderer defects found reviewing #1120\n\nTracks candybar-live-bar-61r6.9j2\n"
+          "timestamp": "2026-12-16T11:10:46-07:00",
+          "message": "fix: correct guide and renderer defects found reviewing #1120 (#1127)\n\n* fix: correct guide and renderer defects found reviewing #1120\n\nTracks candybar-live-bar-61r6.9j2\n\n* fix: address stylesheet and trace findings from review\n\n* fix(guide): validate page edits at the save boundary\n\n* fix(guide): address preview, probe, and motion review findings\n\n* fix(guide): classify stylesheet links after URL whitespace normalization"
         }
       ]
     },
@@ -434,21 +392,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
-      "timestamp": "2026-12-16T17:43:05.539Z",
-      "commits": [
-        {
-          "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-16T17:40:49Z",
-          "message": "chore(release): set `package.json` to 1.285.1\n\n## [1.285.1](https://github.com/promptctl/cc-candybar/compare/v1.285.0...v1.285.1) (2026-12-16)\n\n### Bug Fixes\n\n* **render:** use released template and rendering APIs without local patches ([#1131](https://github.com/promptctl/cc-candybar/issues/1131)) ([49c9049](https://github.com/promptctl/cc-candybar/commit/49c9049216ef4cc1cd75d59e8f7b108f983e5364))\n"
         }
       ]
     },
