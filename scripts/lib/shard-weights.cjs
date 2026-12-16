@@ -1,0 +1,121 @@
+// [LAW:one-source-of-truth] How the worker tier's files are weighed, and how
+// weighed files are dealt to shards. The tier's sequencer deals with it
+// (test/weighted-sequencer.cjs) and the generator writes the table with it
+// (scripts/test-weights.mjs). CommonJS because the sequencer loads it
+// untransformed.
+
+const path = require("node:path");
+const { REPO } = require("./repo.cjs");
+
+// The committed table, written by its generator and never by hand: a weight
+// edited to level one run is a table no records regenerate.
+const WEIGHTS_FILE = path.join(REPO, "test", "shard-weights.generated.json");
+
+/** @typedef {ReadonlyMap<string, number>} Weights each weighed file's milliseconds, by its path from the repository root */
+
+/** Code units, so the order is the same under every locale. @param {string} a @param {string} b */
+const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * [LAW:parse-dont-validate] The table enters the deal here. The deal adds and
+ * compares weights, so one that is not a number would unbalance every shard
+ * and say nothing.
+ * @param {string} text
+ * @returns {Weights}
+ */
+function parseWeights(text) {
+  /** @type {unknown} */
+  const table = JSON.parse(text);
+  if (table === null || typeof table !== "object" || Array.isArray(table)) {
+    throw new Error("the weights are not an object of files and their milliseconds");
+  }
+  return new Map(
+    Object.entries(table).map(([file, ms]) => {
+      if (!Number.isSafeInteger(ms) || ms < 0) {
+        throw new Error(`${file} weighs ${JSON.stringify(ms)}, which is not a whole number of milliseconds`);
+      }
+      return [file, ms];
+    }),
+  );
+}
+
+/**
+ * One file a line in the order of their paths, so two generations differ only
+ * where a weight does.
+ * @param {Weights} weights
+ * @returns {string}
+ */
+function serializeWeights(weights) {
+  const byPath = [...weights].sort(([a], [b]) => compareText(a, b));
+  return `${JSON.stringify(Object.fromEntries(byPath), null, 2)}\n`;
+}
+
+/**
+ * A file's weight is the least a passed run of it took. The shards of one run
+ * sit on runners of different speeds, so one run's times do not compare across
+ * files; over several runs the least is each file's time on the fast kind, and
+ * those compare. A run that did not pass is no measure of a file: it can stop
+ * early, or wait out a timeout.
+ * @param {ReadonlyArray<import("./test-records.cjs").FileRecord>} records the tier's records, of several runs
+ * @param {readonly string[]} files the tier's files; a record of any other is left out
+ * @returns {Weights} the files that have a passed record
+ */
+function weigh(records, files) {
+  const tier = new Set(files);
+  /** @type {Map<string, number>} */
+  const weights = new Map();
+  for (const record of records) {
+    if (record.outcome !== "passed" || !tier.has(record.file)) continue;
+    weights.set(record.file, Math.min(weights.get(record.file) ?? Infinity, record.durationMs));
+  }
+  return weights;
+}
+
+/**
+ * [LAW:dataflow-not-control-flow] Every file has a weight, so every file is
+ * dealt the same way: one the table does not hold weighs what the table's
+ * middle file does, and an empty table weighs every file alike. A stale table
+ * costs balance and never a test.
+ * @param {Weights} weights
+ * @returns {(file: string) => number}
+ */
+function weigher(weights) {
+  const known = [...weights.values()].sort((a, b) => a - b);
+  const unweighed = known[(known.length - 1) >> 1] ?? 1;
+  return (file) => weights.get(file) ?? unweighed;
+}
+
+/**
+ * Deals weighed entries to shards: heaviest first, each to the shard that is
+ * lightest so far, the one with fewer entries where two weigh the same.
+ *
+ * [LAW:types-are-the-program] Each entry is pushed to one shard in one pass, so
+ * the shards are a partition of the entries whatever the weights are; the
+ * weights decide only how level it is.
+ *
+ * The deal is a function of the entries' files and weights and of the count:
+ * not of the order they are listed in, a locale, a clock or chance. Every job
+ * of a run computes all of it and takes its own shard, so the jobs agree only
+ * because of that.
+ * @template {{ readonly file: string, readonly weight: number }} T
+ * @param {readonly T[]} entries
+ * @param {number} shardCount
+ * @returns {T[][]} the shards in order, each one's entries heaviest first
+ */
+function deal(entries, shardCount) {
+  /** @type {{ weight: number, entries: T[] }[]} */
+  const shards = Array.from({ length: shardCount }, () => ({ weight: 0, entries: [] }));
+  const heaviestFirst = [...entries].sort((a, b) => b.weight - a.weight || compareText(a.file, b.file));
+  for (const entry of heaviestFirst) {
+    const lightest = shards.reduce((least, shard) =>
+      shard.weight < least.weight || (shard.weight === least.weight && shard.entries.length < least.entries.length)
+        ? shard
+        : least,
+    );
+    lightest.entries.push(entry);
+    lightest.weight += entry.weight;
+  }
+  return shards.map((shard) => shard.entries);
+}
+
+module.exports = { WEIGHTS_FILE, deal, parseWeights, serializeWeights, weigh, weigher };

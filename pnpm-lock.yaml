@@ -34,6 +34,9 @@ importers:
       '@formatjs/intl-datetimeformat':
         specifier: 8.2.2
         version: 8.2.2(patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2)
+      '@jest/test-sequencer':
+        specifier: ^30.0.5
+        version: 30.3.0
       '@mlc-ai/web-llm':
         specifier: 0.2.89
         version: 0.2.89
