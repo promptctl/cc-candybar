@@ -41,16 +41,22 @@ import type { RunReading } from "../../src/daemon/readings";
 import {
   recordingInputProblem,
   recordingOutputProblem,
+  type FormRules,
+  type Rules,
 } from "../../src/daemon/recording-privacy";
 import type { WorldState } from "../../src/facts/world-state";
 import { parseFrame, textOf } from "../../src/render/frame";
 import {
+  type Effect,
   type EffectId,
+  type EffectOutcome,
   type Event,
   type EventInput,
   type RendererBoot,
+  type RendererOutput,
   type RequestId,
 } from "../../src/renderer-interface/interface";
+import type { StoreWrite } from "../../src/renderer-interface/stored-state";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
@@ -737,11 +743,13 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
     const guarded = { ...edit, writes: [{ key, before, value }] };
     const problem = handedProblem({ [SESSION]: { edit: guarded } });
     expect(
-      recordingOutputProblem({
-        stored: [{ kind: "put", store: "edit", key: SESSION, value: guarded }],
-        effects: [],
-        frames: [],
-      }),
+      recordingOutputProblem(
+        answered({
+          stored: [
+            { kind: "put", store: "edit", key: SESSION, value: guarded },
+          ],
+        }),
+      ),
     ).toBe(problem);
     if (allowed) expect(problem).toBeNull();
     else {
@@ -799,3 +807,192 @@ function layerChange(before: string, after: string) {
     changes: diffChanges(before, after),
   };
 }
+
+// An answered turn that did nothing but `made`.
+function answered(made: {
+  readonly stored?: readonly StoreWrite[];
+  readonly effects?: readonly Effect[];
+}): RendererOutput {
+  return {
+    kind: "answered",
+    record: [],
+    effects: [],
+    stored: [],
+    frames: [],
+    wake: null,
+    subscriptions: {
+      sources: {},
+      managedFolders: [],
+      lanes: {},
+      configs: [],
+      configSelections: [],
+    },
+    ...made,
+  };
+}
+
+// A pick of a setting, made on the real renderer of a session handed in with
+// `layer` as its config layer. `BOOT` is a host's that makes no settings
+// transactions, so the renderer writes the pick straight into the layer and
+// its turn returns the layer's two texts as a `session-config` write.
+async function pickedOver(layer: string) {
+  const context = checked().req;
+  const start: EventInput = {
+    ...input({
+      kind: "start",
+      viewers: {},
+      sessions: [{ context, worldState: facts() }],
+      configs: [{ origin: context.requested, config: snapshot("{}") }],
+    }),
+    handed: [handedOf(SESSION, { config: layer })],
+  };
+  const built = mainRendererOf(BOOT);
+  if (built.kind === "refused") throw new Error(built.failure.detail);
+  const started = await built.renderer.answer(start);
+  if (started.kind === "threw") throw new Error(started.failure.detail);
+  const output = await built.renderer.answer(
+    input({
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
+      click: admitClick(
+        VERB_SET_STATE,
+        encodeSegments([SESSION, "padding", "4"]),
+        TEST_SIGNER,
+      ).click,
+      context: heardContextOf(context),
+    }),
+  );
+  if (output.kind === "threw") throw new Error(output.failure.detail);
+  const write = output.stored.find((w) => w.store === "session-config");
+  if (write?.store !== "session-config")
+    throw new Error(`the pick wrote no layer: ${JSON.stringify(output.stored)}`);
+  return { start, output, write };
+}
+
+// [LAW:effects-at-boundaries] A turn's write of a session's config layer is
+// exported whole, the text it wrote and the text it wrote from, so both are
+// held to the rule the layer is held to as it is handed in.
+test("a turn's write of a session's config layer is refused as config text is", async () => {
+  const withEnvironment = `{ actions: { task: { env: { EXAMPLE: "${ACTION_SECRET}" } } } }\n`;
+  const { start, output, write } = await pickedOver(withEnvironment);
+  expect(write.was).toBe(withEnvironment);
+  expect(write.value).toContain(ACTION_SECRET);
+  expect(write.value).toContain("padding: 4");
+  const problem = recordingOutputProblem(output);
+  expect(problem).toMatch(/an action supplies environment/);
+  expect(problem).not.toContain(ACTION_SECRET);
+  // Each text alone refuses the write: a layer written to nothing, and one
+  // written from nothing.
+  for (const text of [
+    { value: null, was: withEnvironment },
+    { value: withEnvironment, was: null },
+  ])
+    expect(
+      recordingOutputProblem({ ...output, stored: [{ ...write, ...text }] }),
+    ).toMatch(/an action supplies environment/);
+  // The renderer holds a layer's text only as an input handed it, and that
+  // input is refused first.
+  expect(recordingInputProblem(start)).toMatch(
+    /an action supplies environment/,
+  );
+
+  const plain = await pickedOver(`{\n  // mine\n  actions: { task: {} },\n}\n`);
+  expect(plain.write.value).toContain("// mine");
+  expect(recordingInputProblem(plain.start)).toBeNull();
+  expect(recordingOutputProblem(plain.output)).toBeNull();
+});
+
+// [LAW:single-enforcer] A config change is held to one rule wherever a turn
+// returns it: as an effect to land, as a settings commit's layer, and as a
+// step of the history it writes.
+test("config changes a turn makes are refused as a handed history's are", () => {
+  const origin = checked().req.requested;
+  const target = { kind: "layer" as const, origin, role: "user" as const };
+  const made = (step: ReturnType<typeof layerChange>): RendererOutput[] => [
+    answered({
+      effects: [
+        {
+          kind: "change",
+          id: 1 as EffectId,
+          session: SESSION,
+          target,
+          changes: step.changes,
+        },
+      ],
+    }),
+    answered({
+      effects: [
+        {
+          kind: "settings-commit",
+          id: 1 as EffectId,
+          session: SESSION,
+          picks: [],
+          layers: [{ target, changes: step.changes }],
+        },
+      ],
+    }),
+    answered({
+      stored: [
+        {
+          kind: "put",
+          store: "settings-history",
+          key: SESSION,
+          value: { past: [[step]], future: [] },
+        },
+      ],
+    }),
+  ];
+  for (const output of made(
+    layerChange(
+      ACTION_CONFIG,
+      ACTION_CONFIG.replace(ACTION_SECRET, "another-private-value"),
+    ),
+  )) {
+    expect(JSON.stringify(output)).toContain(ACTION_SECRET);
+    const problem = recordingOutputProblem(output);
+    expect(problem).toMatch(/an action supplies environment/);
+    expect(problem).not.toContain(ACTION_SECRET);
+  }
+  for (const output of made(layerChange("{}", "{ globals: { padding: 2 } }")))
+    expect(recordingOutputProblem(output)).toBeNull();
+  // A pick a turn's history holds is the turn's own: its origin is judged
+  // only where a session is handed in.
+  expect(
+    recordingOutputProblem(
+      answered({
+        stored: [
+          { kind: "put", store: "session-state", key: SESSION, value: null },
+          {
+            kind: "put",
+            store: "settings-history",
+            key: SESSION,
+            value: {
+              past: [
+                [{ kind: "session", key: "padding", before: SECRET, after: "2" }],
+              ],
+              future: [],
+            },
+          },
+        ],
+      }),
+    ),
+  ).toBeNull();
+});
+
+// [LAW:types-are-the-program] The gate's coverage of a record is the type
+// checker's: typecheck covers test/, and an `@ts-expect-error` that stops
+// erroring fails it.
+type Landed = Extract<EffectOutcome, { readonly kind: "ok" }>;
+type Ruled<T, Table extends Rules<T>> = Table;
+type UnruledField = Ruled<
+  Landed & { readonly carrier: string },
+  // @ts-expect-error a field a record gains has no rule in the table it had
+  Rules<Landed>
+>;
+type Formed<U, Tag extends keyof U, Table extends FormRules<U, Tag>> = Table;
+type UnruledForm = Formed<
+  EffectOutcome | { readonly kind: "partial"; readonly text: string },
+  "kind",
+  // @ts-expect-error a form a union gains has no table among the ones it had
+  FormRules<EffectOutcome, "kind">
+>;

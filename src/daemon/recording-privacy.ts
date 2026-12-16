@@ -1,4 +1,9 @@
-import type { ConfigSnapshot } from "../config/config-snapshot.js";
+import type {
+  ConfigSnapshot,
+  Layer,
+  LayerContent,
+  PluginFile,
+} from "../config/config-snapshot.js";
 import { malformedTmuxError } from "../tmux-hint.js";
 import { HOVER_KEY, NO_HOVER } from "../config/click-mode.js";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
@@ -21,15 +26,35 @@ import { stateGateOf, type Gate } from "../config/gates/state-validators.js";
 import type { WorldState } from "../facts/world-state.js";
 import type { WireFrame } from "../render/frame.js";
 import type {
+  Effect,
+  EffectOutcome,
   Event,
   EventInput,
+  FeedFrame,
+  LandedLayer,
+  PushedFrame,
   RendererOutput,
+  SessionConfig,
 } from "../renderer-interface/interface.js";
-import type { StoredSession } from "../renderer-interface/stored-state.js";
-import type { SessionHistory } from "../renderer-interface/history-storage.js";
+import type {
+  HandedSession,
+  StoredSession,
+  StoreWrite,
+} from "../renderer-interface/stored-state.js";
+import type {
+  Change as StepChange,
+  SessionHistory,
+} from "../renderer-interface/history-storage.js";
 import type { StoredNavigation } from "../renderer-interface/navigation-storage.js";
-import type { StoredEdit } from "../renderer-interface/edit-storage.js";
-import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
+import type {
+  EditFile,
+  StoredEdit,
+} from "../renderer-interface/edit-storage.js";
+import type {
+  CheckedRenderRequest,
+  SessionContext,
+} from "../renderer-interface/request-context.js";
+import { UNKNOWN, UNKNOWN_TAG } from "../renderer-interface/unknown.js";
 import { validateHookData } from "../utils/schema-validator.js";
 import { agentOf } from "../agents/registry.js";
 import { isEnvironmentOutput } from "./environment-output.js";
@@ -138,9 +163,65 @@ function firstProblem<T>(
   return null;
 }
 
-// [LAW:parse-dont-validate] An undo step holds a setting's text, not its
-// file's, so each text it carries is checked as the document it was part of:
-// set at its address.
+const each =
+  <T>(rule: (item: T) => string | null) =>
+  (items: Iterable<T>): string | null =>
+    firstProblem(items, rule);
+
+// [LAW:types-are-the-program] The rule each field of an exported record is
+// held to. A table has one entry per field, so a field added to the record's
+// type does not compile until it has a rule here: no field reaches a
+// recording that this gate has not ruled on. A nested table is typed by the
+// type its field declares, since a rule written for a record of fewer fields
+// still compiles where one of more is held.
+export type Rules<T> = {
+  readonly [Field in keyof T]-?: (held: NonNullable<T[Field]>) => string | null;
+};
+
+// The tables of a union's forms, by the tag that tells them apart, which no
+// table rules on: a form added to the union does not compile until it has
+// its table.
+export type FormRules<U, Tag extends keyof U> = {
+  readonly [Form in U[Tag] & PropertyKey]: Rules<
+    Omit<Extract<U, Record<Tag, Form>>, Tag>
+  >;
+};
+
+// A field no rule refuses a value of.
+const admitted = (): null => null;
+
+// [LAW:single-enforcer] The one walk of a record by its table, in the order
+// the table lists its fields. A field that holds nothing (null, or left out)
+// has nothing to export.
+function problemIn<T extends object>(
+  record: T,
+  rules: Rules<T>,
+): string | null {
+  return firstProblem(Object.keys(rules) as Array<keyof T>, (field) => {
+    const held = record[field];
+    return held == null ? null : rules[field](held);
+  });
+}
+
+const heldTo =
+  <T extends object>(rules: Rules<T>) =>
+  (record: T): string | null =>
+    problemIn(record, rules);
+
+// [LAW:single-enforcer] The one place a form meets its table.
+const formHeldTo =
+  <U extends object, Tag extends keyof U>(tag: Tag, rules: FormRules<U, Tag>) =>
+  (form: U): string | null =>
+    problemIn(
+      form,
+      // [LAW:types-are-the-program] exception: the checker cannot follow that
+      // the table at a form's tag is that form's, which `FormRules` states.
+      rules[form[tag] as keyof typeof rules] as unknown as Rules<U>,
+    );
+
+// [LAW:parse-dont-validate] A change holds a setting's text, not its file's,
+// so each text it carries is checked as the document it was part of: set at
+// its address.
 const configChangeProblem = (change: ConfigChange): string | null =>
   firstProblem(textsOf(change), (text) =>
     configTextProblem(placedAt(change.at, text)),
@@ -151,74 +232,39 @@ const configChangeProblem = (change: ConfigChange): string | null =>
 const placedAt = (at: Address, text: string): string =>
   at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}\n}`, text);
 
+// A plugin's definition as discovery read it. One it could not read holds
+// the read's error and none of the file.
+const pluginProblem = heldTo<PluginFile>({
+  scope: admitted,
+  path: admitted,
+  definition: formHeldTo<PluginFile["definition"], "kind">("kind", {
+    text: { text: configTextProblem, dir: admitted, storage: admitted },
+    unreadable: { error: admitted },
+  }),
+});
+
 // [LAW:single-enforcer] Every text a config holds, its layers' and their
 // plugins' and its own plugins', is held to the one rule a config text has.
-const configProblem = ({ chain, plugins }: ConfigSnapshot): string | null =>
-  firstProblem(
-    [
-      ...chain.flatMap(({ content, listed }) => [
-        content,
-        ...Object.values(listed).map(({ definition }) => definition),
-      ]),
-      ...plugins.map(({ definition }) => definition),
-    ].flatMap((source) => (source.kind === "text" ? [source.text] : [])),
-    configTextProblem,
-  );
-
-// [LAW:single-enforcer] Every input kind has one export disposition. The
-// check reads the checked renderer input, never the host's environment book.
-export const recordingInputProblem = ({
-  event,
-  handed,
-}: EventInput): string | null =>
-  firstProblem(handed, ({ stored }) => storedProblem(stored)) ??
-  eventProblem(event);
-
-function eventProblem(event: Event): string | null {
-  switch (event.kind) {
-    case "start":
-      return (
-        firstProblem(
-          event.sessions,
-          ({ context, worldState }) =>
-            worldProblem(worldState) ?? contextProblem(context),
-        ) ??
-        firstProblem(
-          event.configs.flatMap(({ config, retained }) =>
-            typeof retained === "object" ? [config, retained] : [config],
-          ),
-          configProblem,
-        )
-      );
-    case "context":
-      return worldProblem(event.worldState) ?? contextProblem(event.context);
-    case "world-state":
-      return worldProblem(event.worldState);
-    case "effect-done":
-      return isEnvironmentOutput(event.outcome) ? ENVIRONMENT_OUTPUT : null;
-    case "config":
-      return configProblem(event.config);
-    case "request":
-      return contextProblem(event.context);
-    case "click": {
-      const problem = event.coldConfig && configProblem(event.coldConfig);
-      if (problem) return problem;
-      const live = event.context?.live;
-      return live == null ? null : contextProblem(live);
-    }
-    case "stats":
-    case "debug":
-    case "close-journal":
-    case "close-views":
-    case "due":
-    case "viewers":
-    case "retire":
-    case "session-removed":
-      return null;
-    case "session-config":
-      return event.text === null ? null : configTextProblem(event.text);
-  }
-}
+const configProblem = heldTo<ConfigSnapshot>({
+  chain: each(
+    heldTo<Layer>({
+      role: admitted,
+      path: admitted,
+      content: formHeldTo<LayerContent, "kind">("kind", {
+        text: { text: configTextProblem },
+        absent: {},
+        unreadable: { error: admitted },
+      }),
+      listed: (listed) => firstProblem(Object.values(listed), pluginProblem),
+    }),
+  ),
+  plugins: each(pluginProblem),
+  repo: admitted,
+  strays: admitted,
+  checkout: admitted,
+  notices: admitted,
+  watch: admitted,
+});
 
 function frameHasActionEnvironment({ rows }: WireFrame): boolean {
   return rows.some(({ runs }) =>
@@ -231,34 +277,6 @@ function frameHasActionEnvironment({ rows }: WireFrame): boolean {
             "kind" in effect && Object.keys(effect.evaluated.env).length > 0,
         ),
     ),
-  );
-}
-
-// [LAW:one-source-of-truth] Both surfaces carry the same typed action links.
-// The run's environment stays in the link at draw time. On click it is kept
-// as host-only run evidence and is absent from the renderer's run request.
-export function recordingOutputProblem(
-  output: Pick<RendererOutput, "effects" | "frames" | "stored">,
-): string | null {
-  // [LAW:effects-at-boundaries] A recording carries edits produced during
-  // a turn as well as edits handed in after a restart.
-  const edits = output.stored.flatMap((write) =>
-    write.store === "edit" && write.value !== null ? [write.value] : [],
-  );
-  return (
-    firstProblem(edits, editProblem) ??
-    (output.effects.some(
-      (effect) =>
-        effect.kind === "present" && frameHasActionEnvironment(effect.frame),
-    ) ||
-    output.frames.some(
-      ({ frame }) =>
-        frame.kind === "drawn" &&
-        (frameHasActionEnvironment(frame.bar) ||
-          (frame.handoff !== null && frameHasActionEnvironment(frame.handoff))),
-    )
-      ? ACTION_ENVIRONMENT
-      : null)
   );
 }
 
@@ -331,11 +349,6 @@ const known = (key: string, value: string | null): boolean =>
     : knownPick(judge().gate, judge().unrestricted, key, value);
 const unknownUnless = (allKnown: boolean): string | null =>
   allKnown ? null : UNKNOWN_SESSION_STATE;
-// A part a session holds no file of has nothing to export.
-const ifHeld = <T>(
-  part: T | null,
-  problemOf: (held: T) => string | null,
-): string | null => (part === null ? null : problemOf(part));
 
 const visitsProblem = ({ visits }: StoredNavigation): string | null =>
   unknownUnless(
@@ -344,28 +357,47 @@ const visitsProblem = ({ visits }: StoredNavigation): string | null =>
     ),
   );
 
-const historyProblem = ({ past, future }: SessionHistory): string | null =>
-  firstProblem([...past, ...future].flat(), (change) => {
-    if (change.kind === "session")
-      return unknownUnless(
-        known(change.key, change.before) && known(change.key, change.after),
-      );
-    const problem = firstProblem(change.changes, configChangeProblem);
-    return problem === null ? null : `${problem} or record from a new session`;
+// The config text a step's change holds: a layer's changes.
+const stepTextProblem = formHeldTo<StepChange, "kind">("kind", {
+  session: { key: admitted, before: admitted, after: admitted },
+  layer: {
+    role: admitted,
+    digest: admitted,
+    changes: each(configChangeProblem),
+  },
+});
+
+// A history's steps, each change of each held to `rule`.
+const historyHeldTo = (rule: (change: StepChange) => string | null) =>
+  heldTo<SessionHistory>({
+    past: each(each(rule)),
+    future: each(each(rule)),
   });
 
+const historyProblem = historyHeldTo((change) => {
+  if (change.kind === "session")
+    return unknownUnless(
+      known(change.key, change.before) && known(change.key, change.after),
+    );
+  const problem = stepTextProblem(change);
+  return problem === null ? null : `${problem} or record from a new session`;
+});
+
 // [LAW:single-enforcer] A guarded draft exports both sides of its write.
-const editProblem = (open: StoredEdit): string | null =>
-  unknownUnless(
-    open.writes.every(
-      ({ key, before, value }) =>
-        (before === undefined || known(key, before)) && known(key, value),
+const editProblem = heldTo<StoredEdit>({
+  writes: (writes) =>
+    unknownUnless(
+      writes.every(
+        ({ key, before, value }) =>
+          (before === undefined || known(key, before)) && known(key, value),
+      ),
     ),
-  ) ??
-  firstProblem(open.files, ({ text }) => ifHeld(text, configTextProblem)) ??
-  configProblem(open.base) ??
-  historyProblem(open.history) ??
-  ifHeld(open.navigation, visitsProblem);
+  files: each(heldTo<EditFile>({ path: admitted, text: configTextProblem })),
+  base: configProblem,
+  history: historyProblem,
+  navigation: visitsProblem,
+  origin: admitted,
+});
 
 // [LAW:effects-at-boundaries] Refuse unproven historical values at export,
 // when all their original text is still private. Replay needs a handed
@@ -374,13 +406,213 @@ const editProblem = (open: StoredEdit): string | null =>
 // the config it pinned, the files and keys it wrote and its own steps.
 // [LAW:single-enforcer] Each value is held to the one rule its kind has,
 // wherever in the session it is held: a pick's, a config text's.
-const storedProblem = (session: StoredSession): string | null =>
-  ifHeld(session.picks, (picks) =>
+const storedProblem = heldTo<StoredSession>({
+  picks: (picks) =>
     unknownUnless(
       Object.entries(picks).every(([key, value]) => known(key, value)),
     ),
-  ) ??
-  ifHeld(session.config, configTextProblem) ??
-  ifHeld(session.history, historyProblem) ??
-  ifHeld(session.navigation, visitsProblem) ??
-  ifHeld(session.edit, editProblem);
+  config: configTextProblem,
+  history: historyProblem,
+  navigation: visitsProblem,
+  edit: editProblem,
+});
+
+type Landed = Extract<EffectOutcome, { readonly kind: "ok" }>;
+
+// [LAW:single-enforcer] What a landing answers is the host's reading of the
+// files as they stand, which no earlier input handed the renderer: the
+// session's config layer once its picks landed, and a layer's changes made
+// again over a file that had moved. Both are config text, held to its rule.
+// A reason is the host's words for what did not happen.
+const landingProblem = formHeldTo<EffectOutcome, "kind">("kind", {
+  ok: {
+    sessionConfig: heldTo<NonNullable<Landed["sessionConfig"]>>({
+      text: configTextProblem,
+    }),
+    rebased: each(
+      heldTo<LandedLayer>({
+        digest: admitted,
+        changes: each(configChangeProblem),
+      }),
+    ),
+  },
+  failed: { reason: admitted },
+  refused: { reason: admitted },
+  closing: { reason: admitted },
+  skipped: { reason: admitted },
+});
+
+type Start = Extract<Event, { readonly kind: "start" }>;
+
+const eventProblem = formHeldTo<Event, "kind">("kind", {
+  start: {
+    viewers: admitted,
+    sessions: each(
+      heldTo<SessionConfig>({
+        worldState: worldProblem,
+        context: contextProblem,
+      }),
+    ),
+    configs: each(
+      heldTo<Start["configs"][number]>({
+        origin: admitted,
+        config: configProblem,
+        retained: (retained) =>
+          typeof retained === "object" ? configProblem(retained) : null,
+      }),
+    ),
+  },
+  context: { worldState: worldProblem, context: contextProblem },
+  "world-state": { worldState: worldProblem },
+  "effect-done": {
+    session: admitted,
+    of: admitted,
+    // The mark of a session environment is no field of an outcome's type, so
+    // it is read off the outcome whole.
+    outcome: (outcome) =>
+      isEnvironmentOutput(outcome)
+        ? ENVIRONMENT_OUTPUT
+        : landingProblem(outcome),
+  },
+  config: { origin: admitted, config: configProblem },
+  request: { id: admitted, context: contextProblem },
+  click: {
+    click: admitted,
+    placementSeed: admitted,
+    received: admitted,
+    coldConfig: configProblem,
+    context: heldTo<SessionContext>({
+      session: admitted,
+      durable: admitted,
+      live: contextProblem,
+    }),
+  },
+  "session-config": { session: admitted, text: configTextProblem },
+  "session-removed": { session: admitted },
+  retire: { session: admitted },
+  viewers: { viewers: admitted },
+  due: { pendingClicks: admitted },
+  stats: {},
+  debug: { what: admitted },
+  "close-journal": {},
+  "close-views": {},
+});
+
+// [LAW:single-enforcer] Every field of an input has one export disposition.
+// The check reads the checked renderer input, never the host's environment
+// book.
+export const recordingInputProblem = heldTo<EventInput>({
+  kind: admitted,
+  at: admitted,
+  tick: admitted,
+  released: admitted,
+  handed: each(
+    heldTo<HandedSession>({ session: admitted, stored: storedProblem }),
+  ),
+  event: eventProblem,
+});
+
+const PUT = { kind: admitted, key: admitted };
+
+// [LAW:effects-at-boundaries] A recording carries what a turn wrote of a
+// session as well as what a hand-off read of it, and a write is exported
+// whole: the config layer's two texts, a history's changes and an edit are
+// held to the rules a handed session's are. Picks and visits hold values,
+// never a config's text, and their origin is judged where a session is
+// handed in.
+const writeProblem = formHeldTo<StoreWrite, "store">("store", {
+  "session-state": { ...PUT, value: admitted },
+  navigation: { ...PUT, value: admitted },
+  "settings-history": { ...PUT, value: historyHeldTo(stepTextProblem) },
+  edit: { ...PUT, value: editProblem },
+  "session-config": {
+    ...PUT,
+    value: configTextProblem,
+    was: configTextProblem,
+  },
+});
+
+// [LAW:one-source-of-truth] Both surfaces carry the same typed action links.
+// The run's environment stays in the link at draw time. On click it is kept
+// as host-only run evidence and is absent from the renderer's run request.
+const frameProblem = (frame: WireFrame): string | null =>
+  frameHasActionEnvironment(frame) ? ACTION_ENVIRONMENT : null;
+
+const NAMED = { id: admitted, session: admitted };
+// The changes to one layer's file, as a click's change and a settings
+// commit's layer both hold them.
+const LAYER_CHANGES = { target: admitted, changes: each(configChangeProblem) };
+type Commit = Extract<Effect, { readonly kind: "settings-commit" }>;
+
+const effectProblem = formHeldTo<Effect, "kind">("kind", {
+  present: {
+    ...NAMED,
+    surface: admitted,
+    request: admitted,
+    frame: frameProblem,
+    displayedEvents: admitted,
+    trouble: admitted,
+  },
+  change: { ...NAMED, ...LAYER_CHANGES },
+  "settings-commit": {
+    ...NAMED,
+    picks: admitted,
+    layers: each(heldTo<Commit["layers"][number]>(LAYER_CHANGES)),
+  },
+  copy: { ...NAMED, text: admitted },
+  open: { ...NAMED, target: admitted },
+  "type-slash": { ...NAMED, agent: admitted, pane: admitted, line: admitted },
+  run: {
+    ...NAMED,
+    action: admitted,
+    declaration: admitted,
+    capture: admitted,
+    cwd: admitted,
+    refreshes: admitted,
+  },
+  "approve-repo": {
+    ...NAMED,
+    origin: admitted,
+    dir: admitted,
+    answer: admitted,
+  },
+  // An effect this daemon has no form for refuses the capture where its
+  // entry is written.
+  [UNKNOWN_TAG]: { ...NAMED, named: admitted, [UNKNOWN]: admitted },
+});
+
+// [LAW:single-enforcer] Config text reaches a renderer only in an input,
+// where it is held to its rule, so what a turn says of its inputs (its
+// record, diagnostics, reply, failure and subscriptions) is admitted. What a
+// turn makes that holds config text or an action's evaluated environment by
+// its type (a write, an effect, a frame) is held to that rule again.
+const ANSWER = {
+  record: admitted,
+  diagnostics: admitted,
+  subscriptions: admitted,
+  wake: admitted,
+  stored: each(writeProblem),
+  effects: each(effectProblem),
+  frames: each(
+    heldTo<PushedFrame>({
+      session: admitted,
+      frame: formHeldTo<FeedFrame, "kind">("kind", {
+        drawn: {
+          receipt: admitted,
+          bar: frameProblem,
+          handoff: frameProblem,
+          displayedEvents: admitted,
+        },
+        failed: { message: admitted },
+      }),
+    }),
+  ),
+};
+
+export const recordingOutputProblem = formHeldTo<RendererOutput, "kind">(
+  "kind",
+  {
+    answered: { reply: admitted, ...ANSWER },
+    threw: { failure: admitted, secondary: admitted, ...ANSWER },
+  },
+);
