@@ -478,9 +478,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // lands. Its own map beside `unsaved`, each with the one writer that sets
   // and clears its rows.
   const behind = new Map<string, StoreUnsavedWarning>();
-  // [LAW:single-enforcer] A config file whose restoration failed again stands
-  // until one lands. Its own map beside them, with the one writer that sets
-  // and clears its rows.
+  // [LAW:single-enforcer] A config file a failed settings write left changed
+  // stands until its restoration lands, by the directory entry the write
+  // landed in. Its own map beside them, with the one writer that sets and
+  // clears its rows.
   const unrestored = new Map<string, StoreUnsavedWarning>();
   // [LAW:single-enforcer] Every store's report on what it read reaches the log
   // and the bar here, whichever store made it and whenever.
@@ -501,44 +502,49 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:no-silent-failure] A write a file refuses has no caller to throw
   // into, so its holder tells it here whenever the file's standing changes,
   // and the file stands on every bar until a write lands.
-  // [LAW:one-type-per-behavior] One row-writer for every such file: what its
-  // row says, or null once a write has landed, and the log's line for that.
+  // [LAW:one-type-per-behavior] One row-writer for every such file, and the
+  // one place that asks whether its write failed. `subject` is what makes a
+  // row its file's and `file` how the row spells it; `said` is what a failure
+  // says, on the bar and in the log, and what a landing logs.
   // [LAW:nothing-unseen] Both changes are logged: the bar alone would not say
   // when a file's row began or ended.
   const stands = (
     rows: Map<string, StoreUnsavedWarning>,
+    subject: string,
     file: string,
-    message: string | null,
-    landed: string,
+    error: Error | null,
+    said: {
+      readonly failed: (error: Error) => string;
+      readonly landed: string;
+    },
   ): void => {
-    if (message === null) {
-      rows.delete(file);
-      log("info", landed);
+    if (error === null) {
+      rows.delete(subject);
+      log("info", said.landed);
     } else {
-      rows.set(file, { kind: "store-unsaved", file, message });
+      const message = said.failed(error);
+      rows.set(subject, { kind: "store-unsaved", file, message });
       log("warn", message);
     }
     restateOnceBuilt();
   };
+  // A store's file is its own identity.
   const storeStanding = ({ store, file, behind: error }: StoreStanding): void =>
-    stands(
-      behind,
-      file,
-      error === null ? null : behindText(store, file, error),
-      `${store} (${file}) is current again: a write landed`,
-    );
-  // A restoration a click retried: the click goes on whatever the retry came
-  // to, so the bar is where a person learns the file is still unrestored.
+    stands(behind, file, file, error, {
+      failed: (failure) => behindText(store, file, failure),
+      landed: `${store} (${file}) is current again: a write landed`,
+    });
+  // [LAW:one-source-of-truth] A restoration's row is its directory entry's,
+  // as the recovery keeps it, whatever path the row spells the file by.
   const restorationStanding = ({
+    entry,
     file,
     unrestored: error,
   }: RestorationStanding): void =>
-    stands(
-      unrestored,
-      file,
-      error === null ? null : unrestoredText(file, error),
-      `${file} is restored: a failed settings write's change to it is put back`,
-    );
+    stands(unrestored, entry, file, error, {
+      failed: (failure) => unrestoredText(file, failure),
+      landed: `${file} is restored: a failed settings write's change to it is put back`,
+    });
   const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
   const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   // [LAW:one-source-of-truth] Each task's error is the one event its subject

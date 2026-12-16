@@ -187,7 +187,10 @@ test("a recovery hold follows directory aliases after restart and restores only 
   fs.symlinkSync(real, alias, "dir");
   const file = path.join(real, "config.json5");
   const recovery = new RewriteRecovery(dir, writeConfigFile, NO_BAR);
-  recovery.remember({ file: path.join(alias, "config.json5"), was: "{a:1}", will: "{a:2}" });
+  recovery.remember(
+    { file: path.join(alias, "config.json5"), was: "{a:1}", will: "{a:2}" },
+    new Error("its restoration was refused"),
+  );
   fs.writeFileSync(file, "{a:2, b:3}");
   const restarted = new RewriteRecovery(dir, writeConfigFile, NO_BAR);
   expect(restarted.holds(file)).toBe(true);
@@ -196,55 +199,59 @@ test("a recovery hold follows directory aliases after restart and restores only 
   expect(new RewriteRecovery(dir, writeConfigFile, NO_BAR).recover()).toEqual([]);
 });
 
-// [LAW:no-silent-failure] A retry that fails is told, by its file and its
-// error, and never thrown: the click that retried it goes on. The writer
-// stands in for a read-only file, each refusal naming a staged file of its
-// own as a real one does.
-test("a restoration whose retry fails is told once while its cause stands, stays pending, and is told restored when one lands", () => {
-  const file = path.join(dir, "config.json5");
+// [LAW:no-silent-failure] A restoration stands from the failure that left it
+// pending: told then, by its directory entry and spelled as its write spelled
+// the file, told again only when its cause changes, and told restored when a
+// retry lands. The writer stands in for a read-only file, each refusal naming
+// a staged file of its own as a real one does.
+test("a restoration is told from the failure that left it pending, once while its cause stands, and restored when a retry lands", () => {
+  const real = path.join(dir, "real");
+  const alias = path.join(dir, "alias");
+  fs.mkdirSync(real);
+  fs.symlinkSync(real, alias, "dir");
+  const file = path.join(alias, "config.json5");
+  const entry = path.join(fs.realpathSync(real), "config.json5");
   fs.writeFileSync(file, "{a:2}");
   const told: RestorationStanding[] = [];
   let readOnly = true;
   let attempts = 0;
+  const refusal = (at: string): Error =>
+    Object.assign(
+      new Error(`EACCES: permission denied, open '${at}.${++attempts}.tmp'`),
+      { code: "EACCES" },
+    );
   const recovery = new RewriteRecovery(
     dir,
     (at, text, mode) => {
-      if (readOnly)
-        throw Object.assign(
-          new Error(`EACCES: permission denied, open '${at}.${++attempts}.tmp'`),
-          { code: "EACCES" },
-        );
+      if (readOnly) throw refusal(at);
       writeConfigFile(at, text, mode);
     },
     (standing) => void told.push(standing),
   );
-  recovery.remember({ file, was: "{a:1}", will: "{a:2}" });
+  const left = refusal(file);
+  recovery.remember({ file, was: "{a:1}", will: "{a:2}" }, left);
+  expect(told).toEqual([{ entry, file, unrestored: left }]);
 
+  // Two retries refused the same way tell nothing new.
   expect(recovery.recover()).toEqual([]);
   expect(recovery.recover()).toEqual([]);
-  expect(attempts).toBe(2);
-  expect(told).toEqual([
-    {
-      file,
-      unrestored: expect.objectContaining({
-        message: `EACCES: permission denied, open '${file}.1.tmp'`,
-      }),
-    },
-  ]);
+  expect(attempts).toBe(3);
+  expect(told).toHaveLength(1);
   expect(recovery.holds(file)).toBe(true);
   expect(fs.readFileSync(file, "utf8")).toBe("{a:2}");
 
   readOnly = false;
   expect(recovery.recover()).toEqual([file]);
-  expect(told.slice(1)).toEqual([{ file, unrestored: null }]);
+  expect(told.slice(1)).toEqual([{ entry, file, unrestored: null }]);
   expect(recovery.holds(file)).toBe(false);
   expect(fs.readFileSync(file, "utf8")).toBe("{a:1}");
 });
 
-test("a restoration whose file can no longer be reached is told, and its retry does not throw", () => {
+test("a restoration whose file can no longer be reached is told the new cause, and its retry does not throw", () => {
   const home = path.join(dir, "home");
   fs.mkdirSync(home);
   const file = path.join(home, "config.json5");
+  const entry = path.join(fs.realpathSync(home), "config.json5");
   fs.writeFileSync(file, "{a:2}");
   const told: RestorationStanding[] = [];
   const recovery = new RewriteRecovery(
@@ -252,13 +259,16 @@ test("a restoration whose file can no longer be reached is told, and its retry d
     writeConfigFile,
     (standing) => void told.push(standing),
   );
-  recovery.remember({ file, was: "{a:1}", will: "{a:2}" });
+  recovery.remember(
+    { file, was: "{a:1}", will: "{a:2}" },
+    new Error("its restoration was refused"),
+  );
   // The directory becomes a link to itself: no path through it resolves.
   fs.rmSync(home, { recursive: true });
   fs.symlinkSync(home, home);
 
   expect(recovery.recover()).toEqual([]);
-  expect(told).toEqual([
-    { file, unrestored: expect.objectContaining({ code: "ELOOP" }) },
+  expect(told.slice(1)).toEqual([
+    { entry, file, unrestored: expect.objectContaining({ code: "ELOOP" }) },
   ]);
 });

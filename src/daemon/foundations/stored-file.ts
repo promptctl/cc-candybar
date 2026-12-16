@@ -184,13 +184,36 @@ export interface StoreStanding {
   readonly behind: Error | null;
 }
 
-// [LAW:one-source-of-truth] What a failed write came to, as the same thing
-// every time its cause is, for every standing told when it changes: a system
-// error's code, or the message of an error that has none. The message is not
-// the cause of a system error: a failed write's names a staged file unique to
-// the attempt.
-export const causeOf = (error: Error): string =>
+// What a failed write came to, as the same thing every time its cause is: a
+// system error's code, or the message of an error that has none. The message
+// is not the cause of a system error: a failed write's names a staged file
+// unique to the attempt.
+const causeOf = (error: Error): string =>
   (error as Error & { readonly code?: string }).code ?? error.message;
+
+// [LAW:single-enforcer] How a file's standing reaches whoever shows it, for
+// every teller of one: told when it changes. `failed` is the write's error,
+// or null for one that landed. A failure is the same standing while its cause
+// is, and a subject no failure was told of is not told it landed.
+// `identityOf` is what makes two tellings the same subject's.
+export function toldWhenChanged<Subject>(
+  identityOf: (subject: Subject) => string,
+  told: (subject: Subject, failed: Error | null) => void,
+): (subject: Subject, failed: Error | null) => void {
+  // The cause each standing failure was told by.
+  const causes = new Map<string, string>();
+  return (subject, failed) => {
+    const identity = identityOf(subject);
+    if (failed === null) {
+      if (!causes.delete(identity)) return;
+    } else {
+      const cause = causeOf(failed);
+      if (causes.get(identity) === cause) return;
+      causes.set(identity, cause);
+    }
+    told(subject, failed);
+  };
+}
 
 // [LAW:one-type-per-behavior] Whoever hears what a storage's writes came to:
 // every storage tells its holder through one of these.

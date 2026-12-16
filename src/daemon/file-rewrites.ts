@@ -14,7 +14,7 @@ import {
   writeAtomic,
 } from "../utils/atomic-write.js";
 import {
-  causeOf,
+  toldWhenChanged,
   type SetAside,
   type Unread,
 } from "./foundations/stored-file.js";
@@ -96,17 +96,23 @@ interface Restoration extends FileRewrite {
   readonly mode?: number;
 }
 
-// [LAW:no-silent-failure] What a recovery tells of one file it still owes a
-// restoration: why its retry failed, the error whole, or null once the file
-// is restored. The file is spelled as the failed write's own outcome spelled
-// it, so every message about it names it alike.
+// A restoration still owed, by the directory entry its write landed in.
+type Pending = Restoration & { readonly entry: string };
+
+// [LAW:no-silent-failure] What a recovery tells of one file it owes a
+// restoration: why the restoration last failed, the error whole, or null once
+// the file is restored.
 export interface RestorationStanding {
+  // [LAW:one-source-of-truth] The directory entry the failed write landed in:
+  // the one identity of a restoration, for whoever keeps or tells it.
+  readonly entry: string;
+  // The file as the failed write's own outcome spelled it, so every message
+  // about it names it alike.
   readonly file: string;
   readonly unrestored: Error | null;
 }
 
-// [LAW:one-source-of-truth] How every bar says a file's restoration failed
-// again.
+// [LAW:one-source-of-truth] How every bar says a file is still unrestored.
 export const unrestoredText = (file: string, error: Error): string =>
   `${file} still holds what a failed settings write left there: restoring it failed, no setting is saved to it until it is restored, and each click tries again — ${error.message}`;
 
@@ -128,21 +134,28 @@ function restoreFile(
 // Failed restorations are shared by every renderer and retained over host
 // restarts. Only a read-matching inverse may write a file during recovery.
 export class RewriteRecovery {
-  private readonly pending = new Map<string, Restoration & { entry: string }>();
-  // Why each restoration's retry last failed, as told, by entry.
-  private readonly causes = new Map<string, string>();
+  private readonly pending = new Map<string, Pending>();
   private loaded = false;
   private readonly journal: string;
+  // [LAW:no-silent-failure] A restoration's standing, from the failure that
+  // left it pending until a retry lands. A retry has no caller to fail: its
+  // click goes on, so this is the one way a file still unrestored reaches
+  // every bar.
+  private readonly standing: (
+    restoration: Pending,
+    unrestored: Error | null,
+  ) => void;
 
   constructor(
     stateDir: string,
     private readonly write: WriteConfigFile,
-    // [LAW:no-silent-failure] Told whenever a retry changes a file's
-    // standing. A retry has no caller to fail: its click goes on, so this is
-    // the one way a restoration that failed again reaches the bar.
-    private readonly told: (standing: RestorationStanding) => void,
+    told: (standing: RestorationStanding) => void,
   ) {
     this.journal = path.join(stateDir, "settings-recovery.json");
+    this.standing = toldWhenChanged(
+      ({ entry }) => entry,
+      ({ entry, file }, unrestored) => told({ entry, file, unrestored }),
+    );
   }
 
   private load(): void {
@@ -182,10 +195,14 @@ export class RewriteRecovery {
     else fs.rmSync(this.journal, { force: true });
   }
 
-  remember(rewrite: Restoration): void {
+  // A restoration that failed with `error`, kept for the next click to
+  // retry. Its file stands from here.
+  remember(rewrite: Restoration, error: Error): void {
     this.load();
-    const file = directoryEntries()(resolvedTarget(rewrite.file));
-    this.pending.set(file, { ...rewrite, entry: file });
+    const entry = directoryEntries()(resolvedTarget(rewrite.file));
+    const restoration = { ...rewrite, entry };
+    this.pending.set(entry, restoration);
+    this.standing(restoration, error);
     this.keep();
   }
 
@@ -194,35 +211,28 @@ export class RewriteRecovery {
   recover(): string[] {
     this.load();
     const restored: string[] = [];
-    for (const [entry, record] of this.pending) {
+    for (const [entry, restoration] of this.pending) {
       let file: string;
       try {
         file =
-          directoryEntries()(resolvedTarget(record.file)) === entry
-            ? record.file
+          directoryEntries()(resolvedTarget(restoration.file)) === entry
+            ? restoration.file
             : entry;
-        restoreFile({ ...record, file }, readTextIfPresent(file), this.write);
+        restoreFile(
+          { ...restoration, file },
+          readTextIfPresent(file),
+          this.write,
+        );
       } catch (thrown) {
-        this.stands(entry, record.file, asError(thrown));
+        this.standing(restoration, asError(thrown));
         continue;
       }
       this.pending.delete(entry);
-      this.stands(entry, record.file, null);
+      this.standing(restoration, null);
       restored.push(file);
     }
     if (restored.length) this.keep();
     return restored;
-  }
-
-  // [LAW:single-enforcer] A retry's standing, told when it changes, as every
-  // store's is: a failure is the same standing while its cause is, and a
-  // restoration whose first retry lands was never standing.
-  private stands(entry: string, file: string, unrestored: Error | null): void {
-    const cause = unrestored === null ? undefined : causeOf(unrestored);
-    if (this.causes.get(entry) === cause) return;
-    if (cause === undefined) this.causes.delete(entry);
-    else this.causes.set(entry, cause);
-    this.told({ file, unrestored });
   }
 
   holds(file: string): boolean {
@@ -278,7 +288,7 @@ export function writeRevisions(
           try {
             restoreFile(record, read(file), write);
           } catch (error) {
-            recovery.remember(record);
+            recovery.remember(record, asError(error));
             throw error;
           }
         });

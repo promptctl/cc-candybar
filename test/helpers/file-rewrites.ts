@@ -25,10 +25,6 @@ export const FILES_ONLY: Pick<Revisions, "finish" | "recovery" | "read"> = {
 // loads against a path that names nothing.
 export const NO_HOME = "/nonexistent/this-rig-has-no-home";
 
-// The bar of a rig that draws none: a restoration left standing there would
-// be the rig's bug, said.
-export const NO_BAR = ({ file, unrestored }: RestorationStanding): void => {
-  throw new Error(
-    `a restoration's standing no bar holds: ${file}: ${unrestored?.message ?? "restored"}`,
-  );
-};
+// The bar of a rig that draws none: a restoration's standing told there is
+// shown to nobody. The batch's own outcome still says the failure.
+export const NO_BAR: (standing: RestorationStanding) => void = () => {};
