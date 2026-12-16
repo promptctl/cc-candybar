@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { WebSocket } from "ws";
+import { testDir, untilTestEnds } from "../helpers/test-end";
 
 jest.setTimeout(60_000);
 
@@ -27,15 +28,17 @@ function withoutLandscape(): NodeJS.ProcessEnv {
   return env;
 }
 
-// What a probe of the built bundle printed. What it said on stderr (the last
-// wait it began, for one its timeout ended) is in the failure, which a
-// timed-out run's own message leaves out.
-function probed(probe: string): string {
-  try {
-    return execFileSync("node", ["--input-type=module", "-e", probe], { encoding: "utf8", stdio: "pipe", timeout: 30_000 });
-  } catch (e) {
-    throw new Error(`the probe failed: ${(e as Error).message}\n${(e as { stderr?: string }).stderr ?? ""}`, { cause: e });
-  }
+// [LAW:single-enforcer] A synchronous probe blocks Jest's timeout and can
+// expire on its own while the test still has time. The test owns the child.
+function probed(probe: string): Promise<string> {
+  let progress = "";
+  return untilTestEnds(async (signal) => {
+    const run = promisify(execFile)(process.execPath, ["--input-type=module", "-e", probe], {
+      encoding: "utf8", signal,
+    });
+    run.child.stderr?.on("data", (chunk) => { progress += chunk; });
+    return (await run).stdout;
+  }, () => "the guide probe to finish\n" + progress);
 }
 
 // site/build.mjs as a command, with the deploy's environment unless a test names its own.
@@ -43,15 +46,15 @@ function buildSite(args: string[], env: NodeJS.ProcessEnv = {}): void {
   execFileSync("node", [path.join(ROOT, "site/build.mjs"), ...args], { stdio: "pipe", env: { ...withoutLandscape(), ...env } });
 }
 
-test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a path outside the page is refused", () => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-site-"));
+test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a path outside the page is refused", async () => {
+  const out = testDir("ccb-site-");
   buildSite([out], { LANDSCAPE_DIR: "landscape", GITHUB_SHA: "709f8b8c7c0f0000" });
   const deployed = (file: string) => fs.readFileSync(path.join(out, file), "utf8");
   for (const file of ["style.css", "xterm.css", "guide.js", "transport.js"])
     expect(deployed("index.html")).toContain(file + "?v=709f8b8c7c0f");
   expect(deployed("guide.js")).toContain("console.js?v=709f8b8c7c0f");
   expect(deployed("qwen.js")).toContain("web-llm.js?v=709f8b8c7c0f");
-  const printed = probed(`
+  const printed = await probed(`
     const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
     console.log(JSON.stringify(guide.landscape));
     process.exit(0);
@@ -59,12 +62,11 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(JSON.parse(printed.trim().split("\n").pop()!)).toBe("landscape/");
   for (const bad of ["/landscape", "./landscape", "../landscape", 'x" onclick="y'])
     expect(() => buildSite([out], { LANDSCAPE_DIR: bad })).toThrow(/LANDSCAPE_DIR must be folders/);
-  fs.rmSync(out, { recursive: true, force: true });
 });
 
-test("the built site renders, clicks, and seeks its scenario with no server", () => {
+test("the built site renders, clicks, and seeks its scenario with no server", async () => {
   // Built into a directory of its own, so a test run never replaces the developer's site/dist.
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-site-"));
+  const out = testDir("ccb-site-");
   buildSite([out]);
   const probe = `
     const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
@@ -106,8 +108,7 @@ test("the built site renders, clicks, and seeks its scenario with no server", ()
        ansi:first.ansi(), refused, copied}));
     process.exit(0);
   `;
-  const printed = probed(probe);
-  fs.rmSync(out, { recursive: true, force: true });
+  const printed = await probed(probe);
   const r = JSON.parse(printed.trim().split("\n").pop()!);
   expect(r.ansi).toContain("fix-cache-timer");
   expect(r.cold).toContain("~/c/tidepool");
@@ -318,11 +319,10 @@ describe("the dev server", () => {
 
 // [LAW:behavior-not-structure] Drive the public guide against the actual
 // downloads. A page may serve the right JSON5 and still show the previous bar.
-function probeGuide(...scenarios: string[]) {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-guide-"));
-  try {
-    buildSite([out]);
-    const harness = `
+async function probeGuide(...scenarios: string[]) {
+  const out = testDir("ccb-guide-");
+  buildSite([out]);
+  const harness = `
       import assert from "node:assert/strict";
       import { unzipSync, strFromU8 } from "fflate";
       import { readFileSync } from "node:fs";
@@ -346,17 +346,14 @@ function probeGuide(...scenarios: string[]) {
         }
       };
       guide.scenario.pause();
-    `;
-    // [LAW:no-ambient-temporal-coupling] Independent visits share the built
-    // guide but start with their own session state and probe deadline.
-    for (const scenario of scenarios) probed(harness + scenario + "\nprocess.exit(0);\n");
-  } finally {
-    fs.rmSync(out, { recursive: true, force: true });
-  }
+  `;
+  // [LAW:no-ambient-temporal-coupling] Independent visits share the built
+  // guide but each starts with its own session state.
+  for (const scenario of scenarios) await probed(harness + scenario + "\nprocess.exit(0);\n");
 }
 
 test("a visitor can compare sessions, edit and export the running guide's configuration", () => {
-  probeGuide(`
+  return probeGuide(`
       const click = async (display, name) => {
         const item = display.lines.flat().find(c => c.link && c.runs.map(r => r.text).join("").trim() === name);
         assert.ok(item, "no " + name + " on " + text(display));
@@ -452,7 +449,7 @@ test("a visitor can compare sessions, edit and export the running guide's config
 });
 
 test("plugin files update the bar and travel with the applied configuration", () => {
-  probeGuide(`
+  return probeGuide(`
       for (const [name, files] of Object.entries(examples.plugins)) {
         guide.installPlugin(name, files);
         for (const [filename, text] of Object.entries(files)) assert.equal(text, example("plugins/"+name+"/"+filename));
@@ -512,7 +509,7 @@ test("plugin files update the bar and travel with the applied configuration", ()
 });
 
 test("Inspect traces plain, wrapped and live readings to portable placements independently of links", () => {
-  probeGuide(`
+  return probeGuide(`
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     const readings = frame => [...new Set(frame.fragments.flat().map(part=>part.reading).filter(Boolean))];
     const raw = {segments:{sample:{template:"one identical long value across wrapped lines"}},
@@ -594,7 +591,7 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
 });
 
 test("motion and Inspect use the same committed xterm columns, including the overwritten edge", () => {
-  probeGuide(`
+  return probeGuide(`
     import xterm from "@xterm/xterm";
     import unicode from "@xterm/addon-unicode-graphemes";
     import { tsImport } from "tsx/esm/api";
@@ -687,7 +684,7 @@ test("motion and Inspect use the same committed xterm columns, including the ove
 });
 
 test("one xterm keeps a multiline draft, caret and live actions through overlapping logs and reflow", () => {
-  probeGuide(`
+  return probeGuide(`
     import xterm from "@xterm/xterm";
     import unicode from "@xterm/addon-unicode-graphemes";
     import { tsImport } from "tsx/esm/api";
@@ -882,7 +879,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
 });
 
 test("the exported supervisor keeps controls and startup evidence when its port is taken", () => {
-  probeGuide(`
+  return probeGuide(`
     import { spawn, execFile } from "node:child_process";
     import { createServer } from "node:net";
     import { once } from "node:events";
@@ -947,7 +944,7 @@ test("the exported supervisor keeps controls and startup evidence when its port 
 });
 
 test("a stopped Qwen worker loses the draft, retains reported usage and cannot finish over the next turn", () => {
-  probeGuide(`
+  return probeGuide(`
     import { tsImport } from "tsx/esm/api";
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     const { Engine, modelRequirement } = await tsImport("./site/ui/engine.ts",import.meta.url);
@@ -1116,7 +1113,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
 });
 
 test("the project serves the saved editor, probes before xterm loads and exports the last complete edit", () => {
-  probeGuide(`
+  return probeGuide(`
     import { tsImport } from "tsx/esm/api";
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     const { route, Service } = await import("./examples/plugins/service/app.mjs");
