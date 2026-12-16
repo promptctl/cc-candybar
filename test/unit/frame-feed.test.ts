@@ -611,11 +611,54 @@ describe("feed delivery", () => {
     expect(shown(pane)).toBeUndefined();
     took([frame(S, "two", "small", 2)]);
     writes[1]!(true);
+    // A new offer of the original bytes still needs a write after "two".
+    took([frame(S, "one", "small", 3)]);
+    expect(writes).toHaveLength(3);
     writes[0]!(true);
     expect(shown(pane)).toBe("two");
     expect(shown(status)).toBe("small");
+    writes[2]!(true);
+    expect(shown(pane)).toBe("one");
     leave();
     expect(shown(pane)).toBeUndefined();
+  });
+
+  test("a hidden write changes deduplication but only a visible offer changes the picture", () => {
+    const { feeds, took } = rig();
+    let shown = true;
+    const viewer = subscriber("pane");
+    const pane = { ...viewer.sub, drawing: () => shown };
+    feeds.subscribe(S, pane);
+    const picture = () => feeds.displayed(S, pane)?.rows[0]?.runs[0]?.text;
+    took([frame(S, "first")]);
+    shown = false;
+    took([frame(S, "second")]);
+    expect(picture()).toBe("first");
+    shown = true;
+    took([frame(S, "second")]);
+    expect(picture()).toBe("second");
+    expect(viewer.sent).toHaveLength(2);
+  });
+
+  test("identical pending and confirmed bytes can carry a new placement", () => {
+    const { feeds, took } = rig();
+    const pane = deferredSubscriber("pane");
+    feeds.subscribe(S, pane.sub);
+    const key = Symbol("placement");
+    const offer = (id: number) => {
+      const pushed = frame(S, "same", null, id);
+      if (pushed.frame.kind === "drawn")
+        Object.assign(pushed.frame.bar.rows[0]!.runs[0]!, { [key]: id });
+      took([pushed]);
+    };
+    const shown = () => feeds.displayed(S, pane.sub)?.rows[0]?.runs[0];
+    offer(1);
+    offer(2);
+    pane.finish(true);
+    expect(shown()).toMatchObject({ [key]: 2 });
+    offer(3);
+    expect(shown()).toMatchObject({ [key]: 3 });
+    expect(pane.sent).toHaveLength(1);
   });
 
   test("a hot viewer replacement receives the same signed bytes without another draw", async () => {
@@ -1073,6 +1116,7 @@ test("measuring a window receives changed frames while display receipts and even
   const unchanged = frame(S, "menu closed", null, 3, [event]);
   took([first, second, unchanged]);
   expect(measure.sent).toHaveLength(2);
+  expect(feeds.displayed(S, measure.sub)).toBeUndefined();
   expect(settled).toEqual([
     [first, false],
     [second, false],

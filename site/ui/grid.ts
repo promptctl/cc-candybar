@@ -49,37 +49,35 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
     for (const text of written) ends.push((length += text.length));
     let offset = 0,
       i = 0;
-    const columns = [0];
-    for (let from = 0; from < row.length; from++) {
+    const widths = runs.map(() => 0);
+    // [LAW:one-source-of-truth] Walk the same occupied intervals as
+    // xterm's translateToString. A widened cell owns its trailing column.
+    for (let from = 0; from < row.length; ) {
       const cell = row.getCell(from)!;
       const text = cell.getChars();
-      if (!text) continue;
+      if (!text) {
+        from++;
+        continue;
+      }
       // DECAWM is off. Only the last column can be overwritten. Align its
       // final write from the right, since trailing wide characters may be
       // refused. No discarded write contributes a glyph or a hit target.
-      if (from === cols - 1 && offset + text.length < length) {
-        const end = written.join("").lastIndexOf(text);
-        if (end < offset) throw Error("Terminal edge differs from its ANSI frame");
-        while (offset < end) {
-          columns.push(from);
-          offset++;
-        }
-      }
+      if (from === cols - 1 && offset + text.length < length) offset = written.join("").lastIndexOf(text);
       while (offset >= ends[i]!) i++;
       const run = runs[i]!;
       const to = from + cell.getWidth();
       line.push({ row: y, offset, from, to, text, run });
       offset += text.length;
-      for (let j = 0; j < text.length; j++) columns.push(to);
+      widths[i]! += cell.getWidth();
+      from = to;
     }
-    // A trailing wide glyph may not fit even when the last cell is empty.
-    const at = (run: number) => (run ? columns[Math.min(ends[run - 1]!, offset)]! : 0);
     function place(groups: readonly (Cell | Fragment)[]) {
-      let end = 0;
+      let x = 0,
+        run = 0;
       for (const group of groups) {
-        const start = end;
-        end += group.runs.length;
-        const rect = extent(y, at(start), at(end));
+        const start = x;
+        for (let n = 0; n < group.runs.length; n++) x += widths[run++]!;
+        const rect = extent(y, start, x);
         boxes.set(group, { left: rect.x, width: rect.w, top: rect.y, height: rect.h });
       }
     }

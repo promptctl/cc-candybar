@@ -633,13 +633,14 @@ test("motion and Inspect use the same committed xterm columns, including the ove
     for(const [texts,ansi,shown] of [
       [["123456","👩‍💻"],"123456👩‍💻","123456👩‍"],
       [["12345","👩‍💻","Q"],"12345👩‍💻Q","12345👩‍Q"],
+      [["👩‍💻","1234界́"],"👩‍💻1234界́","👩‍💻123́"],
       [["a\u00adb","X"],"abX","abX"],
     ]){
       const groups=texts.map(text=>({runs:[{text,clickable:false,attrs:[],[part]:{kind:"body",key:text}}]}));
       const result=await write({lines:[groups],fragments:[groups],ansi:()=>ansi+"\\n"});
       assert.equal(result.picture.lines[0].map(g=>g.text).join(""),shown);
       assert.equal(result.picture.placements.size,groups.length);
-      assert.equal(result.map.boxes.get(groups[1]).left,texts[0]==="a\u00adb"?2:texts[0].length);
+      assert.equal(result.map.boxes.get(groups[1]).left,result.picture.placements.get(texts[1]).spans[0].from);
     }
     term.dispose();
   `);
