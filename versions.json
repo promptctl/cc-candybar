@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "35ffbab0146cbfbac0f9f9b9c4c439d058b108e3",
+      "timestamp": "2026-12-16T23:07:51.912Z",
+      "commits": [
+        {
+          "sha": "35ffbab0146cbfbac0f9f9b9c4c439d058b108e3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T16:05:11-07:00",
+          "message": "ci: deal the worker tier's files to its shards by recorded time, and fail a run in which a file did not run exactly once (#1143)\n\n* ci: fail the gate's report on a file with no record or more than one\n\nA job's reporter counts the files that job was handed, so nothing in the\ngate noticed a file of a run that no job ran, or that two did: the report\nfailed only on a run with no records at all, and summed a repeated file\nas two.\n\nThe report now lists each run's files by Jest's own search under the run's\nconfig and holds the joined records to them. A selected file with no\nrecord in its run, or more than one, is named in the report and fails it,\nafter the report is written.\n\n* ci: deal and start the worker tier's files by recorded time\n\nJest's own sequencer deals files to shards by a hash of the path, in\nshards of equal count, and starts a job's files by size where it holds\nno time for them, which is every CI job. Twenty of the tier's files hold\ntwo fifths of its time, so equal counts were several-fold unequal work:\none shard's ordinary time straddled its job's limit while others\nfinished in a third of it.\n\nThe tier's sequencer now deals by weight, heaviest first to the shard\nthat is lightest so far, and starts each job's files longest first. A\nweight is the least a passed run of the file took over several runs of\nmain, kept in a generated table (`pnpm test:weights`). A file the table\ndoes not hold weighs the table's middle weight and is dealt like any\nother. Each job's log says which deal ran and what it was handed.\n\n* ci: keep Jest's start order, and go by weight only where it holds no time\n\nThe worker tier's sequencer re-sorted every file by one number: the time\nJest's cache holds for it, or else its weight. A cached time is the local\nmachine's milliseconds and a weight is a fast CI runner's, so that sort\ncompared two machines. It also took a file that failed last time out of\nfirst place in a local run, which nothing asked for.\n\nJest's order now stands. The files it holds no time for, which it orders\nby size, start heaviest first among themselves in the places it gave\nthem, and a timed file is never moved. A CI job holds no time for any\nfile, so it starts its files heaviest first, as it did.\n\nThe order is `startOrder` in scripts/lib/shard-weights.cjs, over entries\nthat say whether a file is timed and never what the time is. It and the\ndeal share one heaviest-first comparison.\n\n* ci: name a test file in one place, as the records name it\n\n`recordOf`, the reporter's list of lost files, `selectedFiles` and the\nworker tier's sequencer each computed a file's path from the root, and\nthe sequencer alone rewrote its separators. The weights' table is keyed\nby the names the records hold and the sequencer looks files up in it, so\nthose have to be one rule: where two disagree every file reads as\nunweighed and the deal goes by count, and nothing fails.\n\n`fileOf` in scripts/lib/test-records.cjs is that rule, the one the\nrecords already use, and all four call it. No record, table key or\nreport line changes.\n\n* ci: fail the report on a file whose one record is of a file that never ran\n\nThe completeness check counted a file's records, so a file whose one\nrecord is `never-ran` passed it, and a case pinned that. The report's own\nheader says it fails on a file no job ran.\n\nA selected file now passes only when its run holds exactly one record of\nit and that record is of a file that ran. Every other file is named with\nwhat its run holds of it, how many records that ran and how many that\nnever ran, so a file handed to two jobs, one of which lost it, is named\ntoo. What a file that ran did, failed and skipped included, stays Jest's\nexit code to judge.\n\nNo CI run holds a never-ran record today, so no current verdict changes.\n\n* ci: parse a records file in one place\n\nThe report and the weights' generator each carried the same four lines\nthat turn a records file's text into records. `parseRecords` in\nscripts/lib/test-records.cjs, the module that owns the record, is that\nparse, and both call it. Each script still reads its own file and says\nwhat a missing one means there.\n\n* test: draw the deal's lists from the shared seeded generator\n\nThe unit file wrote its own generator, whose first values follow a small\nseed so closely that it spent two draws to get past them. The lists now\ndraw from `seededRng` and `drawInt` (test/helpers/seeded-trees.ts), which\nthe colour properties already use and which has no such start. The seeds\nand the bounds of the case that the lists are not empty ones are as they\nwere.\n\n* docs: name the deal's rule in its comment\n\n`deal` is longest-processing-time-first (LPT) scheduling. Its comment\nsays so, and says what the heaviest-first order bounds: no shard ends\nheavier than another by more than its own lightest entry, and the\nheaviest is within 4/3 of the least any deal could make it."
+        }
+      ]
+    },
+    {
       "version": "pr-1138",
       "ref": "refs/pull/1138/merge",
       "sha": "1306c8b124f87a4e6c3cdc6ef32703456ba66ce2",
@@ -69,21 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:19:48-07:00",
           "message": "fix(window): draw the frame ring from the run's own box, as encircle does\n\nWhile the canvas paints a bar, each run holds an inline block that reserves\nits measured advance, and that block is taller than the run's text box.\nWebKit draws an outline around a run's descendants as well as the run, so\nat double display scale a framed run's ring sat one device pixel outside\nits fill. The encircled run already draws its ring as an inset shadow,\nwhich takes the run's own box in both draws. The frame now shares that\nrule.\n\nThe glyph comparison now runs for both rings. Its document states its own\nCanvas instead of following the machine's appearance, and the ring's ink\ndiffers from its paper, so a ring that moved or went missing changes\npixels wherever the comparison runs.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29",
-      "timestamp": "2026-12-16T22:28:18.115Z",
-      "commits": [
-        {
-          "sha": "4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-16T22:26:05Z",
-          "message": "chore(release): set `package.json` to 1.287.3\n\n## [1.287.3](https://github.com/promptctl/cc-candybar/compare/v1.287.2...v1.287.3) (2026-12-16)\n\n### Bug Fixes\n\n* say on every bar when a settings restoration fails again ([#1137](https://github.com/promptctl/cc-candybar/issues/1137)) ([05157ae](https://github.com/promptctl/cc-candybar/commit/05157ae82b5978ba15c2a9e6c65efe032bcee49f))\n"
         }
       ]
     },
