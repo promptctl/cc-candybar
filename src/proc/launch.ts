@@ -1318,7 +1318,7 @@ const STDERR_NAME: Record<Warning["level"], string> = {
 
 // A process main's sink: its stderr is its own terminal's. Like every sink it
 // says what `warningOf` gives it, and a refused signal's message already names
-// its cause. Node's `emitWarning` throws at an Error of another realm.
+// its cause.
 export const warnOnStderr = (change: WarningChange): void => {
   const { level, message } = warningOf(change);
   process.emitWarning(message, STDERR_NAME[level]);
