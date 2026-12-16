@@ -34,6 +34,20 @@ const NO_TEST_MESSAGE = "Your test suite must contain at least one test.";
  * @typedef {RanRecord | NeverRanRecord} FileRecord
  */
 
+/**
+ * [LAW:one-source-of-truth] A test file's name: its path from the root, as the
+ * platform writes it. A record carries it, the worker tier's weights are keyed
+ * by it and looked up by it, and a run's selection is held to its records by
+ * it. A second rule that disagreed with this one would fail nothing: every file
+ * would read as unweighed and the deal would go by count.
+ * @param {string} rootDir
+ * @param {string} testPath the file's absolute path
+ * @returns {string}
+ */
+function fileOf(rootDir, testPath) {
+  return path.relative(rootDir, testPath);
+}
+
 /** @param {string} file path relative to the repository root @returns {string} */
 function layerOf(file) {
   const [root, layer, child] = file.split(path.sep);
@@ -80,7 +94,7 @@ function caseRecord(test) {
  * @returns {RanRecord}
  */
 function recordOf(result, rootDir, run) {
-  const file = path.relative(rootDir, result.testFilePath);
+  const file = fileOf(rootDir, result.testFilePath);
   const cases = result.testResults.map(caseRecord);
   // Jest counts a failing test by its status, so a skipped case with a failing hook
   // contributes the failure recorded on the case.
@@ -235,6 +249,7 @@ function renderSummary({ layers, runs, wallMs, notPassed }) {
 }
 
 module.exports = {
+  fileOf,
   layerOf,
   missingRuns,
   neverRan,

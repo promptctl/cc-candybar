@@ -11,11 +11,11 @@
 // (scripts/test-report.mjs).
 
 const fs = require("node:fs");
-const path = require("node:path");
 
 const Sequencer = require("@jest/test-sequencer").default;
 
 const { WEIGHTS_FILE, deal, parseWeights, startOrder, weigher } = require("../scripts/lib/shard-weights.cjs");
+const { fileOf } = require("../scripts/lib/test-records.cjs");
 
 const weights = parseWeights(fs.readFileSync(WEIGHTS_FILE, "utf8"));
 const weightOf = weigher(weights);
@@ -23,18 +23,12 @@ const weightOf = weigher(weights);
 /** @typedef {Parameters<Sequencer["shard"]>[0][number]} Test */
 
 /**
- * A test's file as the table names it: its path from the root, with forward
- * slashes.
- * @param {Test} test
- */
-const fileOf = (test) => path.relative(test.context.config.rootDir, test.path).split(path.sep).join("/");
-
-/**
- * A test as the deal and the start order take it.
+ * A test as the deal and the start order take it. Its file is named as the
+ * records name it, which is how the table is keyed.
  * @param {Test} test
  */
 const weighed = (test) => {
-  const file = fileOf(test);
+  const file = fileOf(test.context.config.rootDir, test.path);
   return { file, weight: weightOf(file), test };
 };
 

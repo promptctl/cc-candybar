@@ -12,7 +12,9 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { promisify } from "node:util";
 
-const { REPO } = createRequire(import.meta.url)("./repo.cjs");
+const require = createRequire(import.meta.url);
+const { REPO } = require("./repo.cjs");
+const { fileOf } = require("./test-records.cjs");
 
 /**
  * @param {string} run
@@ -26,5 +28,5 @@ export async function selectedFiles(run) {
     ["--config", `jest.${run}.config.js`, "--listTests", "--json"],
     { cwd: REPO },
   );
-  return /** @type {string[]} */ (JSON.parse(stdout)).map((file) => path.relative(REPO, file));
+  return /** @type {string[]} */ (JSON.parse(stdout)).map((file) => fileOf(REPO, file));
 }
