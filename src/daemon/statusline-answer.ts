@@ -305,6 +305,7 @@ export async function answerStatusline(
         kind: "context",
         context: req,
         worldState: collector.documentOf(session),
+        ...(startup && { startup }),
       }));
       configured = await host.answer(context);
       if (!closing.aborted) {

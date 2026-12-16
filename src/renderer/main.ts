@@ -826,11 +826,7 @@ function build(
     holdClickError(sessionState, session, reason, now());
   const acts = new ActsOnTheirWay(mint, actFailed);
   const navigationHistory = new NavigationHistory(new StoredMoves());
-  // [LAW:nothing-unseen] Log the one-shot's actual decisions, including
-  // direct presentation and interruption, without logging each sample.
-  const worldStates = new WorldStates((session, event) =>
-    log("info", `juiced startup sid=${JSON.stringify(session)} ${event}`),
-  );
+  const worldStates = new WorldStates(log);
   const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
       clock: time.clock,

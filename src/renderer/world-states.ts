@@ -13,10 +13,12 @@ import type { WorldState } from "../facts/world-state.js";
 import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
 import type { Frame } from "../render/frame.js";
 import type { Readings } from "../utils/instant.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import { textHash } from "../utils/seed.js";
 import {
   drawStartup,
   type Startup,
+  type StartupChange,
   type StartupEvent,
   type StartupView,
 } from "./juiced-startup.js";
@@ -50,12 +52,7 @@ export class WorldStates {
     deep: false,
   });
 
-  constructor(
-    private readonly startupEvent?: (
-      session: SessionId,
-      event: StartupEvent | "admitted",
-    ) => void,
-  ) {}
+  constructor(private readonly log: DaemonLogger) {}
 
   open(
     context: CheckedRenderRequest,
@@ -85,23 +82,35 @@ export class WorldStates {
     runInAction(() =>
       this.live.set(session, { context, request, document: next, startup }),
     );
-    if (startup !== held?.startup) this.startupEvent?.(session, "admitted");
+    if (startup !== held?.startup) this.startupEvent(session, "admitted");
   }
 
-  // [LAW:single-enforcer] Only the session admitted by the host can play
-  // startup. Commit the renderer's own observation without waking a view.
-  presentStartup(
+  sampleStartup(
     session: SessionId,
     frame: Frame,
     view: StartupView,
     readings: Readings,
-  ): Frame {
+  ): { frame: Frame; change?: StartupChange } {
     const startup = this.require(session).startup;
-    if (startup === undefined) return frame;
-    const drawn = drawStartup(startup.state, frame, view, readings);
-    startup.state = drawn.next;
-    if (drawn.event) this.startupEvent?.(session, drawn.event);
-    return drawn.frame;
+    return startup
+      ? drawStartup(startup.state, frame, view, readings)
+      : { frame };
+  }
+
+  // [LAW:effects-at-boundaries] A receipt can advance only the admission
+  // it sampled. Two draws may have seen the same ready state before delivery.
+  acceptStartup(session: SessionId, { from, next, event }: StartupChange): void {
+    const startup = this.live.get(session)?.startup;
+    if (startup?.state !== from) return;
+    startup.state = next;
+    this.startupEvent(session, event);
+  }
+
+  private startupEvent(
+    session: SessionId,
+    event: StartupEvent | "admitted",
+  ): void {
+    this.log("info", `juiced startup sid=${JSON.stringify(session)} ${event}`);
   }
 
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.

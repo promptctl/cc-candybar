@@ -1694,16 +1694,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         }
       }
       const host = renderers.get(nameOf(session))?.renderer ?? first;
-      // [LAW:no-ambient-temporal-coupling] Offer a fresh startup only to the
-      // renderer selected after config, including a Juiced WebKit engine.
-      if (
-        host === first &&
-        (!startup || turn.kind === "threw" || turn.configFailure !== undefined)
-      )
-        return { host, configured: turn };
+      if (host === first) return { host, configured: turn };
       const configured = await host.answer(() => {
         // An overlapping request may change both origin and stamp. Admit the
         // pair in the new owner's mailbox slot, while it still owns the route.
+        // The fresh request's startup follows this same engine handoff.
         if (!serving()) return failureOf(new DaemonClosing("render"));
         const live = collector.currentSession(session);
         return live && nameOf(session) === host.name

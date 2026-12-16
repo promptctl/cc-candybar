@@ -1675,6 +1675,26 @@ describe("a statusline request for a bar a lane draws", () => {
     return drawn.frame.bar;
   };
 
+  test("a rejected Juiced offer leaves startup ready for the first accepted frame", async () => {
+    const t = renderer();
+    const context = wheeling("juiced", { transitions: true, effect: "none" });
+    answered(await configure(t, context, true));
+    answered(await followFeed(t.r));
+    const events = () =>
+      t.logged
+        .filter((line) => line.includes("juiced startup"))
+        .map((line) => line.split(" ").at(-1));
+    const offered = await dueFrame(t.r);
+    expect(textOf(offered.bar)).not.toContain("alpha");
+    answered(await done(t.r, { session: SESSION, id: offered.receipt }, false));
+    expect(events()).toEqual(["admitted"]);
+
+    const firstShown = await dueFrame(t.r, 1.4);
+    expect(textOf(firstShown.bar)).toBe(textOf(offered.bar));
+    answered(await done(t.r, { session: SESSION, id: firstShown.receipt }, true));
+    expect(events()).toEqual(["admitted", "started"]);
+  });
+
   test("Juiced assembles once, keeps current readings and returns to its still cadence", async () => {
     const t = renderer();
     const hook = rigHook();
@@ -1751,8 +1771,10 @@ describe("a statusline request for a bar a lane draws", () => {
         let next = t.parts.feeds.next();
         next !== null && next <= elapsed;
         next = t.parts.feeds.next()
-      )
+      ) {
         frame = await dueFrame(t.r, next);
+        answered(await done(t.r, { session: SESSION, id: frame.receipt }, true));
+      }
       if (!frame) throw new Error("the feed did not draw by " + elapsed);
       return frame;
     };

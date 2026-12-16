@@ -59,6 +59,7 @@ import {
 import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
 import type { WorldStates } from "./world-states.js";
+import { startupViewOf } from "./juiced-startup.js";
 import { isPending } from "../utils/outcome.js";
 import {
   declaredLane,
@@ -1049,27 +1050,16 @@ export function drawRender(
       geometry,
       readings,
     );
-  // [LAW:dataflow-not-control-flow] Session startup sees which presentation
-  // the draw can actually show. A polling fallback for configured Juiced
-  // lets the visible feed decide when the assembly begins.
   const live = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
-  const passiveJuiced =
-    declared.lane === "statusline" &&
-    (drawing.by === "request" || drawing.surface === "window");
-  const body = passiveJuiced
-    ? live
-    : parts.worldStates.presentStartup(
-        sessionId,
-        live,
-        declared.lane !== "statusline"
-          ? "other-renderer"
-          : !effective.transitions
-            ? "disabled"
-            : panel || drawnBy !== "juiced" || !feeds.statusline.shown
-              ? "unseen"
-              : "juiced",
-        readings,
-      );
+  const { frame: body, change: startup } = parts.worldStates.sampleStartup(
+    sessionId,
+    live,
+    startupViewOf(drawing, declared.lane, effective.transitions, {
+      visible: drawnBy === "juiced" && feeds.statusline.shown,
+      covered: Boolean(panel),
+    }),
+    readings,
+  );
   const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its
   // plus-joined names. A still selection has no loop clock.
@@ -1219,6 +1209,7 @@ export function drawRender(
       // [LAW:no-ambient-temporal-coupling] Only active session reels need
       // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
       transition: shown?.usesSessionClock && record ? record : undefined,
+      startup,
       target,
       frame: {
         config,
@@ -1475,8 +1466,8 @@ export interface Delivery {
 
 export type PrepareDelivery = (delivery: Delivery) => EffectId;
 
-// [LAW:single-enforcer] Only the current surface's accepted receipt may
-// commit the renderer's layout or answer its session's click error.
+// [LAW:single-enforcer] The accepted receipt commits the layout, startup
+// observation and any answered click error.
 export function deliver(
   parts: RendererParts,
   delivery: Delivery,
@@ -1484,6 +1475,8 @@ export function deliver(
   const { candidate, clickShown } = delivery;
   const accepted = parts.renderCache.acceptFrame(delivery.order, candidate);
   if (accepted === null) return null;
+  if (candidate.startup)
+    parts.worldStates.acceptStartup(candidate.session, candidate.startup);
   if (clickShown !== null)
     answeredClickError(parts.sessionState, candidate.session, clickShown);
   return accepted;

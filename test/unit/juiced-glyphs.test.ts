@@ -157,17 +157,16 @@ test("startup waits for a pending fit and late labels use its existing deadline"
   const pending = { ...bar(), pending: ["reading"] };
   expect(drawStartup(ready, pending, "juiced", at(0))).toEqual({
     frame: pending,
-    next: ready,
   });
   const first = drawStartup(ready, bar("A fitted label"), "juiced", at(900));
-  expect(first.event).toBe("started");
+  expect(first.change?.event).toBe("started");
   expect(textOf(first.frame)).not.toBe("A fitted label");
   const updated = bar("A fitted label", "A later label");
-  const playing = drawStartup(first.next, updated, "juiced", at(1020));
+  const playing = drawStartup(first.change!.next, updated, "juiced", at(1020));
   expect(playing.frame.motion).toBe("moves");
   expect(textOf(playing.frame)).not.toContain("A later label");
-  const settled = drawStartup(playing.next, updated, "juiced", at(1450));
-  expect(settled.event).toBe("settled");
+  const settled = drawStartup(first.change!.next, updated, "juiced", at(1450));
+  expect(settled.change?.event).toBe("settled");
   expect(settled.frame).toBe(updated);
   expect(settled.frame.nextChange).toBe(Infinity);
 });
@@ -175,22 +174,45 @@ test("startup waits for a pending fit and late labels use its existing deadline"
 test("an empty fit settles directly once its sources have answered", () => {
   const empty = bar();
   const observed = drawStartup(ready, empty, "juiced", at(0));
-  expect(observed.event).toBe("empty");
+  expect(observed.change?.event).toBe("empty");
   const later = bar("Shown after startup");
-  expect(drawStartup(observed.next, later, "juiced", at(100)).frame).toBe(
-    later,
-  );
+  expect(
+    drawStartup(observed.change!.next, later, "juiced", at(100)).frame,
+  ).toBe(later);
+});
+
+test("a fitted blank and a divider keep their paint without using a startup beat", () => {
+  const blank = {
+    text: "  ",
+    bg: "#242348",
+    [partKey]: { kind: "body", key: "blank" } as const,
+  };
+  const divider = {
+    text: "\ue0b0",
+    fg: "#242348",
+    [partKey]: { kind: "join", left: "blank" } as const,
+  };
+  const live = bar("One label");
+  const row = live.rows[0]!;
+  const body = fitted([{ ...row, runs: [...row.runs, blank, divider] }]);
+  const first = drawStartup(ready, body, "juiced", at(0));
+  expect(first.frame.rows[0]?.runs.slice(-2)).toEqual([blank, divider]);
+  const settled = drawStartup(first.change!.next, body, "juiced", at(550));
+  expect(settled.change?.event).toBe("settled");
+  expect(settled.frame).toBe(body);
 });
 
 test("covering an active startup ends it without replay on uncover", () => {
   const body = bar("First", "Second");
-  const waiting = drawStartup(ready, body, "unseen", at(0));
-  expect(waiting.frame).toBe(body);
-  const first = drawStartup(waiting.next, body, "juiced", at(120));
-  expect(first.event).toBe("started");
-  const covered = drawStartup(first.next, bar(), "unseen", at(200));
-  expect(covered.event).toBe("interrupted");
-  expect(drawStartup(covered.next, body, "juiced", at(300)).frame).toBe(body);
+  const waiting = drawStartup(ready, body, "covered", at(0));
+  expect(waiting).toEqual({ frame: body });
+  const first = drawStartup(ready, body, "juiced", at(120));
+  expect(first.change?.event).toBe("started");
+  const covered = drawStartup(first.change!.next, bar(), "covered", at(200));
+  expect(covered.change?.event).toBe("interrupted");
+  expect(
+    drawStartup(covered.change!.next, body, "juiced", at(300)).frame,
+  ).toBe(body);
 });
 
 test.each(["disabled", "other-renderer"] as const)(
@@ -198,7 +220,9 @@ test.each(["disabled", "other-renderer"] as const)(
   (view) => {
     const body = bar("Stays steady");
     const observed = drawStartup(ready, body, view, at(0));
-    expect(observed.event).toBe(view);
-    expect(drawStartup(observed.next, body, "juiced", at(50)).frame).toBe(body);
+    expect(observed.change?.event).toBe(view);
+    expect(
+      drawStartup(observed.change!.next, body, "juiced", at(50)).frame,
+    ).toBe(body);
   },
 );
