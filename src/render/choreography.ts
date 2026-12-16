@@ -80,7 +80,8 @@ function wave(
   }
   return groups.map(({ members, d }) => ({
     members,
-    delay: d ? Math.round((span * d) / groups.at(-1)!.d) : 0,
+    // Keep a positive distance distinct from the strike on very long rows.
+    delay: d ? Math.ceil(span * (d / groups.at(-1)!.d)) : 0,
   }));
 }
 
@@ -165,20 +166,40 @@ export function choreograph(
   const exits = new Map<Section, Beat>();
   const entrances = new Map<Section, Beat>();
 
-  // Compress the spread under the first landing when there is also room
-  // elsewhere. Its latest possible arrival (245+180+75+120) still overlaps
-  // the last independent exit (at least 185+410+55).
-  const outside = outgoing.filter((s) => !first.includes(s));
+  // [LAW:one-source-of-truth] All exits ride one wave. A wrapped landing
+  // can cover both ends of the bar and leave only the middle independent.
+  // In that case keep the impact order, then let the middle take longer to
+  // break. The last 10ms of impacts + 50ms break + 20ms gap fit within its
+  // 100ms release, so arrival and departure still overlap.
   const windup = pick(185, 245);
-  const departures = [
-    ...wave(first, origin, outside.length ? 180 : 410, pick),
-    ...wave(outside, origin, 410, pick),
-  ];
+  const span = 410;
+  const departures = wave(outgoing, origin, span, pick);
+  const independent = departures.findLast((g) =>
+    g.members.some((s) => !first.includes(s)),
+  );
+  const blocked = departures.findLast((g) =>
+    g.members.some((s) => first.includes(s)),
+  );
+  const tight =
+    independent && blocked && independent.delay - blocked.delay < 180;
+  function impactDelay(delay: number) {
+    if (!tight || independent.delay === span || delay === 0) return delay;
+    const at = independent.delay;
+    return Math.round(
+      delay <= at
+        ? ((span - 10) * delay) / at
+        : span - (10 * (span - delay)) / (span - at),
+    );
+  }
   for (const { members, delay } of departures) {
-    const impact = windup + delay;
+    const impact = windup + impactDelay(delay);
     const start = delay === 0 ? 0 : impact - pick(165, windup);
-    const end = impact + pick(55, 75);
-    for (const section of members) exits.set(section, { start, impact, end });
+    const rupture = pick(55, 75);
+    for (const section of members) {
+      const end =
+        impact + (tight ? (first.includes(section) ? 50 : 100) : rupture);
+      exits.set(section, { start, impact, end });
+    }
   }
 
   // [LAW:single-enforcer] Reserve a gap after the last underlying exit.
@@ -192,7 +213,8 @@ export function choreograph(
     return clear;
   };
   const firstClear = Math.max(0, ...first.map((s) => exits.get(s)!.end));
-  const startAt = firstClear + (outgoing.length ? pick(40, 120) : 0);
+  const startAt =
+    firstClear + (tight ? 20 : outgoing.length ? pick(40, 120) : 0);
   for (const { members, delay } of wave(
     incoming,
     origin,

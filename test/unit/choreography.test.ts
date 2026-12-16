@@ -120,6 +120,17 @@ test("fractional xterm cells share an edge even when multiplying and adding roun
   expect(keysAt(plan, entrances(plan)[0]!.start)).toEqual(["a", "b"]);
 });
 
+test("a fractional width far along the row keeps the same physical edges", () => {
+  const grid = (label: string) =>
+    inCells(
+      pictureOf([
+        { runs: [body("padding", " ".repeat(100)), body("reading", label)] },
+      ]),
+      (y, x, to) => ({ x: x * 8.1, y, w: (to - x) * 8.1, h: 1 }),
+    );
+  expect(choreograph(grid("09"), grid("界"), 5, new Set()).duration).toBe(0);
+});
+
 test("diagnostic paint without a placement still owns its cells in both directions", () => {
   const warning = inCells(
     pictureOf([{ runs: [{ text: "Error", attrs: [], clickable: false }] }]),
@@ -155,6 +166,29 @@ test("a wide label splitting or forming keeps the cascade across its width", () 
   expect(Math.max(...starts) - Math.min(...starts)).toBeGreaterThan(250);
   expect(Math.max(...impacts) - Math.min(...impacts)).toBeGreaterThan(100);
 });
+
+test.each([
+  ["abc........z", "xx", 0xfffffffe],
+  ["abcde", "xxxx", 0xffffffff],
+  ["a.b......c", "x........x", 0],
+] as const)(
+  "one impact crosses %s in spatial order and still interleaves",
+  (old, next, seed) => {
+    const plan = choreograph(bar(old), bar(next), seed);
+    const fromOrigin = (cue: Cue) =>
+      Math.abs(cue.section.boxes[0]!.x + 0.5 - plan.origin!.x);
+    const ordered = exits(plan).sort((a, b) => fromOrigin(a) - fromOrigin(b));
+    const impacts = ordered.map((c) => c.impact);
+    expect(impacts).toEqual([...impacts].sort((a, b) => a - b));
+    expect(impacts.at(-1)).toBeGreaterThan(impacts[0]!);
+    const entry = entrances(plan)[0]!;
+    expect(
+      ordered.some(
+        (c) => Math.max(c.start, entry.start) < Math.min(c.end, entry.end),
+      ),
+    ).toBe(true);
+  },
+);
 
 test("vacant slots receive the wave from the first actual strike", () => {
   const plan = choreograph(bar("...ab"), bar("xyz"), 0xffffffff);

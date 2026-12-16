@@ -74,8 +74,8 @@ function sameSpace(a: Section, b: Section) {
       return (
         !difference(x, other.x) &&
         !difference(y, other.y) &&
-        !difference(w, other.w) &&
-        !difference(h, other.h)
+        !difference(x + w, other.x + other.w) &&
+        !difference(y + h, other.y + other.h)
       );
     })
   );
