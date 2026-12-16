@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "880e46dad8e32fd2c8c53dfa75c4422e04c7491b",
-      "timestamp": "2026-12-16T18:16:42.190Z",
-      "commits": [
-        {
-          "sha": "880e46dad8e32fd2c8c53dfa75c4422e04c7491b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-16T18:15:10Z",
-          "message": "chore(release): set `package.json` to 1.285.2\n\n## [1.285.2](https://github.com/promptctl/cc-candybar/compare/v1.285.1...v1.285.2) (2026-12-16)\n\n### Bug Fixes\n\n* correct guide and renderer defects found reviewing [#1120](https://github.com/promptctl/cc-candybar/issues/1120) ([#1127](https://github.com/promptctl/cc-candybar/issues/1127)) ([678ef2b](https://github.com/promptctl/cc-candybar/commit/678ef2baf92454c18f56f88452bb553adf72856d))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1129",
       "ref": "refs/pull/1129/merge",
-      "sha": "d7b2f61c141bb319af466345d7919f1c267470a6",
-      "timestamp": "2026-12-16T18:04:45.283Z",
+      "sha": "7b7ba94c345f331fcbeba682bf5b294f10fd055e",
+      "timestamp": "2026-12-16T18:19:46.102Z",
       "commits": [
         {
-          "sha": "d7b2f61c141bb319af466345d7919f1c267470a6",
+          "sha": "7b7ba94c345f331fcbeba682bf5b294f10fd055e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:03:17-07:00",
-          "message": "Merge fcd73eb71b3ce50ae0c1015b8133846075d98acc into a5b91150d37bac3240e8b23487b3c58b4b21ebc9\n"
+          "timestamp": "2026-12-16T18:16:36Z",
+          "message": "Merge 9b110088c4be4facd1e75ffe0c913210c2b21017 into 880e46dad8e32fd2c8c53dfa75c4422e04c7491b\n"
+        },
+        {
+          "sha": "9b110088c4be4facd1e75ffe0c913210c2b21017",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:16:12-07:00",
+          "message": "Sync main's 1.285.2 release after #1127\n"
+        },
+        {
+          "sha": "3bdf3d2c26e0ca4205256687034233151bb0867f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:16:11-07:00",
+          "message": "Merge main after #1127 and honor transition settings on fitted web readings\n\nKeep a single placement key for the window, Inspect and transition geometry. Include the frame's transition setting in fitted readings so a disabled signal retains its value and a tool call cannot replay when effects resume. Exercise the real template and panel conversion for two placements with identical labels.\n"
         },
         {
           "sha": "fcd73eb71b3ce50ae0c1015b8133846075d98acc",
@@ -392,6 +391,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "880e46dad8e32fd2c8c53dfa75c4422e04c7491b",
+      "timestamp": "2026-12-16T18:16:42.190Z",
+      "commits": [
+        {
+          "sha": "880e46dad8e32fd2c8c53dfa75c4422e04c7491b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-16T18:15:10Z",
+          "message": "chore(release): set `package.json` to 1.285.2\n\n## [1.285.2](https://github.com/promptctl/cc-candybar/compare/v1.285.1...v1.285.2) (2026-12-16)\n\n### Bug Fixes\n\n* correct guide and renderer defects found reviewing [#1120](https://github.com/promptctl/cc-candybar/issues/1120) ([#1127](https://github.com/promptctl/cc-candybar/issues/1127)) ([678ef2b](https://github.com/promptctl/cc-candybar/commit/678ef2baf92454c18f56f88452bb553adf72856d))\n"
         }
       ]
     },

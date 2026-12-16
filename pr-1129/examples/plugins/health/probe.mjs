@@ -3,14 +3,13 @@
 import { renameSync, writeFileSync } from "node:fs";
 
 const [env, address] = process.argv.slice(2);
-if (!env || !address) throw new Error("Usage: node probe.mjs <environment> <url>");
-const url = new URL(address);
+if (!env || address === undefined) throw new Error("Usage: node probe.mjs <environment> <url>");
 const start = performance.now();
 let status = 0;
 let release = "";
 let ms;
 try {
-  const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: "manual" });
+  const response = await fetch(new URL(address), { signal: AbortSignal.timeout(5000), redirect: "manual" });
   ms = Math.round(performance.now() - start);
   status = response.status;
   release = response.headers.get("x-release-id") ?? "";
