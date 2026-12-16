@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1132",
+      "ref": "refs/pull/1132/merge",
+      "sha": "340c25a6075141b3181b7670e91c410756e1f83d",
+      "timestamp": "2026-12-16T19:01:14.536Z",
+      "commits": [
+        {
+          "sha": "340c25a6075141b3181b7670e91c410756e1f83d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:59:50-07:00",
+          "message": "Merge cc0e8e2b478725fb5f42725ed8fa3716f6bd1a75 into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
+        },
+        {
+          "sha": "cc0e8e2b478725fb5f42725ed8fa3716f6bd1a75",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:59:27-07:00",
+          "message": "test(site): let the owning test stop its guide probes\n\nThe motion and Inspect probe hit a separate 30-second synchronous child timeout. Run probes under the existing Jest test lifetime, report their progress on cancellation and clean up their build directory at test end.\n"
+        },
+        {
+          "sha": "e61d383bafdf66eb70e41db60f740a0b1380e2c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:53:36-07:00",
+          "message": "docs(window): put the replay command in the published renderer guide\n"
+        },
+        {
+          "sha": "d13b0b482d255a9b72eda0a9ac05e3d1a83b9549",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:48:59-07:00",
+          "message": "test(window): reserve visible fixtures and screen capture for hosted Macs\n\nKeep local WebKit tests off screen even with a prebuilt helper or CI=true. Guard native entry points too, including the lifetime and stacking fixtures. Run the window ordering check on the hosted Mac and document local headless replay.\n\nAfter WebKit restarts, wait for its recorded successor frame before opening another panel over it. A fresh terminal reply alone says nothing about presentation.\n"
+        },
+        {
+          "sha": "17465df04012d9f88112a75c4e742151ec284352",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:48:37-07:00",
+          "message": "fix(window): paint a single inset stroke for encircled glyphs\n\nWebKit outlines both the rounded run and its inline glyph container. Keep the stroke inside the rounded background and exercise the edge against the system canvas in either appearance. Keep the RGB error budget unchanged.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "7fc9e571b12a20af6860938a44640dff03858a12",
@@ -27,42 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-15T03:05:39-07:00",
           "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1132",
-      "ref": "refs/pull/1132/merge",
-      "sha": "722f497498bb7289715553309cac037c91e2aaa2",
-      "timestamp": "2026-12-16T18:55:53.744Z",
-      "commits": [
-        {
-          "sha": "722f497498bb7289715553309cac037c91e2aaa2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:54:22Z",
-          "message": "Merge e61d383bafdf66eb70e41db60f740a0b1380e2c2 into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
-        },
-        {
-          "sha": "e61d383bafdf66eb70e41db60f740a0b1380e2c2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:53:36-07:00",
-          "message": "docs(window): put the replay command in the published renderer guide\n"
-        },
-        {
-          "sha": "d13b0b482d255a9b72eda0a9ac05e3d1a83b9549",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:48:59-07:00",
-          "message": "test(window): reserve visible fixtures and screen capture for hosted Macs\n\nKeep local WebKit tests off screen even with a prebuilt helper or CI=true. Guard native entry points too, including the lifetime and stacking fixtures. Run the window ordering check on the hosted Mac and document local headless replay.\n\nAfter WebKit restarts, wait for its recorded successor frame before opening another panel over it. A fresh terminal reply alone says nothing about presentation.\n"
-        },
-        {
-          "sha": "17465df04012d9f88112a75c4e742151ec284352",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:48:37-07:00",
-          "message": "fix(window): paint a single inset stroke for encircled glyphs\n\nWebKit outlines both the rounded run and its inline glyph container. Keep the stroke inside the rounded background and exercise the edge against the system canvas in either appearance. Keep the RGB error budget unchanged.\n"
         }
       ]
     },
