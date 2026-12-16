@@ -679,6 +679,20 @@ test("recording can start from picks saved under menu keys since retired, and to
       },
     }),
   ).toMatch(/saved state contains values of unknown origin/);
+  // A step cleared on both sides still publishes its key.
+  const cleared = (key: string) =>
+    handedProblem({
+      [SESSION]: {
+        history: {
+          past: [],
+          future: [[{ kind: "session", key, before: null, after: null }]],
+        },
+      },
+    });
+  expect(cleared("padding")).toBeNull();
+  expect(cleared(SECRET)).toMatch(
+    /saved state contains values of unknown origin/,
+  );
 });
 
 test("a hand-off admits the click mode and refuses a hovered region's name", () => {

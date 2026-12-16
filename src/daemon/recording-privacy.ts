@@ -182,10 +182,13 @@ const each =
 // recording that this gate has not ruled on. A nested table is typed by the
 // type its field declares, since a rule written for a record of fewer fields
 // still compiles where one of more is held. A field a symbol names has no
-// entry: a recording is JSON, which writes none.
+// entry: a recording is JSON, which writes none. A rule is also handed the
+// record its field is of, for a field that means nothing alone: a pick's
+// value without its key.
 export type Rules<T> = {
   readonly [Field in keyof T & string]-?: (
     held: NonNullable<T[Field]>,
+    of: T,
   ) => string | null;
 };
 
@@ -222,7 +225,7 @@ function problemIn<T extends object>(
     ) ??
     firstProblem(Object.keys(rules) as Array<keyof T & string>, (field) => {
       const held = record[field];
-      return held == null ? null : rules[field](held);
+      return held == null ? null : rules[field](held, record);
     })
   );
 }
@@ -392,30 +395,50 @@ const visitsProblem = ({ visits }: StoredNavigation): string | null =>
     ),
   );
 
-// The config text a step's change holds: a layer's changes.
-const stepTextProblem = formHeldTo<StepChange, "kind">("kind", {
-  session: { key: admitted, before: admitted, after: admitted },
-  layer: {
-    role: admitted,
-    digest: admitted,
-    changes: each(configChangeProblem),
-  },
+type SessionStep = Omit<
+  Extract<StepChange, { readonly kind: "session" }>,
+  "kind"
+>;
+
+// [LAW:single-enforcer] The one walk of a session's history, handed or
+// written. A layer's step holds config changes, held to their rule either
+// way. How a session's own step is held is the caller's to say: a handed
+// history's picks predate the recording, and a written one's are its turn's.
+const historyHeldTo = (session: Rules<SessionStep>) => {
+  const step = formHeldTo<StepChange, "kind">("kind", {
+    session,
+    layer: {
+      role: admitted,
+      digest: admitted,
+      changes: (changes) => {
+        const problem = firstProblem(changes, configChangeProblem);
+        return problem === null
+          ? null
+          : `${problem} or record from a new session`;
+      },
+    },
+  });
+  return heldTo<SessionHistory>({
+    past: each(each(step)),
+    future: each(each(step)),
+  });
+};
+
+// A pick a handed history holds was made before the recording: its key is
+// published whichever side is cleared, and each value it took is held with
+// that key. A value known under its key makes the key known, so the three
+// rules refuse exactly the picks that holding both sides whole does.
+const handedHistoryProblem = historyHeldTo({
+  key: (key) => unknownUnless(known(key, null)),
+  before: (before, { key }) => unknownUnless(known(key, before)),
+  after: (after, { key }) => unknownUnless(known(key, after)),
 });
 
-// A history's steps, each change of each held to `rule`.
-const historyHeldTo = (rule: (change: StepChange) => string | null) =>
-  heldTo<SessionHistory>({
-    past: each(each(rule)),
-    future: each(each(rule)),
-  });
-
-const historyProblem = historyHeldTo((change) => {
-  if (change.kind === "session")
-    return unknownUnless(
-      known(change.key, change.before) && known(change.key, change.after),
-    );
-  const problem = stepTextProblem(change);
-  return problem === null ? null : `${problem} or record from a new session`;
+// A pick a turn's own history holds is one the turn made.
+const writtenHistoryProblem = historyHeldTo({
+  key: admitted,
+  before: admitted,
+  after: admitted,
 });
 
 // [LAW:single-enforcer] A guarded draft exports both sides of its write.
@@ -429,7 +452,7 @@ const editProblem = heldTo<StoredEdit>({
     ),
   files: each(heldTo<EditFile>({ path: admitted, text: configTextProblem })),
   base: configProblem,
-  history: historyProblem,
+  history: handedHistoryProblem,
   navigation: visitsProblem,
   origin: admitted,
 });
@@ -447,7 +470,7 @@ const storedProblem = heldTo<StoredSession>({
       Object.entries(picks).every(([key, value]) => known(key, value)),
     ),
   config: configTextProblem,
-  history: historyProblem,
+  history: handedHistoryProblem,
   navigation: visitsProblem,
   edit: editProblem,
 });
@@ -580,7 +603,7 @@ const PUT = { kind: admitted, key: admitted };
 const writeProblem = formHeldTo<StoreWrite, "store">("store", {
   "session-state": { ...PUT, value: admitted },
   navigation: { ...PUT, value: admitted },
-  "settings-history": { ...PUT, value: historyHeldTo(stepTextProblem) },
+  "settings-history": { ...PUT, value: writtenHistoryProblem },
   edit: { ...PUT, value: editProblem },
   "session-config": {
     ...PUT,
