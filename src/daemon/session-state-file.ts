@@ -12,6 +12,7 @@ import { SESSION_FILES } from "./foundations/session-files";
 import {
   LANDED,
   Landings,
+  toldWhenChanged,
   type Landed,
   type Loaded,
   type SessionFileKind,
@@ -245,32 +246,20 @@ export class SessionFile<V> implements ListedSessionFileStorage<V> {
   }
 }
 
-// What a failed write came to, as the same thing every time its cause is: a
-// system error's code, or the message of an error that has none.
-const causeOf = (error: Error): string =>
-  (error as NodeJS.ErrnoException).code ?? error.message;
-
 // [LAW:single-enforcer] How a per-session file's standing reaches the bar,
-// for every holder of one: told when it changes, and a failure is the same
-// standing while its cause is. The message is not the cause of a system
-// error: a failed write's names a staged file unique to the attempt, so the
-// code is.
+// for every holder of one: each write's landing, told when it changes.
 export function toldStanding<V>(
   store: string,
   storage: SessionFileStorage<V>,
   told: (standing: StoreStanding) => void,
 ): void {
-  let cause: string | null = null;
-  storage.landed((landed) => {
-    const now = landed.ok ? null : causeOf(landed.error);
-    if (now === cause) return;
-    cause = now;
-    told({
-      store,
-      file: storage.file,
-      behind: landed.ok ? null : landed.error,
-    });
-  });
+  const standing = toldWhenChanged(
+    (file: string) => file,
+    (file, behind) => told({ store, file, behind }),
+  );
+  storage.landed((landed) =>
+    standing(storage.file, landed.ok ? null : landed.error),
+  );
 }
 
 // [LAW:no-ambient-temporal-coupling] A landed write clears each session's

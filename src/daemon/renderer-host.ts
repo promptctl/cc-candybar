@@ -87,7 +87,11 @@ import {
   type HeardPresent,
 } from "./heard-frames.js";
 import type { RendererStores } from "./session-stores.js";
-import type { RewriteRecovery, WriteConfigFile } from "./file-rewrites.js";
+import {
+  NO_FINISH,
+  type RewriteRecovery,
+  type WriteConfigFile,
+} from "./file-rewrites.js";
 import { outlives, type HostAct, type HostOutcome } from "./acts.js";
 import type { RequestedRun, RunAct } from "./foundations/run-authorization.js";
 import type { RunEvidence } from "../click/wire.js";
@@ -177,7 +181,9 @@ export interface SlotStores {
 // the daemon's close has begun, and where an act's failure goes that no
 // session's bar can hold.
 export interface HostWorld {
-  readonly home?: string;
+  // The home a rebased landing's chain is loaded against, as its click's own
+  // proof loaded it.
+  readonly home: string;
   readonly turnTrace?: TurnTrace;
   readonly authorizeRun: (
     request: RequestedRun,
@@ -188,8 +194,9 @@ export interface HostWorld {
   readonly configs: RendererConfigs;
   readonly writeConfigFile: WriteConfigFile;
   // [LAW:one-source-of-truth] One recovery for every renderer: a restoration
-  // one host failed is one any host's next click retries.
-  readonly recovery: RewriteRecovery;
+  // one host failed is one any host's next click retries. The host's turns
+  // retry, guard and keep; reading its journal is whoever starts the host's.
+  readonly recovery: Pick<RewriteRecovery, "holds" | "recover" | "remember">;
   readonly closing: () => boolean;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   // What a store found of its file, said as every store's is.
@@ -777,7 +784,7 @@ export function rendererHost(
     let sessionConfig: { text: string | null } | undefined;
     const landed = stages.time("land", (): ConfigLanding => {
       const [commit, ...others] = commits;
-      if (commit === undefined) return landConfig(changes, answers, () => {});
+      if (commit === undefined) return landConfig(changes, answers, NO_FINISH);
       // [LAW:single-enforcer] A settings commit is its click's session's, one
       // per turn: each way a turn breaks that is refused by its own reason.
       if (others.length > 0)

@@ -156,7 +156,12 @@ import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { checkoutObservations } from "./checkout-observations.js";
 import type { CheckoutFiles } from "../utils/git-root.js";
-import { RewriteRecovery, type WriteConfigFile } from "./file-rewrites.js";
+import {
+  RewriteRecovery,
+  unrestoredText,
+  type RestorationStanding,
+  type WriteConfigFile,
+} from "./file-rewrites.js";
 
 // How long `open` may take to hand a URL to the browser.
 const OPEN_URL_BOUND = span(2000);
@@ -473,6 +478,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // lands. Its own map beside `unsaved`, each with the one writer that sets
   // and clears its rows.
   const behind = new Map<string, StoreUnsavedWarning>();
+  // [LAW:single-enforcer] A config file a failed settings write left changed
+  // stands until its restoration lands, by the directory entry the write
+  // landed in. Its own map beside them, with the one writer that sets and
+  // clears its rows.
+  const unrestored = new Map<string, StoreUnsavedWarning>();
   // [LAW:single-enforcer] Every store's report on what it read reaches the log
   // and the bar here, whichever store made it and whenever.
   const storeReported = (reports: readonly StoreReport[]): void => {
@@ -491,24 +501,50 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
   // [LAW:no-silent-failure] A write a file refuses has no caller to throw
   // into, so its holder tells it here whenever the file's standing changes,
-  // and the file stands behind on every bar until a write lands.
+  // and the file stands on every bar until a write lands.
+  // [LAW:one-type-per-behavior] One row-writer for every such file, and the
+  // one place that asks whether its write failed. `subject` is what makes a
+  // row its file's and `file` how the row spells it; `said` is what a failure
+  // says, on the bar and in the log, and what a landing logs.
   // [LAW:nothing-unseen] Both changes are logged: the bar alone would not say
-  // when a file went behind or caught up.
-  const storeStanding = ({
-    store,
-    file,
-    behind: error,
-  }: StoreStanding): void => {
+  // when a file's row began or ended.
+  const stands = (
+    rows: Map<string, StoreUnsavedWarning>,
+    subject: string,
+    file: string,
+    error: Error | null,
+    said: {
+      readonly failed: (error: Error) => string;
+      readonly landed: string;
+    },
+  ): void => {
     if (error === null) {
-      behind.delete(file);
-      log("info", `${store} (${file}) is current again: a write landed`);
+      rows.delete(subject);
+      log("info", said.landed);
     } else {
-      const message = behindText(store, file, error);
-      behind.set(file, { kind: "store-unsaved", file, message });
+      const message = said.failed(error);
+      rows.set(subject, { kind: "store-unsaved", file, message });
       log("warn", message);
     }
     restateOnceBuilt();
   };
+  // A store's file is its own identity.
+  const storeStanding = ({ store, file, behind: error }: StoreStanding): void =>
+    stands(behind, file, file, error, {
+      failed: (failure) => behindText(store, file, failure),
+      landed: `${store} (${file}) is current again: a write landed`,
+    });
+  // [LAW:one-source-of-truth] A restoration's row is its directory entry's,
+  // as the recovery keeps it, whatever path the row spells the file by.
+  const restorationStanding = ({
+    entry,
+    file,
+    unrestored: error,
+  }: RestorationStanding): void =>
+    stands(unrestored, entry, file, error, {
+      failed: (failure) => unrestoredText(file, failure),
+      landed: `${file} is restored: a failed settings write's change to it is put back`,
+    });
   const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
   const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   // [LAW:one-source-of-truth] Each task's error is the one event its subject
@@ -550,7 +586,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       daemonFaults.set({
         fileEvents: fileEventsWarnings(fileEvents.delivery()),
         launcher: launcher.standing(),
-        unsaved: [...unsaved.values(), ...behind.values()],
+        unsaved: [
+          ...unsaved.values(),
+          ...behind.values(),
+          ...unrestored.values(),
+        ],
         held: Object.values(owners).flatMap((owner): DaemonEvent[] =>
           owner.held(),
         ),
@@ -1050,7 +1090,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
 
   const checkouts = checkoutObservations(inputs.checkoutFiles, clock);
-  const recovery = new RewriteRecovery(paths.state, inputs.writeConfigFile);
+  const recovery = new RewriteRecovery(
+    paths.state,
+    inputs.writeConfigFile,
+    restorationStanding,
+  );
   const configDiscovery = new ConfigDiscovery({
     locations: locs,
     stateDir: paths.state,
@@ -1803,7 +1847,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const starting: DaemonPhase = { kind: "starting" };
     phase = starting;
     try {
-      storeReported([sessionBook.load()]);
+      // [LAW:no-ambient-temporal-coupling] The recovery's journal is read
+      // here, not at the first click, so a file left unrestored before a
+      // restart stands on the first frame.
+      storeReported([sessionBook.load(), ...recovery.load()]);
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
       primary.link.serve();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
