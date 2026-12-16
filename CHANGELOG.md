@@ -1,3 +1,9 @@
+## [1.287.3](https://github.com/promptctl/cc-candybar/compare/v1.287.2...v1.287.3) (2026-12-16)
+
+### Bug Fixes
+
+* say on every bar when a settings restoration fails again ([#1137](https://github.com/promptctl/cc-candybar/issues/1137)) ([05157ae](https://github.com/promptctl/cc-candybar/commit/05157ae82b5978ba15c2a9e6c65efe032bcee49f))
+
 ## [1.287.2](https://github.com/promptctl/cc-candybar/compare/v1.287.1...v1.287.2) (2026-12-16)
 
 ### Bug Fixes
