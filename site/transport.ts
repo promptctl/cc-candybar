@@ -598,7 +598,10 @@ export const guide: Guide = {
     return live.bindActions(actions);
   },
   themes, segments, describe, changeRow, download,
-  installPlugin, setData,
+  installPlugin,
+  setData(name,text) {
+    current.daemon.written(setData(name,text));
+  },
   record(events) {
     if (!live) throw new Error("Open a live session before recording activity.");
     live.append(events);

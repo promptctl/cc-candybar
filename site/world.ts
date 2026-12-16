@@ -151,7 +151,9 @@ function replaceFile(file: string, text: string) {
 }
 
 export function setData(name: Plugin, text: string) {
-  replaceFile(`${pluginPath(name)}/${catalog.plugins[name].data}`, text);
+  const file=`${pluginPath(name)}/${catalog.plugins[name].data}`;
+  replaceFile(file, text);
+  return file;
 }
 
 export function currentConfig(): string {

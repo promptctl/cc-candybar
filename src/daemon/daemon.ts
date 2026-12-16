@@ -325,6 +325,7 @@ export interface ServedDaemon extends DaemonResources {
   readonly enroll: DeclaredSurfaces["enroll"];
   // The site resets a simulated file that its watches cannot hear.
   readonly rediscover: () => void;
+  readonly written: (file: string) => void;
   // Only the socket owner arms production watchers and the renderer process.
   arm(): void;
 }
@@ -1777,6 +1778,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           return () => {};
         },
       ),
+    written: (file) => watcherRegistry.written(file),
     rediscover: () =>
       admit(
         () => configDiscovery.again("asked"),
