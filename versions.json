@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1116",
+      "ref": "refs/pull/1116/merge",
+      "sha": "7fc9e571b12a20af6860938a44640dff03858a12",
+      "timestamp": "2026-12-16T18:57:04.153Z",
+      "commits": [
+        {
+          "sha": "7fc9e571b12a20af6860938a44640dff03858a12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:55:39Z",
+          "message": "Merge d3750d3d36efc0bf9101fd05d425b67fde5b879f into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
+        },
+        {
+          "sha": "d3750d3d36efc0bf9101fd05d425b67fde5b879f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:11:48-07:00",
+          "message": "refactor(render): a request's context and draw events share one closing check\n"
+        },
+        {
+          "sha": "13fa74b378a4f973929246cb826a46c1ca72adb5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:05:39-07:00",
+          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1132",
       "ref": "refs/pull/1132/merge",
       "sha": "722f497498bb7289715553309cac037c91e2aaa2",
@@ -49,35 +78,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-16T18:33:01Z",
           "message": "chore(release): set `package.json` to 1.286.0\n\n## [1.286.0](https://github.com/promptctl/cc-candybar/compare/v1.285.2...v1.286.0) (2026-12-16)\n\n### Features\n\n* Candybar transitions and physical motion ([#1129](https://github.com/promptctl/cc-candybar/issues/1129)) ([444cab8](https://github.com/promptctl/cc-candybar/commit/444cab8d69de22463254aa0a69ed721da8a28603)), closes [#1128](https://github.com/promptctl/cc-candybar/issues/1128) [#1130](https://github.com/promptctl/cc-candybar/issues/1130)\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1116",
-      "ref": "refs/pull/1116/merge",
-      "sha": "9a062e9350fa55557f623b207d46baaec267a4ed",
-      "timestamp": "2026-12-15T10:13:30.186Z",
-      "commits": [
-        {
-          "sha": "9a062e9350fa55557f623b207d46baaec267a4ed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T10:12:01Z",
-          "message": "Merge e6fb05f5604cc46d3412c84286f12161f55db0fe into 709450cb67488df1554ef532ad627ac782f0331d\n"
-        },
-        {
-          "sha": "e6fb05f5604cc46d3412c84286f12161f55db0fe",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:11:48-07:00",
-          "message": "refactor(render): a request's context and draw events share one closing check\n"
-        },
-        {
-          "sha": "1f3c735a518701b8a7bd9d3999b85c9c63312673",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:05:39-07:00",
-          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
         }
       ]
     },
