@@ -1,3 +1,10 @@
+## [1.287.1](https://github.com/promptctl/cc-candybar/compare/v1.287.0...v1.287.1) (2026-12-16)
+
+### Bug Fixes
+
+* **proc:** a launcher settles though its warning sink throws, and a process main warns with a message ([#1135](https://github.com/promptctl/cc-candybar/issues/1135)) ([93c5caa](https://github.com/promptctl/cc-candybar/commit/93c5caad8ae3ca916750cda32e25848804cf16d7))
+* **recording:** rule on every field a recording holds, and refuse config text a landing answers or a turn writes ([#1140](https://github.com/promptctl/cc-candybar/issues/1140)) ([99ccf3a](https://github.com/promptctl/cc-candybar/commit/99ccf3a06b261d747fd7018a2494c070270ed520))
+
 ## [1.287.0](https://github.com/promptctl/cc-candybar/compare/v1.286.0...v1.287.0) (2026-12-16)
 
 ### Features
