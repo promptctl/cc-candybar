@@ -4,8 +4,9 @@
 // number here is one a record holds. It is given the runs it is a report of,
 // because a run that left no records has to fail the report and not read as quiet.
 //
-// It fails, too, on a file a run's config selects that the run's records hold
-// no record of, or more than one, naming each: a file no job ran is a test that
+// It fails, too, on a file a run's config selects that the run did not run
+// once, naming each: one the run's records hold no record of, or more than
+// one, or only a record that it never ran. A file no job ran is a test that
 // stopped running in a run that reads green.
 //
 //   node scripts/test-report.mjs --runs worker,process
@@ -45,5 +46,8 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 // [LAW:no-silent-failure] After the report is written, so a run that lost a
 // file still shows everything its records hold.
 if (notOnce.length > 0) {
-  throw new Error(`${notOnce.length} selected files do not have exactly one record; the report above names each`);
+  throw new Error(
+    `${notOnce.length} selected files have no record, more than one, or one of a file that never ran; ` +
+      "the report above names each",
+  );
 }
