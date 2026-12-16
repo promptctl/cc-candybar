@@ -24,6 +24,7 @@ import {
   turns,
 } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
+import { clockOver } from "../../src/time";
 
 // The compiler rejects both an omitted choice and an explicit undefined.
 type ExplicitContext<T extends LaunchContext> = T;
@@ -309,8 +310,11 @@ describe("an owner's launcher over a scripted OS", () => {
     expect(await launcher.settled()).toEqual({ unreaped: [] });
   });
 
-  test("a refused escalation reports the unreaped gate until its child closes", async () => {
-    const clock = heldClock(new Date(1000));
+  test("a refused escalation warns its process through Node's own emitWarning, and its launcher settles on the unreaped gate until its child closes", async () => {
+    const threw: Array<{ task: string; thrown: unknown }> = [];
+    const clock = heldClock(new Date(1000), (source) =>
+      clockOver(source, (task, thrown) => threw.push({ task, thrown })),
+    );
     const owner = new AbortController();
     const { spawner } = fakeLauncher(clock, {
       ...PROCESS_MAIN, inherited: {},
@@ -323,9 +327,8 @@ describe("an owner's launcher over a scripted OS", () => {
     const signalGroup = jest.fn(() => {
       throw cause;
     });
-    const warn = jest
-      .spyOn(process, "emitWarning")
-      .mockImplementation(() => {});
+    // Node's own emitWarning runs: a stand-in takes what Node refuses.
+    const warn = jest.spyOn(process, "emitWarning");
     try {
       const launcher = createLauncher(
         { ...PROCESS_MAIN, inherited: {}, signal: owner.signal },
@@ -341,18 +344,16 @@ describe("an owner's launcher over a scripted OS", () => {
       owner.abort();
       job.release();
       const settlement = launcher.settled();
-      // The held clock uses the process reporter: a throw from this callback
-      // would escape advance and terminate an ordinary launcher process.
-      expect(() => clock.advance(250)).not.toThrow();
+      clock.advance(250);
       expect(signalGroup.mock.calls).toEqual([[job.pid, "SIGKILL"]]);
       expect(await settlement).toEqual({ unreaped: ["user-shell"] });
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: expect.stringContaining("operation not permitted"),
-          cause,
-        }),
-      );
+      // No task of the launcher threw: neither the refusal out of its timer,
+      // which would end an ordinary launcher process, nor its sink at the
+      // warning.
+      expect(threw).toEqual([]);
+      expect(warn.mock.calls).toEqual([
+        [expect.stringContaining("operation not permitted")],
+      ]);
       clock.advance(750);
       expect(await launcher.settled()).toEqual({ unreaped: [] });
       expect(spawner.spawned[0]!.stdin).toBe("");
