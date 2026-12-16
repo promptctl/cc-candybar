@@ -64,12 +64,17 @@ export const FEED_PERIODS: FeedPeriods = {
   still: 1000,
 };
 
-// Why a feed's next frame was brought forward: something its session's view
-// draws from moved (`data`), whether or not its bar reads it, since a view
-// tells of everything it draws from as one change; its session's own state
-// moved (`state`); its config reloaded (`reload`); its pane came on or off a
-// screen (`visibility`); who watches it changed (`viewers`), which its frame
-// draws; or a click on its bar was handled (`interaction`).
+// Why a feed's next frame was brought forward:
+// - `data`: something its session's view draws from moved. The view runs one
+//   reaction over everything it draws from and reports any move in it as one
+//   change, so a lane its bar never reads wakes the feed too.
+// - `state`: its session's own state moved.
+// - `reload`: its config reloaded.
+// - `visibility`: its pane came on or off a screen.
+// - `viewers`: who watches it changed, which its frame draws.
+// - `interaction`: a click moved its session's state, its session's settings
+//   were heard from the host, its session was removed, a click's file change
+//   ended, or an act ended failed or refused.
 export const WAKE_CAUSES = [
   "data",
   "state",
