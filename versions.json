@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1127",
+      "ref": "refs/pull/1127/merge",
+      "sha": "809c8f971335eeb0d25c095c468deed271f732cb",
+      "timestamp": "2026-12-16T18:06:27.003Z",
+      "commits": [
+        {
+          "sha": "809c8f971335eeb0d25c095c468deed271f732cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:03:57Z",
+          "message": "Merge 699d890b470739c945f564d801bfd0ac2be76b85 into a5b91150d37bac3240e8b23487b3c58b4b21ebc9\n"
+        },
+        {
+          "sha": "699d890b470739c945f564d801bfd0ac2be76b85",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:03:45-07:00",
+          "message": "fix(guide): classify stylesheet links after URL whitespace normalization\n"
+        },
+        {
+          "sha": "636d26a4a5f4e1c6d98a6c82493a14f590694c9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:00:55-07:00",
+          "message": "fix(guide): address preview, probe, and motion review findings\n"
+        },
+        {
+          "sha": "a07b0a5204b50de5131650d387111b9ac8c74b48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T10:51:17-07:00",
+          "message": "fix(guide): validate page edits at the save boundary\n"
+        },
+        {
+          "sha": "e9ef2f48de3cbd450b97aa74fe085c6661f84d9b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T10:47:31-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/land-1127\n"
+        },
+        {
+          "sha": "36293f95b3555ae7c61ed07645b4afb2c9cbc857",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T05:39:18-07:00",
+          "message": "fix: address stylesheet and trace findings from review\n"
+        },
+        {
+          "sha": "34963fdf0e92f382d8890759dd1bbbb406557d2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T05:34:29-07:00",
+          "message": "fix: correct guide and renderer defects found reviewing #1120\n\nTracks candybar-live-bar-61r6.9j2\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1129",
       "ref": "refs/pull/1129/merge",
       "sha": "d7b2f61c141bb319af466345d7919f1c267470a6",
@@ -377,56 +434,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1127",
-      "ref": "refs/pull/1127/merge",
-      "sha": "eea574c4c67391aa54881db6e2a4a84cf54476bc",
-      "timestamp": "2026-12-16T18:02:58.814Z",
-      "commits": [
-        {
-          "sha": "eea574c4c67391aa54881db6e2a4a84cf54476bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:01:11Z",
-          "message": "Merge 636d26a4a5f4e1c6d98a6c82493a14f590694c9d into a5b91150d37bac3240e8b23487b3c58b4b21ebc9\n"
-        },
-        {
-          "sha": "636d26a4a5f4e1c6d98a6c82493a14f590694c9d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:00:55-07:00",
-          "message": "fix(guide): address preview, probe, and motion review findings\n"
-        },
-        {
-          "sha": "a07b0a5204b50de5131650d387111b9ac8c74b48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:51:17-07:00",
-          "message": "fix(guide): validate page edits at the save boundary\n"
-        },
-        {
-          "sha": "e9ef2f48de3cbd450b97aa74fe085c6661f84d9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:47:31-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/land-1127\n"
-        },
-        {
-          "sha": "36293f95b3555ae7c61ed07645b4afb2c9cbc857",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T05:39:18-07:00",
-          "message": "fix: address stylesheet and trace findings from review\n"
-        },
-        {
-          "sha": "34963fdf0e92f382d8890759dd1bbbb406557d2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T05:34:29-07:00",
-          "message": "fix: correct guide and renderer defects found reviewing #1120\n\nTracks candybar-live-bar-61r6.9j2\n"
         }
       ]
     },
