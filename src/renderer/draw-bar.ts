@@ -179,7 +179,11 @@ export function windowFrame(
   session: SessionId,
   readings: Readings,
   pointer: Pointer,
-): { frame: Frame; sample?: SceneSample; commit(): void } | null {
+): {
+  frame: Frame;
+  sample?: SceneSample;
+  commit(shown?: (events: readonly DaemonEvent[]) => void): void;
+} | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
   // turns draw. An attached WebKit view owns neither a copy nor a feed.
   return parts.time.during(readings, () => {
@@ -188,7 +192,7 @@ export function windowFrame(
     const following = new Set(parts.feeds.following(session));
     following.add("window");
     const lanes = parts.feeds.feedsOf(session, readings.tick);
-    const { drawn, candidate, sample } = drawRender(
+    const { drawn, candidate, sample, eventsShown, clickShown } = drawRender(
       parts,
       setup,
       { by: "feed", fps: MOVING_FPS, surface: "window" },
@@ -203,9 +207,10 @@ export function windowFrame(
       sample,
       // The panel accepts the frame after this draw returns. A new clock
       // checkpoint can wake the feed, which reads the accepted frame's tick.
-      commit: () =>
+      commit: (shown) =>
         parts.time.during(readings, () => {
-          parts.renderCache.acceptFrame(order, candidate);
+          const accepted = deliver(parts, { order, candidate, clickShown });
+          if (accepted && eventsShown) shown?.(eventsShown);
         }),
     };
   });

@@ -2,8 +2,10 @@
 // denominator are different readings. The window and renderer are separate
 // bundles sharing an in-memory frame. JSON transport never carries this key.
 export const motionKey = Symbol.for("cc-candybar.window.motion");
-export type Result = "pass" | "fail" | "warn" | "returned";
+export const RESULTS = ["pass", "fail", "warn", "returned"] as const;
+export type Result = (typeof RESULTS)[number];
 export interface WebMotion {
+  readonly clock?: { at: number; speed: number };
   readonly signal?: { name: string; value: string };
   readonly trace?: { id: string; target: string; result: Result };
   readonly key: string;

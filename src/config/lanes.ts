@@ -138,9 +138,9 @@ export type Renderer = keyof typeof RENDERERS;
 export const RENDERER_NAMES = Object.keys(RENDERERS) as readonly Renderer[];
 // [LAW:one-source-of-truth] The guide hosts its own displays. The picker,
 // defaults and help all use the surfaces the host can actually present.
-declare const __CANDYBAR_PAGE__: boolean;
+declare const __CANDYBAR_PAGE__: { readonly transitions: boolean };
 export const PAGE_HOST =
-  typeof __CANDYBAR_PAGE__ !== "undefined" && __CANDYBAR_PAGE__;
+  typeof __CANDYBAR_PAGE__ !== "undefined" ? __CANDYBAR_PAGE__ : undefined;
 export const HOST_RENDERERS: readonly Renderer[] = PAGE_HOST
   ? ["web"]
   : RENDERER_NAMES;

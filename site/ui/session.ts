@@ -184,10 +184,11 @@ export function openSession(
         }),
       );
   }
-  function working(state: string, portion?: number, output = false) {
+  function working(state: string, reading?: Parameters<Progress>[1]) {
+    const portion = reading?.kind === "loading" ? reading.fraction : undefined;
     // Output brightens a band. It is neither a token count nor a progress estimate.
     const now = Date.now();
-    const pulse = output && now - beat >= 140;
+    const pulse = reading?.kind === "output" && now - beat >= 140;
     if (progress === state && fraction === portion && !pulse) return;
     if (!progress && state) {
       beat = 0;

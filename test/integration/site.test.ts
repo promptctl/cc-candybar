@@ -326,7 +326,7 @@ function probeGuide(scenario: string) {
       const size = { width: 120, rows: 40 };
       const text = display => display.lines.flat(2).flatMap(c => c.runs.map(r => r.text)).join("");
       const draw = () => guide.render(size);
-      const motion=(display,label)=>display.lines.flat().flatMap(cell=>cell.runs).find(run=>run.text.includes(label))?.[Symbol.for("cc-candybar.window.motion")];
+      const motion=(display,label)=>display.fragments.flat().find(part=>part.reading?.value.includes(label))?.reading?.motion;
       const until = async value => {
         console.error("waiting for " + value);
         for (;;) {
@@ -793,6 +793,9 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     };
     await activate("🍫");
     await activate("look");
+    // Deal shares its gate with fades. The default window must spin on
+    // first use without requiring a visitor to discover that dependency.
+    assert.match(text(await until("transitions")),/☑ transitions/);
     await activate("renderer");
     const picker=await until("WebKit window");
     assert.match(text(picker),/local display/);
@@ -914,10 +917,10 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(view.source,original);
     const baseline=await until("/health 503");
     const initial=text(baseline);
-    const signals=frame=>Object.fromEntries(frame.lines.flat().flatMap(c=>c.runs.flatMap(run=>{
-      const change=run[Symbol.for("cc-candybar.window.motion")]?.signal;
+    const signals=frame=>Object.fromEntries(frame.fragments.flat().flatMap(part=>{
+      const change=part.reading?.motion?.signal;
       return change?[[change.name,change.value]]:[];
-    })));
+    }));
     const failing=signals(baseline);
     assert.equal(failing.tests,"2/2");
     assert.equal(failing.health,"running/503");

@@ -189,7 +189,7 @@ export function Qwen({ guide, files, reset, player, screen, font, light, columns
           <div className="session-layer">
             <div className={site.home ? "session-window floating" : "session-window"}>
               {site.home && (
-                <WindowBar name="terminal" onFold={fold}>
+                <WindowBar name="terminal" fold={fold} folded={folded}>
                   <span>Qwen · Afterglow</span>
                   <span className="model-note" role="status">
                     {status}

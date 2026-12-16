@@ -103,15 +103,12 @@ function Line({
           }
           return (
             <button
-              key={"action/" + keys[x] + "/" + identity(part)}
+              key={JSON.stringify(["action", keys[x], identity(part), link.url, link.gestures])}
               type="button"
               style={style}
               title={link.description}
               aria-label={link.label || link.description}
-              onPointerEnter={() => player.hover(action)}
-              onPointerLeave={() => player.hover(null)}
-              onFocus={() => player.hover(action)}
-              onBlur={() => player.hover(null)}
+              data-action={action ?? undefined}
               onClick={follow}
               onAuxClick={(event) => {
                 if (event.button === 1) follow(event);
@@ -138,6 +135,15 @@ export function Bar({
   const [highlight, mark] = useState("");
   const bar = useRef<HTMLDivElement>(null);
   const wake = useRef<HTMLCanvasElement>(null);
+  // [LAW:single-enforcer] Resolve pointer and keyboard focus together.
+  // A menu can move under a stationary pointer without a leave event.
+  function hover() {
+    const button =
+      bar.current?.querySelector<HTMLElement>("button[data-action]:hover:not([inert] *)") ??
+      bar.current?.querySelector<HTMLElement>("button[data-action]:focus-visible");
+    player.hover(button?.dataset.action ?? null);
+  }
+  useLayoutEffect(hover, [display, visible, pick]);
   const picking = !!pick;
   const trail = !!display.window && !picking;
   useLayoutEffect(() => {
@@ -154,7 +160,10 @@ export function Bar({
     return presentWindow(bar.current!, view, player);
   }, [display, player, picking]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
-  const runs = useMemo(() => lines.flatMap((line) => line.flatMap((part) => part.runs)), [lines]);
+  const runs = useMemo(
+    () => lines.slice(0, visible).flatMap((line) => line.flatMap((part) => part.runs)),
+    [lines, visible],
+  );
   const keys = useKeys(
     lines.map((line) => {
       const anchor = line.find((cell) => cell.link || cell.reading);
@@ -164,6 +173,10 @@ export function Bar({
   return (
     <div
       ref={bar}
+      onPointerMove={hover}
+      onPointerLeave={hover}
+      onFocus={hover}
+      onBlur={hover}
       className={pick ? "bar picking" : "bar"}
       aria-label={pick ? "Choose a segment" : "Interactive statusline"}
       role="group"

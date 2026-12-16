@@ -307,6 +307,7 @@ export interface PreparedDaemon extends Pick<
 }
 
 export interface ServedDaemon extends DaemonResources {
+  readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   readonly handle: (
     inbound: Inbound,
     timedOut: () => boolean,
@@ -1732,6 +1733,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const admit = <T>(run: () => T, refuse: () => T): T =>
     serving() ? run() : refuse();
   const served: ServedDaemon = {
+    acknowledgeDisplayed,
     stats,
     launcher,
     log,

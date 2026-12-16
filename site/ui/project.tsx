@@ -132,12 +132,13 @@ const tabs = [
 // [LAW:one-source-of-truth] Maximize shows the same frame, keeping the selected
 // tab and navigation intact. Only highlight a streaming draft while visible.
 export function Project({ view, ...browser }: Browser & { view: View }) {
+  const [folded, fold] = useState(false);
   const [tab, select] = useState<(typeof tabs)[number]["id"]>("preview");
   const preview = browser.home || tab === "preview";
   return (
     <div className={browser.home ? "project-window" : "project-window floating"}>
       {!browser.home && (
-        <WindowBar name="project">
+        <WindowBar name="project" fold={fold} folded={folded}>
           <div role="tablist" aria-label="Afterglow project">
             {tabs.map(({ id, label, pointer }) => (
               <Target area={id} key={id}>

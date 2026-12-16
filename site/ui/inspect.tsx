@@ -157,9 +157,7 @@ function Source({
               {motion.light?.kind === "fill" && (
                 <>Meter · {Number((motion.light.fraction * 100).toFixed(2))}% filled. </>
               )}
-              {motion.light?.kind === "flow" && (
-                <>Activity band · {motion.light.beat ? "output received" : "waiting for output"}. </>
-              )}
+              {motion.light?.kind === "flow" && <>Activity band · beat {motion.light.beat}. </>}
               {motion.trace && (
                 <>
                   Tool path → {motion.trace.target} · {motion.trace.result}.{" "}

@@ -7,14 +7,16 @@ import {
   type ActiveSegmentRef,
   requireActiveSegment,
 } from "./active-segment.js";
-import type { RowItem } from "./effect.js";
+import { animationAt, type FrameClock, type RowItem } from "./effect.js";
 import { runOf } from "./frame.js";
 import type { WebMotion } from "../bar-window/motion.js";
-import { motionKey } from "../bar-window/motion.js";
+import { RESULTS, motionKey } from "../bar-window/motion.js";
 
 export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
   function set(reading: Partial<WebMotion>) {
     const active = requireActiveSegment(ref, "Web motion");
+    if (active.bg === undefined)
+      throw new Error("Declare web motion in the segment text, lead or trail");
     active.motion = {
       key: placementKeyScope(active.placement),
       ...active.motion,
@@ -31,14 +33,10 @@ export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
     },
     webTrace: {
       fn: (id: string, target: string, result: string) => {
-        if (
-          result !== "pass" &&
-          result !== "fail" &&
-          result !== "warn" &&
-          result !== "returned"
-        )
-          throw new Error("webTrace expects pass, fail, warn or returned");
-        return set({ trace: { id, target, result } });
+        const outcome = RESULTS.find((name) => name === result);
+        if (!outcome)
+          throw new Error("webTrace expects one of " + RESULTS.join(", "));
+        return set({ trace: { id, target, result: outcome } });
       },
       argTypes: ["string", "string", "string"],
       arity: { kind: "exact" },
@@ -74,12 +72,26 @@ export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
 // provenance leaves the daemon wire and terminal output unchanged.
 export function withMotion(
   items: readonly RowItem[],
+  clock: FrameClock,
   convert = runOf,
 ): typeof runOf {
-  const marked = new Map<object, WebMotion>();
+  let marked: Map<object, WebMotion> | undefined;
   for (const { owner, placement } of items)
-    if (placement.motion) marked.set(owner, placement.motion);
-  if (!marked.size) return convert;
+    if (placement.motion) {
+      const reading = placement.motion;
+      // [LAW:one-source-of-truth] Decorative flow follows the same speed and
+      // phase as rich-js. An observed result still ages in real time.
+      (marked ??= new Map<object, WebMotion>()).set(
+        owner,
+        reading.light?.kind === "flow"
+          ? {
+              ...reading,
+              clock: { at: animationAt(clock), speed: clock.timeline.rate },
+            }
+          : reading,
+      );
+    }
+  if (!marked) return convert;
   return (segment, depth) => {
     const run = convert(segment, depth);
     for (let a = segment.style?.anchor; a; a = a.inner) {

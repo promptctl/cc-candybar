@@ -57,13 +57,14 @@ export function useHomepage() {
 export function WindowBar({
   name,
   children,
-  onFold,
+  fold,
+  folded,
 }: {
   name: string;
   children?: ReactNode;
-  onFold?: (value: boolean) => void;
+  fold: (value: boolean) => void;
+  folded: boolean;
 }) {
-  const [folded, fold] = useState(false);
   const label = (folded ? "Restore " : "Minimize ") + name;
   return (
     <div
@@ -81,10 +82,7 @@ export function WindowBar({
           title={label}
           aria-label={label}
           aria-expanded={!folded}
-          onClick={() => {
-            fold(!folded);
-            onFold?.(!folded);
-          }}
+          onClick={() => fold(!folded)}
         >
           {folded ? "+" : "−"}
         </button>

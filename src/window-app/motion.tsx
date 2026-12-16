@@ -8,6 +8,7 @@ interface Track {
   wash?: { at: number; from?: string };
   boxes: Rect[];
   sent: number;
+  fitted: number;
   from: number;
   start: number;
 }
@@ -35,6 +36,10 @@ function illuminate(
       ? 0.5
       : light.fraction
     : fillAt(track, now);
+  const clock = track.reading.clock;
+  const elapsed = clock
+    ? clock.at * 1000 + (now - track.fitted) * clock.speed
+    : now;
   const total = track.boxes.reduce((n, b) => n + b.w, 0);
   let left = 0;
   for (const { x, y, w, h } of track.boxes) {
@@ -46,7 +51,7 @@ function illuminate(
       x -
       left +
       (flowing && !reduce
-        ? ((now / 1650) % 1) * (total + 2 * h) - h
+        ? ((elapsed / 8250) % 1) * (total + 2 * h) - h
         : fraction * total);
     const edge = Math.max(0, Math.min(head - x, w));
     const fade = ctx.createLinearGradient(0, y, 0, y + h);
@@ -131,7 +136,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   function draw(now: number) {
     cancel();
     const paused = doc.hidden && surface === "page";
+    ctx.save();
+    ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
     if (paused || media.matches) {
       for (const track of tracks.values()) {
         track.wash = undefined;
@@ -191,6 +199,8 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   }
   const resize = new win.ResizeObserver(layout);
   resize.observe(host);
+  // The child panel keeps a fixed size as rows change scale.
+  doc.fonts.addEventListener("loadingdone", layout);
   media.addEventListener("change", layout);
   doc.addEventListener("visibilitychange", layout);
   return {
@@ -224,10 +234,13 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           priorSignal.value !== signal.signal.value;
         const wash = changed
           ? { at: now, from: prior?.background }
-          : prior?.wash;
+          : priorSignal && priorSignal.name === signal.signal?.name
+            ? prior?.wash
+            : undefined;
         const background = (run as { bg?: string }).bg;
         next.set(signal.key, {
           reading: signal,
+          fitted: now,
           boxes: [],
           sent,
           wash,
@@ -243,6 +256,11 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
                   : 0,
         });
       }
+      if (surface === "panel") {
+        resize.disconnect();
+        resize.observe(host);
+        for (const row of host.querySelectorAll(".row")) resize.observe(row);
+      }
       observed = true;
       tracks = next;
       layout();
@@ -250,6 +268,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     close() {
       cancel();
       resize.disconnect();
+      doc.fonts.removeEventListener("loadingdone", layout);
       media.removeEventListener("change", layout);
       doc.removeEventListener("visibilitychange", layout);
     },

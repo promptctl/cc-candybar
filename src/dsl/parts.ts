@@ -1129,6 +1129,7 @@ interface Body {
 }
 
 interface Affixes {
+  readonly motion?: WebMotion;
   readonly lead: readonly RichText[];
   readonly trail: readonly RichText[];
   readonly drops: readonly Drop[];
@@ -1221,6 +1222,7 @@ function affixesOf(
     return {
       lead: lead?.evaluate(scope) ?? [],
       trail: trail?.evaluate(scope) ?? [],
+      motion: active.motion,
       drops: active.drops,
     };
   });
@@ -1254,7 +1256,10 @@ function evaluated(
 ): EvaluatedSegment {
   return {
     styles: stylesOf(colours),
-    motion: body.motion,
+    motion:
+      body.motion && affixes.motion
+        ? { ...body.motion, ...affixes.motion }
+        : (body.motion ?? affixes.motion),
     fragments: body.fragments,
     lead: affixes.lead,
     trail: affixes.trail,

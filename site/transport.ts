@@ -181,7 +181,7 @@ function preview(configDir = CLAUDE_DIR) {
   }).serve();
   return { world, env, daemon: pageDaemon, tree: authoringTree(locations(host)),
     publish, read: (...args: Parameters<WindowReader>) => read(...args),
-    submitted: "", hover: null as string | null,
+    submitted: undefined as {key:string; ready:Promise<void>} | undefined, hover: null as string | null,
   };
 }
 
@@ -432,14 +432,13 @@ async function display(size: Size) {
   // [LAW:no-ambient-temporal-coupling] Context changes independently of
   // paint. A late answer can only open the view of its original session.
   const key = [size.width, size.rows, serial, t, JSON.stringify(trial)].join("/");
-  if (page.submitted !== key) {
-    page.submitted = key;
-    try {
-      await submit(size);
-    } catch (error) {
-      page.submitted = "";
-      throw error;
-    }
+  if(page.submitted?.key !== key) page.submitted = {key, ready:submit(size)};
+  const submission=page.submitted;
+  try {
+    await submission.ready;
+  } catch (error) {
+    if(page.submitted===submission) page.submitted=undefined;
+    throw error;
   }
   if (page !== current) throw new Error("This guide session has closed.");
   const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: page.hover});
@@ -449,7 +448,7 @@ async function display(size: Size) {
   const lines = cells(drawn, owner);
   return { lines, fragments: fragments(drawn, lines, source, page.tree), ansi: () => composeBar(drawn), source,
     window: {
-      commit: view.commit,
+      commit: () => { if (page === current) view.commit(page.daemon.acknowledgeDisplayed); },
       nextChangeMs: () => (drawn.nextChange - instantAt(page.world.clock))*1000,
       sample() {
         const at = instantAt(page.world.clock);
@@ -603,7 +602,7 @@ export const guide: Guide = {
   record(events) {
     if (!live) throw new Error("Open a live session before recording activity.");
     live.append(events);
-    current.submitted = "";
+    current.submitted = undefined;
     notify();
   },
   apply(text, start) {

@@ -58,6 +58,7 @@ import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
   DEFAULT_RENDERER,
+  PAGE_HOST,
   HOST_RENDERERS,
   rendererDescription,
   ENGINE_NAMES,
@@ -582,7 +583,10 @@ export const GLOBAL_FIELDS = {
   // Whether a placement that appears mid-session fades in over 20 s
   // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
   // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
-  transitions: boolSetting(false, control("fade in/out", "look")),
+  transitions: boolSetting(
+    PAGE_HOST?.transitions ?? false,
+    control(PAGE_HOST ? "transitions" : "fade in/out", "look"),
+  ),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
