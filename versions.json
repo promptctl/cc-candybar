@@ -2,6 +2,98 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1140",
+      "ref": "refs/pull/1140/merge",
+      "sha": "94a62e61b0f92f3d491d5c51074fb8d7505dd223",
+      "timestamp": "2026-12-16T21:12:42.061Z",
+      "commits": [
+        {
+          "sha": "94a62e61b0f92f3d491d5c51074fb8d7505dd223",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:10:41Z",
+          "message": "Merge 1c2e8cd91df5080be579b26fa22fdd76ca9ecde0 into 4d4fb2f2ba73a6ecadec3f65fd061038cdd63a09\n"
+        },
+        {
+          "sha": "1c2e8cd91df5080be579b26fa22fdd76ca9ecde0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T14:10:38-07:00",
+          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.ek3"
+        },
+        {
+          "sha": "28b48c0e44eed0a846a3691ae96fa055a8b1c1dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:38:59-07:00",
+          "message": "fix(recording): rule on the two startup flags a recording now holds\n\nMain gave two recorded records a field each: a boot's `juicedStartup`\nand a `context` event's `startup`. With no rule for either, the gate\nrefused every recording by the field's name, and the gate did not\ncompile.\n\nEach is a `true` literal, which can hold no text, so each takes\n`holdsNoText`.\n"
+        },
+        {
+          "sha": "4164420dbfa0da0e17cfb7434479c91eb3ee412a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:37:14-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
+        },
+        {
+          "sha": "cf5548cf5679a96be73a082d6971ee33d151dd93",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:31:16-07:00",
+          "message": "refactor(recording): say what the gate's tables and admissions hold\n\nComments and one name. Nothing the gate refuses or admits changes.\n\nThe comment above `Rules` claimed no field reaches a recording unruled.\nA table forces a rule for each field of its own record. A record held in\na field under a named admission is ruled on as one, and the comment now\nsays so.\n\nThe gate's policy is stated once, where the admissions are introduced:\nconfig text and an action's environment are held to their kind's rule\nwherever they cross, and a text field of neither kind is admitted by\nname. `ofRuledInputs` is defined against it, since coming of ruled inputs\nis as true of the fields the gate rules on.\n\n`quotesAPersistTarget` becomes `whyItDidNotLand`. A reason can quote\nwhere a file stopped parsing, which is no persist target, and the new\nname is true of every reason the admission takes.\n"
+        },
+        {
+          "sha": "c3b7eb2054f64a6886c1c37d7cc999f88d27f314",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:18:04-07:00",
+          "message": "fix(recording): admit a field by a rule that says why\n\nOne rule, `admitted`, ruled every field the gate did not look at, a text\nfield as readily as a number.\n\nA field admitted without a look takes `holdsNoText`, which fits only a\ntype that can hold no text (a number, a boolean, a literal tag, a session\nid, a placement seed) and does not compile on a `string`. A field that\nholds text takes one of four admissions, each naming what the text is and\nwhy none of it is an action's environment: the host's own, what a\nrenderer made of ruled inputs, what a client says back of a frame, and a\nlanding's reason.\n\nClassifying each field found one that no admission fits: a debug\ncommand's reply spells the config as a file writes it, action\nenvironments included. It is held to the rule a config text has.\n"
+        },
+        {
+          "sha": "154ec2c6ebe63cdfa463ae15f0e88769c65eebfe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:11:16-07:00",
+          "message": "refactor(recording): walk a session history one way, handed or written\n\nA handed history went through a hand-written branch on each change's\nkind, and a written one through a table. Both now go through one walker:\na layer's step is held to the config-change rule either way, and how a\nsession's own step is held is the table its caller passes.\n\nA rule is handed the record its field is of, so a handed pick's value is\nheld with its key by its own entry.\n"
+        },
+        {
+          "sha": "87a563dcfd6d7c3ae35139a2d0697240d5086933",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:10:12-07:00",
+          "message": "fix(recording): rule on the boot entry before it is written\n\n`RendererRecording.constructed` appended the boot entry without the gate.\nWhat a turn says of its inputs is admitted on the ground that every input\nwas ruled on, and the boot is the first of them.\n\nThe boot entry has its table: the boot's fields, and the construction's\nresult by its form. A boot the gate cannot rule on refuses the capture as\nany other entry does.\n"
+        },
+        {
+          "sha": "dfe137346004d948d8ecceab73e8af81298a2ea7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:09:12-07:00",
+          "message": "fix(recording): refuse a field with no rule and a form with no table\n\nThe gate walked a record by its table's keys, so a field the record held\nthat no table listed was exported unread, and it indexed a union's tables\nby the form's tag at run time, so a tag with no table threw a TypeError\nfrom inside the gate.\n\nThe walk now reads the record's own fields first: one with no rule\nrefuses the capture by its name, and a form whose tag has no table is\nrefused by its tag, in the words an item the wire has no form for is\nrefused in. A form's table is told its tag where the tables are built, and\na field a symbol names has no entry, since a recording is JSON.\n"
+        },
+        {
+          "sha": "239883855b4a28b21001bc983c620db65bdd4af3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:07:01-07:00",
+          "message": "fix(recording): hold a run's declaration to the action-environment rule\n\nA click on a run action returns a `run` effect whose `declaration` is the\naction's program and environment as the config declares them, spelled by\n`runDeclaration`. The export gate admitted it without looking.\n\n`runDeclaresEnvironment` reads a declaration beside the function that\nspells it, so the layout keeps one owner, and the gate asks it: a\ndeclaration that declares an environment refuses the capture, and one\nthis build did not spell refuses it as unreadable.\n"
+        },
+        {
+          "sha": "fa98c5fabc341ef20bd4ea77714715c8aa22fd47",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:53:56-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
+        },
+        {
+          "sha": "434ba7e1fce661574efd4985d1955972a7a6c5d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:49:26-07:00",
+          "message": "fix(recording): refuse config text a landing answers or a turn writes\n\nA settings commit answers its click with the session's config layer as\nthe host left it on disk, and a rebased landing with the changes it made\nover a file as it stood. No earlier input handed the renderer either\ntext, and the export gate checked neither, so a hand-written\n`actions.<name>.env` in a session's config reached a recording through\nthe commit's `effect-done`. A turn's `session-config` write, the layer's\ntwo texts, was exported unchecked as well.\n\nThe gate now rules on every exported record through a table with one\nentry per field, and on every union through one table per form (`Rules`,\n`FormRules`), so a field or a form added to those types does not compile\nuntil it has a rule. The rules themselves are the ones the gate had: a\nconfig text's, a config change's, a pick's.\n\nConfig changes a turn returns (an effect to land, a settings commit's\nlayer, a step of the history it writes) are held to the rule a handed\nhistory's changes are.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "4d4fb2f2ba73a6ecadec3f65fd061038cdd63a09",
@@ -198,91 +290,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:19:48-07:00",
           "message": "fix(window): draw the frame ring from the run's own box, as encircle does\n\nWhile the canvas paints a bar, each run holds an inline block that reserves\nits measured advance, and that block is taller than the run's text box.\nWebKit draws an outline around a run's descendants as well as the run, so\nat double display scale a framed run's ring sat one device pixel outside\nits fill. The encircled run already draws its ring as an inset shadow,\nwhich takes the run's own box in both draws. The frame now shares that\nrule.\n\nThe glyph comparison now runs for both rings. Its document states its own\nCanvas instead of following the machine's appearance, and the ring's ink\ndiffers from its paper, so a ring that moved or went missing changes\npixels wherever the comparison runs.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1140",
-      "ref": "refs/pull/1140/merge",
-      "sha": "dd9000bc5e60d6af975886faeb103ccd5ebd1404",
-      "timestamp": "2026-12-16T20:40:38.111Z",
-      "commits": [
-        {
-          "sha": "dd9000bc5e60d6af975886faeb103ccd5ebd1404",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T20:39:17Z",
-          "message": "Merge 28b48c0e44eed0a846a3691ae96fa055a8b1c1dc into e319829e3732145dcc1f9c69f86964cb8c9ae357\n"
-        },
-        {
-          "sha": "28b48c0e44eed0a846a3691ae96fa055a8b1c1dc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:38:59-07:00",
-          "message": "fix(recording): rule on the two startup flags a recording now holds\n\nMain gave two recorded records a field each: a boot's `juicedStartup`\nand a `context` event's `startup`. With no rule for either, the gate\nrefused every recording by the field's name, and the gate did not\ncompile.\n\nEach is a `true` literal, which can hold no text, so each takes\n`holdsNoText`.\n"
-        },
-        {
-          "sha": "4164420dbfa0da0e17cfb7434479c91eb3ee412a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:37:14-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "cf5548cf5679a96be73a082d6971ee33d151dd93",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:31:16-07:00",
-          "message": "refactor(recording): say what the gate's tables and admissions hold\n\nComments and one name. Nothing the gate refuses or admits changes.\n\nThe comment above `Rules` claimed no field reaches a recording unruled.\nA table forces a rule for each field of its own record. A record held in\na field under a named admission is ruled on as one, and the comment now\nsays so.\n\nThe gate's policy is stated once, where the admissions are introduced:\nconfig text and an action's environment are held to their kind's rule\nwherever they cross, and a text field of neither kind is admitted by\nname. `ofRuledInputs` is defined against it, since coming of ruled inputs\nis as true of the fields the gate rules on.\n\n`quotesAPersistTarget` becomes `whyItDidNotLand`. A reason can quote\nwhere a file stopped parsing, which is no persist target, and the new\nname is true of every reason the admission takes.\n"
-        },
-        {
-          "sha": "c3b7eb2054f64a6886c1c37d7cc999f88d27f314",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:18:04-07:00",
-          "message": "fix(recording): admit a field by a rule that says why\n\nOne rule, `admitted`, ruled every field the gate did not look at, a text\nfield as readily as a number.\n\nA field admitted without a look takes `holdsNoText`, which fits only a\ntype that can hold no text (a number, a boolean, a literal tag, a session\nid, a placement seed) and does not compile on a `string`. A field that\nholds text takes one of four admissions, each naming what the text is and\nwhy none of it is an action's environment: the host's own, what a\nrenderer made of ruled inputs, what a client says back of a frame, and a\nlanding's reason.\n\nClassifying each field found one that no admission fits: a debug\ncommand's reply spells the config as a file writes it, action\nenvironments included. It is held to the rule a config text has.\n"
-        },
-        {
-          "sha": "154ec2c6ebe63cdfa463ae15f0e88769c65eebfe",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:11:16-07:00",
-          "message": "refactor(recording): walk a session history one way, handed or written\n\nA handed history went through a hand-written branch on each change's\nkind, and a written one through a table. Both now go through one walker:\na layer's step is held to the config-change rule either way, and how a\nsession's own step is held is the table its caller passes.\n\nA rule is handed the record its field is of, so a handed pick's value is\nheld with its key by its own entry.\n"
-        },
-        {
-          "sha": "87a563dcfd6d7c3ae35139a2d0697240d5086933",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:10:12-07:00",
-          "message": "fix(recording): rule on the boot entry before it is written\n\n`RendererRecording.constructed` appended the boot entry without the gate.\nWhat a turn says of its inputs is admitted on the ground that every input\nwas ruled on, and the boot is the first of them.\n\nThe boot entry has its table: the boot's fields, and the construction's\nresult by its form. A boot the gate cannot rule on refuses the capture as\nany other entry does.\n"
-        },
-        {
-          "sha": "dfe137346004d948d8ecceab73e8af81298a2ea7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:09:12-07:00",
-          "message": "fix(recording): refuse a field with no rule and a form with no table\n\nThe gate walked a record by its table's keys, so a field the record held\nthat no table listed was exported unread, and it indexed a union's tables\nby the form's tag at run time, so a tag with no table threw a TypeError\nfrom inside the gate.\n\nThe walk now reads the record's own fields first: one with no rule\nrefuses the capture by its name, and a form whose tag has no table is\nrefused by its tag, in the words an item the wire has no form for is\nrefused in. A form's table is told its tag where the tables are built, and\na field a symbol names has no entry, since a recording is JSON.\n"
-        },
-        {
-          "sha": "239883855b4a28b21001bc983c620db65bdd4af3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:07:01-07:00",
-          "message": "fix(recording): hold a run's declaration to the action-environment rule\n\nA click on a run action returns a `run` effect whose `declaration` is the\naction's program and environment as the config declares them, spelled by\n`runDeclaration`. The export gate admitted it without looking.\n\n`runDeclaresEnvironment` reads a declaration beside the function that\nspells it, so the layout keeps one owner, and the gate asks it: a\ndeclaration that declares an environment refuses the capture, and one\nthis build did not spell refuses it as unreadable.\n"
-        },
-        {
-          "sha": "fa98c5fabc341ef20bd4ea77714715c8aa22fd47",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:53:56-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "434ba7e1fce661574efd4985d1955972a7a6c5d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:49:26-07:00",
-          "message": "fix(recording): refuse config text a landing answers or a turn writes\n\nA settings commit answers its click with the session's config layer as\nthe host left it on disk, and a rebased landing with the changes it made\nover a file as it stood. No earlier input handed the renderer either\ntext, and the export gate checked neither, so a hand-written\n`actions.<name>.env` in a session's config reached a recording through\nthe commit's `effect-done`. A turn's `session-config` write, the layer's\ntwo texts, was exported unchecked as well.\n\nThe gate now rules on every exported record through a table with one\nentry per field, and on every union through one table per form (`Rules`,\n`FormRules`), so a field or a form added to those types does not compile\nuntil it has a rule. The rules themselves are the ones the gate had: a\nconfig text's, a config change's, a pick's.\n\nConfig changes a turn returns (an effect to land, a settings commit's\nlayer, a step of the history it writes) are held to the rule a handed\nhistory's changes are.\n"
         }
       ]
     },
