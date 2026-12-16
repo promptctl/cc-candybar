@@ -50,6 +50,7 @@ import {
   ansiAnswer,
   click,
   frameRequest,
+  hookData,
   linkTo,
   refusedClick,
   render,
@@ -85,6 +86,12 @@ import type { Condition } from "../../scripts/lib/until";
 import { elapsedMs } from "../../src/time";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
 import { logLines, renderEventsOf } from "../../scripts/lib/daemon/log";
+import { fieldsOf, valueOf } from "../../src/utils/logfmt";
+import {
+  inProcessParser,
+  type TranscriptParserPort,
+} from "../../src/utils/transcript-parser";
+import { mainChain } from "../helpers/transcript-records";
 import { drawRecords } from "../helpers/renderers";
 import { POLLED } from "../../src/config/settings-menu";
 import {
@@ -282,6 +289,81 @@ const closedSummary = async (env: NodeJS.ProcessEnv, sessionId: string): Promise
   return line!;
 };
 
+// [LAW:no-ambient-temporal-coupling] A session's bar once its first transcript
+// read has ended and its renderer holds what the read left: what a case that
+// reads a feed's wake counts opens its feed on. A render is asked until its
+// bar draws nothing pending, which says nothing of a lane the bar does not
+// read, and a view tells its feed when anything in its session's world state
+// moves. So a feed opened while that read is out counts each lane the read
+// lands as a `data` wake, whatever the bar reads.
+// The read's end is the daemon's own line. The render asked after it takes the
+// world state at its own slot, so the renderer holds all the read left before
+// this returns, and a delivery still queued behind it brings an equal state,
+// which wakes nothing. Asked of a session that has rendered: its first request
+// is what starts the read.
+const settled = async (
+  sockPath: string,
+  env: NodeJS.ProcessEnv,
+  sessionId: string,
+  cwd: string,
+  args: string[],
+): Promise<Frame> => {
+  const read = `] transcript refresh sid=${valueOf(sessionId)} `;
+  await loggedLines(
+    env,
+    // A read its owner abandoned states no outcome: its lanes are still out.
+    (lines) =>
+      lines.filter((l) => l.includes(read) && fieldsOf(l).has("outcome")),
+    (ended) => ended.length > 0,
+    `the end of ${sessionId}'s first transcript read`,
+  );
+  return render(sockPath, sessionId, cwd, {}, args);
+};
+
+// [LAW:no-ambient-temporal-coupling] The transcript parser a daemon here is
+// built over, with a gate a case shuts: a parse that arrives while it is shut
+// waits there until the case opens it, so a transcript read ends when the
+// case says, never when the machine gets to it. Open, it parses in place, as
+// every worker daemon's parser does. Only a transcript that exists is parsed.
+function gatedParser() {
+  const parser = inProcessParser();
+  const changes = testChanges();
+  let gate = { opened: Promise.resolve(), arrived: 0 };
+  const port: TranscriptParserPort = () => ({
+    parse: async (bytes, format) => {
+      const at = gate;
+      at.arrived++;
+      changes.notify();
+      await at.opened;
+      return parser.parse(bytes, format);
+    },
+    close: () => parser.close(),
+  });
+  return {
+    port,
+    // Shut from here until `open`, which the test's end calls too, so a case
+    // that fails leaves no read waiting at it.
+    shut() {
+      let open!: () => void;
+      const closed = {
+        opened: new Promise<void>((resolve) => (open = resolve)),
+        arrived: 0,
+      };
+      gate = closed;
+      atTestEnd("the transcript parser's gate", open);
+      return {
+        open,
+        // A parse waiting at the gate: its read is out, and stays out.
+        held: () =>
+          changes.waitFor(
+            () => closed.arrived > 0,
+            "a transcript parse waiting at the gate",
+          ),
+      };
+    },
+  };
+}
+
 describe("a subscriber receives a session's frames as the bar moves", () => {
   let sockPath: string;
   let env: NodeJS.ProcessEnv;
@@ -289,6 +371,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   let daemon: InWorkerDaemon;
   const draws = drawRecords();
   const poll = watchClock();
+  const parser = gatedParser();
 
   const args = (name: keyof typeof CONFIGS): string[] => [
     "cc-candybar",
@@ -316,6 +399,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     daemon = startDaemon(prepared.env, {
       renderer: draws.renderer,
       watchClock: poll,
+      transcriptParser: parser.port,
       tmuxObserver: () => ({
         observe(_socket, events) {
           // The source exists in a detached session and has no viewer.
@@ -587,11 +671,11 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       config,
       `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusFile)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
     );
-    await render(sockPath, sid, projectDir, {}, [
-      "cc-candybar",
-      "--config",
-      config,
-    ]);
+    const argv = ["cc-candybar", "--config", config];
+    await render(sockPath, sid, projectDir, {}, argv);
+    // The feed opens on a settled session, so the wakes it counts are the
+    // rewrite's.
+    await settled(sockPath, env, sid, projectDir, argv);
     const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(() => received.length > 0, "the bar before the write");
       writeAtomic(statusFile, "red");
@@ -1245,7 +1329,23 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
 
   test("a warning an idle lane's frame meets is counted by a frame, with no wake of its own", async () => {
     const sid = "feed-idle-warning";
-    await render(sockPath, sid, projectDir, {}, args("idleFeedWarning"));
+    // [LAW:no-ambient-temporal-coupling] The session's first transcript read
+    // is still out when its first render is answered, whatever the host's
+    // speed: its parse waits at the gate until the answer is in. Left to the
+    // host, it ends on either side of a feed opened straight after that
+    // answer. Only a transcript that exists is parsed, so the session has a
+    // directory and a transcript of its own.
+    const cwd = path.join(projectDir, sid);
+    mkdirSync(cwd);
+    writeFileSync(
+      hookData(sid, cwd).transcript_path,
+      mainChain.user({ at: new Date(), content: "a prompt" }),
+    );
+    const gate = parser.shut();
+    await render(sockPath, sid, cwd, {}, args("idleFeedWarning"));
+    await gate.held();
+    gate.open();
+    await settled(sockPath, env, sid, cwd, args("idleFeedWarning"));
     const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(
         () => received.some((f) => shows([f], "⚠ 1")),
@@ -1387,11 +1487,11 @@ test("a file source rewritten between requests is pushed within the feed's spaci
     config,
     `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
   );
-  await render(sockPath, sid, projectDir, {}, [
-    "cc-candybar",
-    "--config",
-    config,
-  ]);
+  const argv = ["cc-candybar", "--config", config];
+  await render(sockPath, sid, projectDir, {}, argv);
+  // The feed opens on a settled session, so the wakes it counts are the
+  // rewrites'.
+  await settled(sockPath, env, sid, projectDir, argv);
   let wrote = 0;
   const frames = await framesOf(
     sockPath,
