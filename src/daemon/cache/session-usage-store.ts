@@ -124,19 +124,14 @@ function speedSampleOf(
 ): SpeedSample {
   // Prompt-side = raw input plus both cache lanes (all tokens fed to the model);
   // output = generated. total = the same sum the store's `tokens` projection
-  // uses, so `total === input + output`. A session no response is folded for
-  // counts zero.
+  // uses, so `total === input + output`.
   const b = sums.breakdown;
   const input = b.input + b.cacheCreation + b.cacheRead;
   const output = b.output;
   return { input, output, total: input + output, atMs, turnOpen };
 }
 
-// [LAW:types-are-the-program] What a session's files sum to, as the store
-// holds it: every sum a number, zero for a session no response is folded for.
-// The nulls the `session` payload states for that session are its
-// projection's (usageFrom), so the store's own readers of the sums ask
-// nothing.
+// What a session's files sum to, as its record holds it.
 interface SessionSums {
   // Responses whose usage is folded.
   readonly responses: number;
@@ -461,9 +456,11 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
   return { sums: { responses, unpriced, cost, breakdown }, days: draft.done() };
 }
 
-// [LAW:one-source-of-truth] The `session` payload's reading of a session's
-// sums, and the one place a sum becomes a null: a session no response is
-// folded for states no totals, which is not totals of zero, and the payload
+// [LAW:types-are-the-program][LAW:one-source-of-truth] The `session`
+// payload's reading of a session's sums, and the one place a sum becomes a
+// null. A record holds every sum as a number, zero for a session no response
+// is folded for, so the store's own readers of the sums ask nothing. The
+// payload states no totals for that session, which is not totals of zero, and
 // drops each field of it.
 function usageFrom(sums: SessionSums): TranscriptUsage {
   const { responses, unpriced, cost, breakdown } = sums;
