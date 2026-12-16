@@ -23,7 +23,9 @@ main {
 .italic { font-style: italic; }
 .conceal { color: transparent !important; }
 .frame { outline: 1px solid currentColor; outline-offset: -1px; }
-.encircle { outline: 1px solid currentColor; outline-offset: -1px; border-radius: 50%; }
+/* WebKit outlines the inline glyph container too. Keep the stroke inside
+ * the same rounded background in the styled and canvas-painted rows. */
+.encircle { box-shadow: inset 0 0 0 1px currentColor; border-radius: 50%; }
 .blink { animation: blink 1.2s steps(1) infinite; }
 .blink2 { animation: blink .6s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }

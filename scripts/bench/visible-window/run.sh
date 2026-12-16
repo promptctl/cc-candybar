@@ -27,7 +27,7 @@ native=()
 for file in bar-window-native/*.swift; do
   if [[ $file != */main.swift ]]; then native+=("$file"); fi
 done
-swiftc -O -target "$(uname -m)-apple-macos14.0" -o "$scratch/panel" "${native[@]}" scripts/bench/visible-window/native/*.swift
+swiftc -O -target "$(uname -m)-apple-macos14.0" -o "$scratch/panel" "${native[@]}" bar-window-native/tests/TestDisplay.swift scripts/bench/visible-window/native/*.swift
 pnpm build >"$out/build.log" 2>&1
 cp -R dist/bar-window "$scratch/page"
 cp scripts/bar-web/bench/marker.js "$scratch/page/"
