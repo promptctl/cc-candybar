@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1127",
+      "ref": "refs/pull/1127/merge",
+      "sha": "b4746bd07f9f4a47f19a500db4ae3fe60cae4131",
+      "timestamp": "2026-12-16T12:36:05.744Z",
+      "commits": [
+        {
+          "sha": "b4746bd07f9f4a47f19a500db4ae3fe60cae4131",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T05:34:48-07:00",
+          "message": "Merge 34963fdf0e92f382d8890759dd1bbbb406557d2b into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+        },
+        {
+          "sha": "34963fdf0e92f382d8890759dd1bbbb406557d2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T05:34:29-07:00",
+          "message": "fix: correct guide and renderer defects found reviewing #1120\n\nTracks candybar-live-bar-61r6.9j2\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "5c9f1f3d3bb78503a8356b777cadfa5313ec7df1",
