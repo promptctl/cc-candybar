@@ -36,7 +36,14 @@ import {
   type ColorRgba,
   type Palette,
 } from "@promptctl/rich-js";
-import { HARMONY_SCHEMES, decorRole, type HarmonyPoint } from "./harmony.js";
+import {
+  HARMONY_SCHEMES,
+  decorRole,
+  harmonyVariation,
+  isHarmonyName,
+  type HarmonyPoint,
+} from "./harmony.js";
+import type { FanSettings } from "./harmony-settings.js";
 import { memoPerPalette } from "./palette-memo.js";
 import { is, sameBy, sameEach } from "../utils/same.js";
 
@@ -381,12 +388,15 @@ export const VARIATIONS = {
   ...HARMONY_SCHEMES,
 } as const satisfies Record<string, Variation>;
 export type VariationName = keyof typeof VARIATIONS;
-// [LAW:single-enforcer] Every placement and preview resolves a tuned fan
-// against the same draw as the bar, including a placement pinned to the fan.
+// [LAW:single-enforcer] The variation a name wears under the draw's harmony
+// knobs: every harmony scheme is built from them, the bar's and a placement's
+// alike. The other variations have no knobs and never read them, so a derived
+// view that wears none of the schemes does not depend on the knobs.
 export const variationFor = (
   name: VariationName,
-  fan: () => Variation,
-): Variation => (name === "fan" ? fan() : VARIATIONS[name]);
+  knobs: () => FanSettings,
+): Variation =>
+  isHarmonyName(name) ? harmonyVariation(name, knobs()) : VARIATIONS[name];
 
 export const TRIAL_VARIATION_NAMES = Object.keys(
   TUNINGS,
@@ -1568,7 +1578,7 @@ export type Region =
       readonly address: Address;
     };
 
-/** The unshaded fan hue of a lighting loop, including on authored fills. */
+/** The unshaded harmony hue of a lighting loop, including on authored fills. */
 export function effectLightFor(
   palette: Palette,
   region: Region,

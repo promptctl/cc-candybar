@@ -22,11 +22,11 @@ import {
 } from "../helpers/main-renderer";
 
 const source = JSON.stringify({
-  globals: { harmonyCount: 3, variation: "fan" },
+  globals: { harmonyCount: 3, variation: "harmony-split" },
   themeDefaults: { nord: { shade: "muted", variation: "harmony-split" } },
   presets: {
     concert: {
-      globals: { padding: 2, harmonyRun: 5, variation: "fan" },
+      globals: { padding: 2, harmonyRun: 5, variation: "harmony-split" },
       fixedPlacements: { "candybar.menu": { shade: "muted" } },
     },
   },
@@ -105,13 +105,15 @@ test.each([false, true])(
       throw Error("missing debug config");
     const config = reply.snapshot.config;
     expect(config.globals.harmonyCount).toBe(current ? 3 : undefined);
-    expect(config.globals.variation).toBe(current ? "fan" : undefined);
+    expect(config.globals.variation).toBe(
+      current ? "harmony-split" : undefined,
+    );
     expect(config.presets.concert?.fixedPlacements).toEqual(
       current ? { "candybar.menu": { shade: "muted" } } : undefined,
     );
     expect(config.presets.concert?.globals).toEqual(
       current
-        ? { padding: 2, harmonyRun: 5, variation: "fan" }
+        ? { padding: 2, harmonyRun: 5, variation: "harmony-split" }
         : { padding: 2 },
     );
     expect(config.themeDefaults.nord?.shade).toBe("muted");

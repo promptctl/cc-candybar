@@ -576,7 +576,7 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
   test.each(["truecolor", "256"] as const)("at %s a dropped menu uses its disclosure hue while the trigger sits on another fan spoke", async (colorCompatibility) => {
     const rig = buildRig({
       source: `{
-        globals: { palette: "tokyo-night", variation: "fan", harmonyRun: 2, harmonyCount: 3 },
+        globals: { palette: "tokyo-night", variation: "harmony-analogous", harmonyRun: 2, harmonyCount: 3 },
         actions: { pick: { set: "theme", from: "themes" } },
         segments: { mark: { template: "x" }, picker: { template: '{{ menu "pick" "▸" "▾" }}' } },
         root: { h: ["mark", "picker"] },

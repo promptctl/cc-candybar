@@ -670,9 +670,9 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     harmony: {
       group: "session-tools",
       description:
-        "Select the harmony fan, tune its spread, hue count and run, and step through effects.",
+        "Tune the fan every harmony variation lays over its points (spread, hues per point and run), and step through effects.",
       template: [
-        '{{ action "harmonyFan" "🌈" }}',
+        "🌈",
         ...(
           [
             ["harmonySpread", "", "°"],
@@ -1156,7 +1156,6 @@ export const RAW_DEFAULT_DSL_CONFIG = {
         [`${key}.up`, { set: key, min, max, by: step }],
       ]),
     ),
-    harmonyFan: { set: "variation", to: "fan" },
     harmonyEffect: { set: "effect", from: [EFFECT_FLOOR, ...LOOP_NAMES] },
     harmonyClearEffect: { set: "effect", to: EFFECT_FLOOR },
     ...quickActions("").actions,

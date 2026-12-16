@@ -162,7 +162,7 @@ import {
 } from "../config/loader/projections.js";
 import { valueReads } from "../config/loader/value-reads.js";
 import { SEGMENT_TEMPLATE_FIELDS } from "../config/loader/plugins.js";
-import { fanVariation } from "../themes/harmony.js";
+import { harmonyKnobs } from "../themes/harmony.js";
 import {
   barRoot,
   bandRoot,
@@ -1359,10 +1359,10 @@ export function drawDsl(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- held for its disposal
   using _bound = bindRender(compiled.menuRuntime.action, parts.binding);
   const { preset, transitions } = selection;
-  const fan = fanVariation(selection);
-  const readFan = () => fan;
+  const knobs = harmonyKnobs(selection);
+  const readKnobs = () => knobs;
   const decor: Decor = {
-    variation: variationFor(selection.variation, readFan),
+    variation: variationFor(selection.variation, readKnobs),
     shade: SHADES[selection.shade],
   };
   // The record of this frame, read once its rows serialize, and the sources
@@ -1432,7 +1432,7 @@ export function drawDsl(
   // that reads it (`renderLook`).
   parts.publishLook(
     { basePalette, palette, decor },
-    fan,
+    knobs,
     rules.has("palette") ? theme.name : undefined,
     rules.has("style") ? style.name : undefined,
     rules.has("effect") ? effectiveEffect.name : undefined,
@@ -1488,7 +1488,7 @@ export function drawDsl(
     parent: Visibility,
     placed: Region,
   ): RenderedLines => {
-    const region = nodeType(node.kind).region(node, placed, readFan);
+    const region = nodeType(node.kind).region(node, placed, readKnobs);
     // A hidden parent's child is hidden without its `when` being asked; under
     // a parent not answered yet it is as `within` says.
     const evaluated =

@@ -14,13 +14,13 @@
 // per process, not once per RenderCache entry or per render. Read/written only
 // through the two functions below.
 
+import type { FanSettings } from "./harmony-settings.js";
 import { adjustPalette, getThemePalette } from "@promptctl/rich-js";
 import type { ColorAdjustment, Palette } from "@promptctl/rich-js";
 import { memoPerPalette } from "./palette-memo.js";
 import {
   SHADES,
   variationFor,
-  type Variation,
   type ShadeName,
   type VariationName,
   type Wear,
@@ -78,11 +78,11 @@ export function placementPalette(theme: string, bar: Palette): Palette {
 export function placementWear(
   variation: VariationName | typeof FOLLOW_BAR,
   shade: ShadeName | typeof FOLLOW_BAR,
-  fan: () => Variation,
+  knobs: () => FanSettings,
 ): Wear {
   return {
     ...(variation !== FOLLOW_BAR && {
-      variation: variationFor(variation, fan),
+      variation: variationFor(variation, knobs),
     }),
     ...(shade !== FOLLOW_BAR && { shade: SHADES[shade] }),
   };

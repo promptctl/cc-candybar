@@ -85,8 +85,7 @@
             "harmony-triad",
             "harmony-square",
             "harmony-golden",
-            "harmony-arc",
-            "fan"
+            "harmony-arc"
           ]
         },
         "harmonySpread": {
@@ -97,7 +96,7 @@
         },
         "harmonyCount": {
           "type": "integer",
-          "minimum": 2,
+          "minimum": 1,
           "maximum": 7,
           "multipleOf": 1
         },
@@ -2050,8 +2049,7 @@
               "harmony-triad",
               "harmony-square",
               "harmony-golden",
-              "harmony-arc",
-              "fan"
+              "harmony-arc"
             ]
           },
           "shade": {
@@ -2166,8 +2164,7 @@
                   "harmony-triad",
                   "harmony-square",
                   "harmony-golden",
-                  "harmony-arc",
-                  "fan"
+                  "harmony-arc"
                 ]
               },
               "harmonySpread": {
@@ -2178,7 +2175,7 @@
               },
               "harmonyCount": {
                 "type": "integer",
-                "minimum": 2,
+                "minimum": 1,
                 "maximum": 7,
                 "multipleOf": 1
               },
@@ -2362,8 +2359,7 @@
                       "harmony-triad",
                       "harmony-square",
                       "harmony-golden",
-                      "harmony-arc",
-                      "fan"
+                      "harmony-arc"
                     ]
                   },
                   "shade": {
@@ -2513,8 +2509,7 @@
                       "harmony-triad",
                       "harmony-square",
                       "harmony-golden",
-                      "harmony-arc",
-                      "fan"
+                      "harmony-arc"
                     ]
                   },
                   "shade": {
@@ -2664,8 +2659,7 @@
                       "harmony-triad",
                       "harmony-square",
                       "harmony-golden",
-                      "harmony-arc",
-                      "fan"
+                      "harmony-arc"
                     ]
                   },
                   "shade": {

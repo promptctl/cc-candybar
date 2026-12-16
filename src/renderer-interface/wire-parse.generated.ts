@@ -1382,13 +1382,12 @@ const C297 = w.oneOf(
   "ends-secondary",
   "ends-primary",
   "ends-alternate",
+  "harmony-arc",
   "harmony-analogous",
   "harmony-split",
   "harmony-triad",
   "harmony-square",
   "harmony-golden",
-  "harmony-arc",
-  "fan",
 );
 const C298 = w.oneOf(
   "muted",
