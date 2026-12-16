@@ -12,6 +12,16 @@ import {
   RUNTIME_MANIFEST,
 } from "../../src/install/renderer-asset";
 
+// [LAW:effects-at-boundaries] Leave desktop smoke tests out of local Jest,
+// even when reproducing CI with its capture paths and a prebuilt helper.
+// TestDisplay.swift also enforces isolation for standalone native launches.
+export const testOnHostedMac =
+  process.platform === "darwin" &&
+  process.env.GITHUB_ACTIONS === "true" &&
+  process.env.RUNNER_ENVIRONMENT === "github-hosted"
+    ? test
+    : test.skip;
+
 export function stageBundle(root: string): string {
   const bundle = path.join(root, "dist", "index.mjs");
   const manifest = manifestOf(
@@ -178,6 +188,20 @@ export function stagePanel(root: string, extraProbe = "") {
     return value;
   };
   return { assets, bundle, probe };
+}
+
+// [LAW:single-enforcer] Only the cover and recovery probes need a second
+// process to obscure the fixture terminal in WindowServer.
+export function stagePanelWithCover(root: string, extraProbe: string) {
+  const panel = stagePanel(root, extraProbe);
+  execFileSync("swiftc", [
+    "bar-window-native/tests/TestDisplay.swift",
+    "bar-window-native/tests/cover/main.swift",
+    "-o",
+    path.join(root, "bin", "fixture-cover"),
+  ]);
+  fs.writeFileSync(path.join(panel.assets, "fixture-terminal"), "");
+  return panel;
 }
 
 // A busy renderer may miss the public status command's bounded reply at a
