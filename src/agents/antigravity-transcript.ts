@@ -15,6 +15,7 @@ import {
   type LineRead,
   type TranscriptFormat,
   MALFORMED_USAGE,
+  modelOf,
   tokenCountsOf,
   type UsageCounts,
 } from "../utils/transcript-types.js";
@@ -145,7 +146,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
         entry: {
           timestampMs,
           kind: "prompt",
-          message: { usage: NO_USAGE },
+          message: { usage: NO_USAGE, model: null },
           ...(command !== undefined && { activity: { command } }),
         },
       };
@@ -156,7 +157,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
         entry: {
           timestampMs,
           kind: "harness",
-          message: { usage: NO_USAGE },
+          message: { usage: NO_USAGE, model: null },
         },
       };
     case "GENERIC": {
@@ -171,7 +172,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
         entry: {
           timestampMs,
           kind: "tool-result",
-          message: { usage: NO_USAGE },
+          message: { usage: NO_USAGE, model: null },
           activity: { finished: [`agy-step-${stepIndex}`] },
         },
       };
@@ -203,7 +204,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
           kind: "response",
           message: {
             id: `agy-step-${stepIndex}`,
-            model: antigravityText(parsed.model),
+            model: modelOf(parsed.model),
             usage,
             stopReason: started.length > 0 ? "tool_use" : "end_turn",
           },

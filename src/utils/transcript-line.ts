@@ -15,6 +15,7 @@ import {
   MALFORMED_USAGE,
   NO_ENTRY,
   NO_USAGE,
+  modelOf,
   tokenCountsOf,
   dropped,
   type LineRead,
@@ -143,7 +144,7 @@ function parseClaudeTranscriptRecord(
       kind,
       message: {
         id: textOf(msg.id),
-        model: textOf(msg.model),
+        model: modelOf(msg.model),
         usage,
         stopReason: textOf(msg.stop_reason),
       },

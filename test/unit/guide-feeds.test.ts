@@ -9,7 +9,7 @@ test("the selected transcript shares tool identity without prompt, command or to
       {
         timestampMs: 1,
         kind: "prompt",
-        message: { usage: NO_USAGE },
+        message: { usage: NO_USAGE, model: null },
         activity: { command: "/personal" },
       },
       {
@@ -27,7 +27,7 @@ test("the selected transcript shares tool identity without prompt, command or to
       {
         timestampMs: 3,
         kind: "tool-result",
-        message: { usage: NO_USAGE },
+        message: { usage: NO_USAGE, model: null },
         activity: { finished: ["b"] },
       },
       {
@@ -36,7 +36,7 @@ test("the selected transcript shares tool identity without prompt, command or to
         isSidechain: true,
         message: { usage: NO_USAGE, model: "other" },
       },
-      { timestampMs: 5, kind: "interrupt", message: { usage: NO_USAGE } },
+      { timestampMs: 5, kind: "interrupt", message: { usage: NO_USAGE, model: null } },
     ]),
   ).toEqual([
     { at: 1, kind: "prompt" },

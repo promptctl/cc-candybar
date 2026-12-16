@@ -63,6 +63,14 @@ export function tokenCountsOf(
   return written ? { stated: true, ...counts } : NO_USAGE;
 }
 
+// [LAW:single-enforcer] The one reading of the model a message names, for
+// every dialect: the name, or null for a message that names none. An empty
+// name is none, as a field left out is, so no price table is asked for the
+// rates of an empty name and no log names one.
+export function modelOf(model: unknown): string | null {
+  return typeof model === "string" && model !== "" ? model : null;
+}
+
 // [LAW:types-are-the-program] Readonly throughout: one window's parse is
 // shared by every fold that reads it, so an entry is never a fold's to change.
 export interface ParsedEntry {
@@ -77,7 +85,8 @@ export interface ParsedEntry {
   readonly message: {
     readonly id?: string;
     readonly usage: Usage;
-    readonly model?: string;
+    // The model the message names, null for one that names none (modelOf).
+    readonly model: string | null;
     // Why a response stopped: `tool_use` while its turn goes on.
     readonly stopReason?: string;
   };

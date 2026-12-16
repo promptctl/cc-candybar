@@ -335,7 +335,7 @@ async function foldFile(
   const days = DayLedgersDraft.keeping(state.days, keep);
   for (const entry of entries) {
     turnOpen = turnOpenAfter(turnOpen, entry);
-    const { usage } = entry.message;
+    const { usage, model } = entry.message;
     // [LAW:parse-dont-validate] The parse says whether the message states a
     // usage. One that states none is no response to count, so the sums and
     // the response last counted stand as they were.
@@ -349,8 +349,6 @@ async function foldFile(
     // [LAW:no-silent-failure] A response no price is found for adds nothing to
     // the sums and is counted, so the store reports what they leave out.
     const charge = { cost: price ?? 0, unpriced: price === null ? 1 : 0 };
-    // A message that names no model is tallied under no model (null).
-    const model = entry.message.model ?? null;
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
     const counts = tokenCounts(usage);
     cost += charge.cost;

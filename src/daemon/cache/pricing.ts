@@ -178,13 +178,14 @@ export function bundledTable(): PriceTable {
 // Code's synthetic messages do.
 export function costOf(
   table: PriceTable,
-  message: { readonly usage: UsageCounts; readonly model?: string },
+  message: { readonly usage: UsageCounts; readonly model: string | null },
 ): number | null {
   const used = tokenCounts(message.usage);
   if (used.input + used.output + used.cacheCreation + used.cacheRead === 0)
     return 0;
-  const rates =
-    message.model === undefined ? null : table.ratesOf(message.model);
+  // [LAW:parse-dont-validate] The parse says whether the message names a
+  // model: a table is asked only for a name, and no name has no rates.
+  const rates = message.model === null ? null : table.ratesOf(message.model);
   if (rates === null) return null;
   return (
     (used.input * rates.input +

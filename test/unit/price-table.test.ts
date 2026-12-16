@@ -48,6 +48,7 @@ describe("what a message costs", () => {
   test("one that names no model has no cost", () => {
     expect(
       costOf(bundledTable(), {
+        model: null,
         usage: { ...NO_TOKENS, input_tokens: 10, output_tokens: 1 },
       }),
     ).toBeNull();

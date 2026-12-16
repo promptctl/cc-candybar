@@ -396,6 +396,43 @@ describe("SessionUsageStore — session projection", () => {
     }
   });
 
+  test("a response whose model is the empty string has no price, and is logged as naming no model", async () => {
+    const path = join(dir, "E.jsonl");
+    writeFileSync(
+      path,
+      mainChain.assistant({
+        at: new Date(),
+        id: "msg-e",
+        requestId: "req-e",
+        model: "",
+        usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        stopReason: "end_turn",
+        content: [],
+      }),
+    );
+    const lines: string[] = [];
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(logger),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+      logger,
+    });
+    try {
+      const folded = await usageFold(store, sessionIdOf("E"), path);
+      if (folded.kind !== "ok") throw new Error("expected ok");
+      expect(folded.value.calculatedCost).toBeNull();
+      expect(folded.value.unpriced).toBe(1);
+      expect(lines.filter((l) => l.includes("no price"))).toEqual([
+        `${path}: 1 response naming no model has no price, so the session's cost leaves it out`,
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
   test("sweepStale drops entries older than staleAgeMs", async () => {
     const t = join(dir, "A.jsonl");
     const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
