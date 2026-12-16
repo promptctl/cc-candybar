@@ -1,9 +1,13 @@
 import type { Terminal } from "@xterm/xterm";
 import type { Cell, Display, Fragment } from "../guide-api";
 import { sealed, Segment } from "@promptctl/rich-js";
-import { pictureOfCells, type PaintedCell, type Glyph } from "../../src/render/picture";
-import type { MeasuredBar } from "../../src/window-app/geometry";
-import type { Rect } from "../../src/window-app/tool-trace";
+import {
+  pictureOfCells,
+  inCells,
+  type MeasuredBar,
+  type PaintedCell,
+  type Rect,
+} from "../../src/render/picture";
 
 // [LAW:one-source-of-truth] Read xterm's committed cell widths. A UTF-16
 // offset in a run is not a screen column (emoji, wide and combining text).
@@ -101,10 +105,7 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
           }),
         ),
       );
-      const bounds = new Map<Glyph, Rect>();
-      for (const line of picture.lines)
-        for (const glyph of line) bounds.set(glyph, extent(glyph.row, glyph.from, glyph.to));
-      return { picture, bounds };
+      return inCells(picture, extent);
     },
     boxes: display.window ? undefined : boxes,
     style: {

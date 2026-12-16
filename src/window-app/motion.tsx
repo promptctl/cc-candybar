@@ -7,7 +7,8 @@ import {
   type WebMotion,
 } from "../bar-window/motion.js";
 
-import { TRACE_MS, traceCall, type Rect } from "./tool-trace.js";
+import type { Rect } from "../render/picture.js";
+import { TRACE_MS, traceCall } from "./tool-trace.js";
 
 const meter = ramp(
   [0, new Oklch(1, 0, 0, 0.02)],
