@@ -1,17 +1,42 @@
 import { Timeline } from "@promptctl/rich-js";
 import {
   bindClock,
+  createCcCandybarEngine,
   drawTimeVariable,
+  evaluateTemplate,
   hearClockReads,
   timedAnswer,
 } from "../../src/template-engine/engine";
 import { instantOf } from "../../src/utils/instant";
 import { disposeSymbol } from "../../src/utils/dispose-symbol";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
+import { TEST_ENGINE } from "../helpers/test-engine";
 
 const at = instantOf(new Date(0));
 
 describe("the clock context", () => {
+  test("a parsed template uses each draw's frame only in the animated branch", () => {
+    const template = createCcCandybarEngine(TEST_ENGINE).parse(
+      '{{ define "status" }}{{ frames 1 "a" 1 "b" }}{{ realtimeFrames 1 "x" 1 "y" }}{{ end }}' +
+        '{{ if .active }}{{ include "status" . }}{{ else }}quiet{{ end }}',
+    );
+    const render = (active: boolean) =>
+      evaluateTemplate(template, { active })
+        .map((part) => part.plain)
+        .join("");
+    expect(render(false)).toBe("quiet");
+    const observe = (seconds: number) => {
+      using draw = bindClock(
+        instantOf(new Date(seconds * 1000)),
+        Timeline.play(0, 2),
+      );
+      return render(true);
+    };
+    expect(observe(0)).toBe("ax");
+    expect(observe(0.5)).toBe("bx");
+    expect(observe(1)).toBe("ay");
+  });
+
   // A kept globals rule settles outside any draw: a branch that reads no
   // clock answers, and one that reads it fails by name.
   test("a timed answer outside a draw answers when it reads no clock", () => {

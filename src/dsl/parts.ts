@@ -46,6 +46,7 @@ import {
 } from "../var-system/sources.js";
 import type { Instant } from "../utils/instant.js";
 import {
+  evaluateTemplate,
   hearClockReads,
   requireDrawInput,
   timedAnswer,
@@ -730,8 +731,7 @@ export class ViewParts {
           try {
             return {
               kind: "named",
-              name: template
-                .evaluate(this.scope)
+              name: evaluateTemplate(template, this.scope)
                 .map((f) => f.plain)
                 .join(""),
             };
@@ -1198,7 +1198,7 @@ function bodyOf(
 ): Body {
   return inSegment(ref, placeOf(node, colours), (active) => {
     active.bg = bodyOpen ? bandOf(colours).state : colours.bg;
-    const fragments = template.evaluate(scope);
+    const fragments = evaluateTemplate(template, scope);
     return {
       fragments,
       motion: active.motion,
@@ -1220,8 +1220,8 @@ function affixesOf(
   return inSegment(ref, placeOf(node, colours), (active) => {
     active.bg = open ? bandOf(colours).state : colours.bg;
     return {
-      lead: lead?.evaluate(scope) ?? [],
-      trail: trail?.evaluate(scope) ?? [],
+      lead: lead ? evaluateTemplate(lead, scope) : [],
+      trail: trail ? evaluateTemplate(trail, scope) : [],
       motion: active.motion,
       drops: active.drops,
     };

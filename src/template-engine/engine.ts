@@ -1,6 +1,6 @@
 // [LAW:one-source-of-truth] One Engine instance covers all segment template
 // evaluation. Callers parse their template once (engine.parse(src)) and call
-// template.evaluate(scope) per render — the expensive parse step is not
+// evaluateTemplate(template, scope) per render — the expensive parse step is not
 // repeated per render cycle.
 
 import { PLUGIN_CONTEXT } from "../config/loader/plugin-scope.js";
@@ -12,6 +12,7 @@ import {
   include,
   type EngineConfig,
   type Engine,
+  type Template,
   type FuncMap,
   sprigDefaults,
   sprigLists,
@@ -83,8 +84,18 @@ interface ClockContext<D = Drawing | null> {
   readonly drawing: D;
   readonly collector: Collector;
 }
-let context: ClockContext | null = null;
 type DrawContext = ClockContext<Drawing>;
+let context: ClockContext | null = null;
+
+// Pass the draw to every evaluation, including named helpers and include.
+// A static expression may run outside a draw or in a cached derivation, so
+// supplying the frame must not itself count as reading the clock.
+export function evaluateTemplate(
+  template: Template<RichText>,
+  scope: unknown,
+): RichText[] {
+  return template.evaluate(scope, context?.drawing?.frame);
+}
 
 // A projected variable executes inside its caller's derivation. An
 // intervening ordinary computed has its own identity and may never read the
@@ -166,7 +177,10 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     at,
     timeline,
     frame: {
-      time: at,
+      get time() {
+        clockRead("frame");
+        return at;
+      },
       onValidity: (interval) => {
         hear(drawInProgress("validity").collector.reads, interval);
       },
@@ -285,10 +299,10 @@ const textConfig: EngineConfig<RichText> = {
 
 // Both function pairs mark values for the same engine hooks. Only their
 // timeline differs: decoration runs at session speed, realtime at wall time.
-const animation = withAnimation(textConfig, CLOCK.frame, {
+const animation = withAnimation(textConfig, {
   timeline: CLOCK.timeline,
 });
-const realtime = withAnimation(textConfig, CLOCK.frame);
+const realtime = withAnimation(textConfig);
 function animationPair(
   config: EngineConfig<RichText>,
 ): Required<Pick<FuncMap, "frames" | "stepped">> {

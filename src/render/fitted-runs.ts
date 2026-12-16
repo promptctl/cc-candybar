@@ -1,4 +1,4 @@
-import { joinedCell } from "@promptctl/rich-js";
+import { joinOwners } from "@promptctl/rich-js";
 import { motionKey } from "../bar-window/motion.js";
 import { partKey, type Part } from "./part.js";
 import { placementKeyScope } from "../config/placement-identity.js";
@@ -50,16 +50,9 @@ export function fittedRuns(
       const item = owners.get(a.owner);
       if (item) return { ...run, ...item };
     }
-    const join = joinedCell(anchor);
+    const join = joinOwners(anchor);
     if (!join) return run;
-    // A plain separator reads neither background. A facing pair of caps
-    // has two neighbours but each cap belongs to just the side it reads.
-    const { left, right } = join.follows
-      ? {
-          left: join.reads.left?.owner ?? null,
-          right: join.reads.right?.owner ?? null,
-        }
-      : join.neighbours;
+    const { left, right } = join;
     // [LAW:types-are-the-program] Every join adjoins at least one item.
     if (!left && !right) throw new Error("A fitted join has no neighbour");
     const part: Part = left
