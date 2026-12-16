@@ -4,15 +4,22 @@
     {
       "version": "pr-1135",
       "ref": "refs/pull/1135/merge",
-      "sha": "5f00d8582b7cf344ee738f690a96cb22b93b939a",
-      "timestamp": "2026-12-16T19:42:26.893Z",
+      "sha": "829132c2bd884b85a23995ada594776862591025",
+      "timestamp": "2026-12-16T19:44:58.288Z",
       "commits": [
         {
-          "sha": "5f00d8582b7cf344ee738f690a96cb22b93b939a",
+          "sha": "829132c2bd884b85a23995ada594776862591025",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T19:40:49Z",
-          "message": "Merge b8d69d824f8dc53f6513434fad74b8222a1c94c1 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+          "timestamp": "2026-12-16T19:43:29Z",
+          "message": "Merge 94026bd77598270d1817bf2b82d5082a083773e4 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "94026bd77598270d1817bf2b82d5082a083773e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:43:07-07:00",
+          "message": "docs(proc): the stderr sink's comment says only why it passes a message\n\nThe line about Node refusing an Error of another realm describes a test runtime; the testing memory holds it.\n"
         },
         {
           "sha": "b8d69d824f8dc53f6513434fad74b8222a1c94c1",
