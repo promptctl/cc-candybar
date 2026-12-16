@@ -1309,14 +1309,20 @@ export const warningOf = (change: WarningChange): Warning =>
         ? { level: "info", message: "launch lifeline running again" }
         : { level: "warn", message: lifelineMessage(change.fault) };
 
-// A process main's sink: its stderr is its own terminal's. A refused signal
-// is warned as its own error, so its cause travels with it.
-export const warnOnStderr = (change: WarningChange): void =>
-  process.emitWarning(
-    change.kind === "job-signal-refused"
-      ? change.error
-      : warningOf(change).message,
-  );
+// [LAW:dataflow-not-control-flow] The name Node prints before a message of
+// each level, so news is not said as a warning.
+const STDERR_NAME: Record<Warning["level"], string> = {
+  info: "Notice",
+  warn: "Warning",
+};
+
+// A process main's sink: its stderr is its own terminal's. Like every sink it
+// says what `warningOf` gives it, and a refused signal's message already names
+// its cause.
+export const warnOnStderr = (change: WarningChange): void => {
+  const { level, message } = warningOf(change);
+  process.emitWarning(message, STDERR_NAME[level]);
+};
 
 // [LAW:no-ambient-temporal-coupling] An aborted scope ends what is in flight
 // and refuses what comes after, for good, whichever other launchers run.
@@ -1355,7 +1361,16 @@ export function createLauncher(
       inherited: owner.inherited,
       signal: owner.signal,
       stats: owner.stats,
-      observeWarnings: owner.observeWarnings,
+      // [LAW:single-enforcer] The one call of the owner's sink, as a task of
+      // the clock, so what it throws is the clock's to report. The launcher
+      // warns from inside Node's own callbacks, and Node counts a child's close
+      // only once every `error` and `exit` listener has returned: a throw that
+      // reached Node there would cost the child its `close`, which `settled`
+      // waits on.
+      observeWarnings: (change) =>
+        clock.detach(`${change.kind} warning`, () =>
+          owner.observeWarnings(change),
+        ),
       clock,
     },
 

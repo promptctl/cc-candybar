@@ -36,6 +36,7 @@ import {
   controlDeclOf,
   controlOptions,
   type ControlDomain,
+  type FieldDomain,
 } from "./setting-control.js";
 import type { MemberDomain } from "./member-domain.js";
 import { qualifiedLook } from "./placement-identity.js";
@@ -78,11 +79,22 @@ export function dealOptions(
   return options.filter((name) => name !== inherit);
 }
 
-export function memberDomainOf(
-  row: SettingRow | undefined,
-): MemberDomain | undefined {
-  const domain = row?.domain;
-  return domain?.kind === "multiple" ? domain.multiple : undefined;
+const FREE_TEXT: FieldDomain = { kind: "text" };
+
+// [LAW:one-source-of-truth] What a key holds, asked of the rows once: its
+// setting's domain, or, at a key no setting is declared at, free text, which
+// is whatever a click wrote there. A reader that asks only what a key can hold
+// asks here, so none of them meets a missing row.
+export function keyDomain(
+  rows: SettingTable["rows"],
+  key: string,
+): FieldDomain {
+  const row = rows.get(key);
+  return row === undefined ? FREE_TEXT : row.domain;
+}
+
+export function memberDomainOf(domain: FieldDomain): MemberDomain | undefined {
+  return domain.kind === "multiple" ? domain.multiple : undefined;
 }
 
 // A placement's setting: its row, beside the slot it was minted from — the

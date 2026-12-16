@@ -148,6 +148,7 @@ export function clickParts(
     // context is the one the rig's book holds.
     worldStates: {
       sessions: () => [],
+      selectStartupLanes: () => {},
       contextOf: (session: SessionId) =>
         bookedContext(verbCtx.sessionState, session),
     },

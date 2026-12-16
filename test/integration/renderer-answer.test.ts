@@ -56,7 +56,8 @@ import {
 } from "../../src/renderer/draw-bar";
 import { FEED_PERIODS, Feeds } from "../../src/renderer/feeds";
 import { renderWidth } from "../../src/renderer/render-payload";
-import { parseFrame, plainOf, textOf } from "../../src/render/frame";
+import { composeBar, parseFrame, plainOf, textOf } from "../../src/render/frame";
+import { hitMapOf } from "../../src/render/hit-map";
 import { viewLanes } from "../../src/renderer/draw-bar";
 import { LEVEL_KEY } from "../../src/config/view-level";
 import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
@@ -372,6 +373,7 @@ function drawingTmuxSession(
 const contextTurn = (
   { r, rig }: { r: Renderer; rig: SessionRig },
   context: CheckedRenderRequest,
+  startup?: true,
 ) =>
   r.answer({
     kind: "event",
@@ -381,6 +383,7 @@ const contextTurn = (
     event: {
       kind: "context",
       context,
+      ...(startup && { startup }),
       worldState: requestedDocument(
         rig.served.collector,
         context,
@@ -420,7 +423,8 @@ const configsNamed = async (
 const configure = async (
   t: { r: Renderer; rig: SessionRig },
   context: CheckedRenderRequest,
-) => configsNamed(t, await contextTurn(t, context));
+  startup?: true,
+) => configsNamed(t, await contextTurn(t, context, startup));
 
 // The request as the host delivers one: after the session's config.
 const request = async (
@@ -1653,6 +1657,186 @@ describe("a statusline request for a bar a lane draws", () => {
     );
     return { present: presentOf(effects), facts: new Map(record) };
   };
+
+  const directJuiced = (t: ReturnType<typeof renderer>, elapsed: number) => {
+    const readings = at(elapsed);
+    const { feeds } = t.parts;
+    const drawn = renderFrame(
+      t.parts,
+      SESSION,
+      MOVING_FPS,
+      readings,
+      feeds.following(SESSION),
+      feeds.feedsOf(SESSION, readings.tick),
+      null,
+      () => t.parts.mint(),
+    );
+    if (drawn?.frame.kind !== "drawn") throw new Error("Juiced did not draw");
+    return drawn.frame.bar;
+  };
+
+  test("a rejected Juiced offer leaves startup ready for the first accepted frame", async () => {
+    const t = renderer();
+    const context = wheeling("juiced", { transitions: true, effect: "none" });
+    answered(await configure(t, context, true));
+    answered(await followFeed(t.r));
+    const events = () =>
+      t.logged
+        .filter((line) => line.includes("juiced startup"))
+        .map((line) => line.split(" ").at(-1));
+    const offered = await dueFrame(t.r);
+    expect(textOf(offered.bar)).not.toContain("alpha");
+    answered(await done(t.r, { session: SESSION, id: offered.receipt }, false));
+    expect(events()).toEqual(["admitted"]);
+
+    const firstShown = await dueFrame(t.r, 1.4);
+    expect(textOf(firstShown.bar)).toBe(textOf(offered.bar));
+    const alsoOffered = await dueFrame(t.r, 1.52);
+    answered(await done(t.r, { session: SESSION, id: firstShown.receipt }, true));
+    answered(
+      await done(t.r, { session: SESSION, id: alsoOffered.receipt }, true),
+    );
+    expect(events()).toEqual(["admitted", "started", "superseded:started"]);
+  });
+
+  test("Juiced assembles once, keeps current readings and returns to its still cadence", async () => {
+    const t = renderer();
+    const hook = rigHook();
+    const original = checked("%1", "startup.json5");
+    const updated = checked("%1", "startup.json5", {}, PROJECT, {
+      ...hook,
+      context_window: {
+        ...hook.context_window!,
+        current_usage: {
+          ...hook.context_window!.current_usage!,
+          input_tokens: 41000,
+        },
+      },
+    });
+    fs.writeFileSync(
+      path.join(dir, "startup.json5"),
+      JSON.stringify({
+        globals: { renderer: "juiced", transitions: true, effect: "none" },
+        variables: {
+          tokens: {
+            kind: "input",
+            path: "context.totalTokens",
+            type: "number",
+          },
+        },
+        actions: { choose: { set: "choice", to: "a" } },
+        segments: {
+          usage: { template: "Readout {{ .tokens }}", bg: "#242348" },
+          label: {
+            template: '{{ action "choose" "é👩‍💻 Long label" }}',
+            bg: "#143a63",
+          },
+        },
+        root: { v: [{ h: ["usage"] }, { h: ["label"] }] },
+      }),
+    );
+    answered(await configure(t, original, true));
+    const polled = (await answeredAt(t, 0, original)).present.frame;
+    expect(textOf(polled)).toContain("Readout 48487");
+    expect(textOf(polled)).toContain("é👩‍💻 Long label");
+    const show = (seconds: number, active: boolean) =>
+      t.r.answer({
+        kind: "event",
+        ...at(seconds),
+        handed: [],
+        released: [],
+        event: {
+          kind: "viewers",
+          viewers: active
+            ? {
+                [SESSION]: {
+                  lanes: { statusline: { subscribers: 1, drawing: true } },
+                  pointer: null,
+                  shown: true,
+                  joined: 1,
+                },
+              }
+            : {},
+        },
+      });
+    answered(await show(0, true));
+    const first = await dueFrame(t.r);
+    expect(textOf(first.bar)).not.toContain("Readout 48487");
+    expect(textOf(first.bar)).not.toContain("é👩‍💻 Long label");
+    expect(
+      first.bar.rows.filter((row) => plainOf(row.runs).trim()),
+    ).toHaveLength(polled.rows.length);
+    answered(await done(t.r, { session: SESSION, id: first.receipt }, true));
+    // Deliver at the times the real feed requests so the frame-rate warning
+    // does not become part of the comparison.
+    const through = async (elapsed: number) => {
+      let frame: Awaited<ReturnType<typeof dueFrame>> | undefined;
+      for (
+        let next = t.parts.feeds.next();
+        next !== null && next <= elapsed;
+        next = t.parts.feeds.next()
+      ) {
+        frame = await dueFrame(t.r, next);
+        answered(await done(t.r, { session: SESSION, id: frame.receipt }, true));
+      }
+      if (!frame) throw new Error("the feed did not draw by " + elapsed);
+      return frame;
+    };
+
+    // A new request context and a native poll leave the running cue alone.
+    await through(0.1);
+    await answeredAt(t, 0.1, original);
+    const staggered = await through(1.14);
+    expect(textOf(staggered.bar)).toContain("Readout 48487");
+    expect(textOf(staggered.bar)).not.toContain("é👩‍💻 Long label");
+    await answeredAt(t, 1.17, updated);
+    const current = await through(1.21);
+    expect(textOf(current.bar)).toContain("Readout 41000");
+    expect(textOf(current.bar)).not.toContain("é👩‍💻 Long label");
+
+    const settled = await through(1.4);
+    const direct = directJuiced(t, 1.4);
+    const publish = publishingFrames(TEST_SIGNER);
+    const signing = { renderer: DEFAULT_RENDERER_NAME, session: SESSION };
+    const painted = publish(settled.bar, signing);
+    const live = publish(direct, signing);
+    expect(composeBar(painted)).toBe(composeBar(live));
+    expect(hitMapOf(live)[1]).not.toHaveLength(0);
+    expect(hitMapOf(painted)).toEqual(hitMapOf(live));
+    expect(parseFrame(settled.bar).nextChange).toBe(
+      parseFrame(direct).nextChange,
+    );
+    expect((await dueTurn(t.r, 1.5)).frames).toEqual([]);
+
+    answered(await show(2, false));
+    answered(await show(2.1, true));
+    const rejoined = await dueFrame(t.r, 2.1);
+    expect(textOf(rejoined.bar)).toBe(textOf(direct));
+  });
+
+  test("disabled transitions present the direct Juiced bar on a fresh session", async () => {
+    const t = renderer();
+    const context = wheeling("juiced", { transitions: false, effect: "none" });
+    answered(await configure(t, context, true));
+    answered(
+      await handIn(t.r, {
+        kind: "viewers",
+        viewers: {
+          [SESSION]: {
+            lanes: { statusline: { subscribers: 1, drawing: true } },
+            pointer: null,
+            shown: true,
+            joined: 1,
+          },
+        },
+      }),
+    );
+    const first = await dueFrame(t.r);
+    const direct = directJuiced(t, 0);
+    expect(first.bar.rows).toEqual(direct.rows);
+    expect(parseFrame(first.bar).nextChange).toBe(direct.nextChange);
+  });
+
   // The context of a `cc-candybar frames` display.
   const framesDisplay = (
     context: CheckedRenderRequest,

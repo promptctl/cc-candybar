@@ -1,3 +1,21 @@
+## [1.287.1](https://github.com/promptctl/cc-candybar/compare/v1.287.0...v1.287.1) (2026-12-16)
+
+### Bug Fixes
+
+* **proc:** a launcher settles though its warning sink throws, and a process main warns with a message ([#1135](https://github.com/promptctl/cc-candybar/issues/1135)) ([93c5caa](https://github.com/promptctl/cc-candybar/commit/93c5caad8ae3ca916750cda32e25848804cf16d7))
+* **recording:** rule on every field a recording holds, and refuse config text a landing answers or a turn writes ([#1140](https://github.com/promptctl/cc-candybar/issues/1140)) ([99ccf3a](https://github.com/promptctl/cc-candybar/commit/99ccf3a06b261d747fd7018a2494c070270ed520))
+
+## [1.287.0](https://github.com/promptctl/cc-candybar/compare/v1.286.0...v1.287.0) (2026-12-16)
+
+### Features
+
+* **render:** assemble Juiced bars from fitted glyphs ([#1133](https://github.com/promptctl/cc-candybar/issues/1133)) ([e319829](https://github.com/promptctl/cc-candybar/commit/e319829e3732145dcc1f9c69f86964cb8c9ae357))
+
+### Bug Fixes
+
+* hold a preset-scoped stepper to its field's grid, and answer a control domain and a frame's displayed events once ([#1139](https://github.com/promptctl/cc-candybar/issues/1139)) ([81ab4f4](https://github.com/promptctl/cc-candybar/commit/81ab4f4a751ec956dd463f92baf72b282b22caa6))
+* **window:** isolate native tests and correct WebKit's encircle stroke ([#1132](https://github.com/promptctl/cc-candybar/issues/1132)) ([bac94a9](https://github.com/promptctl/cc-candybar/commit/bac94a9f1c26492fe72e4eecf2ed318740f3b8e7))
+
 ## [1.286.0](https://github.com/promptctl/cc-candybar/compare/v1.285.2...v1.286.0) (2026-12-16)
 
 ### Features

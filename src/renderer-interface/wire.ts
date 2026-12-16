@@ -69,6 +69,7 @@ export type RendererLine =
       readonly kind: "started";
       readonly settingsTransactions?: true;
       readonly settingsReels?: true;
+      readonly juicedStartup?: true;
     }
   | { readonly kind: "refused"; readonly failure: Failure }
   | {

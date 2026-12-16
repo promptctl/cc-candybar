@@ -10,7 +10,19 @@ import {
 } from "../renderer-interface/request-context.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
+import type { Subscriptions } from "../renderer-interface/interface.js";
 import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
+import type { Frame } from "../render/frame.js";
+import type { Readings } from "../utils/instant.js";
+import type { DaemonLogger } from "../utils/logger.js";
+import { textHash } from "../utils/seed.js";
+import {
+  drawStartup,
+  type Startup,
+  type StartupChange,
+  type StartupEvent,
+  type StartupView,
+} from "./juiced-startup.js";
 
 // [LAW:parse-dont-validate] A request as this renderer took it: as the host
 // passed it on, and the sections its sighting carries, rebuilt here once
@@ -37,8 +49,18 @@ export class WorldStates {
   private readonly live = observable.map<SessionId, LiveSession>(undefined, {
     deep: false,
   });
+  // [LAW:no-ambient-temporal-coupling] Startup shares its session's lifetime.
+  // Receipts update this map without waking views that read the request and
+  // document. The feed advances startup at the frame's own deadline.
+  private readonly startups = new Map<SessionId, Startup>();
 
-  open(context: CheckedRenderRequest, document: WorldState): void {
+  constructor(private readonly log: DaemonLogger) {}
+
+  open(
+    context: CheckedRenderRequest,
+    document: WorldState,
+    admitStartup?: true,
+  ): void {
     const session = context.sighting.sessionId;
     if (document.session !== session)
       throw new Error(
@@ -46,12 +68,63 @@ export class WorldStates {
       );
     const held = this.live.get(session);
     const next = nextDocument(document, held?.document);
-    if (held?.context === context && held.document === next) return;
-    const request =
-      held?.context === context ? held.request : takenRequestOf(context);
-    runInAction(() =>
-      this.live.set(session, { context, request, document: next }),
-    );
+    const admitted = admitStartup && !this.startups.has(session);
+    if (admitted)
+      this.startups.set(session, { kind: "ready", seed: textHash(session) });
+    if (held?.context !== context || held.document !== next) {
+      const request =
+        held?.context === context ? held.request : takenRequestOf(context);
+      runInAction(() =>
+        this.live.set(session, { context, request, document: next }),
+      );
+    }
+    if (admitted) this.startupEvent(session, "admitted");
+  }
+
+  // [LAW:single-enforcer] The committed lane declaration answers whether
+  // this session has a Juiced startup. A window may present independently
+  // of the host's frame receipts, but it draws the same declared session.
+  selectStartupLanes(lanes: Subscriptions["lanes"]): void {
+    for (const [session, startup] of this.startups) {
+      const lane = lanes[session]?.lane;
+      if (
+        startup.kind === "finished" ||
+        lane === undefined ||
+        lane === "statusline"
+      )
+        continue;
+      this.startups.set(session, { kind: "finished" });
+      this.startupEvent(session, "other-renderer");
+    }
+  }
+
+  sampleStartup(
+    session: SessionId,
+    frame: Frame,
+    view: StartupView,
+    readings: Readings,
+  ): { frame: Frame; change?: StartupChange } {
+    const startup = this.startups.get(session);
+    return startup ? drawStartup(startup, frame, view, readings) : { frame };
+  }
+
+  // [LAW:effects-at-boundaries] A receipt can advance only the admission
+  // it sampled. Two draws may have seen the same ready state before delivery.
+  acceptStartup(
+    session: SessionId,
+    { from, next, event }: StartupChange,
+  ): void {
+    if (this.startups.get(session) !== from) {
+      this.startupEvent(session, `superseded:${event}`);
+      return;
+    }
+    this.startups.set(session, next);
+    this.startupEvent(session, event);
+  }
+
+  // [LAW:nothing-unseen] Record the admission and its committed decisions.
+  private startupEvent(session: SessionId, event: StartupEvent): void {
+    this.log("info", `juiced startup sid=${JSON.stringify(session)} ${event}`);
   }
 
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.
@@ -85,6 +158,7 @@ export class WorldStates {
   }
 
   drop(session: SessionId): void {
+    this.startups.delete(session);
     runInAction(() => this.live.delete(session));
   }
 
