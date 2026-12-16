@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e319829e3732145dcc1f9c69f86964cb8c9ae357",
+      "timestamp": "2026-12-16T20:28:46.124Z",
+      "commits": [
+        {
+          "sha": "e319829e3732145dcc1f9c69f86964cb8c9ae357",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:27:09-07:00",
+          "message": "feat(render): assemble Juiced bars from fitted glyphs (#1133)\n\n* feat(render): assemble Juiced bars from fitted glyphs\n\n* fix(render): admit Juiced startup once at the selected renderer\n\n* fix(render): commit Juiced startup on frame delivery\n\n* fix(render): keep startup on its declared terminal lane\n\n* fix(daemon): preserve statusline answer callers"
+        }
+      ]
+    },
+    {
       "version": "pr-1137",
       "ref": "refs/pull/1137/merge",
       "sha": "4e13a8eea61c35d651aa39ad98d727f70feedf7b",
@@ -176,21 +191,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:11:25-07:00",
           "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "81ab4f4a751ec956dd463f92baf72b282b22caa6",
-      "timestamp": "2026-12-16T20:14:20.860Z",
-      "commits": [
-        {
-          "sha": "81ab4f4a751ec956dd463f92baf72b282b22caa6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:11:02-07:00",
-          "message": "fix: hold a preset-scoped stepper to its field's grid, and answer a control domain and a frame's displayed events once (#1139)\n\n* refactor(config): answer whether a key is a setting once, at the table\n\nA setting's control domain was read as optional by four functions, each\nending in `domain?.kind === …`. The absence had two sources: a session\nkey no setting is declared at (the plain `state` key a stepper or a\ntoggle names), and a `set` or `persist` key no globals field holds.\n\nThe settings table answers the first where the lookup happens: a key\nwith no row holds free text, the `text` arm `FieldDomain` already has,\nso `memberDomainOf` and `stepDeltaIssue` take a domain and ask only its\nkind. A stepper's key is proved a range or free text before the step,\nso `stepWithin` takes those two kinds alone; a stepper over a setting of\nanother kind, which the load refuses, throws there.\n\n`actionValueSpelling` is total: a key no set-valued field holds spells\na value as written, one arm per domain kind, so its callers stop\ndefaulting to `String` or testing for a missing spelling.\n\nNo step lands on another value. New tests pin a step over a range on a\ngrid, a range off one, and a preset's own globals key.\n\n* refactor(daemon): read a frame's displayed events once, where an answer is taken\n\nA frame names the daemon events it showed in an optional field, and the\ndaemon asked whether it was there twice inland: `?? []` in the feeds'\nencoding and `!== undefined` in the statusline receipt.\n\nThe wire keeps the field optional. Every renderer since the field was\nadded leaves it out of a frame that showed nothing, and the host takes\nrenderers of other builds unversioned, so requiring it would refuse\nframes this daemon reads today.\n\nThe host now reads the absence where it takes a renderer's answer, the\none point every transport's answer passes (`heardOutput`). The turn's\neffects and the frames handed to the feeds hold a list from there on, so\nthe feeds and the statusline answer read `displayedEvents` plainly.\n\nThe statusline receipt asked the same question for a second reason: a\nfeed frame's receipt passed through it carrying no events, because the\nfeeds answer those at each subscriber's write. The two are now two\nfunctions: a receipt, and a statusline frame's settlement, which\nacknowledges the frame's list and then issues the receipt.\n\nA delivered statusline frame that showed nothing acknowledges the empty\nlist, where before the acknowledgement was skipped.\n\n* fix(click): hold a preset-scoped persist stepper to its field's grid\n\n`step-config` read a persist key's domain from the settings table, which\nis keyed by session key. A globals field's plain persist key spells its\nsession key, so it found its range. `presets.<name>.globals.<field>`\nspells none, so its stepper stepped as free text: from its bound it\nwrapped where the field's grid says stop, and it took a delta off the\ngrid, which the load refuses for the same key.\n\nA persist key's range now comes from its target's field, for the plain\nspelling and the preset-scoped one alike. `steppedRange` in\npersist-target.ts is that one source: the load reads it to refuse a\nstepper where no integer is held and to check the delta, in place of\n`holdsInteger`, and the click reads it to step. A stepper at a key with\nno such field, which the load refuses, throws at the click.\n\nOne click changes: a stepper at `presets.<name>.globals.harmonySpread`,\n`harmonyCount` or `harmonyRun` stepped from its bound now stays on it,\nand a delta off the grid is refused with the multiple-of message.\nSession steppers and every other persist stepper land as before."
         }
       ]
     },
