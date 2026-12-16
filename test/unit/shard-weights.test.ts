@@ -12,33 +12,24 @@ import {
   weigh,
   weigher,
 } from "../../scripts/lib/shard-weights.cjs";
+import { drawInt, seededRng } from "../helpers/seeded-trees";
 
 interface Entry {
   readonly file: string;
   readonly weight: number;
 }
 
-// A fixed sequence (Lehmer), so a failure names the same list on every run. Its
-// first values follow a small seed closely, so they are spent before any is
-// used.
-function sequence(seed: number): () => number {
-  let state = seed;
-  const next = () => (state = (state * 48271) % 2147483647) / 2147483647;
-  next();
-  next();
-  return next;
-}
-
 // Lists shaped like the tier: most files light, a few many times heavier, some
-// weighing nothing, some weighing alike.
+// weighing nothing, some weighing alike. Each is drawn from its own seed, so a
+// failure names the same list on every run.
 const LISTS = Array.from({ length: 40 }, (_, n) => {
-  const next = sequence(n + 1);
-  const size = Math.floor(next() * 120);
+  const rng = seededRng(n + 1);
+  const size = drawInt(rng, 120);
   const entries: Entry[] = Array.from({ length: size }, (_, i) => ({
-    file: `test/integration/${Math.floor(next() * 1e9).toString(36)}-${i}.test.ts`,
-    weight: [0, 500, Math.floor(next() * 5_000), Math.floor(next() * 160_000)][Math.floor(next() * 4)]!,
+    file: `test/integration/${drawInt(rng, 1e9).toString(36)}-${i}.test.ts`,
+    weight: [0, 500, drawInt(rng, 5_000), drawInt(rng, 160_000)][drawInt(rng, 4)]!,
   }));
-  return { entries, shardCount: 1 + Math.floor(next() * 12) };
+  return { entries, shardCount: 1 + drawInt(rng, 12) };
 });
 
 const filesOf = (shards: readonly (readonly Entry[])[]) => shards.map((shard) => shard.map((entry) => entry.file));
@@ -60,9 +51,9 @@ describe("the deal", () => {
 
   test("is the same deal whatever order the files are listed in", () => {
     for (const { entries, shardCount } of LISTS) {
-      const next = sequence(entries.length + 7);
+      const rng = seededRng(entries.length + 7);
       const shuffled = entries
-        .map((entry) => ({ entry, at: next() }))
+        .map((entry) => ({ entry, at: rng() }))
         .sort((a, b) => a.at - b.at)
         .map(({ entry }) => entry);
       expect(filesOf(deal(shuffled, shardCount))).toEqual(filesOf(deal(entries, shardCount)));
