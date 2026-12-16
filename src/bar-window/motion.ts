@@ -33,6 +33,19 @@ export function revealSignal(
   return after.transitions === true && signalChanged(before, after.signal);
 }
 
+// [LAW:no-ambient-temporal-coupling] An observed call is consumed even when
+// transitions are off. Enabling them later must not replay that call.
+export function traceStartedAt(
+  reading: WebMotion,
+  lastId: string | undefined,
+  previous: number,
+  now: number,
+  observed: boolean,
+): number {
+  if (!reading.transitions || !reading.trace) return -Infinity;
+  return observed && reading.trace.id !== lastId ? now : previous;
+}
+
 export function motionOf(run: object): WebMotion | undefined {
   return (run as { [motionKey]?: WebMotion })[motionKey];
 }

@@ -5,6 +5,13 @@ test("service navigation preserves locations while responses use the pathname", 
   execFileSync(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
     import { route, Service } from "./examples/plugins/service/app.mjs";
+    import { isCompletePage } from "./examples/plugins/service/html.mjs";
+
+    for (const href of ["poster.css", "./poster.css", "/poster.css", "poster.css?v=1"]) {
+      const page = '<!doctype html><link rel="stylesheet" href="' + href + '"><body>ok</body>';
+      assert.equal(isCompletePage(page), true, href);
+    }
+    assert.equal(isCompletePage('<!doctype html><link rel="stylesheet" href="https://example.org/poster.css"><body>ok</body>'), false);
 
     const location = route("./tickets?seat=4#pay");
     assert.equal(location, "/tickets?seat=4#pay");

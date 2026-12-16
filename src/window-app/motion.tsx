@@ -4,6 +4,7 @@ import { ramp, motionContext } from "./paint.js";
 import {
   motionOf,
   revealSignal,
+  traceStartedAt,
   type WebMotion,
 } from "../bar-window/motion.js";
 
@@ -166,7 +167,13 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       if (!media.matches && reveal(ctx, track, now)) moving = true;
       const call = track.reading.trace;
       const origin = track.boxes[0];
-      if (!media.matches && origin && call && now - track.sent < TRACE_MS) {
+      if (
+        track.reading.transitions &&
+        !media.matches &&
+        origin &&
+        call &&
+        now - track.sent < TRACE_MS
+      ) {
         const to = Array.from(tracks.values()).find(
           (t) => t.reading.signal?.name === call.target,
         )?.boxes[0];
@@ -232,12 +239,13 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
             : light?.kind === "flow" &&
               old?.kind === "flow" &&
               old.beat === light.beat;
-        const sent =
-          observed &&
-          signal.trace &&
-          signal.trace.id !== returned.get(signal.key)
-            ? now
-            : (prior?.sent ?? -Infinity);
+        const sent = traceStartedAt(
+          signal,
+          returned.get(signal.key),
+          prior?.sent ?? -Infinity,
+          now,
+          observed,
+        );
         if (signal.trace) returned.set(signal.key, signal.trace.id);
         const priorSignal = prior?.reading.signal;
         const changed = revealSignal(priorSignal, signal);
