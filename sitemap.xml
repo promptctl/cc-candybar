@@ -1,11 +1,63 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/CONTRIBUTORS.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/feeder-authoring.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/gather-and-renderer.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/goals.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/harmony.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/host-and-renderer.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/index.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/interaction-authoring.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/live-sessions.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/renderer-state.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/docs/segment-authoring.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/examples/plugins/service/index.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
     <loc>https://promptctl.github.io/cc-candybar/main/index.html</loc>
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>
     <loc>https://promptctl.github.io/cc-candybar/main/landscape/index.html</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://promptctl.github.io/cc-candybar/main/live.html</loc>
     <lastmod>2026-12-16</lastmod>
   </url>
 </urlset>
