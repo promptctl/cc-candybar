@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "49c9049216ef4cc1cd75d59e8f7b108f983e5364",
-      "timestamp": "2026-12-16T17:37:57.631Z",
+      "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
+      "timestamp": "2026-12-16T17:43:05.539Z",
       "commits": [
         {
-          "sha": "49c9049216ef4cc1cd75d59e8f7b108f983e5364",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:36:22-07:00",
-          "message": "fix(render): use released template and rendering APIs without local patches (#1131)\n\n* fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n\n* fix(render): consume the released date, frame and portable rendering APIs\n\nUse @promptctl/go-template-js 0.17.0 with @promptctl/rich-js 0.36.0. Pass the bound frame at evaluation time so shared and nested templates see the right draw. Drop both package patches, the stale peer exception and the local segmentation dependency injection.\n\n* fix(render): bind template clocks once and retain WebKit frames across reflow\n\nAdapt Rich animation functions at registration so existing template evaluation and clock diagnostics keep working. Let the fitted palette own the accepted frame and reinstall it during reflow, including after a temporary collapse. Use Rich's boundaries for WebKit glyph slots and verify both resize sequences against the recorded presentation log.\n\n* fix(window): redraw before exposing an older glyph on a refused refit"
+          "sha": "a5b91150d37bac3240e8b23487b3c58b4b21ebc9",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-16T17:40:49Z",
+          "message": "chore(release): set `package.json` to 1.285.1\n\n## [1.285.1](https://github.com/promptctl/cc-candybar/compare/v1.285.0...v1.285.1) (2026-12-16)\n\n### Bug Fixes\n\n* **render:** use released template and rendering APIs without local patches ([#1131](https://github.com/promptctl/cc-candybar/issues/1131)) ([49c9049](https://github.com/promptctl/cc-candybar/commit/49c9049216ef4cc1cd75d59e8f7b108f983e5364))\n"
         }
       ]
     },
