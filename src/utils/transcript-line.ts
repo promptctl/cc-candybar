@@ -14,12 +14,13 @@ import {
 import {
   MALFORMED_USAGE,
   NO_ENTRY,
+  NO_USAGE,
   tokenCountsOf,
   dropped,
   type LineRead,
   type ParsedEntry,
   type TranscriptFormat,
-  type UsageCounts,
+  type Usage,
 } from "./transcript-types";
 
 export type { LineRead, ParsedEntry, TranscriptFormat };
@@ -104,12 +105,10 @@ function firstBlockType(msg: Record<string, unknown>): unknown {
 // the conversation; or a line the folds drop, and why (`reason` says what the
 // line is: "is not JSON (…)").
 
-// [LAW:parse-dont-validate] A message's usage: none when absent or null,
-// malformed when it is no object, and otherwise its counts.
-function usageOf(
-  usage: unknown,
-): UsageCounts | undefined | typeof MALFORMED_USAGE {
-  if (usage === undefined || usage === null) return undefined;
+// [LAW:parse-dont-validate] A message's usage: none stated when absent or
+// null, malformed when it is no object, and otherwise its counts.
+function usageOf(usage: unknown): Usage | typeof MALFORMED_USAGE {
+  if (usage === undefined || usage === null) return NO_USAGE;
   if (typeof usage !== "object" || Array.isArray(usage)) return MALFORMED_USAGE;
   return tokenCountsOf((key) => fieldOf(usage, key));
 }

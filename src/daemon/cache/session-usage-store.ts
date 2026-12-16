@@ -335,8 +335,11 @@ async function foldFile(
   const days = DayLedgersDraft.keeping(state.days, keep);
   for (const entry of entries) {
     turnOpen = turnOpenAfter(turnOpen, entry);
-    const u = entry.message.usage;
-    if (!u) continue;
+    const { usage } = entry.message;
+    // [LAW:parse-dont-validate] The parse says whether the message states a
+    // usage. One that states none is no response to count, so the sums and
+    // the response last counted stand as they were.
+    if (!usage.stated) continue;
     const response = responseOf(entry);
     if (response !== undefined && response === last) continue;
     last = response;
@@ -349,7 +352,7 @@ async function foldFile(
     // A message that names no model is tallied under no model (null).
     const model = entry.message.model ?? null;
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
-    const counts = tokenCounts(u);
+    const counts = tokenCounts(usage);
     cost += charge.cost;
     addBreakdown(breakdown, counts);
     const key = calendar.dayKey(new Date(entry.timestampMs));

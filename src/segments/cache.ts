@@ -72,8 +72,6 @@ function cacheActivityTs(
   const read = lineOf(line, format);
   if (read.kind !== "entry") return null;
   const usage = read.entry.message.usage;
-  // A message that wrote no usage touched no cache.
-  if (usage === undefined) return null;
   const positive =
     usage.cache_read_input_tokens > 0 || usage.cache_creation_input_tokens > 0;
   return positive ? read.entry.timestampMs : null;

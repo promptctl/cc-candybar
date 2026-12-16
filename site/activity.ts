@@ -35,11 +35,14 @@ export function project(entries: readonly ParsedEntry[]): Observation[] {
     if (isSidechain) continue;
     if (kind === "prompt" || kind === "interrupt") events.push({ at, kind });
     if (kind === "response") {
+      // The feed carries a usage only where the message states one, as its
+      // four counts.
+      const { stated, ...counts } = message.usage;
       events.push({
         at,
         kind,
         model: message.model,
-        usage: message.usage,
+        ...(stated && { usage: counts }),
         message: message.id,
         request: requestId,
         stop: message.stopReason,

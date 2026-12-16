@@ -10,6 +10,7 @@ import type {
 } from "../utils/transcript-activity.js";
 import {
   NO_ENTRY,
+  NO_USAGE,
   dropped,
   type LineRead,
   type TranscriptFormat,
@@ -144,7 +145,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
         entry: {
           timestampMs,
           kind: "prompt",
-          message: {},
+          message: { usage: NO_USAGE },
           ...(command !== undefined && { activity: { command } }),
         },
       };
@@ -155,7 +156,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
         entry: {
           timestampMs,
           kind: "harness",
-          message: {},
+          message: { usage: NO_USAGE },
         },
       };
     case "GENERIC": {
@@ -170,7 +171,7 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
         entry: {
           timestampMs,
           kind: "tool-result",
-          message: {},
+          message: { usage: NO_USAGE },
           activity: { finished: [`agy-step-${stepIndex}`] },
         },
       };

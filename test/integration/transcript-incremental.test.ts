@@ -543,6 +543,22 @@ describe("foldAppended — the windowed fold", () => {
     expect(folded.dropped).toBeNull();
   });
 
+  // A cold store's totals for the transcript at `path`.
+  async function totalsOf(path: string) {
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+    });
+    try {
+      return await usageFold(store, N_2, path);
+    } finally {
+      store.close();
+    }
+  }
+
   test("a message whose usage writes no token count has no usage, so no fold counts it as a response", async () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(
@@ -555,10 +571,39 @@ describe("foldAppended — the windowed fold", () => {
     );
     const { folded } = await foldOf(t);
     expect(folded.value).toHaveLength(1);
-    expect(folded.value[0]!.message).toEqual(
-      expect.objectContaining({ id: "m", usage: undefined }),
-    );
     expect(folded.dropped).toBeNull();
+    // A session of only that message has no totals, which is not totals of
+    // zero.
+    expect(await totalsOf(t)).toEqual({
+      kind: "ok",
+      value: {
+        calculatedCost: null,
+        unpriced: 0,
+        tokens: null,
+        tokenBreakdown: null,
+      },
+    });
+  });
+
+  test("a message whose usage writes a count of zero is a response, and the session's totals are zero", async () => {
+    const t = join(dir, "A.jsonl");
+    writeFileSync(
+      t,
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        type: "assistant",
+        message: { id: "m", usage: { input_tokens: 0, output_tokens: 0 } },
+      }) + "\n",
+    );
+    expect(await totalsOf(t)).toEqual({
+      kind: "ok",
+      value: {
+        calculatedCost: 0,
+        unpriced: 0,
+        tokens: 0,
+        tokenBreakdown: { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 },
+      },
+    });
   });
 
   test("a dropped line's number counts every line before it, across windows and bytes that are not UTF-8", async () => {
