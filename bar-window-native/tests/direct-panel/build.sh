@@ -13,5 +13,5 @@ for source in "$native_dir"/*.swift; do
     esac
     set -- "$@" "$source"
 done
-exec swiftc -D DIRECT_PANEL_TEST -o "$output" "$@" "$bench_dir/FixtureTerminal.swift" \
+exec swiftc -D DIRECT_PANEL_TEST -o "$output" "$@" "$native_dir/tests/TestDisplay.swift" "$bench_dir/FixtureTerminal.swift" \
     "$bench_dir/MarkerCapture.swift" "$fixture_dir/main.swift"

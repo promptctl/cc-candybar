@@ -369,7 +369,9 @@ A session selects its bundle with `CC_CANDYBAR_NAME`. The selected config sets w
 
 The host signs frames with the execution identity. A terminal drawn by the WebKit engine of bundle `main` carries `main~webkit` in its links. Stats, logs and the recording command use that same spelling. Config changes and GUI restarts retain the host's session state. A lost GUI connection returns a renderer-unavailable diagnostic to its bound terminals until a replacement answers. The Node terminals have their own mailbox.
 
-On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine. To exercise the host and both engines together, build the bundle and native helper, then run `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`.
+On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine.
+
+To exercise the host and both engines locally, build the bundle and native helper, then run `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`. Local tests keep WebKit off screen. The [WebKit panel lifetime workflow](../../.github/workflows/webkit-lifetime.yml) runs the visible tests on its own Mac. You can [replay its recordings in headless Chrome](../../scripts/bench/visible-window/README.md#replay-the-native-window-in-chrome).
 
 
 ### Color animation in a related WebKit panel
