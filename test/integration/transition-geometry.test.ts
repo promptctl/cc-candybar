@@ -116,6 +116,43 @@ test.each(["powerline", "plain"] as const)(
   },
 );
 
+test("the same fitted label follows its current owner and link", () => {
+  const rig = buildRig({
+    source: `{
+      globals: { transitions: false },
+      variables: {
+        second: { kind: "input", path: "second", type: "boolean", default: false },
+        target: { kind: "input", path: "target", type: "string", default: "" },
+      },
+      segments: {
+        one: { when: '{{ not .second }}', template: '{{ link .target "Go" }}' },
+        two: { when: '{{ .second }}', template: '{{ link .target "Go" }}' },
+      },
+      root: { h: ["one", "two"] },
+    }`,
+  });
+  // Change only ownership, then only the destination.
+  for (const [name, path] of [
+    ["one", "a"],
+    ["two", "a"],
+    ["two", "b"],
+  ] as const) {
+    const target = "https://example.org/" + path;
+    const { frame } = rig.draw({
+      payload: { session_id: rig.sessionId, second: name === "two", target },
+    });
+    const keys = [...placementsOf(pictureOf(panelRows(frame))).keys()];
+    expect(
+      keys.filter(custom).map((key) => placementOfKeyScope(key)?.id),
+    ).toEqual([name]);
+    const go = frame.rows
+      .flatMap((row) => row.runs)
+      .find((run) => run.text === "Go");
+    expect(go?.link).toBe(target);
+  }
+  rig.dispose();
+});
+
 test("same-space replacement, translation and resize use placement identity independently", () => {
   const draw = (input: string) =>
     pictureOf(

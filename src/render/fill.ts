@@ -43,7 +43,7 @@ import {
 import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
 import { type CellPlacement, type RowItem } from "./effect.js";
-import { placementKeyScope } from "../config/placement-identity.js";
+import type { PlacementEndcaps } from "../themes/policy.js";
 
 // The cells `item` joining `before` finds taken on its line. Measured through
 // the draw that will write them, as a fill's leftover is, and the seam it joins
@@ -298,14 +298,11 @@ function sameLayoutOptions(
   );
 }
 
-// [LAW:one-source-of-truth] Placement-owned render metadata travels with the
-// cached row just as its text does; changing any of it requires a fresh strip.
-function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
+// [LAW:one-source-of-truth] The prepared strip captures only the shapes
+// of the joins. Each draw pairs its fitted owners with the current cells
+// through origins, including their identities, effects and readings.
+function sameEnds(a: PlacementEndcaps, b: PlacementEndcaps): boolean {
   return (
-    placementKeyScope(a) === placementKeyScope(b) &&
-    a.effect === b.effect &&
-    a.ground === b.ground &&
-    a.light === b.light &&
     a.leftEndcap === b.leftEndcap &&
     a.rightEndcap === b.rightEndcap &&
     a.seam === b.seam
@@ -372,7 +369,7 @@ function sameCell(a: LaidCell, b: LaidCell): boolean {
     sameText(a.text, b.text) &&
     sameText(a.lead, b.lead) &&
     sameText(a.trail, b.trail) &&
-    samePlacement(a.placement, b.placement)
+    sameEnds(a.placement, b.placement)
   );
 }
 
