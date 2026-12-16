@@ -301,6 +301,68 @@ describe("step-state handler", () => {
     ).toThrow(BadVerbArgs);
   });
 
+  // A stepper's key is a plain state key, as above, or a setting's own, and a
+  // setting steps as its domain says: an integer range wraps as a plain key
+  // does, and one on a grid lands only on the grid and stops on its bounds.
+  describe("over a setting's key", () => {
+    // A session whose config steps `key` between `min` and `max`, showing
+    // `at`, and its step click.
+    function setting(key: string, min: number, max: number, at: number) {
+      const sessionState = new SessionState();
+      recordRender(sessionState, S1);
+      const ctx: VerbContext = testVerbContext(sessionState, undefined, {
+        ...EMPTY_DEFAULT,
+        actions: { nudge: { set: key, min, max, by: 1 } },
+      });
+      sessionState.set(S1, key, String(at));
+      const step = CLICK_VERBS.get(VERB_STEP_STATE)!;
+      const click = async (by: number): Promise<void> =>
+        await step(encodeSegments(["s1", key, String(by)]), ctx);
+      return { shown: () => sessionState.get(S1, key), click };
+    }
+    // The fan's spread is a range on a grid of 5, the padding one with none.
+    const spread = (at: number) => setting("harmonySpread", 5, 90, at);
+    const padding = (at: number) => setting("padding", 0, 16, at);
+
+    test("a range with no grid wraps from its bound, as a plain key does", async () => {
+      const top = padding(16);
+      await top.click(1);
+      expect(top.shown()).toBe("0");
+      const bottom = padding(0);
+      await bottom.click(-1);
+      expect(bottom.shown()).toBe("16");
+    });
+
+    test("a range on a grid steps along it", async () => {
+      const { shown, click } = spread(40);
+      await click(5);
+      expect(shown()).toBe("45");
+      await click(-10);
+      expect(shown()).toBe("35");
+    });
+
+    test("a range on a grid stops on its bound and does not wrap from it", async () => {
+      const top = spread(90);
+      await top.click(5);
+      expect(top.shown()).toBe("90");
+      const bottom = spread(5);
+      await bottom.click(-5);
+      expect(bottom.shown()).toBe("5");
+      const near = spread(85);
+      await near.click(10);
+      expect(near.shown()).toBe("90");
+    });
+
+    test("a step off a range's grid is refused, naming the grid, and keeps the value", async () => {
+      const { shown, click } = spread(40);
+      await expect(click(3)).rejects.toThrow(
+        "step delta must be a multiple of 5, got 3",
+      );
+      await expect(click(3)).rejects.toThrow(BadVerbArgs);
+      expect(shown()).toBe("40");
+    });
+  });
+
   test("step-state is a registered leaf verb", () => {
     expect(VERB_NAMES).toContain(VERB_STEP_STATE);
   });

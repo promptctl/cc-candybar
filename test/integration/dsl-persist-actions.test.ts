@@ -851,6 +851,48 @@ describe("persist action click → the config file", () => {
     expect(globalsInFile()).toEqual({ padding: 2 });
   });
 
+  // A persist stepper steps as a session one does: a range with no grid wraps
+  // from its bound, and one on a grid stops on it.
+  test("a persist stepper over a range with no grid wraps from its bound", async () => {
+    const { render, click } = buildPersistRuntime(SRC2);
+    const url = ownUrls(render())[2]!;
+    durable.write(SRC2.replace("globals: {},", "globals: { padding: 16 },"));
+    await click(url);
+    expect(globalsInFile()).toEqual({ padding: 0 });
+  });
+
+  test("a persist stepper over a range on a grid stops on its bound", async () => {
+    const onGrid = SRC2.replace(
+      "persist: 'padding', min: 0, max: 16, by: 1",
+      "persist: 'harmonySpread', min: 5, max: 90, by: 5",
+    );
+    const { render, click } = buildPersistRuntime(onGrid);
+    const url = ownUrls(render())[2]!;
+    durable.write(
+      onGrid.replace("globals: {},", "globals: { harmonySpread: 85 },"),
+    );
+    await click(url);
+    expect(globalsInFile()).toEqual({ harmonySpread: 90 });
+    await click(url);
+    expect(globalsInFile()).toEqual({ harmonySpread: 90 });
+  });
+
+  // A stepper may name a preset's own globals, and steps the value held there.
+  test("a persist stepper at a preset's own globals key wraps from its bound", async () => {
+    const atPreset = SRC2.replace(
+      "persist: 'padding', min: 0, max: 16, by: 1",
+      "persist: 'presets.roomy.globals.padding', min: 0, max: 16, by: 1",
+    ).replace(
+      "root: 'bar',",
+      "root: 'bar', presets: { roomy: { globals: { padding: 16 } } },",
+    );
+    const { render, click } = buildPersistRuntime(atPreset);
+    await click(ownUrls(render())[2]!);
+    expect(durable.parsed().presets).toEqual({
+      roomy: { globals: { padding: 0 } },
+    });
+  });
+
   // brandon-settings-2ov: a preset whose fragment names a field wins over
   // top-level globals, so a durable click there lands in that preset's own
   // globals — where a save lands — or the bar never changes.

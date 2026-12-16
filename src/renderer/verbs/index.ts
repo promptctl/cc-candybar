@@ -157,10 +157,11 @@ import {
 import { actionValueSpelling } from "../../config/loader/persist-target";
 import {
   stepDeltaIssue,
-  type ControlDomain,
+  type FieldDomain,
 } from "../../config/setting-control.js";
 import {
   dealOptions,
+  keyDomain,
   memberDomainOf,
   settingTable,
 } from "../../config/setting-table";
@@ -593,21 +594,51 @@ function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
 // steps from what the session's config shows (stepFrom).
 const STEP_INT_RE = /^-?\d+$/;
 
+// [LAW:types-are-the-program] What a stepper's key holds: an integer range, on
+// a grid or off one, or the free text of a key no setting is declared at,
+// which only the stepper's own bounds shape.
+type SteppedDomain = Extract<FieldDomain, { readonly kind: "range" | "text" }>;
+
+// [LAW:parse-dont-validate] The domain a step at `key` moves in, read once
+// per click. The load refuses a stepper over a setting of any other kind, so
+// one here is a config the load should have refused: the daemon's fault,
+// thrown as one, never stepped through.
+function steppedDomain(
+  verb: string,
+  config: DslConfig,
+  key: string,
+): SteppedDomain {
+  const domain = keyDomain(settingTable(config).rows, key);
+  switch (domain.kind) {
+    case "range":
+    case "text":
+      return domain;
+    case "bool":
+    case "from":
+    case "themes":
+    case "multiple":
+      throw new Error(
+        `${verb}: "${key}" has a stepper's bounds, and its setting holds no integer range`,
+      );
+  }
+}
+
 // [LAW:no-ambient-temporal-coupling] A step that would pass a bound STOPS on it,
 // and only a step taken FROM the bound wraps to the other end — so a stride
 // wider than 1 (a setting's `step`) still reaches both ends, and one click past
 // a bound never lands a value no click was aimed at. The navigation owner is
 // THIS handler (moved off the render side, which is no longer the timing
 // authority for the value). The range gate still owns the [min,max] CLAMP;
-// wrap is navigation, clamp is enforcement.
+// wrap is navigation, clamp is enforcement. A range on a grid takes only a
+// step along the grid and stops on its bounds, never wrapping.
 function stepWithin(
   current: number,
   by: number,
   min: number,
   max: number,
-  domain: ControlDomain | undefined,
+  domain: SteppedDomain,
 ): number {
-  if (domain?.kind === "range" && domain.multipleOf !== undefined) {
+  if (domain.kind === "range" && domain.multipleOf !== undefined) {
     const issue = stepDeltaIssue(domain, by);
     if (issue) throw new BadVerbArgs(issue);
     return Math.max(min, Math.min(max, current + by));
@@ -668,7 +699,7 @@ const stepState: VerbHandler = (args, ctx) => {
     by,
     params.min,
     params.max,
-    settingTable(config).rows.get(key)?.domain,
+    steppedDomain("step-state", config, key),
   );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
@@ -696,7 +727,7 @@ const toggleMember: VerbHandler = (args, ctx) => {
       "toggle-member: expected a setting key, member and rule seed",
     );
   const config = sessionConfig(ctx);
-  const domain = memberDomainOf(settingTable(config).rows.get(key));
+  const domain = memberDomainOf(keyDomain(settingTable(config).rows, key));
   if (domain === undefined)
     throw new BadVerbArgs(
       `toggle-member: "${key}" is not a multi-select setting`,
@@ -1077,12 +1108,15 @@ const stepConfig: VerbHandler = (args, ctx) => {
           params,
           configKeySeed(renderedGlobals(config, pick), key),
         );
+  // The rows are keyed by session key, which a globals field's own persist
+  // key spells. A key under a preset's globals spells none, so its stepper
+  // steps as a plain key's does, whatever grid its field is on.
   const next = stepWithin(
     current,
     by,
     params.min,
     params.max,
-    settingTable(config).rows.get(key)?.domain,
+    steppedDomain("step-config", config, key),
   );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
@@ -1372,8 +1406,7 @@ function declaredName(
 ): string | undefined {
   const declared = readDeclared(file, text, key);
   if (declared.kind !== "text") return undefined;
-  const spell = actionValueSpelling("persist", key);
-  return spell ? spell(declared.value) : declared.value;
+  return actionValueSpelling("persist", key)(declared.value);
 }
 
 // `persist`'s twin of a ring-state step: the option lands in the layer's file

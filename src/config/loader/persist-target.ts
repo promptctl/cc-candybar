@@ -20,6 +20,7 @@
 import type { Globals } from "../dsl-types.js";
 import type { Tagged } from "../../utils/plain.js";
 import type { Path } from "../json5-edit.js";
+import type { FieldDomain } from "../setting-control.js";
 import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
   globalsControlDomain,
@@ -184,13 +185,34 @@ export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
     : liftToFile(target.field, raw);
 }
 
+type Spelling = (value: string) => string;
+
+const asWritten: Spelling = (value) => value;
+
+// [LAW:types-are-the-program] How each kind of domain spells a value. One arm
+// per kind, so a new kind fails to compile here until it says how its values
+// are spelled.
+function spellingIn(domain: FieldDomain): Spelling {
+  switch (domain.kind) {
+    case "multiple":
+      return (raw) => domain.multiple.parse(raw) ?? raw;
+    case "bool":
+    case "range":
+    case "from":
+    case "themes":
+    case "text":
+      return asWritten;
+  }
+}
+
 // [LAW:one-source-of-truth] A set-valued setting owns the same spelling for a
 // declared choice, a template-bound member and the value in its file. An
-// unparsed value reaches the normal validator with the author's spelling.
+// unparsed value reaches the normal validator with the author's spelling, and
+// so does every value of a key no globals field holds.
 export function actionValueSpelling(
   write: "set" | "persist",
   key: string,
-): ((value: string) => string) | undefined {
+): Spelling {
   const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : undefined;
   const target = write === "persist" ? parsePersistTarget(key) : undefined;
   const field =
@@ -199,10 +221,9 @@ export function actionValueSpelling(
       : target && "field" in target
         ? target.field
         : undefined;
-  const domain = field === undefined ? undefined : globalsControlDomain(field);
-  return domain?.kind === "multiple"
-    ? (raw) => domain.multiple.parse(raw) ?? raw
-    : undefined;
+  return field === undefined
+    ? asWritten
+    : spellingIn(globalsControlDomain(field));
 }
 
 // Whether the file holds an integer at a target, which is all a stepper writes.

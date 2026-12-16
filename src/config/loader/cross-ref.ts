@@ -53,6 +53,7 @@ import {
   type FieldDomain,
 } from "../setting-control.js";
 import {
+  keyDomain,
   memberDomainOf,
   settingTable,
   type SettingRow,
@@ -1525,9 +1526,9 @@ export function validateDeclarations(
         line: findKeyLine(ctx.source, ["actions", name, "set"]),
       });
     }
-    const row = settingTable(cfg).rows.get(a.set);
+    const { rows } = settingTable(cfg);
     if ("toggleMember" in a) {
-      if (memberDomainOf(row) === undefined) {
+      if (memberDomainOf(keyDomain(rows, a.set)) === undefined) {
         ctx.issues.push({
           path: `actions.${name}.set`,
           message: `actions.${name}: toggleMember requires a multi-select setting, got "${a.set}"`,
@@ -1536,6 +1537,7 @@ export function validateDeclarations(
       }
       continue;
     }
+    const row = rows.get(a.set);
     if (row !== undefined) {
       checkSettingWrites(ctx, name, a, row, optionDomains);
     }
