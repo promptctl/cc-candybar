@@ -1,11 +1,10 @@
-import { parse, pathname, route } from "./html.mjs";
-export { pathname, route };
+import { parse, pathname, posterStylesheet as css, route } from "./html.mjs";
+export { route };
 
 // [LAW:one-source-of-truth] Both the in-tab host and Node serve these routes.
 // The browser supplies the same index.html that goes into the downloadable kit.
 const tickets = "/tickets";
 const home = "/";
-const css = "/poster.css";
 const health = "/health";
 export const routes = [home, css, tickets, health];
 

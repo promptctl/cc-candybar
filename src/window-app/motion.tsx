@@ -167,13 +167,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       if (!media.matches && reveal(ctx, track, now)) moving = true;
       const call = track.reading.trace;
       const origin = track.boxes[0];
-      if (
-        track.reading.transitions &&
-        !media.matches &&
-        origin &&
-        call &&
-        now - track.sent < TRACE_MS
-      ) {
+      if (!media.matches && origin && call && now - track.sent < TRACE_MS) {
         const to = Array.from(tracks.values()).find(
           (t) => t.reading.signal?.name === call.target,
         )?.boxes[0];

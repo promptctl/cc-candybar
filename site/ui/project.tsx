@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
-import { pathname, route } from "../../examples/plugins/service/app.mjs";
+import { linksPosterStylesheet, route } from "../../examples/plugins/service/html.mjs";
 import type { Page, View } from "./session";
 import { Target } from "./inspect";
 import { WindowBar } from "./homepage";
@@ -111,8 +111,8 @@ function Preview({ home, page, styles, navigate, leave }: Browser & { page: Page
       '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; base-uri &#39;none&#39;; form-action &#39;none&#39;">';
     const parsed = new DOMParser().parseFromString(policy + page.body, "text/html");
     for (const meta of parsed.querySelectorAll("meta[http-equiv=refresh i]")) meta.remove();
-    for (const link of parsed.querySelectorAll('link[rel="stylesheet"][href]')) {
-      if (pathname(route(link.getAttribute("href")!, page.path)) !== "/poster.css") continue;
+    for (const link of parsed.querySelectorAll("link[rel][href]")) {
+      if (!linksPosterStylesheet(link.getAttribute("rel"), link.getAttribute("href"), page.path)) continue;
       const style = parsed.createElement("style");
       style.textContent = styles;
       link.replaceWith(style);
