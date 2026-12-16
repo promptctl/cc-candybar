@@ -1,3 +1,9 @@
+## [1.286.0](https://github.com/promptctl/cc-candybar/compare/v1.285.2...v1.286.0) (2026-12-16)
+
+### Features
+
+* Candybar transitions and physical motion ([#1129](https://github.com/promptctl/cc-candybar/issues/1129)) ([444cab8](https://github.com/promptctl/cc-candybar/commit/444cab8d69de22463254aa0a69ed721da8a28603)), closes [#1128](https://github.com/promptctl/cc-candybar/issues/1128) [#1130](https://github.com/promptctl/cc-candybar/issues/1130)
+
 ## [1.285.2](https://github.com/promptctl/cc-candybar/compare/v1.285.1...v1.285.2) (2026-12-16)
 
 ### Bug Fixes
