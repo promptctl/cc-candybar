@@ -49,6 +49,7 @@ import {
 } from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
+import { contextOf, worldStateOf } from "../helpers/main-renderer";
 
 // One renderer process as the test plays it: what the host wrote to it, and
 // what it says back.
@@ -362,33 +363,22 @@ describe("a renderer process's start", () => {
         kind: "started",
         ...(supported && { juicedStartup: true }),
       });
-      const viewers = {
-        [SESSION]: {
-          lanes: { statusline: { subscribers: 1, drawing: true } },
-          shown: true,
-          pointer: null,
-          joined: 0,
-          startup: true as const,
-        },
-      };
-      for (const event of [
-        { kind: "start", configs: [], sessions: [], viewers },
-        { kind: "viewers", viewers },
-      ] as const) {
-        const answered = link.renderer.answer({ ...pin, event });
-        await settled();
-        const sent = inputs(child).at(-1)!;
-        expect(sent.input.event).toMatchObject({
-          kind: event.kind,
-          viewers: { [SESSION]: { lanes: viewers[SESSION]!.lanes } },
-        });
-        expect(
-          "viewers" in sent.input.event &&
-            sent.input.event.viewers[SESSION]?.startup,
-        ).toBe(supported ? true : undefined);
-        child.say({ kind: "output", n: sent.n, output: PINNED });
-        await answered;
-      }
+      const context = contextOf(SESSION);
+      const worldState = worldStateOf(SESSION);
+      const answered = link.renderer.answer({
+        ...pin,
+        event: { kind: "context", context, worldState, startup: true },
+      });
+      await settled();
+      const sent = inputs(child).at(-1)!;
+      expect(sent.input.event).toEqual({
+        kind: "context",
+        context: JSON.parse(JSON.stringify(context)),
+        worldState: JSON.parse(JSON.stringify(worldState)),
+        ...(supported && { startup: true }),
+      });
+      child.say({ kind: "output", n: sent.n, output: PINNED });
+      await answered;
     },
   );
 

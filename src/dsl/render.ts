@@ -122,7 +122,7 @@ import {
   type SettingName,
   type ValuedField,
 } from "../config/globals-fields.js";
-import type { Renderer } from "../config/lanes.js";
+import { RENDERERS, type Renderer } from "../config/lanes.js";
 import {
   staleWarnings,
   type StalePick,
@@ -1604,7 +1604,7 @@ export function drawDsl(
   // [LAW:one-source-of-truth] Juiced and the local display both animate
   // the placement and join identities produced by the strip that fitted it.
   const fittedPaint =
-    display !== undefined || selection.drawingRenderer === "juiced";
+    display !== undefined || RENDERERS[selection.drawingRenderer].fittedRuns;
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines

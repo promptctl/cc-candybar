@@ -247,17 +247,13 @@ const withoutReels = (input: EventInput): EventInput => {
   const { animate: _animate, ruleSeeds: _ruleSeeds, ...click } = event.click;
   return { ...input, event: { ...event, click } };
 };
-// [LAW:single-enforcer] Older peers refuse unknown viewer fields, including
-// on restore. Keep the host's admission off both inputs they cannot read.
+// [LAW:single-enforcer] Peers that predate the admission can still draw the
+// live bar. The context is otherwise identical on both sides of this seam.
 const withoutStartup = (input: EventInput): EventInput => {
   const { event } = input;
-  if (event.kind !== "start" && event.kind !== "viewers") return input;
-  const viewers = Object.fromEntries(
-    Object.entries(event.viewers).map(
-      ([session, { startup: _startup, ...viewer }]) => [session, viewer],
-    ),
-  );
-  return { ...input, event: { ...event, viewers } };
+  if (event.kind !== "context") return input;
+  const { startup: _startup, ...context } = event;
+  return { ...input, event: context };
 };
 const readableBy = (started: {
   readonly settingsReels?: true;

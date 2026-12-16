@@ -134,7 +134,6 @@ import {
   warningsMoved,
 } from "./render-warnings.js";
 import type { Acceptance, FrameCandidate } from "./presented-frames.js";
-import type { JuicedStartup } from "./juiced-startup.js";
 import {
   renderFailure,
   rendererFailureOf,
@@ -231,7 +230,6 @@ export function renderFrame(
   pointer: Pointer | null,
   prepare: PrepareDelivery,
   inputs?: symbol,
-  startup?: JuicedStartup,
 ): FeedDraw | null {
   const facts: RequestFacts = [];
   try {
@@ -239,24 +237,16 @@ export function renderFrame(
     if (setup === null) return null;
     if (setup.view.source.facts().displays.windowShown)
       following = new Set([...following, "window" as const]);
-    const {
-      drawn,
-      evaluated,
-      cellBreaks,
-      declared,
-      candidate,
-      eventsShown,
-      startupOffered,
-    } = drawRender(
-      parts,
-      setup,
-      { by: "feed", fps },
-      following,
-      feeds,
-      pointer,
-      inputs,
-      startup,
-    );
+    const { drawn, evaluated, cellBreaks, declared, candidate, eventsShown } =
+      drawRender(
+        parts,
+        setup,
+        { by: "feed", fps },
+        following,
+        feeds,
+        pointer,
+        inputs,
+      );
     const bar = drawn.body;
     const statusline = statuslineOf(
       setup,
@@ -276,7 +266,6 @@ export function renderFrame(
         receipt,
         bar,
         handoff,
-        ...(startupOffered && { startup: true }),
         displayedEvents: eventsShown,
       },
       evaluated,
@@ -532,7 +521,6 @@ export function drawRender(
   // the request path draws for no pointer of its own.
   pointer: Pointer | null,
   retainScene: boolean | symbol = false,
-  startup?: JuicedStartup,
 ): {
   sample?: SceneSample;
   drawn: DrawnBar;
@@ -543,7 +531,6 @@ export function drawRender(
   // renderer's end, an act that failed, a task that threw), which an answer
   // carrying them marks answered.
   eventsShown: readonly DaemonEvent[] | undefined;
-  startupOffered: boolean;
   // The lane the session's renderer selects, as drawn.
   declared: DeclaredLane;
   candidate: FrameCandidate;
@@ -1062,17 +1049,27 @@ export function drawRender(
       geometry,
       readings,
     );
-  // [LAW:one-source-of-truth] The configured lane decides whether startup
-  // belongs to Juiced. The native fallback during subscription cannot play it.
-  if (declared.lane !== "statusline" || !effective.transitions)
-    startup?.finish();
-  const startupDraw =
-    !panel && drawnBy === "juiced" && feeds.statusline.shown
-      ? startup
-      : undefined;
-  const body = panel
-    ? standIn(frame, panel.rows, panel.nextChange)
-    : (startupDraw?.draw(frame, readings) ?? frame);
+  // [LAW:dataflow-not-control-flow] Session startup sees which presentation
+  // the draw can actually show. A polling fallback for configured Juiced
+  // lets the visible feed decide when the assembly begins.
+  const live = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
+  const passiveJuiced =
+    declared.lane === "statusline" &&
+    (drawing.by === "request" || drawing.surface === "window");
+  const body = passiveJuiced
+    ? live
+    : parts.worldStates.presentStartup(
+        sessionId,
+        live,
+        declared.lane !== "statusline"
+          ? "other-renderer"
+          : !effective.transitions
+            ? "disabled"
+            : panel || drawnBy !== "juiced" || !feeds.statusline.shown
+              ? "unseen"
+              : "juiced",
+        readings,
+      );
   const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its
   // plus-joined names. A still selection has no loop clock.
@@ -1210,7 +1207,6 @@ export function drawRender(
     cellBreaks,
     clickShown,
     eventsShown: eventsShown.length > 0 ? eventsShown : undefined,
-    startupOffered: startupDraw !== undefined,
     declared,
     trouble: {
       faults: diagnosticsRecord.faults,

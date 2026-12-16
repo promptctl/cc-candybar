@@ -120,7 +120,6 @@ const MAX_REQUESTS = 256;
 interface Noted<Req> {
   readonly req: Req;
   readonly order: number;
-  readonly startup: boolean;
 }
 
 const ignored: Delivered = () => {};
@@ -300,15 +299,12 @@ export class FrameFeeds<Req> {
   // session: whether its pane is shown, and which session a lookup matches.
   // One that arrived before it — a slow render finishing late — is not the
   // session's latest.
-  note(sessionId: SessionId, req: Req, order: number, fresh = false): void {
+  note(sessionId: SessionId, req: Req, order: number): void {
     const held = this.requests.get(sessionId);
     if (held !== undefined && held.order > order) return;
     const before = this.watched.has(sessionId) ? this.shown(sessionId) : null;
-    // [LAW:no-ambient-temporal-coupling] A refresh retains the admission,
-    // including a spent one. Viewer or renderer replacement cannot mint it.
-    const startup = held?.startup ?? fresh;
     this.requests.delete(sessionId);
-    this.requests.set(sessionId, { req, order, startup });
+    this.requests.set(sessionId, { req, order });
     for (const [oldest, previous] of this.requests) {
       if (this.requests.size <= MAX_REQUESTS) break;
       if (!this.watched.has(oldest)) {
@@ -319,8 +315,7 @@ export class FrameFeeds<Req> {
     this.deps.requestChanged(sessionId, held?.req);
     // A request whose pane is another, on or off a screen, moves the rate its
     // bar is drawn at.
-    if (before !== null && (fresh || before !== this.shown(sessionId)))
-      this.announce();
+    if (before !== null && before !== this.shown(sessionId)) this.announce();
   }
 
   // [LAW:single-enforcer] The one gate on the lanes: a subscription whose
@@ -503,7 +498,6 @@ export class FrameFeeds<Req> {
     });
     return {
       lanes: Object.fromEntries(lanes),
-      ...(this.requests.get(sessionId)?.startup && { startup: true as const }),
       pointer: ownerOf(watched)?.pointer ?? null,
       shown: subs.some(({ display }) =>
         display.kind === "placed" ? display.shown() : this.shown(sessionId),
@@ -572,9 +566,6 @@ export class FrameFeeds<Req> {
   // told why.
   switched(lanes: Readonly<Record<SessionId, DeclaredLane>>): void {
     this.lanes = lanes;
-    for (const [id, { lane }] of Object.entries(lanes))
-      if (lane !== "statusline")
-        this.spendStartup(id as SessionId, "other-lane");
     for (const [sessionId, { followers }] of [...this.watched])
       for (const sub of [...followers.keys()]) {
         if (this.admits(sessionId, sub.lane)) continue;
@@ -635,8 +626,6 @@ export class FrameFeeds<Req> {
         drawn = false;
       }
       watched.last = encoded;
-      if (drawn && frame.kind === "drawn" && frame.startup)
-        this.spendStartup(session, "offered");
       // A failure is sent to every lane alike and presents no draw.
       const done: Delivered = (ok) => settled(pushed, ok);
       this.publish(session, watched, encoded, drawn ? done : ignored);
@@ -722,19 +711,6 @@ export class FrameFeeds<Req> {
   private shown(sessionId: SessionId): boolean {
     const noted = this.requests.get(sessionId);
     return noted === undefined || this.deps.shown(noted.req);
-  }
-
-  // [LAW:single-enforcer] The request's admission is spent at the lane
-  // boundary. Once offered, even a transport failure cannot replay startup.
-  private spendStartup(
-    session: SessionId,
-    reason: "other-lane" | "offered",
-  ): void {
-    const noted = this.requests.get(session);
-    if (!noted?.startup) return;
-    this.requests.set(session, { ...noted, startup: false });
-    // [LAW:nothing-unseen] Say where a fresh session spent its one admission.
-    this.deps.log("info", `startup sid=${JSON.stringify(session)} ${reason}`);
   }
 
   // [LAW:single-enforcer] A writer's first visible use of these bytes

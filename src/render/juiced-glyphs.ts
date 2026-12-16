@@ -1,35 +1,46 @@
-import { EASES, backspace, scramble, type GlyphCell } from "@promptctl/rich-js";
+import {
+  EASES,
+  backspace,
+  scramble,
+  type GlyphCell,
+  type GlyphTransition,
+} from "@promptctl/rich-js";
 import { keyedSeed, mixSeed } from "../utils/seed.js";
-import type { Solid } from "./choreography.js";
+import type { Cue, Solid } from "./choreography.js";
 import type { Frame, Row } from "./frame.js";
 import { pictureOf, type Glyph } from "./picture.js";
 import type { Section } from "./sections.js";
 
 // [LAW:single-enforcer] Joins are fitted paint owned by a section, but are
 // outside its label's typing order. Zero-column marks have no keystroke.
-const labelCell = ({ part, from, to }: Glyph) =>
-  part?.kind !== "join" && to > from;
+const labelGlyphs = ({ glyphs }: Section) =>
+  glyphs.filter(({ part, from, to }) => part?.kind !== "join" && to > from);
 
-export function hasLabel({ glyphs }: Section): boolean {
-  return glyphs.some(
-    (glyph) => labelCell(glyph) && glyph.ink !== undefined && glyph.text.trim(),
+export function hasLabel(section: Section): boolean {
+  return labelGlyphs(section).some(
+    ({ ink, text }) => ink !== undefined && text.trim(),
   );
 }
 
+interface FittedGlyphCell extends GlyphCell {
+  readonly slot: Glyph;
+}
+
 const CURSOR_TRAIL = "█▓▒░";
-// [LAW:domain-language] Leave a brief cursor hold after the final erase
+// Leave a brief cursor hold after the final erase
 // so even a one-glyph label has a visible backspace before it clears.
 const ERASE_FRACTION = 0.8;
+const SEED_RANGE = 2 ** 32;
 
 // [LAW:decomposition] Rich decides which glyphs backspace has erased.
 // The cursor can shade only the erased columns on that physical row.
-function shadeCursor(glyphs: readonly Glyph[], shown: string[]): void {
-  const first = glyphs.findIndex((glyph, i) => glyph.text !== shown[i]);
-  const start = glyphs[first];
-  if (start === undefined) return;
+function shadeCursor(cells: readonly FittedGlyphCell[], shown: string[]): void {
+  const first = cells.find(({ glyph, index }) => glyph !== shown[index]);
+  if (first === undefined) return;
+  const { slot: start } = first;
   let column = start.from;
-  for (let i = first; i < glyphs.length; i++) {
-    const glyph = glyphs[i]!;
+  for (let i = first.index; i < cells.length; i++) {
+    const glyph = cells[i]!.slot;
     const offset = column - start.from;
     if (
       glyph.row !== start.row ||
@@ -45,6 +56,38 @@ function shadeCursor(glyphs: readonly Glyph[], shown: string[]): void {
   }
 }
 
+interface GlyphSample {
+  readonly cells: readonly FittedGlyphCell[];
+  readonly seconds: number;
+  readonly elapsed: number;
+  readonly seed: number;
+}
+
+function readGlyphs(
+  transition: GlyphTransition,
+  { cells, elapsed }: GlyphSample,
+): string[] {
+  return cells.map(transition.effect({ cells, asciiOnly: false }).at(elapsed));
+}
+
+// [LAW:one-type-per-behavior] Each direction owns its glyph effect and any
+// associated paint. Adding to the choreography cannot default to backspace.
+const glyphMotion = {
+  enter: (draw) =>
+    readGlyphs(
+      scramble({ seconds: draw.seconds, ease: EASES.linear }, draw.seed),
+      draw,
+    ),
+  exit: (draw) => {
+    const shown = readGlyphs(
+      backspace({ seconds: draw.seconds * ERASE_FRACTION, ease: EASES.linear }),
+      draw,
+    );
+    shadeCursor(draw.cells, shown);
+    return shown;
+  },
+} satisfies Record<Cue["kind"], (draw: GlyphSample) => string[]>;
+
 // [LAW:one-type-per-behavior] One glyph sample supplies both presentations.
 // The cue owns the easing and the elapsed interval, so Rich samples it linearly.
 function paintGlyphs(
@@ -56,28 +99,27 @@ function paintGlyphs(
     for (const glyph of glyphs) paint.set(glyph.id, glyph.text);
     if (solid.phase !== "moving") continue;
     const { cue, progress } = solid;
-    const label = glyphs.filter(labelCell);
-    const cells: GlyphCell[] = label.map((glyph, index) => ({
-      glyph: glyph.text,
-      index,
-      row: glyph.row,
-      col: glyph.from,
-      seed:
-        mixSeed(keyedSeed(cue.seed, `${glyph.row}:${glyph.from}`)) / 2 ** 32,
-      anchor: undefined,
-      boxFrame: undefined,
-    }));
+    const cells: FittedGlyphCell[] = labelGlyphs(solid.section).map(
+      (slot, index) => ({
+        slot,
+        glyph: slot.text,
+        index,
+        row: slot.row,
+        col: slot.from,
+        seed:
+          mixSeed(keyedSeed(cue.seed, `${slot.row}:${slot.from}`)) / SEED_RANGE,
+        anchor: undefined,
+        boxFrame: undefined,
+      }),
+    );
     const seconds = (cue.end - cue.start) / 1000;
-    const transition =
-      cue.kind === "enter"
-        ? scramble({ seconds, ease: EASES.linear }, cue.seed / 2 ** 32)
-        : backspace({ seconds: seconds * ERASE_FRACTION, ease: EASES.linear });
-    const at = transition
-      .effect({ cells, asciiOnly: false })
-      .at(progress * seconds);
-    const shown = cells.map(at);
-    if (cue.kind === "exit") shadeCursor(label, shown);
-    for (const [i, glyph] of label.entries()) paint.set(glyph.id, shown[i]!);
+    const shown = glyphMotion[cue.kind]({
+      cells,
+      seconds,
+      elapsed: progress * seconds,
+      seed: cue.seed / SEED_RANGE,
+    });
+    for (const { index, slot } of cells) paint.set(slot.id, shown[index]!);
   }
   return paint;
 }

@@ -801,7 +801,7 @@ const C33 = w.literal("close-journal");
 const C34 = w.literal("close-views");
 const C35 = new Set(["kind", "viewers", "sessions", "configs"]);
 const C36 = w.literal("start");
-const C37 = new Set(["lanes", "startup", "pointer", "shown", "joined"]);
+const C37 = new Set(["lanes", "pointer", "shown", "joined"]);
 const C38 = new Set(["statusline", "pane", "window"]);
 const C39 = new Set(["subscribers", "drawing"]);
 const C40 = new Set(["gestures", "hover"]);
@@ -1040,7 +1040,7 @@ const C156 = w.literal("repository-identity");
 const C157 = w.literal("insert");
 const C158 = w.oneOf("before", "after");
 const C159 = w.literal("current");
-const C160 = new Set(["kind", "context", "worldState"]);
+const C160 = new Set(["kind", "context", "worldState", "startup"]);
 const C161 = w.literal("context");
 const C162 = new Set(["kind", "origin", "config"]);
 const C163 = w.literal("config");
@@ -1176,14 +1176,7 @@ const C236 = new Set([
   "subscriptions",
 ]);
 const C237 = new Set(["session", "frame"]);
-const C238 = new Set([
-  "kind",
-  "receipt",
-  "bar",
-  "handoff",
-  "startup",
-  "displayedEvents",
-]);
+const C238 = new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
 const C239 = w.literal("drawn");
 const C240 = new Set(["pending", "depth", "rows", "motion", "nextChange"]);
 const C241 = w.oneOf("ansi", "truecolor", "256", "none");
@@ -1998,7 +1991,6 @@ function read_SessionViewers(v: unknown): SessionViewers {
   const o = w.closedFields(v, C37);
   return {
     lanes: w.field(o, "lanes", read_Readonly_Partial_Record_statusline_pane_),
-    ...w.optional(o, "startup", C20),
     pointer: w.field(o, "pointer", read_Pointer_null),
     shown: w.field(o, "shown", w.boolean),
     joined: w.field(o, "joined", w.number),
@@ -3407,6 +3399,7 @@ function read_readonly_kind_context_readonly_context_C(v: unknown) {
     kind: w.field(o, "kind", C161),
     context: w.field(o, "context", read_CheckedRenderRequest),
     worldState: w.field(o, "worldState", read_WorldState),
+    ...w.optional(o, "startup", C20),
   };
 }
 function read_readonly_kind_config_readonly_origin_Ren(v: unknown) {
@@ -4145,7 +4138,6 @@ function read_readonly_kind_drawn_readonly_receipt_Eff(v: unknown) {
     receipt: w.field(o, "receipt", read_EffectId),
     bar: w.field(o, "bar", read_WireFrame),
     handoff: w.field(o, "handoff", read_WireFrame_null),
-    ...w.optional(o, "startup", C20),
     ...w.optional(o, "displayedEvents", read_readonly_DaemonEvent),
   };
 }

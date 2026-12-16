@@ -288,6 +288,9 @@ export type Notification =
       // one value, so a renderer never holds a context beside a document read
       // at another request's keys.
       readonly worldState: WorldState;
+      // [LAW:no-ambient-temporal-coupling] Only the first request of a fresh
+      // session admits startup. Context replay and renderer restoration omit it.
+      readonly startup?: true;
     }
   | {
       // [LAW:one-source-of-truth] What discovery found at `origin`, which the
@@ -379,9 +382,6 @@ export type Notification =
 // whether the session's pane is on a screen.
 export interface SessionViewers {
   readonly lanes: Readonly<Partial<Record<Lane, LaneViewers>>>;
-  // [LAW:types-are-the-program] An unspent host admission for a fresh session.
-  // Older hosts and sessions with no startup omit it.
-  readonly startup?: true;
   // [LAW:one-source-of-truth] Where the follower that owns the session's
   // pointer last said it is, whichever lane it follows: null while none does.
   readonly pointer: Pointer | null;
@@ -659,9 +659,6 @@ export type FeedFrame<Body = WireFrame> =
       readonly receipt: EffectId;
       readonly bar: Body;
       readonly handoff: Body | null;
-      // [LAW:no-ambient-temporal-coupling] This fit used the startup
-      // admission and can spend it once published to the terminal feed.
-      readonly startup?: true;
       // The bar and its statusline handoff share the draw's diagnostics.
       readonly displayedEvents?: readonly DaemonEvent[];
     }

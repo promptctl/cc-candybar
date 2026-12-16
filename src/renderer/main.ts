@@ -280,14 +280,14 @@ export function mainRenderer(
         return;
       }
       case "context": {
-        const { context, worldState } = event;
+        const { context, worldState, startup } = event;
         const session = context.sighting.sessionId;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
         // [LAW:one-source-of-truth] A view cannot observe a new context
         // while it is still bound to the previous origin's config.
         runInAction(() => {
-          parts.worldStates.open(context, worldState);
+          parts.worldStates.open(context, worldState, startup);
           // Its facts as this renderer took it.
           contextFacts(parts.worldStates.requestOf(session), record);
           noteFacts(record, { encoding: context.encoding });
@@ -826,7 +826,11 @@ function build(
     holdClickError(sessionState, session, reason, now());
   const acts = new ActsOnTheirWay(mint, actFailed);
   const navigationHistory = new NavigationHistory(new StoredMoves());
-  const worldStates = new WorldStates();
+  // [LAW:nothing-unseen] Log the one-shot's actual decisions, including
+  // direct presentation and interruption, without logging each sample.
+  const worldStates = new WorldStates((session, event) =>
+    log("info", `juiced startup sid=${JSON.stringify(session)} ${event}`),
+  );
   const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
       clock: time.clock,
@@ -907,7 +911,6 @@ function build(
       pointer,
       prepare,
       inputs,
-      startup,
     ) =>
       renderFrame(
         parts,
@@ -919,7 +922,6 @@ function build(
         pointer,
         prepare,
         inputs,
-        startup,
       ),
     pin,
     log,

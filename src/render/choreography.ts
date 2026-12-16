@@ -129,10 +129,11 @@ function cues(
   kind: Cue["kind"],
   beats: Map<Section, Beat>,
   seed: number,
+  end?: number,
 ): Cue[] {
   const times = [...beats.values()];
   const first = Math.min(...times.map((b) => b.start));
-  const last = Math.max(...times.map((b) => b.end));
+  const last = end ?? Math.max(...times.map((b) => b.end));
   const rate = (ms: number) => {
     const t = (ms - first) / (last - first);
     const { from, to } = motion[kind];
@@ -151,17 +152,32 @@ function cues(
 // [LAW:domain-language] Startup has no departing paint to clear. Every
 // section starts showing ink at once, with the fitted reading order
 // setting when each label settles. Terminal clients can drop blank lines.
-export function assemble(sections: readonly Section[], seed: number): Cue[] {
+export function assemble(sections: readonly Section[], seed: number) {
   const first = 540;
   const stagger = 760;
-  const last = Math.max(1, sections.length - 1);
+  const finalIndex = Math.max(0, sections.length - 1);
+  const at = (index: number): Beat => {
+    const end = first + (stagger * index) / Math.max(1, finalIndex);
+    return { start: 0, impact: end, end };
+  };
   const beats = new Map(
-    sections.map((section, index) => {
-      const end = first + (stagger * index) / last;
-      return [section, { start: 0, impact: end, end }] as const;
-    }),
+    sections.map((section, index) => [section.key, at(index)]),
   );
-  return cues("enter", beats, seed);
+  const last = at(finalIndex);
+  // [LAW:no-ambient-temporal-coupling] A label that fits during startup
+  // joins its last beat. A fresh reading cannot move the original deadline.
+  return (current: readonly Section[]): Choreography => ({
+    held: [],
+    duration: last.end,
+    cues: cues(
+      "enter",
+      new Map(
+        current.map((section) => [section, beats.get(section.key) ?? last]),
+      ),
+      seed,
+      last.end,
+    ),
+  });
 }
 
 // [LAW:one-source-of-truth] Each intersection gives both a clearance

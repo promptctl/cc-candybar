@@ -142,6 +142,7 @@ export type SelectedAfterContext = (
   session: SessionId,
   initial: RendererHost,
   result: HostTurn,
+  startup?: true,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;
 
 export async function answerStatusline(
@@ -166,6 +167,7 @@ export async function answerStatusline(
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
+  startup?: true,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(arrived, locate);
   const session = req.sighting.sessionId;
@@ -310,6 +312,7 @@ export async function answerStatusline(
           session,
           host,
           configured,
+          startup,
         ));
       }
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the

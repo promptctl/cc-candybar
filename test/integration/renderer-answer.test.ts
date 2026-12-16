@@ -232,7 +232,6 @@ function renderer(
         pointer,
         prepare,
         inputs,
-        startup,
       ) =>
         renderFrame(
           parts,
@@ -244,7 +243,6 @@ function renderer(
           pointer,
           prepare,
           inputs,
-          startup,
         ),
       pin: (session) => rig.cache.pin(session),
       log: (level, message) => logged.push(`${level} ${message}`),
@@ -375,6 +373,7 @@ function drawingTmuxSession(
 const contextTurn = (
   { r, rig }: { r: Renderer; rig: SessionRig },
   context: CheckedRenderRequest,
+  startup?: true,
 ) =>
   r.answer({
     kind: "event",
@@ -384,6 +383,7 @@ const contextTurn = (
     event: {
       kind: "context",
       context,
+      ...(startup && { startup }),
       worldState: requestedDocument(
         rig.served.collector,
         context,
@@ -423,7 +423,8 @@ const configsNamed = async (
 const configure = async (
   t: { r: Renderer; rig: SessionRig },
   context: CheckedRenderRequest,
-) => configsNamed(t, await contextTurn(t, context));
+  startup?: true,
+) => configsNamed(t, await contextTurn(t, context, startup));
 
 // The request as the host delivers one: after the session's config.
 const request = async (
@@ -1710,10 +1711,11 @@ describe("a statusline request for a bar a lane draws", () => {
         root: { v: [{ h: ["usage"] }, { h: ["label"] }] },
       }),
     );
+    answered(await configure(t, original, true));
     const polled = (await answeredAt(t, 0, original)).present.frame;
     expect(textOf(polled)).toContain("Readout 48487");
     expect(textOf(polled)).toContain("é👩‍💻 Long label");
-    const show = (seconds: number, active: boolean, startup?: true) =>
+    const show = (seconds: number, active: boolean) =>
       t.r.answer({
         kind: "event",
         ...at(seconds),
@@ -1728,15 +1730,13 @@ describe("a statusline request for a bar a lane draws", () => {
                   pointer: null,
                   shown: true,
                   joined: 1,
-                  ...(startup && { startup }),
                 },
               }
             : {},
         },
       });
-    answered(await show(0, true, true));
+    answered(await show(0, true));
     const first = await dueFrame(t.r);
-    expect(first.startup).toBe(true);
     expect(textOf(first.bar)).not.toContain("Readout 48487");
     expect(textOf(first.bar)).not.toContain("é👩‍💻 Long label");
     expect(
@@ -1757,9 +1757,9 @@ describe("a statusline request for a bar a lane draws", () => {
       return frame;
     };
 
-    // Host withdrawal of the fresh admission leaves the running cue alone.
+    // A new request context and a native poll leave the running cue alone.
     await through(0.1);
-    answered(await show(0.1, true));
+    await answeredAt(t, 0.1, original);
     const staggered = await through(1.14);
     expect(textOf(staggered.bar)).toContain("Readout 48487");
     expect(textOf(staggered.bar)).not.toContain("é👩‍💻 Long label");
@@ -1785,14 +1785,13 @@ describe("a statusline request for a bar a lane draws", () => {
     answered(await show(2, false));
     answered(await show(2.1, true));
     const rejoined = await dueFrame(t.r, 2.1);
-    expect(rejoined.startup).toBeUndefined();
     expect(textOf(rejoined.bar)).toBe(textOf(direct));
   });
 
   test("disabled transitions present the direct Juiced bar on a fresh session", async () => {
     const t = renderer();
     const context = wheeling("juiced", { transitions: false, effect: "none" });
-    await answeredAt(t, 0, context);
+    answered(await configure(t, context, true));
     answered(
       await handIn(t.r, {
         kind: "viewers",
@@ -1802,14 +1801,12 @@ describe("a statusline request for a bar a lane draws", () => {
             pointer: null,
             shown: true,
             joined: 1,
-            startup: true,
           },
         },
       }),
     );
     const first = await dueFrame(t.r);
     const direct = directJuiced(t, 0);
-    expect(first.startup).toBe(true);
     expect(first.bar.rows).toEqual(direct.rows);
     expect(parseFrame(first.bar).nextChange).toBe(direct.nextChange);
   });

@@ -11,6 +11,15 @@ import {
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
 import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
+import type { Frame } from "../render/frame.js";
+import type { Readings } from "../utils/instant.js";
+import { textHash } from "../utils/seed.js";
+import {
+  drawStartup,
+  type Startup,
+  type StartupEvent,
+  type StartupView,
+} from "./juiced-startup.js";
 
 // [LAW:parse-dont-validate] A request as this renderer took it: as the host
 // passed it on, and the sections its sighting carries, rebuilt here once
@@ -31,6 +40,9 @@ interface LiveSession {
   readonly context: CheckedRenderRequest;
   readonly request: TakenRequest;
   readonly document: WorldState;
+  // [LAW:no-ambient-temporal-coupling] The admission survives config and
+  // document changes to this live session. Playback is not a read dependency.
+  readonly startup?: { state: Startup };
 }
 
 export class WorldStates {
@@ -38,7 +50,18 @@ export class WorldStates {
     deep: false,
   });
 
-  open(context: CheckedRenderRequest, document: WorldState): void {
+  constructor(
+    private readonly startupEvent?: (
+      session: SessionId,
+      event: StartupEvent | "admitted",
+    ) => void,
+  ) {}
+
+  open(
+    context: CheckedRenderRequest,
+    document: WorldState,
+    admitStartup?: true,
+  ): void {
     const session = context.sighting.sessionId;
     if (document.session !== session)
       throw new Error(
@@ -46,12 +69,39 @@ export class WorldStates {
       );
     const held = this.live.get(session);
     const next = nextDocument(document, held?.document);
-    if (held?.context === context && held.document === next) return;
+    const startup =
+      held?.startup ??
+      (admitStartup
+        ? { state: { kind: "ready" as const, seed: textHash(session) } }
+        : undefined);
+    if (
+      held?.context === context &&
+      held.document === next &&
+      held.startup === startup
+    )
+      return;
     const request =
       held?.context === context ? held.request : takenRequestOf(context);
     runInAction(() =>
-      this.live.set(session, { context, request, document: next }),
+      this.live.set(session, { context, request, document: next, startup }),
     );
+    if (startup !== held?.startup) this.startupEvent?.(session, "admitted");
+  }
+
+  // [LAW:single-enforcer] Only the session admitted by the host can play
+  // startup. Commit the renderer's own observation without waking a view.
+  presentStartup(
+    session: SessionId,
+    frame: Frame,
+    view: StartupView,
+    readings: Readings,
+  ): Frame {
+    const startup = this.require(session).startup;
+    if (startup === undefined) return frame;
+    const drawn = drawStartup(startup.state, frame, view, readings);
+    startup.state = drawn.next;
+    if (drawn.event) this.startupEvent?.(session, drawn.event);
+    return drawn.frame;
   }
 
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.

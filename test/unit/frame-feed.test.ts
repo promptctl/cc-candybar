@@ -1121,35 +1121,6 @@ describe("a subscription's lane", () => {
   });
 });
 
-test("a fresh Juiced session's first startup offer spends its admission for all later viewers", () => {
-  const r = rig();
-  const leave = r.feeds.subscribe(S, subscriber("statusline").sub);
-  r.feeds.note(S, { pane: "first" }, 1, true);
-  r.feeds.switched({ [S]: { lane: "statusline" } });
-  expect(r.feeds.viewers()[S]?.startup).toBe(true);
-
-  const ordinary = frame(S, "ordinary", null);
-  r.took([ordinary]);
-  expect(r.feeds.viewers()[S]?.startup).toBe(true);
-  if (ordinary.frame.kind !== "drawn") throw new Error("expected a frame");
-  r.took([{ ...ordinary, frame: { ...ordinary.frame, startup: true } }]);
-  expect(r.feeds.viewers()[S]?.startup).toBeUndefined();
-
-  leave();
-  r.feeds.note(S, { pane: "refresh" }, 2);
-  r.feeds.subscribe(S, subscriber("statusline").sub);
-  expect(r.feeds.viewers()[S]?.startup).toBeUndefined();
-});
-
-test("an initial native selection spends admission before a later switch to Juiced", () => {
-  const r = rig();
-  r.feeds.note(S, { pane: "first" }, 1, true);
-  r.feeds.switched({ [S]: { lane: null } });
-  r.feeds.switched({ [S]: { lane: "statusline" } });
-  r.feeds.subscribe(S, subscriber("statusline").sub);
-  expect(r.feeds.viewers()[S]?.startup).toBeUndefined();
-});
-
 describe("the daemon's close", () => {
   test("ends every subscriber, hands the renderer nothing more, and drops a subscribe after it, saying so", async () => {
     const r = rig();

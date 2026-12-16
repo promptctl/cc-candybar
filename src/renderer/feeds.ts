@@ -46,8 +46,6 @@ import {
 } from "../utils/instant.js";
 import { runEach } from "../utils/run-each.js";
 import { compareStructural } from "mobx";
-import { JuicedStartup } from "./juiced-startup.js";
-import { textHash } from "../utils/seed.js";
 
 // Milliseconds from the start of one frame to the next: the closest a feed
 // draws a bar on a screen, and the furthest apart it draws any bar — what a
@@ -126,7 +124,6 @@ export interface FeedDeps {
     pointer: Pointer | null,
     prepare: PrepareDelivery,
     inputs: symbol,
-    startup?: JuicedStartup,
   ) => FeedDraw | null;
   // [LAW:no-ambient-temporal-coupling] Keeps a reference to the session's view from the
   // feed's open to its close, and wakes the feed whenever the session's own
@@ -154,7 +151,6 @@ interface Feed {
   warning: { until: Tick; lateMs: number } | null;
   inputs: symbol;
   viewers: SessionViewers;
-  startup?: JuicedStartup;
   schedule: FeedSchedule;
   // The tick the last frame was drawn at: what a wake is spaced from.
   last: Tick;
@@ -475,10 +471,6 @@ export class Feeds {
       change !== null && change >= at && change - at <= TIMER_RESOLUTION_S
         ? change
         : at;
-    // [LAW:no-ambient-temporal-coupling] Spending the host's admission must
-    // not interrupt a feed that already started drawing from it.
-    if (feed.viewers.startup && !feed.startup)
-      feed.startup = new JuicedStartup(textHash(feed.sessionId));
     const drawn = this.deps.draw(
       feed.sessionId,
       paceOf(this.spacingOf(feed) * 1000),
@@ -488,7 +480,6 @@ export class Feeds {
       this.pointerOf(feed.sessionId),
       prepare,
       feed.inputs,
-      feed.startup,
     );
     // [LAW:no-ambient-temporal-coupling] No view to draw: the feed waits until
     // the event that opens one wakes it. A frame not drawn spaces nothing.
