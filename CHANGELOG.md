@@ -1,3 +1,9 @@
+## [1.287.4](https://github.com/promptctl/cc-candybar/compare/v1.287.3...v1.287.4) (2026-12-16)
+
+### Bug Fixes
+
+* **window:** draw the frame ring from the run's own box, as encircle does ([#1138](https://github.com/promptctl/cc-candybar/issues/1138)) ([dbf43c3](https://github.com/promptctl/cc-candybar/commit/dbf43c36edbea3f33e844e180b36dea2796b39d1))
+
 ## [1.287.3](https://github.com/promptctl/cc-candybar/compare/v1.287.2...v1.287.3) (2026-12-16)
 
 ### Bug Fixes
