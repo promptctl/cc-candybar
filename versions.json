@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1138",
+      "ref": "refs/pull/1138/merge",
+      "sha": "d6c4ea62a54768c1afa9fa9160f824097262c12c",
+      "timestamp": "2026-12-16T19:52:34.768Z",
+      "commits": [
+        {
+          "sha": "d6c4ea62a54768c1afa9fa9160f824097262c12c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:49:41Z",
+          "message": "Merge f8c2c609bb825a4d4db10412a59502c9daee9c9d into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "f8c2c609bb825a4d4db10412a59502c9daee9c9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:49:21-07:00",
+          "message": "docs(window): say why a ring is an inset shadow and what that trades\n\nWebKit draws a run's outline around an inline-block child taller than its\ntext box, which a painted run holds. The shadow lies under the run's ink,\nwhere an outline lies over it.\n"
+        },
+        {
+          "sha": "340f384ae80cc6dd1ef1edda892fe21d50f6687f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:49:15-07:00",
+          "message": "test(window): compare every glyph picture through one step that keeps it\n\nThe ring comparison was a second hand-written mount, paint, keep, compare\nand close beside the glyph rows' loop, and it kept none of the pictures\nthat loop keeps. Both now go through one step, which holds the painted\ndraw to the budget its caller states and names the comparison that broke\nit. The native probe's two modes are named for what they do, keep a\npicture and measure against the kept one, and each copies its picture out\nunder the comparison's name.\n\nThe ring scenes state explicit colours in place of a pinned colour scheme:\na blue paper with a yellow ring, mounted from a green paper. None is a\nsystem colour, and each differs from the others and from the Canvas of\neither appearance, so the result does not depend on the machine's\nappearance and a lost rounded clip still changes pixels.\n\nThe wheel test hands the helper a place for those pictures, beside the\nrun's other observations, so a failed comparison on the hosted Mac leaves\nthem in its artifact.\n"
+        },
+        {
+          "sha": "d11a511e37be049e024df99c0ea0b81b41d645b6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:36:55-07:00",
+          "message": "test(window): fail a ring comparison that could not see its ring\n\nA painted ring is compared with its styled draw, and two blank pictures\nagree whatever was painted. The comparison now also erases the ring from\nthe styled draw, by drawing it in its paper's colour, and fails unless\nthat moves the picture by more than the budget the painted draw is held\nto. The ring's ink is the fixture's Canvas colour, so a ring that shows\nproves the paper shows against the Canvas as well, which is what makes a\nlost rounded clip visible.\n\nEach ring's two numbers and the display scale join the glyph observations\nthe run records.\n"
+        },
+        {
+          "sha": "b9814fa74bd12ae0186b5ea33833d185d36de26d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:19:48-07:00",
+          "message": "fix(window): draw the frame ring from the run's own box, as encircle does\n\nWhile the canvas paints a bar, each run holds an inline block that reserves\nits measured advance, and that block is taller than the run's text box.\nWebKit draws an outline around a run's descendants as well as the run, so\nat double display scale a framed run's ring sat one device pixel outside\nits fill. The encircled run already draws its ring as an inset shadow,\nwhich takes the run's own box in both draws. The frame now shares that\nrule.\n\nThe glyph comparison now runs for both rings. Its document states its own\nCanvas instead of following the machine's appearance, and the ring's ink\ndiffers from its paper, so a ring that moved or went missing changes\npixels wherever the comparison runs.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1139",
       "ref": "refs/pull/1139/merge",
       "sha": "6c68168fb6ec115c0f378c92263f57539e7355c1",
@@ -148,35 +191,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:16:42-07:00",
           "message": "fix(proc): a warning sink's throw is the clock's to report, so its launcher still settles\n\nThe launcher called its owner's warning sink from inside Node's own\ncallbacks. Node counts a child's close only after every listener of the\nchild's `error` or `exit` event has returned (internal/child_process: the\nemit, then maybeClose). A sink that threw there unwound that handler, the\nchild never emitted `close`, and `settled()`, which waits on the lifeline's\nclose, never resolved.\n\nEvery call of the sink is now one task of the launcher's clock, so a throw\ngoes where the clock reports any task's and Node's handler runs to its end.\n\nThe new case drives it over a real child: a lifeline that cannot start, and\na sink that hands `process.emitWarning` an Error. Under Jest, Node refuses\nthat Error with ERR_INVALID_ARG_TYPE, because it is a vm context's and Node\ntests `instanceof` its own realm's.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1138",
-      "ref": "refs/pull/1138/merge",
-      "sha": "39b0888b04cc596375048ce1fc3749674010554a",
-      "timestamp": "2026-12-16T19:40:08.519Z",
-      "commits": [
-        {
-          "sha": "39b0888b04cc596375048ce1fc3749674010554a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:38:24-07:00",
-          "message": "Merge d11a511e37be049e024df99c0ea0b81b41d645b6 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
-        },
-        {
-          "sha": "d11a511e37be049e024df99c0ea0b81b41d645b6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:36:55-07:00",
-          "message": "test(window): fail a ring comparison that could not see its ring\n\nA painted ring is compared with its styled draw, and two blank pictures\nagree whatever was painted. The comparison now also erases the ring from\nthe styled draw, by drawing it in its paper's colour, and fails unless\nthat moves the picture by more than the budget the painted draw is held\nto. The ring's ink is the fixture's Canvas colour, so a ring that shows\nproves the paper shows against the Canvas as well, which is what makes a\nlost rounded clip visible.\n\nEach ring's two numbers and the display scale join the glyph observations\nthe run records.\n"
-        },
-        {
-          "sha": "b9814fa74bd12ae0186b5ea33833d185d36de26d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:19:48-07:00",
-          "message": "fix(window): draw the frame ring from the run's own box, as encircle does\n\nWhile the canvas paints a bar, each run holds an inline block that reserves\nits measured advance, and that block is taller than the run's text box.\nWebKit draws an outline around a run's descendants as well as the run, so\nat double display scale a framed run's ring sat one device pixel outside\nits fill. The encircled run already draws its ring as an inset shadow,\nwhich takes the run's own box in both draws. The frame now shares that\nrule.\n\nThe glyph comparison now runs for both rings. Its document states its own\nCanvas instead of following the machine's appearance, and the ring's ink\ndiffers from its paper, so a ring that moved or went missing changes\npixels wherever the comparison runs.\n"
         }
       ]
     },
