@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1142",
+      "ref": "refs/pull/1142/merge",
+      "sha": "47bea6b38d65c63f084d15ae00052846219130c9",
+      "timestamp": "2026-12-16T21:14:21.858Z",
+      "commits": [
+        {
+          "sha": "47bea6b38d65c63f084d15ae00052846219130c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T14:12:38-07:00",
+          "message": "Merge 73ac73d40331b2eeb34f1b5e5a3f4838210e3777 into 4d4fb2f2ba73a6ecadec3f65fd061038cdd63a09\n"
+        },
+        {
+          "sha": "73ac73d40331b2eeb34f1b5e5a3f4838210e3777",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T14:11:23-07:00",
+          "message": "docs(feeds): say a data wake is anything a view draws from moving\n\nThe comment on the wake causes said a `data` wake is a value the bar\nreads changing. A view tells its feed of everything it draws from as\none change, so a lane no bar reads wakes it too.\n"
+        },
+        {
+          "sha": "7f328b35db3ec394051689a595f4e9939ce36814",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T14:11:20-07:00",
+          "message": "test(feeds): open a wake-counting feed on a settled session\n\nA feed test that reads its feed's wake counts opened the feed straight\nafter the session's first render. That render's answer does not wait\nfor the session's first transcript read, and a view wakes its feed for\nanything in its session's world state, so each lane the read landed\nunder the open feed was counted as a `data` wake.\n\n- The idle-lane case reads every cause as 0, and failed whenever the\n  read ended after the feed opened.\n- The two file-source cases read `data` as at least 1, and passed on\n  those wakes alone, with the file never rewritten.\n\n`settled` is the one precondition the three share: the daemon's own\nline for the read's end, then a render, which hands the renderer the\nworld state the read left.\n\nThe idle-lane case forces the order it failed on. Its daemon is built\nover a transcript parser with a gate the case shuts, so the session's\nfirst read is still out when its first render is answered.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1140",
       "ref": "refs/pull/1140/merge",
       "sha": "94a62e61b0f92f3d491d5c51074fb8d7505dd223",
