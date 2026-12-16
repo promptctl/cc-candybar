@@ -129,10 +129,26 @@ function strike(outgoing: Section[], incoming: Section[], pick: PickInt) {
     (s) => blockers.get(s)!.size > 0,
   );
   const target = contacts.length ? choose(contacts) : undefined;
-  const box = target
-    ? choose([...blockers.get(target)!.values()])
-    : choose(choose(outgoing.length ? outgoing : incoming).boxes);
-  const origin = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  const under = target && blockers.get(target);
+  const first = under ? [...under.keys()] : [];
+  const sites = under
+    ? [...under.values()]
+    : choose(outgoing.length ? outgoing : incoming).boxes;
+  const centres = sites.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
+  // [LAW:domain-language] Start where the wave can reach an independent
+  // section last. Otherwise a strike beside the only free end would force
+  // most of a wide label's neighbours to break in the same display frame.
+  const outside = outgoing.filter((s) => !under?.has(s));
+  const reach = centres.map((point) => {
+    if (!outside.length || first.length < 2) return 1;
+    const farthest = (parts: Section[]) =>
+      Math.max(...parts.map((s) => distance(point, s)));
+    const free = farthest(outside);
+    const covered = farthest(first);
+    return free >= covered ? 1 : free / covered;
+  });
+  const best = Math.max(...reach);
+  const origin = choose(centres.filter((_, i) => reach[i] === best));
   // When the two bars are disjoint the impact is on the departing bar.
   // The nearest vacant slot is then the first possible entrance.
   const offset =
@@ -143,7 +159,7 @@ function strike(outgoing: Section[], incoming: Section[], pick: PickInt) {
     origin,
     blockers,
     offset,
-    first: target ? [...blockers.get(target)!.keys()] : [],
+    first,
   };
 }
 

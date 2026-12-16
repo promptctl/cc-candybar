@@ -190,6 +190,16 @@ test.each([
   },
 );
 
+test("a wide landing leaves a visible cascade when only one end is free", () => {
+  const plan = choreograph(bar("abcdefghijk"), bar("xxxxxxxxxx"), 1);
+  const frames = new Set(
+    exits(plan).map((c) => Math.floor((c.impact * 60) / 1000)),
+  );
+  expect(frames.size).toBeGreaterThanOrEqual(5);
+  const tail = exits(plan).find((c) => c.section.key === "k")!;
+  expect(tail.end).toBeGreaterThan(entrances(plan)[0]!.start);
+});
+
 test("vacant slots receive the wave from the first actual strike", () => {
   const plan = choreograph(bar("...ab"), bar("xyz"), 0xffffffff);
   const start = (key: string) =>
