@@ -137,11 +137,16 @@ export async function verifyGlyphPaint(
     }
   }
   // A panel run always carries its attribute list.
-  const run = (text: string, bg: string, attrs: string[] = []) => ({
+  const run = (
+    text: string,
+    bg: string,
+    attrs: string[] = [],
+    fg = "CanvasText",
+  ) => ({
     text,
     bg,
     attrs,
-    fg: "CanvasText",
+    fg,
     clickable: true,
     action: "choose",
   });
@@ -149,30 +154,41 @@ export async function verifyGlyphPaint(
     rows: [{ role: "bar", runs }],
     nextChangeMs: 0,
   });
-  // [LAW:verifiable-goals] Contrast the rounded edge with the panel in
-  // both appearances. White on a light Canvas hid a second outline.
-  const ellipse = (bg: string) =>
-    view(run(" ".repeat(50), bg, ["encircle"]));
-  const nextEllipse = ellipse("CanvasText");
-  await probe(
-    marker,
-    `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(ellipse("Canvas"))});return true`,
-  );
-  try {
-    const result = await probe(
-      marker,
-      `return window.glyphScene.paint(${JSON.stringify(nextEllipse)})`,
-    );
-    expect(result).toMatchObject({ painted: true, added: 0, retained: true });
-    await probe(marker, "", "painted");
+  // [LAW:verifiable-goals] A ring is the run's ink drawn over its paper. The
+  // paper differs from the fixture's Canvas and the ink from the paper, so a
+  // lost rounded clip and a displaced or missing ring all change pixels. The
+  // run is wide enough for its corners to be visible.
+  const ringed = (attr: string, bg: string) =>
+    view(run(" ".repeat(50), bg, [attr], "black"));
+  const ringErrors: [attr: string, meanRgbError: unknown][] = [];
+  for (const attr of ["encircle", "frame"]) {
+    const next = ringed(attr, "white");
     await probe(
       marker,
-      `window.glyphScene.reference(${JSON.stringify(nextEllipse)});return true`,
+      `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(ringed(attr, "black"))});return true`,
     );
-    expect(await probe(marker, "", "reference")).toBeLessThan(0.002);
-  } finally {
-    await probe(marker, "window.glyphScene.close();return true");
+    try {
+      const result = await probe(
+        marker,
+        `return window.glyphScene.paint(${JSON.stringify(next)})`,
+      );
+      expect(result).toMatchObject({ painted: true, added: 0, retained: true });
+      await probe(marker, "", "painted");
+      await probe(
+        marker,
+        `window.glyphScene.reference(${JSON.stringify(next)});return true`,
+      );
+      ringErrors.push([attr, await probe(marker, "", "reference")]);
+    } finally {
+      await probe(marker, "window.glyphScene.close();return true");
+    }
   }
+  // Name every ring whose painted draw left its styled draw.
+  expect(
+    ringErrors.filter(
+      ([, error]) => !(typeof error === "number" && error < 0.002),
+    ),
+  ).toEqual([]);
   for (const [first, next] of [
     [view(run("A", "green"), run("B", "red")), view(run("👩‍💻", "blue"))],
     [view(run("AB", "gray")), view(run("א", "red"), run("ב", "blue"))],

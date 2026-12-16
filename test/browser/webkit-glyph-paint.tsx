@@ -24,6 +24,10 @@ export async function mount(panel: Document, initial: PanelPaint) {
   });
   panel.body.append(fixture);
   const doc = fixture.contentDocument!;
+  // [LAW:verifiable-goals] Canvas follows the machine's appearance. A fill
+  // the Canvas happens to match is two blank pictures, which agree whatever
+  // was painted, so the compared pictures state their own Canvas.
+  doc.documentElement.style.colorScheme = "dark";
   const style = panel.defaultView!.getComputedStyle(
     panel.querySelector("main")!,
   );

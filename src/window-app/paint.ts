@@ -404,7 +404,7 @@ export function preparePalette(
         for (let i = index; i < position.runs.length; i++) {
           const placed = position.runs[i]!;
           if (!sameGlyphStyle(run, placed.run)) return false;
-          // CSS draws outlines and inherited-decoration ink from currentColor.
+          // CSS draws rings and inherited-decoration ink from currentColor.
           // Use the semantic draw if that color would change under the canvas.
           if (currentColorSensitive && color !== placed.foreground)
             return false;
