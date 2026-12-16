@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1139",
+      "ref": "refs/pull/1139/merge",
+      "sha": "6c68168fb6ec115c0f378c92263f57539e7355c1",
+      "timestamp": "2026-12-16T19:49:06.554Z",
+      "commits": [
+        {
+          "sha": "6c68168fb6ec115c0f378c92263f57539e7355c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:47:31-07:00",
+          "message": "Merge dbcc72f8ae5eb6712eb21279e172275f76b7b80a into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "dbcc72f8ae5eb6712eb21279e172275f76b7b80a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:46:17-07:00",
+          "message": "refactor(daemon): read a frame's displayed events once, where an answer is taken\n\nA frame names the daemon events it showed in an optional field, and the\ndaemon asked whether it was there twice inland: `?? []` in the feeds'\nencoding and `!== undefined` in the statusline receipt.\n\nThe wire keeps the field optional. Every renderer since the field was\nadded leaves it out of a frame that showed nothing, and the host takes\nrenderers of other builds unversioned, so requiring it would refuse\nframes this daemon reads today.\n\nThe host now reads the absence where it takes a renderer's answer, the\none point every transport's answer passes (`heardOutput`). The turn's\neffects and the frames handed to the feeds hold a list from there on, so\nthe feeds and the statusline answer read `displayedEvents` plainly.\n\nThe statusline receipt asked the same question for a second reason: a\nfeed frame's receipt passed through it carrying no events, because the\nfeeds answer those at each subscriber's write. The two are now two\nfunctions: a receipt, and a statusline frame's settlement, which\nacknowledges the frame's list and then issues the receipt.\n\nA delivered statusline frame that showed nothing acknowledges the empty\nlist, where before the acknowledgement was skipped.\n"
+        },
+        {
+          "sha": "3581929a5de3e66164a823b319694c3aef9a1d5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:19:41-07:00",
+          "message": "refactor(config): answer whether a key is a setting once, at the table\n\nA setting's control domain was read as optional by four functions, each\nending in `domain?.kind === …`. The absence had two sources: a session\nkey no setting is declared at (the plain `state` key a stepper or a\ntoggle names), and a `set` or `persist` key no globals field holds.\n\nThe settings table answers the first where the lookup happens: a key\nwith no row holds free text, the `text` arm `FieldDomain` already has,\nso `memberDomainOf` and `stepDeltaIssue` take a domain and ask only its\nkind. A stepper's key is proved a range or free text before the step,\nso `stepWithin` takes those two kinds alone; a stepper over a setting of\nanother kind, which the load refuses, throws there.\n\n`actionValueSpelling` is total: a key no set-valued field holds spells\na value as written, one arm per domain kind, so its callers stop\ndefaulting to `String` or testing for a missing spelling.\n\nNo step lands on another value. New tests pin a step over a range on a\ngrid, a range off one, and a preset's own globals key.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1136",
       "ref": "refs/pull/1136/merge",
       "sha": "449bb1c897658b3da17912e60cdcf77cba06cbbb",
