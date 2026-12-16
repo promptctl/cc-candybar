@@ -21,6 +21,7 @@ import {
   type HarmonyPoint,
 } from "../../src/themes/harmony";
 
+import { atRest } from "../helpers/decor";
 import { cell } from "../helpers/decor-vocabulary";
 
 const tokyo = getThemePalette("tokyo-night")!;
@@ -69,7 +70,7 @@ const knobs = (
 });
 // A count of one lays no fan over a point: the plain scheme.
 const plain = (name: HarmonyName) => harmonyVariation(name, knobs(40, 1));
-const rest = knobs(40, 3, 3);
+const rest = atRest();
 
 test("plain harmonies step through their own angles and both palette arcs take the short way", () => {
   const p = paletteWithRoots(350, 30, 310);
@@ -117,13 +118,28 @@ test.each(["tokyo-night", "dracula", "nord"])(
   "on %s two points' fans that come near each other still draw distinct hues",
   (theme) => {
     const p = getThemePalette(theme)!;
-    // The arc's points sit on three different roots' wheels; every other
-    // scheme lays all its spokes on primary's.
-    for (const name of HARMONY_NAMES.filter((n) => n !== "harmony-arc")) {
-      const v = harmonyVariation(name, rest);
-      const hexes = baseColours(p, v).map((c) => c.hex);
-      expect([name, new Set(hexes).size]).toEqual([name, v.hues.length]);
-    }
+    // The spokes a scheme lays on one root are fitted together. The arc's
+    // points sit on three roots' wheels, so only turn schemes, whose spokes
+    // all sit on primary's, promise this across the whole scheme. These
+    // knobs put no two spokes on exactly the same angle, which is one hue.
+    const turnSchemes = HARMONY_NAMES.filter((n) => n !== "harmony-arc");
+    for (const [spread, count] of [
+      [40, 3],
+      [5, 2],
+      [25, 3],
+      [55, 2],
+      [55, 3],
+    ] as const)
+      for (const name of turnSchemes) {
+        const v = harmonyVariation(name, knobs(spread, count));
+        const hexes = baseColours(p, v).map((c) => c.hex);
+        expect([name, spread, count, new Set(hexes).size]).toEqual([
+          name,
+          spread,
+          count,
+          v.hues.length,
+        ]);
+      }
   },
 );
 
@@ -141,11 +157,16 @@ test.each(HARMONY_NAMES)(
 
 test("a hue no spoke of its scheme spells is refused by name", () => {
   const p = getThemePalette("tokyo-night")!;
-  // Split has three points, so three hues per point make spokes 0..8.
-  const hue = "harmony-split/40/3/9" as HarmonyPoint;
-  expect(() => decorEntryColour(p, { hue, shade: "base" })).toThrow(
-    "not a harmony spoke: harmony-split/40/3/9",
-  );
+  // Split has three points, so three hues per point make spokes 0..8; an
+  // empty or hex index is not how a spoke spells 0.
+  for (const hue of [
+    "harmony-split/40/3/9",
+    "harmony-split/40/3/",
+    "harmony-split/40/3/0x1",
+  ] as HarmonyPoint[])
+    expect(() => decorEntryColour(p, { hue, shade: "base" })).toThrow(
+      `not a harmony spoke: ${hue}`,
+    );
 });
 
 test.each(HARMONY_NAMES)("every knob changes what %s draws", (name) => {

@@ -1,8 +1,10 @@
 // [LAW:locality-or-seam] This version describes the settings a host can
-// persist and decode in a debug snapshot. Earlier boots omitted the version.
+// persist and decode in a debug snapshot, domains included: a host checks
+// every pick against its own domains, so a change to one is a new version.
+// Earlier boots omitted the version.
 import { FAN_SETTINGS } from "../themes/harmony-settings.js";
 
-const HARMONY_SETTINGS_SCHEMA = 2;
+const HARMONY_SETTINGS_SCHEMA = 3;
 export const CURRENT_SETTINGS_SCHEMA = HARMONY_SETTINGS_SCHEMA;
 
 export const supportsHarmonySettings = (

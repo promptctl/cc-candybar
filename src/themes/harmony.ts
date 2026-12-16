@@ -261,23 +261,22 @@ interface Spoke {
 }
 export type HarmonyPoint = `${HarmonyName}/${number}/${number}/${number}`;
 // [LAW:parse-dont-validate] A spoke travels the decor as a string, because
-// hues key its memos. The spelling and its parse sit together, and the parse
-// refuses a string no spoke spells.
+// hues key its memos. The spelling and its parse sit together: the parse
+// accepts only a string that spells its own spoke back, and the fit refuses
+// an index past the scheme's spokes.
 const spokeHue = ({ scheme, spread, count, index }: Spoke): HarmonyPoint =>
   `${scheme}/${spread}/${count}/${index}`;
 function parseSpoke(hue: HarmonyPoint): Spoke {
-  const [scheme = "", ...numbers] = hue.split("/");
-  const [spread, count, index] = numbers.map(Number);
-  if (
-    !isHarmonyName(scheme) ||
-    numbers.length !== 3 ||
-    !(spread! >= 0) ||
-    !Number.isInteger(count) ||
-    !Number.isInteger(index) ||
-    !(index! >= 0 && index! < count! * SCHEME_POINTS[scheme].length)
-  )
+  const [scheme = "", spread, count, index] = hue.split("/");
+  const spoke = {
+    scheme: scheme as HarmonyName,
+    spread: Number(spread),
+    count: Number(count),
+    index: Number(index),
+  };
+  if (!isHarmonyName(scheme) || spokeHue(spoke) !== hue)
     throw new Error(`not a harmony spoke: ${hue}`);
-  return { scheme, spread: spread!, count: count!, index: index! };
+  return spoke;
 }
 
 // Where a scheme point sits: the root whose wheel it turns, and how far.
@@ -312,7 +311,32 @@ function schemeSpokes(
   ).flat();
 }
 
-const roles = memoPerPalette<PaletteHue>();
+// The role of every spoke of a scheme, in lineage order, at one depth and rung.
+const schemeRoles = memoPerPalette<readonly PaletteHue[]>();
+function rolesOf(
+  p: Palette,
+  { scheme, spread, count }: Omit<Spoke, "index">,
+  depth: ColorDepth,
+  suffix: Suffix,
+): readonly PaletteHue[] {
+  const key = `${scheme}/${spread}/${count}|${depth}|${suffix}`;
+  return schemeRoles(p, key, () => {
+    const spokes = schemeSpokes(p, { scheme, spread, count });
+    return spokes.map((spoke) => {
+      // An achromatic root has no hue to turn, so it keeps its own ladder.
+      if (polar(p.get(spoke.root)).hue === undefined) return spoke.root;
+      const shared = spokes.filter((s) => s.root === spoke.root);
+      return fitTurns(
+        p,
+        spoke.root,
+        shared.map((s) => s.turn),
+        depth,
+        suffix,
+      )[shared.indexOf(spoke)]!.role;
+    });
+  });
+}
+
 export function decorRole(
   p: Palette,
   hue: RootHue | HarmonyPoint,
@@ -320,21 +344,10 @@ export function decorRole(
   suffix: Suffix = "",
 ): PaletteHue {
   if (hue === "primary" || hue === "secondary" || hue === "accent") return hue;
-  return roles(p, `${hue}|${depth}|${suffix}`, () => {
-    const spoke = parseSpoke(hue);
-    const spokes = schemeSpokes(p, spoke);
-    const { root } = spokes[spoke.index]!;
-    // An achromatic root has no hue to turn, so it keeps its own ladder.
-    if (polar(p.get(root)).hue === undefined) return root;
-    const shared = spokes.filter((s) => s.root === root);
-    return fitTurns(
-      p,
-      root,
-      shared.map((s) => s.turn),
-      depth,
-      suffix,
-    )[shared.indexOf(spokes[spoke.index]!)]!.role;
-  });
+  const spoke = parseSpoke(hue);
+  const role = rolesOf(p, spoke, depth, suffix)[spoke.index];
+  if (role === undefined) throw new Error(`not a harmony spoke: ${hue}`);
+  return role;
 }
 
 // [LAW:dataflow-not-control-flow] The knobs shape every scheme the same way:

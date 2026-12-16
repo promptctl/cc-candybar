@@ -302,7 +302,7 @@ describe("the daemon is a value", () => {
       {
         juicedStartup: true,
         settingsReels: true,
-        settingsSchema: 2,
+        settingsSchema: 3,
         settingsTransactions: true,
         locations: {
           home: root,

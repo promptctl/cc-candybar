@@ -6,6 +6,7 @@ import {
   SessionConfigs,
   ephemeralSessionConfigs,
 } from "../../src/daemon/session-configs";
+import { CURRENT_SETTINGS_SCHEMA } from "../../src/renderer-interface/settings-schema";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import type { RequestId } from "../../src/renderer-interface/interface";
 import { hostLineOf } from "../../src/renderer-interface/wire";
@@ -59,7 +60,7 @@ test.each([false, true])(
           ...bootOf(),
           settingsReels: true,
           settingsTransactions: true,
-          ...(current && { settingsSchema: 2 }),
+          ...(current && { settingsSchema: CURRENT_SETTINGS_SCHEMA }),
         },
       }),
     );
