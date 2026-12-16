@@ -1,3 +1,4 @@
+import { DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
 import { Terminal } from "@xterm/xterm";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { FitAddon } from "@xterm/addon-fit";
@@ -16,7 +17,30 @@ export function openConsole(
   const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
   const terminal = new Terminal({
     allowProposedApi: true,
+    // [LAW:one-source-of-truth] The ANSI slots and panelRows use the same
+    // palette. Bold retains the authored foreground in both renderers.
+    drawBoldTextInBrightColors: false,
     theme: {
+      ...Object.fromEntries(
+        [
+          "black",
+          "red",
+          "green",
+          "yellow",
+          "blue",
+          "magenta",
+          "cyan",
+          "white",
+          "brightBlack",
+          "brightRed",
+          "brightGreen",
+          "brightYellow",
+          "brightBlue",
+          "brightMagenta",
+          "brightCyan",
+          "brightWhite",
+        ].map((name, i) => [name, DEFAULT_TERMINAL_THEME.ansiColors.get(i).hex]),
+      ),
       background: "#191923",
       foreground: "#f1ebff",
       cursor: "#c9afff",
@@ -110,6 +134,7 @@ export function openConsole(
       const background = light ? "#fbf9f3" : "#191923";
       if (terminal.options.theme?.background !== background)
         terminal.options.theme = {
+          ...terminal.options.theme,
           background,
           foreground: light ? "#1e192a" : "#f1ebff",
           cursor: light ? "#6031c0" : "#c9afff",

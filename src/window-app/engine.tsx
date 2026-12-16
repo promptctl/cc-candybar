@@ -204,7 +204,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       flushSync(() => root.render(<Bar />));
       const remeasure = () => {
         fit();
-        installPalette();
+        // [LAW:one-source-of-truth] Releasing a sampled palette restores
+        // base glyphs. Refit and present the current draw together so a
+        // resize never leaves an earlier sample recorded over that base.
+        if (panelReady && displayed?.canvas.kind === "sampled") refresh();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);

@@ -56,7 +56,7 @@ import {
 } from "../../src/renderer/draw-bar";
 import { FEED_PERIODS, Feeds } from "../../src/renderer/feeds";
 import { renderWidth } from "../../src/renderer/render-payload";
-import { parseFrame, plainOf, textOf } from "../../src/render/frame";
+import { parseFrame, plainOf, textOf, type Frame } from "../../src/render/frame";
 import { viewLanes } from "../../src/renderer/draw-bar";
 import { LEVEL_KEY } from "../../src/config/view-level";
 import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
@@ -1634,22 +1634,25 @@ describe("a statusline request for a bar a lane draws", () => {
     answered(await request(t, READ, wheeling("web", { transitions: false })));
     const show = (elapsed: number) =>
       windowFrame(t.parts, SESSION, at(elapsed), { gestures: [], hover: null })!;
-    const current = () => presentation(t.rig, "feed")?.rows;
+    const visible = (rows: Frame["rows"]) => rows.map(row => row.runs.map(({text,fg,bg}) => [text,fg,bg]));
+    const current = () => visible(t.rig.cache.presentations.displayed(SESSION, "feed")!);
     const first = show(0);
     first.commit();
+    const original = visible(first.frame.rows);
     const late = show(0.1);
     const next = show(0.2);
     const refused = first.sample!(at(0.3).at)!;
-    expect(current()).toBe(first.frame.rows);
+    expect(current()).toEqual(original);
     const painted = first.sample!(at(0.4).at)!;
+    expect(visible(painted.rows)).not.toEqual(original);
     painted.commit();
     first.commit();
     refused.commit();
-    expect(current()).toBe(painted.rows);
+    expect(current()).toEqual(visible(painted.rows));
     next.commit();
     late.commit();
     first.sample!(at(0.5).at)!.commit();
-    expect(current()).toBe(next.frame.rows);
+    expect(current()).toEqual(visible(next.frame.rows));
   });
 
   test("a retained wheel reprojects today at host midnight", async () => {

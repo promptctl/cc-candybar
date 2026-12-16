@@ -1215,8 +1215,8 @@ export function drawRender(
       target,
       frame: {
         config,
+        rows: body.rows,
         layout: {
-          rows: body.rows,
           record: memory.record,
           segments,
           feedScene,
@@ -1453,7 +1453,15 @@ export function answerRequest(
     trouble,
     delivery: {
       order: parts.renderCache.presentations.nextOrder(),
-      candidate,
+      // [LAW:one-source-of-truth] The request can be served a handoff
+      // while its feed draws the underlying bar.
+      candidate:
+        frame === drawn.body
+          ? candidate
+          : {
+              ...candidate,
+              frame: { ...candidate.frame, rows: frame.rows },
+            },
       clickShown,
     },
   };

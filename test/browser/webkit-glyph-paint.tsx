@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { FrameRows } from "../../src/window-app/rows";
 import { preparePalette } from "../../src/window-app/paint";
+import { pictureOf } from "../../src/render/picture";
+import { measureBar } from "../../src/window-app/geometry";
 import type { PanelPaint } from "../../src/bar-window/page-engine";
 
 export async function mount(panel: Document, initial: PanelPaint) {
@@ -65,6 +67,22 @@ function mountRows(
     );
   render(initial, true);
   const viewport = bar.getBoundingClientRect();
+  // [LAW:verifiable-goals] The motion surface reads text ranges. Check them
+  // against the independent glyph slots the live palette actually paints.
+  const { bounds } = measureBar(bar, pictureOf(initial.rows));
+  const slots = bar.querySelectorAll(".paint-glyph");
+  if (slots.length !== bounds.size) throw Error("Missing glyph bounds");
+  let slot = 0;
+  for (const [glyph, box] of bounds) {
+    const rect = slots[slot++]!.getBoundingClientRect();
+    if (
+      Math.abs(rect.left - viewport.left - box.x) > 1 ||
+      Math.abs(rect.width - box.w) > 1
+    )
+      throw Error(
+        `Motion misses the displayed glyph ${glyph.text} at column ${glyph.from}`,
+      );
+  }
   const lastRow = bar.lastElementChild?.getBoundingClientRect();
   if (!lastRow || lastRow.height <= 0 || lastRow.bottom > viewport.bottom + 0.5)
     throw Error("Glyph fixture rows extend outside the visible panel");

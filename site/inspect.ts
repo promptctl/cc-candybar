@@ -1,7 +1,8 @@
 import { actionMembers } from "../src/config/action";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { childrenOf, placementId, type LayoutNode, type ValidatedConfig } from "../src/config/dsl-types";
-import { placementKeyScope, type PlacementIdentity } from "../src/config/placement-identity";
+import { partOf } from "../src/render/part";
+import type { PlacementIdentity } from "../src/config/placement-identity";
 import { presetRoot } from "../src/config/presets";
 import { parseJson5Syntax } from "../src/config/loader/diagnostics";
 import { ownedBy, pluginNs } from "../src/config/loader/plugin-scope";
@@ -104,8 +105,9 @@ export function fragments(
       for (const run of cell.runs) {
         const trace = runs[x++]![origin];
         let reading: Reading | undefined;
-        if (trace) {
-          const key = placementKeyScope(trace.placement);
+        const part = partOf(run);
+        if (trace && part?.kind === "body") {
+          const {key} = part;
           reading = seen.get(key);
           if (!reading) {
             const { id, preset, segment: name } = trace.placement;

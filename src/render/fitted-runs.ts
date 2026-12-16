@@ -16,6 +16,8 @@ export function fittedRuns(
   const owners = new Map(
     items.map(({ owner, placement }) => {
       const reading = placement.motion;
+      // [LAW:one-source-of-truth] Decorative flow follows the same speed and
+      // phase as rich-js. An observed result still ages in real time.
       const motion =
         reading?.light?.kind === "flow"
           ? {
@@ -23,7 +25,10 @@ export function fittedRuns(
               clock: { at: animationAt(clock), speed: clock.timeline.rate },
             }
           : reading;
-      const part: Part = { kind: "body", key: placementKeyScope(placement) };
+      const part: Part = {
+        kind: "body",
+        key: reading?.key ?? placementKeyScope(placement),
+      };
       const metadata = {
         ...trace?.(placement.id),
         [partKey]: part,
@@ -32,8 +37,12 @@ export function fittedRuns(
       return [owner as object, metadata] as const;
     }),
   );
-  const key = (owner: object | null) =>
-    owner ? owners.get(owner)?.[partKey].key : undefined;
+  function key(owner: object): string {
+    const item = owners.get(owner);
+    if (!item)
+      throw new Error("The join refers to a cell outside its fitted strip");
+    return item[partKey].key;
+  }
   return (segment, depth) => {
     const run = runOf(segment, depth);
     const anchor = segment.style?.anchor;
@@ -51,7 +60,11 @@ export function fittedRuns(
           right: join.reads.right?.owner ?? null,
         }
       : join.neighbours;
-    const part: Part = { kind: "join", left: key(left), right: key(right) };
+    // [LAW:types-are-the-program] Every join adjoins at least one item.
+    if (!left && !right) throw new Error("A fitted join has no neighbour");
+    const part: Part = left
+      ? { kind: "join", left: key(left), right: right ? key(right) : undefined }
+      : { kind: "join", right: key(right!) };
     return { ...run, [partKey]: part };
   };
 }

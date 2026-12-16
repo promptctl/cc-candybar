@@ -15,8 +15,14 @@ export function measureBar(bar: HTMLElement, picture: Picture): MeasuredBar {
   const bounds = new Map<Glyph, Rect>();
   const range = doc.createRange();
   const lines = bar.querySelectorAll<HTMLElement>("[data-row], .line");
+  // [LAW:parse-dont-validate] The DOM is an independent presentation
+  // boundary. Reject a stale fit before associating ranges with its keys.
+  if (lines.length !== picture.lines.length)
+    throw new Error("Displayed and fitted bar heights differ");
   for (const [y, glyphs] of picture.lines.entries()) {
     const line = lines[y]!;
+    if (line.textContent !== glyphs.map((g) => g.text).join(""))
+      throw new Error(`Displayed row ${y} differs from its fitted text`);
     const row = line.getBoundingClientRect();
     const walker = doc.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode() as Text | null;

@@ -564,7 +564,8 @@ function copyCandidate(
     by,
     target: view.presentationTargets[by],
     frame: {
-      layout: { rows: drawn.frame.rows, record: drawn.memory.record, segments: drawn.segments },
+      rows: drawn.frame.rows,
+      layout: { record: drawn.memory.record, segments: drawn.segments },
       motion: drawn.memory.motion,
       diagnostics: frameWarnings([], []),
       copies: new Map([["7", text]]),
@@ -643,9 +644,11 @@ test("a frame on screen stays copyable across a reload's successor view, and goe
   expect(
     cache.presentations.layout(S_COPY, "request", delivered.target),
   ).toBeUndefined();
+  expect(cache.presentations.displayed(S_COPY, "request")).toBe(delivered.frame.rows);
   expect(cache.drawnCopy(S_COPY, "request", "7")).toBe("the message");
   // The host retires the session: its view closes, and its frames.
   cache.retireSession(S_COPY);
+  expect(cache.presentations.displayed(S_COPY, "request")).toBeUndefined();
   expect(cache.stats.views).toBe(0);
   expect(cache.drawnCopy(S_COPY, "request", "7")).toBeUndefined();
   // A session with no view keeps nothing it delivers.

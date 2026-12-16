@@ -1,5 +1,10 @@
-import { runColors } from "../render/picture.js";
-export { runColors } from "../render/picture.js";
+import {
+  clusters,
+  needsCurrentColor,
+  runColors,
+  type PanelRun as Run,
+} from "../render/picture.js";
+export { runColors, type PanelRun as Run } from "../render/picture.js";
 import { cellLen } from "@promptctl/rich-js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 
@@ -22,12 +27,9 @@ export function ramp(...stops: Parameters<typeof colorStops>) {
   };
 }
 
-export type Run = PanelPaint["rows"][number]["runs"][number];
-
 // [LAW:one-source-of-truth] A run is underlined when the wire names a style.
 export const isUnderlined = (run: Run): boolean => run.underline !== undefined;
 
-const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
 
 function isEmojiGlyph(text: string): boolean {
@@ -37,14 +39,11 @@ function isEmojiGlyph(text: string): boolean {
 // Leave multi-code-point emoji to the font rasterizer. Clipping a single
 // foreground paint to the entire glyph would flatten its original colors.
 export function glyphs(value: string) {
-  return Array.from(
-    clusters.segment(value),
-    ({ segment: text, index: offset }) => ({
-      text,
-      offset,
-      emoji: isEmojiGlyph(text),
-    }),
-  );
+  return Array.from(clusters(value), ({ segment: text, index: offset }) => ({
+    text,
+    offset,
+    emoji: isEmojiGlyph(text),
+  }));
 }
 
 type CanvasDocument = Document & {
@@ -120,7 +119,7 @@ function updateText(row: PlacedRow, text: string): boolean {
   let column = 0,
     index = 0,
     runIndex = 0;
-  for (const { segment, index: offset } of clusters.segment(text)) {
+  for (const { segment, index: offset } of clusters(text)) {
     const emoji = isEmojiGlyph(segment);
     while (index < row.slots.length && row.slots[index]!.until <= column)
       index++;
@@ -268,21 +267,6 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
   return (
     attrs.length === priorAttrs.length &&
     attrs.every((attr, i) => attr === priorAttrs[i])
-  );
-}
-
-// The decorations CSS draws in currentColor.
-const CURRENT_COLOR_ATTRS: ReadonlySet<Run["attrs"][number]> = new Set([
-  "strike",
-  "overline",
-  "frame",
-  "encircle",
-]);
-
-function needsCurrentColor(run: Run): boolean {
-  return (
-    (isUnderlined(run) && !run.underlineColor) ||
-    run.attrs.some((attr) => CURRENT_COLOR_ATTRS.has(attr))
   );
 }
 

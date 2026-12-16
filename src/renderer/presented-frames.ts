@@ -29,7 +29,6 @@ const SURFACES: readonly DrawSurface[] = ["request", "feed"];
 const MAX_SESSIONS = 256;
 
 export interface FrameLayout {
-  readonly rows: Frame["rows"];
   readonly feedScene?: FeedScene;
   readonly record: DrawnFrame["memory"]["record"];
   readonly segments: ReadonlyMap<string, readonly RichText[]>;
@@ -38,6 +37,7 @@ export interface FrameLayout {
 // [LAW:types-are-the-program] The immutable observations one draw produces.
 // The renderer only keeps this value when the host confirms its presentation.
 export interface FrameObservation {
+  readonly rows: Frame["rows"];
   readonly layout: FrameLayout;
   readonly motion: DrawnFrame["memory"]["motion"];
   readonly diagnostics: FrameWarnings;
@@ -57,10 +57,11 @@ export interface FrameCandidate {
 
 interface AcceptedFrame extends Omit<
   FrameObservation,
-  "layout" | "copies" | "motion" | "menu"
+  "layout" | "copies" | "motion" | "menu" | "rows"
 > {
   readonly id: number;
   readonly paint?: number;
+  readonly rows: Frame["rows"] | null;
   readonly target: symbol;
   // Once its view retires, keep presentation facts that do not hold a layout.
   readonly layout: FrameLayout | null;
@@ -230,9 +231,16 @@ export class PresentedFrames {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        feed: { ...feed, paint, layout: { ...feed.layout, rows } },
+        feed: { ...feed, paint, rows },
       },
     });
+  }
+
+  // [LAW:no-ambient-temporal-coupling] A config successor retires the old
+  // evaluation tree immediately. Its predecessor stays on screen until
+  // another delivery replaces it, just like the targets for copy actions.
+  displayed(session: SessionId, by: DrawSurface): Frame["rows"] | undefined {
+    return this.on(session, by)?.rows ?? undefined;
   }
 
   layout(
@@ -314,6 +322,7 @@ export class PresentedFrames {
         ...held,
         layout: null,
         copies: successor ? held.copies : null,
+        rows: successor ? held.rows : null,
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
@@ -327,7 +336,7 @@ export class PresentedFrames {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        [by]: { ...held, layout: null, copies: null },
+        [by]: { ...held, layout: null, copies: null, rows: null },
       },
     });
   }

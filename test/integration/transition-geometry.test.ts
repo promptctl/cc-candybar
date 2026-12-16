@@ -89,3 +89,24 @@ test("same-space replacement, translation and resize use placement identity inde
   expect(changes[1]).toMatchObject({ moved: true, resized: true });
   expect(changes[2]).toMatchObject({ moved: true, resized: false });
 });
+
+test("painted blanks, transparent gaps and accents across a link boundary", () => {
+  const run = { attrs: [], clickable: false, fg: "#ee0000" };
+  const [line] = pictureOf([
+    {
+      runs: [
+        { ...run, text: "a" },
+        { ...run, text: "\u0301", clickable: true },
+        { ...run, text: " " },
+        { ...run, text: " ", underline: "single", underlineColor: "#0033ff" },
+        { ...run, text: " ", attrs: ["reverse"] },
+      ],
+    },
+  ]).lines;
+  expect(line!.map(({ text, ink, paper }) => [text, ink, paper])).toEqual([
+    ["á", "#ee0000", undefined],
+    [" ", undefined, undefined],
+    [" ", "#0033ff", undefined],
+    [" ", undefined, "#ee0000"],
+  ]);
+});

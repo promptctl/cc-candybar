@@ -584,6 +584,56 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
   `);
 });
 
+test("motion and Inspect use the same committed xterm columns, including the overwritten edge", () => {
+  probeGuide(`
+    import xterm from "@xterm/xterm";
+    import unicode from "@xterm/addon-unicode11";
+    import { tsImport } from "tsx/esm/api";
+    const { hitMap } = await tsImport("./site/ui/grid.ts",import.meta.url);
+    const pane={clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left:0,top:0})};
+    const term=new xterm.Terminal({allowProposedApi:true,cols:64,rows:30});
+    term.loadAddon(new unicode.Unicode11Addon());
+    term.unicode.activeVersion="11";
+    const grid={getBoundingClientRect:()=>({left:0,top:0,width:term.cols,height:term.rows}),closest:()=>pane};
+    const write = async display => {
+      await new Promise(done=>term.write("\\x1b[2J\\x1b[H\\x1b[?7l"+display.ansi().slice(0,-1).replaceAll("\\n","\\r\\n")+"\\x1b[?7h",done));
+      const map=hitMap(term,grid,display,0);
+      const {picture,bounds}=map.measure();
+      for(const [y,line] of picture.lines.entries()){
+        const row=term.buffer.active.getLine(y);
+        assert.equal(line.map(g=>g.text).join(""),row.translateToString(false).slice(0,line.map(g=>g.text).join("").length));
+        for(const glyph of line){
+          const {x,w}=bounds.get(glyph);
+          assert.equal(row.translateToString(false,x,x+w),glyph.text);
+          assert.deepEqual([x,x+w],[glyph.from,glyph.to]);
+        }
+      }
+      return {map,picture};
+    };
+    for(const endcaps of ["plain","powerline"]){
+      guide.apply(JSON.stringify({globals:{endcaps,padding:1,transitions:false},segments:{
+        badge:{template:"é界"},prose:{template:"a longer line that will wrap here"}},
+        root:{h:[{seg:"badge",id:"a"},{seg:"badge",id:"b"},"prose"]}}),"qwen");
+      for (const width of [18,64]){
+        term.resize(width,30);
+        const {window,...display}=await guide.render({width,rows:30});
+        const {picture}=await write(display);
+        for(const {reading} of display.fragments.flat()) if(reading)
+          assert.ok(picture.placements.has(reading.key),reading.key);
+      }
+    }
+    term.resize(8,30);
+    const part=Symbol.for("cc-candybar.window.part");
+    const parts=["👩‍💻", "X", "123", "AB"].map(text=>({runs:[{text,clickable:false,attrs:[],[part]:{kind:"body",key:text}}]}));
+    const {picture,map}=await write({lines:[parts],fragments:[parts],ansi:()=>"👩‍💻X123AB\\n"});
+    assert.equal(map.boxes.get(parts[1]).left,4);
+    assert.deepEqual(picture.placements.get("X").spans,[{row:0,from:4,to:5}]);
+    assert.equal(picture.lines[0].map(g=>g.text).join(""),"👩‍💻X12B");
+    assert.deepEqual(picture.placements.get("AB").spans,[{row:0,from:7,to:8}]);
+    term.dispose();
+  `);
+});
+
 test("one xterm keeps a multiline draft, caret and live actions through overlapping logs and reflow", () => {
   probeGuide(`
     import xterm from "@xterm/xterm";
