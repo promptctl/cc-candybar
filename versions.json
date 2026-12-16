@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1134",
+      "ref": "refs/pull/1134/merge",
+      "sha": "11d5d4348f63630cd42009cc0a2be14439ead2da",
+      "timestamp": "2026-12-16T19:13:20.426Z",
+      "commits": [
+        {
+          "sha": "11d5d4348f63630cd42009cc0a2be14439ead2da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:11:45-07:00",
+          "message": "Merge 69be9ca0cf120576157933a90011d53331921449 into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
+        },
+        {
+          "sha": "69be9ca0cf120576157933a90011d53331921449",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:11:25-07:00",
+          "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1133",
       "ref": "refs/pull/1133/merge",
       "sha": "cf57cb898549c49f383d547fe682c70c67b3d4c9",
