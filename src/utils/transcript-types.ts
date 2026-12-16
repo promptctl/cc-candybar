@@ -32,7 +32,7 @@ export type Usage =
   | ({ readonly stated: true } & UsageCounts)
   | ({ readonly stated: false } & typeof NO_TOKENS);
 
-export const NO_USAGE: Usage = { stated: false, ...NO_TOKENS };
+export const NO_USAGE = { stated: false, ...NO_TOKENS } satisfies Usage;
 
 // [LAW:single-enforcer] The one reading of a message's token counts, for
 // every dialect: `count` reads a count by its name in the dialect's own
