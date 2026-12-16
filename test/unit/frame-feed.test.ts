@@ -15,6 +15,7 @@ import {
   type FeedDeps,
   type Subscriber,
 } from "../../src/daemon/frame-feed";
+import { heardFrame, type HeardFrame } from "../../src/daemon/heard-frames";
 import type { Refusal } from "../../src/daemon/foundations/protocol";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { TEST_SIGNER } from "../helpers/link-signer";
@@ -76,8 +77,8 @@ function rig(
     log: (level, line) => void logged.push(`${level} ${line}`),
   };
   const feeds = new FrameFeeds<Req>(deps);
-  const settled: [PushedFrame, boolean][] = [];
-  const took = (frames: readonly PushedFrame[], renderer = DEFAULT_RENDERER_NAME) =>
+  const settled: [HeardFrame, boolean][] = [];
+  const took = (frames: readonly HeardFrame[], renderer = DEFAULT_RENDERER_NAME) =>
     feeds.took(renderer, frames, (pushed, delivered) =>
       settled.push([pushed, delivered]),
     );
@@ -179,8 +180,8 @@ const frame = (
   bar = "r",
   handoff: string | null = "s",
   receipt = 1,
-  displayedEvents?: readonly DaemonEvent[],
-): PushedFrame => ({
+  displayedEvents: readonly DaemonEvent[] = [],
+): HeardFrame => ({
   session,
   frame: {
     kind: "drawn",
@@ -242,8 +243,10 @@ function linkedFeeds() {
           throw new Error("the feed fixture builds its own receipt");
         },
       );
-      r.took(frames, renderer);
-      return frames;
+      // The feeds take a draw's frames as the host hands them on.
+      const heard = frames.map(heardFrame);
+      r.took(heard, renderer);
+      return heard;
     },
   };
 }
@@ -512,7 +515,13 @@ describe("a subscriber", () => {
     took([
       {
         session: S,
-        frame: { kind: "drawn", receipt: 1 as EffectId, bar, handoff: null },
+        frame: {
+          kind: "drawn",
+          receipt: 1 as EffectId,
+          bar,
+          handoff: null,
+          displayedEvents: [],
+        },
       },
     ]);
     took([
@@ -523,6 +532,7 @@ describe("a subscriber", () => {
           receipt: 2 as EffectId,
           bar: { ...bar, nextChange: 45 },
           handoff: null,
+          displayedEvents: [],
         },
       },
     ]);
@@ -536,7 +546,7 @@ describe("a subscriber", () => {
     const statusline = subscriber("statusline");
     feeds.subscribe(S, pane.sub);
     feeds.subscribe(S, statusline.sub);
-    const failure: PushedFrame = {
+    const failure: HeardFrame = {
       session: S,
       frame: { kind: "failed", message: "draw broke" },
     };
