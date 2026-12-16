@@ -247,15 +247,29 @@ const withoutReels = (input: EventInput): EventInput => {
   const { animate: _animate, ruleSeeds: _ruleSeeds, ...click } = event.click;
   return { ...input, event: { ...event, click } };
 };
+// [LAW:single-enforcer] Older peers refuse unknown viewer fields, including
+// on restore. Keep the host's admission off both inputs they cannot read.
+const withoutStartup = (input: EventInput): EventInput => {
+  const { event } = input;
+  if (event.kind !== "start" && event.kind !== "viewers") return input;
+  const viewers = Object.fromEntries(
+    Object.entries(event.viewers).map(
+      ([session, { startup: _startup, ...viewer }]) => [session, viewer],
+    ),
+  );
+  return { ...input, event: { ...event, viewers } };
+};
 const readableBy = (started: {
   readonly settingsReels?: true;
   readonly settingsTransactions?: true;
+  readonly juicedStartup?: true;
 }): ((input: EventInput) => EventInput) => {
   const transactions = started.settingsTransactions
     ? IDENTITY
     : withoutTransactions;
   const reels = started.settingsReels ? IDENTITY : withoutReels;
-  return (input) => reels(transactions(input));
+  const startup = started.juicedStartup ? IDENTITY : withoutStartup;
+  return (input) => startup(reels(transactions(input)));
 };
 
 // One renderer process, from its spawn to its end.

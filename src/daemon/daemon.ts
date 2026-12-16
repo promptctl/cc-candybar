@@ -1149,6 +1149,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       settingsSchema: CURRENT_SETTINGS_SCHEMA,
       settingsReels: true,
       settingsTransactions: true,
+      juicedStartup: true,
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,

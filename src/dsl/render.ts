@@ -1601,6 +1601,10 @@ export function drawDsl(
   const lines = renderNode(root, SHOWN, barRoot(decor));
   const { display } = selection;
   const trace = display?.traceRuns?.(config, segmentsUnder(root));
+  // [LAW:one-source-of-truth] Juiced and the local display both animate
+  // the placement and join identities produced by the strip that fitted it.
+  const fittedPaint =
+    display !== undefined || selection.drawingRenderer === "juiced";
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
@@ -1635,7 +1639,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        display && fittedRuns(items, clock, transitions, trace),
+        fittedPaint ? fittedRuns(items, clock, transitions, trace) : undefined,
       );
       return {
         ...drawn,

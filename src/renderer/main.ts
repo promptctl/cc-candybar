@@ -907,6 +907,7 @@ function build(
       pointer,
       prepare,
       inputs,
+      startup,
     ) =>
       renderFrame(
         parts,
@@ -918,6 +919,7 @@ function build(
         pointer,
         prepare,
         inputs,
+        startup,
       ),
     pin,
     log,

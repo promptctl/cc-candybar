@@ -352,6 +352,46 @@ describe("a renderer process's start", () => {
     },
   );
 
+  test.each([false, true])(
+    "startup admission crosses the wire only when a renderer accepts it (%s)",
+    async (supported) => {
+      const { link, children, inputs } = rig();
+      link.arm();
+      const child = children[0]!;
+      child.say({
+        kind: "started",
+        ...(supported && { juicedStartup: true }),
+      });
+      const viewers = {
+        [SESSION]: {
+          lanes: { statusline: { subscribers: 1, drawing: true } },
+          shown: true,
+          pointer: null,
+          joined: 0,
+          startup: true as const,
+        },
+      };
+      for (const event of [
+        { kind: "start", configs: [], sessions: [], viewers },
+        { kind: "viewers", viewers },
+      ] as const) {
+        const answered = link.renderer.answer({ ...pin, event });
+        await settled();
+        const sent = inputs(child).at(-1)!;
+        expect(sent.input.event).toMatchObject({
+          kind: event.kind,
+          viewers: { [SESSION]: { lanes: viewers[SESSION]!.lanes } },
+        });
+        expect(
+          "viewers" in sent.input.event &&
+            sent.input.event.viewers[SESSION]?.startup,
+        ).toBe(supported ? true : undefined);
+        child.say({ kind: "output", n: sent.n, output: PINNED });
+        await answered;
+      }
+    },
+  );
+
   test("the complete start heads what waits for the boot, so an input during the boot follows it as a change", async () => {
     const unpin: EventInput = {
       ...pin,

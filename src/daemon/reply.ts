@@ -675,13 +675,6 @@ const replyToRender = async (
       // request. The renderer reads its own where it takes it.
       const sections = sectionsOfSighting(checked.req.sighting);
       sighted(checked.req, sections, "drawing");
-      // [LAW:one-source-of-truth] A request past the checkpoint is the
-      // session's data from now on; a followed session's next frame is drawn
-      // from it, brought forward as its view takes it up. Its answer is its
-      // own client's, drawn for a request and never pushed: its `encoding`
-      // says how that answer is spelled, and no feed reads it
-      // (src/daemon/frame-feed.ts).
-      frameFeeds.note(checked.req.sighting.sessionId, checked.req, order);
       // [LAW:one-source-of-truth] The book keeps what the newest request says,
       // never one that arrived behind it.
       // Before the book hears it: a session the book holds nothing of is
@@ -690,6 +683,14 @@ const replyToRender = async (
         checked.req.sighting.sessionId,
         checked.processRecord,
         !parts.sessionBook.holds(checked.req.sighting.sessionId),
+      );
+      // [LAW:one-source-of-truth] Continuity already judges whether this is
+      // a fresh session. A carried session and ordinary requests get no startup.
+      frameFeeds.note(
+        checked.req.sighting.sessionId,
+        checked.req,
+        order,
+        continuity?.kind === "none",
       );
       // [LAW:one-source-of-truth] A session that continues another starts
       // from a copy of its files, made before its context is queued: its

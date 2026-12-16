@@ -148,6 +148,22 @@ function cues(
   }));
 }
 
+// [LAW:domain-language] Startup has no departing paint to clear. Every
+// section starts showing ink at once, with the fitted reading order
+// setting when each label settles. Terminal clients can drop blank lines.
+export function assemble(sections: readonly Section[], seed: number): Cue[] {
+  const first = 540;
+  const stagger = 760;
+  const last = Math.max(1, sections.length - 1);
+  const beats = new Map(
+    sections.map((section, index) => {
+      const end = first + (stagger * index) / last;
+      return [section, { start: 0, impact: end, end }] as const;
+    }),
+  );
+  return cues("enter", beats, seed);
+}
+
 // [LAW:one-source-of-truth] Each intersection gives both a clearance
 // dependency and a candidate point of impact. A very wide surface can cover
 // many labels. Its whole width must clear, but the strike is still local.

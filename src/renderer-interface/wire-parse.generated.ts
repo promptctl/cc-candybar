@@ -426,6 +426,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "json",
   "juicedEngine",
   "juicedSpeed",
+  "juicedStartup",
   "justify",
   "key",
   "kind",
@@ -615,6 +616,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "staged",
   "stampFailure",
   "standing",
+  "startup",
   "stashCount",
   "state",
   "stats",
@@ -777,6 +779,7 @@ const C19 = new Set([
   "settingsSchema",
   "settingsReels",
   "settingsTransactions",
+  "juicedStartup",
   "locations",
   "region",
   "memoryLimitBytes",
@@ -798,7 +801,7 @@ const C33 = w.literal("close-journal");
 const C34 = w.literal("close-views");
 const C35 = new Set(["kind", "viewers", "sessions", "configs"]);
 const C36 = w.literal("start");
-const C37 = new Set(["lanes", "pointer", "shown", "joined"]);
+const C37 = new Set(["lanes", "startup", "pointer", "shown", "joined"]);
 const C38 = new Set(["statusline", "pane", "window"]);
 const C39 = new Set(["subscribers", "drawing"]);
 const C40 = new Set(["gestures", "hover"]);
@@ -1148,7 +1151,12 @@ const C225 = new Set(["path", "text"]);
 const C226 = new Set(["kind", "n"]);
 const C227 = w.literal("ping");
 const C228 = w.literal("heap-snapshot");
-const C229 = new Set(["kind", "settingsTransactions", "settingsReels"]);
+const C229 = new Set([
+  "kind",
+  "settingsTransactions",
+  "settingsReels",
+  "juicedStartup",
+]);
 const C230 = w.literal("started");
 const C231 = new Set(["kind", "failure"]);
 const C232 = new Set(["kind", "message", "detail"]);
@@ -1168,7 +1176,14 @@ const C236 = new Set([
   "subscriptions",
 ]);
 const C237 = new Set(["session", "frame"]);
-const C238 = new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
+const C238 = new Set([
+  "kind",
+  "receipt",
+  "bar",
+  "handoff",
+  "startup",
+  "displayedEvents",
+]);
 const C239 = w.literal("drawn");
 const C240 = new Set(["pending", "depth", "rows", "motion", "nextChange"]);
 const C241 = w.oneOf("ansi", "truecolor", "256", "none");
@@ -1908,6 +1923,7 @@ function read_RendererBoot(v: unknown): RendererBoot {
     ...w.optional(o, "settingsSchema", w.number),
     ...w.optional(o, "settingsReels", C20),
     ...w.optional(o, "settingsTransactions", C20),
+    ...w.optional(o, "juicedStartup", C20),
     locations: w.field(o, "locations", read_Locations_Grows),
     region: w.field(o, "region", read_RegionalSettings_Grows),
     memoryLimitBytes: w.field(o, "memoryLimitBytes", read_ByteCount),
@@ -1982,6 +1998,7 @@ function read_SessionViewers(v: unknown): SessionViewers {
   const o = w.closedFields(v, C37);
   return {
     lanes: w.field(o, "lanes", read_Readonly_Partial_Record_statusline_pane_),
+    ...w.optional(o, "startup", C20),
     pointer: w.field(o, "pointer", read_Pointer_null),
     shown: w.field(o, "shown", w.boolean),
     joined: w.field(o, "joined", w.number),
@@ -4031,6 +4048,7 @@ function read_readonly_kind_started_readonly_settingsT(v: unknown) {
     kind: w.field(o, "kind", C230),
     ...w.optional(o, "settingsTransactions", C20),
     ...w.optional(o, "settingsReels", C20),
+    ...w.optional(o, "juicedStartup", C20),
   };
 }
 function read_Failure(v: unknown): Failure {
@@ -4127,6 +4145,7 @@ function read_readonly_kind_drawn_readonly_receipt_Eff(v: unknown) {
     receipt: w.field(o, "receipt", read_EffectId),
     bar: w.field(o, "bar", read_WireFrame),
     handoff: w.field(o, "handoff", read_WireFrame_null),
+    ...w.optional(o, "startup", C20),
     ...w.optional(o, "displayedEvents", read_readonly_DaemonEvent),
   };
 }

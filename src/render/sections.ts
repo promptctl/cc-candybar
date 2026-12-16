@@ -11,9 +11,9 @@ import {
 // no placement identity. It moves as a single anonymous section.
 type Owner = string | null;
 type Box = Readonly<Rect>;
-export interface Section {
+export interface Section<G extends Glyph = Glyph> {
   readonly key: Owner;
-  readonly glyphs: readonly Glyph[];
+  readonly glyphs: readonly G[];
   readonly boxes: readonly Box[];
 }
 
@@ -58,8 +58,11 @@ function placements(part: Part): readonly string[] {
 
 type Partition<Key extends Owner> = (part?: Part) => readonly Key[];
 
-function partition<Key extends Owner>(bar: Picture, keys: Partition<Key>) {
-  const groups = new Map<Key, Glyph[]>();
+function partition<Key extends Owner, R extends Glyph["run"]>(
+  bar: Picture<Units, R>,
+  keys: Partition<Key>,
+) {
+  const groups = new Map<Key, Array<Glyph<R>>>();
   for (const line of bar.lines) {
     for (const glyph of line) {
       for (const key of keys(glyph.part)) {
@@ -69,7 +72,7 @@ function partition<Key extends Owner>(bar: Picture, keys: Partition<Key>) {
       }
     }
   }
-  const result = new Map<Key, Section>();
+  const result = new Map<Key, Section<Glyph<R>>>();
   for (const [key, glyphs] of groups) {
     const boxes = occupied(glyphs.filter(solid).map((g) => g.box));
     // [LAW:domain-language] Preserve padding and accents alongside their
@@ -79,7 +82,9 @@ function partition<Key extends Owner>(bar: Picture, keys: Partition<Key>) {
   return result;
 }
 
-export function placementsOf(picture: Picture) {
+export function placementsOf<R extends Glyph["run"]>(
+  picture: Picture<Units, R>,
+) {
   return partition(picture, (part) => (part ? placements(part) : []));
 }
 
