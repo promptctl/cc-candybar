@@ -29,11 +29,11 @@ A grey terminal slot has no hue. Candybar avoids an exact alert slot, including 
 
 ## Tuning the knobs
 
-Place the bundled `harmony` segment anywhere in your root and pick any harmony variation. The arrows on the segment step the three knobs, and the bar redraws in the scheme you picked. The effect arrows step through the catalogue, and clicking the effect name clears it. Lighting effects on a harmony placement use that placement’s harmony hue as their light. The wheel turns the colours already on the cell.
+Place the bundled `harmony` segment anywhere in your root. Its 🌈 opens the harmony variations, and the arrows step the three knobs; the bar redraws in the scheme you picked. The effect arrows step through the catalogue, and clicking the effect name clears it. Lighting effects on a harmony placement use that placement’s harmony hue as their light. The wheel turns the colours already on the cell.
 
-Each point’s fan first moves its spokes together by up to 20° to retain their spacing. If the terminal still merges them, it uses distinct safe slots in angular order within the fan’s neighbourhood. An indexed terminal can show fewer hues than requested. For example, Catppuccin Mocha’s analogous fan at 5° spacing and count 7 has seven distinct base colours in truecolour, three at 256 colours and one white slot at 16 colours.
+The spokes a scheme lays on one palette root are fitted together, so two points’ fans that come near each other still draw distinct hues. They first move together by up to 20° to retain their spacing. If the terminal still merges them, Candybar uses distinct safe slots in angular order within each spoke’s neighbourhood. An indexed terminal can show fewer hues than requested. For example, Catppuccin Mocha’s analogous fan at 5° spacing and count 7 has seven distinct base colours in truecolour, three at 256 colours and one white slot at 16 colours.
 
-With four hues and 25° spacing a point’s offsets are −37.5°, −12.5°, +12.5° and +37.5°. At wide spreads neighbouring points’ fans can overlap, and a fan can wrap around the circle and revisit a hue. A restarted session restores its picks. An author can also set all three integers directly in `globals`. For an authored spread stepper, `by` must be a signed multiple of 5. The loader checks the delta even when a click would stop at an endpoint.
+With four hues and 25° spacing a point’s offsets are −37.5°, −12.5°, +12.5° and +37.5°. At wide spreads a fan can wrap around the circle; spokes that land on exactly the same angle are the same hue. With one hue per point, spread has nothing to space and leaves the bar as it is. A restarted session restores its picks. An author can also set all three integers directly in `globals`. For an authored spread stepper, `by` must be a signed multiple of 5. The loader checks the delta even when a click would stop at an endpoint.
 
 ## Tokyo Night example
 

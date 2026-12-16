@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1134",
+      "ref": "refs/pull/1134/merge",
+      "sha": "c996da4eb6043f2058cc8d8363dbc4f50d895bda",
+      "timestamp": "2026-12-16T19:55:08.162Z",
+      "commits": [
+        {
+          "sha": "c996da4eb6043f2058cc8d8363dbc4f50d895bda",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:52:01Z",
+          "message": "Merge ee73733de8b85fc657977f97ecc6fd6e7efd7e38 into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
+        },
+        {
+          "sha": "ee73733de8b85fc657977f97ecc6fd6e7efd7e38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:51:47-07:00",
+          "message": "fix(themes): a scheme's spokes on one root are fitted together, and the catalogue builds every variation from the knobs\n\nReview pass 1 on the harmony knobs:\n- Fit every spoke a scheme lays on one palette root as one set, so two\n  points' fans that come near each other draw distinct hues (split and\n  golden repeated a colour at the default knobs).\n- The variation catalogue holds a builder per name; a harmony scheme is\n  built from the draw's knobs and nothing reads it at resting values.\n- A spoke travels as a string with its spelling and a refusing parse side\n  by side; a fan of one spoke has one identity whatever the spread.\n- 🌈 opens the harmony variations, so the knobs have a scheme to shape.\n- The knobs box compares by value; the interning map is gone.\n- Tests pin the drawn colours and the default angles instead of asking\n  the production fit for its own answer.\n"
+        },
+        {
+          "sha": "69be9ca0cf120576157933a90011d53331921449",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:11:25-07:00",
+          "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1140",
       "ref": "refs/pull/1140/merge",
       "sha": "b7ccd2eb23fbdcd3faf319fcd87449477077b373",
@@ -300,28 +329,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:13:19-07:00",
           "message": "fix(window): isolate native tests and correct WebKit's encircle stroke (#1132)\n\n* fix(window): paint a single inset stroke for encircled glyphs\n\nWebKit outlines both the rounded run and its inline glyph container. Keep the stroke inside the rounded background and exercise the edge against the system canvas in either appearance. Keep the RGB error budget unchanged.\n\n* test(window): reserve visible fixtures and screen capture for hosted Macs\n\nKeep local WebKit tests off screen even with a prebuilt helper or CI=true. Guard native entry points too, including the lifetime and stacking fixtures. Run the window ordering check on the hosted Mac and document local headless replay.\n\nAfter WebKit restarts, wait for its recorded successor frame before opening another panel over it. A fresh terminal reply alone says nothing about presentation.\n\n* docs(window): put the replay command in the published renderer guide\n\n* test(site): let the owning test stop its guide probes\n\nThe motion and Inspect probe hit a separate 30-second synchronous child timeout. Run probes under the existing Jest test lifetime, report their progress on cancellation and clean up their build directory at test end."
-        }
-      ]
-    },
-    {
-      "version": "pr-1134",
-      "ref": "refs/pull/1134/merge",
-      "sha": "11d5d4348f63630cd42009cc0a2be14439ead2da",
-      "timestamp": "2026-12-16T19:13:20.426Z",
-      "commits": [
-        {
-          "sha": "11d5d4348f63630cd42009cc0a2be14439ead2da",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:11:45-07:00",
-          "message": "Merge 69be9ca0cf120576157933a90011d53331921449 into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
-        },
-        {
-          "sha": "69be9ca0cf120576157933a90011d53331921449",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:11:25-07:00",
-          "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
         }
       ]
     },
