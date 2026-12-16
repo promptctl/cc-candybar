@@ -1,3 +1,9 @@
+## [1.287.2](https://github.com/promptctl/cc-candybar/compare/v1.287.1...v1.287.2) (2026-12-16)
+
+### Bug Fixes
+
+* give parsed transcript entries complete counts and a decided model ([#1136](https://github.com/promptctl/cc-candybar/issues/1136)) ([3afa808](https://github.com/promptctl/cc-candybar/commit/3afa80851001126ca2a9965f88174503a753d40d))
+
 ## [1.287.1](https://github.com/promptctl/cc-candybar/compare/v1.287.0...v1.287.1) (2026-12-16)
 
 ### Bug Fixes
