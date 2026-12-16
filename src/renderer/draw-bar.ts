@@ -44,6 +44,7 @@ import { partsOf } from "../dsl/parts.js";
 import {
   drawDsl,
   type DrawSelection,
+  type PaintSample,
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
@@ -181,7 +182,7 @@ export function windowFrame(
   pointer: Pointer,
 ): {
   frame: Frame;
-  sample?: SceneSample;
+  sample?: (at: Instant) => (PaintSample & { commit(): void }) | undefined;
   commit(shown?: (events: readonly DaemonEvent[]) => void): void;
 } | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
@@ -201,10 +202,22 @@ export function windowFrame(
       pointer,
       true,
     );
-    const order = parts.renderCache.presentations.nextOrder();
+    const presentations = parts.renderCache.presentations;
+    const order = presentations.nextOrder();
     return {
       frame: drawn.body,
-      sample,
+      sample:
+        sample &&
+        ((at) => {
+          const painted = sample(at);
+          if (!painted) return;
+          const paint = presentations.nextOrder();
+          return {
+            ...painted,
+            commit: () =>
+              presentations.acceptPaint(session, order, paint, painted.rows),
+          };
+        }),
       // The panel accepts the frame after this draw returns. A new clock
       // checkpoint can wake the feed, which reads the accepted frame's tick.
       commit: (shown) =>
@@ -257,7 +270,11 @@ export function renderFrame(
     const handoff = statusline === bar ? null : statusline;
     const receipt = prepare({
       order: parts.renderCache.presentations.nextOrder(),
-      candidate,
+      // [LAW:one-source-of-truth] Any subscriber can acknowledge the draw.
+      // Only the host knows which variant that subscriber actually saw.
+      candidate: handoff
+        ? { ...candidate, frame: { ...candidate.frame, rows: null } }
+        : candidate,
       clickShown: null,
     });
     return {
@@ -1202,6 +1219,7 @@ export function drawRender(
       target,
       frame: {
         config,
+        rows: body.rows,
         layout: {
           record: memory.record,
           segments,
@@ -1439,7 +1457,15 @@ export function answerRequest(
     trouble,
     delivery: {
       order: parts.renderCache.presentations.nextOrder(),
-      candidate,
+      // [LAW:one-source-of-truth] The request can be served a handoff
+      // while its feed draws the underlying bar.
+      candidate:
+        frame === drawn.body
+          ? candidate
+          : {
+              ...candidate,
+              frame: { ...candidate.frame, rows: frame.rows },
+            },
       clickShown,
     },
   };

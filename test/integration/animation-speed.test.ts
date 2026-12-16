@@ -114,6 +114,8 @@ describe("a fade runs at the session's animation speed", () => {
     placement: {
       id,
       effect: "bar",
+      preset: "test",
+      segment: "label",
       ground: DEFAULT_TERMINAL_THEME.backgroundColor,
       leftEndcap: "bar", rightEndcap: "bar",
     },

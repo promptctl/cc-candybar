@@ -97,6 +97,8 @@ test("named style overlays keep the original safe href and a held placement carr
     text: control,
     placement: {
       id: "menu",
+      preset: "test",
+      segment: "menu",
       effect: "none",
       ground: ColorSpec.parse("#000000").getTruecolor(),
       leftEndcap: "bar", rightEndcap: "bar",

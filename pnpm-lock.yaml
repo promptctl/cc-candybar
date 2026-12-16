@@ -14,7 +14,7 @@ patchedDependencies:
     hash: f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938
     path: patches/@promptctl__go-template-js@0.14.0.patch
   '@promptctl/rich-js@0.35.2':
-    hash: 6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2dcc274e0dd767e
+    hash: 8de87cda004bc158f99bea557b53bac2b0390185e61202ab8a317f5d21d8ec84
     path: patches/@promptctl__rich-js@0.35.2.patch
   hdr-histogram-js@3.0.1:
     hash: 8421c871f8720a94cbde7f91c4998e87f5d1fa5f499a1be5fc40a5913d649ca5
@@ -56,7 +56,7 @@ importers:
         version: 0.14.0(patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938)
       '@promptctl/rich-js':
         specifier: ^0.35.2
-        version: 0.35.2(patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2dcc274e0dd767e)(@promptctl/go-template-js@0.14.0(patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938))(mobx@7.0.6)
+        version: 0.35.2(patch_hash=8de87cda004bc158f99bea557b53bac2b0390185e61202ab8a317f5d21d8ec84)(@promptctl/go-template-js@0.14.0(patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938))(mobx@7.0.6)
       '@semantic-release/changelog':
         specifier: ^6.0.3
         version: 6.0.3(semantic-release@25.0.3(typescript@5.9.3))
@@ -4740,7 +4740,7 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.2.0
 
-  '@promptctl/rich-js@0.35.2(patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2dcc274e0dd767e)(@promptctl/go-template-js@0.14.0(patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938))(mobx@7.0.6)':
+  '@promptctl/rich-js@0.35.2(patch_hash=8de87cda004bc158f99bea557b53bac2b0390185e61202ab8a317f5d21d8ec84)(@promptctl/go-template-js@0.14.0(patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938))(mobx@7.0.6)':
     dependencies:
       unicode-segmenter: 0.17.3
     optionalDependencies:

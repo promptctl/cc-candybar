@@ -20,6 +20,7 @@ import type { RendererBridge } from "./renderer-bridge.js";
 // on the canvas. A bar the canvas cannot paint paints none: React draws it.
 const UNPAINTED = {
   paintNext: (): PanelPaint | undefined => undefined,
+  paint: (_frame: PanelPaint) => false,
   restore: nothing,
 };
 type Painter = typeof UNPAINTED;
@@ -76,6 +77,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let panelReady = false;
       let pending = false;
       let paint = UNPAINTED;
+      let applied: PanelPaint | undefined;
       // [LAW:no-silent-failure] Each lasting reason the canvas cannot paint is
       // warned of once, so a bar drawn through React for good is visible.
       const warned = new Set<string>();
@@ -91,6 +93,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           return UNPAINTED;
         }
         return {
+          paint: palette.paint,
           paintNext: () => {
             const frame = canvas.sample();
             return frame && palette.paint(frame) ? frame : undefined;
@@ -122,6 +125,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           if (pending) return;
           const frame = paint.paintNext();
           if (frame) {
+            applied = frame;
             frame.commit?.();
             animate(frame.nextChangeMs);
           } else refresh();
@@ -170,6 +174,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         const result = model.get();
         useLayoutEffect(() => {
           displayed = result.view;
+          applied = undefined;
           revision++;
           const rows = displayed?.rows.length ?? 1;
           if (rows !== height) {
@@ -204,7 +209,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       flushSync(() => root.render(<Bar />));
       const remeasure = () => {
         fit();
+        // [LAW:one-source-of-truth] Refit the last accepted paint. Resizing
+        // neither moves the clock nor acknowledges another presentation.
         installPalette();
+        if (panelReady && applied && !paint.paint(applied)) refresh();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);

@@ -7,10 +7,8 @@ import {
   type ActiveSegmentRef,
   requireActiveSegment,
 } from "./active-segment.js";
-import { animationAt, type FrameClock, type RowItem } from "./effect.js";
-import { runOf } from "./frame.js";
 import type { WebMotion } from "../bar-window/motion.js";
-import { RESULTS, motionKey } from "../bar-window/motion.js";
+import { RESULTS } from "../bar-window/motion.js";
 
 export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
   function set(reading: Partial<WebMotion>) {
@@ -65,39 +63,5 @@ export function webMotionFuncs(ref: ActiveSegmentRef): FuncMap {
       arity: { kind: "exact" },
       returnType: "string",
     },
-  };
-}
-
-// Only in-process web views consume these hints. Composing with the guide's
-// provenance leaves the daemon wire and terminal output unchanged.
-export function withMotion(
-  items: readonly RowItem[],
-  clock: FrameClock,
-  convert = runOf,
-): typeof runOf {
-  let marked: Map<object, WebMotion> | undefined;
-  for (const { owner, placement } of items)
-    if (placement.motion) {
-      const reading = placement.motion;
-      // [LAW:one-source-of-truth] Decorative flow follows the same speed and
-      // phase as rich-js. An observed result still ages in real time.
-      (marked ??= new Map<object, WebMotion>()).set(
-        owner,
-        reading.light?.kind === "flow"
-          ? {
-              ...reading,
-              clock: { at: animationAt(clock), speed: clock.timeline.rate },
-            }
-          : reading,
-      );
-    }
-  if (!marked) return convert;
-  return (segment, depth) => {
-    const run = convert(segment, depth);
-    for (let a = segment.style?.anchor; a; a = a.inner) {
-      const motion = marked.get(a.owner);
-      if (motion) return { ...run, [motionKey]: motion };
-    }
-    return run;
   };
 }

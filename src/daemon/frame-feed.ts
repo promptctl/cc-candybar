@@ -125,14 +125,16 @@ interface Noted<Req> {
 const ignored: Delivered = () => {};
 
 interface PendingWrite {
+  readonly order: number;
   readonly answer: EncodedAnswer;
   done: Delivered;
 }
 
 interface Follower {
-  confirmed:
-    | { readonly kind: "none" }
-    | { readonly kind: "took"; readonly answer: EncodedAnswer };
+  // [LAW:types-are-the-program] A hidden measuring window can confirm
+  // bytes without ever presenting them.
+  confirmed?: Pick<PendingWrite, "order" | "answer">;
+  presented?: EncodedAnswer["cells"];
   // [LAW:single-enforcer] The transport bounds its outstanding writes. Each
   // carries at most one candidate, replaced when the latest draw is identical.
   readonly writes: Set<PendingWrite>;
@@ -363,7 +365,6 @@ export class FrameFeeds<Req> {
     if (watched.followers.has(sub))
       return () => this.unsubscribe(sessionId, sub);
     const follower: Follower = {
-      confirmed: { kind: "none" },
       writes: new Set(),
       owner: sub.owner === null ? null : this.held(sub.owner),
     };
@@ -396,7 +397,7 @@ export class FrameFeeds<Req> {
       if (
         !delivered &&
         watched.followers.get(sub) === follower &&
-        follower.confirmed.kind === "none" &&
+        !follower.confirmed &&
         follower.writes.size === 0
       ) {
         watched.frameDemand = ++this.frameDemands;
@@ -649,6 +650,12 @@ export class FrameFeeds<Req> {
       this.send(session, watched, sub, encoded, done);
   }
 
+  // [LAW:one-source-of-truth] A shared draw can offer a handoff on one
+  // lane and the whole bar on another. Each writer owns its own receipt.
+  displayed(session: SessionId, sub: Subscriber) {
+    return this.watched.get(session)?.followers.get(sub)?.presented;
+  }
+
   // The latest request the daemon holds of `sessionId`, or null when it
   // holds none.
   latest(sessionId: SessionId): Req | null {
@@ -721,35 +728,49 @@ export class FrameFeeds<Req> {
       return;
     }
     const answer = encoded.answer(sub.lane);
+    // [LAW:one-source-of-truth] Two offers can share bytes but carry
+    // different placement metadata. Present the offer that was accepted.
+    const settle: Delivered = (visible) => {
+      if (visible) follower.presented = answer.cells;
+      done(visible);
+    };
+    // [LAW:no-ambient-temporal-coupling] A write overtaken by a newer
+    // confirmation can neither carry another offer nor confirm its own.
+    const current = (write: PendingWrite) =>
+      write.order > (follower.confirmed?.order ?? 0);
     let latest: PendingWrite | undefined;
-    for (const write of follower.writes) latest = write;
+    for (const write of follower.writes) if (current(write)) latest = write;
     if (latest !== undefined && covers(sub, latest.answer, answer)) {
       const superseded = latest.done;
-      latest.done = done;
+      latest.done = settle;
       superseded(false);
       return;
     }
     const { confirmed } = follower;
     if (
       latest === undefined &&
-      confirmed.kind === "took" &&
+      confirmed &&
       covers(sub, confirmed.answer, answer)
     ) {
-      done(presents(sub));
+      settle(presents(sub));
       return;
     }
-    const write: PendingWrite = { answer, done };
+    const write: PendingWrite = {
+      order: ++watched.pushed,
+      answer,
+      done: settle,
+    };
     follower.writes.add(write);
     this.pushed++;
-    watched.pushed++;
     const finished: Delivered = (delivered) => {
       // [LAW:effects-at-boundaries] A refusal can detach the subscription
       // while the socket flushes its previous frame. That confirmed write
       // still carried the daemon's event, even after the view receipt ended.
-      const displayed = delivered && presents(sub);
+      const accepted = delivered && current(write);
+      const displayed = accepted && presents(sub);
       if (displayed) this.deps.acknowledgeDisplayed(answer.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = { kind: "took", answer };
+      if (accepted) follower.confirmed = write;
       settleWrite(write, displayed);
     };
     try {

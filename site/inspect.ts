@@ -1,7 +1,8 @@
 import { actionMembers } from "../src/config/action";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
 import { childrenOf, placementId, type LayoutNode, type ValidatedConfig } from "../src/config/dsl-types";
-import { placementKeyScope, type PlacementIdentity } from "../src/config/placement-identity";
+import { partOf } from "../src/render/part";
+import type { PlacementIdentity } from "../src/config/placement-identity";
 import { presetRoot } from "../src/config/presets";
 import { parseJson5Syntax } from "../src/config/loader/diagnostics";
 import { ownedBy, pluginNs } from "../src/config/loader/plugin-scope";
@@ -11,7 +12,7 @@ import { isPlainObject } from "../src/config/loader/validate-core";
 import { valueReads } from "../src/config/loader/value-reads";
 import type { DrawSelection } from "../src/dsl/render";
 import { motionOf } from "../src/bar-window/motion";
-import { runOf, type Frame, type Run } from "../src/render/frame";
+import type { Frame, Run } from "../src/render/frame";
 import type { Cell, Fragment, Plugin, Reading } from "./guide-api";
 import { loadSnapshot } from "../src/config/dsl-loader";
 import { describe, guideSnapshot } from "./preview";
@@ -65,27 +66,10 @@ export function sameOrigins(before: Frame<string>, after: Frame<string>) {
 
 export const traceRuns: NonNullable<DrawSelection["traceRuns"]> = (config, nodes) => {
   const byId = new Map(nodes.map((node) => [node.placement.id, node]));
-  return (items) => {
-    const owners = new Map<object, Trace>();
-    for (const { owner, placement } of items) {
-      const node = byId.get(placement.id);
-      if (node)
-        owners.set(owner, {
-          config,
-          placement: node.placement,
-          settings: { ...node.shownSettings },
-        });
-    }
-    return (segment, depth) => {
-      const run: Traced = runOf(segment, depth);
-      for (let a = segment.style?.anchor; a; a = a.inner) {
-        const trace = owners.get(a.owner);
-        if (trace) {
-          run[origin] = trace;
-          break;
-        }
-      }
-      return run;
+  return (id) => {
+    const node = byId.get(id);
+    return node && {
+      [origin]: { config, placement: node.placement, settings: { ...node.shownSettings } } satisfies Trace,
     };
   };
 };
@@ -121,8 +105,9 @@ export function fragments(
       for (const run of cell.runs) {
         const trace = runs[x++]![origin];
         let reading: Reading | undefined;
-        if (trace) {
-          const key = placementKeyScope(trace.placement);
+        const part = partOf(run);
+        if (trace && part?.kind === "body") {
+          const {key} = part;
           reading = seen.get(key);
           if (!reading) {
             const { id, preset, segment: name } = trace.placement;

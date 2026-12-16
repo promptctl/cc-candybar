@@ -398,6 +398,8 @@ describe("a render that throws leaves the last drawn frame to compare against", 
     placement: {
       id,
       effect: "bar",
+      preset: "test",
+      segment: "label",
       ground: DEFAULT_TERMINAL_THEME.backgroundColor,
       leftEndcap: "bar", rightEndcap: "bar",
     },

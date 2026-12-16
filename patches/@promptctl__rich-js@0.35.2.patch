@@ -225,6 +225,18 @@ index d6c2cb4..e634a76 100644
  const LAB_TO_LMS = [
      [0.3963377774, 0.2158037573],
      [-0.1055613458, -0.0638541728],
+diff --git a/dist/core/strip.d.ts b/dist/core/strip.d.ts
+--- a/dist/core/strip.d.ts
++++ b/dist/core/strip.d.ts
+@@ -241,7 +241,7 @@
+ export declare class JoinedCell {
+     private readonly cell;
+     private readonly parts;
+-    private readonly neighbours;
++    readonly neighbours: { readonly left: object | null; readonly right: object | null };
+     private readonly edges;
+     private readonly options;
+     /** What the cell's paints read on each side: that neighbour and its edge as the cell was resolved from it, or `null` for a side they read nothing of. */
 diff --git a/dist/core/wrap.js b/dist/core/wrap.js
 index e9beb6c..eaf0718 100644
 --- a/dist/core/wrap.js
@@ -271,6 +283,16 @@ index ecbeeb5..9d0a7ed 100644
  export type { ColorSystemName, DetectColorOptions, OutputTarget, DestinationOptions, UnderlineSupport } from "./core/color.js";
  export type { TextOrder } from "./core/text-order.js";
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
+@@ -48,7 +48,8 @@
+ export { Measurement, measureRenderables } from "./core/measure.js";
+ export { Span, RichText, RichTextBuilder } from "./core/text.js";
+ export type { Direction, RichTextOptions, WrapOptions } from "./core/text.js";
+-export { Strip, CellSeparator, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
++export { sealed } from "./core/seal.js";
++export { Strip, CellSeparator, joinedCell, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
+ export type { StyledRenderable, Separator, JoinContext, SeparatorSeam, EndCaps, SeamForm, CapsForm, SeamCell, JoinCell, CellColor, Paint, SeparatorSpec, } from "./core/strip.js";
+ export { renderToString, segmentToString, segmentsToString, } from "./core/render.js";
+ export type { RenderToStringOptions } from "./core/render.js";
 diff --git a/dist/index.js b/dist/index.js
 index e2565fa..52eaed0 100644
 --- a/dist/index.js
@@ -283,6 +305,16 @@ index e2565fa..52eaed0 100644
  // Perceptually-uniform color space (manipulation, adjustment).
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
  // Themes — semantic palettes (distinct from ColorTable quantization LUTs)
+@@ -61,7 +61,8 @@
+ // Text
+ export { Span, RichText, RichTextBuilder } from "./core/text.js";
+ // Strip + Separator
+-export { Strip, CellSeparator, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
++export { sealed } from "./core/seal.js";
++export { Strip, CellSeparator, joinedCell, SEAM_MIN_DELTA_E, SEPARATORS, END_CAPS, SEPARATOR_STYLES, separatorNamed, gradientSeam, } from "./core/strip.js";
+ // renderToString — stateless one-shot emission
+ export { renderToString, segmentToString, segmentsToString, } from "./core/render.js";
+ // OSC 8 hyperlink wire grammar — for consumers that read rendered bytes back
 diff --git a/dist/renderables/effects.js b/dist/renderables/effects.js
 index 68a84e1..23bc613 100644
 --- a/dist/renderables/effects.js

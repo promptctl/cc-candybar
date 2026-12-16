@@ -2,6 +2,7 @@ import type { Drawing } from "../config/lanes.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { RenderedLine } from "../dsl/node-registry.js";
 import type { DrawnFrame } from "../dsl/render.js";
+import type { Frame } from "../render/frame.js";
 import {
   sameClock,
   type SettingsTransition,
@@ -36,6 +37,9 @@ export interface FrameLayout {
 // [LAW:types-are-the-program] The immutable observations one draw produces.
 // The renderer only keeps this value when the host confirms its presentation.
 export interface FrameObservation {
+  // A split feed has no single outgoing picture. FrameFeeds owns the
+  // confirmed cells of each subscriber in that case.
+  readonly rows: Frame["rows"] | null;
   readonly layout: FrameLayout;
   readonly motion: DrawnFrame["memory"]["motion"];
   readonly diagnostics: FrameWarnings;
@@ -58,6 +62,7 @@ interface AcceptedFrame extends Omit<
   "layout" | "copies" | "motion" | "menu"
 > {
   readonly id: number;
+  readonly paint?: number;
   readonly target: symbol;
   // Once its view retires, keep presentation facts that do not hold a layout.
   readonly layout: FrameLayout | null;
@@ -206,6 +211,39 @@ export class PresentedFrames {
     return this.sessions.get(session)?.surfaces[by];
   }
 
+  // [LAW:no-ambient-temporal-coupling] The painter borrows the fitted feed
+  // frame. Only a successful paint of that same frame can change its ink.
+  acceptPaint(
+    session: SessionId,
+    base: number,
+    paint: number,
+    rows: Frame["rows"],
+  ): void {
+    const prior = this.sessions.get(session);
+    const feed = prior?.surfaces.feed;
+    if (
+      !prior ||
+      !feed?.rows ||
+      feed.id !== base ||
+      paint <= (feed.paint ?? base)
+    )
+      return;
+    this.sessions.set(session, {
+      ...prior,
+      surfaces: {
+        ...prior.surfaces,
+        feed: { ...feed, paint, rows },
+      },
+    });
+  }
+
+  // [LAW:no-ambient-temporal-coupling] A config successor retires the old
+  // evaluation tree immediately. Its predecessor stays on screen until
+  // another delivery replaces it, just like the targets for copy actions.
+  displayed(session: SessionId, by: DrawSurface): Frame["rows"] | undefined {
+    return this.on(session, by)?.rows ?? undefined;
+  }
+
   layout(
     session: SessionId,
     by: DrawSurface,
@@ -285,6 +323,7 @@ export class PresentedFrames {
         ...held,
         layout: null,
         copies: successor ? held.copies : null,
+        rows: successor ? held.rows : null,
       };
     }
     this.sessions.set(session, { ...prior, surfaces });
@@ -298,7 +337,7 @@ export class PresentedFrames {
       ...prior,
       surfaces: {
         ...prior.surfaces,
-        [by]: { ...held, layout: null, copies: null },
+        [by]: { ...held, layout: null, copies: null, rows: null },
       },
     });
   }
