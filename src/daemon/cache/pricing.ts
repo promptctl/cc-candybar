@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { ParsedEntry } from "../../utils/transcript-line.js";
+import type { UsageCounts } from "../../utils/transcript-types";
 import type { TokenBreakdown } from "../../segments/session";
 import { publishByRenameAsync } from "../../utils/atomic-write";
 import type { DaemonLogger } from "../../utils/logger";
@@ -178,13 +178,14 @@ export function bundledTable(): PriceTable {
 // Code's synthetic messages do.
 export function costOf(
   table: PriceTable,
-  message: ParsedEntry["message"],
+  message: { readonly usage: UsageCounts; readonly model: string | null },
 ): number | null {
   const used = tokenCounts(message.usage);
   if (used.input + used.output + used.cacheCreation + used.cacheRead === 0)
     return 0;
-  const rates =
-    message.model === undefined ? null : table.ratesOf(message.model);
+  // [LAW:parse-dont-validate] The parse says whether the message names a
+  // model: a table is asked only for a name, and no name has no rates.
+  const rates = message.model === null ? null : table.ratesOf(message.model);
   if (rates === null) return null;
   return (
     (used.input * rates.input +
@@ -196,18 +197,13 @@ export function costOf(
 }
 
 // [LAW:one-source-of-truth] A message's token counts as every sum, price and
-// context reading takes them: a count the transcript leaves out, or a message
-// with no usage at all, used none. [LAW:parse-dont-validate] exception: the
-// `?? 0` reads stand in for the transcript parse's complete counts until it
-// gives them.
-export function tokenCounts(
-  usage: ParsedEntry["message"]["usage"],
-): TokenBreakdown {
+// context reading takes them.
+export function tokenCounts(usage: UsageCounts): TokenBreakdown {
   return {
-    input: usage?.input_tokens ?? 0,
-    output: usage?.output_tokens ?? 0,
-    cacheCreation: usage?.cache_creation_input_tokens ?? 0,
-    cacheRead: usage?.cache_read_input_tokens ?? 0,
+    input: usage.input_tokens,
+    output: usage.output_tokens,
+    cacheCreation: usage.cache_creation_input_tokens,
+    cacheRead: usage.cache_read_input_tokens,
   };
 }
 

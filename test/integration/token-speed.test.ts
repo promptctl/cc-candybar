@@ -57,6 +57,7 @@ const R_2 = sessionIdOf("R");
 const O_2 = sessionIdOf("O");
 const U_2 = sessionIdOf("U");
 const T_2 = sessionIdOf("T");
+const E_2 = sessionIdOf("E");
 
 // ─── projectTokensPerSecond (pure) ───────────────────────────────────────────
 
@@ -328,6 +329,41 @@ describe("SessionUsageStore speed — the sample ring", () => {
 
       // Sorted by atMs despite reverse insertion order.
       expect(second.value.samples.map((s) => s.atMs)).toEqual([1000, 3000]);
+    } finally {
+      store.close();
+    }
+  });
+
+  // The sample is the baseline the first response's rate is measured from, so
+  // a session with no response yet counts zero where its totals state nothing.
+  test("a session no response is folded for samples zero counts, and its totals state none", async () => {
+    const t = join(dir, "E.jsonl");
+    writeFileSync(t, promptLine());
+    utimesSync(t, new Date(1000), new Date(1000));
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+    });
+    try {
+      const lanes = store.refresh(E_2, claudeTranscript(t), "change");
+      expect(await lanes.speed(1_000)).toEqual({
+        kind: "ok",
+        value: {
+          samples: [{ input: 0, output: 0, total: 0, atMs: 1_000, turnOpen: true }],
+        },
+      });
+      expect(await lanes.usage()).toEqual({
+        kind: "ok",
+        value: {
+          calculatedCost: null,
+          unpriced: 0,
+          tokens: null,
+          tokenBreakdown: null,
+        },
+      });
     } finally {
       store.close();
     }

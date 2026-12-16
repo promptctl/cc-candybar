@@ -1,6 +1,7 @@
 import { project } from "../../site/activity";
 import { turn, type Completion, type InferenceRequest } from "../../site/repair";
 import type { Observation } from "../../site/activity";
+import { NOT_A_RESPONSE, NO_USAGE } from "../../src/utils/transcript-types";
 
 test("the selected transcript shares tool identity without prompt, command or todo contents", () => {
   expect(
@@ -8,13 +9,13 @@ test("the selected transcript shares tool identity without prompt, command or to
       {
         timestampMs: 1,
         kind: "prompt",
-        message: {},
+        message: NOT_A_RESPONSE,
         activity: { command: "/personal" },
       },
       {
         timestampMs: 2,
         kind: "response",
-        message: { model: "claude" },
+        message: { usage: NO_USAGE, model: "claude" },
         activity: {
           started: [
             { name: "TodoWrite", id: "a" },
@@ -26,16 +27,16 @@ test("the selected transcript shares tool identity without prompt, command or to
       {
         timestampMs: 3,
         kind: "tool-result",
-        message: {},
+        message: NOT_A_RESPONSE,
         activity: { finished: ["b"] },
       },
       {
         timestampMs: 4,
         kind: "response",
         isSidechain: true,
-        message: { model: "other" },
+        message: { usage: NO_USAGE, model: "other" },
       },
-      { timestampMs: 5, kind: "interrupt", message: {} },
+      { timestampMs: 5, kind: "interrupt", message: NOT_A_RESPONSE },
     ]),
   ).toEqual([
     { at: 1, kind: "prompt" },
