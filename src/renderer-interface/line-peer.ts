@@ -25,12 +25,14 @@ export function rendererPeer(peer: LinePeer): (text: string) => void {
     let result: RendererConstruction;
     let settingsReels: true | undefined;
     let settingsTransactions: true | undefined;
+    let juicedStartup: true | undefined;
     try {
       const line = hostLineOf(text);
       if (line.kind !== "boot")
         throw new Error(`expected the boot line first, heard ${line.kind}`);
       settingsReels = line.boot.settingsReels;
       settingsTransactions = line.boot.settingsTransactions;
+      juicedStartup = line.boot.juicedStartup;
       result = peer.build(line.boot);
     } catch (error) {
       result = { kind: "refused", failure: rendererFailureOf(error) };
@@ -51,6 +53,7 @@ export function rendererPeer(peer: LinePeer): (text: string) => void {
       kind: "started",
       ...(settingsReels && { settingsReels }),
       ...(settingsTransactions && { settingsTransactions }),
+      ...(juicedStartup && { juicedStartup }),
     });
   };
   return (line) => receive(line);

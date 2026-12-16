@@ -247,15 +247,37 @@ const withoutReels = (input: EventInput): EventInput => {
   const { animate: _animate, ruleSeeds: _ruleSeeds, ...click } = event.click;
   return { ...input, event: { ...event, click } };
 };
-const readableBy = (started: {
-  readonly settingsReels?: true;
-  readonly settingsTransactions?: true;
-}): ((input: EventInput) => EventInput) => {
+// [LAW:single-enforcer] Peers that predate the admission can still draw the
+// live bar. The context is otherwise identical on both sides of this seam.
+const withoutStartup = (input: EventInput, log: DaemonLogger): EventInput => {
+  const { event } = input;
+  if (event.kind !== "context" || !event.startup) return input;
+  const { startup: _startup, ...context } = event;
+  log(
+    "info",
+    eventLine("juiced startup", [
+      ["sid", context.context.sighting.sessionId],
+      ["outcome", "older-renderer"],
+    ]),
+  );
+  return { ...input, event: context };
+};
+const readableBy = (
+  started: {
+    readonly settingsReels?: true;
+    readonly settingsTransactions?: true;
+    readonly juicedStartup?: true;
+  },
+  log: DaemonLogger,
+): ((input: EventInput) => EventInput) => {
   const transactions = started.settingsTransactions
     ? IDENTITY
     : withoutTransactions;
   const reels = started.settingsReels ? IDENTITY : withoutReels;
-  return (input) => reels(transactions(input));
+  const startup = started.juicedStartup
+    ? IDENTITY
+    : (input: EventInput) => withoutStartup(input, log);
+  return (input) => startup(reels(transactions(input)));
 };
 
 // One renderer process, from its spawn to its end.
@@ -561,7 +583,7 @@ function processLink(own: ProcessOwner, open: Open): LinkCore {
       return;
     }
     link.served = true;
-    const live: Live = { link, readable: readableBy(line) };
+    const live: Live = { link, readable: readableBy(line, log) };
     phase = { kind: "live", ...live };
     // [LAW:nothing-unseen] The start, with what was refused while none ran.
     log(

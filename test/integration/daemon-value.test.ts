@@ -289,6 +289,7 @@ describe("the daemon is a value", () => {
     expect(boots.map((boot) => Object.keys(boot).sort())).toEqual([
       [
         "hostClock",
+        "juicedStartup",
         "locations",
         "memoryLimitBytes",
         "region",
@@ -299,6 +300,7 @@ describe("the daemon is a value", () => {
     ]);
     expect(boots).toMatchObject([
       {
+        juicedStartup: true,
         settingsReels: true,
         settingsSchema: 2,
         settingsTransactions: true,

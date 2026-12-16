@@ -67,16 +67,15 @@ interface ControlArms {
   readonly multiple: { readonly multiple: MemberDomain };
 }
 export type ControlDomain = Tagged<"kind", ControlArms>;
+// The one domain that holds integers, which is all a stepper writes.
+export type RangeDomain = Extract<ControlDomain, { kind: "range" }>;
 // The domain of a field: a control's, or free text no control shape fits.
 export type FieldDomain = ControlDomain | { readonly kind: "text" };
 
 // [LAW:single-enforcer] A step is a displacement on the setting's grid.
 // The loader and signed click handler check the displacement before clamping.
-export function stepDeltaIssue(
-  domain: FieldDomain | undefined,
-  by: number,
-): string | null {
-  const step = domain?.kind === "range" ? domain.multipleOf : undefined;
+export function stepDeltaIssue(domain: FieldDomain, by: number): string | null {
+  const step = domain.kind === "range" ? domain.multipleOf : undefined;
   return step !== undefined && by % step !== 0
     ? `step delta must be a multiple of ${step}, got ${by}`
     : null;

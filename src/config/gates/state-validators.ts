@@ -24,7 +24,7 @@ import type { ActionDecl } from "../action";
 import { configOptionDomains } from "../edit-chrome";
 import { resolveOptionDomain, type ResolvedDomain } from "../option-domain";
 import type { DslConfig } from "../dsl-types";
-import { memberDomainOf, settingTable } from "../setting-table";
+import { keyDomain, memberDomainOf, settingTable } from "../setting-table";
 import {
   ActionTableConflict,
   STATE_KEYS,
@@ -120,7 +120,7 @@ function actionKeySpecs(
     ];
   }
   if ("toggleMember" in a) {
-    const domain = memberDomainOf(settingTable(config).rows.get(a.set));
+    const domain = memberDomainOf(keyDomain(settingTable(config).rows, a.set));
     if (domain === undefined)
       throw new ActionTableConflict(`no multi-select setting at "${a.set}"`);
     return [{ key: a.set, spec: { kind: "domain", domain } }];

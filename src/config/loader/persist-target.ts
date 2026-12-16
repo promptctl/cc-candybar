@@ -20,12 +20,12 @@
 import type { Globals } from "../dsl-types.js";
 import type { Tagged } from "../../utils/plain.js";
 import type { Path } from "../json5-edit.js";
+import type { FieldDomain, RangeDomain } from "../setting-control.js";
 import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
   globalsControlDomain,
   liftToFile,
   THEME_DEFAULT_FIELDS,
-  wireKindOf,
   type FileValue,
   type ThemeDefaultField,
 } from "../globals-fields.js";
@@ -184,13 +184,34 @@ export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
     : liftToFile(target.field, raw);
 }
 
+type Spelling = (value: string) => string;
+
+const asWritten: Spelling = (value) => value;
+
+// [LAW:types-are-the-program] How each kind of domain spells a value. One arm
+// per kind, so a new kind fails to compile here until it says how its values
+// are spelled.
+function spellingIn(domain: FieldDomain): Spelling {
+  switch (domain.kind) {
+    case "multiple":
+      return (raw) => domain.multiple.parse(raw) ?? raw;
+    case "bool":
+    case "range":
+    case "from":
+    case "themes":
+    case "text":
+      return asWritten;
+  }
+}
+
 // [LAW:one-source-of-truth] A set-valued setting owns the same spelling for a
 // declared choice, a template-bound member and the value in its file. An
-// unparsed value reaches the normal validator with the author's spelling.
+// unparsed value reaches the normal validator with the author's spelling, and
+// so does every value of a key no globals field holds.
 export function actionValueSpelling(
   write: "set" | "persist",
   key: string,
-): ((value: string) => string) | undefined {
+): Spelling {
   const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : undefined;
   const target = write === "persist" ? parsePersistTarget(key) : undefined;
   const field =
@@ -199,17 +220,27 @@ export function actionValueSpelling(
       : target && "field" in target
         ? target.field
         : undefined;
-  const domain = field === undefined ? undefined : globalsControlDomain(field);
-  return domain?.kind === "multiple"
-    ? (raw) => domain.multiple.parse(raw) ?? raw
-    : undefined;
+  return field === undefined
+    ? asWritten
+    : spellingIn(globalsControlDomain(field));
 }
 
-// Whether the file holds an integer at a target, which is all a stepper writes.
-export function holdsInteger(target: ValueTarget): boolean {
-  return (
-    target.scope !== "segment-palette" && wireKindOf(target.field) === "number"
-  );
+// [LAW:single-enforcer] The range a stepper at a target steps in: that of the
+// globals field its value lands in, where the field holds an integer. Null at
+// every other target, where the load refuses a stepper and a click throws.
+// One arm per scope, so a new one fails to compile here until it says.
+export function steppedRange(target: PersistTarget): RangeDomain | null {
+  switch (target.scope) {
+    case "globals":
+    case "preset-globals":
+    case "theme-default": {
+      const domain = globalsControlDomain(target.field);
+      return domain.kind === "range" ? domain : null;
+    }
+    case "segment-palette":
+    case "preset-root":
+      return null;
+  }
 }
 
 // [LAW:single-enforcer] The loader's own verdict on the value a click would

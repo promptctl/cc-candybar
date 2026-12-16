@@ -426,6 +426,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "json",
   "juicedEngine",
   "juicedSpeed",
+  "juicedStartup",
   "justify",
   "key",
   "kind",
@@ -615,6 +616,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "staged",
   "stampFailure",
   "standing",
+  "startup",
   "stashCount",
   "state",
   "stats",
@@ -777,6 +779,7 @@ const C19 = new Set([
   "settingsSchema",
   "settingsReels",
   "settingsTransactions",
+  "juicedStartup",
   "locations",
   "region",
   "memoryLimitBytes",
@@ -1037,7 +1040,7 @@ const C156 = w.literal("repository-identity");
 const C157 = w.literal("insert");
 const C158 = w.oneOf("before", "after");
 const C159 = w.literal("current");
-const C160 = new Set(["kind", "context", "worldState"]);
+const C160 = new Set(["kind", "context", "worldState", "startup"]);
 const C161 = w.literal("context");
 const C162 = new Set(["kind", "origin", "config"]);
 const C163 = w.literal("config");
@@ -1148,7 +1151,12 @@ const C225 = new Set(["path", "text"]);
 const C226 = new Set(["kind", "n"]);
 const C227 = w.literal("ping");
 const C228 = w.literal("heap-snapshot");
-const C229 = new Set(["kind", "settingsTransactions", "settingsReels"]);
+const C229 = new Set([
+  "kind",
+  "settingsTransactions",
+  "settingsReels",
+  "juicedStartup",
+]);
 const C230 = w.literal("started");
 const C231 = new Set(["kind", "failure"]);
 const C232 = new Set(["kind", "message", "detail"]);
@@ -1908,6 +1916,7 @@ function read_RendererBoot(v: unknown): RendererBoot {
     ...w.optional(o, "settingsSchema", w.number),
     ...w.optional(o, "settingsReels", C20),
     ...w.optional(o, "settingsTransactions", C20),
+    ...w.optional(o, "juicedStartup", C20),
     locations: w.field(o, "locations", read_Locations_Grows),
     region: w.field(o, "region", read_RegionalSettings_Grows),
     memoryLimitBytes: w.field(o, "memoryLimitBytes", read_ByteCount),
@@ -3390,6 +3399,7 @@ function read_readonly_kind_context_readonly_context_C(v: unknown) {
     kind: w.field(o, "kind", C161),
     context: w.field(o, "context", read_CheckedRenderRequest),
     worldState: w.field(o, "worldState", read_WorldState),
+    ...w.optional(o, "startup", C20),
   };
 }
 function read_readonly_kind_config_readonly_origin_Ren(v: unknown) {
@@ -4031,6 +4041,7 @@ function read_readonly_kind_started_readonly_settingsT(v: unknown) {
     kind: w.field(o, "kind", C230),
     ...w.optional(o, "settingsTransactions", C20),
     ...w.optional(o, "settingsReels", C20),
+    ...w.optional(o, "juicedStartup", C20),
   };
 }
 function read_Failure(v: unknown): Failure {

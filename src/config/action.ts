@@ -39,6 +39,7 @@ import {
   type LayerChoice,
   type LayerRole,
 } from "./layer-role.js";
+import type { Asked } from "../utils/outcome.js";
 export type { OptionDomain } from "./option-domain.js";
 
 // [LAW:types-are-the-program] The top-level discriminator of an ActionDecl — the
@@ -390,6 +391,28 @@ export interface RunAction {
 // edited run never runs what was drawn before the edit.
 export function runDeclaration(a: RunAction): string {
   return JSON.stringify([a.run, Object.entries(a.env), a.cwd, a.refreshes]);
+}
+
+// [LAW:one-source-of-truth] Whether a declaration `runDeclaration` spelled
+// declares an environment for its run. It is read here, beside its spelling,
+// so the layout has one owner and no reader indexes into it.
+// [LAW:parse-dont-validate] A text this build's spelling could not have made
+// (another build's, or no declaration at all) does not read, and the caller
+// is told so instead of being answered "none".
+export function runDeclaresEnvironment(declaration: string): Asked<boolean> {
+  const unread: Asked<boolean> = {
+    kind: "failed",
+    reason: "is not a run's declaration as this build spells one",
+  };
+  let spelled: unknown;
+  try {
+    spelled = JSON.parse(declaration);
+  } catch {
+    return unread;
+  }
+  if (!Array.isArray(spelled) || spelled.length !== 4) return unread;
+  const [, env]: readonly unknown[] = spelled;
+  return Array.isArray(env) ? { kind: "ok", value: env.length > 0 } : unread;
 }
 
 export type SlashAction = Extract<ActionDecl, { readonly slash: string }>;
