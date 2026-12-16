@@ -154,13 +154,19 @@ export async function verifyGlyphPaint(
     rows: [{ role: "bar", runs }],
     nextChangeMs: 0,
   });
-  // [LAW:verifiable-goals] A ring is the run's ink drawn over its paper. The
-  // paper differs from the fixture's Canvas and the ink from the paper, so a
-  // lost rounded clip and a displaced or missing ring all change pixels. The
-  // run is wide enough for its corners to be visible.
-  const ringed = (attr: string, bg: string) =>
-    view(run(" ".repeat(50), bg, [attr], "black"));
-  const ringErrors: [attr: string, meanRgbError: unknown][] = [];
+  // [LAW:verifiable-goals] A ring is the run's ink drawn over its paper. Its
+  // ink here is the fixture's Canvas colour, so a ring that shows against its
+  // paper proves the paper shows against the Canvas too, and a lost rounded
+  // clip and a displaced or missing ring all change pixels. The run is wide
+  // enough for its corners to be visible.
+  const ringed = (attr: string, paper: string, ink = "Canvas") =>
+    view(run(" ".repeat(50), paper, [attr], ink));
+  // The mean RGB error a painted ring may differ from its styled draw by. A
+  // comparison at this budget can see a ring only if the ring's own ink is
+  // worth more than it.
+  const ringBudget = 0.002;
+  const scale = await probe(marker, "return window.devicePixelRatio");
+  const rings = [];
   for (const attr of ["encircle", "frame"]) {
     const next = ringed(attr, "white");
     await probe(
@@ -178,17 +184,30 @@ export async function verifyGlyphPaint(
         marker,
         `window.glyphScene.reference(${JSON.stringify(next)});return true`,
       );
-      ringErrors.push([attr, await probe(marker, "", "reference")]);
+      const meanRgbError = (await probe(marker, "", "reference")) as number;
+      // The native probe compares against the last picture it kept. Keep the
+      // styled draw, then draw its ring in its paper's colour: what moves is
+      // the ring's ink.
+      await probe(marker, "", "painted");
+      await probe(
+        marker,
+        `window.glyphScene.reference(${JSON.stringify(ringed(attr, "white", "white"))});return true`,
+      );
+      const ringInk = (await probe(marker, "", "reference")) as number;
+      rings.push({ ring: attr, scale, meanRgbError, ringInk });
     } finally {
       await probe(marker, "window.glyphScene.close();return true");
     }
   }
-  // Name every ring whose painted draw left its styled draw.
+  // Name every ring whose painted draw left its styled draw, and every ring
+  // the comparison could not have seen: two blank pictures agree.
   expect(
-    ringErrors.filter(
-      ([, error]) => !(typeof error === "number" && error < 0.002),
+    rings.filter(
+      ({ meanRgbError, ringInk }) =>
+        !(meanRgbError < ringBudget && ringInk > ringBudget),
     ),
   ).toEqual([]);
+  observations.push(...rings);
   for (const [first, next] of [
     [view(run("A", "green"), run("B", "red")), view(run("👩‍💻", "blue"))],
     [view(run("AB", "gray")), view(run("א", "red"), run("ב", "blue"))],
