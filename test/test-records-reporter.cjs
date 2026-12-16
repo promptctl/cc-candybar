@@ -10,7 +10,7 @@
 
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
-const { neverRan, recordOf } = require("../scripts/lib/test-records.cjs");
+const { fileOf, neverRan, recordOf } = require("../scripts/lib/test-records.cjs");
 
 // The files the config selects, by jest's own search. Imported here and not at
 // the top so a test of the reporter does not load jest.
@@ -46,7 +46,7 @@ class TestRecordsReporter {
         lost === 0
           ? []
           : neverRan(
-              (await this.select(this.globalConfig, contexts)).map((file) => path.relative(rootDir, file)),
+              (await this.select(this.globalConfig, contexts)).map((file) => fileOf(rootDir, file)),
               this.records,
               this.run,
             );
