@@ -82,7 +82,9 @@ export interface Revisions {
   readonly finish: () => void;
   // Keeps a restoration that failed, for the next click to retry.
   readonly recovery: Pick<RewriteRecovery, "remember">;
-  readonly read?: (file: string) => string | null;
+  // A file as it stands when its restoration runs, so an edit made to it
+  // since the batch wrote it is kept.
+  readonly read: (file: string) => string | null;
   readonly state: StateFileWrite | null;
 }
 
@@ -274,7 +276,7 @@ export function writeRevisions(
         log.landed(file, () => {
           const record = { file, was, will, mode: removedMode };
           try {
-            restoreFile(record, read ? read(file) : will, write);
+            restoreFile(record, read(file), write);
           } catch (error) {
             recovery.remember(record);
             throw error;

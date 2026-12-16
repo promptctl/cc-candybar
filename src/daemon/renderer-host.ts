@@ -168,7 +168,9 @@ export interface SlotStores {
 // the daemon's close has begun, and where an act's failure goes that no
 // session's bar can hold.
 export interface HostWorld {
-  readonly home?: string;
+  // The home a rebased landing's chain is loaded against, as its click's own
+  // proof loaded it.
+  readonly home: string;
   readonly turnTrace?: TurnTrace;
   readonly authorizeRun: (
     request: RequestedRun,

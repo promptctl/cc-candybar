@@ -144,7 +144,7 @@ export function performChanges(
   write: WriteConfigFile,
   finish: () => void,
   recovery: Pick<RewriteRecovery, "holds" | "remember">,
-  home?: string,
+  home: string,
 ): ConfigLanding {
   const rebased: LandedLayer[] = [];
   const toProve = new Map<string, RenderOrigin>();
@@ -184,7 +184,7 @@ export function performChanges(
         prior.will,
         list,
         JSON5_DIALECT,
-        home !== undefined && files.snapshotOf !== undefined,
+        files.snapshotOf !== undefined,
       );
       if (applied.kind === "incomplete")
         return refused(`${file}: ${applied.reason}`);
@@ -211,7 +211,7 @@ export function performChanges(
     }
     // A concurrent edit invalidates the renderer's proof of the full result.
     // Read the final chain once per rebased origin before the first rename.
-    if (files.snapshotOf && home !== undefined)
+    if (files.snapshotOf)
       for (const origin of toProve.values()) {
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)

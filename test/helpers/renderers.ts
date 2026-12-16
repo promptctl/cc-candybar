@@ -20,7 +20,7 @@ import {
   RewriteRecovery,
   writeConfigFile,
 } from "../../src/daemon/file-rewrites";
-import { NO_BAR } from "./file-rewrites";
+import { NO_BAR, NO_HOME } from "./file-rewrites";
 
 // A host part a test does not provide: using it fails the test by name, as
 // a rejection, the shape of the async parts it stands in for.
@@ -111,6 +111,7 @@ export const NO_CONFIGS: HostWorld["configs"] = {
 // failure no bar holds would be the rig's bug.
 const NO_STATE_DIR = "/nonexistent/this-rig-has-no-state-dir";
 export const NO_ACTS: HostWorld = {
+  home: NO_HOME,
   authorizeRun: (request, captures) =>
     authorizeRun(TEST_SIGNER, request, captures),
   perform: async (act) => ({

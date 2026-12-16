@@ -19,7 +19,7 @@ import {
 } from "../../src/daemon/effect-interpreter.js";
 import type { RenderOrigin } from "../../src/config-hint.js";
 import { NO_ANSWERS } from "../helpers/trust-book.js";
-import { NO_RECOVERY } from "../helpers/file-rewrites.js";
+import { NO_HOME, NO_RECOVERY } from "../helpers/file-rewrites.js";
 import {
   NO_FINISH,
   writeConfigFile,
@@ -112,6 +112,7 @@ const perform = (
     writeConfigFile,
     NO_FINISH,
     NO_RECOVERY,
+    NO_HOME,
   );
 
 const read = (file: string): string => fs.readFileSync(file, "utf8");

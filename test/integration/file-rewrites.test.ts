@@ -2,18 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  NO_FINISH,
   RewriteRecovery,
   setAside,
   writeConfigFile,
   writeRevisions,
   type RestorationStanding,
 } from "../../src/daemon/file-rewrites";
-import { NO_BAR, NO_RECOVERY } from "../helpers/file-rewrites";
-
-// Each batch here publishes its files and nothing after, and keeps no
-// restoration.
-const ALONE = { finish: NO_FINISH, recovery: NO_RECOVERY };
+import { FILES_ONLY, NO_BAR } from "../helpers/file-rewrites";
 
 let dir: string;
 let umask: number;
@@ -40,7 +35,7 @@ test("a failed batch restores the contents and permissions of a removed file", (
         { file: blocked, was: null, will: "{}\n" },
       ],
       state: null,
-      ...ALONE,
+      ...FILES_ONLY,
     },
     (file, text, mode) => {
       if (file === blocked) {
@@ -67,7 +62,7 @@ test("replacements keep permissions and new files take the umask", () => {
         { file: fresh, was: null, will: "new" },
       ],
       state: null,
-      ...ALONE,
+      ...FILES_ONLY,
     },
     writeConfigFile,
   );
@@ -100,7 +95,7 @@ test("a set-aside lands before the rewrite, and a failed batch puts it back", ()
     {
       rewrites: [],
       state: { setAside: unreadBook, rewrite: { file: book, was: null, will: "{}\n" } },
-      ...ALONE,
+      ...FILES_ONLY,
     },
     (file, text, mode) => {
       seen.push(unread());
@@ -117,7 +112,7 @@ test("a set-aside lands before the rewrite, and a failed batch puts it back", ()
     {
       rewrites: [],
       state: { setAside: unreadBook, rewrite: { file: book, was: null, will: "{}\n" } },
-      ...ALONE,
+      ...FILES_ONLY,
     },
     writeConfigFile,
   );
@@ -146,7 +141,7 @@ test("a set-aside that cannot be put back names the copy its bytes are in", () =
     {
       rewrites: [],
       state: { setAside: { kind: "failed", reason: `${book} is not JSON`, file: book }, rewrite: { file: book, was: null, will: "{}\n" } },
-      ...ALONE,
+      ...FILES_ONLY,
     },
     () => {
       // A directory with an entry now stands at the book's name, so the
