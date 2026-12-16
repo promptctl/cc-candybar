@@ -4,15 +4,29 @@
     {
       "version": "pr-1140",
       "ref": "refs/pull/1140/merge",
-      "sha": "fc94420ac8b83a732af91976c0f90b5db28cef6f",
-      "timestamp": "2026-12-16T20:32:47.460Z",
+      "sha": "dd9000bc5e60d6af975886faeb103ccd5ebd1404",
+      "timestamp": "2026-12-16T20:40:38.111Z",
       "commits": [
         {
-          "sha": "fc94420ac8b83a732af91976c0f90b5db28cef6f",
+          "sha": "dd9000bc5e60d6af975886faeb103ccd5ebd1404",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T20:31:30Z",
-          "message": "Merge cf5548cf5679a96be73a082d6971ee33d151dd93 into e319829e3732145dcc1f9c69f86964cb8c9ae357\n"
+          "timestamp": "2026-12-16T20:39:17Z",
+          "message": "Merge 28b48c0e44eed0a846a3691ae96fa055a8b1c1dc into e319829e3732145dcc1f9c69f86964cb8c9ae357\n"
+        },
+        {
+          "sha": "28b48c0e44eed0a846a3691ae96fa055a8b1c1dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:38:59-07:00",
+          "message": "fix(recording): rule on the two startup flags a recording now holds\n\nMain gave two recorded records a field each: a boot's `juicedStartup`\nand a `context` event's `startup`. With no rule for either, the gate\nrefused every recording by the field's name, and the gate did not\ncompile.\n\nEach is a `true` literal, which can hold no text, so each takes\n`holdsNoText`.\n"
+        },
+        {
+          "sha": "4164420dbfa0da0e17cfb7434479c91eb3ee412a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:37:14-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
         },
         {
           "sha": "cf5548cf5679a96be73a082d6971ee33d151dd93",
