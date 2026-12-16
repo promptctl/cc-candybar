@@ -15,7 +15,7 @@ const path = require("node:path");
 
 const Sequencer = require("@jest/test-sequencer").default;
 
-const { WEIGHTS_FILE, deal, parseWeights, weigher } = require("../scripts/lib/shard-weights.cjs");
+const { WEIGHTS_FILE, deal, parseWeights, startOrder, weigher } = require("../scripts/lib/shard-weights.cjs");
 
 const weights = parseWeights(fs.readFileSync(WEIGHTS_FILE, "utf8"));
 const weightOf = weigher(weights);
@@ -29,6 +29,15 @@ const weightOf = weigher(weights);
  */
 const fileOf = (test) => path.relative(test.context.config.rootDir, test.path).split(path.sep).join("/");
 
+/**
+ * A test as the deal and the start order take it.
+ * @param {Test} test
+ */
+const weighed = (test) => {
+  const file = fileOf(test);
+  return { file, weight: weightOf(file), test };
+};
+
 /** @param {ReadonlyArray<{ weight: number }>} entries */
 const seconds = (entries) => `${Math.round(entries.reduce((sum, entry) => sum + entry.weight, 0) / 1000)} s`;
 
@@ -39,10 +48,7 @@ class WeightedSequencer extends Sequencer {
    * @param {Parameters<Sequencer["shard"]>[1]} options
    */
   shard(tests, { shardIndex, shardCount }) {
-    const entries = tests.map((test) => {
-      const file = fileOf(test);
-      return { file, weight: weightOf(file), test };
-    });
+    const entries = tests.map(weighed);
     // Jest refuses an index outside 1..shardCount before it builds a sequencer.
     const mine = /** @type {typeof entries} */ (deal(entries, shardCount)[shardIndex - 1]);
     // [LAW:nothing-unseen] One line a job, so its log says which deal ran and
@@ -56,18 +62,23 @@ class WeightedSequencer extends Sequencer {
   }
 
   /**
-   * Longest first, so the file that sets a job's end starts at its beginning.
-   * A file's length is the time Jest's cache holds for it, which Jest's own
-   * sort leaves on the test, and its weight where the cache holds none. A file
-   * that failed last time is not started ahead of a longer one.
+   * Jest's own order: a file that failed last time first, then by the times
+   * its cache holds. Where it holds no time for a file it goes by the file's
+   * size, and only that is replaced: those files start heaviest first, in the
+   * places Jest gave them. A CI job holds no time for any file, so it starts
+   * every file heaviest first, and the one that sets its end starts at its
+   * beginning.
+   *
+   * Jest's sort leaves on each test the time it holds for it, and nothing
+   * where it holds none, so the tests are read after it.
    * @override
    * @param {Test[]} tests
    */
   async sort(tests) {
-    const timed = await super.sort(tests);
-    /** @param {Test} test */
-    const length = (test) => test.duration ?? weightOf(fileOf(test));
-    return [...timed].sort((a, b) => length(b) - length(a));
+    const jestOrder = await super.sort(tests);
+    return startOrder(jestOrder.map((test) => ({ ...weighed(test), timed: test.duration != null }))).map(
+      ({ test }) => test,
+    );
   }
 }
 

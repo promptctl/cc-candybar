@@ -1,8 +1,8 @@
-// [LAW:one-source-of-truth] How the worker tier's files are weighed, and how
-// weighed files are dealt to shards. The tier's sequencer deals with it
-// (test/weighted-sequencer.cjs) and the generator writes the table with it
-// (scripts/test-weights.mjs). CommonJS because the sequencer loads it
-// untransformed.
+// [LAW:one-source-of-truth] How the worker tier's files are weighed, how
+// weighed files are dealt to shards, and the order a job starts them in. The
+// tier's sequencer deals and orders with it (test/weighted-sequencer.cjs) and
+// the generator writes the table with it (scripts/test-weights.mjs). CommonJS
+// because the sequencer loads it untransformed.
 
 const path = require("node:path");
 const { REPO } = require("./repo.cjs");
@@ -86,6 +86,15 @@ function weigher(weights) {
 }
 
 /**
+ * [LAW:one-source-of-truth] The one order by weight: heaviest first, and of
+ * two that weigh the same the one whose path is first. The deal takes files in
+ * it, and a job starts in it the files it has no time for.
+ * @param {{ readonly file: string, readonly weight: number }} a
+ * @param {{ readonly file: string, readonly weight: number }} b
+ */
+const heavierFirst = (a, b) => b.weight - a.weight || compareText(a.file, b.file);
+
+/**
  * Deals weighed entries to shards: heaviest first, each to the shard that is
  * lightest so far, the one with fewer entries where two weigh the same.
  *
@@ -105,7 +114,7 @@ function weigher(weights) {
 function deal(entries, shardCount) {
   /** @type {{ weight: number, entries: T[] }[]} */
   const shards = Array.from({ length: shardCount }, () => ({ weight: 0, entries: [] }));
-  const heaviestFirst = [...entries].sort((a, b) => b.weight - a.weight || compareText(a.file, b.file));
+  const heaviestFirst = [...entries].sort(heavierFirst);
   for (const entry of heaviestFirst) {
     const lightest = shards.reduce((least, shard) =>
       shard.weight < least.weight || (shard.weight === least.weight && shard.entries.length < least.entries.length)
@@ -118,4 +127,28 @@ function deal(entries, shardCount) {
   return shards.map((shard) => shard.entries);
 }
 
-module.exports = { WEIGHTS_FILE, deal, parseWeights, serializeWeights, weigh, weigher };
+/**
+ * The order a job starts its files in. The order given stands, and only the
+ * untimed entries move: heaviest first among themselves, into the places the
+ * untimed held. With none timed that is heaviest first throughout, and with
+ * all timed it is the order given.
+ *
+ * [LAW:types-are-the-program] An entry says whether a time is held for its
+ * file and never what the time is. A time held is the milliseconds of the
+ * machine that ran the file and a weight is a fast CI runner's, so an order
+ * that set one against the other would compare two machines. With no time on
+ * an entry, no order written here can.
+ * @template {{ readonly file: string, readonly weight: number, readonly timed: boolean }} T
+ * @param {readonly T[]} entries
+ * @returns {T[]} the entries given
+ */
+function startOrder(entries) {
+  const untimed = entries
+    .filter((entry) => !entry.timed)
+    .sort(heavierFirst)
+    .values();
+  // One untimed entry is drawn for each untimed place, so the draw never ends early.
+  return entries.map((entry) => (entry.timed ? entry : /** @type {T} */ (untimed.next().value)));
+}
+
+module.exports = { WEIGHTS_FILE, deal, parseWeights, serializeWeights, startOrder, weigh, weigher };

@@ -8,6 +8,7 @@ import {
   deal,
   parseWeights,
   serializeWeights,
+  startOrder,
   weigh,
   weigher,
 } from "../../scripts/lib/shard-weights.cjs";
@@ -105,6 +106,57 @@ describe("the deal", () => {
     const [only] = deal(entries, 1);
     expect(only).toEqual([entries[1], entries[0], entries[2]]);
     expect(only![0]).toBe(entries[1]);
+  });
+});
+
+// The order it is handed is Jest's, which starts a file that failed last time
+// first and then goes by the times its cache holds. A timed file's weight is in
+// every list here, lighter or heavier than its neighbours, to show it moves
+// nothing.
+describe("the order a job starts its files in", () => {
+  const timed = (file: string, weight: number) => ({ file, weight, timed: true });
+  const untimed = (file: string, weight: number) => ({ file, weight, timed: false });
+  const files = (entries: readonly Entry[]) => entries.map((entry) => entry.file);
+
+  test("with no file timed is heaviest first, and by path where two weigh the same", () => {
+    const handed = [untimed("c", 5), untimed("b", 90), untimed("d", 5), untimed("a", 5), untimed("e", 400)];
+    expect(files(startOrder(handed))).toEqual(["e", "b", "a", "c", "d"]);
+  });
+
+  test("with every file timed is the order it was handed", () => {
+    // Neither heaviest first nor by path, so a sort by either would move a file.
+    const handed = [timed("m", 5), timed("z", 90_000), timed("a", 700), timed("k", 700)];
+    expect(files(startOrder(handed))).toEqual(["m", "z", "a", "k"]);
+  });
+
+  test("leaves each timed file in its place and puts the untimed heaviest first in theirs", () => {
+    const handed = [
+      timed("failed-last-time", 1),
+      untimed("light", 10),
+      timed("slow-here", 50),
+      untimed("heavy", 90_000),
+      untimed("middle-b", 4_000),
+      timed("quick-here", 80_000),
+      untimed("middle-a", 4_000),
+    ];
+    expect(files(startOrder(handed))).toEqual([
+      "failed-last-time",
+      "heavy",
+      "slow-here",
+      "middle-a",
+      "middle-b",
+      "quick-here",
+      "light",
+    ]);
+  });
+
+  test("hands back the entries it was given", () => {
+    const handed = [untimed("b", 1), untimed("a", 2), timed("t", 0)];
+    const ordered = startOrder(handed);
+    expect(ordered).toHaveLength(3);
+    expect(ordered[0]).toBe(handed[1]);
+    expect(ordered[1]).toBe(handed[0]);
+    expect(ordered[2]).toBe(handed[2]);
   });
 });
 
