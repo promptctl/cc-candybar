@@ -247,11 +247,7 @@ interface Geometry {
       if (owner?.kind !== "process") throw Error("Missing renderer " + name);
       return owner.memory.pid;
     };
-    const capture = async (marker: string, label: string) => {
-      const live = await probe(
-        marker,
-        "return opener.recordedSession(" + JSON.stringify(label) + ",window)",
-      );
+    const saveCapture = (label: string, live: unknown) => {
       fs.writeFileSync(
         path.join(evidence, label + ".json.gz"),
         gzipSync(JSON.stringify(live)),
@@ -339,7 +335,13 @@ interface Geometry {
         (b) => b.visible && !b.covered,
         "uncovered and shown",
       );
-      await capture(original, "before-detach");
+      saveCapture(
+        "before-detach",
+        await probe(
+          original,
+          'return opener.recordedSession("before-detach",window)',
+        ),
+      );
       await term.detach();
       await fresh(original);
       const detached = await box(
@@ -441,70 +443,54 @@ interface Geometry {
       let lastOwnershipObservation: unknown;
       await eventually(
         async () => {
+          // The sibling can become ready before its first paint. Check ownership
+          // and take the checkpoint in one browser task, before visibility changes.
           const observation = (await probe(
             "successor-only",
             `
-        const children=Array.from(opener.testChildWindows.entries()).map(([attachment,child])=>({
-          attachment,
-          session:Array.from(opener.testAttachments.values()).find(panel=>panel.attachment===attachment)?.session,
-          closed:child.closed,
-          body:child.document.body?.textContent?.slice(0,160)
-        }));
-        const frames=opener.recordedSession().frames;
-        const text=f=>f.dom.flat().map(run=>run.text).join("");
-        const panelStates=opener.recordedSession().events
-          .filter(event=>event.kind==="command"&&event.command?.kind==="panelState")
-          .map(event=>event.command);
-        return {
-          children,
-          panelStates,
-          hasSiblingFrame:frames.some(f=>f.session==="sibling" && text(f).includes("sibling-only")),
-          hasSuccessorFrame:frames.some(f=>f.session==="after-clear" && text(f).includes("successor-only")),
-          hasMisroutedSibling:frames.some(f=>f.session==="after-clear" && text(f).includes("sibling-only")),
-          hasMisroutedSuccessor:frames.some(f=>f.session==="sibling" && text(f).includes("successor-only")),
-          frames:frames.slice(-8).map(f=>({session:f.session,text:text(f).slice(0,200)}))
-        };
-      `,
-          )) as {
-            children?: { attachment: string; session?: string; closed: boolean; body?: string }[];
-            panelStates?: { session: string; state: string; reason?: string }[];
-            hasSiblingFrame?: boolean;
-            hasSuccessorFrame?: boolean;
-            hasMisroutedSibling?: boolean;
-            hasMisroutedSuccessor?: boolean;
-            frames?: { session: string; text: string }[];
-          };
-          lastOwnershipObservation = observation;
-          const children = observation.children ?? [];
-          const siblingState = observation.panelStates
-            ?.filter((state) => state.session === "sibling")
-            .at(-1);
-          const siblingHasExpectedContent = children.some(
-            (child) => child.session === "sibling" && child.body?.includes("sibling-only"),
-          );
-          const successorHasExpectedContent = children.some(
-            (child) => child.session === "after-clear" && child.body?.includes("successor-only"),
-          );
-          const siblingPresentabilityHandled =
-            siblingState?.state === "ready"
-              ? observation.hasSiblingFrame === true
-              : siblingState?.state === "hidden" &&
-                siblingState.reason === "Panel is fully obscured" &&
-                observation.hasSiblingFrame === false;
-          return (
-            siblingHasExpectedContent &&
-            successorHasExpectedContent &&
-            siblingPresentabilityHandled &&
-            observation.hasSuccessorFrame === true &&
-            observation.hasMisroutedSibling === false &&
-            observation.hasMisroutedSuccessor === false
-          );
+            const children = Array.from(opener.testChildWindows, ([attachment, child]) => ({
+              attachment,
+              session: Array.from(opener.testAttachments.values()).find(panel => panel.attachment === attachment)?.session,
+              closed: child.closed,
+              body: child.document.body?.textContent?.slice(0, 160)
+            }));
+            const {frames, events} = opener.recordedSession();
+            const text = f => f.dom.flat().map(run => run.text).join("");
+            const displayed = (session, marker) => children.some(child =>
+              child.session === session && !child.closed && child.body?.includes(marker));
+            const painted = (session, marker) => frames.some(f =>
+              f.session === session && text(f).includes(marker));
+            const sibling = events.filter(e => e.kind === "command" &&
+              e.command?.kind === "panelState" && e.command.session === "sibling").at(-1)?.command;
+            const siblingSettled = sibling?.state === "ready"
+              ? painted("sibling", "sibling-only")
+              : sibling?.state === "hidden" && sibling.reason === "Panel is fully obscured" &&
+                !frames.some(f => f.session === "sibling");
+            if (siblingSettled &&
+                displayed("sibling", "sibling-only") &&
+                displayed("after-clear", "successor-only") &&
+                painted("after-clear", "successor-only") &&
+                !painted("after-clear", "sibling-only") &&
+                !painted("sibling", "successor-only")) {
+              return {capture: opener.recordedSession("after-quit", window)};
+            }
+            return {waiting: {
+              children, sibling,
+              frames: frames.slice(-8).map(f => ({session: f.session, text: text(f).slice(0, 200)}))
+            }};
+          `,
+          )) as { capture: unknown } | { waiting: unknown };
+          if ("waiting" in observation) {
+            lastOwnershipObservation = observation.waiting;
+            return false;
+          }
+          saveCapture("after-quit", observation.capture);
+          return true;
         },
         () =>
           "each WebKit child keeps its session content and only presentable panels paint; last observation " +
           JSON.stringify(lastOwnershipObservation),
       );
-      await capture("successor-only", "after-quit");
       select("node");
       await eventually(async () => {
         const frame = await fresh("live-node");
