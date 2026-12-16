@@ -673,7 +673,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       description:
         "Pick a harmony variation, tune the fan it lays over its points (spread, hues per point and run), and step through effects.",
       template: [
-        '{{ menu "harmonyScheme" "🌈 ▸" "🌈 ▾" }}',
+        '{{ carousel "harmonyScheme" "harmonyFirstScheme" (printf "🌈 %s" .variation.effective) }}',
         ...(
           [
             ["harmonySpread", "", "°"],
@@ -1158,6 +1158,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       ]),
     ),
     harmonyScheme: { set: "variation", from: HARMONY_NAMES },
+    harmonyFirstScheme: { set: "variation", to: HARMONY_NAMES[0]! },
     harmonyEffect: { set: "effect", from: [EFFECT_FLOOR, ...LOOP_NAMES] },
     harmonyClearEffect: { set: "effect", to: EFFECT_FLOOR },
     ...quickActions("").actions,
