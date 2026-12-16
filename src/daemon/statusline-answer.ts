@@ -162,13 +162,11 @@ export async function answerStatusline(
   // The daemon's close, which refuses the request's turns.
   closing: AbortSignal,
   locate: Locate,
-  arrived: {
-    readonly context: CheckedRenderRequest;
-    readonly continuity: Continuity | undefined;
-  },
+  arrived: CheckedRenderRequest,
   environment: SessionEnvironment,
   id: RequestId,
-  recipient: {
+  request: {
+    readonly continuity?: Continuity;
     // When the client hangs up, on the monotonic clock; nothing for a client
     // that states no deadline.
     readonly clientEndsAt: number | null;
@@ -177,7 +175,7 @@ export async function answerStatusline(
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
 ): Promise<StatuslineAnswer> {
-  const { req, error: checkoutError } = located(arrived.context, locate);
+  const { req, error: checkoutError } = located(arrived, locate);
   const session = req.sighting.sessionId;
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
@@ -232,7 +230,7 @@ export async function answerStatusline(
       closing.aborted
         ? failureOf(new DaemonClosing("render"))
         : { kind: "event", event: event() };
-    const abandoned = (): boolean => !closing.aborted && recipient.gone();
+    const abandoned = (): boolean => !closing.aborted && request.gone();
     collector.requested(req, environment);
     // [LAW:no-ambient-temporal-coupling] The request references its session from its
     // context to its answer, draw included, so no sweep retires it between.
@@ -311,7 +309,7 @@ export async function answerStatusline(
       // so an input that lands between the two cannot leave an older document.
       // [LAW:single-enforcer] This arrival's continuity decides startup.
       // A renderer handoff uses the same offer with its current live facts.
-      const fresh = arrived.continuity?.kind === "none";
+      const fresh = request.continuity?.kind === "none";
       const contextNotice: ContextNoticeOf = (live) => ({
         kind: "context",
         ...live,
@@ -361,9 +359,9 @@ export async function answerStatusline(
       // session, including panes. Only the draw belongs to the connection that
       // asked for the reply.
       const leftUntilClient =
-        recipient.clientEndsAt === null
+        request.clientEndsAt === null
           ? "-"
-          : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
+          : `${Math.round(request.clientEndsAt - clock.monotonic())}ms`;
       noteFacts(facts, {
         deadline: `${req.deadline.kind}:${leftUntilClient}`,
       });

@@ -727,13 +727,14 @@ const replyToRender = async (
         clock,
         parts.closing,
         parts.checkoutLocation,
-        { context: checked.req, continuity },
+        checked.req,
         // [LAW:one-source-of-truth] The book's, the newest request's, so a
         // request that arrived behind a newer one runs nothing in its older
         // environment.
         parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
         order,
         {
+          continuity,
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
