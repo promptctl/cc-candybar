@@ -180,15 +180,17 @@ const each =
   (items: Iterable<T>): string | null =>
     firstProblem(items, rule);
 
-// [LAW:types-are-the-program] The rule each field of an exported record is
-// held to. A table has one entry per field, so a field added to the record's
-// type does not compile until it has a rule here: no field reaches a
-// recording that this gate has not ruled on. A nested table is typed by the
-// type its field declares, since a rule written for a record of fewer fields
-// still compiles where one of more is held. A field a symbol names has no
-// entry: a recording is JSON, which writes none. A rule is also handed the
-// record its field is of, for a field that means nothing alone: a pick's
-// value without its key.
+// [LAW:types-are-the-program] A record's table: the rule each of its fields
+// is held to. A table has an entry for every field its record's type names
+// with a string (a recording is JSON, which writes no other), so a field
+// added to that type does not compile until it has a rule here. A record
+// held in a field is asked about field by field only where that field's rule
+// is itself a table: one admitted whole under a named admission (a turn's
+// `trouble`, a config's `repo`) is ruled on as one, so a field it gains is
+// not asked about here. A nested table is typed by the type its field
+// declares, since a rule written for a record of fewer fields still compiles
+// where one of more is held. A rule is also handed the record its field is
+// of, for a field that means nothing alone: a pick's value without its key.
 export type Rules<T> = {
   readonly [Field in keyof T & string]-?: (
     held: NonNullable<T[Field]>,
@@ -229,17 +231,22 @@ type Textless<V> = [HoldsText<V>] extends [false] ? V : never;
 // compile, so a text field is never admitted by this rule.
 export const holdsNoText = <V>(_held: Textless<V>): null => null;
 
-// The admissions of a field that holds text. Each says what the text is and
-// why none of it is an action's environment.
+// [LAW:single-enforcer] How a field that holds text is held. A value that is
+// config text (a config's document, or a change to one) or an action's
+// environment by its kind is held to that kind's rule wherever it crosses,
+// in a turn's input or in its output, even where it could only have come
+// from an input already ruled on. A field that holds text of neither kind,
+// and that no other rule reads, is admitted by name: each admission below
+// says what its text is.
 
 // The host's own text: a digest, seed or clock it minted, its locale, a path
 // it resolved, its word for what it could not read. It says where a config
 // lies or what the host is, and quotes nothing a config says.
 const hostsOwn = (_text: unknown): null => null;
 
-// What a renderer made of inputs this gate ruled on, and of nothing else: it
-// holds an action's environment only if one of them did, and that input is
-// refused.
+// Text of neither kind that a renderer made of inputs this gate ruled on: a
+// copied text, a pick, a diagnostic. Coming of ruled inputs admits no field
+// of either kind.
 const ofRuledInputs = (_text: unknown): null => null;
 
 // What a client says back of a frame this host drew: the words of a link it
@@ -248,13 +255,14 @@ const ofRuledInputs = (_text: unknown): null => null;
 // the host keeps and sends no renderer.
 const saidBackOfAFrame = (_text: unknown): null => null;
 
-// The host's words for what did not happen. Of a config they quote at most
-// the setting a change addressed, and a change addresses a persist target,
-// none of which lies in an action's environment; of a file that does not
-// parse, the character or key it stopped at. What a run's program printed
-// after it was given an environment marks its outcome, which is refused
-// whole.
-const quotesAPersistTarget = (_reason: string): null => null;
+// The host's account of why an effect did not land: it failed, was refused,
+// met the daemon's close or was skipped. It quotes what the effect named (a
+// setting a change addressed, a slash line) and what stopped it (where a
+// file stopped parsing, what a program printed). A change addresses a
+// persist target, none of which lies in an action's environment, and what a
+// run's program printed after it was given an environment marks its outcome,
+// which is refused whole.
+const whyItDidNotLand = (_reason: string): null => null;
 
 // [LAW:no-silent-failure] What the types rule out can still arrive: a record
 // another build made, or one this build made wrong. A field with no rule and
@@ -547,10 +555,10 @@ const landingProblem = formHeldTo<EffectOutcome, "kind">("kind", {
       }),
     ),
   },
-  failed: { reason: quotesAPersistTarget },
-  refused: { reason: quotesAPersistTarget },
-  closing: { reason: quotesAPersistTarget },
-  skipped: { reason: quotesAPersistTarget },
+  failed: { reason: whyItDidNotLand },
+  refused: { reason: whyItDidNotLand },
+  closing: { reason: whyItDidNotLand },
+  skipped: { reason: whyItDidNotLand },
 });
 
 type Start = Extract<Event, { readonly kind: "start" }>;
