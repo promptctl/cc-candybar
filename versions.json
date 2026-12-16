@@ -2,32 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29",
-      "timestamp": "2026-12-16T22:28:18.115Z",
-      "commits": [
-        {
-          "sha": "4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-16T22:26:05Z",
-          "message": "chore(release): set `package.json` to 1.287.3\n\n## [1.287.3](https://github.com/promptctl/cc-candybar/compare/v1.287.2...v1.287.3) (2026-12-16)\n\n### Bug Fixes\n\n* say on every bar when a settings restoration fails again ([#1137](https://github.com/promptctl/cc-candybar/issues/1137)) ([05157ae](https://github.com/promptctl/cc-candybar/commit/05157ae82b5978ba15c2a9e6c65efe032bcee49f))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1143",
       "ref": "refs/pull/1143/merge",
-      "sha": "ae41e13d9b0cabedc429c3321c3e6d487aadd3fb",
-      "timestamp": "2026-12-16T22:13:57.810Z",
+      "sha": "9ada877958811845ce0dcfb2166dfd431af13a2a",
+      "timestamp": "2026-12-16T22:43:04.875Z",
       "commits": [
         {
-          "sha": "ae41e13d9b0cabedc429c3321c3e6d487aadd3fb",
+          "sha": "9ada877958811845ce0dcfb2166dfd431af13a2a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T15:12:19-07:00",
-          "message": "Merge f222d7bdc4c785c0a3e82ec6b124d34448fa7758 into a1ab99ed06047311ff1082389911f369fb3f64ef\n"
+          "timestamp": "2026-12-16T22:41:37Z",
+          "message": "Merge abf0dedfda4eedebc52a51222d5762849f752229 into 4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29\n"
+        },
+        {
+          "sha": "abf0dedfda4eedebc52a51222d5762849f752229",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:40:10-07:00",
+          "message": "ci: name a test file in one place, as the records name it\n\n`recordOf`, the reporter's list of lost files, `selectedFiles` and the\nworker tier's sequencer each computed a file's path from the root, and\nthe sequencer alone rewrote its separators. The weights' table is keyed\nby the names the records hold and the sequencer looks files up in it, so\nthose have to be one rule: where two disagree every file reads as\nunweighed and the deal goes by count, and nothing fails.\n\n`fileOf` in scripts/lib/test-records.cjs is that rule, the one the\nrecords already use, and all four call it. No record, table key or\nreport line changes.\n"
+        },
+        {
+          "sha": "ebea7f0d934cae278d5982fade4197fa3ad67875",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:39:17-07:00",
+          "message": "ci: keep Jest's start order, and go by weight only where it holds no time\n\nThe worker tier's sequencer re-sorted every file by one number: the time\nJest's cache holds for it, or else its weight. A cached time is the local\nmachine's milliseconds and a weight is a fast CI runner's, so that sort\ncompared two machines. It also took a file that failed last time out of\nfirst place in a local run, which nothing asked for.\n\nJest's order now stands. The files it holds no time for, which it orders\nby size, start heaviest first among themselves in the places it gave\nthem, and a timed file is never moved. A CI job holds no time for any\nfile, so it starts its files heaviest first, as it did.\n\nThe order is `startOrder` in scripts/lib/shard-weights.cjs, over entries\nthat say whether a file is timed and never what the time is. It and the\ndeal share one heaviest-first comparison.\n"
+        },
+        {
+          "sha": "d3b996856b121d3e10d3b00bffe11a22b60fe3d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T15:33:44-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
         },
         {
           "sha": "f222d7bdc4c785c0a3e82ec6b124d34448fa7758",
@@ -42,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T15:03:53-07:00",
           "message": "ci: fail the gate's report on a file with no record or more than one\n\nA job's reporter counts the files that job was handed, so nothing in the\ngate noticed a file of a run that no job ran, or that two did: the report\nfailed only on a run with no records at all, and summed a repeated file\nas two.\n\nThe report now lists each run's files by Jest's own search under the run's\nconfig and holds the joined records to them. A selected file with no\nrecord in its run, or more than one, is named in the report and fails it,\nafter the report is written.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29",
+      "timestamp": "2026-12-16T22:28:18.115Z",
+      "commits": [
+        {
+          "sha": "4d375d359a9d778bd0f85bd9d5ebda7cddf4aa29",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-16T22:26:05Z",
+          "message": "chore(release): set `package.json` to 1.287.3\n\n## [1.287.3](https://github.com/promptctl/cc-candybar/compare/v1.287.2...v1.287.3) (2026-12-16)\n\n### Bug Fixes\n\n* say on every bar when a settings restoration fails again ([#1137](https://github.com/promptctl/cc-candybar/issues/1137)) ([05157ae](https://github.com/promptctl/cc-candybar/commit/05157ae82b5978ba15c2a9e6c65efe032bcee49f))\n"
         }
       ]
     },
