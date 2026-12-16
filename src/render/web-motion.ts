@@ -74,11 +74,12 @@ export function withMotion(
   items: readonly RowItem[],
   clock: FrameClock,
   convert = runOf,
+  transitions = false,
 ): typeof runOf {
   let marked: Map<object, WebMotion> | undefined;
   for (const { owner, placement } of items)
     if (placement.motion) {
-      const reading = placement.motion;
+      const reading = { ...placement.motion, transitions };
       // [LAW:one-source-of-truth] Decorative flow follows the same speed and
       // phase as rich-js. An observed result still ages in real time.
       (marked ??= new Map<object, WebMotion>()).set(

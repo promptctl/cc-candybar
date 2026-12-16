@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
-import { route } from "../../examples/plugins/service/app.mjs";
+import { pathname, route } from "../../examples/plugins/service/app.mjs";
 import type { Page, View } from "./session";
 import { Target } from "./inspect";
 import { WindowBar } from "./homepage";
@@ -78,7 +78,31 @@ interface Browser {
   styles: string;
 }
 
+function scrollToFragment(frame: Document, path: string) {
+  const hash = path.includes("#") ? path.slice(path.indexOf("#") + 1) : "";
+  if (!hash) {
+    frame.defaultView?.scrollTo(0, 0);
+    return;
+  }
+  let fragment = hash;
+  try {
+    fragment = decodeURIComponent(hash);
+  } catch {
+    // A malformed escape can still match a literal ID.
+  }
+  (frame.getElementById(fragment) ?? frame.getElementsByName(fragment)[0])?.scrollIntoView();
+}
+
 function Preview({ home, page, styles, navigate, leave }: Browser & { page: Page | null }) {
+  const iframe = useRef<HTMLIFrameElement>(null);
+  const currentPath = useRef(page?.path ?? "/");
+  // [LAW:no-ambient-temporal-coupling] Fragment-only navigation can reuse
+  // the document. A newly loaded document is scrolled again in onLoad.
+  useLayoutEffect(() => {
+    currentPath.current = page?.path ?? "/";
+    const frame = iframe.current?.contentDocument;
+    if (frame && page) scrollToFragment(frame, page.path);
+  }, [page]);
   // [LAW:effects-at-boundaries] Route links back into the project. The frame
   // displays static HTML and CSS and cannot run model-authored script.
   const document = useMemo(() => {
@@ -88,7 +112,7 @@ function Preview({ home, page, styles, navigate, leave }: Browser & { page: Page
     const parsed = new DOMParser().parseFromString(policy + page.body, "text/html");
     for (const meta of parsed.querySelectorAll("meta[http-equiv=refresh i]")) meta.remove();
     for (const link of parsed.querySelectorAll('link[rel="stylesheet"][href]')) {
-      if (route(link.getAttribute("href")!, page.path) !== "/poster.css") continue;
+      if (pathname(route(link.getAttribute("href")!, page.path)) !== "/poster.css") continue;
       const style = parsed.createElement("style");
       style.textContent = styles;
       link.replaceWith(style);
@@ -100,11 +124,13 @@ function Preview({ home, page, styles, navigate, leave }: Browser & { page: Page
       {!home && <Address page={page} navigate={navigate} />}
       {page ? (
         <iframe
+          ref={iframe}
           title="Afterglow website"
           sandbox="allow-same-origin"
           srcDoc={document}
           onLoad={(e) => {
             const frame = e.currentTarget.contentDocument!;
+            scrollToFragment(frame, currentPath.current);
             // [LAW:effects-at-boundaries] Keys in the preview stay in its document.
             frame.addEventListener("keydown", (event) => {
               if (event.key === "Escape") leave();
@@ -113,7 +139,7 @@ function Preview({ home, page, styles, navigate, leave }: Browser & { page: Page
               const link = (event.target as Element).closest("a[href]");
               if (!link) return;
               event.preventDefault();
-              navigate(route(link.getAttribute("href")!, page.path));
+              navigate(route(link.getAttribute("href")!, currentPath.current));
             });
           }}
         />

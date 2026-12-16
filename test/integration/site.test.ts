@@ -290,6 +290,9 @@ describe("the dev server", () => {
       expect(result()).toMatchObject({env:"staging", status:200, release:"a1b2c3", ms:expect.any(Number)});
       await expect(run("/unavailable")).rejects.toMatchObject({code:1});
       expect(result()).toMatchObject({env:"staging", status:503, release:"a1b2c3"});
+      await expect(promisify(execFile)(process.execPath, [probe, "production", "not a URL"]))
+        .rejects.toMatchObject({code:1});
+      expect(result()).toMatchObject({env:"production", status:0, release:""});
     } finally {
       endpoint.close();
     }
@@ -1102,7 +1105,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Start server");
     assert.equal(view.page.body,original);
     await until("/health 503");
-    proposed="<main><h1>Nothing to click</h1></main>";
+    proposed='<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>';
     await run("Remove all links");
     const broken=await until("Server failed");
     assert.equal(signals(broken).server,"failed");
@@ -1186,6 +1189,13 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
     await action("✓ Read");
     assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
+    choice="EDIT"; proposed="<main>partial";
+    await assert.rejects(run("Make an incomplete edit"), /complete HTML page/);
+    assert.equal(view.source,original);
+    assert.equal(strFromU8(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/index.html"]),original);
+    proposed='<!doctype html><body>Missing stylesheet</body>';
+    await assert.rejects(run("Remove the stylesheet"), /complete HTML page/);
+    assert.equal(view.source,original);
     session.close();
     guide.apply(examples.recipes.qwen,"qwen");
     const fresh = openSession(guide,files,next=>view=next,()=>({stop(){}}));

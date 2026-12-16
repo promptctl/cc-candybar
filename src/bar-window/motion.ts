@@ -5,6 +5,7 @@ export const motionKey = Symbol.for("cc-candybar.window.motion");
 export const RESULTS = ["pass", "fail", "warn", "returned"] as const;
 export type Result = (typeof RESULTS)[number];
 export interface WebMotion {
+  readonly transitions?: boolean;
   readonly clock?: { at: number; speed: number };
   readonly signal?: { name: string; value: string };
   readonly trace?: { id: string; target: string; result: Result };
@@ -22,6 +23,14 @@ export function signalChanged(
   return (
     !!before && before.name === after?.name && before.value !== after.value
   );
+}
+
+// A web reading retains its value even when the transition is disabled.
+export function revealSignal(
+  before: WebMotion["signal"],
+  after: WebMotion,
+): boolean {
+  return after.transitions === true && signalChanged(before, after.signal);
 }
 
 export function motionOf(run: object): WebMotion | undefined {

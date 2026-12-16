@@ -19,15 +19,17 @@ const page = (title, message) =>
   message +
   '</p><a href="/">← Home</a></main>';
 
-// [LAW:one-source-of-truth] A link in the preview and the probe hit the
-// same route, including relative URLs, query strings and fragment links.
+// [LAW:one-source-of-truth] Preserve the full location for the preview.
+// The service selects its response by pathname.
 export function route(href, from = home) {
   const origin = "https://afterglow.local";
   const base = from.startsWith("/") ? new URL(from, origin) : origin;
   if (!URL.canParse(href, base)) return href;
   const url = new URL(href, base);
-  return url.origin === origin ? url.pathname : href;
+  return url.origin === origin ? url.pathname + url.search + url.hash : href;
 }
+
+export const pathname = (location) => location.split(/[?#]/, 1)[0];
 
 // [LAW:parse-dont-validate] Read real anchors, including nested labels, from
 // the served document. Comments, examples and data-href are not destinations.
@@ -56,7 +58,7 @@ function inspect(html) {
   if (!heading) warnings.push("Missing event heading");
   if (!html.trim()) errors.push("Empty homepage");
   else if (!href) errors.push("Missing ticket link");
-  else if (href !== tickets) warnings.push("Ticket link points to an unavailable page (" + href + ")");
+  else if (pathname(href) !== tickets) warnings.push("Ticket link points to an unavailable page (" + href + ")");
   return { heading, href, warnings, errors };
 }
 
@@ -69,7 +71,8 @@ export function start(html, styles, failure = "") {
     ...errors.map((line) => "ERROR " + line),
     errors.length ? "INFO  Startup aborted" : "INFO  Listening · " + routes.join("  "),
   ];
-  function get(path) {
+  function get(location) {
+    const path = pathname(location);
     if (path === home) return { status: 200, body: html };
     if (path === css) return { status: 200, body: styles };
     if (path === tickets)
@@ -93,7 +96,7 @@ export function tests(app) {
     { name: "Homepage names the event", passed: app.heading },
     {
       name: "Ticket link opens the box office",
-      passed: app.href === tickets && app.get(app.href).status === 200,
+      passed: !!app.href && pathname(app.href) === tickets && app.get(app.href).status === 200,
     },
     { name: "GET /health returns 200", passed: app.get(health).status === 200 },
   ];
@@ -118,16 +121,16 @@ export class Service {
     if (this.state === "running") this.get(health);
   }
 
-  /** @param {string} path */
-  get(path) {
+  /** @param {string} location */
+  get(location) {
     if (this.state !== "running") return null;
-    const response = this.app.get(path);
-    if (path === health) {
+    const response = this.app.get(location);
+    if (pathname(location) === health) {
       this.status = response.status;
       this.probes++;
       if (response.status !== 200) this.failures++;
     }
-    this.access = [...this.access.slice(-11), "GET " + path + " → " + response.status];
+    this.access = [...this.access.slice(-11), "GET " + location.split("#", 1)[0] + " → " + response.status];
     return response;
   }
 

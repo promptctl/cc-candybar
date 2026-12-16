@@ -1,4 +1,5 @@
 import { qwen, type Observation } from "./activity";
+import { isCompletePage } from "../examples/plugins/service/html.mjs";
 
 export const incident = "Doors open in an hour.\nNobody can get tickets.";
 
@@ -154,8 +155,8 @@ export async function turn(message: string, session: Session, infer: Inference) 
   if (changing) {
     if (result.truncated) throw new Error("Qwen ran out of space. The incomplete edit was discarded.");
     const next = documentText(result.content);
-    if (!/^<(?:!doctype\s+html|html|main|body)(?=[\s>])/i.test(next))
-      throw new Error("Qwen did not return an HTML page. The file is unchanged.");
+    if (!isCompletePage(next))
+      throw new Error("Qwen did not return a complete HTML page with poster.css. The file is unchanged.");
     returned(action, session.write(next + "\n"));
   } else {
     if (!result.content) throw new Error("Qwen returned an empty response.");
