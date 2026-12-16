@@ -34,6 +34,15 @@ export type Usage =
 
 export const NO_USAGE = { stated: false, ...NO_TOKENS } satisfies Usage;
 
+// [LAW:one-source-of-truth] What a message that is no response says of usage
+// and model: it states no usage and names no model. Claude Code's parse
+// builds no entry from it, because it reads both off every record, and a user
+// record that states a usage is counted.
+export const NOT_A_RESPONSE = {
+  usage: NO_USAGE,
+  model: null,
+} satisfies ParsedEntry["message"];
+
 // [LAW:single-enforcer] The one reading of a message's token counts, for
 // every dialect: `count` reads a count by its name in the dialect's own
 // spelling. A usage that writes none of the counts states none; one that
