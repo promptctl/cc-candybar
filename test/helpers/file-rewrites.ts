@@ -4,13 +4,14 @@ import {
   type Revisions,
   type RewriteRecovery,
 } from "../../src/daemon/file-rewrites";
+import { nothing } from "../../src/utils/nothing";
 import { readTextIfPresent } from "../../src/utils/regular-text";
 
 // The recovery of a batch nobody retries for: a restoration that fails is
 // said by the batch's own outcome, kept nowhere, and guards no file.
 export const NO_RECOVERY: Pick<RewriteRecovery, "holds" | "remember"> = {
   holds: () => false,
-  remember: () => {},
+  remember: nothing,
 };
 
 // What a batch a test publishes by itself hands in beside its files: nothing
@@ -27,4 +28,4 @@ export const NO_HOME = "/nonexistent/this-rig-has-no-home";
 
 // The bar of a rig that draws none: a restoration's standing told there is
 // shown to nobody. The batch's own outcome still says the failure.
-export const NO_BAR: (standing: RestorationStanding) => void = () => {};
+export const NO_BAR: (standing: RestorationStanding) => void = nothing;

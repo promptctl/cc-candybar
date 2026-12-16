@@ -18,6 +18,7 @@ import {
   type SetAside,
   type Unread,
 } from "./foundations/stored-file.js";
+import { nothing } from "../utils/nothing.js";
 import { UndoLog, type UndoFailure } from "../utils/undo-log.js";
 
 export interface FileRewrite {
@@ -90,7 +91,7 @@ export interface Revisions {
 
 // The last publication of a batch whose files are all it publishes: nothing
 // lands after them.
-export const NO_FINISH = (): void => {};
+export const NO_FINISH: () => void = nothing;
 
 interface Restoration extends FileRewrite {
   readonly mode?: number;
