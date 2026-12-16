@@ -2,53 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1131",
-      "ref": "refs/pull/1131/merge",
-      "sha": "bd055975bca5bd87600347c3577b4d80c692de94",
-      "timestamp": "2026-12-16T17:20:53.907Z",
-      "commits": [
-        {
-          "sha": "bd055975bca5bd87600347c3577b4d80c692de94",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T17:19:33Z",
-          "message": "Merge 95ddc7f2f81bee82a99a90da36c6504eae069737 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
-        },
-        {
-          "sha": "95ddc7f2f81bee82a99a90da36c6504eae069737",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:19:24-07:00",
-          "message": "fix(render): bind template clocks once and retain WebKit frames across reflow\n\nAdapt Rich animation functions at registration so existing template evaluation and clock diagnostics keep working. Let the fitted palette own the accepted frame and reinstall it during reflow, including after a temporary collapse. Use Rich's boundaries for WebKit glyph slots and verify both resize sequences against the recorded presentation log.\n"
-        },
-        {
-          "sha": "24ce19fdd9a1222f9a95659cc9eb282a0d29aff4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T07:32:07-07:00",
-          "message": "fix(render): consume the released date, frame and portable rendering APIs\n\nUse @promptctl/go-template-js 0.17.0 with @promptctl/rich-js 0.36.0. Pass the bound frame at evaluation time so shared and nested templates see the right draw. Drop both package patches, the stale peer exception and the local segmentation dependency injection.\n"
-        },
-        {
-          "sha": "3285998555c23184d7e40473ffa5e68ea6f6e54d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T06:55:46-07:00",
-          "message": "fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1129",
       "ref": "refs/pull/1129/merge",
-      "sha": "8c01ac9b09581a1aac70ece2129c91b6509dc72d",
-      "timestamp": "2026-12-16T14:36:20.893Z",
+      "sha": "62a3b7dc841b383ae8f5d4445c1ae8a294e9354f",
+      "timestamp": "2026-12-16T17:23:06.335Z",
       "commits": [
         {
-          "sha": "8c01ac9b09581a1aac70ece2129c91b6509dc72d",
+          "sha": "62a3b7dc841b383ae8f5d4445c1ae8a294e9354f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:34:15Z",
-          "message": "Merge d83fac9f4388dfa136f31bcc316dfcebd0b74c94 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+          "timestamp": "2026-12-16T10:21:35-07:00",
+          "message": "Merge 087eac8ddd7b8bb2885b1463343216d0ea6bedd6 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+        },
+        {
+          "sha": "087eac8ddd7b8bb2885b1463343216d0ea6bedd6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T10:19:04-07:00",
+          "message": "fix(render): let the displaying surface own accepted paint\n\nRemove competing picture receipts. Keep in-process ownership off the wire, consume one glyph measurement in WebKit, and tie terminal hit targets to emitted runs. Derive the handoff budget from physical clearance and seed the choices independently.\n"
         },
         {
           "sha": "d83fac9f4388dfa136f31bcc316dfcebd0b74c94",
@@ -371,6 +342,42 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T19:01:40-07:00",
           "message": "docs(site): build, try and export practical Candybar layouts (candybar-docs-1n9k.mn0)\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1131",
+      "ref": "refs/pull/1131/merge",
+      "sha": "bd055975bca5bd87600347c3577b4d80c692de94",
+      "timestamp": "2026-12-16T17:20:53.907Z",
+      "commits": [
+        {
+          "sha": "bd055975bca5bd87600347c3577b4d80c692de94",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:19:33Z",
+          "message": "Merge 95ddc7f2f81bee82a99a90da36c6504eae069737 into 5c9f1f3d3bb78503a8356b777cadfa5313ec7df1\n"
+        },
+        {
+          "sha": "95ddc7f2f81bee82a99a90da36c6504eae069737",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T10:19:24-07:00",
+          "message": "fix(render): bind template clocks once and retain WebKit frames across reflow\n\nAdapt Rich animation functions at registration so existing template evaluation and clock diagnostics keep working. Let the fitted palette own the accepted frame and reinstall it during reflow, including after a temporary collapse. Use Rich's boundaries for WebKit glyph slots and verify both resize sequences against the recorded presentation log.\n"
+        },
+        {
+          "sha": "24ce19fdd9a1222f9a95659cc9eb282a0d29aff4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T07:32:07-07:00",
+          "message": "fix(render): consume the released date, frame and portable rendering APIs\n\nUse @promptctl/go-template-js 0.17.0 with @promptctl/rich-js 0.36.0. Pass the bound frame at evaluation time so shared and nested templates see the right draw. Drop both package patches, the stale peer exception and the local segmentation dependency injection.\n"
+        },
+        {
+          "sha": "3285998555c23184d7e40473ffa5e68ea6f6e54d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:55:46-07:00",
+          "message": "fix(window): preserve the last painted glyphs across remeasurement\n\nBring the resize fix from a92bb659a forward and force a resize between the recorded spinner paint and its DOM checkpoint. This keeps the replay independent of font and layout timing.\n"
         }
       ]
     },
