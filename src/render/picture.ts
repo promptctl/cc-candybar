@@ -1,6 +1,11 @@
 import { cellLen, graphemes } from "@promptctl/rich-js";
-import type { PanelPaint, PanelRun } from "../bar-window/page-engine.js";
-import { partOf, type Part } from "./part.js";
+import type { PanelFrame } from "../bar-window/panel-protocol.js";
+import { partOf, type Part, type WithParts } from "./part.js";
+
+// [LAW:locality-or-seam] Both hosts use the shared protocol's resolved
+// colours and attributes. In memory a run can also identify its placement.
+export type PanelRow = WithParts<PanelFrame["rows"][number]>;
+export type PanelRun = PanelRow["runs"][number];
 
 // [LAW:one-source-of-truth] The panel draws an underline exactly when
 // the fitted run specifies its style, including under a blank cell.
@@ -16,7 +21,7 @@ export function runColors(run: PanelRun, palette?: Palette) {
   const ink = run.fg ?? palette?.foreground ?? "CanvasText";
   return run.attrs.includes("reverse")
     ? { color: run.bg ?? palette?.background ?? "Canvas", backgroundColor: ink }
-    : { color: ink, backgroundColor: run.bg ?? "transparent" };
+    : { color: ink, backgroundColor: run.bg };
 }
 
 // The decorations CSS draws in currentColor.
@@ -53,8 +58,11 @@ export interface Glyph extends PaintedCell {
   readonly box: Readonly<Rect>;
 }
 
-export interface Picture {
-  readonly units: "cells" | "pixels";
+// [LAW:types-are-the-program] A transition takes its units from the
+// outgoing surface. The other host projects into that space before pairing.
+export type Units = "cells" | "pixels";
+export interface Picture<U extends Units = Units> {
+  readonly units: U;
   readonly lines: ReadonlyArray<readonly Glyph[]>;
 }
 
@@ -71,7 +79,7 @@ export const solid = ({ ink, paper, box }: Glyph): boolean =>
   (ink !== undefined || paper !== undefined) && box.w > 0 && box.h > 0;
 
 // [LAW:carrying-cost] Expand fitted runs only for a consumer of geometry.
-export function pictureOf(rows: PanelPaint["rows"]): Picture {
+export function pictureOf(rows: readonly PanelRow[]): Picture<"cells"> {
   return pictureOfCells(
     rows.map(({ runs }, row) => {
       let offset = 0,
@@ -97,14 +105,12 @@ export function pictureOf(rows: PanelPaint["rows"]): Picture {
 export function pictureOfCells(
   cells: ReadonlyArray<readonly PaintedCell[]>,
   palette?: Palette,
-): Picture {
+): Picture<"cells"> {
   const lines = cells.map((line) =>
     line.map((cell) => {
       const { run, text, from, to } = cell;
       const part = partOf(run);
-      const { color, backgroundColor } = runColors(run, palette);
-      const paper =
-        backgroundColor === "transparent" ? undefined : backgroundColor;
+      const { color, backgroundColor: paper } = runColors(run, palette);
       const ink = run.attrs.includes("conceal")
         ? undefined
         : text.trim()
@@ -131,7 +137,7 @@ export function pictureOfCells(
 export function inPixels(
   picture: Picture,
   extent: (glyph: Glyph) => Rect,
-): Picture {
+): Picture<"pixels"> {
   return {
     units: "pixels",
     lines: picture.lines.map((line) =>

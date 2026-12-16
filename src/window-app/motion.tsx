@@ -3,7 +3,7 @@ import { Oklch } from "@promptctl/rich-js";
 import { ramp, motionContext } from "./paint.js";
 import { signalChanged, type WebMotion } from "../bar-window/motion.js";
 import { motionOf } from "../render/part.js";
-import type { PanelRun } from "../bar-window/page-engine.js";
+import type { PanelRun } from "../render/picture.js";
 
 import type { Rect } from "../render/picture.js";
 import { TRACE_MS, traceCall } from "./tool-trace.js";

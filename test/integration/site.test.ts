@@ -657,7 +657,7 @@ test("motion and Inspect use the same committed xterm columns, including the ove
       runs:[{text,clickable:true,attrs:[],[part]:{kind:"body",key:String(index)}}]
     }));
     const repeated=await write({lines:[edge],fragments:[edge],ansi:()=>"1234567xx界\\n"});
-    assert.deepEqual(edge.map(group=>repeated.map.boxes.get(group).width),[7,0,1,0]);
+    assert.deepEqual(edge.map(group=>repeated.map.boxes.get(group)?.width),[7,undefined,1,undefined]);
     assert.equal(repeated.picture.lines[0].at(-1).part.key,"2");
     assert.equal(repeated.picture.lines[0].at(-1).offset,7);
     for(const [texts,ansi,shown] of [
@@ -803,7 +803,9 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(reserved-1),"next lin!e");
       assert.ok(all().includes(trace));
       assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
-      assert.equal(hitMap(term,grid,web,reserved).boxes,undefined);
+      const windowMap=hitMap(term,grid,web,reserved);
+      assert.equal(windowMap.boxes,undefined);
+      assert.equal(windowMap.measure,undefined);
       const refreshed={...web};
       const update=waitForFrame(display=>display===refreshed);
       shell.draw({width:cols,display:refreshed,time:null});

@@ -26,6 +26,7 @@ import {
   type Delivery,
   type RendererParts,
 } from "./draw-bar.js";
+import type { LocalDisplay } from "../dsl/render.js";
 import { observeTransition } from "./settings-presentation.js";
 import { TurnTime } from "./turn-time.js";
 import { TurnLog } from "./turn-log.js";
@@ -744,16 +745,19 @@ export type WindowReader = (
   readings: Parameters<typeof windowFrame>[2],
   pointer: Parameters<typeof windowFrame>[3],
 ) => ReturnType<typeof windowFrame>;
+export interface AttachedDisplay extends LocalDisplay {
+  readonly attach: (read: WindowReader) => void;
+}
+
 export function mainRendererOf(
   boot: RendererBoot,
-  attached?: (read: WindowReader) => void,
+  display?: AttachedDisplay,
   settingsChanged?: DaemonVerbContext["settingsChanged"],
-  traceRuns?: RendererParts["traceRuns"],
 ): RendererConstruction {
   try {
     return {
       kind: "built",
-      renderer: build(bootedOf(boot), attached, settingsChanged, traceRuns),
+      renderer: build(bootedOf(boot), display, settingsChanged),
     };
   } catch (thrown) {
     return { kind: "refused", failure: rendererFailureOf(thrown) };
@@ -799,9 +803,8 @@ function bootedOf(boot: RendererBoot): Booted {
 
 function build(
   booted: Booted,
-  attached?: (read: WindowReader) => void,
+  display?: AttachedDisplay,
   settingsChanged?: DaemonVerbContext["settingsChanged"],
-  traceRuns?: RendererParts["traceRuns"],
 ): Renderer {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
@@ -921,7 +924,7 @@ function build(
     periods: FEED_PERIODS,
   });
   const parts: RendererParts = {
-    traceRuns,
+    display,
     time,
     sessionState: edits.view,
     renderCache,
@@ -933,7 +936,7 @@ function build(
     settingsTransactions: booted.settingsTransactions,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
-  attached?.((session, readings, pointer) =>
+  display?.attach((session, readings, pointer) =>
     windowFrame(parts, session, readings, pointer),
   );
   const verbCtx: DaemonVerbContext = {

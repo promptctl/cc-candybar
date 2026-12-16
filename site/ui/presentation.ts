@@ -1,5 +1,5 @@
 import { nextAnimationSchedule } from "../../src/window-app/animation-scheduler";
-import { runColors } from "../../src/render/picture";
+import { cssColors } from "../../src/window-app/rows";
 import type { Player } from "./player";
 import type { Display } from "../guide-api";
 
@@ -13,7 +13,7 @@ export function presentWindow(bar: HTMLElement, view: NonNullable<Display["windo
     if (runs.length !== spans.length || runs.some((run, i) => run.text !== spans[i]!.textContent))
       return false;
     runs.forEach((run, i) => {
-      const { color, backgroundColor } = runColors(run);
+      const { color, backgroundColor } = cssColors(run);
       const { style } = spans[i]!;
       style.setProperty("--fg", color);
       style.setProperty("--bg", backgroundColor);

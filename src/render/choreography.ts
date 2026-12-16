@@ -1,6 +1,6 @@
 import { EASES } from "@promptctl/rich-js";
 import { keyedSeed, mixSeed } from "../utils/seed.js";
-import type { Picture, Rect } from "./picture.js";
+import type { Picture, Rect, Units } from "./picture.js";
 import {
   changingSections,
   intersection,
@@ -54,6 +54,12 @@ const gapMin = 20,
   gapMax = 120;
 const waveSpan = latestStart - windupMax - breakMax - gapMax;
 const overlap = 16;
+// [LAW:one-source-of-truth] The final independent break must accommodate
+// the last blocker, the same gap as any other arrival, and visible overlap.
+const tail = breakMax - breakMin - gapMin - overlap;
+if (tail < 0)
+  throw new Error("Rupture timing cannot fit both clearance and overlap");
+const gapAfter = (seed: number) => pick(seed, "gap", gapMin, gapMax);
 
 // [LAW:one-type-per-behavior] Both directions use the same integrated
 // speed ramp. Only their easing and the presence of solid paint differ.
@@ -211,9 +217,9 @@ function strike(outgoing: Section[], incoming: Section[], seed: number) {
 // [LAW:types-are-the-program] Omit replace for a full switch, even between
 // identical labels. A set specifies which stationary placements to replay.
 // Added, removed and displaced paint always participates.
-export function choreograph(
-  before: Picture,
-  after: Picture,
+export function choreograph<U extends Units>(
+  before: Picture<U>,
+  after: Picture<NoInfer<U>>,
   seed: number,
   replace: Replacement = "all",
 ): Choreography {
@@ -237,7 +243,6 @@ export function choreograph(
   // bar. Its final blocker may strike AFTER the last independent exit.
   // Compress just that tail so even the shortest break, gap and overlap
   // fit in the independent section's longest break. Keep distance order.
-  const tail = breakMax - breakMin - gapMin - overlap;
   function impact(delay: number) {
     if (!independent || !blocked || independent.delay >= waveSpan - tail)
       return windup + delay;
@@ -254,7 +259,7 @@ export function choreograph(
       : Infinity;
   const gap = outgoing.length
     ? Math.min(
-        pick(seed, "gap", 40, gapMax),
+        gapAfter(seed),
         opening - (blocked ? impact(blocked.delay) + breakMin : 0),
       )
     : 0;
@@ -294,7 +299,7 @@ export function choreograph(
     );
     const start = Math.max(
       startAt + group.delay,
-      clear > firstClear ? clear + pick(group.seed, "gap", 40, gapMax) : 0,
+      clear > firstClear ? clear + gapAfter(group.seed) : 0,
     );
     const end = start + pick(group.seed, "gather", 510, approachMax);
     const impact = end - pick(group.seed, "lock", 50, 85);

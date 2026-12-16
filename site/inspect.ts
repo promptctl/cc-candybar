@@ -10,7 +10,7 @@ import { SEGMENT_TEMPLATE_FIELDS } from "../src/config/loader/plugins";
 import { declaredVariables, templateActionRefs, templateHelperCalls } from "../src/config/loader/refs";
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { valueReads } from "../src/config/loader/value-reads";
-import type { DrawSelection } from "../src/dsl/render";
+import type { LocalDisplay } from "../src/dsl/render";
 import type { Frame, Run } from "../src/render/frame";
 import type { Cell, Fragment, Plugin, Reading } from "./guide-api";
 import { loadSnapshot } from "../src/config/dsl-loader";
@@ -65,7 +65,7 @@ export function sameOrigins(before: Frame<string>, after: Frame<string>) {
   );
 }
 
-export const traceRuns: NonNullable<DrawSelection["traceRuns"]> = (config, nodes) => {
+export const traceRuns: NonNullable<LocalDisplay["traceRuns"]> = (config, nodes) => {
   const byId = new Map(nodes.map((node) => [node.placement.id, node]));
   return (id) => {
     const node = byId.get(id);

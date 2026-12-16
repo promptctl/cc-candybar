@@ -92,7 +92,8 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
           start ??= span.from;
           end = span.to;
         }
-        const rect = extent(y, start ?? end, end);
+        if (start === undefined) continue;
+        const rect = extent(y, start, end);
         boxes.set(group, { left: rect.x, width: rect.w, top: rect.y, height: rect.h });
       }
     }
@@ -102,9 +103,9 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   return {
     display,
     visible,
-    measure() {
-      return inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to));
-    },
+    // Xterm reserves the window's rows. Only the DOM can measure that paint.
+    measure: display.window ? undefined : () =>
+      inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to)),
     boxes: display.window ? undefined : boxes,
     style: {
       // [LAW:one-source-of-truth] Both axes are relative to the pane's

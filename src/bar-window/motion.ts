@@ -10,8 +10,8 @@ export interface WebMotion {
     | { kind: "fill"; fraction: number }
     | { kind: "flow"; beat: number };
 }
-// [LAW:one-source-of-truth] Sample counts may change while the observed
-// outcome holds. A different named signal starts a new baseline.
+// [LAW:one-source-of-truth] The author chooses which reading to track.
+// A different named signal starts a new baseline.
 export function signalChanged(
   before: WebMotion["signal"],
   after: WebMotion["signal"],

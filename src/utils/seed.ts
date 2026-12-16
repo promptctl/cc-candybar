@@ -1,9 +1,19 @@
-// [LAW:one-source-of-truth] Key a choice by identity so regrouping or
-// reordering its neighbours cannot change the seed it receives.
+// [LAW:one-source-of-truth] Keep the established sequences reproducible.
+// Settings mix one code point at a time. Noise phases and the site's
+// cache keys have always mixed UTF-16 units, including both surrogate halves.
+const fnvStep = (hash: number, unit: number) =>
+  Math.imul(hash ^ unit, 0x01000193);
+
 export function keyedSeed(seed: number, key: string): number {
-  for (const char of key)
-    seed = Math.imul(seed ^ char.codePointAt(0)!, 16777619);
+  for (const char of key) seed = fnvStep(seed, char.codePointAt(0)!);
   return seed >>> 0;
+}
+
+export function textHash(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++)
+    hash = fnvStep(hash, text.charCodeAt(i));
+  return hash >>> 0;
 }
 
 export function mixSeed(seed: number): number {

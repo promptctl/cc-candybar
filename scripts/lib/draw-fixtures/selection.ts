@@ -35,6 +35,7 @@ export type RenderSelection = Omit<
 // `drawingRenderer` names for a session no lane follows; and one holding no
 // effect memory draws with a fresh one, the effect's calm first frame.
 export const drawnSelection = (selection: RenderSelection): DrawSelection => ({
+  display: {},
   ...selection,
   drawingRenderer:
     selection.drawingRenderer ??

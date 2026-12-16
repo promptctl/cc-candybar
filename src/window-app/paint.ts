@@ -1,6 +1,11 @@
-import { needsCurrentColor, pictureOf, runColors } from "../render/picture.js";
+import {
+  needsCurrentColor,
+  pictureOf,
+  runColors,
+  type PanelRun,
+} from "../render/picture.js";
 import { cellLen, graphemes } from "@promptctl/rich-js";
-import type { PanelPaint, PanelRun } from "../bar-window/page-engine.js";
+import type { PanelPaint } from "../bar-window/page-engine.js";
 
 import { colorStops } from "./motion-ink.js";
 import { measureBar } from "./geometry.js";
@@ -41,7 +46,7 @@ export function glyphs(value: string) {
   });
 }
 
-type CanvasDocument = Document & {
+export type CanvasDocument = Document & {
   getCSSCanvasContext?(
     type: "2d",
     name: string,
@@ -201,15 +206,15 @@ function measure(
         if (!glyph || glyph.text !== original) return;
         const width = glyph.to - glyph.from;
         if (width < 1) return;
-        const { x: left, w } = glyph.box;
-        const prior = edges[column];
+        const { x: left, w } = glyph.advance;
+        const prior = edges[glyph.from];
         if (prior !== undefined && Math.abs(prior - left) > 1) return;
         // The continuation of a wide character can show two narrow glyphs.
         for (let n = 0; n <= width; n++)
-          edges[column + n] = left + (w * n) / width;
-        column += width;
+          edges[glyph.from + n] = left + (w * n) / width;
+        column = glyph.to;
         text += original;
-        columns.set(text.length, column);
+        columns.set(glyph.offset + original.length, glyph.to);
         slots.push({
           node,
           element: slot,
@@ -393,7 +398,7 @@ export function preparePalette(
           index++;
         const { color, backgroundColor } = runColors(run);
         const currentColorSensitive = needsCurrentColor(run);
-        if (backgroundColor !== "transparent")
+        if (backgroundColor !== undefined)
           paper.fillStyle = resolve(backgroundColor);
         let paperFrom = from;
         for (let i = index; i < position.runs.length; i++) {
@@ -404,7 +409,7 @@ export function preparePalette(
           if (currentColorSensitive && color !== placed.foreground)
             return false;
           const paperTo = Math.min(placed.until, to);
-          if (backgroundColor !== "transparent") {
+          if (backgroundColor !== undefined) {
             const x = snap(position.edges[paperFrom]!);
             const y = snap(Math.max(placed.top, position.top));
             paper.fillRect(

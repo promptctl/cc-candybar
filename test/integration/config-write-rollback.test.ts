@@ -186,7 +186,7 @@ test("a refused session-layer write restores the shared layer before retry", asy
         }
         return output;
       },
-    }), undefined, read => { view = read; }),
+    }), undefined, { attach: read => { view = read; } }),
     sessionStorage: () => ({
       config: {
         ...storage,

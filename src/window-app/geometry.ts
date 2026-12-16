@@ -1,17 +1,15 @@
-import {
-  inPixels,
-  type Glyph,
-  type Picture,
-  type Rect,
-} from "../render/picture.js";
+import type { Glyph, Picture, Rect } from "../render/picture.js";
+
+// [LAW:domain-language] An edge clips visible material, never the font's
+// advance. The painter can still write two separate colours into a wide slot.
+interface MeasuredGlyph extends Glyph {
+  readonly advance: Pick<Rect, "x" | "w">;
+}
 
 // [LAW:one-source-of-truth] Fitted runs can split inside a link or change
 // colour without changing the text. Ranges follow WebKit's font advances
 // across those boundaries, including fallback fonts for wide glyphs.
-export function measureBar(
-  bar: HTMLElement,
-  picture: Picture,
-): Picture | undefined {
+export function measureBar(bar: HTMLElement, picture: Picture<"cells">) {
   const doc = bar.ownerDocument;
   const base = bar.getBoundingClientRect();
   const range = doc.createRange();
@@ -19,7 +17,7 @@ export function measureBar(
   // [LAW:parse-dont-validate] A stale DOM cannot supply this picture's
   // coordinates. The painter reports an unmeasured palette to its host.
   if (lines.length !== picture.lines.length) return;
-  const rows: Array<(glyph: Glyph) => Rect> = [];
+  const rows: MeasuredGlyph[][] = [];
   for (const [y, glyphs] of picture.lines.entries()) {
     const line = lines[y]!;
     if (line.textContent !== glyphs.map((g) => g.text).join("")) return;
@@ -42,20 +40,27 @@ export function measureBar(
         throw new Error("The displayed bar ended before its fitted glyphs");
       return [node, at - start];
     }
-    rows.push((glyph: Glyph) => {
+    const measured: MeasuredGlyph[] = [];
+    // The walker advances in text order, including across styled spans.
+    for (const glyph of glyphs) {
       range.setStart(...boundary(glyph.offset));
       // The final code unit belongs to this glyph even at a span boundary.
       const [last, index] = boundary(glyph.offset + glyph.text.length - 1);
       range.setEnd(last, index + 1);
       const box = range.getBoundingClientRect();
       const x = Math.min(right, Math.max(left, box.left));
-      return {
-        x: x - base.left,
-        y: top - base.top,
-        w: Math.max(0, Math.min(right, box.right) - x),
-        h: height,
-      };
-    });
+      measured.push({
+        ...glyph,
+        advance: { x: box.left - base.left, w: box.width },
+        box: {
+          x: x - base.left,
+          y: top - base.top,
+          w: Math.max(0, Math.min(right, box.right) - x),
+          h: height,
+        },
+      });
+    }
+    rows.push(measured);
   }
-  return inPixels(picture, (glyph) => rows[glyph.row]!(glyph));
+  return { units: "pixels", lines: rows } as const;
 }

@@ -1,5 +1,11 @@
 import type { Part } from "./part.js";
-import { solid, type Glyph, type Picture, type Rect } from "./picture.js";
+import {
+  solid,
+  type Glyph,
+  type Picture,
+  type Rect,
+  type Units,
+} from "./picture.js";
 
 // [LAW:types-are-the-program] A diagnostic or handoff has real paint, but
 // no placement identity. It moves as a single anonymous section.
@@ -144,15 +150,11 @@ function retained(
 
 export type Replacement = "all" | ReadonlySet<string>;
 
-export function changingSections(
-  before: Picture,
-  after: Picture,
+export function changingSections<U extends Units>(
+  before: Picture<U>,
+  after: Picture<NoInfer<U>>,
   replace: Replacement,
 ) {
-  // [LAW:parse-dont-validate] The host projects both sides onto the same
-  // display space before comparing a terminal bar with a browser bar.
-  if (before.units !== after.units)
-    throw new Error("Cannot compare terminal cells with pixels");
   const stays =
     replace === "all" ? () => false : retained(before, after, replace);
   function owner(part?: Part): Owner {

@@ -170,7 +170,7 @@ function preview(configDir = CLAUDE_DIR) {
       }
       return { ...result, subscriptions: { ...result.subscriptions, lanes: {} } };
     },
-  }), undefined, reader => { read = reader; }, traceRuns);
+  }), undefined, { attach: reader => { read = reader; }, traceRuns });
   const pageDaemon = createDaemon({
     region: systemRegion(),
     ...adapters,

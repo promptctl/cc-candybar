@@ -1,6 +1,6 @@
 // [LAW:one-way-deps] The browser view needs the drawn cells and controls, never
 // the host's Node types or the virtual filesystem that supplies them.
-import type { PanelRun } from "../src/bar-window/page-engine";
+import type { PanelRun } from "../src/render/picture";
 import type { LiveSource, Observation } from "./activity";
 
 type Catalog = typeof import("./catalog.json");

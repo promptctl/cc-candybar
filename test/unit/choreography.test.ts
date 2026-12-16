@@ -30,7 +30,7 @@ const bar = (...lines: string[]) =>
     })),
   );
 
-function offset(bar: Picture, dx: number, dy: number): Picture {
+function offset(bar: Picture, dx: number, dy: number) {
   return inPixels(bar, ({ box }) => ({ ...box, x: box.x + dx, y: box.y + dy }));
 }
 
@@ -103,7 +103,8 @@ test("empty start, exit only and a no-op have no phantom activity", () => {
 test("only positive-area overlaps block, even across fractional rows in measured coordinates", () => {
   const old = offset(bar("a"), 0, 0);
   const next = offset(bar(".b"), 0, 0);
-  expect(() => choreograph(old, bar(".b"), 3)).toThrow(/cells with pixels/);
+  // @ts-expect-error Only measured pixels can replace measured pixels.
+  void (() => choreograph(old, bar(".b"), 3));
   const touching = choreograph(old, next, 3);
   expect(keysAt(touching, 0)).toEqual(["a"]);
   expect(keysAt(touching, entrances(touching)[0]!.start)).toEqual(["a", "b"]);

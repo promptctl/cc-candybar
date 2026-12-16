@@ -14,8 +14,7 @@ export type Part =
 // [LAW:locality-or-seam] Renderer and host can be bundled separately. Enumerable symbols pass
 // through link publication and are omitted by JSON.
 export const partKey = Symbol.for("cc-candybar.window.part");
-// [LAW:types-are-the-program] Only fitted material has a placement. Plain
-// diagnostic text and decoded wire runs have none.
+// Plain diagnostic text and decoded wire runs have no fitted placement.
 export interface FittedRun {
   readonly [partKey]?: Part;
 }
