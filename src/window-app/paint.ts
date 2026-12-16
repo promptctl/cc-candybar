@@ -1,3 +1,5 @@
+import { runColors } from "../render/picture.js";
+export { runColors } from "../render/picture.js";
 import { cellLen } from "@promptctl/rich-js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 
@@ -24,16 +26,6 @@ export type Run = PanelPaint["rows"][number]["runs"][number];
 
 // [LAW:one-source-of-truth] A run is underlined when the wire names a style.
 export const isUnderlined = (run: Run): boolean => run.underline !== undefined;
-
-// [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
-export function runColors(run: Run) {
-  return run.attrs.includes("reverse")
-    ? { color: run.bg ?? "Canvas", backgroundColor: run.fg ?? "CanvasText" }
-    : {
-        color: run.fg ?? "CanvasText",
-        backgroundColor: run.bg ?? "transparent",
-      };
-}
 
 const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;

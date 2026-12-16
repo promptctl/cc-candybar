@@ -9,6 +9,7 @@
 // placements a transition compares with or replays as it dissolves.
 
 import { signalChanged, type WebMotion } from "../bar-window/motion.js";
+import type { PlacementIdentity } from "../config/placement-identity.js";
 import {
   Animation,
   DEFAULT_TERMINAL_THEME,
@@ -52,9 +53,8 @@ import type {
 // (`LaidCell.placement`). Its id keys the clock of the placement's own effect
 // and of its fade; its effect is the bar's (`FOLLOW_BAR`) or its own — `none`
 // included, a still cell on a moving bar; its ground is what it fades in from.
-export interface CellPlacement extends PlacementEndcaps {
+export interface CellPlacement extends PlacementEndcaps, PlacementIdentity {
   readonly motion?: WebMotion;
-  readonly id: string;
   readonly effect: PlacementEffect;
   // [LAW:one-source-of-truth] The placement's palette's `background`
   // (`groundOf`): the stand-in its `bg: "none"` cells' `{{ bgOf }}` answers

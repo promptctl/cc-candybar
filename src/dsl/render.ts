@@ -70,13 +70,12 @@ import {
   stripSeamCols,
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
-import type { Frame, runOf } from "../render/frame.js";
+import type { Frame } from "../render/frame.js";
 import {
   wornBy,
   type MenuFlash,
   type MotionLeft,
   type MotionSource,
-  type RowItem,
   type RowKind,
 } from "../render/effect.js";
 import {
@@ -143,7 +142,8 @@ import {
   createActiveSegmentRef,
   type ActiveSegmentRef,
 } from "../render/active-segment.js";
-import { webMotionFuncs, withMotion } from "../render/web-motion.js";
+import { webMotionFuncs } from "../render/web-motion.js";
+import { fittedRuns } from "../render/fitted-runs.js";
 import { segmentColorFuncs } from "../render/segment-color.js";
 import { variableScopes, type VarScope } from "./variable-scope.js";
 import {
@@ -1262,7 +1262,7 @@ export type DrawSelection = Pick<
   readonly traceRuns?: (
     config: ValidatedConfig,
     nodes: readonly CompiledSegmentNode[],
-  ) => (items: readonly RowItem[]) => typeof runOf;
+  ) => (id: string) => Readonly<Record<symbol, unknown>> | undefined;
   readonly settingsAnimation?: boolean;
   readonly settingsHold?: ClockReads;
   readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
@@ -1632,7 +1632,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
-        withMotion(items, clock, trace?.(items)),
+        fittedRuns(items, clock, trace),
       );
       return {
         ...drawn,

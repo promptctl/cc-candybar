@@ -564,7 +564,7 @@ function copyCandidate(
     by,
     target: view.presentationTargets[by],
     frame: {
-      layout: { record: drawn.memory.record, segments: drawn.segments },
+      layout: { rows: drawn.frame.rows, record: drawn.memory.record, segments: drawn.segments },
       motion: drawn.memory.motion,
       diagnostics: frameWarnings([], []),
       copies: new Map([["7", text]]),

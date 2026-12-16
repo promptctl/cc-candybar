@@ -1,0 +1,91 @@
+import { buildRig } from "../helpers/rig";
+import { panelRows } from "../../src/bar-window/panel-rows";
+import { placementOfKeyScope } from "../../src/config/placement-identity";
+import { comparePictures, pictureOf } from "../../src/render/picture";
+import { textOf } from "../../src/render/frame";
+
+const source = `{
+  segments: {
+    badge: { template: 'é{{ link "https://example.org/" "界" }}', bg: '#a42460' },
+    prose: { template: 'a longer line that will wrap here', bg: '#387484' },
+  },
+  root: { v: [{h: [{seg:"badge", id:"a"}, {seg:"badge", id:"b"}, "prose"]}] }
+}`;
+
+const custom = (key: string) =>
+  !placementOfKeyScope(key)?.id.startsWith("candybar.");
+
+test.each(["powerline", "plain"] as const)(
+  "fitted %s joins, cell widths and independent links survive publication",
+  (endcaps) => {
+    const rig = buildRig({ source });
+    for (const width of [18, 64]) {
+      const { frame } = rig.draw({ opts: { width, padding: 1, endcaps } });
+      const rows = panelRows(frame);
+      const picture = pictureOf(rows);
+      const [a, b, prose] = [...picture.placements.keys()].filter(custom);
+      expect(
+        [...picture.placements.keys()]
+          .filter(custom)
+          .map((key) => placementOfKeyScope(key)?.id),
+      ).toEqual(["a", "b", "prose"]);
+      expect(
+        picture.lines
+          .map((line) => line.map((g) => g.text).join(""))
+          .join("\n"),
+      ).toBe(textOf(frame));
+      expect(picture.placements.get(prose!)!.spans.length > 1).toBe(
+        width === 18,
+      );
+      for (const key of [a, b]) {
+        const body = picture.placements
+          .get(key!)!
+          .glyphs.filter((g) => g.part?.kind === "body");
+        expect(
+          body.map((g) => [g.text, g.to - g.from, g.run.clickable]),
+        ).toEqual([
+          [" ", 1, false],
+          ["é", 1, false],
+          ["界", 2, true],
+          [" ", 1, false],
+        ]);
+        expect(body[0]?.ink).toBeUndefined();
+        expect(body[0]?.paper).toBe("#a42460");
+      }
+      const shared = picture.placements
+        .get(a!)!
+        .glyphs.filter((g) => g.part?.kind === "join" && g.part.right === b);
+      // At 18 columns the plain separator pushes the second badge to the
+      // next line. The join must not bridge that physical break.
+      const expected =
+        endcaps === "powerline" ? "\ue0b0" : width === 18 ? "" : " | ";
+      expect(shared.map((g) => g.text).join("")).toBe(expected);
+      for (const g of shared)
+        expect(picture.placements.get(b!)!.glyphs).toContain(g);
+      expect(pictureOf(JSON.parse(JSON.stringify(rows))).placements.size).toBe(
+        0,
+      );
+    }
+  },
+);
+
+test("same-space replacement, translation and resize use placement identity independently", () => {
+  const draw = (input: string) =>
+    pictureOf(
+      panelRows(
+        buildRig({ source: input }).draw({ opts: { endcaps: "plain" } }).frame,
+      ),
+    );
+  const changes = comparePictures(
+    draw(source),
+    draw(source.replace('id:"a"', 'id:"new"').replace("é", "wide")),
+  ).filter((c) => custom(c.key));
+  expect(changes.map((c) => [placementOfKeyScope(c.key)?.id, c.kind])).toEqual([
+    ["a", "removed"],
+    ["b", "retained"],
+    ["prose", "retained"],
+    ["new", "added"],
+  ]);
+  expect(changes[1]).toMatchObject({ moved: true, resized: true });
+  expect(changes[2]).toMatchObject({ moved: true, resized: false });
+});

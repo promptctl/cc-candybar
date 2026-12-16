@@ -494,7 +494,7 @@ async function display(size: Size) {
         const at = instantAt(page.world.clock);
         const next = view.sample?.(at);
         if (!next) return;
-        return { rows: panelRows(next), nextChangeMs: (next.nextChange-at)*1000 };
+        return { rows: panelRows(next), nextChangeMs: (next.nextChange-at)*1000, commit: next.commit };
       },
     }
   };

@@ -44,6 +44,7 @@ import { partsOf } from "../dsl/parts.js";
 import {
   drawDsl,
   type DrawSelection,
+  type PaintSample,
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
@@ -181,7 +182,7 @@ export function windowFrame(
   pointer: Pointer,
 ): {
   frame: Frame;
-  sample?: SceneSample;
+  sample?: (at: Instant) => (PaintSample & { commit(): void }) | undefined;
   commit(shown?: (events: readonly DaemonEvent[]) => void): void;
 } | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
@@ -201,10 +202,22 @@ export function windowFrame(
       pointer,
       true,
     );
-    const order = parts.renderCache.presentations.nextOrder();
+    const presentations = parts.renderCache.presentations;
+    const order = presentations.nextOrder();
     return {
       frame: drawn.body,
-      sample,
+      sample:
+        sample &&
+        ((at) => {
+          const painted = sample(at);
+          if (!painted) return;
+          const paint = presentations.nextOrder();
+          return {
+            ...painted,
+            commit: () =>
+              presentations.acceptPaint(session, order, paint, painted.rows),
+          };
+        }),
       // The panel accepts the frame after this draw returns. A new clock
       // checkpoint can wake the feed, which reads the accepted frame's tick.
       commit: (shown) =>
@@ -1203,6 +1216,7 @@ export function drawRender(
       frame: {
         config,
         layout: {
+          rows: body.rows,
           record: memory.record,
           segments,
           feedScene,

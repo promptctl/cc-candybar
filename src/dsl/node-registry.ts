@@ -916,7 +916,7 @@ function drawSegment(
     // cells), and every one fades in from its palette's ground when the
     // placement appears.
     const placement = {
-      id: node.placement.id,
+      ...node.placement,
       effect: node.shownSettings.effect,
       seam: node.shownSettings[QUALIFIED_LOOK.seam],
       leftEndcap: node.shownSettings.leftEndcap,
@@ -1260,7 +1260,7 @@ function brokenSegment(
           // failure it reports may be the read of this placement's own
           // settings.
           placement: {
-            id: node.placement.id,
+            ...node.placement,
             effect: FOLLOW_BAR,
             ground: groundOf(ctx.palette),
             leftEndcap: FOLLOW_BAR,

@@ -2,6 +2,7 @@ import type { Drawing } from "../config/lanes.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { RenderedLine } from "../dsl/node-registry.js";
 import type { DrawnFrame } from "../dsl/render.js";
+import type { Frame } from "../render/frame.js";
 import {
   sameClock,
   type SettingsTransition,
@@ -28,6 +29,7 @@ const SURFACES: readonly DrawSurface[] = ["request", "feed"];
 const MAX_SESSIONS = 256;
 
 export interface FrameLayout {
+  readonly rows: Frame["rows"];
   readonly feedScene?: FeedScene;
   readonly record: DrawnFrame["memory"]["record"];
   readonly segments: ReadonlyMap<string, readonly RichText[]>;
@@ -58,6 +60,7 @@ interface AcceptedFrame extends Omit<
   "layout" | "copies" | "motion" | "menu"
 > {
   readonly id: number;
+  readonly paint?: number;
   readonly target: symbol;
   // Once its view retires, keep presentation facts that do not hold a layout.
   readonly layout: FrameLayout | null;
@@ -204,6 +207,32 @@ export class PresentedFrames {
 
   private on(session: SessionId, by: DrawSurface): AcceptedFrame | undefined {
     return this.sessions.get(session)?.surfaces[by];
+  }
+
+  // [LAW:no-ambient-temporal-coupling] The painter borrows the fitted feed
+  // frame. Only a successful paint of that same frame can change its ink.
+  acceptPaint(
+    session: SessionId,
+    base: number,
+    paint: number,
+    rows: Frame["rows"],
+  ): void {
+    const prior = this.sessions.get(session);
+    const feed = prior?.surfaces.feed;
+    if (
+      !prior ||
+      !feed?.layout ||
+      feed.id !== base ||
+      paint <= (feed.paint ?? base)
+    )
+      return;
+    this.sessions.set(session, {
+      ...prior,
+      surfaces: {
+        ...prior.surfaces,
+        feed: { ...feed, paint, layout: { ...feed.layout, rows } },
+      },
+    });
   }
 
   layout(

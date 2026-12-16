@@ -28,6 +28,7 @@ export function presentWindow(bar: HTMLElement, view: NonNullable<Display["windo
       style.setProperty("--bg", backgroundColor);
     });
     bar.classList.add("sampled");
+    frame.commit?.();
     schedule(frame.nextChangeMs);
   }
   function schedule(delay: number) {

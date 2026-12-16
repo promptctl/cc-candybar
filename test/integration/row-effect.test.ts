@@ -300,6 +300,8 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
         effect: "bar" as const,
         leftEndcap: "bar" as const,
         rightEndcap: "bar" as const,
+        preset: "test",
+        segment: "label",
         ground: lights[0]!,
         light: lights[i % lights.length]!,
       },

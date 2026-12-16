@@ -302,6 +302,8 @@ function sameLayoutOptions(
 function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
   return (
     a.id === b.id &&
+    a.segment === b.segment &&
+    a.preset === b.preset &&
     a.effect === b.effect &&
     a.ground === b.ground &&
     a.light === b.light &&
