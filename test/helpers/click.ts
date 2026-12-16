@@ -81,7 +81,12 @@ import { gated } from "./gates";
 import type { ActionDecl } from "../../src/config/action";
 import { instantAt, tickAt } from "../../src/utils/instant";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { RewriteRecovery, writeConfigFile } from "../../src/daemon/file-rewrites";
+import {
+  NO_FINISH,
+  RewriteRecovery,
+  writeConfigFile,
+} from "../../src/daemon/file-rewrites";
+import { NO_RECOVERY } from "./file-rewrites";
 import { heldClock } from "./held-clock";
 import { missing, NO_CONFIGS } from "./renderers";
 
@@ -255,6 +260,9 @@ class LandingAtOnce extends ConfigWrites {
         said: () => {},
       },
       this.places,
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
     );
     if ("files" in landed && landed.files.length) this.landed();
     const outcome = configEffectOutcome(landed);

@@ -83,7 +83,11 @@ import {
   type ConfigLanding,
 } from "./effect-interpreter.js";
 import type { RendererStores } from "./session-stores.js";
-import type { RewriteRecovery, WriteConfigFile } from "./file-rewrites.js";
+import {
+  NO_FINISH,
+  type RewriteRecovery,
+  type WriteConfigFile,
+} from "./file-rewrites.js";
 import { outlives, type HostAct, type HostOutcome } from "./acts.js";
 import type { RequestedRun, RunAct } from "./foundations/run-authorization.js";
 import type { RunEvidence } from "../click/wire.js";
@@ -761,7 +765,7 @@ export function rendererHost(
     let sessionConfig: { text: string | null } | undefined;
     const landed = stages.time("land", (): ConfigLanding => {
       const [commit, ...others] = commits;
-      if (commit === undefined) return landConfig(changes, answers, () => {});
+      if (commit === undefined) return landConfig(changes, answers, NO_FINISH);
       // [LAW:single-enforcer] A settings commit is its click's session's, one
       // per turn: each way a turn breaks that is refused by its own reason.
       if (others.length > 0)

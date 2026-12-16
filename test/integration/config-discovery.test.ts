@@ -52,7 +52,8 @@ import { withRegularTextFile } from "../../src/utils/regular-text";
 import { ConfigText } from "../../src/daemon/config-discovery/config-text";
 import { performChanges } from "../../src/daemon/effect-interpreter";
 import { NO_ANSWERS } from "../helpers/trust-book";
-import { writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_FINISH, writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_RECOVERY } from "../helpers/file-rewrites";
 import { diffChanges } from "../../src/config/config-changes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { ConfigChange, EffectId } from "../../src/renderer-interface/interface";
@@ -1055,6 +1056,9 @@ test("the two renderers and an answer written through the host read each book re
       said: () => {},
     },
     worker,
+    writeConfigFile,
+    NO_FINISH,
+    NO_RECOVERY,
   );
   expect(result).toEqual({ kind: "ok", files: [book], reports: [] });
   // The same fresh observation supplies both the plan and the rollback bytes.
@@ -1105,6 +1109,8 @@ test("an unrestored write reaches a directory alias but leaves a different hardl
       if (text === initial) throw new Error("restore refused");
       writeConfigFile(at, text);
     },
+    NO_FINISH,
+    NO_RECOVERY,
   );
   if (outcome.kind !== "incomplete") throw new Error(JSON.stringify(outcome));
   expect(writer.landed(outcome.files)).toEqual([writerOrigin]);
@@ -1142,6 +1148,8 @@ test("a batch composes disjoint edits addressed through two names of one directo
       published.push(target);
       writeConfigFile(target, text);
     },
+    NO_FINISH,
+    NO_RECOVERY,
   );
   expect(fs.readFileSync(direct.file, "utf8")).toBe(changePadding(separator));
   expect(result).toEqual({ kind: "ok", files: [file], reports: [] });
@@ -1187,7 +1195,14 @@ test.each([
 
     const current = edited ? initial.replace('" "', '" | "') : initial;
     if (edited) fs.writeFileSync(file, current);
-    const landed = performChanges([paddingEdit(origin, initial)], NO_ANSWERS, second);
+    const landed = performChanges(
+      [paddingEdit(origin, initial)],
+      NO_ANSWERS,
+      second,
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
+    );
     expect(landed).toEqual({ kind: "ok", files: [file], reports: [] });
     expect(opens).toEqual([file, file]);
     expect(reads).toHaveLength(1 + newReads);
@@ -1233,7 +1248,14 @@ test("a held layer replaced by a directory cannot be overwritten by an edit", ()
   fs.mkdirSync(file);
 
   expect(
-    performChanges([paddingEdit(origin, initial)], NO_ANSWERS, renderer),
+    performChanges(
+      [paddingEdit(origin, initial)],
+      NO_ANSWERS,
+      renderer,
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
+    ),
   ).toEqual({
     kind: "failed",
     reason: `config read failed: ${file}: not a file`,

@@ -75,11 +75,16 @@ export interface StateFileWrite {
 export interface Revisions {
   readonly rewrites: Iterable<FileRewrite>;
   // Last atomic publication (the session layer). Its failure restores the preceding files.
-  readonly finish?: () => void;
-  readonly recovery?: RewriteRecovery;
+  readonly finish: () => void;
+  // Keeps a restoration that failed, for the next click to retry.
+  readonly recovery: Pick<RewriteRecovery, "remember">;
   readonly read?: (file: string) => string | null;
   readonly state: StateFileWrite | null;
 }
+
+// The last publication of a batch whose files are all it publishes: nothing
+// lands after them.
+export const NO_FINISH = (): void => {};
 
 interface Restoration extends FileRewrite {
   readonly mode?: number;
@@ -186,7 +191,7 @@ export class RewriteRecovery {
 
 export function writeRevisions(
   { rewrites, state, finish, recovery, read }: Revisions,
-  write: WriteConfigFile = writeConfigFile,
+  write: WriteConfigFile,
 ): RevisionWrite {
   const log = new UndoLog();
   const files: string[] = [];
@@ -231,12 +236,12 @@ export function writeRevisions(
           try {
             restoreFile(record, read ? read(file) : will, write);
           } catch (error) {
-            recovery?.remember(record);
+            recovery.remember(record);
             throw error;
           }
         });
     }
-    finish?.();
+    finish();
     return { kind: "ok", files, setAside: aside };
   } catch (cause) {
     const error = asError(cause);

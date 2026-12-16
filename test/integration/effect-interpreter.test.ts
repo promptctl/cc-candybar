@@ -19,6 +19,11 @@ import {
 } from "../../src/daemon/effect-interpreter.js";
 import type { RenderOrigin } from "../../src/config-hint.js";
 import { NO_ANSWERS } from "../helpers/trust-book.js";
+import { NO_RECOVERY } from "../helpers/file-rewrites.js";
+import {
+  NO_FINISH,
+  writeConfigFile,
+} from "../../src/daemon/file-rewrites.js";
 import type { LayerRole } from "../../src/config/layer-role.js";
 import {
   repoConfigs,
@@ -99,7 +104,15 @@ const change = (
 const perform = (
   changes: readonly ConfigChange[],
   book: Parameters<typeof performChanges>[1],
-) => performChanges(changes, book, places);
+) =>
+  performChanges(
+    changes,
+    book,
+    places,
+    writeConfigFile,
+    NO_FINISH,
+    NO_RECOVERY,
+  );
 
 const read = (file: string): string => fs.readFileSync(file, "utf8");
 
@@ -523,7 +536,7 @@ test("a disjoint edit cannot make a range illegal during host rebase", () => {
     NO_ANSWERS, {...places, snapshotOf: () => ({
       chain: [{role:"user",path:user,listed:{},content:{kind:"text",text:before}}],
       repo:null,plugins:[],strays:[],checkout:null,notices:[],watch:null,
-    })}, undefined, undefined, undefined, dir,
+    })}, writeConfigFile, NO_FINISH, NO_RECOVERY, dir,
   );
   expect(result).toMatchObject({ reason: expect.stringContaining("warnAt") });
   expect(read(user)).toBe(concurrent);
@@ -573,9 +586,9 @@ describe("a rebased landing beside the chain's other files", () => {
           watch: null,
         }),
       },
-      undefined,
-      undefined,
-      undefined,
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
       dir,
     );
   };

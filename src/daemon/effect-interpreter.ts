@@ -141,9 +141,9 @@ export function performChanges(
   changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
   book: TrustBook,
   files: ConfigWriteFiles & Partial<Pick<RendererConfigs, "snapshotOf">>,
-  write?: WriteConfigFile,
-  finish?: () => void,
-  recovery?: RewriteRecovery,
+  write: WriteConfigFile,
+  finish: () => void,
+  recovery: Pick<RewriteRecovery, "holds" | "remember">,
   home?: string,
 ): ConfigLanding {
   const rebased: LandedLayer[] = [];
@@ -265,7 +265,7 @@ export function performChanges(
       ...rewrites.values(),
       ...(bookWrite ? [bookWrite.rewrite] : []),
     ]) {
-      if (recovery?.holds(file))
+      if (recovery.holds(file))
         return refused(
           `a previous settings write still needs to restore ${file}`,
         );
