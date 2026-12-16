@@ -210,9 +210,12 @@ export const failureKept = ({ message, code }: KeptFailure): Error =>
 // [LAW:single-enforcer] How a file's standing reaches whoever shows it, for
 // every teller of one: told when it changes. `failed` is the write's error,
 // or null for one that landed. A failure is the same standing while its cause
-// is, and a subject no failure was told of is not told it landed. A standing
-// is recorded once it is told, so a telling that throws is told again.
+// is, and a subject no failure was told of is not told it landed.
 // `identityOf` is what makes two tellings the same subject's.
+// [LAW:one-source-of-truth] What it records is what was last told, and
+// nothing else rides on it: `told` is skipped while a cause stands, so a
+// caller changes what it keeps of a subject before it calls this, never
+// inside `told`.
 export function toldWhenChanged<Subject>(
   identityOf: (subject: Subject) => string,
   told: (subject: Subject, failed: Error | null) => void,
@@ -222,15 +225,13 @@ export function toldWhenChanged<Subject>(
   return (subject, failed) => {
     const identity = identityOf(subject);
     if (failed === null) {
-      if (!causes.has(identity)) return;
-      told(subject, failed);
-      causes.delete(identity);
+      if (!causes.delete(identity)) return;
     } else {
       const cause = causeOf(failed);
       if (causes.get(identity) === cause) return;
-      told(subject, failed);
       causes.set(identity, cause);
     }
+    told(subject, failed);
   };
 }
 

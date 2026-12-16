@@ -106,7 +106,7 @@ export interface Restoration extends FileRewrite {
   readonly mode?: number;
 }
 
-// A restoration still owed, with the failure it was last told by.
+// A restoration still owed, with the failure that left it owed.
 type Pending = Restoration & { readonly error: KeptFailure };
 
 // The store's name on a bar, for a journal that does not read.
@@ -158,15 +158,11 @@ function pendingIn(text: string | null, journal: string): Map<string, Pending> {
 }
 
 // [LAW:types-are-the-program] The pending set as a host holds it: not read
-// from its journal yet, read, with the journal's text as it stands, or
-// refused, with why, which every use of the set then throws.
+// from its journal yet, read, or refused, with why, which every use of the
+// set then throws.
 type Held =
   | { readonly kind: "unread" }
-  | {
-      readonly kind: "read";
-      readonly pending: ReadonlyMap<string, Pending>;
-      readonly text: string | null;
-    }
+  | { readonly kind: "read"; readonly pending: ReadonlyMap<string, Pending> }
   | { readonly kind: "refused"; readonly error: Error };
 
 // [LAW:no-silent-failure] What a recovery tells of one file it owes a
@@ -204,13 +200,17 @@ function restoreFile(
 // Failed restorations are shared by every renderer and retained over host
 // restarts. Only a read-matching inverse may write a file during recovery.
 export class RewriteRecovery {
+  // What is owed: the restorations a failed write left pending.
   private held: Held = { kind: "unread" };
   private readonly journal: string;
-  // [LAW:no-silent-failure] A restoration's standing, from the failure that
-  // left it pending until a retry lands, a host's restart between them
-  // included. A retry has no caller to fail: its click goes on, so this is
-  // the one way a file still unrestored reaches every bar.
-  private readonly standing: (
+  // [LAW:no-silent-failure] What every bar hears of a restoration: the
+  // failure its file is unrestored by, when its cause is new, and its
+  // landing. A retry has no caller to fail: its click goes on, so this is the
+  // one way a file still unrestored reaches every bar.
+  // [LAW:one-source-of-truth] What a bar was last told is the teller's own,
+  // apart from what is owed: its telling reads and changes nothing of the
+  // set.
+  private readonly tell: (
     restoration: Restoration,
     unrestored: Error | null,
   ) => void;
@@ -218,37 +218,35 @@ export class RewriteRecovery {
   constructor(
     stateDir: string,
     private readonly write: WriteConfigFile,
-    private readonly told: (standing: RestorationStanding) => void,
+    told: (standing: RestorationStanding) => void,
   ) {
     this.journal = path.join(stateDir, "settings-recovery.json");
-    this.standing = toldWhenChanged(
+    this.tell = toldWhenChanged(
       ({ entry }) => entry,
-      (restoration, unrestored) => this.changed(restoration, unrestored),
+      ({ entry, file }, unrestored) => told({ entry, file, unrestored }),
     );
   }
 
-  // [LAW:single-enforcer] The one owner of the pending set. Every change to
-  // it, a restoration read back, remembered, or retried to a new end, is kept
-  // in the journal, then held, then told. So no bar shows a restoration the
-  // journal does not hold, and a journal that refuses a change leaves the set
-  // as it was and throws why.
-  private changed(restoration: Restoration, unrestored: Error | null): void {
-    const { entry, file } = restoration;
+  // [LAW:single-enforcer] The one owner of what is owed. The set's membership
+  // changes when a restoration is remembered, `left` the failure that left
+  // its file owed, and when a retry lands, `left` null, and at no other time.
+  // Each change is kept in the journal, then held, then handed to the teller.
+  // So no bar is told of a restoration the journal does not hold, a journal
+  // that refuses a change leaves the set as it was and throws why, and
+  // nothing a telling does changes what is owed.
+  private owes(restoration: Restoration, left: Error | null): void {
     const pending = new Map(this.pending());
-    if (unrestored === null) pending.delete(entry);
-    else pending.set(entry, { ...restoration, error: keptFailure(unrestored) });
-    this.held = { kind: "read", pending, text: this.journaled(pending) };
-    this.told({ entry, file, unrestored });
-  }
-
-  // The journal's text for `pending`, written when it is not the text the
-  // journal holds: a restoration read back is already there.
-  private journaled(pending: ReadonlyMap<string, Pending>): string | null {
-    const text = pending.size ? JSON.stringify([...pending.values()]) : null;
-    if (this.held.kind === "read" && this.held.text === text) return text;
-    if (text === null) fs.rmSync(this.journal, { force: true });
-    else writeAtomic(this.journal, text, 0o600);
-    return text;
+    if (left === null) pending.delete(restoration.entry);
+    else
+      pending.set(restoration.entry, {
+        ...restoration,
+        error: keptFailure(left),
+      });
+    if (pending.size === 0) fs.rmSync(this.journal, { force: true });
+    else
+      writeAtomic(this.journal, JSON.stringify([...pending.values()]), 0o600);
+    this.held = { kind: "read", pending };
+    this.tell(restoration, left);
   }
 
   // [LAW:no-silent-failure] The set, for a host that read it. One whose
@@ -266,20 +264,17 @@ export class RewriteRecovery {
   }
 
   // [LAW:no-ambient-temporal-coupling] Read once, as its host starts, so a
-  // file left unrestored before a restart stands from the first frame: each
-  // restoration the journal holds is told, as it was last told. Returns what
-  // the stores' own path has to say of the read: nothing when the journal
-  // read, and why when it did not. It never throws for a journal.
+  // file left unrestored before a restart stands from the first frame: what
+  // the journal holds is held, then each restoration is handed to the teller
+  // by the failure its record keeps. Returns what the stores' own path has to
+  // say of the read: nothing when the journal read, and why when it did not.
+  // It never throws for a journal.
   load(): readonly StoreReport[] {
     if (this.held.kind !== "unread")
       throw new Error(`${this.journal} is read twice`);
+    let pending: ReadonlyMap<string, Pending>;
     try {
-      const text = readTextIfPresent(this.journal);
-      const pending = pendingIn(text, this.journal);
-      this.held = { kind: "read", pending, text };
-      for (const restoration of pending.values())
-        this.standing(restoration, failureKept(restoration.error));
-      return [];
+      pending = pendingIn(readTextIfPresent(this.journal), this.journal);
     } catch (thrown) {
       const error = asError(thrown);
       this.held = { kind: "refused", error };
@@ -291,16 +286,22 @@ export class RewriteRecovery {
         },
       ];
     }
+    this.held = { kind: "read", pending };
+    for (const restoration of pending.values())
+      this.tell(restoration, failureKept(restoration.error));
+    return [];
   }
 
-  // A restoration that failed with `error`, kept for the next click to
-  // retry. Its file stands from here.
+  // A restoration that failed with `error`, owed from here for the next click
+  // to retry. `error` is the failure its journal record keeps.
   remember(restoration: Restoration, error: Error): void {
-    this.standing(restoration, error);
+    this.owes(restoration, error);
   }
 
   // Every pending restoration retried: the files restored. One that fails
-  // again stays pending, so the guard on its file stands.
+  // again is owed as it was, so the guard on its file stands and its journal
+  // record keeps the failure that left it owed: only the bars hear a retry's
+  // failure.
   recover(): string[] {
     const restored: string[] = [];
     for (const restoration of this.pending().values()) {
@@ -317,10 +318,10 @@ export class RewriteRecovery {
           this.write,
         );
       } catch (thrown) {
-        this.standing(restoration, asError(thrown));
+        this.tell(restoration, asError(thrown));
         continue;
       }
-      this.standing(restoration, null);
+      this.owes(restoration, null);
       restored.push(file);
     }
     return restored;

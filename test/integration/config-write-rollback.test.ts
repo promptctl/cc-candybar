@@ -275,8 +275,7 @@ test("a file left unrestored stands on a new host's first frame, for a session t
 
   expect(indicatorOf(await rig.draw("observer"))).toBe("⚠ 1");
 
-  // The row is the file's, with the failure it was told by before the
-  // restart.
+  // The row is the file's, with the failure that left it unrestored.
   await rig.daemon.stop();
   const shown = renderEventsOf(logLines(rig.env), "observer").at(-1);
   expect(shown).toContain("warn=store-unsaved");

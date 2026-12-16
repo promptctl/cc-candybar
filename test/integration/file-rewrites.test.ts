@@ -282,15 +282,29 @@ test("a restoration is told from the failure that left it pending, once while it
   expect(fs.readFileSync(file, "utf8")).toBe("{a:1}");
 });
 
-// [LAW:no-silent-failure] The journal keeps each restoration's failure as it
-// was told, so a host that starts later tells it again before any click, and
-// a retry that fails the same way is still the same standing.
-test("a host that starts later is told each restoration its journal holds, as it was last told", () => {
+// [LAW:no-silent-failure] The failure a journal record keeps is the one that
+// left its file owed, so a host that starts later tells that one before any
+// click. A retry's failure reaches the bars and not the journal, and a retry
+// that fails as the kept failure did is still the same standing.
+test("a host that starts later is told each restoration its journal holds, by the failure that left it owed", () => {
   const restoration = aliased();
   const { file, entry } = restoration;
   const { refusal, write } = readOnly();
   const left = refusal(file);
-  started(write).recovery.remember(restoration, left);
+  const full = Object.assign(
+    new Error("ENOSPC: no space left on device, write"),
+    { code: "ENOSPC" },
+  );
+  const first = started(() => {
+    throw full;
+  });
+  first.recovery.remember(restoration, left);
+  // A retry refused another way is a new cause on this host's bars.
+  expect(first.recovery.recover()).toEqual([]);
+  expect(first.told).toEqual([
+    { entry, file, unrestored: left },
+    { entry, file, unrestored: full },
+  ]);
 
   const later = started(write);
   expect(later.reports).toEqual([]);
@@ -362,6 +376,32 @@ test("a restoration its journal cannot keep is refused whole: thrown, told to no
   ).toThrow();
   expect(told).toEqual([]);
   expect(recovery.holds(restoration.file)).toBe(false);
+});
+
+// [LAW:one-source-of-truth] What is owed is the recovery's, and what a bar was
+// last told is the teller's. A telling that throws leaves the restoration
+// owed, and the retry that lands ends it whatever the bar heard.
+test("a restoration whose telling threw is ended by the retry that lands: not held, its journal gone, and the landing told", () => {
+  const restoration = aliased();
+  const { file, entry } = restoration;
+  const told: RestorationStanding[] = [];
+  const recovery = new RewriteRecovery(dir, writeConfigFile, (standing) => {
+    told.push(standing);
+    if (standing.unrestored !== null)
+      throw new Error("the bar could not be told");
+  });
+  expect(recovery.load()).toEqual([]);
+  expect(() =>
+    recovery.remember(restoration, new Error("its restoration was refused")),
+  ).toThrow("the bar could not be told");
+  expect(recovery.holds(file)).toBe(true);
+  expect(fs.existsSync(journalIn(dir))).toBe(true);
+
+  expect(recovery.recover()).toEqual([file]);
+  expect(fs.readFileSync(file, "utf8")).toBe("{a:1}");
+  expect(recovery.holds(file)).toBe(false);
+  expect(fs.existsSync(journalIn(dir))).toBe(false);
+  expect(told.at(-1)).toEqual({ entry, file, unrestored: null });
 });
 
 test("a restoration whose file can no longer be reached is told the new cause, and its retry does not throw", () => {
