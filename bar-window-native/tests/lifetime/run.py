@@ -1,6 +1,7 @@
 """Measure a real local WebKit peer and the lifetime of its attached panels."""
 import argparse
 import json
+import os
 import platform
 import queue
 import subprocess
@@ -116,6 +117,9 @@ def run_case(executable, scratch, result, dwell, detached, trace):
             return peer, initial['identity']
         except BaseException:
             peer.close()
+            # The native display check applies to every policy and activity.
+            if peer.process.returncode == os.EX_UNAVAILABLE:
+                raise SystemExit(os.EX_UNAVAILABLE) from None
             raise
     peer, identity = start()
     result.update(pid=peer.process.pid, identity=identity)
@@ -204,7 +208,7 @@ def main():
     parser.add_argument('--dwell', type=float, default=2)
     parser.add_argument('--detached', type=float, default=15)
     parser.add_argument('--background-only', action='store_true',
-                        help='verify background service and recovery on a locked console; skip display assertions')
+                        help='skip display assertions on the hosted Mac (the fixture still opens windows)')
     args = parser.parse_args()
     require(args.dwell > 0 and args.detached > 0, 'positive observation intervals required')
     args.output.mkdir()
@@ -219,6 +223,7 @@ def main():
         scratch = Path(tmp)
         executable = scratch / 'peer'
         sources = sorted(p for p in NATIVE.glob('*.swift') if p.name != 'main.swift')
+        sources.append(NATIVE / 'tests' / 'TestDisplay.swift')
         defines = ['-D', 'HAS_INACTIVE_POLICY'] if policy_available else []
         subprocess.run(['swiftc','-O',*defines,'-o',executable,*sources,HERE/'main.swift'],check=True)
         for policy in policies:

@@ -6,7 +6,7 @@ import {
   picksOf,
   readSessionConfig,
 } from "../../../src/config/session-config.js";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { windowTerminal } from "../../helpers/window-terminal";
@@ -18,7 +18,7 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { glyphProbe, verifyGlyphPaint } from "../../helpers/webkit-glyph-paint";
-import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
+import { stagePanelWithCover, testOnHostedMac, windowStats } from "../../helpers/packaged-webkit";
 import { processes } from "../../../scripts/bench/visible-window/resources";
 import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { RENDER_BUDGETS } from "../../../src/daemon/client";
@@ -30,7 +30,7 @@ import os from "node:os";
 
 type ScreenLockStatus = "locked" | "unlocked" | "unknown";
 
-(process.platform === "darwin" ? test : test.skip)(
+testOnHostedMac(
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
   async () => {
     const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
@@ -39,18 +39,9 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     const trace = process.env.CANDYBAR_WHEEL_TRACE_DIR;
     if (trace) fs.mkdirSync(trace, { recursive: true });
     const root = testDir("ccb-wheel-");
-    const { bundle, assets, probe } = stagePanel(
+    const { bundle, assets, probe } = stagePanelWithCover(
       root,
       [fs.readFileSync("test/fixtures/webkit-wheel-probe.js", "utf8"), glyphProbe()].join("\n"),
-    );
-    execFileSync("swiftc", [
-      "bar-window-native/tests/cover/main.swift",
-      "-o",
-      path.join(root, "bin", "fixture-cover"),
-    ]);
-    fs.writeFileSync(
-      path.join(assets, "fixture-terminal"),
-      "146 columns, 36 rows",
     );
     const config = path.join(root, "wheel.json");
     const marker = "wheel-visible-fixture";
