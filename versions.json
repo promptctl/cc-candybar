@@ -4,15 +4,22 @@
     {
       "version": "pr-1127",
       "ref": "refs/pull/1127/merge",
-      "sha": "24f374df741a7eee047611557a3cfa7c4b7e0823",
-      "timestamp": "2026-12-16T17:53:09.319Z",
+      "sha": "eea574c4c67391aa54881db6e2a4a84cf54476bc",
+      "timestamp": "2026-12-16T18:02:58.814Z",
       "commits": [
         {
-          "sha": "24f374df741a7eee047611557a3cfa7c4b7e0823",
+          "sha": "eea574c4c67391aa54881db6e2a4a84cf54476bc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T10:51:28-07:00",
-          "message": "Merge a07b0a5204b50de5131650d387111b9ac8c74b48 into a5b91150d37bac3240e8b23487b3c58b4b21ebc9\n"
+          "timestamp": "2026-12-16T18:01:11Z",
+          "message": "Merge 636d26a4a5f4e1c6d98a6c82493a14f590694c9d into a5b91150d37bac3240e8b23487b3c58b4b21ebc9\n"
+        },
+        {
+          "sha": "636d26a4a5f4e1c6d98a6c82493a14f590694c9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T11:00:55-07:00",
+          "message": "fix(guide): address preview, probe, and motion review findings\n"
         },
         {
           "sha": "a07b0a5204b50de5131650d387111b9ac8c74b48",
