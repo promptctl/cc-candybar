@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1133",
+      "ref": "refs/pull/1133/merge",
+      "sha": "3c808ce1ca2ee9d18460dbb729170ebb85cc425a",
+      "timestamp": "2026-12-16T20:15:14.391Z",
+      "commits": [
+        {
+          "sha": "3c808ce1ca2ee9d18460dbb729170ebb85cc425a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T20:13:38Z",
+          "message": "Merge 8ee70c41f4b75ded42839e8722252ae24fe138af into 81ab4f4a751ec956dd463f92baf72b282b22caa6\n"
+        },
+        {
+          "sha": "8ee70c41f4b75ded42839e8722252ae24fe138af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T13:13:00-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ta0-juiced-glyphs\n"
+        },
+        {
+          "sha": "209860f371064bc392b2e5d99649dbf857649e1c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:54:46-07:00",
+          "message": "fix(daemon): preserve statusline answer callers\n"
+        },
+        {
+          "sha": "b6336e50ad9a737cea286d9d246dbfa9e261a0f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:53:59-07:00",
+          "message": "fix(render): keep startup on its declared terminal lane\n"
+        },
+        {
+          "sha": "8465a9d173864ccc371ea933a36cf2723c532ab1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:35:58-07:00",
+          "message": "fix(render): commit Juiced startup on frame delivery\n"
+        },
+        {
+          "sha": "77286b4f3c0dd3e50bd411dd33aaf8b9620686be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:24:40-07:00",
+          "message": "fix(render): admit Juiced startup once at the selected renderer\n"
+        },
+        {
+          "sha": "db35df265cd825573797f050d86bc52e308cc572",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:18:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ta0-juiced-glyphs\n"
+        },
+        {
+          "sha": "37831099544c8335acee65ef191dba1a7163bda1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T12:00:12-07:00",
+          "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "81ab4f4a751ec956dd463f92baf72b282b22caa6",
@@ -106,63 +170,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:19:48-07:00",
           "message": "fix(window): draw the frame ring from the run's own box, as encircle does\n\nWhile the canvas paints a bar, each run holds an inline block that reserves\nits measured advance, and that block is taller than the run's text box.\nWebKit draws an outline around a run's descendants as well as the run, so\nat double display scale a framed run's ring sat one device pixel outside\nits fill. The encircled run already draws its ring as an inset shadow,\nwhich takes the run's own box in both draws. The frame now shares that\nrule.\n\nThe glyph comparison now runs for both rings. Its document states its own\nCanvas instead of following the machine's appearance, and the ring's ink\ndiffers from its paper, so a ring that moved or went missing changes\npixels wherever the comparison runs.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1133",
-      "ref": "refs/pull/1133/merge",
-      "sha": "a9acee93d0392af1c42cfb4d432bf1642b95f100",
-      "timestamp": "2026-12-16T19:59:02.118Z",
-      "commits": [
-        {
-          "sha": "a9acee93d0392af1c42cfb4d432bf1642b95f100",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T19:54:59Z",
-          "message": "Merge 209860f371064bc392b2e5d99649dbf857649e1c into bac94a9f1c26492fe72e4eecf2ed318740f3b8e7\n"
-        },
-        {
-          "sha": "209860f371064bc392b2e5d99649dbf857649e1c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:54:46-07:00",
-          "message": "fix(daemon): preserve statusline answer callers\n"
-        },
-        {
-          "sha": "b6336e50ad9a737cea286d9d246dbfa9e261a0f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:53:59-07:00",
-          "message": "fix(render): keep startup on its declared terminal lane\n"
-        },
-        {
-          "sha": "8465a9d173864ccc371ea933a36cf2723c532ab1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:35:58-07:00",
-          "message": "fix(render): commit Juiced startup on frame delivery\n"
-        },
-        {
-          "sha": "77286b4f3c0dd3e50bd411dd33aaf8b9620686be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:24:40-07:00",
-          "message": "fix(render): admit Juiced startup once at the selected renderer\n"
-        },
-        {
-          "sha": "db35df265cd825573797f050d86bc52e308cc572",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:18:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ta0-juiced-glyphs\n"
-        },
-        {
-          "sha": "37831099544c8335acee65ef191dba1a7163bda1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:00:12-07:00",
-          "message": "feat(render): assemble Juiced bars from fitted glyphs\n"
         }
       ]
     },
