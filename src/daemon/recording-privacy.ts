@@ -13,6 +13,7 @@ import {
   menuOfKey,
   PAGE_HOLDING_CURRENT,
 } from "../config/menu-keys.js";
+import { runDeclaresEnvironment } from "../config/action.js";
 import { entryOf, parseDocument } from "../config/json5-edit.js";
 import {
   textsOf,
@@ -67,6 +68,8 @@ const ACTION_ENVIRONMENT =
   "an action supplies environment values; record without its environment overlay";
 const UNKNOWN_CONFIG =
   "config or plugin text could not be inspected for action environments; fix its syntax before recording";
+const UNKNOWN_DECLARATION =
+  "a run's declaration could not be inspected for an action environment; record with a daemon of the renderer's build";
 const UNKNOWN_SESSION_STATE =
   "a session's saved state contains values of unknown origin; record from a new session";
 
@@ -538,6 +541,16 @@ const writeProblem = formHeldTo<StoreWrite, "store">("store", {
 const frameProblem = (frame: WireFrame): string | null =>
   frameHasActionEnvironment(frame) ? ACTION_ENVIRONMENT : null;
 
+// [LAW:one-source-of-truth] A run's declaration spells its action's program
+// and environment as the config declares them, so it is the action's
+// environment wherever it is exported. Whether it declares one is asked of
+// the module that spells it, and a declaration that does not read is refused.
+function declarationProblem(declaration: string): string | null {
+  const declares = runDeclaresEnvironment(declaration);
+  if (declares.kind === "failed") return UNKNOWN_DECLARATION;
+  return declares.value ? ACTION_ENVIRONMENT : null;
+}
+
 const NAMED = { id: admitted, session: admitted };
 // The changes to one layer's file, as a click's change and a settings
 // commit's layer both hold them.
@@ -565,7 +578,7 @@ const effectProblem = formHeldTo<Effect, "kind">("kind", {
   run: {
     ...NAMED,
     action: admitted,
-    declaration: admitted,
+    declaration: declarationProblem,
     capture: admitted,
     cwd: admitted,
     refreshes: admitted,

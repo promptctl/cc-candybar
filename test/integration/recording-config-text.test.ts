@@ -227,6 +227,51 @@ describe("a recording of the daemon's renderer across a click that lands", () =>
       expect.objectContaining({ kind: "layer", changes: [padding] }),
     );
   });
+
+  describe("a click on a run action", () => {
+    // A config that draws one run link, whose action declares `env`.
+    const running = (env: string): string => `{
+      actions: { task: { run: [${JSON.stringify(process.execPath)}, "-e", "0"]${env} } },
+      segments: { mark: { template: '{{ action "task" "RUN" }}' } },
+      root: { h: ['mark'] },
+    }`;
+    // What stopping the recording answered, once the run link was clicked.
+    async function recordedRunOf(text: string): Promise<Response> {
+      fs.writeFileSync(config, text);
+      await draw();
+      await started();
+      await click(daemon, linkTo(await draw(), "RUN"));
+      return recording({ action: "stop" });
+    }
+
+    test("whose action declares an environment refuses the recording, and nothing of it is exported", async () => {
+      const stopped = await recordedRunOf(
+        running(`, env: { EXAMPLE: "${SECRET}" }`),
+      );
+      expect(exportedAt(SECRET)).toEqual([]);
+      expect(stopped).toMatchObject({
+        ok: false,
+        error: expect.stringMatching(ACTION_ENVIRONMENT),
+      });
+      expect(JSON.stringify(stopped)).not.toContain(SECRET);
+      expect(fs.existsSync(capture)).toBe(false);
+    });
+
+    test("whose action declares none is saved with the run and its declaration, and replays", async () => {
+      const runs = (await saved(await recordedRunOf(running("")))).flatMap(
+        (entry) =>
+          entry.kind === "turn"
+            ? entry.output.effects.filter((effect) => effect.kind === "run")
+            : [],
+      );
+      expect(runs).toEqual([
+        expect.objectContaining({
+          action: "task",
+          declaration: expect.stringContaining(process.execPath),
+        }),
+      ]);
+    });
+  });
 });
 
 describe("a layer's changes land over a file edited by hand since the click read it", () => {

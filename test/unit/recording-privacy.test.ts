@@ -22,6 +22,10 @@ import {
   encodeSegments,
   VERB_SET_STATE,
 } from "../../src/click/wire";
+import { linksOf } from "../../src/click/read";
+import { parseClick } from "../../src/daemon/click-reading";
+import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { assembleFacts } from "../../src/daemon/facts-assembly";
 import { environmentOutput } from "../../src/daemon/environment-output";
 import {
@@ -219,7 +223,32 @@ async function draw(text: string, worldState = facts()) {
   const present = output.effects.find((effect) => effect.kind === "present");
   if (present === undefined)
     throw new Error("the request did not draw a frame");
-  return { start, request, output, present };
+  return { start, request, output, present, context, renderer: built.renderer };
+}
+
+// The turn of a click on the link `text` draws over the word "run", taken by
+// the renderer that drew it: the link as the host publishes it, and its click
+// as the host admits it.
+async function runClicked(text: string) {
+  const { present, context, renderer } = await draw(text);
+  const published = publishingFrames(TEST_SIGNER)(present.frame, {
+    session: SESSION,
+    renderer: DEFAULT_RENDERER_NAME,
+  });
+  const link = linksOf(published).find((drawn) => drawn.text === "run");
+  if (link === undefined) throw new Error("the frame drew no run link");
+  const read = parseClick(link.url, TEST_SIGNER);
+  if (read.kind !== "link") throw new Error(read.problem);
+  const output = await renderer.answer(
+    input({
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
+      click: read.click,
+      context: heardContextOf(context),
+    }),
+  );
+  if (output.kind === "threw") throw new Error(output.failure.detail);
+  return output;
 }
 
 test("the ordinary capture retains parsed client facts and drops all unrequested environment values", async () => {
@@ -493,6 +522,36 @@ test("the output check sees the evaluated run environment in ordinary and pane f
     expect(problem).toMatch(/an action supplies environment/);
     expect(problem).not.toContain(ACTION_SECRET);
   }
+});
+
+// [LAW:single-enforcer] A run's declaration is its action's program and
+// environment as the config declares them, so the effect that carries it is
+// held to the rule an action's environment has wherever it is exported.
+test("a click on a run action returns its declaration, which is refused as the action environment it spells", async () => {
+  const output = await runClicked(ACTION_CONFIG);
+  const run = output.effects.find((effect) => effect.kind === "run");
+  if (run?.kind !== "run") throw new Error("the click asked no run");
+  expect(run.declaration).toContain(ACTION_SECRET);
+  const problem = recordingOutputProblem(output);
+  expect(problem).toMatch(/an action supplies environment/);
+  expect(problem).not.toContain(ACTION_SECRET);
+
+  const plain = await runClicked(
+    ACTION_CONFIG.replace(`, env: { EXAMPLE: "${ACTION_SECRET}" }`, ""),
+  );
+  expect(plain.effects.map((effect) => effect.kind)).toEqual(["run"]);
+  expect(recordingOutputProblem(plain)).toBeNull();
+  // A declaration this build did not spell cannot be read for an environment.
+  expect(
+    recordingOutputProblem({
+      ...plain,
+      effects: plain.effects.map((effect) =>
+        effect.kind === "run"
+          ? { ...effect, declaration: `["echo", "${ACTION_SECRET}"]` }
+          : effect,
+      ),
+    }),
+  ).toMatch(/declaration could not be inspected/);
 });
 
 test("recording can start from picks saved under menu keys since retired, and toggles menus open", () => {
