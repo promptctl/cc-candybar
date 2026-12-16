@@ -2,73 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1135",
-      "ref": "refs/pull/1135/merge",
-      "sha": "4ef4554998b8c49a909edc3893d36b0f435f972d",
-      "timestamp": "2026-12-16T21:31:09.367Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "93c5caad8ae3ca916750cda32e25848804cf16d7",
+      "timestamp": "2026-12-16T21:40:18.088Z",
       "commits": [
         {
-          "sha": "4ef4554998b8c49a909edc3893d36b0f435f972d",
+          "sha": "93c5caad8ae3ca916750cda32e25848804cf16d7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T21:29:38Z",
-          "message": "Merge 31a73c58b3020b3461dd2b0cc1580cbb4a2a65c5 into 99ccf3a06b261d747fd7018a2494c070270ed520\n"
-        },
-        {
-          "sha": "31a73c58b3020b3461dd2b0cc1580cbb4a2a65c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:29:35-07:00",
-          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.g93"
-        },
-        {
-          "sha": "94026bd77598270d1817bf2b82d5082a083773e4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:43:07-07:00",
-          "message": "docs(proc): the stderr sink's comment says only why it passes a message\n\nThe line about Node refusing an Error of another realm describes a test runtime; the testing memory holds it.\n"
-        },
-        {
-          "sha": "b8d69d824f8dc53f6513434fad74b8222a1c94c1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:40:19-07:00",
-          "message": "docs(memory): the test realm's Error, and a failed teardown's missing case results\n"
-        },
-        {
-          "sha": "9404fea3700958e36a2c92e0b83a26b7f973ad98",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:40:12-07:00",
-          "message": "test(proc): the settle case throws its own error from the sink, on the runner's bound alone\n\nThe case's sink threw by way of Node refusing an Error of the test's realm,\nwhich tied it to the runner's realm and Node's check. Neither is the\nlauncher's contract: whatever the owner's sink throws is the clock's to\nreport, and the launcher still settles. The sink now throws its own error\nand the case asserts the clock heard that error.\n\nIts 5 s timeout is gone: a bound shorter than the runner's is a guess\nabout the machine.\n"
-        },
-        {
-          "sha": "6f39d7b5145063a8d858203462a0e18b76674a2c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:40:04-07:00",
-          "message": "fix(proc): a process main's stderr names each warning by its level\n\nThe stderr sink dropped the level `warningOf` gives every sink, so a\nlifeline running again, which is news, was printed as a `Warning`. The\nsink now reads the level, and a record keyed by it holds the name Node\nprints before the message: `Notice` for news, `Warning` for the rest.\n\nIts comment gives the reason the sink says a message: every sink says what\nthe one warning mapping gives it, and a refused signal's message already\nnames its cause.\n\nThe cases hear Node's own `warning` event through a helper that holds\nNode's listeners aside for the test, so a run prints nothing and no case\nreads the argument list of `emitWarning`. A test file's `process` is the\nrunner's copy, so the helper reaches the process Node emits on.\n"
-        },
-        {
-          "sha": "eee4d18e55e6dab50f85f262bfabcacd15df1cb6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:23:11-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "e5cf8ea197458c6285805f3896729ef6ec126f42",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:16:52-07:00",
-          "message": "fix(proc): a process main warns its stderr with a message, never an Error\n\n`process.emitWarning` takes an object only when it is `instanceof` its own\nrealm's Error (internal/process/warning) and throws ERR_INVALID_ARG_TYPE at\nany other. Jest runs src in a vm context, so every Error src makes there is\nrefused, while a string passes from any realm.\n\nThe stderr sink is now handed a `Warning`, which has a message and no Error\nto pass, so a refused job signal is warned as its message like every other\nchange. That message already names the refusal's cause.\n\nThe refused-escalation case runs Node's own emitWarning in place of a\nstand-in that took what Node refuses, and reads what the launcher's tasks\nthrew from its clock.\n"
-        },
-        {
-          "sha": "b90ac0662170bffeedbfd2ed2ecff7b9adad7364",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:16:42-07:00",
-          "message": "fix(proc): a warning sink's throw is the clock's to report, so its launcher still settles\n\nThe launcher called its owner's warning sink from inside Node's own\ncallbacks. Node counts a child's close only after every listener of the\nchild's `error` or `exit` event has returned (internal/child_process: the\nemit, then maybeClose). A sink that threw there unwound that handler, the\nchild never emitted `close`, and `settled()`, which waits on the lifeline's\nclose, never resolved.\n\nEvery call of the sink is now one task of the launcher's clock, so a throw\ngoes where the clock reports any task's and Node's handler runs to its end.\n\nThe new case drives it over a real child: a lifeline that cannot start, and\na sink that hands `process.emitWarning` an Error. Under Jest, Node refuses\nthat Error with ERR_INVALID_ARG_TYPE, because it is a vm context's and Node\ntests `instanceof` its own realm's.\n"
+          "timestamp": "2026-12-16T14:38:53-07:00",
+          "message": "fix(proc): a launcher settles though its warning sink throws, and a process main warns with a message (#1135)\n\n* fix(proc): a warning sink's throw is the clock's to report, so its launcher still settles\n\nThe launcher called its owner's warning sink from inside Node's own\ncallbacks. Node counts a child's close only after every listener of the\nchild's `error` or `exit` event has returned (internal/child_process: the\nemit, then maybeClose). A sink that threw there unwound that handler, the\nchild never emitted `close`, and `settled()`, which waits on the lifeline's\nclose, never resolved.\n\nEvery call of the sink is now one task of the launcher's clock, so a throw\ngoes where the clock reports any task's and Node's handler runs to its end.\n\nThe new case drives it over a real child: a lifeline that cannot start, and\na sink that hands `process.emitWarning` an Error. Under Jest, Node refuses\nthat Error with ERR_INVALID_ARG_TYPE, because it is a vm context's and Node\ntests `instanceof` its own realm's.\n\n* fix(proc): a process main warns its stderr with a message, never an Error\n\n`process.emitWarning` takes an object only when it is `instanceof` its own\nrealm's Error (internal/process/warning) and throws ERR_INVALID_ARG_TYPE at\nany other. Jest runs src in a vm context, so every Error src makes there is\nrefused, while a string passes from any realm.\n\nThe stderr sink is now handed a `Warning`, which has a message and no Error\nto pass, so a refused job signal is warned as its message like every other\nchange. That message already names the refusal's cause.\n\nThe refused-escalation case runs Node's own emitWarning in place of a\nstand-in that took what Node refuses, and reads what the launcher's tasks\nthrew from its clock.\n\n* fix(proc): a process main's stderr names each warning by its level\n\nThe stderr sink dropped the level `warningOf` gives every sink, so a\nlifeline running again, which is news, was printed as a `Warning`. The\nsink now reads the level, and a record keyed by it holds the name Node\nprints before the message: `Notice` for news, `Warning` for the rest.\n\nIts comment gives the reason the sink says a message: every sink says what\nthe one warning mapping gives it, and a refused signal's message already\nnames its cause.\n\nThe cases hear Node's own `warning` event through a helper that holds\nNode's listeners aside for the test, so a run prints nothing and no case\nreads the argument list of `emitWarning`. A test file's `process` is the\nrunner's copy, so the helper reaches the process Node emits on.\n\n* test(proc): the settle case throws its own error from the sink, on the runner's bound alone\n\nThe case's sink threw by way of Node refusing an Error of the test's realm,\nwhich tied it to the runner's realm and Node's check. Neither is the\nlauncher's contract: whatever the owner's sink throws is the clock's to\nreport, and the launcher still settles. The sink now throws its own error\nand the case asserts the clock heard that error.\n\nIts 5 s timeout is gone: a bound shorter than the runner's is a guess\nabout the machine.\n\n* docs(memory): the test realm's Error, and a failed teardown's missing case results\n\n* docs(proc): the stderr sink's comment says only why it passes a message\n\nThe line about Node refusing an Error of another realm describes a test runtime; the testing memory holds it."
         }
       ]
     },
@@ -119,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T14:11:20-07:00",
           "message": "test(feeds): open a wake-counting feed on a settled session\n\nA feed test that reads its feed's wake counts opened the feed straight\nafter the session's first render. That render's answer does not wait\nfor the session's first transcript read, and a view wakes its feed for\nanything in its session's world state, so each lane the read landed\nunder the open feed was counted as a `data` wake.\n\n- The idle-lane case reads every cause as 0, and failed whenever the\n  read ended after the feed opened.\n- The two file-source cases read `data` as at least 1, and passed on\n  those wakes alone, with the file never rewritten.\n\n`settled` is the one precondition the three share: the daemon's own\nline for the read's end, then a render, which hands the renderer the\nworld state the read left.\n\nThe idle-lane case forces the order it failed on. Its daemon is built\nover a transcript parser with a gate the case shuts, so the session's\nfirst read is still out when its first render is answered.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "99ccf3a06b261d747fd7018a2494c070270ed520",
-      "timestamp": "2026-12-16T21:19:41.920Z",
-      "commits": [
-        {
-          "sha": "99ccf3a06b261d747fd7018a2494c070270ed520",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T14:18:16-07:00",
-          "message": "fix(recording): rule on every field a recording holds, and refuse config text a landing answers or a turn writes (#1140)\n\n* fix(recording): refuse config text a landing answers or a turn writes\n\nA settings commit answers its click with the session's config layer as\nthe host left it on disk, and a rebased landing with the changes it made\nover a file as it stood. No earlier input handed the renderer either\ntext, and the export gate checked neither, so a hand-written\n`actions.<name>.env` in a session's config reached a recording through\nthe commit's `effect-done`. A turn's `session-config` write, the layer's\ntwo texts, was exported unchecked as well.\n\nThe gate now rules on every exported record through a table with one\nentry per field, and on every union through one table per form (`Rules`,\n`FormRules`), so a field or a form added to those types does not compile\nuntil it has a rule. The rules themselves are the ones the gate had: a\nconfig text's, a config change's, a pick's.\n\nConfig changes a turn returns (an effect to land, a settings commit's\nlayer, a step of the history it writes) are held to the rule a handed\nhistory's changes are.\n\n* fix(recording): hold a run's declaration to the action-environment rule\n\nA click on a run action returns a `run` effect whose `declaration` is the\naction's program and environment as the config declares them, spelled by\n`runDeclaration`. The export gate admitted it without looking.\n\n`runDeclaresEnvironment` reads a declaration beside the function that\nspells it, so the layout keeps one owner, and the gate asks it: a\ndeclaration that declares an environment refuses the capture, and one\nthis build did not spell refuses it as unreadable.\n\n* fix(recording): refuse a field with no rule and a form with no table\n\nThe gate walked a record by its table's keys, so a field the record held\nthat no table listed was exported unread, and it indexed a union's tables\nby the form's tag at run time, so a tag with no table threw a TypeError\nfrom inside the gate.\n\nThe walk now reads the record's own fields first: one with no rule\nrefuses the capture by its name, and a form whose tag has no table is\nrefused by its tag, in the words an item the wire has no form for is\nrefused in. A form's table is told its tag where the tables are built, and\na field a symbol names has no entry, since a recording is JSON.\n\n* fix(recording): rule on the boot entry before it is written\n\n`RendererRecording.constructed` appended the boot entry without the gate.\nWhat a turn says of its inputs is admitted on the ground that every input\nwas ruled on, and the boot is the first of them.\n\nThe boot entry has its table: the boot's fields, and the construction's\nresult by its form. A boot the gate cannot rule on refuses the capture as\nany other entry does.\n\n* refactor(recording): walk a session history one way, handed or written\n\nA handed history went through a hand-written branch on each change's\nkind, and a written one through a table. Both now go through one walker:\na layer's step is held to the config-change rule either way, and how a\nsession's own step is held is the table its caller passes.\n\nA rule is handed the record its field is of, so a handed pick's value is\nheld with its key by its own entry.\n\n* fix(recording): admit a field by a rule that says why\n\nOne rule, `admitted`, ruled every field the gate did not look at, a text\nfield as readily as a number.\n\nA field admitted without a look takes `holdsNoText`, which fits only a\ntype that can hold no text (a number, a boolean, a literal tag, a session\nid, a placement seed) and does not compile on a `string`. A field that\nholds text takes one of four admissions, each naming what the text is and\nwhy none of it is an action's environment: the host's own, what a\nrenderer made of ruled inputs, what a client says back of a frame, and a\nlanding's reason.\n\nClassifying each field found one that no admission fits: a debug\ncommand's reply spells the config as a file writes it, action\nenvironments included. It is held to the rule a config text has.\n\n* refactor(recording): say what the gate's tables and admissions hold\n\nComments and one name. Nothing the gate refuses or admits changes.\n\nThe comment above `Rules` claimed no field reaches a recording unruled.\nA table forces a rule for each field of its own record. A record held in\na field under a named admission is ruled on as one, and the comment now\nsays so.\n\nThe gate's policy is stated once, where the admissions are introduced:\nconfig text and an action's environment are held to their kind's rule\nwherever they cross, and a text field of neither kind is admitted by\nname. `ofRuledInputs` is defined against it, since coming of ruled inputs\nis as true of the fields the gate rules on.\n\n`quotesAPersistTarget` becomes `whyItDidNotLand`. A reason can quote\nwhere a file stopped parsing, which is no persist target, and the new\nname is true of every reason the admission takes.\n\n* fix(recording): rule on the two startup flags a recording now holds\n\nMain gave two recorded records a field each: a boot's `juicedStartup`\nand a `context` event's `startup`. With no rule for either, the gate\nrefused every recording by the field's name, and the gate did not\ncompile.\n\nEach is a `true` literal, which can hold no text, so each takes\n`holdsNoText`."
         }
       ]
     },
