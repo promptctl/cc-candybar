@@ -216,12 +216,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // geometry to install. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
         fit();
-        // [LAW:no-ambient-temporal-coupling] Only a draw can sample or commit.
+        // Refit the accepted frame without advancing the clock.
         const previous = paint;
         installPalette(previous?.presented());
-        // If the new geometry refuses what was displayed, the normal
-        // semantic turn draws a fitted view even after animation has ended.
-        if (previous && !paint) schedule();
+        // [LAW:no-ambient-temporal-coupling] If the canvas can no longer fit
+        // the frame, draw synchronously before the browser can show the
+        // older React text restored for measurement.
+        if (previous && !paint) refresh();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);

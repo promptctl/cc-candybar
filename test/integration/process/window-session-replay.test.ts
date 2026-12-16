@@ -72,10 +72,42 @@ function readRecording(file: string) {
   return JSON.parse(gunzipSync(fs.readFileSync(file)).toString("utf8"));
 }
 
-function playModified(capture: ReturnType<typeof readRecording>) {
+function playModified(capture: ReturnType<typeof readRecording>, css = "") {
   const file = path.join(testDir("ccb-mutated-"), "session.gz");
   fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
-  return play(file);
+  return play(file, css);
+}
+
+type Viewport = [number, number];
+
+function resizeBeforeFittedMenu(
+  viewports: (current: Viewport) => [Viewport, ...Viewport[]],
+) {
+  // [LAW:verifiable-goals] The checked-in recording fixes the spinner phase:
+  // its last canvas paint has a different glyph from the last React view.
+  const capture = readRecording(fixturePath);
+  const at = capture.events.findIndex(
+    (event: { kind: string; label?: string }) =>
+      event.kind === "checkpoint" && event.label === "fitted-menu",
+  );
+  if (at < 0) throw Error("The fixture has no fitted-menu checkpoint");
+  const checkpoint = capture.events[at];
+  const sizes = viewports(checkpoint.viewport);
+  const events = sizes.map((viewport) => ({
+    kind: "resize",
+    surface: checkpoint.surface,
+    viewport,
+  }));
+  capture.events.splice(at, 0, ...events);
+  capture.end.events += events.length;
+  for (const event of [
+    ...capture.frames,
+    ...capture.activations,
+    ...capture.heights,
+  ]) {
+    if (event.step > at) event.step += events.length;
+  }
+  return { capture, firstResize: at + 1, firstSize: sizes[0] };
 }
 
 (process.env.CHROME_BIN || process.env.CI || fs.existsSync(chrome)
@@ -101,40 +133,33 @@ function playModified(capture: ReturnType<typeof readRecording>) {
   test.each(["resize", "collapse and restore"])(
     "a %s keeps the last accepted animation sample",
     async (change) => {
-      // [LAW:verifiable-goals] The checked-in recording fixes the spinner phase:
-      // its last canvas paint has a different glyph from the last React view.
       // The replay checks DOM text, clock reads and the full presentation log.
-      const capture = readRecording(fixturePath);
-      const at = capture.events.findIndex(
-        (event: { kind: string; label?: string }) =>
-          event.kind === "checkpoint" && event.label === "fitted-menu",
+      const { capture } = resizeBeforeFittedMenu((viewport) =>
+        change === "resize" ? [viewport] : [[0, 0], viewport],
       );
-      if (at < 0) throw Error("The fixture has no fitted-menu checkpoint");
-      const checkpoint = capture.events[at];
-      const resize = {
-        kind: "resize",
-        surface: checkpoint.surface,
-        viewport: checkpoint.viewport,
-      };
-      const events =
-        change === "resize"
-          ? [resize]
-          : [{ ...resize, viewport: [0, 0] }, resize];
-      capture.events.splice(at, 0, ...events);
-      capture.end.events += events.length;
-      for (const event of [
-        ...capture.frames,
-        ...capture.activations,
-        ...capture.heights,
-      ]) {
-        if (event.step > at) event.step += events.length;
-      }
       const result = await playModified(capture);
       if (!result.ok) throw Error(result.error);
       expect(result.checkpoints).toContain("fitted-menu");
       expect(result.presented).toBe(capture.frames.length);
     },
   );
+  test("a resize that cannot fit the accepted sample presents a fresh view before returning", async () => {
+    const { capture, firstResize, firstSize } = resizeBeforeFittedMenu(
+      ([width, height]) => [[width + 1, height]],
+    );
+    const [width] = firstSize;
+    // Give adjacent glyphs a gap the cell painter cannot represent, only at
+    // the resized width. The replay reports the fresh presentation at that
+    // event because the original capture still expects the next paint later.
+    const result = await playModified(
+      capture,
+      `@media (width:${width}px) { .paint-glyph { margin-right: 4px } }`,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(
+      new RegExp(`recording event ${firstResize}: frame \\d+\\.step expected`),
+    );
+  });
   test("a repeated outbound sequence differs at the transport even with the right target", async () => {
     const capture = readRecording(recordPath);
     capture.activations[1].message.sequence =
