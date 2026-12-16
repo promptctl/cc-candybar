@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "678ef2baf92454c18f56f88452bb553adf72856d",
-      "timestamp": "2026-12-16T18:12:20.285Z",
+      "sha": "880e46dad8e32fd2c8c53dfa75c4422e04c7491b",
+      "timestamp": "2026-12-16T18:16:42.190Z",
       "commits": [
         {
-          "sha": "678ef2baf92454c18f56f88452bb553adf72856d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T11:10:46-07:00",
-          "message": "fix: correct guide and renderer defects found reviewing #1120 (#1127)\n\n* fix: correct guide and renderer defects found reviewing #1120\n\nTracks candybar-live-bar-61r6.9j2\n\n* fix: address stylesheet and trace findings from review\n\n* fix(guide): validate page edits at the save boundary\n\n* fix(guide): address preview, probe, and motion review findings\n\n* fix(guide): classify stylesheet links after URL whitespace normalization"
+          "sha": "880e46dad8e32fd2c8c53dfa75c4422e04c7491b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-16T18:15:10Z",
+          "message": "chore(release): set `package.json` to 1.285.2\n\n## [1.285.2](https://github.com/promptctl/cc-candybar/compare/v1.285.1...v1.285.2) (2026-12-16)\n\n### Bug Fixes\n\n* correct guide and renderer defects found reviewing [#1120](https://github.com/promptctl/cc-candybar/issues/1120) ([#1127](https://github.com/promptctl/cc-candybar/issues/1127)) ([678ef2b](https://github.com/promptctl/cc-candybar/commit/678ef2baf92454c18f56f88452bb553adf72856d))\n"
         }
       ]
     },
