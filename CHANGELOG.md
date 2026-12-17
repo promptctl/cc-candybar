@@ -1,3 +1,9 @@
+## [1.290.0](https://github.com/promptctl/cc-candybar/compare/v1.289.1...v1.290.0) (2026-12-17)
+
+### Features
+
+* **render:** launch interacting hot metal from a fitted edge or landing ([#1156](https://github.com/promptctl/cc-candybar/issues/1156)) ([df9b122](https://github.com/promptctl/cc-candybar/commit/df9b1220d3e94248aed13dd2241b86bd4f581898))
+
 ## [1.289.1](https://github.com/promptctl/cc-candybar/compare/v1.289.0...v1.289.1) (2026-12-17)
 
 ### Bug Fixes
