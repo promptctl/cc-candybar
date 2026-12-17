@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=b757c5c706c8">
+  <link rel="stylesheet" href="../style.css?v=ce31ab12af94">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -72,8 +72,6 @@
 <p>The file <strong>merges onto the bundled default</strong>, so it declares only what differs. <code>globals</code> merge per field; the named sections (<code>variables</code>, <code>segments</code>, <code>actions</code>, <code>helpers</code>, …) merge by name, your entry winning; <code>root</code> merges per named row (<code>identity</code> and <code>status</code> in the bundled default; a whole tree at <code>root</code> replaces every row). The bundled default is <code>src/config/default-dsl-config.ts</code>, and fuller starting points live under <code>examples/</code>.</p>
 <p>The running bar shows config and source diagnostics under <code>⚠</code>. From a source checkout, run <code>./plugin/bin/preview.sh --config-only=/path/to/config.json5</code> to draw the named file in a sample session. Use a real Claude Code session to exercise its environment, sources and clicks. <code>cc-candybar schema</code> prints the config schema for editor tooling.</p>
 <p>Open the diagnostics indicator to read a message. The arrows at the right move one screen at a time and the track jumps within the message. <strong>Auto-scroll</strong> moves one line per second, or one line every two seconds at <strong>slow</strong> speed. It stays checked at the end. The bottom toolbar lets you return to the top, switch messages, or copy the complete diagnostic. <strong>✕</strong> closes the viewer.</p>
-<!-- The check:pass fence below is exercised by test/integration/doc-snippets.test.ts. -->
-
 <figure class="sample ">
     <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
     <pre><code><span class="hljs-comment">// A theme, one new segment, and the row it joins. Everything else — the</span>

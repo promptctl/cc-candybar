@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1169",
-      "ref": "refs/pull/1169/merge",
-      "sha": "46b0e533f4d90b4a28da8761081e9746bacff499",
-      "timestamp": "2026-12-17T16:33:27.647Z",
-      "commits": [
-        {
-          "sha": "46b0e533f4d90b4a28da8761081e9746bacff499",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:30:33-07:00",
-          "message": "Merge ea0a1fb3bdaa7435708b71013fa1642509b1f84c into b757c5c706c8562353d392de0f99d8a6fe69bde4\n"
-        },
-        {
-          "sha": "ea0a1fb3bdaa7435708b71013fa1642509b1f84c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:30:23-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
-        },
-        {
-          "sha": "f9aa8839cb93ede7812fd6880efe3b6eb7a8c055",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:24:57-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
-        },
-        {
-          "sha": "a06fe8f3dcf84c8b727672418bd4a05020ec68bf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:16:10-07:00",
-          "message": "test(site): sample a visible turn of the wheel\n"
-        },
-        {
-          "sha": "9b7334be5306c2b51386a46dabf28f3bd8405db8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:15:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
-        },
-        {
-          "sha": "9e35514b4ae4299cebe20411ec4f0b182370e28d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:11:57-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
-        },
-        {
-          "sha": "3149e9e4ede7c642f3405f339d51db5d3a93f524",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:03:57-07:00",
-          "message": "test: remove assertions on Markdown content\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b757c5c706c8562353d392de0f99d8a6fe69bde4",
-      "timestamp": "2026-12-17T16:31:10.968Z",
+      "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
+      "timestamp": "2026-12-17T16:37:40.218Z",
       "commits": [
         {
-          "sha": "b757c5c706c8562353d392de0f99d8a6fe69bde4",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T16:28:08Z",
-          "message": "chore(release): set `package.json` to 1.299.0\n\n## [1.299.0](https://github.com/promptctl/cc-candybar/compare/v1.298.1...v1.299.0) (2026-12-17)\n\n### Features\n\n* **guide:** replay, inspect and export a fitted Candybar animation ([#1170](https://github.com/promptctl/cc-candybar/issues/1170)) ([5e7a5c8](https://github.com/promptctl/cc-candybar/commit/5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f))\n"
+          "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:36:21-07:00",
+          "message": "test: remove assertions on Markdown content (#1169)\n\n* test: remove assertions on Markdown content\n\n* test(site): sample a visible turn of the wheel"
         }
       ]
     },
