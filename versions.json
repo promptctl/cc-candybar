@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1170",
+      "ref": "refs/pull/1170/merge",
+      "sha": "012c6766f5d447d372d443ad9b44f8bca41a2bf0",
+      "timestamp": "2026-12-17T16:16:58.721Z",
+      "commits": [
+        {
+          "sha": "012c6766f5d447d372d443ad9b44f8bca41a2bf0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T16:14:41Z",
+          "message": "Merge c859f8fe0c92f9279cee56f925fa9a2ae9fd12d9 into 57a59d0457c3aa0d6eb9e44912db6ab7bf24fefb\n"
+        },
+        {
+          "sha": "c859f8fe0c92f9279cee56f925fa9a2ae9fd12d9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:14:28-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-motion-playground\n"
+        },
+        {
+          "sha": "fb500b282dec112f03519893bd3aa19f6b62a315",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:07:30-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-motion-playground\n"
+        },
+        {
+          "sha": "487879c2d13787f96b3c2c387ebfaf88ef474fdd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:00:29-07:00",
+          "message": "feat(guide): replay, inspect and export a fitted Candybar animation\n\ncandybar-transitions-kfe1.g23\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1169",
       "ref": "refs/pull/1169/merge",
       "sha": "8eb2adfd4fac26088f95eb830ee0046b0629d3b4",
@@ -27,35 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T09:03:57-07:00",
           "message": "test: remove assertions on Markdown content\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1170",
-      "ref": "refs/pull/1170/merge",
-      "sha": "de353d3a4edd2b4e5e0d854d406ca276bf009b88",
-      "timestamp": "2026-12-17T16:10:05.009Z",
-      "commits": [
-        {
-          "sha": "de353d3a4edd2b4e5e0d854d406ca276bf009b88",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:08:05-07:00",
-          "message": "Merge fb500b282dec112f03519893bd3aa19f6b62a315 into 7ed8c67c08b71e357caae2188893372141f80aa8\n"
-        },
-        {
-          "sha": "fb500b282dec112f03519893bd3aa19f6b62a315",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:07:30-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-motion-playground\n"
-        },
-        {
-          "sha": "487879c2d13787f96b3c2c387ebfaf88ef474fdd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:00:29-07:00",
-          "message": "feat(guide): replay, inspect and export a fitted Candybar animation\n\ncandybar-transitions-kfe1.g23\n"
         }
       ]
     },
