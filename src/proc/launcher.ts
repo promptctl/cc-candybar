@@ -60,8 +60,8 @@ export const LAUNCH_CATEGORIES = [
   // (src/plugin-install.ts): two git calls per install, in the CLI's own
   // process, apart from the daemon's per-render "git".
   "plugin.git",
-  // Which panes each watched session's tmux server shows (pane-visibility.ts):
-  // one query per server a second, paced by its own clock, so no rate limit.
+  // Which panes each watched tmux server shows (pane-visibility.ts): one
+  // control client per server, held open, so no rate limit.
   "frames.visibility",
   // `cc-candybar bar-pane` (src/bar-pane), in its own process: where the
   // session's pane sits, twice a second, and the pane's height when the frame's

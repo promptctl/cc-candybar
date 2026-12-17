@@ -1,4 +1,4 @@
-// The packaged follower and guardian launch tmux as separate processes.
+// The packaged follower launches tmux as a separate process.
 // This test executable forwards the actual argv and source-file input to
 // the case, which can hold a reply until the next change it wants to deliver.
 import { writeFileSync } from "node:fs";

@@ -22,7 +22,11 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { glyphProbe, verifyGlyphPaint } from "../../helpers/webkit-glyph-paint";
-import { stagePanelWithCover, testOnHostedMac, windowStats } from "../../helpers/packaged-webkit";
+import {
+  stagePanelWithCover,
+  testOnHostedMac,
+  windowStats,
+} from "../../helpers/packaged-webkit";
 import { processes } from "../../../scripts/bench/visible-window/resources";
 import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { RENDER_BUDGETS } from "../../../src/daemon/client";
@@ -39,13 +43,18 @@ testOnHostedMac(
   async () => {
     const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
     const menuTimeout = metrics ? 480 : 120;
-    const existing = new Set(metrics ? (await processes([])).map((p) => p.pid) : []);
+    const existing = new Set(
+      metrics ? (await processes([])).map((p) => p.pid) : [],
+    );
     const trace = process.env.CANDYBAR_WHEEL_TRACE_DIR;
     if (trace) fs.mkdirSync(trace, { recursive: true });
     const root = testDir("ccb-wheel-");
     const { bundle, assets, probe } = stagePanelWithCover(
       root,
-      [fs.readFileSync("test/fixtures/webkit-wheel-probe.js", "utf8"), glyphProbe()].join("\n"),
+      [
+        fs.readFileSync("test/fixtures/webkit-wheel-probe.js", "utf8"),
+        glyphProbe(),
+      ].join("\n"),
     );
     const config = path.join(root, "wheel.json");
     const marker = "wheel-visible-fixture";
@@ -68,7 +77,9 @@ testOnHostedMac(
     // [LAW:no-ambient-temporal-coupling] Start with Look restored. This
     // measures paint and speed clicks, independent of how long the initial
     // WebKit attachment occupies the mailbox during menu navigation.
-    const dirs = new SessionDirs(sessionsDir(hostOf(daemon.env)), { now: Date.now });
+    const dirs = new SessionDirs(sessionsDir(hostOf(daemon.env)), {
+      now: Date.now,
+    });
     const session = sessionIdOf(marker);
     fs.mkdirSync(dirs.dirOf(session), { recursive: true });
     fs.writeFileSync(
@@ -80,7 +91,9 @@ testOnHostedMac(
       daemon.env.CANDYBAR_BENCH_DIR = metrics;
       daemon.env.NODE_OPTIONS =
         "--require " +
-        JSON.stringify(path.resolve("scripts/bench/visible-window/process-sample.cjs"));
+        JSON.stringify(
+          path.resolve("scripts/bench/visible-window/process-sample.cjs"),
+        );
     }
     await spawnDaemonWithEnv(daemon.env, (env) => ({
       bin: process.execPath,
@@ -94,8 +107,7 @@ testOnHostedMac(
       ]),
       ...terminal.hints,
     };
-    const show = (script: string, budgetMs = 5000) =>
-      probe(marker, script, "opener", budgetMs);
+    const show = (script: string) => probe(marker, script, "opener");
     const stats = () => show("return opener.wheelStats");
     const waitForMenuViewport = async () => {
       type MenuViewport = {
@@ -112,7 +124,8 @@ testOnHostedMac(
       // [LAW:no-ambient-temporal-coupling] The test-end poll owns this real WebKit wait; retain the last layout for its failure report.
       await eventually(
         async () => {
-          last = (await show(`const bar=document.querySelector('main');const style=bar&&getComputedStyle(bar);const rect=bar?.getBoundingClientRect();const children=bar?.children.length??0;const lineHeight=style?.lineHeight??'';return {
+          last =
+            (await show(`const bar=document.querySelector('main');const style=bar&&getComputedStyle(bar);const rect=bar?.getBoundingClientRect();const children=bar?.children.length??0;const lineHeight=style?.lineHeight??'';return {
             ready:Boolean(bar&&bar.textContent.includes('✨ effect')&&children>=3&&parseFloat(lineHeight)===16&&bar.clientHeight>=children*16),
             text:bar?.textContent.slice(0,160)??'',
             children,
@@ -124,7 +137,8 @@ testOnHostedMac(
           }`)) as MenuViewport;
           return last.ready;
         },
-        () => `menu viewport tall enough for glyph capture; last=${JSON.stringify(last)}`,
+        () =>
+          `menu viewport tall enough for glyph capture; last=${JSON.stringify(last)}`,
       );
     };
     const click = async (text: string) => {
@@ -182,7 +196,9 @@ testOnHostedMac(
     }) => {
       // [LAW:no-silent-failure] A missing lock observation cannot skip the panel's progress assertions.
       if (geometry.screenLockStatus === "unknown")
-        throw new Error("Cannot verify animation visibility: native screen lock state is unknown");
+        throw new Error(
+          "Cannot verify animation visibility: native screen lock state is unknown",
+        );
       return (
         geometry.visible &&
         !geometry.covered &&
@@ -227,7 +243,9 @@ testOnHostedMac(
     // The pictures each glyph comparison took go where this run's observations
     // go. A run with no such place keeps them only if it fails.
     const picturesOfAFailure = () => {
-      const made = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-glyph-pictures-"));
+      const made = fs.mkdtempSync(
+        path.join(os.tmpdir(), "ccb-glyph-pictures-"),
+      );
       atTestEnd(`the glyph pictures in ${made}`, () => {
         if (completed) fs.rmSync(made, { recursive: true, force: true });
       });
@@ -412,8 +430,7 @@ testOnHostedMac(
         async () =>
           (await show(
             "return !document.querySelector('main').textContent.includes('☑ 1 wheel')",
-          )) === true &&
-          !(await panelCanPresent()),
+          )) === true && !(await panelCanPresent()),
         () => "the closed effect picker while the native panel cannot present",
       );
     }
@@ -455,10 +472,7 @@ testOnHostedMac(
         ),
       };
     };
-    const observePaint = async (
-      ms: number,
-      observeCharacterData = true,
-    ) => {
+    const observePaint = async (ms: number, observeCharacterData = true) => {
       const presentationSamples = [await panelCanPresent()];
       const beginResult = await show(`
         const main=document.querySelector("main");
@@ -489,7 +503,20 @@ testOnHostedMac(
         end: WheelStats;
         observation: {
           mutationsComplete: boolean;
-          mutations: { sequence: number; type: string; added?: number; name?: string | null; tag?: string; id?: string; className?: string; oldValue?: string | null; value?: string | null; parentClass?: string | null; row?: string | null; run?: string | null }[];
+          mutations: {
+            sequence: number;
+            type: string;
+            added?: number;
+            name?: string | null;
+            tag?: string;
+            id?: string;
+            className?: string;
+            oldValue?: string | null;
+            value?: string | null;
+            parentClass?: string | null;
+            row?: string | null;
+            run?: string | null;
+          }[];
           added: number;
           characterDataChanges: number | null;
           characterDataObserved: boolean;
@@ -569,9 +596,9 @@ testOnHostedMac(
         ),
       ).get("webSpeed");
     const stack = () =>
-      picksOf(
-        readSessionConfig(fs.readFileSync(configFile, "utf8")),
-      ).get("effect");
+      picksOf(readSessionConfig(fs.readFileSync(configFile, "utf8"))).get(
+        "effect",
+      );
     const recordVisibleFrames = async (file: string) => {
       if (!trace) return;
       const capture = spawn(
@@ -714,7 +741,9 @@ testOnHostedMac(
     const expectedWheelPaletteWrites =
       2 * (changedSamples + observed.paletteInstalls);
     if (!initiallyPresentable) {
-      expect(wheelPaletteWrites).toBeLessThanOrEqual(expectedWheelPaletteWrites);
+      expect(wheelPaletteWrites).toBeLessThanOrEqual(
+        expectedWheelPaletteWrites,
+      );
     } else {
       expect(wheelPaletteWrites).toBe(expectedWheelPaletteWrites);
     }
@@ -785,8 +814,7 @@ testOnHostedMac(
         if (!initiallyPresentable) return !(await panelCanPresent());
         return (
           (await show("return !!document.querySelector('main.painted')")) ===
-            true &&
-          ((await stats()) as WheelStats).samples >= stackStart + 3
+            true && ((await stats()) as WheelStats).samples >= stackStart + 3
         );
       },
       () => "the local spinner and seven painted loops",
@@ -829,8 +857,7 @@ testOnHostedMac(
     } else if (allVisibility === "hidden") {
       expect(allSamples).toBeGreaterThan(2);
       expect(
-        all.end.samplesInHiddenDocument -
-          all.start.samplesInHiddenDocument,
+        all.end.samplesInHiddenDocument - all.start.samplesInHiddenDocument,
       ).toBeGreaterThan(0);
       expect(
         all.end.rafRequestsInHiddenDocument -
@@ -878,7 +905,8 @@ testOnHostedMac(
     const samplesBeforeHidden = ((await stats()) as WheelStats).samples;
     // [LAW:no-ambient-temporal-coupling] The host owns this interval because hidden WebKit documents stop animation scheduling.
     await new Promise((resolve) => setTimeout(resolve, 180));
-    const hidden = ((await stats()) as WheelStats).samples - samplesBeforeHidden;
+    const hidden =
+      ((await stats()) as WheelStats).samples - samplesBeforeHidden;
     expect(hidden).toBe(0);
     tty("select-window", "-t", pane);
     await eventually(
@@ -918,7 +946,11 @@ testOnHostedMac(
     );
     expect(stack()).toBe(ordered.join("+"));
     const beforeRecovery = ((await stats()) as WheelStats).samples;
-    await expectSamplesAfter(beforeRecovery, 3, "local paints in the replacement window");
+    await expectSamplesAfter(
+      beforeRecovery,
+      3,
+      "local paints in the replacement window",
+    );
     await probe(marker, "", {
       dx: 0,
       dy: 0,
@@ -927,14 +959,17 @@ testOnHostedMac(
       state: "covered",
     });
     await eventually(
-      async () => ((await probe(marker, "", "geometry")) as { covered: boolean }).covered,
+      async () =>
+        ((await probe(marker, "", "geometry")) as { covered: boolean }).covered,
       () => "WindowServer confirms the panel is fully covered",
     );
     await eventually(
       async () => ((await stats()) as WheelStats).panelState === "hidden",
       () => "the native owner stops a fully obscured panel",
     );
-    const samplesWhileCovered = await show(`const before=opener.wheelStats.samples;await new Promise(resolve=>opener.setTimeout(resolve,180));return opener.wheelStats.samples-before`);
+    const samplesWhileCovered = await show(
+      `const before=opener.wheelStats.samples;await new Promise(resolve=>opener.setTimeout(resolve,180));return opener.wheelStats.samples-before`,
+    );
     expect(samplesWhileCovered).toBe(0);
     await probe(marker, "", {
       dx: 0,
@@ -954,7 +989,11 @@ testOnHostedMac(
       () => "the panel becomes presentable after uncovering",
     );
     const samplesAfterUncover = ((await stats()) as WheelStats).samples;
-    await expectSamplesAfter(samplesAfterUncover, 2, "local paints resume after uncovering");
+    await expectSamplesAfter(
+      samplesAfterUncover,
+      2,
+      "local paints resume after uncovering",
+    );
     completed = true;
   },
   process.env.CANDYBAR_WINDOW_METRICS_DIR ? 340000 : 120000,
