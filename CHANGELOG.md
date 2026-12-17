@@ -1,3 +1,9 @@
+## [1.299.0](https://github.com/promptctl/cc-candybar/compare/v1.298.1...v1.299.0) (2026-12-17)
+
+### Features
+
+* **guide:** replay, inspect and export a fitted Candybar animation ([#1170](https://github.com/promptctl/cc-candybar/issues/1170)) ([5e7a5c8](https://github.com/promptctl/cc-candybar/commit/5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f))
+
 ## [1.298.1](https://github.com/promptctl/cc-candybar/compare/v1.298.0...v1.298.1) (2026-12-17)
 
 ### Bug Fixes
