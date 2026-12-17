@@ -218,7 +218,13 @@ export function mountImpact(
   });
   const root = plane(stage);
   const drawings = plane(root);
-  const paint = faces(drawings, before, after);
+  let paint = faces(drawings, before, after);
+  function refit(ms: number, next: Projection) {
+    change.refit(ms, next.picture);
+    if (!drawings.parentNode) return;
+    drawings.replaceChildren();
+    paint = faces(drawings, before, next);
+  }
   root.append(canvas);
   function draw(frame: ImpactFrame, takeOver?: () => void) {
     // [LAW:single-enforcer] The live host takes over once, while airborne
@@ -232,7 +238,11 @@ export function mountImpact(
     air(frame);
   }
   return {
-    ...change,
+    get plan() {
+      return change.plan;
+    },
+    at: change.at,
+    refit,
     draw,
     remove: () => root.remove(),
   };

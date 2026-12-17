@@ -17,7 +17,8 @@ import {
   varied,
 } from "../../src/render/approach";
 import { typeIn } from "../../src/render/glyph-motion";
-import { movingFront } from "../../src/render/launch";
+import { light, recoil } from "../../src/render/response";
+import { movingFront, pointBurst, swarmOf } from "../../src/render/launch";
 import { partKey } from "../../src/render/part";
 import { inPixels, pictureOf } from "../../src/render/picture";
 
@@ -44,6 +45,91 @@ function bar() {
 const start = bar(),
   end = bar();
 const options = { seed: 5, floor: 54, replace: new Set(["left"]) };
+
+test("a landing's light can play without its recoil", () => {
+  expect(recoil(0, 0, true)).toEqual({ shift: 0, light: 1 });
+  expect(recoil(50, 0, true).shift).toBeCloseTo(1.7);
+  expect(recoil(100, 0, true).shift).toBe(0);
+  for (const direct of [true, false]) {
+    const glow = light(50, 1, direct);
+    expect(glow.light).toBeGreaterThan(0);
+    expect(glow.light).toBe(recoil(50, 1, direct).light);
+    expect(glow.shift).toBe(0);
+    expect(recoil(860, 1, direct)).toEqual({ shift: 0, light: 0 });
+  }
+  expect(light(50, 1, false).light).toBeLessThan(light(50, 1, true).light);
+});
+
+test.each([
+  shatter,
+  toJuiced,
+  { ...toJuiced, enter: lettering(typeIn.glyphs) },
+])(
+  "live readings keep their beat and released particles through a refit %#",
+  (motion) => {
+    const draw = (values: string[], y: number) =>
+      inPixels(
+        pictureOf([
+          {
+            runs: values.map((text, i) => ({
+              text,
+              fg: "#59acaa",
+              [partKey]: { kind: "body" as const, key: String(i) },
+            })),
+          },
+        ]),
+        ({ box }) => ({ x: box.x * 8, y, w: box.w * 8, h: 18 }),
+      );
+    const initial = draw(["12 tokens", "Stop", "503", "503"], 50);
+    const current = draw(["148 tokens", "Undo", "200", "503", "Details"], 25);
+    const change = impact(initial, initial, { seed: 5, floor: 78, motion });
+    const enters = change.plan.cues.filter((c) => c.kind === "enter");
+    const first = Math.min(...enters.map((c) => c.impact));
+    const ms = first - 49;
+    const airborne = change.at(ms).particles;
+    expect(airborne.length).toBeGreaterThan(0);
+    change.refit(ms, current);
+    const arrived = change.plan.cues.filter((c) => c.kind === "enter");
+    expect(arrived).toHaveLength(5);
+    for (const old of enters) {
+      const next = arrived.find((c) => c.section.key === old.section.key)!;
+      expect([next.seed, next.impact, next.end]).toEqual([
+        old.seed,
+        old.impact,
+        old.end,
+      ]);
+    }
+    const now = change.at(ms);
+    expect(now.particles).toEqual(airborne);
+    const arriving = now.faces.filter((f) => f.source === "after");
+    expect(arriving.length).toBeGreaterThan(0);
+    for (const face of arriving)
+      for (const glyph of face.solid.section.glyphs) {
+        expect(current.lines[0]).toContain(glyph);
+        if (face.paint.kind === "letters")
+          expect(face.paint.text.has(glyph.id)).toBe(true);
+      }
+    const hit = change.at(first);
+    const cue = arrived.find((c) => c.impact === first)!;
+    expect(
+      hit.particles
+        .filter((p) => p.launch.swarm === swarmOf(cue))
+        .map((p) => p.launch),
+    ).toEqual(pointBurst(cue));
+    const settled = Math.max(...arrived.map((c) => c.end)) + 140;
+    const flight = change.at(settled).particles;
+    change.refit(settled, draw(["200 tokens", "Undo", "200", "503"], 50));
+    const live = change.at(settled);
+    expect(live.particles).toEqual(flight);
+    expect(live.whole).toBe("after");
+    expect(
+      live.faces
+        .flatMap((f) => f.solid.section.glyphs.map((g) => g.text))
+        .join(""),
+    ).toBe("200 tokensUndo200503");
+    expect(change.at(change.plan.duration).done).toBe(true);
+  },
+);
 
 test("each approach can arrive with either wind", () => {
   const enter = impact(start, end, options).plan.cues.find(

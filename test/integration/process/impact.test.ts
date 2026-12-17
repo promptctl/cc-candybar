@@ -19,11 +19,12 @@ describeChrome("Fitted browser transitions", () => {
         contents: `
           import { guide } from "./transport.js";
           import { probe } from ${JSON.stringify(path.resolve("test/browser/impact.tsx"))};
+          import { recovery } from ${JSON.stringify(path.resolve("test/browser/recovery.tsx"))};
           import { switchRenderers } from ${JSON.stringify(path.resolve("test/browser/handoff.tsx"))};
           window.requestAnimationFrame = f => window.setTimeout(() => f(performance.now()), 16);
           window.cancelAnimationFrame = id => window.clearTimeout(id);
           const report = result => {document.body.textContent=result};
-          probe(guide).then(()=>switchRenderers(guide)).then(()=>report("landed"),error=>report(String(error)));
+          probe(guide).then(recovery).then(()=>switchRenderers(guide)).then(()=>report("landed"),error=>report(String(error)));
         `,
         resolveDir: site,
       },

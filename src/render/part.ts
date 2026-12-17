@@ -33,6 +33,11 @@ export function partOf(run: FittedRun): Part | undefined {
   return run[partKey];
 }
 
+export function bodyOf(run: FittedRun) {
+  const part = partOf(run);
+  return part?.kind === "body" ? part.key : undefined;
+}
+
 // [LAW:one-source-of-truth] A motion reading belongs to its fitted body.
 // Reading a separator can never create another copy of a meter.
 export function motionOf(run: FittedRun): FittedWebMotion | undefined {

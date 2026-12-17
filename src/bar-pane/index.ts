@@ -22,15 +22,14 @@ import { parseBarPaneArgv } from "./args";
 import type { World } from "../host";
 import { type Timekeeper } from "../time";
 import { runTmuxAsync, type TmuxRun } from "../proc/tmux";
-import { DRAWING, RESTORED, paint, paintChanges, paintedLines } from "./paint";
+import { DRAWING, RESTORED } from "./paint";
 import { readMouse } from "./mouse";
 import { heard, reportPointer, sameOwner, shown, type Follow } from "./report";
 import { singleFlight } from "./single-flight";
 import { resizeBarPane } from "./resize";
-import { touchOf } from "./hit-test";
+import { paneDisplay } from "./display.js";
 import { deliveredWithMouse } from "./pointer";
 import type { OwnerFacts } from "../daemon/foundations/protocol";
-import type { HitMap } from "../render/hit-map";
 
 const TMUX_PATIENCE_MS = 5000;
 
@@ -136,8 +135,7 @@ async function drawBarPane(
     process.exit(1);
   };
 
-  let frame: string | null = null;
-  let hits: HitMap = [];
+  const display = paneDisplay("waiting for the managed pane subscription");
   let hover: string | null = null;
   const facts = (placement: PanePlacement): OwnerFacts => ({
     id: placement.owner,
@@ -160,18 +158,12 @@ async function drawBarPane(
       },
     );
   }, die);
-  let status = "waiting for the managed pane subscription";
-  const text = () => frame ?? status;
   const fail = (message: string): void => {
-    frame = null;
-    hits = [];
-    status = "cc-candybar bar-pane: " + message;
+    display.clear();
+    display.offer("cc-candybar bar-pane: " + message);
     redraw();
   };
 
-  // What the pane last painted. A resize disturbs the pane, and makes the next
-  // draw paint the frame whole.
-  let painted: { text: string; rows: number; columns: number } | null = null;
   const resizeAnswered = tmuxPatience(world.clock);
   // The pane's height follows the frame's, except while its window is zoomed
   // or its layout holds its height, as the host placed it. The height
@@ -180,7 +172,7 @@ async function drawBarPane(
   const drawOnce = async (): Promise<void> => {
     const drawing = follow;
     if (!shown(drawing)) return;
-    const desiredRows = paintedLines(text()).length;
+    const desiredRows = display.rows;
     if (
       desiredRows !== process.stdout.rows &&
       !drawing.placement.zoomed &&
@@ -191,21 +183,15 @@ async function drawBarPane(
         await resizeBarPane(world.launcher, tmux, pane, desiredRows),
       );
     if (!shown(follow)) return;
-    const current = text();
     const { rows, columns } = process.stdout;
-    const bytes =
-      painted && painted.rows === rows && painted.columns === columns
-        ? paintChanges(painted.text, current, rows, columns)
-        : paint(current, rows).bytes;
-    if (bytes) process.stdout.write(bytes);
-    painted = { text: current, rows, columns };
+    display.paint(rows, columns, (bytes) => process.stdout.write(bytes));
   };
   // [LAW:no-ambient-temporal-coupling] One draw at a time: a frame arriving
   // while one is drawn is drawn after it, the newest only, so no frame is
   // written over a newer one and no two resizes race.
   const redraw = singleFlight(drawOnce, die);
   process.stdout.on("resize", () => {
-    painted = null;
+    display.clear();
     redraw();
   });
 
@@ -249,7 +235,7 @@ async function drawBarPane(
     unread = read.rest;
     if (!heard(follow).attached) return;
     for (const event of read.events) {
-      const touch = touchOf(hits, process.stdout.rows, event);
+      const touch = display.touch(event);
       if (touch === null) continue;
       // [LAW:single-enforcer] Hover is where the pointer last was, whatever
       // moved it there: only a change of action is reported, so moving within
@@ -276,12 +262,8 @@ async function drawBarPane(
           was.placement.owner !== next.owner ||
           was.placement.mouse !== next.mouse ||
           !heard(was).attached;
-        if (changed) {
-          hits = [];
-          frame = null;
-          status = "waiting for pane " + pane + "'s bar";
-        }
-        if (changed || (!shown(was) && next.shown)) painted = null;
+        if (changed) display.offer("waiting for pane " + pane + "'s bar");
+        if (changed || (!shown(was) && next.shown)) display.clear();
         follow = { kind: "placed", placement: next, stream: "held" };
         if (pointerChanged) {
           hover = null;
@@ -289,18 +271,17 @@ async function drawBarPane(
         }
         if (response) {
           const outcome = renderOutcomeOf(response);
-          frame = planOutcome(outcome, world.host.env.XDG_STATE_HOME).output;
-          // A frame that is no bar has no targets.
-          hits =
+          display.offer(
+            planOutcome(outcome, world.host.env.XDG_STATE_HOME).output,
             outcome.kind === "ok" && response.ok && "hits" in response
-              ? response.hits.slice(0, paintedLines(frame).length)
-              : [];
+              ? response.hits
+              : [],
+          );
         }
         redraw();
       },
       (reason) => {
         if (follow.kind === "placed") follow = { ...follow, stream: "failed" };
-        painted = null;
         fail(reason);
       },
       (reason) => {

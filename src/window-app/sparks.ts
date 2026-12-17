@@ -40,6 +40,38 @@ function halos(doc: Document) {
   return canvas;
 }
 
+// The same additive halo paints a direct flash and its reflection on
+// neighboring ink, whether or not the impact released any material.
+export function glowBrush(c: CanvasRenderingContext2D) {
+  const sheet = halos(c.canvas.ownerDocument);
+  function glow(x: number, y: number, heat: number, r: number, height = r) {
+    c.drawImage(
+      sheet,
+      Math.round(heat * levels) * 32,
+      0,
+      32,
+      32,
+      x - r,
+      y - height,
+      2 * r,
+      2 * height,
+    );
+  }
+  function illuminate(boxes: readonly Rect[], heat: number, shift: number) {
+    if (!heat) return;
+    c.globalAlpha = heat * 0.89;
+    for (const b of boxes)
+      glow(
+        b.x + b.w / 2,
+        b.y + b.h / 2 + shift,
+        0.52 + heat * 0.48,
+        b.w * 0.8 + b.h,
+        b.h * 2.8,
+      );
+  }
+  return { glow, illuminate };
+}
+
 // [LAW:decomposition] Air shares only the bar's coordinate system. The
 // canvas can extend far beyond its bounds. No label mask reaches this layer.
 export function sparks(canvas: HTMLCanvasElement, view: Rect, scale: number) {
@@ -55,24 +87,11 @@ export function sparks(canvas: HTMLCanvasElement, view: Rect, scale: number) {
     height: h + "px",
   });
   const c = context(canvas);
-  const colors = new Map<Glyph, string>();
-  const sheet = halos(canvas.ownerDocument);
+  const colors = new WeakMap<Glyph, string>();
+  const { glow, illuminate } = glowBrush(c);
   c.scale(canvas.width / w, canvas.height / h);
   c.translate(-x, -y);
   c.globalCompositeOperation = "lighter";
-  function glow(x: number, y: number, heat: number, r: number, height = r) {
-    c.drawImage(
-      sheet,
-      Math.round(heat * levels) * 32,
-      0,
-      32,
-      32,
-      x - r,
-      y - height,
-      2 * r,
-      2 * height,
-    );
-  }
   function streak(
     x: number,
     y: number,
@@ -92,18 +111,7 @@ export function sparks(canvas: HTMLCanvasElement, view: Rect, scale: number) {
   return ({ faces, particles }: ImpactFrame) => {
     c.clearRect(x, y, w, h);
     for (const { solid, edge, air, light: heat, shift } of faces) {
-      if (heat > 0) {
-        for (const b of solid.section.boxes) {
-          c.globalAlpha = heat * 0.89;
-          glow(
-            b.x + b.w / 2,
-            b.y + b.h / 2 + shift,
-            0.52 + heat * 0.48,
-            b.w * 0.8 + b.h,
-            b.h * 2.8,
-          );
-        }
-      }
+      illuminate(solid.section.boxes, heat, shift);
       for (const { tile, heat } of edge) {
         c.globalAlpha = 0.92 * heat;
         c.fillStyle = tone(0.56 + 0.44 * heat);

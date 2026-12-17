@@ -1,6 +1,7 @@
 import { Timeline } from "@promptctl/rich-js";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { fromJuiced, toJuiced } from "../../src/render/impact";
+import type { SignalResponse } from "../../src/bar-window/motion";
 import { inPixels } from "../../src/render/picture";
 import { graphical, mountImpact, type Projection } from "../../src/window-app/impact";
 import { Bar } from "./bar";
@@ -26,10 +27,12 @@ function capture(links: HTMLElement, map: HitMap): Projection | undefined {
 
 // [LAW:composability] The host knows when target rows are ready. The
 // composition alone decides which pieces move and how they are painted.
-function presentHandoff(
-  links: HTMLElement,
-  failed: (cause: unknown) => void,
-) {
+type Switch = { destination: AbortSignal } & (
+  | { phase: "waiting"; before: Projection }
+  | { phase: "playing"; motion: ReturnType<typeof mountImpact>; start: number; map: HitMap }
+);
+
+function presentHandoff(links: HTMLElement, player: Player) {
   const pane = links.closest<HTMLElement>(".agent-shell")!;
   const doc = pane.ownerDocument;
   const win = doc.defaultView!;
@@ -37,99 +40,139 @@ function presentHandoff(
   const stage = doc.createElement("div");
   stage.className = "renderer-switch";
   stage.inert = true;
-  let pending: { drawing: Projection; map: HitMap } | undefined;
+  let active: Switch | undefined;
   let request = 0;
   let clock: Timeline = Timeline.play(0);
+  const now = () => Timeline.at(clock, win.performance.now());
 
   function reveal() {
     pane.removeAttribute("data-switching");
     pane.style.removeProperty("--footer-height");
     links.inert = false;
+    player.controls.show(undefined);
   }
   function stop() {
-    pending = undefined;
+    active?.destination.removeEventListener("abort", stop);
+    active = undefined;
     win.cancelAnimationFrame(request);
     stage.replaceChildren();
     stage.remove();
     reveal();
   }
-  function fail(error: unknown) {
+  function interrupted() {
+    if (!active) return;
     stop();
-    failed(error);
+    // A failed destination gets a fresh direct draw. A persistent failure
+    // has no switch left to retry, so it remains visible to the visitor.
+    player.refresh();
   }
   function freeze(map: HitMap) {
+    const {destination, transitions} = map.display;
+    if (!destination) return;
     stop();
-    if (doc.hidden || !map.visible) return;
+    if (doc.hidden || reduce.matches || !map.visible || !transitions) return;
     try {
-      const drawing = capture(links, map);
-      if (!drawing) return;
+      const before = capture(links, map);
+      if (!before) return;
       pane.style.setProperty("--footer-height", map.style.height + "px");
-      pending = { drawing, map };
-      stage.append(drawing.element);
+      active = {phase: "waiting", before, destination};
+      destination.addEventListener("abort", stop);
+      stage.append(before.element);
       pane.append(stage);
       pane.setAttribute("data-switching", "");
       links.inert = true;
+      player.controls.show(new Set());
     } catch (error) {
-      fail(error);
+      stop();
+      player.failed(error);
+    }
+  }
+
+  function draw(event: Extract<Switch, {phase:"playing"}>, elapsed: number) {
+    if (event !== active) return;
+    try {
+      const frame = event.motion.at(elapsed);
+      event.motion.draw(frame, reveal);
+      if (pane.hasAttribute("data-switching")) {
+        const settled = new Set<string | null>();
+        for (const {source, solid} of frame.faces) {
+          if (source !== "after" || solid.phase !== "settled") continue;
+          // A moving join can share its key with a settled body.
+          if (solid.section.glyphs.some(g => g.part?.kind !== "join"))
+            settled.add(solid.section.key);
+        }
+        links.inert = !settled.size;
+        player.controls.show(settled);
+      }
+      if (frame.done) stop();
+      else request = win.requestAnimationFrame(() => draw(event, now() - event.start));
+    } catch (error) {
+      stop();
+      player.failed(error);
     }
   }
 
   function arrive(map: HitMap) {
-    if (!pending || !map.display.current()) return;
-    const before = pending;
-    pending = undefined;
-    if (!map.visible || before.map.renderer === map.renderer ||
-        !before.map.display.transitions || !map.display.transitions || reduce.matches || doc.hidden)
-      return stop();
+    if (!active || !map.display.current()) return;
+    if (active.destination !== map.display.lifetime || !map.visible ||
+        !map.display.transitions || reduce.matches || doc.hidden) return stop();
+    if (pane.hasAttribute("data-switching"))
+      pane.style.setProperty("--footer-height", map.style.height + "px");
+    if (active.phase === "playing") {
+      const prior = active.map;
+      if (prior.style.width !== map.style.width || prior.style.fontSize !== map.style.fontSize)
+        return stop();
+      if (prior.display === map.display && prior.style.top === map.style.top &&
+          prior.style.left === map.style.left && prior.visible === map.visible) return;
+      const next = capture(links, map);
+      if (!next) return stop();
+      win.cancelAnimationFrame(request);
+      const elapsed = now() - active.start;
+      active.motion.refit(elapsed, next);
+      active = { ...active, map };
+      draw(active, elapsed);
+      return;
+    }
     const after = capture(links, map);
     if (!after) return stop();
+    const { before, destination } = active;
     const view = { x: pane.scrollLeft, y: pane.scrollTop, w: pane.clientWidth, h: pane.clientHeight };
-    const change = mountImpact(stage, before.drawing, after, view, {
+    const motion = mountImpact(stage, before, after, view, {
       motion: map.renderer === "juiced" ? toJuiced : fromJuiced,
       seed: win.crypto.getRandomValues(new Uint32Array(1))[0]!,
     });
     stage.style.fontSize = map.style.fontSize + "px";
-    const start = Timeline.at(clock, win.performance.now());
-    function draw(elapsed: number) {
-      try {
-        const frame = change.at(elapsed);
-        change.draw(frame, reveal);
-        if (frame.done) stop();
-        else request = win.requestAnimationFrame(() => draw(Timeline.at(clock, win.performance.now()) - start));
-      } catch (error) {
-        fail(error);
-      }
-    }
-    before.drawing.element.remove();
-    draw(0);
+    before.element.remove();
+    active = {phase:"playing", motion, start: now(), destination, map};
+    draw(active, 0);
   }
 
   function visibility() {
     if (doc.hidden || reduce.matches) stop();
   }
+  player.failures.addEventListener("error", interrupted);
   doc.addEventListener("visibilitychange", visibility);
   reduce.addEventListener("change", visibility);
   return {
-    // [LAW:one-source-of-truth] Rebase the entire handoff at this instant.
-    // Neither the feed nor the worker borrows the preview clock.
     speed(rate: number) {
       clock = Timeline.withRate(clock, win.performance.now(), rate);
     },
-    // [LAW:no-ambient-temporal-coupling] Listen on the layout that has
-    // actually mounted. A newer render request may never reach this pane.
+    // Only the mounted viewport can supply a departing picture. A transient
+    // gap in xterm's output retires its targets while the destination lives.
     presented(map: HitMap) {
-      if (links.inert) pane.style.setProperty("--footer-height", map.style.height + "px");
-      const { switching } = map.display;
+      const { lifetime } = map.display;
       const leave = () => freeze(map);
-      switching.addEventListener("abort", leave, { once: true });
+      lifetime.addEventListener("abort", leave, { once: true });
       try {
         arrive(map);
       } catch (error) {
-        fail(error);
+        stop();
+        player.failed(error);
       }
-      return () => switching.removeEventListener("abort", leave);
+      return () => lifetime.removeEventListener("abort", leave);
     },
     close() {
+      player.failures.removeEventListener("error", interrupted);
       doc.removeEventListener("visibilitychange", visibility);
       reduce.removeEventListener("change", visibility);
       stop();
@@ -137,16 +180,17 @@ function presentHandoff(
   };
 }
 
-export function ConsoleBar({ map, player, speed, children }: {
+export function ConsoleBar({ map, player, speed, responses, children }: {
   map: HitMap | null;
   player: Player;
   speed: number;
+  responses?: readonly SignalResponse[];
   children?: ReactNode;
 }) {
   const links = useRef<HTMLDivElement>(null);
   const presenter = useRef<ReturnType<typeof presentHandoff> | null>(null);
   useLayoutEffect(() => {
-    const mounted = presentHandoff(links.current!, error => player.failed(error));
+    const mounted = presentHandoff(links.current!, player);
     presenter.current = mounted;
     return () => {
       mounted.close();
@@ -157,7 +201,7 @@ export function ConsoleBar({ map, player, speed, children }: {
   useLayoutEffect(() => {
     if (!map) return;
     return presenter.current!.presented(map);
-  }, [map]);
+  }, [map, player]);
   return (
     <div
       ref={links}
@@ -166,7 +210,7 @@ export function ConsoleBar({ map, player, speed, children }: {
     >
       {children}
       {map && map.visible > 0 && (
-        <Bar visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} />
+        <Bar key={map.renderer} visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} responses={responses} />
       )}
     </div>
   );

@@ -3,6 +3,7 @@
 // by the host's one signer, so the pane can only find one, never make one.
 
 import { parseGesture } from "../../src/click/gesture";
+import { paneDisplay } from "../../src/bar-pane/display";
 import { actionAt, linkPressed, touchOf } from "../../src/bar-pane/hit-test";
 import { lineAtRow, paintedLines } from "../../src/bar-pane/paint";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
@@ -44,6 +45,37 @@ const gesture = (spelling: string) => {
 const region = actionTarget(copy("left"), undefined, {
   name: "copyIt",
   gestures: { right: copy("right"), "ctrl+left": copy("ctrl-left") },
+});
+
+test("a press during pane resize uses the painted frame, even with identical visible text", () => {
+  const display = paneDisplay("Waiting");
+  const writes: string[] = [];
+  const show = () =>
+    display.paint(display.rows, 40, (bytes) => writes.push(bytes));
+  const press = () =>
+    display.touch({
+      kind: "press",
+      at: { row: 1, column: 1 },
+      gesture: gesture("left"),
+    })?.press?.link;
+  const offer = (text: string, command: string) =>
+    display.offer(
+      text,
+      hitMapOf(published([{ text: "Run", link: actionTarget(copy(command)) }])),
+    );
+  offer("Run", "first");
+  show();
+  offer("Run\nDetails", "second");
+  expect(display.rows).toBe(2);
+  expect(openedAs(press()!)).toBe(hrefOf("first"));
+  show();
+  expect(openedAs(press()!)).toBe(hrefOf("second"));
+  offer("Run\nDetails", "third");
+  show();
+  expect(writes).toHaveLength(2);
+  expect(openedAs(press()!)).toBe(hrefOf("third"));
+  display.clear();
+  expect(press()).toBeUndefined();
 });
 
 describe("the hit map of a published frame", () => {

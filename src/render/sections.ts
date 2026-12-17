@@ -26,7 +26,7 @@ export function gap(p: Box, q: Box) {
   );
 }
 
-export function nearestGap(from: readonly Box[], to: Section) {
+export function nearestGap(from: readonly Box[], to: Pick<Section, "boxes">) {
   let nearest = Infinity;
   for (const p of from)
     for (const q of to.boxes) nearest = Math.min(nearest, gap(p, q));
