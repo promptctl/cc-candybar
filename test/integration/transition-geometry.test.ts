@@ -4,7 +4,9 @@ import { revealSignal } from "../../src/bar-window/motion";
 import { motionOf } from "../../src/render/part";
 import { placementOfKeyScope } from "../../src/config/placement-identity";
 import { changes as compare, placementsOf } from "../../src/render/sections";
-import { pictureOf } from "../../src/render/picture";
+import { inPixels, pictureOf, solid } from "../../src/render/picture";
+import { movingFront, pointBurst, swarmOf } from "../../src/render/launch";
+import { simulate } from "../../src/render/particles";
 import { choreograph, sample } from "../../src/render/choreography";
 import { textOf } from "../../src/render/frame";
 
@@ -18,6 +20,88 @@ const source = `{
 
 const custom = (key: string) =>
   !placementOfKeyScope(key)?.id.startsWith("candybar.");
+
+test("both launches leave the fitted bar, with one fracture per occupied tile", () => {
+  const { frame } = buildRig({ source }).draw({
+    opts: { width: 18, padding: 1, endcaps: "powerline" },
+  });
+  const bar = inPixels(pictureOf(panelRows(frame)), ({ box }) => ({
+    x: box.x * 9.5,
+    y: box.y * 23,
+    w: box.w * 9.5,
+    h: box.h * 23,
+  }));
+  const plan = choreograph(bar, bar, 15);
+  const cues = plan.cues.filter((c) => c.kind === "exit");
+  const owners = new Map(cues.map((c) => [swarmOf(c), c.section]));
+  const front = cues.flatMap(movingFront);
+  const visible = bar.lines.flat().filter(solid);
+  expect(front.reduce((sum, { tile }) => sum + tile.w * tile.h, 0)).toBeCloseTo(
+    visible.reduce((sum, { box }) => sum + box.w * box.h, 0),
+  );
+  expect(
+    front.every((p) =>
+      visible.some(
+        ({ box }) =>
+          p.x >= box.x &&
+          p.x < box.x + box.w &&
+          p.y >= box.y &&
+          p.y < box.y + box.h,
+      ),
+    ),
+  ).toBe(true);
+  const wrapped = cues.find((cue) => cue.section.boxes.length > 1)!;
+  const from = (x: number) =>
+    movingFront({ ...wrapped, origin: { x, y: 0 } }).sort(
+      (a, b) => a.at - b.at,
+    );
+  const left = from(0),
+    right = from(200);
+  expect(left[0]!.x).toBeLessThan(right[0]!.x);
+  expect(left[0]!.at).toBe(wrapped.impact);
+  expect(left.at(-1)!.at).toBe(wrapped.end);
+  const bursts = cues.flatMap((cue) => {
+    const pieces = pointBurst(cue);
+    expect(
+      pieces.every(
+        (p) =>
+          p.at === cue.impact && p.x === pieces[0]!.x && p.y === pieces[0]!.y,
+      ),
+    ).toBe(true);
+    expect(
+      front.some(
+        (p) =>
+          p.swarm === swarmOf(cue) &&
+          p.x === pieces[0]!.x &&
+          p.y === pieces[0]!.y,
+      ),
+    ).toBe(true);
+    return pieces;
+  });
+  const floor = bar.lines.length * 23;
+  for (const launches of [front, bursts]) {
+    const flight = simulate(launches, { floor });
+    const particles = flight(wrapped.end + 170).particles;
+    expect(
+      particles.some((p) => p.y >= 0 && Math.abs(p.y - p.launch.y) > 23),
+    ).toBe(true);
+    expect(
+      particles.some(
+        (p) =>
+          p.x > 0 &&
+          p.x < 18 * 9.5 &&
+          p.y > 0 &&
+          !owners
+            .get(p.launch.swarm)!
+            .boxes.some(
+              (b) =>
+                p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h,
+            ),
+      ),
+    ).toBe(true);
+    expect(flight(plan.duration).done).toBe(true);
+  }
+});
 
 test("a reflow hands off every fitted cell once, including shared dividers", () => {
   const rig = buildRig({ source });
