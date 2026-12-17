@@ -1,6 +1,12 @@
 import { EASES } from "@promptctl/rich-js";
 import { keyedSeed, mixSeed } from "../utils/seed.js";
-import type { Picture, Rect, Units } from "./picture.js";
+import {
+  center,
+  type Picture,
+  type Point,
+  type Rect,
+  type Units,
+} from "./picture.js";
 import {
   changingSections,
   intersection,
@@ -44,9 +50,9 @@ function sectionSeed(seed: number, section: Section) {
 // [LAW:one-source-of-truth] Work backwards from the shortest performance.
 // Even the last possible blocker leaves time for a gap, landing and cooling.
 const durationMin = 2500;
-const cooling = 1000;
+export const coolingMs = 1000;
 const approachMax = 610;
-const latestStart = durationMin - cooling - approachMax;
+const latestStart = durationMin - coolingMs - approachMax;
 const windupMax = 245;
 const breakMin = 50,
   breakMax = 100;
@@ -67,11 +73,6 @@ const motion = {
   exit: { from: 0.7, to: 1, ease: EASES["ease-in"], rest: "waiting" },
   enter: { from: 1, to: 0.7, ease: EASES["ease-out"], rest: "settled" },
 } as const;
-
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
 
 function distance({ x, y }: Point, section: Section) {
   let nearest = Infinity;
@@ -214,7 +215,7 @@ function strike(outgoing: Section[], incoming: Section[], seed: number) {
   const sites = first.size
     ? [...first.values()]
     : choose("strike", outgoing.length ? outgoing : incoming).boxes;
-  const centres = sites.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
+  const centres = sites.map(center);
   // [LAW:domain-language] Start where the wave can reach an independent
   // section last. Otherwise a strike beside the only free end would force
   // most of a wide label's neighbours to break in the same display frame.

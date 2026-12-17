@@ -1,10 +1,8 @@
 import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
-import type { Cue } from "./choreography.js";
-import type { Rect } from "./picture.js";
+import { coolingMs, type Cue } from "./choreography.js";
+import { center, type Point, type Rect } from "./picture.js";
 
-type Point = Readonly<Pick<Rect, "x" | "y">>;
-
-// Positions in the fitted surface's pixels, velocities in pixels per second.
+// Fitted pixels, elapsed milliseconds and pixels per second.
 export interface Launch extends Point {
   readonly cue: Cue;
   readonly at: number;
@@ -15,85 +13,112 @@ export interface Launch extends Point {
   readonly lifetime: number;
 }
 
-// [LAW:composability] The same mix of flecks and heavy chips can leave
-// a single point or a whole face. Only the launch site sets the bias.
-function fragment(cue: Cue, index: number, bias: number) {
+export interface ReleasedTile extends Launch {
+  readonly tile: Readonly<Rect>;
+}
+
+// [LAW:one-type-per-behavior] Each kind has its own distribution. Both
+// launches throw the same mix, with a tenth of the pieces carrying extra mass.
+const chip = {
+  mass: 3,
+  speed: [105, 195],
+  radius: [1.3, 2],
+  life: [1, 1],
+  down: 0.55,
+} as const;
+const fleck = {
+  mass: 1,
+  speed: [210, 500],
+  radius: [0.4, 0.95],
+  life: [0.38, 0.96],
+  down: 0.15,
+} as const;
+
+function fragment(cue: Cue, index: number, tile: Rect, bias: number) {
   const seed = mixSeed(cue.seed + index);
   const draw = (key: string) => seedFraction(mixSeed(keyedSeed(seed, key)));
-  const heavy = draw("mass") < 0.1;
-  const speed = heavy ? 105 + 90 * draw("speed") : 210 + 290 * draw("speed");
+  const between = (key: string, [lo, hi]: readonly [number, number]) =>
+    lo + (hi - lo) * draw(key);
+  const kind = draw("mass") < 0.1 ? chip : fleck;
+  const speed = between("speed", kind.speed);
   const angle = (draw("angle") - 0.5) * 2.6 + bias * 0.55;
-  const downward = draw("down") < (heavy ? 0.55 : 0.15);
+  const downward = draw("down") < kind.down;
   return {
     cue,
-    mass: heavy ? 3 : 1,
-    radius: heavy ? 1.3 + 0.7 * draw("size") : 0.4 + 0.55 * draw("size"),
-    lifetime: heavy ? 1000 : 380 + 580 * draw("life"),
+    mass: kind.mass,
+    radius: Math.min(tile.w / 2, tile.h / 2, between("size", kind.radius)),
+    lifetime: coolingMs * between("life", kind.life),
     vx: Math.sin(angle) * speed,
     vy: Math.abs(Math.cos(angle)) * speed * (downward ? 1 : -1),
   };
 }
 
-// [LAW:one-source-of-truth] Tile only occupied spans. A wrap can put an
-// entire line of empty space between two pieces of the same placement.
+// [LAW:one-source-of-truth] Tiling follows just the occupied spans.
+// The section already knows which side owns a join and where a wrap left gaps.
 export function tiles(cue: Cue) {
   const pieces: Rect[] = [];
   for (const { x, y, w, h } of cue.section.boxes) {
-    const cols = Math.ceil(w / 5);
-    const rows = Math.ceil(h / 5);
-    const width = w / cols;
-    const height = h / rows;
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
+    const cols = Math.ceil(w / 5),
+      rows = Math.ceil(h / 5);
+    const width = w / cols,
+      height = h / rows;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++)
         pieces.push({
           x: x + col * width,
           y: y + row * height,
           w: width,
           h: height,
         });
-      }
-    }
   }
   return pieces;
 }
 
-const center = (b: Rect) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
-
-// [LAW:one-source-of-truth] The mask loses the tile at the very instant
-// the fragment leaves it. Even a distant section gets its whole break.
-export function movingFront(cue: Cue, strike: Point) {
-  let near = Infinity;
-  let far = 0;
-  const front = tiles(cue).map((tile, index) => {
+// A switch has a shared strike. At startup each section lands at the
+// middle of its first occupied span, even when the label wraps.
+function sites(cue: Cue, strike?: Point) {
+  return tiles(cue).map((tile) => {
+    const origin = strike ?? center(cue.section.boxes[0]!);
     const { x, y } = center(tile);
-    const distance = Math.hypot(x - strike.x, y - strike.y);
-    near = Math.min(near, distance);
-    far = Math.max(far, distance);
-    return { tile, index, distance, x, y };
+    const dx = x - origin.x;
+    return { tile, x, y, dx, distance: Math.hypot(dx, y - origin.y) };
   });
-  return front.map(({ tile, index, distance, x, y }) => ({
-    ...fragment(cue, index, Math.sign(x - strike.x)),
-    tile,
-    x,
-    y,
-    at:
-      cue.impact +
-      (cue.end - cue.impact) *
-        (far === near ? 0 : (distance - near) / (far - near)),
-  }));
 }
 
-// [LAW:domain-language] The wave can start outside this label. Land on
-// its nearest occupied patch, including when it straddles a row break.
-export function pointBurst(cue: Cue, strike: Point): Launch[] {
-  const pieces = tiles(cue);
-  const distance = (p: Point) => Math.hypot(p.x - strike.x, p.y - strike.y);
-  const hit = pieces
-    .map(center)
-    .reduce((a, b) => (distance(a) <= distance(b) ? a : b));
+// [LAW:one-source-of-truth] A tile and the fragment it releases share
+// one transfer time. Group the front into bands a few milliseconds apart.
+export function movingFront(cue: Cue, strike?: Point): ReleasedTile[] {
+  const front = sites(cue, strike);
+  let near = Infinity,
+    far = 0;
+  for (const { distance } of front) {
+    near = Math.min(near, distance);
+    far = Math.max(far, distance);
+  }
+  const span = cue.end - cue.impact;
+  const bands = Math.max(1, Math.ceil(span / 8));
+  return front.map(({ tile, distance, x, y, dx }, index) => {
+    const fraction = far === near ? 0 : (distance - near) / (far - near);
+    return {
+      ...fragment(cue, index, tile, Math.sign(dx)),
+      tile,
+      x,
+      y,
+      at: cue.impact + (span * Math.round(fraction * bands)) / bands,
+    };
+  });
+}
+
+// [LAW:composability] A landing throws fewer pieces, all from the
+// occupied tile nearest the strike. They obey the same forces in flight.
+export function pointBurst(cue: Cue, strike?: Point): Launch[] {
+  const pieces = sites(cue, strike);
+  if (!pieces.length) return [];
+  const hit = pieces.reduce((a, b) => (a.distance <= b.distance ? a : b));
   return Array.from({ length: Math.ceil(pieces.length / 6) }, (_, index) => ({
-    ...fragment(cue, index, 0),
-    ...hit,
+    ...fragment(cue, index, hit.tile, 0),
+    x: hit.x,
+    y: hit.y,
     at: cue.impact,
   }));
 }

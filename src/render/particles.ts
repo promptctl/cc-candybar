@@ -5,12 +5,13 @@ import {
   coldAt,
   hotMetal,
   release,
+  type Force,
   type Material,
   type Particle,
 } from "./metal.js";
 
 interface Group {
-  cue: Cue;
+  swarm: string;
   mass: number;
   x: number;
   y: number;
@@ -21,16 +22,22 @@ interface Group {
   flare: number;
 }
 
-const still = { ax: 0, ay: 0, flare: 0 };
+const still = Object.freeze({ ax: 0, ay: 0, flare: 0 });
+const range = 140;
+
+// [LAW:one-source-of-truth] A replay can reconstruct the fitted cues.
+// The departing and arriving swarms of the same placement are distinct.
+function swarmOf({ kind, section }: Cue) {
+  return section.key === null ? kind : kind + "/" + section.key;
+}
 
 // [LAW:no-ambient-temporal-coupling] Measure both sides before applying
 // either impulse. The mass shares give equal and opposite momentum changes.
 function interact(a: Group, b: Group) {
-  if (a.cue === b.cue) return;
+  if (a.swarm === b.swarm) return;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const square = dx * dx + dy * dy;
-  const range = 140;
   if (square >= range * range) return;
   const distance = Math.sqrt(square + 1);
   // A sparse cloud has less influence. As the flecks disperse, gravity
@@ -62,18 +69,17 @@ function interact(a: Group, b: Group) {
 // [LAW:carrying-cost] Compare nearby clouds instead of every pair of
 // fragments. Regroup in surface coordinates as material crosses rows.
 function forces(particles: readonly Particle[]) {
-  const cells = new Map<Cue, Map<string, Group>>();
+  const cells = new Map<string, Group>();
   const groups: Group[] = [];
   const membership = particles.map((p) => {
-    if (p.contacts && p.vy === 0) return still;
+    if (p.contact?.sliding) return still;
     const { cue, mass } = p.launch;
-    let field = cells.get(cue);
-    if (!field) cells.set(cue, (field = new Map()));
-    const key = Math.floor(p.x / 42) + "," + Math.floor(p.y / 42);
-    let group = field.get(key);
+    const swarm = swarmOf(cue);
+    const key = Math.floor(p.x / 42) + "," + Math.floor(p.y / 42) + "/" + swarm;
+    let group = cells.get(key);
     if (!group) {
-      group = { cue, mass: 0, x: 0, y: 0, vx: 0, vy: 0, ...still };
-      field.set(key, group);
+      group = { swarm, mass: 0, x: 0, y: 0, vx: 0, vy: 0, ...still };
+      cells.set(key, group);
       groups.push(group);
     }
     group.mass += mass;
@@ -83,12 +89,19 @@ function forces(particles: readonly Particle[]) {
     group.vy += p.vy * mass;
     return group;
   });
-  for (const [i, group] of groups.entries()) {
+  for (const group of groups) {
     group.x /= group.mass;
     group.y /= group.mass;
     group.vx /= group.mass;
     group.vy /= group.mass;
-    for (let j = 0; j < i; j++) interact(groups[j]!, group);
+  }
+  groups.sort((a, b) => a.x - b.x);
+  for (const [i, group] of groups.entries()) {
+    for (let j = i - 1; j >= 0; j--) {
+      const other = groups[j]!;
+      if (group.x - other.x >= range) break;
+      interact(other, group);
+    }
   }
   return membership;
 }
@@ -100,8 +113,9 @@ interface Impulse {
   readonly vy: number;
 }
 
-interface Flight {
+interface SimulationOptions {
   readonly floor: number;
+  readonly gravity?: number;
   readonly material?: Material;
   readonly impulses?: readonly Impulse[];
 }
@@ -112,22 +126,26 @@ interface State {
   readonly particles: readonly Particle[];
 }
 
-/** Sample one event in the same pixel space and elapsed ms as the fitted switch.
+/** Sample a switch in fitted pixels and elapsed milliseconds.
  *
  *     const launch = { exit: movingFront, enter: pointBurst };
- *     const pieces = plan.cues.flatMap(c => launch[c.kind](c, plan.origin!));
+ *     const pieces = plan.cues.flatMap(c => launch[c.kind](c, plan.origin));
  *     const flight = simulate(pieces, { floor });
  *     const { particles, done } = flight(elapsed);
  *
- * Retain any sample. Sampling an earlier time replays from the releases.
- * [LAW:effects-at-boundaries] The host supplies elapsed milliseconds.
+ * Retain any sample. Seeking backward replays from the releases.
+ * Keep drawing until the choreography has ended and the material is cold.
  */
-// Only whole 8 ms steps advance the replay cursor.
-// A fractional display sample never becomes a new initial condition.
 export function simulate(
   launches: readonly Launch[],
-  { floor, material = hotMetal, impulses = [] }: Flight,
+  {
+    floor,
+    gravity = 1600,
+    material = hotMetal,
+    impulses = [],
+  }: SimulationOptions,
 ) {
+  const world = { floor, gravity, material };
   const births = launches.toSorted((a, b) => a.at - b.at);
   const end = births.reduce(
     (last, p) => Math.max(last, coldAt(p, material)),
@@ -136,41 +154,76 @@ export function simulate(
   const initial: State = { now: 0, next: 0, particles: [] };
   let state = initial;
 
+  // [LAW:no-silent-failure] An impulse names material in flight at its instant.
+  const hits = impulses.toSorted((a, b) => a.at - b.at);
+  for (const hit of hits) {
+    if (
+      !births.some(
+        (p) =>
+          swarmOf(p.cue) === swarmOf(hit.cue) &&
+          p.at <= hit.at &&
+          coldAt(p, material) > hit.at,
+      )
+    )
+      throw new Error(
+        `No live swarm for ${hit.cue.kind} ${hit.cue.section.key} at ${hit.at} ms`,
+      );
+  }
+
+  // [LAW:no-ambient-temporal-coupling] Split only the affected flight at
+  // the impulse. Subdividing everyone's step would move a distant control.
+  function fly(p: Particle, from: number, to: number, force: Force) {
+    let cursor = from;
+    for (const hit of hits) {
+      if (
+        hit.at < from ||
+        hit.at > to ||
+        (hit.at === from && from !== to) ||
+        swarmOf(p.launch.cue) !== swarmOf(hit.cue)
+      )
+        continue;
+      if (hit.at > cursor) p = advance(p, cursor, hit.at, force, world);
+      p = {
+        ...p,
+        vx: p.vx + hit.vx,
+        vy: p.vy + hit.vy,
+        contact:
+          p.contact?.sliding && hit.vy < 0
+            ? { ...p.contact, sliding: false }
+            : p.contact,
+      };
+      cursor = hit.at;
+    }
+    return to === cursor ? p : advance(p, cursor, to, force, world);
+  }
+
   function step({ now, next, particles }: State, to: number): State {
     const live: Particle[] = [];
     const acceleration = forces(particles);
     for (const [i, p] of particles.entries()) {
-      const moved = advance(p, now, to, acceleration[i]!, floor, material);
-      if (moved) live.push(moved);
+      if (to < coldAt(p.launch, material))
+        live.push(fly(p, now, to, acceleration[i]!));
     }
-    while (next < births.length && births[next]!.at <= to) {
+    while (next < births.length && births[next]!.at === to) {
       const birth = births[next++]!;
-      const p = release(birth, floor);
-      const moved =
-        to === birth.at ? p : advance(p, birth.at, to, still, floor, material);
-      if (moved) live.push(moved);
-    }
-    for (const hit of impulses) {
-      // A local impulse must leave the clock of a distant control intact.
-      if (hit.at <= now || hit.at > to) continue;
-      for (const [i, p] of live.entries()) {
-        if (p.launch.cue === hit.cue && p.launch.at <= hit.at)
-          live[i] = { ...p, vx: p.vx + hit.vx, vy: p.vy + hit.vy };
-      }
+      live.push(fly(release(birth), to, to, still));
     }
     return { now: to, next, particles: live };
   }
 
+  // [LAW:effects-at-boundaries] Commit fixed steps and exact births.
+  // A fractional display sample never becomes a new initial condition.
   return (elapsed: number) => {
     let steps = 0;
-    if (elapsed >= end)
+    if (!births.length || elapsed >= end)
       return { particles: initial.particles, done: true, steps };
     if (elapsed < state.now) state = initial;
     for (;;) {
+      const birth = births[state.next]?.at ?? Infinity;
       const to = state.particles.length
-        ? state.now + 8
-        : births[state.next]!.at;
-      if (to > elapsed) break;
+        ? Math.min(birth, state.now + 8)
+        : birth;
+      if (!(to <= elapsed)) break;
       state = step(state, to);
       steps++;
     }

@@ -33,7 +33,7 @@ test("both launches leave the fitted bar, with one fracture per occupied tile", 
   }));
   const plan = choreograph(bar, bar, 15);
   const cues = plan.cues.filter((c) => c.kind === "exit");
-  const strike = plan.origin!;
+  const strike = plan.origin;
   const front = cues.flatMap((cue) => movingFront(cue, strike));
   const visible = bar.lines.flat().filter(solid);
   expect(front.reduce((sum, { tile }) => sum + tile.w * tile.h, 0)).toBeCloseTo(

@@ -1,4 +1,9 @@
-import { choreograph, sample, type Cue } from "../../src/render/choreography";
+import {
+  assemble,
+  choreograph,
+  sample,
+  type Cue,
+} from "../../src/render/choreography";
 import { movingFront, pointBurst, type Launch } from "../../src/render/launch";
 import { hotMetal, type Particle } from "../../src/render/metal";
 import { simulate } from "../../src/render/particles";
@@ -36,7 +41,7 @@ test.each([movingFront, pointBurst])(
   "%p passes a mid-flight impulse to a live neighbor alone",
   (launch) => {
     const particles = [left, right, far].flatMap<Launch>((cue) =>
-      launch(cue, plan.origin!),
+      launch(cue, plan.origin),
     );
     const floor = 120;
     const at = Math.max(left.end, right.end) + 28;
@@ -71,6 +76,11 @@ test.each([movingFront, pointBurst])(
     expect(sample(plan, at + 110)).toEqual(uninterrupted);
     pushed(at - 1);
     expect(pushed(at + 110).particles).toEqual(b);
+    // A saved launch can rebuild the cue separately for every particle.
+    const rebuilt = particles.map((p) => ({ ...p, cue: { ...p.cue } }));
+    expect(simulate(rebuilt, { floor, impulses })(at + 110).particles).toEqual(
+      b,
+    );
   },
 );
 
@@ -89,6 +99,7 @@ const chip: Launch = {
 test("unequal masses attract, turn aside and exchange momentum at close range", () => {
   const pair = (x: number, vx = 0) =>
     simulate([chip, { ...chip, cue: right, x, vx, mass: 1 }], {
+      gravity: 0,
       floor: 100,
       material: { ...hotMetal, drag: 0 },
     })(8).particles;
@@ -101,7 +112,7 @@ test("unequal masses attract, turn aside and exchange momentum at close range", 
   expect(b!.vx).toBeGreaterThan(-160);
   expect(a!.vy).not.toEqual(b!.vy);
   expect(3 * a!.vx + b!.vx).toBeCloseTo(-160);
-  expect(3 * a!.vy + b!.vy).toBeCloseTo(4 * 1600 * 0.008);
+  expect(3 * a!.vy + b!.vy).toBeCloseTo(0);
   expect(a!.flare).toBeGreaterThan(0);
   expect(b!.flare).toBe(a!.flare);
   expect(pair(12, 160)[0]!.flare).toBe(0);
@@ -123,15 +134,15 @@ test("floor sets first contact, material dissipates speed and heat", () => {
   const falling = flight(150).particles[0]!;
   expect(falling.vx).toBeGreaterThan(150);
   expect(falling.vy).toBeGreaterThan(220);
-  expect(falling.firstContact).toBeUndefined();
+  expect(falling.contact).toBeUndefined();
   expect(soft(150).particles[0]!.heat).toBeLessThan(falling.heat);
   const bounce = flight(168).particles[0]!;
   const damped = soft(168).particles[0]!;
-  expect(bounce.contacts).toBe(1);
-  expect(bounce.firstContact).toBeGreaterThan(150);
-  expect(bounce.firstContact).toBe(damped.firstContact);
-  expect(deep(400).particles[0]!.firstContact).toBeGreaterThan(
-    bounce.firstContact!,
+  expect(bounce.contact!.count).toBe(1);
+  expect(bounce.contact!.first).toBeGreaterThan(150);
+  expect(bounce.contact!.first).toBe(damped.contact!.first);
+  expect(deep(400).particles[0]!.contact!.first).toBeGreaterThan(
+    bounce.contact!.first,
   );
   expect(bounce.vy).toBeLessThan(damped.vy);
   expect(bounce.vy).toBeGreaterThan(-falling.vy / 2);
@@ -151,12 +162,72 @@ test("floor sets first contact, material dissipates speed and heat", () => {
   expect(flight(1000)).toEqual({ particles: [], done: true, steps: 0 });
 });
 
-test("a cropped chip meets the floor immediately, without burying its center", () => {
-  const flight = simulate([{ ...chip, y: 19.8, vy: 100 }], { floor: 20 });
-  expect(flight(0).particles[0]!.y).toBe(19);
-  const contact = flight(8).particles[0]!;
-  expect(contact.firstContact).toBe(0);
-  expect(contact.vy).toBeLessThan(0);
+test("a chip stays inside its cropped tile at the floor", () => {
+  const cropped = {
+    ...left,
+    section: { ...left.section, boxes: [{ x: 5, y: 19, w: 10, h: 1 }] },
+  };
+  const [p] = movingFront(cropped);
+  expect(p!.y + p!.radius).toBeLessThanOrEqual(20);
+  const flight = simulate([{ ...p!, vy: 100 }], { floor: 20 });
+  expect(flight(p!.at).particles[0]!.y).toBe(p!.y);
+  const bounce = flight(p!.at + 8).particles[0]!;
+  expect(bounce.contact!.first).toBe(p!.at);
+  expect(bounce.vy).toBeLessThan(0);
+});
+
+test("a rebuilt placement can kick material at birth and between whole steps", () => {
+  const cue = choreograph(bar, bar, 0).cues.find(
+    (c) => c.section.key === left.section.key,
+  )!;
+  const kick = { cue, at: 3.5, vx: 100, vy: 0 };
+  const flight = simulate([chip], {
+    floor: 150,
+    material: { ...hotMetal, drag: 0 },
+    impulses: [kick, { ...kick, at: 0 }, { ...kick, vx: 50 }],
+  });
+  expect(flight(0).particles[0]!.vx).toBe(100);
+  expect(flight(3.5).particles[0]!.x).toBeCloseTo(0.35);
+  expect(flight(8).particles[0]!.x).toBeCloseTo(0.35 + 0.0045 * 250);
+  expect(() =>
+    simulate([chip], { floor: 150, impulses: [{ ...kick, cue: right }] }),
+  ).toThrow(/No live swarm.*right/);
+});
+
+test("an entrance with or without a preceding strike releases a single point per landing", () => {
+  const startup = assemble(
+    [left.section, right.section],
+    3,
+  )([left.section, right.section]);
+  for (const event of [plan, startup]) {
+    const enters = event.cues.filter((c) => c.kind === "enter");
+    const launches = enters.flatMap((c) => pointBurst(c, event.origin));
+    for (const cue of enters) {
+      const releases = launches.filter((p) => p.cue === cue);
+      expect(releases.length).toBeGreaterThan(0);
+      expect(
+        releases.every(
+          (p) =>
+            p.at === cue.impact &&
+            p.x === releases[0]!.x &&
+            p.y === releases[0]!.y,
+        ),
+      ).toBe(true);
+    }
+    const normal = simulate(launches, { floor: 120 });
+    const last = Math.max(...enters.map((c) => c.impact));
+    expect(normal(last + 15).particles.some((p) => p.launch.at === last)).toBe(
+      true,
+    );
+    if (event === plan) expect(normal(plan.duration).done).toBe(true);
+    else expect(normal(startup.duration).done).toBe(false);
+    const slow = simulate(launches, {
+      floor: 120,
+      material: { ...hotMetal, heatRetention: 2 },
+    });
+    expect(slow(last + 1050).particles.length).toBeGreaterThan(0);
+    expect(slow(last + 2000).done).toBe(true);
+  }
 });
 
 test("the same contacts and heat survive sparse draws, fractional launches and rewind", () => {
@@ -171,12 +242,13 @@ test("the same contacts and heat survive sparse draws, fractional launches and r
     for (; draw < time; draw += 3.75) dense(draw);
     const next = sparse(time);
     expect(dense(time).particles).toEqual(next.particles);
-    if (time > 161) expect(next.particles[0]!.contacts).toBeGreaterThan(0);
+    if (time > 161)
+      expect(next.particles[0]!.contact!.count).toBeGreaterThan(0);
   }
   expect(retained).toEqual(original);
   expect(dense(1e12)).toEqual({ particles: [], done: true, steps: 0 });
   expect(dense(2e12).steps).toBe(0);
-  expect(dense(120).particles[0]!.contacts).toBe(0);
+  expect(dense(120).particles[0]!.contact).toBeUndefined();
   expect(dense(603.5).particles).toEqual(sparse(603.5).particles);
 });
 
