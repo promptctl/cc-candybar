@@ -62,8 +62,7 @@ class WeightedSequencer extends Sequencer {
    * size, and only that is replaced: in the places Jest gave those files, the
    * ones the table does not hold start first and the rest heaviest first
    * (`startOrder` says why). A CI job holds no time for any file, so that is
-   * its whole order, and of the files the table holds the one that sets the
-   * job's end starts at its beginning.
+   * its whole order.
    *
    * Jest's sort leaves on each test the time it holds for it, and nothing
    * where it holds none, so the tests are read after it.

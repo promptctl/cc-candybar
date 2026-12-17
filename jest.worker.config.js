@@ -14,7 +14,8 @@ export default {
   workerIdleMemoryLimit: "512MB",
   testMatch: TEST_MATCH,
   // [LAW:single-enforcer] The tier's files are dealt to CI's shards, and started
-  // in a job, by their recorded time and not by Jest's hash and file size.
+  // in a job, by the committed table of their recorded times and not by Jest's
+  // hash and file size.
   testSequencer: "<rootDir>/test/weighted-sequencer.cjs",
   reporters: reportersFor("worker"),
   testPathIgnorePatterns: [PROCESS_TIER_DIR, ...UNIT_DIRS].map(ignoring),
