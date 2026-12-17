@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1144",
+      "ref": "refs/pull/1144/merge",
+      "sha": "2d5ae5716ec27ae305446b5c490e520146f3c998",
+      "timestamp": "2026-12-17T00:04:45.311Z",
+      "commits": [
+        {
+          "sha": "2d5ae5716ec27ae305446b5c490e520146f3c998",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:03:24-07:00",
+          "message": "Merge 934c87d118fdf01d43cf3f22e8455cf2f72cb06c into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+        },
+        {
+          "sha": "934c87d118fdf01d43cf3f22e8455cf2f72cb06c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:01:30-07:00",
+          "message": "ci: report the weighed run by shard, with its slowest and its unweighed files\n\nThe gate's report summed a run by layer, so a shard growing toward its\njob's four-minute limit showed nowhere until a slow runner cancelled a\ngreen run, and a slow runner could not be told from a file that grew.\n\nAfter what it printed, the report now prints the run the weights are of\nby shard: each shard's files, file time, weight, file time over weight,\nlongest file and span. Then the span the most loaded shard would have\nhad on the run's slowest runner, the ten slowest files with their\nweight and shard, and the files the table does not hold. File time over\nweight is how slow a shard's runner was, since one runner runs a whole\nshard, so a file that grew stands above its shard's ratio. A file the\ntable does not hold weighs what the deal weighs it.\n\nThe report judges none of it: no limit, no warning, and the exit code\nis as it was. The same file runs far longer on one runner than another,\nso no number of seconds separates growth from a slow runner.\n\nWhich run the weights are of is `WEIGHED_RUN` in\nscripts/lib/shard-weights.cjs, which the generator and the report both\nread. The view is pure functions over records and a weight function\n(`byShard`, `atSlowestRunner`, `unweighed`, `renderByShard` in\nscripts/lib/test-records.cjs), with unit cases.\n"
+        },
+        {
+          "sha": "711ed3cc54c529172d5503d243895eaf20aea928",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T16:53:52-07:00",
+          "message": "ci: write a records file where it is parsed\n\nThe records module held the one parse of a records file, and the\nreporter wrote the file with a line of its own, the inverse of that\nparse kept in another file.\n\n`serializeRecords` sits beside `parseRecords` in\nscripts/lib/test-records.cjs and the reporter calls it, so the file's\nformat has one home. The bytes a job writes are the ones it wrote\nbefore. The cases hold what the gate's join relies on: one job's file\nset after another's reads as both jobs' records.\n"
+        },
+        {
+          "sha": "102bfafc75e9703c9dc8d20131fac411f3cba3a0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T16:53:05-07:00",
+          "message": "ci: name in every test record the shard that ran its file\n\nNo record said which shard of its run ran a file. The gate joins a\nrun's shards into one records file, and the per-shard artifacts expire\nin a day, so nothing kept could be read by shard: a shard growing toward\nits job's limit could not be told from the files in it.\n\nEvery record now carries the shard its job was, its index and the\ncount, from Jest's own config. A record of a file the job lost carries\nit too. A run that is not sharded is shard 1 of 1, so every run is a\nlist of shards and no view over the records asks whether a shard is\nthere.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a080f33410a089707d85a1d75ca402dfd940d34a",
