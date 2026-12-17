@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1165",
-      "ref": "refs/pull/1165/merge",
-      "sha": "c87119480554437a6bedfb9b38e77c6580e0cd60",
-      "timestamp": "2026-12-17T14:36:09.370Z",
-      "commits": [
-        {
-          "sha": "c87119480554437a6bedfb9b38e77c6580e0cd60",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T07:34:25-07:00",
-          "message": "Merge 9ba5497d50fefa3b23d1fb4b1a937299305ad0b5 into 0cce709ef35fedf96ea84d1113a5459409abfbdb\n"
-        },
-        {
-          "sha": "9ba5497d50fefa3b23d1fb4b1a937299305ad0b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T07:33:51-07:00",
-          "message": "feat(motion): switch the installed WebKit and Juiced bars in place\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "0cce709ef35fedf96ea84d1113a5459409abfbdb",
-      "timestamp": "2026-12-17T13:42:29.494Z",
+      "sha": "f5b0ef4e5e4938676712affc3e6f783fbbf3aa81",
+      "timestamp": "2026-12-17T15:17:28.119Z",
       "commits": [
         {
-          "sha": "0cce709ef35fedf96ea84d1113a5459409abfbdb",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T13:39:38Z",
-          "message": "chore(release): set `package.json` to 1.295.0\n\n## [1.295.0](https://github.com/promptctl/cc-candybar/compare/v1.294.0...v1.295.0) (2026-12-17)\n\n### Features\n\n* **motion:** keep controls live as each label settles ([#1164](https://github.com/promptctl/cc-candybar/issues/1164)) ([7bc4cf1](https://github.com/promptctl/cc-candybar/commit/7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990))\n"
+          "sha": "f5b0ef4e5e4938676712affc3e6f783fbbf3aa81",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:15:45-07:00",
+          "message": "feat(motion): switch the installed WebKit and Juiced bars in place (#1165)"
         }
       ]
     },
