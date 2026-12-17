@@ -1,16 +1,15 @@
 import Foundation
 
-// [LAW:effects-at-boundaries] Cover, stacking and lifetime probes deliberately
-// order windows above other applications. A logged-in or locked Mac is still
-// somebody's desktop. Only a hosted runner owns its display for the whole job.
+// [LAW:effects-at-boundaries] These helpers can cover other applications.
+// Require the suite's explicit opt-in even when launched outside Jest.
 enum TestDisplay {
-    static func isIsolated(_ environment: [String: String]) -> Bool {
-        environment["GITHUB_ACTIONS"] == "true" && environment["RUNNER_ENVIRONMENT"] == "github-hosted"
+    static func isEnabled(_ environment: [String: String]) -> Bool {
+        environment["CANDYBAR_VISIBLE_PANEL_TESTS"] == "1"
     }
 
-    static func requireIsolated() {
-        guard isIsolated(ProcessInfo.processInfo.environment) else {
-            fputs("Visible panel tests require the isolated Mac in the WebKit panel lifetime workflow.\n", stderr)
+    static func requireOptIn() {
+        guard isEnabled(ProcessInfo.processInfo.environment) else {
+            fputs("Run pnpm test:webkit on a Mac where test windows can cover the display.\n", stderr)
             exit(EX_UNAVAILABLE)
         }
     }

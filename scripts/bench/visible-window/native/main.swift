@@ -42,7 +42,7 @@ private enum Invocation {
 }
 
 private func run(page: URL, lockPath: String) throws {
-    TestDisplay.requireIsolated()
+    TestDisplay.requireOptIn()
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     guard let screen = NSScreen.screens.first, screen.frame.width >= 1168, screen.frame.height >= 180 else {
