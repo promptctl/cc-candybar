@@ -4,15 +4,22 @@
     {
       "version": "pr-1163",
       "ref": "refs/pull/1163/merge",
-      "sha": "d8f3558c9a587e4e528d2c5e51560b834da64ed3",
-      "timestamp": "2026-12-17T16:39:26.783Z",
+      "sha": "5172be239154db302d6e4a0a8d83b3cb59ed91be",
+      "timestamp": "2026-12-17T16:42:25.638Z",
       "commits": [
         {
-          "sha": "d8f3558c9a587e4e528d2c5e51560b834da64ed3",
+          "sha": "5172be239154db302d6e4a0a8d83b3cb59ed91be",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:37:18-07:00",
-          "message": "Merge 49b0e216be6952e7fe4774b5378b2e03124e8ab9 into ce31ab12af944be40422c0d9bf713568c19e4794\n"
+          "timestamp": "2026-12-17T16:38:53Z",
+          "message": "Merge 0898d6269f628c9e23fa7b31b86a8a85534ec50f into ce31ab12af944be40422c0d9bf713568c19e4794\n"
+        },
+        {
+          "sha": "0898d6269f628c9e23fa7b31b86a8a85534ec50f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:38:37-07:00",
+          "message": "fix(renderer): use portable paths for package layout\n"
         },
         {
           "sha": "49b0e216be6952e7fe4774b5378b2e03124e8ab9",
