@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1149",
+      "ref": "refs/pull/1149/merge",
+      "sha": "fdecb43fe261bfba6c720c9d2b09d669967048a8",
+      "timestamp": "2026-12-17T05:00:47.809Z",
+      "commits": [
+        {
+          "sha": "fdecb43fe261bfba6c720c9d2b09d669967048a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:57:43Z",
+          "message": "Merge eecc01bc4b25e7f06fb1384e9ef329d628bceed1 into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+        },
+        {
+          "sha": "eecc01bc4b25e7f06fb1384e9ef329d628bceed1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:57:27-07:00",
+          "message": "test(proc): a held-loop proof waits for the child's exit, and the deadline's window is pinned\n\nThe two proofs that a child gone when a held loop comes back is not\nanswered as a timeout held the loop a fixed 300 ms and assumed the child\nhad exited by then. On a starved runner a child still running when the loop\ncomes back is a timeout by correct code, so the case could fail with\nnothing to fix. The hold now ends at what it waits for: the child publishes\nits own pid, and the held thread asks `ps` for that pid's state until it is\na zombie, which an exited child stays while the loop that would reap it is\nheld. Neither read takes a turn of the loop. The hold also lasts until the\nbound has passed, and gives up at the case's own timeout with an error that\nnames what it never saw.\n\nThe install record's case of a statusline that hangs fired exactly one held\ntimer, which counted the launcher's turns. It now runs the deadline's\ninstant with what that instant queued, and nothing due later.\n\nA new case on the held clock over the scripted spawner pins the window\nbetween a deadline's timer and its judgment: an abort that arrives in it is\nthe reason, and the settled launch leaves no timer armed. It counts that one\nturn on purpose, since the window is its subject.\n"
+        },
+        {
+          "sha": "21e933662ee01ebf8ccfab27e01bc78aeaad5521",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:45:36-07:00",
+          "message": "fix(proc): a child that exited inside its bound is never answered as a timeout\n\nA launch's deadline asks whether the child's group is gone, and that reads\nthe child's exit code and signal, which Node sets when its loop hears the\nexit. A loop held past the deadline runs its timers before its input, so the\ndeadline was judged before an exit the OS had already delivered was heard:\nthe launch recorded a timeout, signalled a group already gone, and answered\n`reason: \"timeout\"` beside `exitCode: 0`.\n\nThe deadline is now judged one deferred turn of the launch's clock after its\ntimer fires. The clock runs a deferred turn after the input already waiting,\nso the exit is heard first. Every deadline takes this path, whether or not\nits timer was late, and the deferred turn does what the timer's body did:\nit goes through the launch's existing end or its existing termination, so\nthe first cause still stands. The handle that cleared the deadline's timer\nclears whichever of the two is armed.\n\nThe proof holds the launching turn past a 200 ms bound by blocking the\nthread, from the check phase, where timers run before input: a child that\nexited at once is answered ok, and one that wrote and exited 7 is answered\nwith its own exit code and output.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1150",
       "ref": "refs/pull/1150/merge",
       "sha": "c022c3423eebaa6088c111ca2fdd406d01195a6e",
@@ -20,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T21:56:27-07:00",
           "message": "test(daemon): the PR-state cases script git and the forge CLI on a clock they hold\n\nThe file's cases started a real git and a stub `gh` under a daemon on the\nmachine's clock. Whether a checkout's first read answered inside its bound\nwas then the machine's to decide, and a read that did not left every field at\nits default until the repository's period, which is as long as a case's\ntimeout.\n\nThe cases now script the status, last-commit and remotes reads and the forge\nlookup on the fake spawner under the real launcher, with the daemon and that\nlauncher on one held clock. A case sends its session's first request once,\nadvances the clock, and asks for the frame: a read's programs answer in that\nadvance and at no other time.\n\nThat each session is read from its own directory, although the daemon is\nstarted from an environment that names another repository, is asserted on\nwhat the daemon started: each program of the read ran in the session's\ndirectory and was handed none of the names scoped to a repository.\n\nOne more case makes a checkout's first status read a program that never\nexits and runs the clock until the launcher's own timeout ends it. The frame\nthen draws every field at its default. The repository's period reads it\nagain, and the frame carries the branch and its PR.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1149",
-      "ref": "refs/pull/1149/merge",
-      "sha": "e472a6b42351f7ee7e41c4742b6dd4ccd29c4474",
-      "timestamp": "2026-12-17T04:48:31.881Z",
-      "commits": [
-        {
-          "sha": "e472a6b42351f7ee7e41c4742b6dd4ccd29c4474",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T21:47:04-07:00",
-          "message": "Merge 21e933662ee01ebf8ccfab27e01bc78aeaad5521 into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
-        },
-        {
-          "sha": "21e933662ee01ebf8ccfab27e01bc78aeaad5521",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T21:45:36-07:00",
-          "message": "fix(proc): a child that exited inside its bound is never answered as a timeout\n\nA launch's deadline asks whether the child's group is gone, and that reads\nthe child's exit code and signal, which Node sets when its loop hears the\nexit. A loop held past the deadline runs its timers before its input, so the\ndeadline was judged before an exit the OS had already delivered was heard:\nthe launch recorded a timeout, signalled a group already gone, and answered\n`reason: \"timeout\"` beside `exitCode: 0`.\n\nThe deadline is now judged one deferred turn of the launch's clock after its\ntimer fires. The clock runs a deferred turn after the input already waiting,\nso the exit is heard first. Every deadline takes this path, whether or not\nits timer was late, and the deferred turn does what the timer's body did:\nit goes through the launch's existing end or its existing termination, so\nthe first cause still stands. The handle that cleared the deadline's timer\nclears whichever of the two is armed.\n\nThe proof holds the launching turn past a 200 ms bound by blocking the\nthread, from the check phase, where timers run before input: a child that\nexited at once is answered ok, and one that wrote and exited 7 is answered\nwith its own exit code and output.\n"
         }
       ]
     },
