@@ -236,6 +236,18 @@ function renderNotRunOnce(found) {
       ];
 }
 
+/**
+ * A file Jest ran and timed. Its start and its end place it in its job's span,
+ * and its time is a measurement, where a file Jest built the result of carries
+ * a zero that measures nothing.
+ * @typedef {RanRecord & { startedAt: number, endedAt: number }} TimedRecord
+ */
+
+/** @param {FileRecord} record @returns {record is TimedRecord} */
+function isTimed(record) {
+  return record.outcome !== "never-ran" && record.startedAt !== null && record.endedAt !== null;
+}
+
 /** @param {FileRecord[]} records */
 function summarise(records) {
   /** @type {Map<string, { layer: string, files: number, cases: number, durationMs: number, neverRan: number }>} */
@@ -257,7 +269,7 @@ function summarise(records) {
       row.cases += record.count;
       row.durationMs += record.durationMs;
     }
-    if (record.outcome !== "never-ran" && record.startedAt !== null && record.endedAt !== null) {
+    if (isTimed(record)) {
       const run = byRun.get(record.run) ?? {
         run: record.run,
         startedAt: record.startedAt,
@@ -310,7 +322,175 @@ function renderSummary({ layers, runs, wallMs, notPassed }) {
   return lines.join("\n");
 }
 
+/**
+ * @template T
+ * @param {readonly T[]} items
+ * @param {(item: T) => number} measure
+ */
+function sumOf(items, measure) {
+  return items.reduce((sum, item) => sum + measure(item), 0);
+}
+
+/**
+ * The item that measures most, and of two that measure alike the earlier.
+ * @template T
+ * @param {readonly T[]} items at least one
+ * @param {(item: T) => number} measure
+ * @returns {T}
+ */
+function largest(items, measure) {
+  return items.reduce((most, item) => (measure(item) > measure(most) ? item : most));
+}
+
+// How many of a run's slowest files the report names.
+const SLOWEST_FILES = 10;
+
+/**
+ * One shard of a run, over the files of it that Jest timed: how many they are,
+ * their time, what the deal weighs them, the one that took longest, and the
+ * time from the first of them to start to the last to end.
+ * @typedef {{
+ *   index: number, files: number, durationMs: number, weightMs: number,
+ *   longest: { file: string, durationMs: number }, spanMs: number,
+ * }} ShardRow
+ * @typedef {{ file: string, shardIndex: number, durationMs: number, weightMs: number }} SlowFile
+ */
+
+/**
+ * [LAW:one-source-of-truth] A run by the shards its records name, each shard's
+ * time beside the weight its files were dealt by. A shard has a row because a
+ * record names it, so every row has a file, a longest file and a span.
+ *
+ * Only the files Jest timed are counted. A file a job lost, or one Jest built
+ * the result of, has no time, and its weight in a row would be set against
+ * time nobody measured. Those files are named where the report says what did
+ * not pass.
+ * @param {readonly FileRecord[]} records one run's records
+ * @param {(file: string) => number} weightOf a file's weight in milliseconds, as the deal weighs it
+ * @returns {{ shards: ShardRow[], slowest: SlowFile[] }} the shards in order, and the run's slowest files, slowest first
+ */
+function byShard(records, weightOf) {
+  const timed = records.filter(isTimed);
+  /** @type {Map<number, TimedRecord[]>} */
+  const held = new Map();
+  for (const record of timed) {
+    held.set(record.shard.index, [...(held.get(record.shard.index) ?? []), record]);
+  }
+  const shards = [...held]
+    .sort(([a], [b]) => a - b)
+    .map(([index, files]) => {
+      const longest = largest(files, (file) => file.durationMs);
+      return {
+        index,
+        files: files.length,
+        durationMs: sumOf(files, (file) => file.durationMs),
+        weightMs: sumOf(files, (file) => weightOf(file.file)),
+        longest: { file: longest.file, durationMs: longest.durationMs },
+        spanMs: Math.max(...files.map((file) => file.endedAt)) - Math.min(...files.map((file) => file.startedAt)),
+      };
+    });
+  const slowest = [...timed]
+    .sort((a, b) => b.durationMs - a.durationMs)
+    .slice(0, SLOWEST_FILES)
+    .map((record) => ({
+      file: record.file,
+      shardIndex: record.shard.index,
+      durationMs: record.durationMs,
+      weightMs: weightOf(record.file),
+    }));
+  return { shards, slowest };
+}
+
+/**
+ * A shard's file time over its weight. A weight is a file's time on a fast
+ * runner, so this is how many times slower the shard's runner was. One runner
+ * runs every file of a shard, so a slow one raises each of them by about this
+ * much, and a file whose own time over its weight stands well above its
+ * shard's has grown.
+ *
+ * [LAW:no-silent-failure] The division has no stand-in. A table can weigh a
+ * file at nothing, and a shard of such files has no ratio a number holds: it
+ * is `Infinity` here and in the report, and `NaN` where its time is nothing
+ * too.
+ * @param {ShardRow} shard
+ */
+function slowdown(shard) {
+  return shard.durationMs / shard.weightMs;
+}
+
+/**
+ * The span the run's most loaded shard would have had on the run's slowest
+ * runner, which is the longest span this deal comes to on the runners this run
+ * drew, whichever shard draws which. A shard's span over its slowdown is its
+ * span on a runner as fast as the weights', so the largest of those is the
+ * most work any shard holds, and the largest slowdown is the slowest runner
+ * the run drew.
+ * @param {readonly ShardRow[]} shards at least one
+ * @returns {{ spanMs: number, mostLoaded: number, slowest: number }} the span, and the index of each of the two shards it is read from
+ */
+function atSlowestRunner(shards) {
+  /** @param {ShardRow} shard */
+  const load = (shard) => shard.spanMs / slowdown(shard);
+  const mostLoaded = largest(shards, load);
+  const slowest = largest(shards, slowdown);
+  return { spanMs: load(mostLoaded) * slowdown(slowest), mostLoaded: mostLoaded.index, slowest: slowest.index };
+}
+
+/**
+ * The files of a run that a table of weights does not hold, each once, in the
+ * order of their paths. The deal weighs each as the table's middle file, so a
+ * heavy one among them is dealt as a light one until the table is generated
+ * again.
+ * @param {readonly FileRecord[]} records one run's records
+ * @param {{ has(file: string): boolean }} weights
+ * @returns {string[]}
+ */
+function unweighed(records, weights) {
+  return [...new Set(records.map((record) => record.file))].filter((file) => !weights.has(file)).sort();
+}
+
+/**
+ * The report prints these numbers and judges none of them. One file's time
+ * nearly doubles with the runner its job draws, so no number of seconds tells
+ * a shard that grew from one on a slow runner, and a warning at one would fire
+ * on every slow runner until nobody read it.
+ * @param {string} run the run's name
+ * @param {ReturnType<typeof byShard>} view
+ * @param {readonly string[]} noWeight the run's files the table of weights does not hold
+ * @returns {string[]} the report's lines, none for a run none of whose files Jest timed
+ */
+function renderByShard(run, { shards, slowest }, noWeight) {
+  if (shards.length === 0) return [];
+  const worst = atSlowestRunner(shards);
+  return [
+    "",
+    `The ${run} run by shard. File time over weight is how slow a shard's runner was.`,
+    "",
+    "| Shard | Files | File time | Weight | File time / weight | Longest file | Span |",
+    "|---:|---:|---:|---:|---:|---|---:|",
+    ...shards.map(
+      (shard) =>
+        `| ${shard.index} | ${shard.files} | ${seconds(shard.durationMs)} | ${seconds(shard.weightMs)} | ` +
+        `${slowdown(shard).toFixed(2)} | ${shard.longest.file} ${seconds(shard.longest.durationMs)} | ${seconds(shard.spanMs)} |`,
+    ),
+    "",
+    `Most loaded shard at this run's slowest runner: ${seconds(worst.spanMs)} ` +
+      `(shard ${worst.mostLoaded}'s span on shard ${worst.slowest}'s runner)`,
+    "",
+    "Slowest files:",
+    ...slowest.map(
+      (slow) => `- ${slow.file}: ${seconds(slow.durationMs)} (weight ${seconds(slow.weightMs)}, shard ${slow.shardIndex})`,
+    ),
+    "",
+    ...(noWeight.length === 0
+      ? ["Files with no weight in the table: none"]
+      : ["Files with no weight in the table, each weighed as its middle file is:", ...noWeight.map((file) => `- ${file}`)]),
+  ];
+}
+
 module.exports = {
+  atSlowestRunner,
+  byShard,
   fileOf,
   layerOf,
   missingRuns,
@@ -319,9 +499,11 @@ module.exports = {
   outcomeOf,
   parseRecords,
   recordOf,
+  renderByShard,
   renderNotRunOnce,
   renderSummary,
   serializeRecords,
   shardOf,
   summarise,
+  unweighed,
 };

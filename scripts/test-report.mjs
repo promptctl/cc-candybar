@@ -9,6 +9,13 @@
 // one, or only a record that it never ran. A file no job ran is a test that
 // stopped running in a run that reads green.
 //
+// Last it prints the run the weights are of by shard, each shard's time beside
+// the weight its files were dealt by, then that run's slowest files and the
+// files the table of weights does not hold. That part judges nothing and fails
+// nothing: it is where a shard or a file growing toward its job's limit is
+// seen, and where a reader decides to generate the table again, split a file
+// or add a shard.
+//
 //   node scripts/test-report.mjs --runs worker,process
 
 import { appendFileSync, readFileSync } from "node:fs";
@@ -18,9 +25,9 @@ import { createRequire } from "node:module";
 import { selectedFiles } from "./lib/selected-files.mjs";
 
 const require = createRequire(import.meta.url);
-const { missingRuns, notRunOnce, parseRecords, renderNotRunOnce, renderSummary, summarise } = require(
-  "./lib/test-records.cjs",
-);
+const { WEIGHED_RUN, WEIGHTS_FILE, parseWeights, weigher } = require("./lib/shard-weights.cjs");
+const { byShard, missingRuns, notRunOnce, parseRecords, renderByShard, renderNotRunOnce, renderSummary, summarise, unweighed } =
+  require("./lib/test-records.cjs");
 
 const runsAt = process.argv.indexOf("--runs");
 const runs = runsAt === -1 ? [] : (process.argv[runsAt + 1] ?? "").split(",").filter(Boolean);
@@ -35,7 +42,17 @@ if (missing.length > 0) throw new Error(`no records for ${missing.join(", ")}`);
 const selected = await Promise.all(runs.map(async (run) => ({ run, files: await selectedFiles(run) })));
 const notOnce = notRunOnce(selected, records);
 
-const report = [renderSummary(summarise(records)), ...renderNotRunOnce(notOnce)].join("\n");
+// [LAW:one-source-of-truth] The weights are the committed table's and a file
+// it does not hold weighs what the deal weighs it, so a shard's weight here is
+// the weight its job's log says it was dealt.
+const weights = parseWeights(readFileSync(WEIGHTS_FILE, "utf8"));
+const weighed = records.filter((record) => record.run === WEIGHED_RUN);
+
+const report = [
+  renderSummary(summarise(records)),
+  ...renderNotRunOnce(notOnce),
+  ...renderByShard(WEIGHED_RUN, byShard(weighed, weigher(weights)), unweighed(weighed, weights)),
+].join("\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Tests by layer\n\n${report}\n`);

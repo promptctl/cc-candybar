@@ -1,8 +1,9 @@
 // [LAW:one-source-of-truth] How the worker tier's files are weighed, how
 // weighed files are dealt to shards, and the order a job starts them in. The
-// tier's sequencer deals and orders with it (test/weighted-sequencer.cjs) and
-// the generator writes the table with it (scripts/test-weights.mjs). CommonJS
-// because the sequencer loads it untransformed.
+// tier's sequencer deals and orders with it (test/weighted-sequencer.cjs), the
+// generator writes the table with it (scripts/test-weights.mjs), and the
+// gate's report weighs a run's shards with it (scripts/test-report.mjs).
+// CommonJS because the sequencer loads it untransformed.
 
 const path = require("node:path");
 const { REPO } = require("./repo.cjs");
@@ -10,6 +11,11 @@ const { REPO } = require("./repo.cjs");
 // The committed table, written by its generator and never by hand: a weight
 // edited to level one run is a table no records regenerate.
 const WEIGHTS_FILE = path.join(REPO, "test", "shard-weights.generated.json");
+
+// [LAW:one-source-of-truth] The run the weights are of: the one the workflow
+// shards, so the one whose files are dealt by weight. The generator weighs its
+// records, and the gate's report sets its shards against the weights.
+const WEIGHED_RUN = "worker";
 
 /** @typedef {ReadonlyMap<string, number>} Weights each weighed file's milliseconds, by its path from the repository root */
 
@@ -156,4 +162,4 @@ function startOrder(entries) {
   return entries.map((entry) => (entry.timed ? entry : /** @type {T} */ (untimed.next().value)));
 }
 
-module.exports = { WEIGHTS_FILE, deal, parseWeights, serializeWeights, startOrder, weigh, weigher };
+module.exports = { WEIGHED_RUN, WEIGHTS_FILE, deal, parseWeights, serializeWeights, startOrder, weigh, weigher };
