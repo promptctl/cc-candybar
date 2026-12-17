@@ -665,6 +665,62 @@ describe("launch (async)", () => {
   });
 });
 
+// [LAW:no-ambient-temporal-coupling] A bound is judged by what the child did,
+// never by how long its launcher's loop was away. A loop that comes back past
+// the bound runs its timers before it reads its input, so the deadline's turn
+// comes ahead of an exit the OS delivered long before it.
+describe("a launch whose loop was held past its bound", () => {
+  const BOUND_MS = 200;
+  const HOLD_MS = 300;
+
+  // Launches, then holds the loop in the turn that launched: the thread
+  // blocks, which uses no CPU. `heldMs` is how long the loop stayed held once
+  // the launch had armed its bound, on the launch's own clock.
+  const launchThenHold = async (run: { bin: string; args: string[] }) => {
+    // From the check phase timers run next, before any input is read.
+    await new Promise((turn) => setImmediate(turn));
+    const answer = launch({
+      ...OWNER_CONTEXT,
+      ...run,
+      timeoutMs: span(BOUND_MS),
+      category: "user-shell",
+    });
+    const armed = systemTimekeeper.monotonic();
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HOLD_MS);
+    return { answer, heldMs: systemTimekeeper.monotonic() - armed };
+  };
+
+  it("answers a child that exited at once as ok", async () => {
+    const { answer, heldMs } = await launchThenHold({
+      bin: "/usr/bin/true",
+      args: [],
+    });
+    expect(heldMs).toBeGreaterThan(BOUND_MS);
+    expect(await answer).toEqual({
+      ok: true,
+      stdout: "",
+      stderr: "",
+      exitCode: 0,
+    });
+  });
+
+  it("answers a child that wrote and exited non-zero with its own exit code and everything it wrote", async () => {
+    const { answer, heldMs } = await launchThenHold({
+      bin: "/bin/sh",
+      args: ["-c", "printf out; exit 7"],
+    });
+    expect(heldMs).toBeGreaterThan(BOUND_MS);
+    expect(await answer).toEqual({
+      ok: false,
+      reason: "non-zero",
+      stdout: "out",
+      stderr: "",
+      exitCode: 7,
+      signal: null,
+    });
+  });
+});
+
 describe("launchDetachedSync", () => {
   it("returns ok synchronously and does not wait for the child", () => {
     const r = launchDetachedSync({
