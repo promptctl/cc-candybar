@@ -1,3 +1,9 @@
+## [1.298.0](https://github.com/promptctl/cc-candybar/compare/v1.297.0...v1.298.0) (2026-12-17)
+
+### Features
+
+* **motion:** choose entrances and switches and bind responses to readings ([#1167](https://github.com/promptctl/cc-candybar/issues/1167)) ([4dc750e](https://github.com/promptctl/cc-candybar/commit/4dc750ec36579a456b5d31bf96b1d201ed140381))
+
 ## [1.297.0](https://github.com/promptctl/cc-candybar/compare/v1.296.0...v1.297.0) (2026-12-17)
 
 ### Features
