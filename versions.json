@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990",
-      "timestamp": "2026-12-17T13:34:17.972Z",
+      "sha": "0cce709ef35fedf96ea84d1113a5459409abfbdb",
+      "timestamp": "2026-12-17T13:42:29.494Z",
       "commits": [
         {
-          "sha": "7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T06:32:16-07:00",
-          "message": "feat(motion): keep controls live as each label settles (#1164)\n\n* feat(motion): keep controls live as each label settles\n\nKeep pending labels separate from unrelated actions and wake at the next cue. Bind input to each painted placement, track surface ownership across asynchronous draws, and update the landing with current readings on one clock. Reuse its light and recoil on a service recovery.\n\n* fix(pane): keep the visible action through a resize notification\n\nInvalidate the paint baseline separately from the displayed hit map. Hold the actual tmux resize reply until a press has reached the original action and returned focus to the prompt."
+          "sha": "0cce709ef35fedf96ea84d1113a5459409abfbdb",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T13:39:38Z",
+          "message": "chore(release): set `package.json` to 1.295.0\n\n## [1.295.0](https://github.com/promptctl/cc-candybar/compare/v1.294.0...v1.295.0) (2026-12-17)\n\n### Features\n\n* **motion:** keep controls live as each label settles ([#1164](https://github.com/promptctl/cc-candybar/issues/1164)) ([7bc4cf1](https://github.com/promptctl/cc-candybar/commit/7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990))\n"
         }
       ]
     },
