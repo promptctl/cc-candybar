@@ -2,6 +2,7 @@ import type { DaemonLogger } from "../utils/logger.js";
 import { type Animation, Timeline } from "@promptctl/rich-js";
 import { SESSION_KEY_TO_SETTING } from "../config/setting-projections.js";
 import {
+  inForce,
   resolveEffectiveGlobals,
   type EffectiveGlobals,
 } from "../config/effective-globals.js";
@@ -36,6 +37,7 @@ import {
 } from "../render/setting-reel.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { SettingsPresentation } from "./verbs/index.js";
+import type { VisibleSettings } from "./setting-drafts.js";
 import type { PresentedFrames } from "./presented-frames.js";
 import type { Instant, Readings, Tick } from "../utils/instant.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
@@ -233,16 +235,18 @@ export function observeTransition(
   const prior = heldRecord(readTransition(raw), log);
   const previous = prior?.origin === id ? prior : null;
   const wall = (readings.at - (readings.tick - received)) as Instant;
+  const { renderer, fps } = frames.cadence(session);
+  const config = configFor();
   const held = frames.effects(session, previous?.clock);
   // A cold renderer has no evidence of a drawing feed. Its first click uses
   // the polled native bar's effective speed from the same layers as a draw.
   const clock = held.timelineAtReceipt(wall, () => {
     const globals = resolveEffectiveGlobals(
-      configFor(),
+      config,
       (key) => store.get(session, key),
       () => false,
     );
-    return ANIMATION_SPEEDS[globals.nativeSpeed];
+    return ANIMATION_SPEEDS[inForce(globals, renderer).animationSpeed];
   });
   const start = Timeline.at(clock, wall);
   const alive = [
@@ -254,17 +258,14 @@ export function observeTransition(
   });
   // The accepted frame's renderer determines the cadence. A polled native bar
   // needs a visible hold at 1 Hz. Both surfaces subsequently sample that strip.
-  const config = configFor();
-  const sessionHold = clock.playing
-    ? clock.rate / frames.drawingFps(session)
-    : 0;
+  const sessionHold = clock.playing ? clock.rate / fps : 0;
   return (
     change: SettingsPresentation,
-    values: ReadonlyMap<string, string | null>,
+    { globals, values }: VisibleSettings,
     reselected: readonly string[],
     dealt: ReadonlyMap<string, readonly string[]>,
   ) => {
-    const transitions = values.get("transitions") === "true";
+    const { transitions } = inForce(globals, renderer);
     const tracks = new Map(transitions ? alive.map((t) => [t.key, t]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {

@@ -149,6 +149,7 @@ import {
   draftKeys,
   themeDefaultSave,
   visibleSettings,
+  type VisibleSettings,
 } from "../setting-drafts";
 import {
   CONFIG_KEY_TO_SETTING,
@@ -279,7 +280,7 @@ export interface DaemonContext {
   ) =>
     | ((
         change: SettingsPresentation,
-        visible: ReadonlyMap<string, string | null>,
+        visible: VisibleSettings,
         reselected: readonly string[],
         dealt: ReadonlyMap<string, readonly string[]>,
       ) => void)
@@ -2349,7 +2350,7 @@ function journaled<C extends DaemonContext>(
       [...journal.writes(sid).keys()].some(
         (key) => key === EDIT_MODE_KEY || isSettingKey(key),
       ))
-      ? visibleSettings(scoped.configFor(origin, sid), pick)
+      ? visibleSettings(scoped.configFor(origin, sid), pick).values
       : null;
   const dealPicks = new Map(
     [...chosen].flatMap(([key, choice]) =>
@@ -2366,7 +2367,7 @@ function journaled<C extends DaemonContext>(
       ? visibleSettings(
           scoped.configFor(origin, sid),
           (key) => dealPicks.get(key)?.value ?? pick(key),
-        )
+        ).values
       : null;
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
@@ -2424,7 +2425,8 @@ function journaled<C extends DaemonContext>(
       origin !== null &&
       before !== null
     ) {
-      const current = visibleSettings(ctx.configFor(origin, sid), pick);
+      const visible = visibleSettings(ctx.configFor(origin, sid), pick);
+      const current = visible.values;
       const changes = [...before].flatMap(([key, was]) => {
         const after = current.get(key) ?? null;
         return was === after ? [] : [{ key, before: was, after }];
@@ -2446,7 +2448,7 @@ function journaled<C extends DaemonContext>(
               dealValues?.get(key) === after
             )
               dealt.set(key, impliedStrip(config, key, after));
-          observe(change, current, reselected, dealt);
+          observe(change, visible, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);
       } catch (error) {

@@ -49,7 +49,7 @@ const config = {
     nativeSpeed: "1x",
     colorCompatibility: "truecolor",
     padding: 0,
-    transitions: true,
+    nativeTransitions: true,
   },
   styles: {
     rotated: { hueShift: 140 },

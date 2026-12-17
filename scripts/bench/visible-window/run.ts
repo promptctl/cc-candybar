@@ -1,3 +1,4 @@
+import { PER_RENDERER } from "../../../src/config/globals-fields";
 import { createHash } from "node:crypto";
 import { processes, gpuBusy } from "./resources";
 import { spawn } from "node:child_process";
@@ -84,9 +85,9 @@ async function runCase(
       globals: {
         menuTimeout,
         renderer: "web",
-        webSpeed: "20x",
+        [PER_RENDERER.animationSpeed.key("web")]: "20x",
         effect: fixture.name === "wheel" ? "none" : fixture.effect,
-        transitions: false,
+        [PER_RENDERER.transitions.key("web")]: false,
       },
     }),
   );

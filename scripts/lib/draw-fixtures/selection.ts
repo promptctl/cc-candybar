@@ -10,6 +10,7 @@
 import type { DslConfig } from "../../../src/config/dsl-types";
 import {
   declaredLane,
+  inForce,
   resolveEffectiveGlobals,
   type EffectiveGlobals,
 } from "../../../src/config/effective-globals";
@@ -17,31 +18,33 @@ import { drawingRenderer } from "../../../src/config/lanes";
 import type { DrawSelection } from "../../../src/dsl/render";
 import type { RenderedLine } from "../../../src/dsl/node-registry";
 import { SessionEffects } from "../../../src/render/effect";
-import type { Selections } from "../../../src/dsl/view-source";
+import type { FamilyName } from "../../../src/config/globals-fields";
 
 // A fixture's selection: a draw's, whose renderer drawing it and effect
 // memory a fixture states only when it varies them. A fixture holds the
 // memory across the frames it draws, so it is the session's own.
 export type RenderSelection = Omit<
   DrawSelection,
-  "drawingRenderer" | "effects"
+  FamilyName | "drawingRenderer" | "effects"
 > &
   Partial<Pick<DrawSelection, "drawingRenderer">> & {
     readonly effects?: SessionEffects<RenderedLine>;
-  } & Selections;
+  } & EffectiveGlobals;
 
 // [LAW:one-source-of-truth] The draw's selection for a fixture's. A fixture's
 // session is followed by no lane, so the renderer drawing it is the one
 // `drawingRenderer` names for a session no lane follows; and one holding no
 // effect memory draws with a fresh one, the effect's calm first frame.
-export const drawnSelection = (selection: RenderSelection): DrawSelection => ({
-  display: {},
-  ...selection,
-  drawingRenderer:
-    selection.drawingRenderer ??
-    drawingRenderer(declaredLane(selection), new Set()),
-  effects: selection.effects ?? new SessionEffects<RenderedLine>(""),
-});
+export function drawnSelection(selection: RenderSelection): DrawSelection {
+  const drawnBy = selection.drawingRenderer ?? drawingRenderer(declaredLane(selection), new Set());
+  return {
+    display: {},
+    ...selection,
+    ...inForce(selection, drawnBy),
+    drawingRenderer: drawnBy,
+    effects: selection.effects ?? new SessionEffects<RenderedLine>(""),
+  };
+}
 
 // [LAW:one-source-of-truth] A config's globals as the daemon resolves them
 // for a session (none picked by default): what a fixture hands the payload

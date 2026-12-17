@@ -40,7 +40,7 @@ const declarations = {
   variables: { by: { kind: "input", path: "drawing.by" } },
   globals: {
     renderer: "tmux",
-    transitions: true,
+    nativeTransitions: true,
     tmuxSpeed: "1x",
     palette: '{{ if eq .by "request" }}nord{{ else }}dracula{{ end }}',
     style: '{{ "none" }}',
@@ -64,7 +64,6 @@ const declarations = {
   },
   root: { h: ["mark"] },
 };
-const config = JSON.stringify(declarations);
 
 function wireAnswer(output: RendererOutput) {
   const line = rendererLineOf(
@@ -75,9 +74,15 @@ function wireAnswer(output: RendererOutput) {
   return line.output;
 }
 
-test.each(["DEAL", "SET", "RING", "COMPOUND"])(
-  "the signed request %s starts at nord after a newer dracula feed and on a cold renderer",
-  async (label) => {
+test.each([
+  ["DEAL", true], ["SET", true], ["RING", true], ["COMPOUND", true], ["SET", false],
+] as const)(
+  "the signed request %s starts at nord when its accepted renderer allows reels (pane enabled: %s)",
+  async (label, tmuxTransitions) => {
+    const config = JSON.stringify({
+      ...declarations,
+      globals: { ...declarations.globals, tmuxTransitions },
+    });
     const boot = {
       ...bootOf(),
       settingsTransactions: true,
@@ -199,6 +204,12 @@ test.each(["DEAL", "SET", "RING", "COMPOUND"])(
         label === "DEAL"
           ? readDealTransition(picks?.value?.[DEAL_TRANSITION_KEY] ?? null)
           : readTransition(picks?.value?.[SETTINGS_TRANSITION_KEY] ?? null);
+      // Both clicks have the same signed source and choice of renderer.
+      // Only the warm renderer has accepted the pane's motion.
+      if (renderer === warm && !tmuxTransitions) {
+        expect(record).toBeNull();
+        continue;
+      }
       const track = record?.tracks.find((t) => t.key === "theme");
       expect(track).toMatchObject({
         from: "nord",

@@ -12,15 +12,8 @@ import {
   perSetting,
   type SettingName,
 } from "./setting-projections.js";
-import { speedSettingOf } from "./globals-fields.js";
-import {
-  HOST_RENDERERS,
-  RENDERER_NAMES,
-  RENDERERS,
-  RENDERER_SETTING,
-  rendererOf,
-  type Lane,
-} from "./lanes.js";
+import { HIDDEN_MEMBERS } from "./globals-fields.js";
+import { RENDERERS, RENDERER_SETTING, rendererOf, type Lane } from "./lanes.js";
 
 // The tabs the door opens onto, in the order its one line leads them. Every
 // tab is one accordion, and the line soft-wraps at the bar's width like any row.
@@ -97,15 +90,10 @@ export const settingMenuPath = (name: SettingName): string =>
 
 // Both the menu and CLI help traverse the same rows. Settings sharing a line
 // retain the order of their declarations.
-const hiddenSpeeds = new Set<string>(
-  RENDERER_NAMES.filter((name) => !HOST_RENDERERS.includes(name)).map(
-    speedSettingOf,
-  ),
-);
 // [LAW:one-source-of-truth] Reset and its markers operate on exactly the
 // settings visible in the current host, preserving other hosts' preferences.
 export const MENU_SETTINGS = SETTING_NAMES.filter(
-  (name) => !hiddenSpeeds.has(name),
+  (name) => !HIDDEN_MEMBERS.has(name),
 );
 export function settingRows(place: Place): SettingName[][] {
   const settings = MENU_SETTINGS.filter((name) => PLACE[name] === place);

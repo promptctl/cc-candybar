@@ -142,6 +142,22 @@ export const RENDERERS = {
 >;
 export type Renderer = keyof typeof RENDERERS;
 export const RENDERER_NAMES = Object.keys(RENDERERS) as readonly Renderer[];
+
+// [LAW:types-are-the-program] One value for every way of drawing a bar.
+export type PerRenderer<T> = Readonly<Record<Renderer, T>>;
+export function perRenderer<T>(
+  value: (renderer: Renderer) => T,
+): PerRenderer<T> {
+  return Object.fromEntries(
+    RENDERER_NAMES.map((renderer) => [renderer, value(renderer)]),
+  ) as PerRenderer<T>;
+}
+
+// [LAW:one-source-of-truth] Claude Code polls the statusline without a
+// lane roughly once a second. The feed pushes frames to every other renderer.
+export const isPolled = (renderer: Renderer): boolean =>
+  RENDERERS[renderer].lane === null;
+
 // [LAW:one-source-of-truth] The guide hosts its own displays. The picker,
 // defaults and help all use the surfaces the host can actually present.
 declare const __CANDYBAR_PAGE__: { readonly transitions: boolean };
@@ -182,9 +198,26 @@ const LANE_RENDERERS: { readonly [L in Lane]: OnlyDrawsThrough<L> } = {
   pane: "tmux",
   window: "web",
 };
-export const rendererOf = (lane: Lane): Renderer => LANE_RENDERERS[lane];
+export const rendererOf = <L extends Lane>(
+  lane: L,
+): (typeof LANE_RENDERERS)[L] => LANE_RENDERERS[lane];
 // The renderer that draws through no lane: Claude Code polling its statusline.
-const LANELESS: OnlyDrawsThrough<null> = "native";
+export const LANELESS: OnlyDrawsThrough<null> = "native";
+
+// [LAW:no-ambient-temporal-coupling] A reel must hold each step for a
+// frame of the display that accepted motion, even at a reduced feed rate.
+export interface DrawingCadence {
+  readonly renderer: Renderer;
+  readonly fps: number;
+}
+export const POLLING: DrawingCadence = { renderer: LANELESS, fps: 1 };
+export const drawingCadence = (
+  renderer: Renderer,
+  drawing: Drawing,
+): DrawingCadence => ({
+  renderer,
+  fps: drawing.by === "feed" ? drawing.fps : POLLING.fps,
+});
 
 // The renderer a session's declared lane is: the one that names it.
 export const declaredRenderer = ({ lane }: DeclaredLane): Renderer =>
@@ -253,7 +286,7 @@ export type Drawing =
 export const runsEffects = (drawing: Drawing, drawnBy: Renderer): boolean =>
   drawing.by === "feed" ||
   DRAWS_BAR_ITSELF[drawing.client] ||
-  RENDERERS[drawnBy].lane === null;
+  isPolled(drawnBy);
 export const DRAWING_VAR = "drawing";
 export const drawingVar = (
   field: "by" | "fps" | "surface",

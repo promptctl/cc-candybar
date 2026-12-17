@@ -102,7 +102,7 @@ describe("a drawn frame says whether it moves", () => {
   });
 
   test("placements that fade as they come and go can move it later", () => {
-    expect(motionOf("still", "{ transitions: true }")).toBe("can-move");
+    expect(motionOf("still", "{ nativeTransitions: true }")).toBe("can-move");
   });
 });
 

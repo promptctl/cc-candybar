@@ -44,7 +44,7 @@ const authored = {
     preset: "concert",
     palette: "nord",
     style: "dim",
-    transitions: true,
+    nativeTransitions: true,
     colorCompatibility: "truecolor",
   },
   segments: {
@@ -251,7 +251,7 @@ test("legacy seam and paletteStyle picks coexist with the dealt and saved looks 
       preset: "concert",
       palette: "nord",
       padding: 0,
-      transitions: false,
+      nativeTransitions: false,
     },
     segments: {
       meter: {

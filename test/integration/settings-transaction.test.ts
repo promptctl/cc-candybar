@@ -207,7 +207,7 @@ test.each([true, false])(
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-reel-"));
     const config = path.join(dir, "config.json5");
     const authored = JSON.parse(source);
-    authored.globals.transitions = transitions;
+    authored.globals.nativeTransitions = transitions;
     authored.globals.palette =
       '{{ if eq .drawing.by "request" }}nord{{ else }}dracula{{ end }}';
     authored.actions.look.animate = "reel";

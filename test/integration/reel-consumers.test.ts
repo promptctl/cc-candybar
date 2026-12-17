@@ -25,7 +25,7 @@ const themes = listResolvablePaletteNames();
 const placement = { preset: "default", id: "sample", segment: "sample" };
 
 async function withBar(
-  globals: { transitions?: boolean; nativeSpeed?: "1x" | "5x" },
+  globals: { nativeTransitions?: boolean; nativeSpeed?: "1x" | "5x" },
   exercise: (bar: Bar, clock: HeldClock) => Promise<void>,
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-reel-consumers-"));
@@ -110,7 +110,7 @@ function colours(frame: Frame, label: string) {
 }
 
 test("the theme swatch's ? reels from the clicked frame to a savable theme while its pinned neighbour keeps its colours", async () => {
-  await withBar({ transitions: true }, async (bar, clock) => {
+  await withBar({ nativeTransitions: true }, async (bar, clock) => {
     const picker = await click(bar, "🎨 theme");
     const random = linksOf(picker).find((link) => link.text === "?");
     if (!random) throw new Error("Missing random theme swatch");
@@ -148,7 +148,7 @@ test("the theme swatch's ? reels from the clicked frame to a savable theme while
         await click(bar, "KEEP");
         expect(
           JSON5.parse(fs.readFileSync(bar.configPath, "utf8")).globals,
-        ).toEqual({ palette: landing, transitions: true });
+        ).toEqual({ palette: landing, nativeTransitions: true });
         expect(look(await bar.session("fresh-swatch").render()).theme).toBe(
           landing,
         );
@@ -163,7 +163,7 @@ test("the theme swatch's ? reels from the clicked frame to a savable theme while
 });
 
 test("the bundled deal reels both placement ends onto the editable batch and one undo restores the look", async () => {
-  await withBar({ transitions: true }, async (bar, clock) => {
+  await withBar({ nativeTransitions: true }, async (bar, clock) => {
     await clock.settle(10_000);
     const before = look(await bar.render());
     const clicked = await click(bar, "🎰 deal");
@@ -201,7 +201,7 @@ test("the bundled deal reels both placement ends onto the editable batch and one
 });
 
 test("the open wrench marks the committed endcap while its placement shows passing values", async () => {
-  await withBar({ transitions: true }, async (bar, clock) => {
+  await withBar({ nativeTransitions: true }, async (bar, clock) => {
     await clock.settle(10_000);
     const spinning = await click(bar, "🎰 deal");
     const key = placementSettingKey(placement, "leftEndcap");
@@ -239,7 +239,7 @@ test("the open wrench marks the committed endcap while its placement shows passi
 });
 
 test("the arrows beside the random swatch still apply the adjacent themes immediately", async () => {
-  await withBar({ transitions: true }, async (bar, clock) => {
+  await withBar({ nativeTransitions: true }, async (bar, clock) => {
     await click(bar, "🎨 theme");
     await clock.settle(10_000);
     let frame = await bar.render();
@@ -265,7 +265,7 @@ test("the arrows beside the random swatch still apply the adjacent themes immedi
 test.each([
   {
     label: "native speed 5x",
-    globals: { transitions: true, nativeSpeed: "5x" as const },
+    globals: { nativeTransitions: true, nativeSpeed: "5x" as const },
     animated: true,
   },
   {

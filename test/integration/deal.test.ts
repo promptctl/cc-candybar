@@ -391,7 +391,7 @@ test("a concurrent change to a reselected renderer refuses the whole deal", asyn
   fs.writeFileSync(
     file,
     JSON.stringify({
-      globals: { renderer: "native", shade: "middle", transitions: true },
+      globals: { renderer: "native", shade: "middle", nativeTransitions: true },
       actions: {
         spin: { deal: { globals: ["renderer", "shade"] }, animate: "reel" },
       },

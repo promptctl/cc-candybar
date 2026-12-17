@@ -6,7 +6,7 @@
 
 The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display or select **juiced statusline**. Juiced streams ANSI into the same xterm as your prompt. The bar shows its animation ceiling of 30 fps. The open picker shows the measured feed rate beside a moving spinner. Actions can trigger an immediate draw. You can operate the service without installing Claude Code, tmux or a window helper.
 
-Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **transitions** checkbox controls the reels and fades. The guide starts with these on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
+Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
 Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace or focus it with Tab. Choose **Download Qwen and Launch** to start the local model. On touchscreens the invitation is already visible. If your browser lacks WebGPU, choose **Explore workspace** to use the site and Candybar without the model.
 
@@ -83,7 +83,7 @@ This segment expects a service plugin that reports a label, a busy flag and an o
 }
 ```
 
-Enable `globals.transitions` for a brief change of background when a `webSignal` value changes or a new `webTrace` call returns. The same templates work in Juiced and the tmux pane. Use the result as the signal value, leaving the sample count in the text. A second 503 then updates the count quietly. Choose **⌖** and select Qwen’s activity to copy the full template with its Stop and Undo actions.
+Use `globals.webTransitions`, `globals.juicedTransitions` or `globals.tmuxTransitions` to control the brief change of background when a `webSignal` value changes or a new `webTrace` call returns. The same templates work in Juiced and the tmux pane. Use the result as the signal value, leaving the sample count in the text. A second 503 then updates the count quietly. Choose **⌖** and select Qwen’s activity to copy the full template with its Stop and Undo actions.
 
 ### Trace a tool result
 

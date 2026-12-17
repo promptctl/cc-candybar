@@ -28,6 +28,11 @@ import { EXPRESSION_SLOTS, type ExpressionSlot } from "../themes/policy.js";
 import { PLAIN_CLICK } from "../click/gesture.js";
 import { SURFACE_VAR } from "./click-mode.js";
 import {
+  effectiveVarOf,
+  FAMILY_NAMES,
+  PER_RENDERER,
+  type FamilyName,
+  type SettingName,
   GLOBAL_FIELDS,
   wireKindOf,
   shownVarOf,
@@ -108,6 +113,14 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // the label and the bar trace to one resolution. The daemon always provides
   // each; the default is the unreachable-absence floor.
   ...EFFECTIVE_INPUTS,
+  // [LAW:one-source-of-truth] Each family speaks its members' primitive.
+  // With no follower the laneless member supplies the input's floor.
+  ...Object.fromEntries(
+    FAMILY_NAMES.map((name) => {
+      const path = effectiveVarOf(name);
+      return [path, effectiveInput(PER_RENDERER[name].input, path)];
+    }),
+  ),
   ...Object.fromEntries(
     [...SHOWN_INPUTS].map(([path, row]) => [
       path,
@@ -294,7 +307,7 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
 // load, and the view's source answers it from the draw in progress
 // (src/dsl/view-source.ts). Each key is a root field; why it moves is how a
 // load error says it.
-export const DRAW_PROJECTIONS = {
+const DRAW_FACTS = {
   today: "the day the draw is at",
   feeds: "the frames a lane was sent up to the draw's instant",
   drawing: "who the draw is for",
@@ -303,6 +316,18 @@ export const DRAW_PROJECTIONS = {
 
   diagnostics: "the errors and warnings the draw owes its reader",
 } as const;
+// [LAW:types-are-the-program] Sharing a root would turn a session input
+// into a draw projection. The renderer checks its other payload roots too.
+type ExistingRoot = keyof typeof DRAW_FACTS | GlobalField | SettingName;
+export const DRAW_PROJECTIONS = {
+  ...DRAW_FACTS,
+  ...(Object.fromEntries(
+    FAMILY_NAMES.map((name) => [
+      name,
+      "the renderer drawing the session decides this setting",
+    ]),
+  ) as Record<FamilyName, string>),
+} satisfies Record<Extract<FamilyName, ExistingRoot>, never>;
 export type DrawProjection = keyof typeof DRAW_PROJECTIONS;
 
 // The draw projection a payload path reads, if any.

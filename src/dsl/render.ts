@@ -47,7 +47,10 @@ import {
   stateVarDecls,
 } from "../config/dsl-types.js";
 import { QUALIFIED_LOOK } from "../config/placement-identity.js";
-import type { EffectiveGlobals } from "../config/effective-globals.js";
+import type {
+  DrawnGlobals,
+  inForceInputs,
+} from "../config/effective-globals.js";
 import type { Checkout } from "../utils/git-root.js";
 import { resolveFrom } from "../utils/user-path.js";
 import { PRESET_FLOOR, presetNames, presetRoot } from "../config/presets.js";
@@ -116,9 +119,10 @@ import {
   settingTable,
   type PlacementRow,
 } from "../config/setting-table.js";
-import { SETTING_NAMES } from "../config/setting-projections.js";
+import { SETTINGS, SETTING_NAMES } from "../config/setting-projections.js";
 import {
-  speedSettingOf,
+  type FamilyName,
+  type MemberField,
   type SettingName,
   type ValuedField,
 } from "../config/globals-fields.js";
@@ -1253,15 +1257,11 @@ export interface LocalDisplay {
 // effect are not among them: the view's slots settle those from what it draws
 // from (`ViewSource.selections`), so a label reading `.style.effective` and
 // the palette the bar wears are one node.
-// [LAW:one-source-of-truth] Each field IS the field `resolveEffectiveGlobals`
-// resolves (see EffectiveGlobals for how): a Pick, not a restatement, so the
-// selection cannot hold a field the resolution does not, and every one is
-// required — a caller hands over the whole resolution.
-// The valued settings and which rung decided each setting are here so the
-// frame can say which stale pick it wears beneath (src/dsl/stale-warnings.ts).
+// [LAW:types-are-the-program] The walk can only use the renderer's own
+// values. Each control still has its own input for picks and diagnostics.
 export type DrawSelection = Pick<
-  EffectiveGlobals,
-  ValuedField | "preset" | "decidedBy"
+  DrawnGlobals,
+  Exclude<ValuedField, MemberField> | FamilyName | "preset" | "decidedBy"
 > & {
   readonly display?: LocalDisplay;
   readonly settingsAnimation?: boolean;
@@ -1297,7 +1297,8 @@ export function drawDsl(
   // instant answers (DRAW_PROJECTIONS — who it is for, the frames its lanes
   // were sent, the day it is at). Everything else its inputs read is the
   // view's (`bindView`): a draw writes no input.
-  projected: unknown,
+  projected: ReturnType<typeof inForceInputs> &
+    Readonly<Record<string, unknown>>,
   // [LAW:effects-at-boundaries] The instant this render is drawn at, sampled by
   // the caller: nothing rendered reads a clock of its own.
   at: Instant,
@@ -1316,10 +1317,7 @@ export function drawDsl(
   const { effects } = selection;
   const clock =
     selection.frameClock ??
-    effects.clockAt(
-      at,
-      ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
-    );
+    effects.clockAt(at, ANIMATION_SPEEDS[selection.animationSpeed]);
   // [LAW:one-source-of-truth] The instant this render draws at, bound to the
   // engines' one clock for the walk and unbound on every exit: every time read
   // below — a template's `now`, a `time` variable — reads the one instant,
@@ -1750,7 +1748,9 @@ export function drawDsl(
       case "preset":
         return preset;
       default:
-        return settingSpelling(selection[name]);
+        // A stale pick can belong to an inactive renderer. Its control
+        // still publishes its own settled value. [LAW:one-source-of-truth]
+        return settingSpelling(store.read(SETTINGS[name].effectiveVar));
     }
   };
   const stale: StalePick[] = [

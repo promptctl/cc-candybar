@@ -70,7 +70,7 @@ import {
   type LaneFeeds,
 } from "../../src/config/lanes";
 import { RENDERER_HELP } from "../../src/help-text";
-import { speedSettingOf } from "../../src/config/globals-fields";
+import { PER_RENDERER } from "../../src/config/globals-fields";
 import { ANIMATION_SPEED_NAMES } from "../../src/themes/policy";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { settingMenuPath } from "../../src/config/menu-places";
@@ -469,6 +469,19 @@ describe("the config menu, reached from a user config whose root is one row", ()
       effectsOf(l.url).some((e) => e.verb === "save"),
     )?.url;
 
+  test("each fade checkbox toggles just its renderer, even when another renderer draws", async () => {
+    await showTab(r, "look");
+    const picks = (name: string) => r.sessionState.get(SID, name);
+    for (const [index, renderer] of RENDERER_NAMES.entries()) {
+      const key = PER_RENDERER.transitions.key(renderer);
+      const toggle = writesTo(r.config, r.render(), key).find((url) => !isReset(url))!;
+      await r.click(toggle);
+      expect(RENDERER_NAMES.map((name) => picks(PER_RENDERER.transitions.key(name)))).toEqual(
+        RENDERER_NAMES.map((name, i) => i > index ? null : String(name === "native")),
+      );
+    }
+  });
+
   test("effect checkboxes apply old links to the live set and save it in the order clicked", async () => {
     await showTab(r, "look");
     const open = linksOf(r.render()).find((item) => item.text === "✨ effect")!;
@@ -527,8 +540,8 @@ describe("the config menu, reached from a user config whose root is one row", ()
 
   // The door's one line holds ◁, every tab, then ✎ arrange; look opens onto
   // one row of what the bar looks like — the theme and its gear, the endcaps,
-  // the effect and fade in/out — then a row of how and where it is drawn, then
-  // each renderer's speed; saves & presets holds the preset; wrap and padding
+  // and the effect — then a row of how and where it is drawn, then
+  // each renderer's speed and fades; saves & presets holds the preset; wrap and padding
   // are in ⚙ config.
   test("the tabs share the door's line; each holds its own controls", async () => {
     const lines = (): string[] => textOf(r.render()).split("\n");
@@ -556,13 +569,18 @@ describe("the config menu, reached from a user config whose root is one row", ()
       "⚙",
       "◀ ✦ endcaps ▶",
       "✨ effect",
-      "☐ fade in/out",
     ]);
     inOrder(look[2], ["📺 renderer"]);
     inOrder(
       look[3],
       RENDERER_NAMES.map((n) => `◀ ${RENDERERS[n].label} speed ▶`),
     );
+    inOrder(look[4], [
+      "☐ native statusline fade in/out",
+      "☑ juiced statusline fade in/out",
+      "☑ tmux pane fade in/out",
+      "☑ WebKit window fade in/out",
+    ]);
     expect(look.join("\n")).not.toMatch(/▦ preset|wrap|padding/);
     await showTab(r, "presets");
     const presets = lines();
@@ -1095,11 +1113,11 @@ describe("reset returns settings to the bundled default", () => {
   test("reset all resets every renderer's speed", async () => {
     r.sessionState.set(SID, "renderer", "tmux");
     for (const renderer of RENDERER_NAMES)
-      r.sessionState.set(SID, speedSettingOf(renderer), "10x");
+      r.sessionState.set(SID, PER_RENDERER.animationSpeed.key(renderer), "10x");
     await r.click(labelled("⟲")!);
     await r.click(labelled("⟲ reset all?")!);
     expect(
-      RENDERER_NAMES.map((n) => r.sessionState.get(SID, speedSettingOf(n))),
+      RENDERER_NAMES.map((n) => r.sessionState.get(SID, PER_RENDERER.animationSpeed.key(n))),
     ).toEqual(RENDERER_NAMES.map(() => null));
   });
 
@@ -2138,7 +2156,7 @@ describe("the renderer", () => {
     const stepped = RENDERER_NAMES.map(
       (n) =>
         ANIMATION_SPEED_NAMES[
-          ANIMATION_SPEED_NAMES.indexOf(started[speedSettingOf(n)]) + 1
+          ANIMATION_SPEED_NAMES.indexOf(started[PER_RENDERER.animationSpeed.key(n)]) + 1
         ],
     );
     try {
@@ -2146,7 +2164,7 @@ describe("the renderer", () => {
         await r.click(linkOf(r.render(), name)!.url);
         const frame = r.render();
         await r.click(
-          stepsWriting(frame, speedSettingOf(name)).find((l) => l.text === "▶")!
+          stepsWriting(frame, PER_RENDERER.animationSpeed.key(name)).find((l) => l.text === "▶")!
             .url,
         );
         // Each renderer, once in force, stepped its own speed one step: the
@@ -2157,10 +2175,10 @@ describe("the renderer", () => {
             textOf(frame).includes(`◀ ${RENDERERS[n].label} speed ▶`),
           ),
           steps: RENDERER_NAMES.map(
-            (n) => stepsWriting(frame, speedSettingOf(n)).length,
+            (n) => stepsWriting(frame, PER_RENDERER.animationSpeed.key(n)).length,
           ),
           picked: RENDERER_NAMES.map((n) =>
-            r.sessionState.get(SID, speedSettingOf(n)),
+            r.sessionState.get(SID, PER_RENDERER.animationSpeed.key(n)),
           ),
         }).toEqual({
           name,

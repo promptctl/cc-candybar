@@ -30,7 +30,6 @@
 import {
   ANIMATION_SPEED_NAMES,
   COLOR_COMPATIBILITIES,
-  type AnimationSpeedName,
   EFFECT_DOMAIN,
   ENDCAPS_SHAPES,
   PADDING_RANGE,
@@ -62,9 +61,12 @@ import {
   HOST_RENDERERS,
   rendererDescription,
   ENGINE_NAMES,
+  isPolled,
+  LANELESS,
+  perRenderer,
+  type PerRenderer,
   type RendererEngine,
   RENDERERS,
-  RENDERER_NAMES,
   RENDERER_GLYPH,
   RENDERER_SETTING,
   type Renderer,
@@ -452,39 +454,6 @@ const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
 export const rendererUnavailableVar = (renderer: Renderer): string =>
   `${SETTINGS_NS}unavailable.${RENDERER_SETTING}.${renderer}`;
 
-// [LAW:one-source-of-truth] The setting holding how fast a renderer's bar
-// animates: the rate the session's animation clock advances against the wall
-// clock (`ANIMATION_SPEEDS`), for every decorative animation — the effects,
-// fades and dissolves, and a template's `frames`/`stepped` — while that
-// renderer draws the session (src/dsl/render.ts).
-export const speedSettingOf = <R extends Renderer>(renderer: R): `${R}Speed` =>
-  `${renderer}Speed`;
-// [LAW:one-type-per-behavior] One speed row per renderer, on the line under
-// the renderer control. [LAW:domain-language] Each is named by the renderer's
-// own label, the name the renderer list shows. [LAW:dataflow-not-control-flow] Every speed
-// is drawn and can act in every session: a renderer not drawing the session
-// keeps its speed for when it does, and the speed in force is the one named
-// for the renderer in force.
-const SPEED_FIELDS = Object.fromEntries(
-  RENDERER_NAMES.map((renderer) => [
-    speedSettingOf(renderer),
-    enumSetting(
-      ANIMATION_SPEED_NAMES,
-      "1x",
-      control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 }),
-    ),
-  ]),
-  // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
-  // mapped key type. The keys are total by construction: RENDERER_NAMES is
-  // every renderer, and `speedSettingOf`'s return type pins each key's
-  // spelling.
-) as {
-  readonly [R in Renderer as `${R}Speed`]: SessionRow<
-    AnimationSpeedName,
-    false
-  >;
-};
-
 // Engine is a property of the selected output. A direct window always runs
 // its bundle in WebKit. Terminal outputs can use either execution environment.
 function engineField<T extends RendererEngine>(
@@ -493,6 +462,84 @@ function engineField<T extends RendererEngine>(
 ): ConfigRow<T> {
   return { kind: "config", ...enumValues(allowed), floor };
 }
+
+// [LAW:one-type-per-behavior] A family declares ordinary rows. Only their
+// names and the choice of which one a draw reads depend on the renderer.
+type ValuedRow = Extract<FieldRow, { kind: "session" | "config" }>;
+function rendererSetting<S extends string, Rows extends PerRenderer<ValuedRow>>(
+  suffix: S,
+  rows: Rows,
+) {
+  const key = <R extends Renderer>(renderer: R) =>
+    `${renderer}${suffix}` as const;
+  // [LAW:types-are-the-program] perRenderer covers the table. Preserve the
+  // correlation between a member's key and its own domain (e.g. WebKit only).
+  const members = perRenderer((renderer) => ({
+    renderer,
+    key: key(renderer),
+    row: rows[renderer],
+  })) as {
+    readonly [R in Renderer]: {
+      readonly renderer: R;
+      readonly key: `${R}${S}`;
+      readonly row: Rows[R];
+    };
+  };
+  return { members, key, input: key(LANELESS) };
+}
+
+// [LAW:one-source-of-truth] Polls are too far apart for smooth fades.
+// The guide supplies its viewer's motion preference for its pushed displays.
+export const PER_RENDERER = {
+  animationSpeed: rendererSetting(
+    "Speed",
+    perRenderer((renderer) =>
+      enumSetting(
+        ANIMATION_SPEED_NAMES,
+        isPolled(renderer) ? "1x" : "5x",
+        control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 }),
+      ),
+    ),
+  ),
+  engine: rendererSetting("Engine", {
+    native: engineField(ENGINE_NAMES, "node"),
+    juiced: engineField(ENGINE_NAMES, "node"),
+    tmux: engineField(ENGINE_NAMES, "node"),
+    web: engineField(["webkit"], "webkit"),
+  }),
+  transitions: rendererSetting(
+    "Transitions",
+    perRenderer((renderer) =>
+      boolSetting(
+        !isPolled(renderer) && (PAGE_HOST?.transitions ?? true),
+        control(
+          `${RENDERERS[renderer].label} ${PAGE_HOST ? "transitions" : "fade in/out"}`,
+          "look",
+          { line: 3 },
+        ),
+      ),
+    ),
+  ),
+};
+
+export type FamilyName = keyof typeof PER_RENDERER;
+export const FAMILY_NAMES = Object.keys(PER_RENDERER) as readonly FamilyName[];
+type Member = (typeof PER_RENDERER)[FamilyName]["members"][Renderer];
+export type MemberField = Member["key"];
+const MEMBERS = FAMILY_NAMES.flatMap((name) =>
+  Object.values<Member>(PER_RENDERER[name].members),
+);
+// [LAW:types-are-the-program] Object.fromEntries loses literal keys. The
+// declaration above supplies every member, each with exactly its own row.
+const MEMBER_ROWS = Object.fromEntries(
+  MEMBERS.map(({ key, row }) => [key, row]),
+) as { readonly [M in Member as M["key"]]: M["row"] };
+
+export const HIDDEN_MEMBERS: ReadonlySet<string> = new Set(
+  MEMBERS.filter(({ renderer }) => !HOST_RENDERERS.includes(renderer)).map(
+    ({ key }) => key,
+  ),
+);
 
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
@@ -580,13 +627,6 @@ export const GLOBAL_FIELDS = {
       themeDefault: true,
     },
   ),
-  // Whether a placement that appears mid-session fades in over 20 s
-  // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
-  // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
-  transitions: boolSetting(
-    PAGE_HOST?.transitions ?? false,
-    control(PAGE_HOST ? "transitions" : "fade in/out", "look"),
-  ),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -629,11 +669,7 @@ export const GLOBAL_FIELDS = {
       },
     },
   ),
-  ...SPEED_FIELDS,
-  nativeEngine: engineField(ENGINE_NAMES, "node"),
-  juicedEngine: engineField(ENGINE_NAMES, "node"),
-  tmuxEngine: engineField(ENGINE_NAMES, "node"),
-  webEngine: engineField(["webkit"], "webkit"),
+  ...MEMBER_ROWS,
   // The color depth rich-js downsamples output to (the legacy
   // display.colorCompatibility) — truecolor by default. Set in the config
   // file only: Brandon cut the control (brandon-menu-ia-q30.5y4).

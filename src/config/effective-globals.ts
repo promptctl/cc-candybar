@@ -2,10 +2,19 @@
 // precedence chain (session pick › active preset's globals › the theme's
 // default › floor) every renderer draws through.
 
-import { RENDERERS, type DeclaredLane } from "./lanes.js";
+import {
+  RENDERERS,
+  rendererOf,
+  type DeclaredLane,
+  type Renderer,
+} from "./lanes.js";
 import { effectivePresetName, presetGlobals } from "./presets.js";
 import type { DslConfig, Globals } from "./dsl-types.js";
 import {
+  FAMILY_NAMES,
+  PER_RENDERER,
+  type FamilyName,
+  type MemberField,
   settingNameOf,
   VALUED_FIELDS,
   valuedRow,
@@ -86,20 +95,61 @@ export type EffectiveGlobals = ValuedGlobals & {
   readonly decidedBy: Readonly<Record<SettingName, DecidedBy>>;
 };
 
+// [LAW:types-are-the-program] A concrete renderer retains its own domain.
+// For example, inForce(globals, "web").engine can only be "webkit".
+export type InForce<R extends Renderer = Renderer> = {
+  readonly [N in FamilyName]: ValuedGlobals[(typeof PER_RENDERER)[N]["members"][R]["key"]];
+};
+export type DrawnGlobals = Omit<EffectiveGlobals, MemberField> & InForce;
+
+// [LAW:single-enforcer] The lane declaration selects by preference. Animation
+// and templates select by the renderer actually drawing the session.
+export function inForce<R extends Renderer>(
+  effective: Pick<EffectiveGlobals, MemberField>,
+  renderer: R,
+): InForce<R> {
+  return Object.fromEntries(
+    FAMILY_NAMES.map((name) => [
+      name,
+      effective[PER_RENDERER[name].members[renderer].key],
+    ]),
+  ) as InForce<R>;
+}
+
+// [LAW:one-type-per-behavior] Payload members and draw projections publish
+// the same shape. Their keys differ because their lifetimes do.
+export type EffectiveInputsOf<
+  K extends string,
+  Values extends Record<K, unknown>,
+> = {
+  readonly [N in K]: { readonly effective: Values[N] };
+};
+export function publishEffective<
+  K extends string,
+  Values extends Record<K, unknown>,
+>(names: readonly K[], values: Values): EffectiveInputsOf<K, Values> {
+  return Object.fromEntries(
+    names.map((name) => [name, { effective: values[name] }]),
+  ) as EffectiveInputsOf<K, Values>;
+}
+
+export const inForceInputs = (settings: InForce) =>
+  publishEffective(FAMILY_NAMES, settings);
+
 // [LAW:single-enforcer] The lane a session's renderer selects admits its
 // feed, however that renderer was chosen: a click, a config file or a preset.
 export function declaredLane(
-  effective: Pick<
-    EffectiveGlobals,
-    "renderer" | `${keyof typeof RENDERERS}Engine`
-  >,
+  effective: Pick<EffectiveGlobals, "renderer" | MemberField>,
 ): DeclaredLane {
   const { lane } = RENDERERS[effective.renderer];
-  return lane === "window"
-    ? { lane, engine: "webkit", windowPlacement: "inset" }
-    : effective[`${effective.renderer}Engine`] === "webkit"
-      ? { lane, engine: "webkit" }
-      : { lane };
+  if (lane === "window")
+    return {
+      lane,
+      engine: inForce(effective, rendererOf(lane)).engine,
+      windowPlacement: "inset",
+    };
+  const { engine } = inForce(effective, effective.renderer);
+  return engine === "webkit" ? { lane, engine } : { lane };
 }
 
 // [LAW:one-type-per-behavior] THE fold for one valued field: the session's

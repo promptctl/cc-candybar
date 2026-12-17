@@ -18,7 +18,7 @@ async function exercise(run: (bar: Bar, clock: HeldClock) => Promise<void>) {
     fs.writeFileSync(
       config,
       JSON.stringify({
-        globals: { transitions: true, shade: "deepest", palette: "nord" },
+        globals: { nativeTransitions: true, shade: "deepest", palette: "nord" },
         variables: {
           depth: { kind: "input", path: "history.undo", type: "number" },
           actualShade: { kind: "input", path: "shade.effective" },

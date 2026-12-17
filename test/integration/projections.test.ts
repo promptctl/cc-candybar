@@ -7,7 +7,7 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { HOST } from "../../scripts/lib/host";
 import { locs } from "../helpers/host";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { SHOWN_INPUTS } from "../../src/config/payload-inputs";
+import { drawProjectionAt, SHOWN_INPUTS } from "../../src/config/payload-inputs";
 import { projectionsOf } from "../../src/config/loader/projections";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { CLOCK_FUNCTIONS } from "../../src/template-engine/engine";
@@ -263,7 +263,7 @@ test("the config load line names the load's projections", () => {
       .split(",")
       .filter(
         (name) =>
-          !SHOWN_INPUTS.has(name) && !/^(today|feeds|drawing)\./.test(name),
+          !SHOWN_INPUTS.has(name) && drawProjectionAt(name) === undefined,
       );
   try {
     expect(
@@ -274,15 +274,6 @@ test("the config load line names the load's projections", () => {
       }`),
       ),
     ).toEqual([
-      // What every config declares of the pointer: the gestures its surface
-      // delivers and the action it is on.
-      "surface",
-      "hover",
-      // The settings door's indicator reads the draw's diagnostics.
-      "diagnostics.label",
-      "diagnostics.fg",
-      "diagnostics.bg",
-      "diagnostics.open",
       "clock",
       "git.timeSinceCommit",
       "block.etaMinutes",
@@ -292,12 +283,6 @@ test("the config load line names the load's projections", () => {
     // The bundled default's: what its stored instants say relative to now
     // (brandon-unfiled-3248.8ro6 step 3).
     expect(named(line("{}"))).toEqual([
-      "surface",
-      "hover",
-      "diagnostics.label",
-      "diagnostics.fg",
-      "diagnostics.bg",
-      "diagnostics.open",
       "git.timeSinceCommit",
       "block.etaMinutes",
       "weekly.etaMinutes",

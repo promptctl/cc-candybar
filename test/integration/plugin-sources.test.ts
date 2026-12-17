@@ -110,6 +110,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import { inProcessParser } from "../../src/utils/transcript-parser";
+import { inForceInputs } from "../../src/config/effective-globals";
 import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 import { nothingHeard } from "../helpers/session-environment";
@@ -357,19 +358,21 @@ function draw(view: SessionView<SessionSource>): {
   readonly errors: readonly string[];
 } {
   const effective = view.source.effective();
+  const selection = drawnSelection(effective);
   const { frame, warnings } = drawDsl(
     view.state.config,
     view.state.compiled,
     view.store,
     view.registry,
     {
+      ...inForceInputs(selection),
       drawing: { by: "request", client: "statusline" } satisfies Drawing,
       feeds: UNFOLLOWED_FEEDS,
       today: undefined,
     },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
-    drawnSelection(effective),
+    selection,
   );
   const errors = segmentErrorsOf(warnings);
   return { text: textOf(frame), errors };

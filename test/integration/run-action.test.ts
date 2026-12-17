@@ -91,6 +91,7 @@ import {
   originOf,
 } from "../helpers/config-host";
 import { inProcessParser } from "../../src/utils/transcript-parser";
+import { inForceInputs } from "../../src/config/effective-globals";
 import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 
 const S2 = sessionIdOf("s2");
@@ -335,19 +336,21 @@ function draw(view: SessionView<SessionSource>): {
   readonly errors: readonly string[];
 } {
   const effective = view.source.effective();
+  const selection = drawnSelection(effective);
   const { frame, warnings } = drawDsl(
     view.state.config,
     view.state.compiled,
     view.store,
     view.registry,
     {
+      ...inForceInputs(selection),
       drawing: { by: "request", client: "statusline" } satisfies Drawing,
       feeds: UNFOLLOWED_FEEDS,
       today: undefined,
     },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
-    drawnSelection(effective),
+    selection,
   );
   const errors = segmentErrorsOf(warnings);
   return {

@@ -1,4 +1,4 @@
-import type { Drawing } from "../config/lanes.js";
+import { POLLING, type Drawing, type DrawingCadence } from "../config/lanes.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { RenderedLine } from "../dsl/node-registry.js";
 import type { DrawnFrame } from "../dsl/render.js";
@@ -49,7 +49,7 @@ export interface FrameCandidate {
   readonly session: SessionId;
   readonly by: DrawSurface;
   readonly target: symbol;
-  readonly drawing?: Drawing;
+  readonly cadence: DrawingCadence;
   readonly transition?: SettingsTransition;
   readonly startup?: StartupChange;
   readonly frame: FrameObservation;
@@ -72,7 +72,7 @@ interface SessionFrames {
   readonly motion?: {
     readonly id: number;
     readonly motion: SessionMotion;
-    readonly drawing?: Drawing;
+    readonly cadence: DrawingCadence;
   };
   readonly idle?: Idle;
 }
@@ -149,7 +149,7 @@ export class PresentedFrames {
 
   accept(
     id: number,
-    { session, by, target, frame, drawing, transition }: FrameCandidate,
+    { session, by, target, frame, cadence, transition }: FrameCandidate,
     checkpoint?: (
       drawn: SettingsTransition,
       clock: SettingsTransition["clock"],
@@ -178,7 +178,7 @@ export class PresentedFrames {
       }
       motion = {
         id,
-        drawing,
+        cadence,
         motion: anchor === handed.anchor ? handed : { ...handed, anchor },
       };
     }
@@ -248,10 +248,10 @@ export class PresentedFrames {
     );
   }
 
-  drawingFps(session: SessionId): number {
-    // A passive statusline receipt can be newer than the moving feed's.
-    const drawing = this.sessions.get(session)?.motion?.drawing;
-    return drawing?.by === "feed" ? drawing.fps : 1;
+  // [LAW:one-source-of-truth] A passive request can arrive after the
+  // moving feed. Only its accepted motion owns the renderer and rate.
+  cadence(session: SessionId): DrawingCadence {
+    return this.sessions.get(session)?.motion?.cadence ?? POLLING;
   }
 
   effects(

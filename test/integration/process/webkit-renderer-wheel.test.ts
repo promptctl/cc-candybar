@@ -51,7 +51,7 @@ testOnHostedMac(
         globals: {
           renderer: "web",
           webSpeed: "5x",
-          transitions: false,
+          webTransitions: false,
           menuTimeout,
         },
         segments: { mark: { template: marker } },

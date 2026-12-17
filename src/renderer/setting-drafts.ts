@@ -190,11 +190,17 @@ export function sessionSettingValue(
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 
-// One linear snapshot of the visible bar for a presentation consumer.
+// [LAW:one-source-of-truth] A click observes the typed globals and their
+// editable spellings on the same side of the commit.
+export interface VisibleSettings {
+  readonly globals: EffectiveGlobals;
+  readonly values: ReadonlyMap<string, string | null>;
+}
+
 export function visibleSettings(
   config: DslConfig,
   pick: (key: string) => string | null,
-) {
+): VisibleSettings {
   const { blocked } = placementOrder(config, pick);
   const globals = sessionGlobals(config, pick);
   const values = new Map<string, string | null>();
@@ -209,7 +215,7 @@ export function visibleSettings(
         placementFold(row, blocked.has(row.key) ? null : pick(row.key)).value,
       ),
     );
-  return values;
+  return { globals, values };
 }
 
 // Every setting the session renders differently from `config`, the bar its

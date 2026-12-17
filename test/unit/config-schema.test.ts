@@ -215,6 +215,7 @@ const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
     "numeric fixed shade",
     `{presets:{default:{fixedPlacements:{"candybar.fps":{shade:7}}}}}`,
   ],
+  ["retired shared transitions", `{globals:{transitions:true}}`],
   ["unknown terminal engine", `{globals:{nativeEngine:"chrome"}}`],
   ["window with no WebKit renderer", `{globals:{webEngine:"node"}}`],
   ["unknown top-level key", `{ segmnets: {} }`],

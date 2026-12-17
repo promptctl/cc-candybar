@@ -148,7 +148,7 @@ export function sessionSource(
     const settingValues = store.derive(
       "session.settingValues",
       "computed",
-      () => visibleSettings(state.config, pick),
+      () => visibleSettings(state.config, pick).values,
     );
     // Derivations, so each keeps its identity until an input of it moves.
     const compose = store.derive(

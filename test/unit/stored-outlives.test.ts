@@ -35,6 +35,7 @@ test("a session's picks load without each key this build reads nothing of, and n
     [CLICK_ERROR_KEY]: "x",
     // The session-wide speed an older build's 🎨 look picked.
     animationSpeed: "5x",
+    transitions: "true",
     [live]: "applyTheme",
     theme: "nord",
   });
@@ -62,6 +63,10 @@ test("a session's picks load without each key this build reads nothing of, and n
         {
           part: "animationSpeed",
           why: `the session-wide "animationSpeed" was replaced by each renderer's own speed`,
+        },
+        {
+          part: "transitions",
+          why: `the session-wide "transitions" was replaced by each renderer's own transitions`,
         },
       ],
     },

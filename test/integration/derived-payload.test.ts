@@ -22,7 +22,7 @@ import { observable, runInAction } from "mobx";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { shellGate } from "../helpers/shell-gate";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
+import { inForceInputs, resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { bindView } from "../../src/dsl/parts";
 import { drawDsl, registerDslConfig } from "../../src/dsl/render";
@@ -71,6 +71,7 @@ function viewOver(
     () => null,
     () => false,
   );
+  const selection = drawnSelection(selections);
   bindView(compiled, store, registry, {
     session: TEST_SESSION,
     payload: () => answer.get(),
@@ -93,10 +94,10 @@ function viewOver(
         compiled,
         store,
         registry,
-        {},
+        inForceInputs(selection),
         AT,
         OPTS,
-        drawnSelection(selections),
+        selection,
       ),
     runs: (): number =>
       fs.existsSync(runs)
@@ -237,6 +238,20 @@ describe("a policy or rule over what the draw answers is refused at load", () =>
   const load = (source: string) => () =>
     parseAndValidate("<test>", source, undefined, DEFAULT_DSL_CONFIG);
   const TTL = /re-run it on a period instead: cache: \{ ttl: "<duration>" \}/;
+
+  test.each(["animationSpeed", "transitions", "engine"])(
+    "a key over %s depends on which renderer is drawing",
+    (name) => {
+      expect(load(`{ variables: { p: { kind: "shell", command: "true",
+        cache: { key: "{{ .${name}.effective }}" } } } }`))
+        .toThrow(`cache.key reads "${name}.effective", which reads the draw's "${name}"`);
+    },
+  );
+
+  test("a key over an individual renderer's preference can be cached", () => {
+    expect(load(`{ variables: { p: { kind: "shell", command: "true",
+      cache: { key: "{{ .tmuxTransitions.effective }}" } } } }`)).not.toThrow();
+  });
 
   test("a key over a lane's feeds", () => {
     expect(

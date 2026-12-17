@@ -34,7 +34,7 @@ testOnHostedMac(
     fs.writeFileSync(
       config,
       JSON.stringify({
-        globals: { renderer: "web", transitions: false, menuTimeout: 120 },
+        globals: { renderer: "web", webTransitions: false, menuTimeout: 120 },
         variables: {
           phase: { kind: "input", path: "model.display_name" },
           delayed: {
