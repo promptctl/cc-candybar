@@ -14,7 +14,7 @@ import {
 import { startDaemonWithEnv } from "../lib/daemon/isolated";
 import { sendRender } from "../lib/daemon/requests";
 import { sendDaemonRequest } from "../lib/daemon/wire";
-import { linksOf, startBar } from "../lib/drive-bar";
+import { atBarStop, linksOf, startBar } from "../lib/drive-bar";
 import { BAR_SESSION_ID, statusHook } from "../lib/hook-data";
 import { shellEnvironment } from "../lib/shell";
 import { reportedEnvironment } from "../lib/session-env";
@@ -110,6 +110,7 @@ const bar = await startBar(
     );
     return {
       target: socket,
+      removeDirectories: atBarStop,
       stop: async () => {
         await daemon.stop("SIGTERM");
       },
