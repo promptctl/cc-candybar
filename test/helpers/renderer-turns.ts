@@ -1,7 +1,14 @@
 // A main renderer in a directory of the running case's own, and the turns a
 // host hands it: a context, its config, a request, an effect's outcome, a due
-// turn. [LAW:no-shared-mutable-globals] `dir` and `cleanups` are the running
-// case's: the hooks registered on import assign them, and nothing else does.
+// turn.
+//
+// [LAW:no-shared-mutable-globals] `dir` is the running case's directory and
+// `cleanups` what ends the case, the directory's removal last. This module owns
+// them: importing it registers the two hooks, and they alone assign either,
+// since an importer's binding is read-only; whatever builds something a case
+// must release appends to `cleanups`. Outside a running case they are unset or
+// a finished case's, and `renderer` and `checked` read them, so the rig is
+// called from inside a case.
 //
 // The main renderer answers a statusline request through `answer` alone
 // (src/renderer-interface/interface.ts): the request's turn returns one `present` for
