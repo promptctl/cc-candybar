@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1167",
+      "ref": "refs/pull/1167/merge",
+      "sha": "fdd6ef98c7f86d73f6635b47d5b3a37b9964c56b",
+      "timestamp": "2026-12-17T15:33:54.655Z",
+      "commits": [
+        {
+          "sha": "fdd6ef98c7f86d73f6635b47d5b3a37b9964c56b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:31:11-07:00",
+          "message": "Merge 21cc35e3cd7d30e2ae37c7f38056f04edfc680e0 into 80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd\n"
+        },
+        {
+          "sha": "21cc35e3cd7d30e2ae37c7f38056f04edfc680e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:16:01-07:00",
+          "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "27cc0f1aa536cb85bff4c4e961912fd98123b242",
