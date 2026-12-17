@@ -1,0 +1,149 @@
+# Live sessions
+
+[Open Afterglow](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to investigate a ticket with a local coding agent. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session already running on your computer.
+
+## Take the on-call shift
+
+The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open **🍫 → 🎨 look → 📺 renderer** to see the active display or select **juiced statusline**. Juiced streams ANSI into the same xterm as your prompt. The bar shows its animation ceiling of 30 fps. The open picker shows the measured feed rate beside a moving spinner. Actions can trigger an immediate draw. You can operate the service without installing Claude Code, tmux or a window helper.
+
+Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
+
+Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace or focus it with Tab. Choose **Download Qwen and Launch** to start the local model. On touchscreens the invitation is already visible. If your browser lacks WebGPU, choose **Explore workspace** to use the site and Candybar without the model.
+
+The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
+
+The floating window opens on **Preview**, a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. Select **index.html** to see the read-only source behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
+
+## Compare both renderers in one session
+
+1. Follow **Get tickets** in the preview. Leave the failed request on screen. Ask Qwen to run the tests and explain the failures.
+2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. Watch the WebKit bar break apart. The letters scramble into the same cells Juiced prints in ANSI. The spinner beside the active task and the frame counter in the picker keep updating.
+3. Start typing a follow-up. Switch back to **WebKit window** without sending it. A shaded cursor erases the Juiced labels as the WebKit sections land. Your draft, the failed request, test results and usage stay in place. Try **⌖** on Tests to see the code behind the reading.
+4. Slow the switch with **Switch** in the terminal title bar. Choose **½×** or **¼×** before or during the change, then **1×** to return to normal. The same control follows the terminal over the website when you click the green light. Only the transition slows down. Qwen and the project keep running at full speed. For a direct switch, turn off either renderer’s transitions or enable reduced motion on your device.
+5. At **¼×**, try a label as soon as it settles. Tab to it, hover over it or use **⌖** to inspect it while the neighboring letters are still moving. The prompt stays live. In WebKit, watch **/health** flash and nudge the labels beside it when it recovers from 503 to 200. Another successful check leaves them still.
+6. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
+
+To change the effect, use **🍫 → 🎨 look → switch** and choose **Shatter & Assemble** or **Off**. Open **startup** to preview the terminal entrances. [Try the settings and a clickable recovery](interaction-authoring.md#choose-an-entrance-and-a-switch).
+
+## Operate the project from Candybar
+
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+
+| Reading | What opens |
+|---|---|
+| Server | Recent requests and routes. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server. |
+| Boot | The startup log. Boot shows warning and error counts when present, or **Clean** after a successful start with neither. Each start replaces the log and begins a new probe history. |
+| /health | A new request with its status and body, or an offline message. It counts once alongside the automatic probes. |
+| Tests | The last individual results. Select **Run tests** in the expanded reading for a fresh run against the saved file. |
+| Activity | Qwen’s latest tool, its target and any returned result. A check marks a returned call. Its result may include failing tests. **Stop Qwen** interrupts a busy model and discards an unfinished draft. |
+| Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
+| Tokens or Context | The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens. |
+
+A request can involve one model call to choose a tool and another to answer or edit. Each reported call adds its own input and output to the total, even when the proposed edit is rejected. A call's input may include instructions, recent conversation, source and tool results. The context reading shows just the most recent input. An interrupted call with no report adds nothing.
+
+## Use the terminal
+
+Launching starts the download without sending a request. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://github.com/mlc-ai/web-llm) downloads about 870 MB of [Qwen2.5 Coder 1.5B weights](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.
+
+| Input | Action |
+|---|---|
+| A message and Enter | Let Qwen choose a tool or reply |
+| `/edit` followed by a request | Ask Qwen to change the open file |
+| `/source` | Print the saved file in the terminal |
+| `/help` | Show available inputs |
+| `Shift+Enter` | Add a line to your draft |
+| `Ctrl+C` | Interrupt the model or clear a draft prompt |
+
+The console operates on the sample project. The red light in the workspace stops Qwen and resets the project and conversation. Download your changes before leaving or resetting the session. **Edit Candybar** and **Get service kit** are below the workspace.
+
+## Inspect a reading and take it home
+
+Choose **⌖** at the right of the toolbar. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and stoplights without activating them. Press Escape to exit.
+
+Choose **Copy row config** for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.
+
+### Give a reading a live meter
+
+Here is the context meter in the service kit. Use it inside a segment that has a positive capacity.
+
+```json5
+{
+  when: '{{ gt .context.maxTokens 0 }}',
+  template: '{{ webMeter .context.totalTokens .context.maxTokens }}Context {{ .context.totalTokens }}/{{ .context.maxTokens }}',
+}
+```
+
+`webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
+
+WebKit draws the light over a fitted segment. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
+
+### Animate an ANSI statusline
+
+This segment expects a service plugin that reports a label, a busy flag and an optional loading fraction between 0 and 1. The gauge shows measured progress. The spinner runs only during work without a known total on a pushed terminal. Both keep a fixed number of columns as the values change.
+
+```json5
+{
+  template: '{{ $ansi := and (eq .drawing.by "feed") (ne .drawing.surface "window") }}{{ $move := and $ansi .transitions.effective }}{{ with .plugins.service.data.agent }}{{ if and $ansi (hasKey . "fraction") }}{{ gauge .fraction 1 8 "█" "░" }} {{ else if and $move .busy }}{{ rendererSpinner }} {{ end }}{{ .label }}{{ end }}',
+}
+```
+
+Use `globals.webTransitions`, `globals.juicedTransitions` or `globals.tmuxTransitions` to control the brief change of background when a `webSignal` value changes or a new `webTrace` call returns. The same templates work in Juiced and the tmux pane. Use the result as the signal value, leaving the sample count in the text. A second 503 then updates the count quietly. Choose **⌖** and select Qwen’s activity to copy the full template with its Stop and Undo actions.
+
+### Trace a tool result
+
+Ask Qwen to run the tests. When the result arrives the activity segment sends a pulse to Tests. The return is red for failure, green for success, amber for warnings and violet for a neutral return such as a saved file. The label and transcript update immediately. Select the activity segment for the actual output. Manual clicks and periodic probes have no Qwen call ID.
+
+A plugin can pair `{{ webSignal "tests" (printf "%v/%v" .passed .failed) }}` at the destination with `{{ webTrace .id "tests" .result }}` in the calling segment. Give each completed call a unique ID and one of `pass`, `fail`, `warn` or `returned`. Keep that result in the label too. The trace needs both segments in view and is suppressed under reduced motion.
+
+### Show what changed
+
+The service plugin watches process state, boot warning and error counts, test counts and health status independently. On a changed `webSignal` value a brief sweep reveals the new color. Try stopping the server and starting it again. Then compare the next two health probes. More samples of the same failure leave the bar still. A saved file can fix the route while leaving a missing heading and a degraded health check.
+
+1. Load the [deployment layout](../examples/plugin-deploy.json5) with its [deploy plugin](../examples/plugins/deploy/plugin.json5). Write `{"env":"production","state":"failing","release":"r62"}` to `plugins/deploy/deploy.json`. Change the state to `healthy`, then change just the release. Only the recovery gets the flash, recoil and reflected light. The environment is part of the signal name, so switching to staging starts a new baseline.
+2. In a fresh session, load the [service layout](../examples/plugin-service.json5) with its [service plugin](../examples/plugins/service/plugin.json5). The health reading uses the same three effects when a running service goes from 503 to 200. A second 200 updates the probe count quietly. To change only the effect, keep the two states in the health template and replace the final three arguments with `"recoil"`.
+
+## Use the monitor in a real terminal
+
+Choose **Get service kit** to download the saved site, [monitor layout](../examples/plugin-service.json5), [plugin](../examples/plugins/service/plugin.json5), [control client](../examples/plugins/service/control.mjs) and [Node host](../examples/plugins/service/serve.mjs). The kit starts offline. It contains the saved file even if an edit is streaming. Your conversation, model and draft stay in the browser.
+
+1. [Install Candybar](../README.md) with click support. Unzip the kit into an empty directory. Keep `config.json5` beside `plugins/`.
+2. Put those two items in `~/.config/cc-candybar/` or your XDG Candybar config directory. If you have a config, merge the plugin path, segments and rows with yours before using it.
+3. From that directory run the following with Node.js 20.19 or newer. Keep this terminal visible for evidence from clicks.
+
+```bash
+node plugins/service/serve.mjs
+```
+
+4. Open the printed loopback URL and start your coding agent in a second terminal. Use the bar's usual click gesture, such as Cmd-click in a configured macOS terminal. Open **Boot**, then **Tests**. The first terminal prints the same evidence you saw in the browser.
+5. Edit `plugins/service/index.html` locally. Select **Server** and **Restart** to load your save and run checks. Stop server leaves the supervisor available for the next start. Ctrl+C in the supervisor terminal ends the monitor.
+
+### How the actions work
+
+The [app](../examples/plugins/service/app.mjs) owns the readings and the project operations. The plugin reads `service.json` and declares named [run actions](./interaction-authoring.md). For example, the startup template uses `action "self.logs"`. In a terminal, that runs `node control.mjs logs` in the plugin directory. The client sends the operation to the supervisor over a local socket. The supervisor prints the log and updates the snapshot. HTTP serves the project pages and health endpoint.
+
+In the browser the guide binds the same action name, `plugins.service.logs`, to the open project. It writes the result to xterm. Browser buttons never execute a command on your machine. Qwen activity, interruption, undo and the usage explanation come from the browser session. The installed bar gets its model, activity and usage from your agent.
+
+For your own project, publish the [readings](../examples/plugins/service/service.json) and replace the control program with your commands. Keep the counter lifetime tied to the process and update the snapshot after each action. See [authoring a plugin](./segment-authoring.md#a-segment-another-program-ships-plugins).
+
+## Follow a local Claude Code session
+
+1. Start Claude Code and send a prompt so it has a transcript.
+2. Choose **Connect Claude** in the guide and download `candybar-connect.cjs`. You need Node.js 20.19 or newer. The file includes the viewer and its dependencies. You can [read the connector source](../site/connector.ts) first.
+3. From the download directory, run the command below. Pick a session by number. You can also pass its ID, a unique ID prefix or a path ending in `.jsonl`.
+
+```bash
+node candybar-connect.cjs
+```
+
+4. Open the printed `http://127.0.0.1` address and choose **Connect**. Work in Claude Code as usual. A tool appears while it is in flight and moves to the completed tally when Claude receives its result. A check mark on a tool means it returned, even if the command failed.
+5. Choose **Disconnect** to leave the last reading visible. Reconnect to read the selected session again. Use Ctrl+C in the connector terminal to stop the viewer. Run the command again to choose a different session.
+
+The connector follows one [Claude Code transcript](https://code.claude.com/docs/en/how-claude-code-works) under `~/.claude/projects` or your configured `CLAUDE_CONFIG_DIR`. If the session is missing, check which directory Claude uses, or give the connector the file path. Sessions with transcript persistence disabled have no file to follow.
+
+The viewer is read-only. The socket carries model and usage information, timing, turn boundaries, tool names and IDs that associate responses and tool results. Prompt text, tool arguments, output, file contents and task descriptions stay out of the stream. The local page displays a layout based on the [recorded fields](../examples/recipes/claude.json5). It cannot send keystrokes, change Claude settings or establish current rate limits from a transcript. The hosted guide never connects to your machine.
+
+## Trace a tool from call to cell
+
+The [Qwen worker](../site/ui/qwen.worker.ts) runs model inference for the [tool loop](../site/repair.ts). The connector reads complete JSONL records and [selects activity fields](../site/activity.ts) before sending them over the loopback socket. Both sources supply the same events to the [browser session](../site/live-session.ts).
+
+Pair every call with its result using the same ID. Two concurrent calls can complete in either order. Start a fresh turn on a prompt and keep tool completion separate from the outcome of a check. Candybar's ordinary activity segment reads this stream and draws the tally. For a persistent integration, see [authoring a feeder](./feeder-authoring.md).

@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1168",
+      "ref": "refs/pull/1168/merge",
+      "sha": "8048b4b5b7d407c35878aa1fb9e15ce8585fe45a",
+      "timestamp": "2026-12-17T15:53:49.334Z",
+      "commits": [
+        {
+          "sha": "8048b4b5b7d407c35878aa1fb9e15ce8585fe45a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:51:19-07:00",
+          "message": "Merge 267d3534492778336bae3bfba6ffb6ce588746da into 4dc750ec36579a456b5d31bf96b1d201ed140381\n"
+        },
+        {
+          "sha": "267d3534492778336bae3bfba6ffb6ce588746da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:50:30-07:00",
+          "message": "Merge main after the animation settings squash\n"
+        },
+        {
+          "sha": "d4b74c080afdbe8f25ce93430f70ef74bdce98e3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:33:19-07:00",
+          "message": "fix(menu): keep Debug controls live while previewing the bar\n\nAnimate the fitted bar rows independently of the menu. Replay wakes the feed even when the last selection is unchanged. Suspend automatic dismissal while Debug is open and restore it on exit.\n\ncandybar-transitions-kfe1.fh1\n"
+        },
+        {
+          "sha": "ca25590632b88df87d99872421c14d07499b77fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:36:44-07:00",
+          "message": "fix(config): expose both animation names to templates without the storage prefix\n"
+        },
+        {
+          "sha": "21cc35e3cd7d30e2ae37c7f38056f04edfc680e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:16:01-07:00",
+          "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1160",
       "ref": "refs/pull/1160/merge",
       "sha": "5195ff9aca1d1b46110c1a0b14900f92fcd12323",
