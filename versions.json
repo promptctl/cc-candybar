@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1158",
+      "ref": "refs/pull/1158/merge",
+      "sha": "580ec3968b9e84dc7ee03cf2676fa316161a1290",
+      "timestamp": "2026-12-17T10:24:54.440Z",
+      "commits": [
+        {
+          "sha": "580ec3968b9e84dc7ee03cf2676fa316161a1290",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T10:23:29Z",
+          "message": "Merge 2118c47aea6415bb3a62253c6ef206469e4ea637 into ecaa55fee5bb2e75ac592ae7c613975e5c9f8789\n"
+        },
+        {
+          "sha": "2118c47aea6415bb3a62253c6ef206469e4ea637",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:23:14-07:00",
+          "message": "fix(window): preserve painted cells through rupture and cancel stale drawings\n"
+        },
+        {
+          "sha": "7bcd8463dff3a3dacec760e0e6e99dfc9e74f054",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:09:36-07:00",
+          "message": "test(window): aim the spark through measured cells on every font\n"
+        },
+        {
+          "sha": "13126d5c520fb1ab460bd793938a22a43dae950c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:08:43-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-webkit-impact\n"
+        },
+        {
+          "sha": "23ea4a80fc1562c17ca60d250ff7b59ce8007881",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:02:39-07:00",
+          "message": "feat(window): compose fitted rupture, landing and Juiced glyph effects\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ecaa55fee5bb2e75ac592ae7c613975e5c9f8789",
@@ -13,28 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T03:07:45-07:00",
           "message": "test(renderer): the renderer's answer cases run as five files by subject, over one shared rig (#1157)\n\n* test(renderer): the renderer's answer cases share their rig as one helper module\n\nThe rig of test/integration/renderer-answer.test.ts moves to\ntest/helpers/renderer-turns.ts: the directory each case gets, with the two\nhooks that make and remove it, the main renderer over the session rig, and the\nturns a host hands that renderer. The file is still whole and runs the same\n115 cases. It keeps the three helpers that one describe alone uses.\n\n`dir` and `cleanups` are bindings the module exports and its own hooks assign,\nso a case body reads them as it did and no importing file can assign them. The\nhooks register when a test file imports the module, as the one in\ntest/helpers/click-parts.ts does.\n\nThis is the first of two steps. A test file runs in one worker, so no deal of\nfiles to CI's jobs ends a job sooner than its longest file, and this file\nalone is a level job's whole span. With its rig in one module, the file can be\ncut into files by subject.\n\n* test(renderer): the renderer's answer cases run as five files by subject\n\ntest/integration/renderer-answer.test.ts becomes five files over the rig in\ntest/helpers/renderer-turns.ts. The 115 cases are the same: each keeps its\nname, its describe, its body and its place among the cases of its file.\n\n  renderer-request       a statusline request\n  renderer-frames        a draw; a feed's frame\n  renderer-lane-request  a statusline request for a bar a lane draws\n  renderer-open-state    a level view; the diagnostics viewer stands whole in\n                         what Claude Code shows of a statusline; the idle close\n  renderer-config-turn   the world state the host hands in; the session's\n                         config, ahead of its request; an event that waits for\n                         its origin's config; two requests of one session at\n                         different keys; the top-level case of overlapping\n                         requests; a click\n\nA helper that one file alone uses sits in that file, above its first describe.\n\nA test file runs in one worker, so no deal of files to CI's jobs ends a job\nsooner than its longest file. This file took 81 to 86 s at the speed the\nweights are measured at, where a level job's span is about 84 s, so it was\nits job's whole span. The longest piece holds 20.7 s of cases.\n\nCases of two pieces now run at the same time. They share nothing outside\ntheir own process: each case works in a directory it alone has, and the rig\nopens no socket, writes no environment variable and names no fixed path.\n\nThe weights table still names the old file and none of the new ones. It is\nmade again from CI's records of these files, as a commit of its own.\n\n* test(renderer): the shared rig's header says when a case's directory holds a value\n\nThe header of test/helpers/renderer-turns.ts said who assigns `dir` and\n`cleanups`, and not when they hold a case's values or which of the rig's\nfunctions read them, so a caller could not see that the rig is called from\ninside a case. It now says all of it: the two hooks alone assign either,\nwhatever builds something a case must release appends to `cleanups`, outside\na running case the two are unset or a finished case's, and `renderer` and\n`checked` read them.\n\nA comment alone changes.\n\n* docs(design): the renderer state inventory links the delivery cases where they now live\n\nThe \"Accepted layout and diagnostics\" row linked its delivery tests at\ntest/renderer-answer.test.ts, a path that does not exist. The cases are in\ntwo files: a statusline's receipts in test/integration/renderer-request.test.ts\nand a feed's in test/integration/renderer-frames.test.ts. The row links both.\n\n* test(ci): the worker tier's weights hold the renderer's five files\n\nThe table still named test/integration/renderer-answer.test.ts, which is\ngone, and none of the five files it became, so each of them was dealt at\nthe table's middle weight. scripts/test-weights.mjs made the table again\nfrom the sixteen runs the committed one was made from and run 50024110569,\nthe one run that holds the five files:\n\n  349 of the worker run's 349 files weighed from 17 runs\n\nThe five weigh 13297 to 23007 ms where the one file weighed 86233. Twelve\nother files are lighter by less than a second each, because a weight is the\nleast a file took and the new run was the fastest yet for those twelve."
-        }
-      ]
-    },
-    {
-      "version": "pr-1158",
-      "ref": "refs/pull/1158/merge",
-      "sha": "dccb9d6e05a58b19d2192baf59a708b35baf5b59",
-      "timestamp": "2026-12-17T10:04:25.426Z",
-      "commits": [
-        {
-          "sha": "dccb9d6e05a58b19d2192baf59a708b35baf5b59",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:03:05-07:00",
-          "message": "Merge 23ea4a80fc1562c17ca60d250ff7b59ce8007881 into dea140086807dbc949483cf783c76de95a894bfd\n"
-        },
-        {
-          "sha": "23ea4a80fc1562c17ca60d250ff7b59ce8007881",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:02:39-07:00",
-          "message": "feat(window): compose fitted rupture, landing and Juiced glyph effects\n"
         }
       ]
     },
