@@ -6,6 +6,7 @@
 // CommonJS because the sequencer loads it untransformed.
 
 const path = require("node:path");
+const { middle } = require("./middle.cjs");
 const { REPO } = require("./repo.cjs");
 const { measuresFile } = require("./test-records.cjs");
 
@@ -88,8 +89,7 @@ function weigh(records, files) {
  * @returns {(file: string) => number}
  */
 function weigher(weights) {
-  const known = [...weights.values()].sort((a, b) => a - b);
-  const unweighed = known[(known.length - 1) >> 1] ?? 1;
+  const unweighed = middle([...weights.values()]) ?? 1;
   return (file) => weights.get(file) ?? unweighed;
 }
 

@@ -4,6 +4,7 @@
 // CommonJS because the reporter and the report script load it untransformed.
 
 const path = require("node:path");
+const { middle } = require("./middle.cjs");
 
 // A file's layer is the first directory under test/ that holds it, and `root`
 // for a file directly in test/, which makes a misplaced suite visible in a partial run.
@@ -388,23 +389,6 @@ function largest(items, measure) {
   return items.reduce((most, item) => (measure(item) > measure(most) ? item : most));
 }
 
-/**
- * The middle of some numbers, and of an even count the lower of its two
- * middle ones.
- *
- * [LAW:one-source-of-truth] exception: the deal takes the middle weight of its
- * table by this rule too (scripts/lib/shard-weights.cjs), and each module
- * spells the one line. A shared spelling would have the views over the
- * records load the deal's module, which they are handed a weigher to stay
- * clear of. A unit case holds the two to one answer.
- * @param {readonly number[]} values at least one
- * @returns {number}
- */
-function middle(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return /** @type {number} */ (sorted[(sorted.length - 1) >> 1]);
-}
-
 // How many of a run's slowest files the report names.
 const SLOWEST_FILES = 10;
 
@@ -467,7 +451,8 @@ function byShard(records, weightOf) {
         files: files.length,
         durationMs: sumOf(files, (file) => file.durationMs),
         weightMs: sumOf(files, (file) => weightOf(file.file)),
-        runnerSlowdown: middle(files.map((file) => file.durationMs / weightOf(file.file))),
+        // A row is made of the files counted in its shard, and there is one.
+        runnerSlowdown: /** @type {number} */ (middle(files.map((file) => file.durationMs / weightOf(file.file)))),
         longest: { file: longest.file, durationMs: longest.durationMs },
         spanMs: Math.max(...files.map((file) => file.endedAt)) - Math.min(...files.map((file) => file.startedAt)),
       };

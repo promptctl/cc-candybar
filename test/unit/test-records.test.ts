@@ -250,8 +250,7 @@ describe("a run by shard", () => {
   // together. Shard 1 takes 80 s for its 40 s of weight in both cases, and its
   // runner is what tells the two apart.
   describe("how slow a shard's runner was", () => {
-    const table = (weights: readonly number[]) => new Map(weights.map((ms, n): [string, number] => [file(`g${n}`), ms]));
-    const LEVEL = weigher(table(Array.from({ length: 8 }, () => 10_000)));
+    const LEVEL = weigher(new Map(Array.from({ length: 8 }, (_, n): [string, number] => [file(`g${n}`), 10_000])));
     const four = (index: number, first: number, runtimes: readonly number[]) =>
       runtimes.map((runtime, n) => ran(`g${first + n}`, index, runtime, 500));
     const UNMOVED = four(2, 4, [10_000, 10_000, 10_000, 10_000]);
@@ -274,15 +273,6 @@ describe("a run by shard", () => {
       const lines = renderByShard("worker", view, []);
       expect(lines).toContain("| 1 | 4 | 80.0 s | 40.0 s | 2.00 | 2.00 | test/integration/g0.test.ts 20.0 s | 20.0 s |");
       expect(lines).toContain("| 2 | 4 | 40.0 s | 40.0 s | 1.00 | 1.00 | test/integration/g4.test.ts 10.0 s | 10.0 s |");
-    });
-
-    test("is the lower of the two middle files of an even count, as the weight of a file the table does not hold is", () => {
-      // Each file weighs 1 ms, so its time over its weight is its milliseconds,
-      // and a table weighs four files at those same milliseconds.
-      const times = [100, 4_000, 900, 90_000];
-      const view = byShard(times.map((ms, n) => ran(`g${n}`, 1, ms, 500)), () => 1);
-      expect(view.shards.map((shard) => shard.runnerSlowdown)).toEqual([900]);
-      expect(weigher(table(times))(file("not-held"))).toBe(900);
     });
   });
 
