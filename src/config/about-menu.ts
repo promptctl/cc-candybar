@@ -2,6 +2,7 @@ import {
   ANIMATION_GROUPS,
   PREVIEW_RATES,
 } from "../render/animation-examples.js";
+import { AUTOMATIC, ENTRANCES } from "./animation-settings.js";
 import type { ActionDecl } from "./action.js";
 import type {
   ContainerNode,
@@ -23,7 +24,12 @@ import {
   templateLiteral,
 } from "./disclosure.js";
 import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
-import { PREVIEW_PICK, PREVIEW_RATE, SETTINGS_NS } from "./reserved-names.js";
+import {
+  LOOK_PREVIEW,
+  PREVIEW_PICK,
+  PREVIEW_RATE,
+  SETTINGS_NS,
+} from "./reserved-names.js";
 
 const ABOUT = `${SETTINGS_NS}about`;
 export const ABOUT_TOGGLE = `${ABOUT}.toggle`;
@@ -47,6 +53,37 @@ const action = (name: string, label: string) =>
 export const ABOUT_BUTTON = action(ABOUT, "⁈");
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 
+// [LAW:composability] Look and Debug request the same examples. Only
+// Debug remembers its last pick and replay rate.
+const lookPick = (id: string) => `${LOOK_PREVIEW}.${id}`;
+const preview = (id: string, label = "▶ Preview") =>
+  action(lookPick(id), label);
+export const STARTUP_PREVIEW = {
+  template:
+    `{{ if eq .startupAnimation.effective "off" }}Startup off` +
+    `{{ else if not ${animated} }}Preview needs Juiced, Tmux Pane or WebKit` +
+    `{{ else if not .transitions.effective }}Enable transitions to preview` +
+    `{{ else if eq .startupAnimation.effective "auto" }}` +
+    preview(AUTOMATIC.statusline, "▶ Preview Juiced") +
+    "  " +
+    preview(AUTOMATIC.pane, "▶ Preview Tmux Pane") +
+    Object.keys(ENTRANCES)
+      .map(
+        (id) =>
+          `{{ else if eq .startupAnimation.effective "${id}" }}${preview(id)}`,
+      )
+      .join("") +
+    "{{ end }}",
+};
+export const SWITCH_PREVIEW = {
+  template:
+    `{{ if eq .switchAnimation.effective "off" }}Switch off` +
+    `{{ else if not ${windowed} }}Preview needs WebKit` +
+    `{{ else if not (and .webTransitions.effective .juicedTransitions.effective) }}Enable WebKit and Juiced transitions to preview` +
+    `{{ else if eq .switchAnimation.effective "shatter" }}${preview("shatter")}` +
+    `{{ else }}${preview("toJuiced", "▶ Enter Juiced")}  ${preview("fromJuiced", "▶ Leave Juiced")}{{ end }}`,
+};
+
 // [LAW:locality-or-seam] The open door carries the switch, so both views
 // keep the same two targets. Its ordinary tabs stay where the user left them.
 export function aboutMenu(disarm: readonly string[]) {
@@ -60,6 +97,7 @@ export function aboutMenu(disarm: readonly string[]) {
       ...disclosureStateVar(DEBUG, DISCLOSURE_CLOSED),
       within: [about],
     },
+    [LOOK_PREVIEW]: { kind: "state", key: LOOK_PREVIEW, default: "" },
     [PREVIEW_PICK]: { kind: "state", key: PREVIEW_PICK, default: "" },
     [PREVIEW_RATE]: {
       kind: "state",
@@ -89,6 +127,9 @@ export function aboutMenu(disarm: readonly string[]) {
       const pick = `${DEBUG}.pick.${id}`;
       actions[pick] = { set: PREVIEW_PICK, to: id };
       actions[play] = { do: [pick, close] };
+      const look = lookPick(id);
+      actions[look + ".select"] = { set: LOOK_PREVIEW, to: id };
+      actions[look] = { do: [look + ".select", close] };
       replay.push(
         `{{ if and ${available} (eq .${PREVIEW_PICK} "${id}") }}${action(play, "↻ Replay last")} {{ end }}`,
       );

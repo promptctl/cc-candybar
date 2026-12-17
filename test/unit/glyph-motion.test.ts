@@ -23,6 +23,7 @@ import { inPixels } from "../../src/render/picture";
 import {
   drawStartup,
   selectStartup,
+  startupAnimations,
   type Startup,
 } from "../../src/renderer/terminal-startup";
 import { instantOf, tickFromMilliseconds } from "../../src/utils/instant";
@@ -181,6 +182,17 @@ const bar = (...labels: string[]) =>
       [partKey]: { kind: "body", key: String(i) },
     })),
   );
+
+test("an entrance in flight keeps its cursor and the next one takes the new paint", () => {
+  const body = bar("An incoming label with room for the cursor");
+  const first = drawStartup(ready, body, "visible", at(0), startupAnimations("typeIn"));
+  const changed = startupAnimations("scramble");
+  const playing = drawStartup(first.change!.next, body, "visible", at(200), changed);
+  expect(textOf(playing.frame)).toContain("█▓▒░");
+  const next = drawStartup(ready, body, "visible", at(300), changed);
+  expect(textOf(next.frame)).not.toContain("█▓▒░");
+  expect(next.frame.motion).toBe("moves");
+});
 
 test("startup waits for a pending fit and late labels use its existing deadline", () => {
   const pending = { ...bar(), pending: ["reading"] };

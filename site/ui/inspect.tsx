@@ -151,6 +151,11 @@ function Source({
               {motion.signal && (
                 <>
                   Change · {motion.signal.name} = {motion.signal.value}.{" "}
+                  {motion.signal.on && (
+                    <>
+                      {motion.signal.on.from} → {motion.signal.on.to} · {motion.signal.on.effects.join(" + ")}.{" "}
+                    </>
+                  )}
                 </>
               )}
               {motion.light?.kind === "fill" && (
@@ -164,7 +169,7 @@ function Source({
               )}
               {(motion.signal || motion.trace) && (
                 <>
-                  WebKit adds a sweep or tool path. Juiced briefly lights the changed reading with transitions
+                  WebKit adds {motion.signal?.on ? "the selected effects on that change" : "a sweep or tool path"}. Juiced briefly lights the changed reading with transitions
                   on.{" "}
                 </>
               )}

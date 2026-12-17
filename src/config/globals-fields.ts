@@ -83,6 +83,11 @@ import type { ControlDomain, FieldDomain } from "./setting-control.js";
 import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
 import { FAN_SETTINGS } from "../themes/harmony-settings.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
+import {
+  ANIMATION_KEYS,
+  STARTUP_CHOICES,
+  SWITCH_CHOICES,
+} from "./animation-settings.js";
 import type { Place, PreviewName } from "./menu-places.js";
 
 // ─── What a row says ─────────────────────────────────────────────────────────
@@ -448,6 +453,15 @@ const menuGlyphSpec: FieldSpec<string> = {
 // read: `<setting>.effective`. A control's `unavailable` reads another setting's
 // value under this name, and the settings table publishes it under the same.
 export const shownVarOf = (name: string): string => name + ".shown";
+// [LAW:one-source-of-truth] The namespace belongs to the stored pick.
+// The effective value keeps the same field name as the configuration.
+export type EffectiveName<K extends string> =
+  K extends `${typeof SETTINGS_NS}${infer Name}` ? Name : K;
+export function effectiveName<K extends string>(key: K): EffectiveName<K> {
+  return (
+    key.startsWith(SETTINGS_NS) ? key.slice(SETTINGS_NS.length) : key
+  ) as EffectiveName<K>;
+}
 export const effectiveVarOf = (name: string): string => `${name}.effective`;
 
 const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
@@ -683,6 +697,30 @@ export const GLOBAL_FIELDS = {
       },
     },
   ),
+  startupAnimation: {
+    ...enumSetting(
+      keyedBy(STARTUP_CHOICES).names,
+      "auto",
+      control("startup", "look", { line: 4, previews: ["startup"] }),
+      {
+        optionDomain: "startupAnimations",
+        labelOf: (key) => STARTUP_CHOICES[key].label,
+      },
+    ),
+    sessionKey: ANIMATION_KEYS.startupAnimation,
+  },
+  switchAnimation: {
+    ...enumSetting(
+      keyedBy(SWITCH_CHOICES).names,
+      "letters",
+      control("switch", "look", { line: 4, previews: ["switch"] }),
+      {
+        optionDomain: "switchAnimations",
+        labelOf: (key) => SWITCH_CHOICES[key].label,
+      },
+    ),
+    sessionKey: ANIMATION_KEYS.switchAnimation,
+  },
   ...MEMBER_ROWS,
   // The color depth rich-js downsamples output to (the legacy
   // display.colorCompatibility) — truecolor by default. Set in the config
@@ -740,7 +778,7 @@ export type ValuedGlobals = {
 // Distributes over a union of fields, so a field not known until run time
 // names the union of their settings.
 type SettingNameOf<K extends ControlledField> = K extends ControlledField
-  ? GlobalFieldRows[K] extends SelectionRow<infer S>
+  ? GlobalFieldRows[K] extends { readonly sessionKey: infer S extends string }
     ? S
     : K
   : never;
@@ -754,10 +792,8 @@ export type SettingName = {
 export function settingNameOf<K extends ControlledField>(
   field: K,
 ): SettingNameOf<K> {
-  const row: FieldRow = GLOBAL_FIELDS[field];
-  return (
-    row.kind === "selection" ? row.sessionKey : field
-  ) as SettingNameOf<K>;
+  const row = GLOBAL_FIELDS[field];
+  return ("sessionKey" in row ? row.sessionKey : field) as SettingNameOf<K>;
 }
 
 // [LAW:one-source-of-truth] The globals a theme may carry a default for — the

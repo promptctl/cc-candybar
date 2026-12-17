@@ -1,3 +1,4 @@
+import type { SwitchAnimation } from "../config/animation-settings.js";
 import { installedHandoff } from "./handoff.js";
 import { MotionLayer } from "./motion.js";
 import { useWindowPreview } from "./preview.js";
@@ -27,7 +28,7 @@ interface Painter {
 export function bindWebKitEngine(bridge: RendererBridge): void {
   // The page's one warning path, the engine's port and the painter's alike.
   const warn = (reason: string): void => console.warn(reason);
-  const views = new Map<string, Set<(leaving?: boolean) => void>>();
+  const views = new Map<string, Set<(leaving?: SwitchAnimation) => void>>();
   const engine = window.CandybarRenderer.windowEngineOf({
     send: (line) => send(line),
     monotonic: () => window.performance.now(),
@@ -121,6 +122,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         cancelTick = nothing;
       }
       let frozen = false;
+      let departure: SwitchAnimation | undefined;
       let lifetime = new AbortController();
       // [LAW:single-enforcer] A sampled bar uses document-wide named CSS
       // canvases. Keep that palette and its accepted text together until
@@ -137,6 +139,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           metrics,
           current: paint?.presented() ?? displayed,
           transitions: displayed?.transitions === true,
+          switchAnimation: departure ?? displayed?.switchAnimation,
         }),
         (seed, reason) =>
           tell({ ...source, kind: "handoffEnded", seed, reason }),
@@ -356,14 +359,18 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         pending = false;
         refresh();
       };
-      const schedule = (leaving = false) => {
-        if (leaving && displayed && panelReady) return freeze();
+      const schedule = (leaving?: SwitchAnimation) => {
+        if (leaving && displayed && panelReady) {
+          departure ??= leaving;
+          return freeze();
+        }
         if (frozen || pending) return;
         pending = true;
         tasks.port2.postMessage(null);
       };
       const sessionViews =
-        views.get(source.session) ?? new Set<(leaving?: boolean) => void>();
+        views.get(source.session) ??
+        new Set<(leaving?: SwitchAnimation) => void>();
       sessionViews.add(schedule);
       views.set(source.session, sessionViews);
       return {
@@ -373,6 +380,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             if (direction === "hold" || direction === "juiced") freeze();
             else if (frozen) {
               lifetime = new AbortController();
+              departure = undefined;
               frozen = false;
               schedule();
             }

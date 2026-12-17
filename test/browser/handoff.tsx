@@ -111,7 +111,24 @@ export async function switchRenderers(guide: Guide) {
     if (!current.display.window || getComputedStyle(bar).opacity !== "1" ||
         !bar.textContent?.includes("Runway 22 ready"))
       throw Error("The live window did not regain its bar after Debug");
-    for (const label of ["🍫", "look", "renderer"]) await pick(label);
+    for (const label of ["🍫", "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
+    if (!bar.textContent?.includes("█▓") || bar.textContent.includes("startup"))
+      throw Error("Look did not type the current bar after closing its menu");
+    while (!current.display.lines.flat().some(cell => cell.link?.label.includes("🍫"))) {
+      await nextFrame();
+      current = await show();
+    }
+    for (const label of ["🍫", "look", "switch", "Shatter", "▶ Preview"]) await pick(label);
+    const shatter = bar.nextElementSibling as HTMLElement;
+    if (!shatter?.inert || !shatter.textContent?.includes("Oslo"))
+      throw Error("Look did not exercise the selected transition");
+    // A real click reaches the live bar before dispatching its link.
+    bar.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    if (shatter.isConnected || getComputedStyle(bar).opacity !== "1")
+      throw Error("Input during preview did not restore the current controls");
+    for (const label of ["🍫", "look", "switch", "Letters", "renderer"]) await pick(label);
+    if (current.display.switchAnimation !== "letters")
+      throw Error("The next handoff retained the earlier choice");
     if (!current.display.window || current.visible < 3) throw Error("Expected a wrapped WebKit menu");
     await nextFrame();
     for (const name of ["juiced statusline  ", "WebKit window  "]) {

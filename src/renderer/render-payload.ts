@@ -33,6 +33,7 @@ import { agentOf } from "../agents/registry.js";
 import { relaunchOf, resumeLineOf } from "../agents/launch.js";
 import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
+import type { EffectiveName } from "../config/globals-fields.js";
 import {
   publishEffective,
   type EffectiveInputsOf,
@@ -262,7 +263,7 @@ export interface RenderPayloadOf<P>
   // over fileHeldSettings, src/renderer/setting-drafts.ts). Total over SETTINGS,
   // so each control's `↺`, each tab's `•`, and the menu's `⟲` show exactly
   // while they would do something.
-  readonly resettable: Readonly<Record<SettingName, boolean>>;
+  readonly resettable: Readonly<Record<EffectiveName<SettingName>, boolean>>;
   // Whether saving the look this session draws as the active theme's default
   // would change it (themeDefaultSave, src/renderer/setting-drafts.ts), and, when
   // it would, the theme the save writes — so the menu's `⤓ default for

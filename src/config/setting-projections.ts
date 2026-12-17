@@ -24,8 +24,10 @@ import {
   type FieldsOfKind,
   type GlobalField,
   type SettingName,
+  type EffectiveName,
   settingNameOf,
   effectiveVarOf,
+  effectiveName,
 } from "./globals-fields.js";
 
 export type { SettingName } from "./globals-fields.js";
@@ -57,7 +59,7 @@ export const SETTINGS: Readonly<Record<SettingName, SettingProjection>> =
         {
           configKey: field,
           sessionKey: name,
-          effectiveVar: effectiveVarOf(name),
+          effectiveVar: effectiveVarOf(effectiveName(name)),
           ...GLOBAL_FIELDS[field].control,
         },
       ];
@@ -68,6 +70,19 @@ export const { names: SETTING_NAMES, record: perSetting } = keyedBy(SETTINGS);
 
 export const SETTING_PROJECTIONS: readonly SettingProjection[] =
   Object.values(SETTINGS);
+
+// [LAW:one-source-of-truth] A dotted session key would read as two
+// members in the menu's resettable.<field> path.
+export function resettableSettings(
+  canReset: (field: ControlledField) => boolean,
+): Readonly<Record<EffectiveName<SettingName>, boolean>> {
+  return Object.fromEntries(
+    SETTING_PROJECTIONS.map(({ sessionKey, configKey }) => [
+      effectiveName(sessionKey),
+      canReset(configKey),
+    ]),
+  ) as Record<EffectiveName<SettingName>, boolean>;
+}
 
 // The projections no session picks: the config file is their only writer
 // (brandon-menu-ia-q30.5y4), by hand or through an authored `persist`.

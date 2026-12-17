@@ -1,6 +1,7 @@
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
-import { fromJuiced, toJuiced } from "../render/impact.js";
+import type { SwitchAnimation } from "../config/animation-settings.js";
+import { switchMotion } from "../render/animation-examples.js";
 import { graphical, mountImpact, settledBodies } from "./impact.js";
 import { terminalDrawing, type CellSize } from "./terminal.js";
 import { nextAnimationSchedule } from "./animation-scheduler.js";
@@ -10,6 +11,7 @@ interface View {
   metrics?: CellSize;
   current?: PanelPaint;
   transitions: boolean;
+  switchAnimation?: SwitchAnimation;
 }
 interface Playing {
   readonly start: number;
@@ -94,7 +96,7 @@ export function installedHandoff(
 
   function present() {
     if (!command) return;
-    const { metrics, ready, current, transitions } = read();
+    const { metrics, ready, current, transitions, switchAnimation } = read();
     if (reduce.matches || (current && !transitions))
       return finish("motion disabled");
     if (command.direction === "hold" || !command.frame) return;
@@ -128,6 +130,8 @@ export function installedHandoff(
         draw(playing, ms);
         return;
       }
+      const selected = switchMotion(switchAnimation ?? "letters", intoTerminal);
+      if (!selected) return finish("motion disabled");
       const before = intoTerminal ? web() : terminal;
       if (!before) return finish("unmeasured source");
       stage.style.fontSize = bar.style.fontSize;
@@ -140,7 +144,7 @@ export function installedHandoff(
         destination,
         { x: 0, y: 0, w: width, h: height },
         {
-          motion: intoTerminal ? toJuiced : fromJuiced,
+          motion: selected,
           seed: command.seed,
         },
       );

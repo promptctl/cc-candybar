@@ -1,11 +1,11 @@
-import type { Response } from "../render/response.js";
+import { responseOf, type Component } from "../render/response.js";
 
 // [LAW:types-are-the-program] A known fraction and activity without a
 // denominator are different readings.
 export const RESULTS = ["pass", "fail", "warn", "returned"] as const;
 export type Result = (typeof RESULTS)[number];
 export interface WebMotion {
-  readonly signal?: { name: string; value: string };
+  readonly signal?: { name: string; value: string; on?: SignalResponse };
   readonly trace?: { id: string; target: string; result: Result };
   readonly light?:
     | { kind: "fill"; fraction: number }
@@ -42,14 +42,13 @@ export function revealSignal(
 // [LAW:composability] A binding describes a change to a named reading.
 // How the response lights the bar is independent of the observed values.
 export interface SignalResponse {
-  readonly name: string;
   readonly from: string;
   readonly to: string;
-  readonly response: Response;
+  readonly effects: readonly Component[];
 }
 export type SignalChange = { at: number } & (
   | { kind: "wash"; from?: string }
-  | { kind: "hit"; response: Response }
+  | ({ kind: "hit" } & ReturnType<typeof responseOf>)
 );
 
 export function observeSignal(
@@ -58,21 +57,15 @@ export function observeSignal(
     | undefined,
   after: FittedWebMotion,
   now: number,
-  bindings: readonly SignalResponse[],
 ): SignalChange | undefined {
   const before = prior?.reading.signal;
   const signal = after.signal;
   if (!before || !signal || !after.transitions || before.name !== signal.name)
     return;
   if (!revealSignal(before, after)) return prior.change;
-  const hit = bindings.find(
-    (b) =>
-      b.name === before.name &&
-      b.from === before.value &&
-      b.to === signal.value,
-  );
-  return hit
-    ? { at: now, kind: "hit", response: hit.response }
+  const { on } = signal;
+  return on && on.from === before.value && on.to === signal.value
+    ? { at: now, kind: "hit", ...responseOf(on.effects) }
     : { at: now, kind: "wash", from: prior.background };
 }
 

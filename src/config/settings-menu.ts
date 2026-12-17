@@ -37,8 +37,14 @@
 //     not merely tidy.
 
 import { qualifiedLook } from "./placement-identity.js";
-import { ABOUT_BUTTON, OUTSIDE_ABOUT, aboutMenu } from "./about-menu.js";
-import { shownVarOf } from "./globals-fields.js";
+import {
+  ABOUT_BUTTON,
+  OUTSIDE_ABOUT,
+  aboutMenu,
+  STARTUP_PREVIEW,
+  SWITCH_PREVIEW,
+} from "./about-menu.js";
+import { effectiveName, shownVarOf } from "./globals-fields.js";
 import { sharedMenuStateKey } from "./menu-keys.js";
 import { QUIET_TEXT } from "./quiet-text.js";
 import {
@@ -317,6 +323,8 @@ const submenuRef = (name: SubmenuName): DisclosureRef => {
 // under its list of options — each a row, open while the list is. The list
 // names the options; these show what the current one does to the bar.
 const PREVIEWS: Readonly<Record<PreviewName, UnresolvedSegmentDecl>> = {
+  startup: STARTUP_PREVIEW,
+  switch: SWITCH_PREVIEW,
   // `{{ layoutPreview }}` draws every row of the arrangement, one block per
   // segment, named, each block in the tint the bar's variation and shade deal
   // it — so it shows what a preset, a variation or a shade changes.
@@ -1305,7 +1313,7 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     // a value the file holds at a layer the reset clears (brandon-menu-ia-q30.nk8).
     artifacts.variables[controlResettable(c.name)] = {
       kind: "input",
-      path: `resettable.${c.name}`,
+      path: `resettable.${effectiveName(c.name)}`,
       type: "boolean",
       default: false,
     };

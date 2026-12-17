@@ -320,7 +320,7 @@ export function viewLanes(
     readonly settings: SessionStateRW;
     readonly state: DslRenderState;
   } | null,
-): DeclaredLane | null {
+) {
   const { renderCache } = parts;
   using reference = renderCache.referenceView(sessionId);
   if (reference === null) return null;
@@ -329,16 +329,18 @@ export function viewLanes(
   // Save lands, and a level view changes what is drawn, never which window,
   // pane or engine draws it: with no draft, the view's own resolution of the
   // whole bar, which its draw selects its lane by.
-  if (committed === null)
-    return declaredLane(reference.view.source.wholeEffective());
-  const { config, authoredRoots } = committed.state;
-  return declaredLane(
-    resolveEffectiveGlobals(
-      config,
-      (key) => committed.settings.get(sessionId, key),
-      (preset) => authoredRoots.has(preset),
-    ),
-  );
+  const effective =
+    committed === null
+      ? reference.view.source.wholeEffective()
+      : resolveEffectiveGlobals(
+          committed.state.config,
+          (key) => committed.settings.get(sessionId, key),
+          (preset) => committed.state.authoredRoots.has(preset),
+        );
+  return {
+    declaration: declaredLane(effective),
+    animation: effective.switchAnimation,
+  };
 }
 
 type TerminalSize = Pick<ClientHints, "termCols" | "termRows">;
@@ -1103,6 +1105,7 @@ export function drawRender(
           covered: Boolean(panel),
         }),
         readings,
+        current.startupAnimation,
       );
   const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its

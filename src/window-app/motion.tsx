@@ -5,7 +5,6 @@ import {
   observeTrace,
   observeSignal,
   type SignalChange,
-  type SignalResponse,
   type FittedWebMotion,
 } from "../bar-window/motion.js";
 import { motionOf } from "../render/part.js";
@@ -254,7 +253,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
         })),
       }));
       respond = (now) => {
-        let playing = false;
+        // Recoil has zero displacement at age zero. Its lifetime, not
+        // the amplitude of a single sample, owns the next wake.
+        const playing =
+          now !== undefined && hits.some((hit) => now - hit.at < hit.duration);
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         for (const { spans, boxes, sources } of parts) {
@@ -275,7 +277,6 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           if (light || shift) {
             brush ??= glowBrush(ctx);
             brush.illuminate(boxes, light, shift);
-            playing = true;
           }
         }
         ctx.restore();
@@ -291,7 +292,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   media.addEventListener("change", layout);
   doc.addEventListener("visibilitychange", layout);
   return {
-    show(runs: readonly PanelRun[], responses: readonly SignalResponse[] = []) {
+    show(runs: readonly PanelRun[]) {
       const now = win.performance.now();
       const next = new Map<string, Track>();
       for (const run of runs) {
@@ -319,7 +320,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           fitted: now,
           boxes: [],
           sent,
-          change: observeSignal(prior, signal, now, responses),
+          change: observeSignal(prior, signal, now),
           background,
           start: prior && same ? prior.start : now,
           from:
@@ -355,10 +356,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
 export function MotionLayer({
   runs,
   surface,
-  responses,
+  lifetime,
 }: {
   runs: readonly PanelRun[];
-  responses?: readonly SignalResponse[];
+  lifetime?: AbortSignal;
   surface: Surface;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -372,11 +373,8 @@ export function MotionLayer({
       mounted.close();
       layer.current = null;
     };
-  }, [active, surface]);
-  useLayoutEffect(
-    () => layer.current?.show(runs, responses),
-    [runs, responses],
-  );
+  }, [active, surface, lifetime]);
+  useLayoutEffect(() => layer.current?.show(runs), [runs, lifetime]);
   return active ? (
     <canvas
       aria-hidden="true"

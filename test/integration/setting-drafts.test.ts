@@ -172,6 +172,8 @@ const PIN_AND_PICK: Record<PinnedSetting, { pin: string; pick: string }> = {
   theme: { pin: "'nord'", pick: "gruvbox" },
   style: { pin: "'dim'", pick: "vivid" },
   effect: { pin: "'pulse'", pick: "wheel+shimmer" },
+  "candybar.startupAnimation": { pin: "'scramble'", pick: "typeIn" },
+  "candybar.switchAnimation": { pin: "'off'", pick: "shatter" },
   endcaps: { pin: "'capsule'", pick: "plain" },
   harmonySpread: { pin: "15", pick: "50" },
   harmonyCount: { pin: "2", pick: "4" },

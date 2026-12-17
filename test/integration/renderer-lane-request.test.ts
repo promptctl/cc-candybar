@@ -458,6 +458,20 @@ describe("a statusline request for a bar a lane draws", () => {
     ["juiced", "statusline", "juicedTransitions"],
     ["tmux", "pane", "tmuxTransitions"],
   ] as const)("%s startup", (chosen, lane, setting) => {
+    test("the same startup choice plays on either lane and a disabled entrance leaves live words", async () => {
+      for (const choice of ["typeIn", "scramble", "off"]) {
+        const t = renderer();
+        const context = wheeling(chosen, {effect:"none", startupAnimation:choice});
+        answered(await configure(t, context, true));
+        answered(await viewing(t.r, [lane]));
+        const first = await dueFrame(t.r);
+        const text = textOf(first.bar);
+        expect(text.includes("alpha")).toBe(choice==="off");
+        expect(/[█▓▒░]/u.test(text)).toBe(choice==="typeIn");
+        answered(await done(t.r, { session: SESSION, id:first.receipt }, true));
+      }
+    });
+
     test("a rejected offer leaves startup ready for the first accepted frame", async () => {
       const t = renderer();
       const context = wheeling(chosen, { effect: "none" });

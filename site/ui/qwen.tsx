@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { recoil } from "../../src/render/response";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Files, Guide } from "../guide-api";
 import { openSession, type View } from "./session";
@@ -12,9 +11,6 @@ import { ConsoleBar } from "./handoff";
 import type { openConsole } from "./console";
 import type { Player, Screen } from "./player";
 import { Engine, modelRequirement } from "./engine";
-
-// Afterglow's /health probe reports its state separately from the poll count.
-const recoveries = [{ name: "health", from: "running/503", to: "running/200", response: recoil }];
 
 interface Props extends WorkspaceOptions {
   player: Player;
@@ -245,7 +241,7 @@ export function Qwen({
                   )}
                 </Target>
                 {!(site.home && folded) && (
-                  <ConsoleBar map={map} player={player} speed={speed} responses={recoveries}>
+                  <ConsoleBar map={map} player={player} speed={speed}>
                     {map && <Pointer>Candybar</Pointer>}
                   </ConsoleBar>
                 )}

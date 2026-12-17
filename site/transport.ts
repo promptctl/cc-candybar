@@ -64,7 +64,7 @@ import { cells, changeRow, describe, download, inspectConfig, segments, themes }
 import { publishingFrames } from "../src/daemon/foundations/frame-publication";
 import { linkSignerOver } from "../src/click/link-signer";
 import { sessionIdOf } from "../src/daemon/foundations/session-id";
-import type { WindowReader } from "../src/renderer/main";
+import type { WindowReader, SwitchChoice } from "../src/renderer/main";
 import { panelRows } from "../src/bar-window/panel-rows";
 import { instantAt, readingsAt } from "../src/utils/instant";
 import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
@@ -144,6 +144,7 @@ function preview(configDir = CLAUDE_DIR) {
   const paths = daemonPaths(host);
   const adapters = productionAdapters(paths, world.log, world.clock);
   let read: WindowReader;
+  let animation: SwitchChoice;
   const open = (terminal: boolean) => ({
     terminal, lifetime: new AbortController(), destination: undefined as AbortSignal | undefined,
     hover: null as string | null,
@@ -181,7 +182,7 @@ function preview(configDir = CLAUDE_DIR) {
       }
       return { ...result, subscriptions: { ...result.subscriptions, lanes: {} } };
     },
-  }), undefined, { attach: reader => { read = reader; }, traceRuns });
+  }), undefined, { attach: (reader, choice) => { read = reader; animation = choice; }, traceRuns });
   const pageDaemon = createDaemon({
     region: systemRegion(),
     ...adapters,
@@ -236,7 +237,7 @@ function preview(configDir = CLAUDE_DIR) {
       if (surface.terminal) return feed?.hover(action);
       notify();
     },
-    publish, read: (...args: Parameters<WindowReader>) => read(...args),
+    publish, animation: (id: Parameters<SwitchChoice>[0]) => animation(id), read: (...args: Parameters<WindowReader>) => read(...args),
     submitted: undefined as {key:string; width: number; ready:Promise<void>} | undefined,
   };
 }
@@ -511,7 +512,7 @@ async function display(size: Size) {
     const lines = cells(drawn, owner);
     return {
       lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView,
-      lifetime: surface.lifetime.signal, transitions: drawn[transitions],
+      lifetime: surface.lifetime.signal, transitions: drawn[transitions], switchAnimation: page.animation(session),
       get destination() { return surface.destination; },
       ...presentation,
     };
