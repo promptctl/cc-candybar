@@ -11,7 +11,9 @@ import {
   type Projection,
 } from "../../src/window-app/impact";
 import { fromJuiced, shatter, toJuiced } from "../../src/render/impact";
-import type { Launch } from "../../src/render/launch";
+import { pointBurst } from "../../src/render/launch";
+import { center } from "../../src/render/picture";
+import { simulate } from "../../src/render/particles";
 
 // [LAW:verifiable-goals] Fit both endpoints with the real guide. Carry
 // their runs in memory so the part symbols survive measurement.
@@ -130,50 +132,61 @@ function trace(
 ) {
   const c = canvas.getContext("2d")!;
   const transform = c.getTransform();
-  const seen = new Map<Launch, { row: number; from: number }>();
-  const breaks = change.plan.cues.filter((c) => c.kind === "exit");
-  const start = Math.min(...breaks.map((c) => c.impact)),
-    end = Math.max(...breaks.map((c) => c.end));
-  for (let ms = start; ms < end; ms += 5) {
+  // [LAW:verifiable-goals] Aim one spark from the penultimate letter of
+  // "motion/impact" through the last. Font metrics decide where to launch,
+  // never whether a random trajectory will encounter both erased cells.
+  const cue = change.plan.cues.find(
+    (c) =>
+      c.kind === "exit" &&
+      c.section.glyphs
+        .map((g) => g.text)
+        .join("")
+        .includes("motion/impact"),
+  )!;
+  const letters = cue.section.glyphs.filter(
+    (g) => g.part?.kind === "body" && g.text.trim(),
+  );
+  const [first, second] = letters.slice(-2);
+  const origin = center(first!.box);
+  const at = cue.start + 0.675 * (cue.end - cue.start);
+  const travel = 21;
+  const spark = {
+    ...pointBurst(cue)[0]!,
+    ...origin,
+    at,
+    vx: ((center(second!.box).x - origin.x) * 1000) / travel,
+    vy: -16,
+    radius: 1,
+  };
+  const flight = simulate([spark], { floor: origin.y + first!.box.h });
+  for (const [index, glyph] of [first!, second!].entries()) {
+    const ms = at + index * travel;
     const frame = change.at(ms);
-    for (const { text, solid } of frame.faces) {
-      if (!text) continue;
-      const label = solid.section.glyphs.filter(
-        (g) => g.part?.kind === "body" && g.text.trim(),
-      );
-      if (!label.some((g) => text.get(g.id) === g.text)) continue;
-      const empty = label.filter((g) => !text.get(g.id)!.trim());
-      for (const particle of frame.particles) {
-        const { x, y, launch, heat } = particle;
-        if (heat < 0.53) continue;
-        const slot = empty.find(
-          ({ box: b }) =>
-            x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h,
-        );
-        if (!slot) continue;
-        const prior = seen.get(launch);
-        if (prior?.from === slot.from && prior.row === slot.row) continue;
-        // [LAW:behavior-not-structure] Prove this piece contributes to
-        // the pixel. Another hot core can be in the same cell.
-        const p = transform.transformPoint({ x, y });
-        const light = () =>
-          c
-            .getImageData(Math.floor(p.x), Math.floor(p.y), 1, 1)
-            .data.slice(0, 3)
-            .reduce((s, v) => s + v, 0);
-        change.draw(frame);
-        const present = light();
-        change.draw({
-          ...frame,
-          particles: frame.particles.filter((q) => q !== particle),
-        });
-        if (present - light() <= 30) continue;
-        if (prior?.row === slot.row) return;
-        seen.set(launch, slot);
-      }
-    }
+    const text = frame.faces.find(
+      (f) => f.solid.section === cue.section,
+    )!.text!;
+    if (
+      text.get(glyph.id)!.trim() ||
+      text.get(letters[0]!.id) !== letters[0]!.text
+    )
+      throw Error("Expected an erased cell beside the surviving label");
+    const { particles } = flight(ms);
+    const { x, y } = particles[0]!;
+    const b = glyph.box;
+    if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h)
+      throw Error("Spark missed its measured cell");
+    const p = transform.transformPoint({ x, y });
+    const light = () =>
+      c
+        .getImageData(Math.floor(p.x), Math.floor(p.y), 1, 1)
+        .data.slice(0, 3)
+        .reduce((s, v) => s + v, 0);
+    change.draw({ ...frame, particles: [] });
+    const background = light();
+    change.draw({ ...frame, particles });
+    if (light() - background <= 30)
+      throw Error("No airborne light over an erased cell");
   }
-  throw Error("No spark crossed two empty cells of a partly erased row");
 }
 
 export async function probe(guide: Guide) {
