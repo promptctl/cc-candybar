@@ -1,17 +1,17 @@
-import type { Cue } from "./choreography.js";
 import type { Launch } from "./launch.js";
 import {
-  advance,
+  fly,
   coldAt,
   hotMetal,
   release,
+  type Impulse,
   type Force,
   type Material,
   type Particle,
 } from "./metal.js";
 
 interface Group {
-  swarm: string;
+  swarm: Launch["swarm"];
   mass: number;
   x: number;
   y: number;
@@ -24,12 +24,6 @@ interface Group {
 
 const still = Object.freeze({ ax: 0, ay: 0, flare: 0 });
 const range = 140;
-
-// [LAW:one-source-of-truth] A replay can reconstruct the fitted cues.
-// The departing and arriving swarms of the same placement are distinct.
-function swarmOf({ kind, section }: Cue) {
-  return section.key === null ? kind : kind + "/" + section.key;
-}
 
 // [LAW:no-ambient-temporal-coupling] Measure both sides before applying
 // either impulse. The mass shares give equal and opposite momentum changes.
@@ -73,8 +67,7 @@ function forces(particles: readonly Particle[]) {
   const groups: Group[] = [];
   const membership = particles.map((p) => {
     if (p.contact?.sliding) return still;
-    const { cue, mass } = p.launch;
-    const swarm = swarmOf(cue);
+    const { swarm, mass } = p.launch;
     const key = Math.floor(p.x / 42) + "," + Math.floor(p.y / 42) + "/" + swarm;
     let group = cells.get(key);
     if (!group) {
@@ -106,13 +99,6 @@ function forces(particles: readonly Particle[]) {
   return membership;
 }
 
-interface Impulse {
-  readonly at: number;
-  readonly cue: Cue;
-  readonly vx: number;
-  readonly vy: number;
-}
-
 interface SimulationOptions {
   readonly floor: number;
   readonly gravity?: number;
@@ -129,7 +115,7 @@ interface State {
 /** Sample a switch in fitted pixels and elapsed milliseconds.
  *
  *     const launch = { exit: movingFront, enter: pointBurst };
- *     const pieces = plan.cues.flatMap(c => launch[c.kind](c, plan.origin));
+ *     const pieces = plan.cues.flatMap(c => launch[c.kind](c));
  *     const flight = simulate(pieces, { floor });
  *     const { particles, done } = flight(elapsed);
  *
@@ -151,7 +137,7 @@ export function simulate(
     (last, p) => Math.max(last, coldAt(p, material)),
     0,
   );
-  const initial: State = { now: 0, next: 0, particles: [] };
+  const initial: State = { now: -Infinity, next: 0, particles: [] };
   let state = initial;
 
   // [LAW:no-silent-failure] An impulse names material in flight at its instant.
@@ -160,79 +146,56 @@ export function simulate(
     if (
       !births.some(
         (p) =>
-          swarmOf(p.cue) === swarmOf(hit.cue) &&
+          p.swarm === hit.swarm &&
           p.at <= hit.at &&
           coldAt(p, material) > hit.at,
       )
     )
-      throw new Error(
-        `No live swarm for ${hit.cue.kind} ${hit.cue.section.key} at ${hit.at} ms`,
-      );
-  }
-
-  // [LAW:no-ambient-temporal-coupling] Split only the affected flight at
-  // the impulse. Subdividing everyone's step would move a distant control.
-  function fly(p: Particle, from: number, to: number, force: Force) {
-    let cursor = from;
-    for (const hit of hits) {
-      if (
-        hit.at < from ||
-        hit.at > to ||
-        (hit.at === from && from !== to) ||
-        swarmOf(p.launch.cue) !== swarmOf(hit.cue)
-      )
-        continue;
-      if (hit.at > cursor) p = advance(p, cursor, hit.at, force, world);
-      p = {
-        ...p,
-        vx: p.vx + hit.vx,
-        vy: p.vy + hit.vy,
-        contact:
-          p.contact?.sliding && hit.vy < 0
-            ? { ...p.contact, sliding: false }
-            : p.contact,
-      };
-      cursor = hit.at;
-    }
-    return to === cursor ? p : advance(p, cursor, to, force, world);
+      throw new Error(`No live swarm for ${hit.swarm} at ${hit.at} ms`);
   }
 
   function step({ now, next, particles }: State, to: number): State {
+    // Forces read only what was in flight at the start of this step.
+    // A new fragment flies its exact age and joins the next measurement.
+    const field = forces(particles);
     const live: Particle[] = [];
-    const acceleration = forces(particles);
-    for (const [i, p] of particles.entries()) {
+    const move = (p: Particle, force: Force) => {
       if (to < coldAt(p.launch, material))
-        live.push(fly(p, now, to, acceleration[i]!));
-    }
-    while (next < births.length && births[next]!.at === to) {
-      const birth = births[next++]!;
-      live.push(fly(release(birth), to, to, still));
-    }
+        live.push(fly(p, now, to, force, world, hits));
+    };
+    for (const [i, p] of particles.entries()) move(p, field[i]!);
+    while (next < births.length && births[next]!.at <= to)
+      move(release(births[next++]!), still);
     return { now: to, next, particles: live };
   }
 
-  // [LAW:effects-at-boundaries] Commit fixed steps and exact births.
-  // A fractional display sample never becomes a new initial condition.
+  // [LAW:no-ambient-temporal-coupling] All swarms use the same fixed grid.
+  // Skip idle spans. Only full steps survive the current draw, so neither
+  // the display cadence nor a distant birth moves another swarm's contacts.
+  const stepMs = 8;
   return (elapsed: number) => {
     let steps = 0;
     if (!births.length || elapsed >= end)
       return { particles: initial.particles, done: true, steps };
     if (elapsed < state.now) state = initial;
-    for (;;) {
-      const birth = births[state.next]?.at ?? Infinity;
-      const to = state.particles.length
-        ? Math.min(birth, state.now + 8)
-        : birth;
-      if (!(to <= elapsed)) break;
-      state = step(state, to);
+    while (state.now < elapsed) {
+      const next = state.particles.length
+        ? state.now + stepMs
+        : Math.ceil((births[state.next]?.at ?? Infinity) / stepMs) * stepMs;
+      if (next > elapsed) break;
+      state = step(state, next);
       steps++;
     }
-    if (state.now < elapsed && state.particles.length)
+    if (
+      state.now < elapsed &&
+      (state.particles.length || births[state.next]!.at <= elapsed)
+    ) {
       return {
         particles: step(state, elapsed).particles,
         done: false,
         steps: steps + 1,
       };
+    }
     return { particles: state.particles, done: false, steps };
   };
 }

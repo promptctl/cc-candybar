@@ -5,7 +5,7 @@ import { motionOf } from "../../src/render/part";
 import { placementOfKeyScope } from "../../src/config/placement-identity";
 import { changes as compare, placementsOf } from "../../src/render/sections";
 import { inPixels, pictureOf, solid } from "../../src/render/picture";
-import { movingFront, pointBurst } from "../../src/render/launch";
+import { movingFront, pointBurst, swarmOf } from "../../src/render/launch";
 import { simulate } from "../../src/render/particles";
 import { choreograph, sample } from "../../src/render/choreography";
 import { textOf } from "../../src/render/frame";
@@ -33,8 +33,8 @@ test("both launches leave the fitted bar, with one fracture per occupied tile", 
   }));
   const plan = choreograph(bar, bar, 15);
   const cues = plan.cues.filter((c) => c.kind === "exit");
-  const strike = plan.origin;
-  const front = cues.flatMap((cue) => movingFront(cue, strike));
+  const owners = new Map(cues.map((c) => [swarmOf(c), c.section]));
+  const front = cues.flatMap(movingFront);
   const visible = bar.lines.flat().filter(solid);
   expect(front.reduce((sum, { tile }) => sum + tile.w * tile.h, 0)).toBeCloseTo(
     visible.reduce((sum, { box }) => sum + box.w * box.h, 0),
@@ -52,14 +52,16 @@ test("both launches leave the fitted bar, with one fracture per occupied tile", 
   ).toBe(true);
   const wrapped = cues.find((cue) => cue.section.boxes.length > 1)!;
   const from = (x: number) =>
-    movingFront(wrapped, { x, y: 0 }).sort((a, b) => a.at - b.at);
+    movingFront({ ...wrapped, origin: { x, y: 0 } }).sort(
+      (a, b) => a.at - b.at,
+    );
   const left = from(0),
     right = from(200);
   expect(left[0]!.x).toBeLessThan(right[0]!.x);
   expect(left[0]!.at).toBe(wrapped.impact);
   expect(left.at(-1)!.at).toBe(wrapped.end);
   const bursts = cues.flatMap((cue) => {
-    const pieces = pointBurst(cue, strike);
+    const pieces = pointBurst(cue);
     expect(
       pieces.every(
         (p) =>
@@ -68,7 +70,10 @@ test("both launches leave the fitted bar, with one fracture per occupied tile", 
     ).toBe(true);
     expect(
       front.some(
-        (p) => p.cue === cue && p.x === pieces[0]!.x && p.y === pieces[0]!.y,
+        (p) =>
+          p.swarm === swarmOf(cue) &&
+          p.x === pieces[0]!.x &&
+          p.y === pieces[0]!.y,
       ),
     ).toBe(true);
     return pieces;
@@ -86,10 +91,12 @@ test("both launches leave the fitted bar, with one fracture per occupied tile", 
           p.x > 0 &&
           p.x < 18 * 9.5 &&
           p.y > 0 &&
-          !p.launch.cue.section.boxes.some(
-            (b) =>
-              p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h,
-          ),
+          !owners
+            .get(p.launch.swarm)!
+            .boxes.some(
+              (b) =>
+                p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h,
+            ),
       ),
     ).toBe(true);
     expect(flight(plan.duration).done).toBe(true);

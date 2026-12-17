@@ -4,7 +4,12 @@ import {
   sample,
   type Cue,
 } from "../../src/render/choreography";
-import { movingFront, pointBurst, type Launch } from "../../src/render/launch";
+import {
+  movingFront,
+  pointBurst,
+  swarmOf,
+  type Launch,
+} from "../../src/render/launch";
 import { hotMetal, type Particle } from "../../src/render/metal";
 import { simulate } from "../../src/render/particles";
 import { partKey } from "../../src/render/part";
@@ -40,12 +45,10 @@ const far = { ...exit("control"), impact: right.impact, end: right.end };
 test.each([movingFront, pointBurst])(
   "%p passes a mid-flight impulse to a live neighbor alone",
   (launch) => {
-    const particles = [left, right, far].flatMap<Launch>((cue) =>
-      launch(cue, plan.origin),
-    );
+    const particles = [left, right, far].flatMap<Launch>(launch);
     const floor = 120;
     const at = Math.max(left.end, right.end) + 28;
-    const impulses = [{ at, cue: left, vx: 530, vy: 0 }];
+    const impulses = [{ at, swarm: swarmOf(left), vx: 530, vy: 0 }];
     const uninterrupted = sample(plan, at + 110);
     const normal = simulate(particles, { floor });
     const pushed = simulate(particles, { floor, impulses });
@@ -58,7 +61,7 @@ test.each([movingFront, pointBurst])(
       true,
     );
     const byCue = (frame: readonly Particle[], cue: Cue) =>
-      frame.filter((p) => p.launch.cue === cue);
+      frame.filter((p) => p.launch.swarm === swarmOf(cue));
     const a = normal(at + 110).particles;
     const b = pushed(at + 110).particles;
     expect(byCue(a, far).length).toBeGreaterThan(0);
@@ -76,8 +79,7 @@ test.each([movingFront, pointBurst])(
     expect(sample(plan, at + 110)).toEqual(uninterrupted);
     pushed(at - 1);
     expect(pushed(at + 110).particles).toEqual(b);
-    // A saved launch can rebuild the cue separately for every particle.
-    const rebuilt = particles.map((p) => ({ ...p, cue: { ...p.cue } }));
+    const rebuilt = structuredClone(particles);
     expect(simulate(rebuilt, { floor, impulses })(at + 110).particles).toEqual(
       b,
     );
@@ -85,7 +87,7 @@ test.each([movingFront, pointBurst])(
 );
 
 const chip: Launch = {
-  cue: left,
+  swarm: swarmOf(left),
   at: 0,
   x: 0,
   y: 0,
@@ -98,7 +100,7 @@ const chip: Launch = {
 
 test("unequal masses attract, turn aside and exchange momentum at close range", () => {
   const pair = (x: number, vx = 0) =>
-    simulate([chip, { ...chip, cue: right, x, vx, mass: 1 }], {
+    simulate([chip, { ...chip, swarm: swarmOf(right), x, vx, mass: 1 }], {
       gravity: 0,
       floor: 100,
       material: { ...hotMetal, drag: 0 },
@@ -180,7 +182,7 @@ test("a rebuilt placement can kick material at birth and between whole steps", (
   const cue = choreograph(bar, bar, 0).cues.find(
     (c) => c.section.key === left.section.key,
   )!;
-  const kick = { cue, at: 3.5, vx: 100, vy: 0 };
+  const kick = { swarm: swarmOf(cue), at: 3.5, vx: 100, vy: 0 };
   const flight = simulate([chip], {
     floor: 150,
     material: { ...hotMetal, drag: 0 },
@@ -190,7 +192,10 @@ test("a rebuilt placement can kick material at birth and between whole steps", (
   expect(flight(3.5).particles[0]!.x).toBeCloseTo(0.35);
   expect(flight(8).particles[0]!.x).toBeCloseTo(0.35 + 0.0045 * 250);
   expect(() =>
-    simulate([chip], { floor: 150, impulses: [{ ...kick, cue: right }] }),
+    simulate([chip], {
+      floor: 150,
+      impulses: [{ ...kick, swarm: swarmOf(right) }],
+    }),
   ).toThrow(/No live swarm.*right/);
 });
 
@@ -201,9 +206,9 @@ test("an entrance with or without a preceding strike releases a single point per
   )([left.section, right.section]);
   for (const event of [plan, startup]) {
     const enters = event.cues.filter((c) => c.kind === "enter");
-    const launches = enters.flatMap((c) => pointBurst(c, event.origin));
+    const launches = enters.flatMap(pointBurst);
     for (const cue of enters) {
-      const releases = launches.filter((p) => p.cue === cue);
+      const releases = launches.filter((p) => p.swarm === swarmOf(cue));
       expect(releases.length).toBeGreaterThan(0);
       expect(
         releases.every(
@@ -250,6 +255,22 @@ test("the same contacts and heat survive sparse draws, fractional launches and r
   expect(dense(2e12).steps).toBe(0);
   expect(dense(120).particles[0]!.contact).toBeUndefined();
   expect(dense(603.5).particles).toEqual(sparse(603.5).particles);
+});
+
+test("retiming a distant birth cannot move a bounce across the shared clock", () => {
+  const launches = [{ ...chip, vx: 180 }];
+  const control = simulate(launches, { floor: 21 });
+  const other = simulate(
+    [...launches, { ...chip, swarm: swarmOf(far), x: 2000, at: 3.5 }],
+    { floor: 21 },
+  );
+  for (const at of [3.5, 8, 159.5, 161, 221, 320, 880]) {
+    expect(other(at).particles[0]).toEqual(control(at).particles[0]);
+  }
+  const bounce = control(161).particles[0]!;
+  expect(bounce.contact!.count).toBe(1);
+  expect(bounce.vy).toBeLessThan(0);
+  expect(bounce.y).toBeLessThan(20);
 });
 
 test("a long idle interval costs only the steps taken while metal is hot", () => {

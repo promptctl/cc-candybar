@@ -58,46 +58,54 @@ export function release(launch: Launch): Particle {
 
 // [LAW:single-enforcer] Only the common floor arrests a fragment. A
 // glancing contact can keep sliding and shedding heat after vertical rest.
-export function advance(
+function advance(
   p: Particle,
   from: number,
   to: number,
   force: Force,
   { floor, gravity, material }: World,
 ): Particle {
+  if (to === from) return p;
   const dt = (to - from) / 1000;
   const ax = force.ax - p.vx * material.drag;
   const ay = gravity + force.ay - p.vy * material.drag;
   let vx = p.vx + ax * dt;
   let vy = p.vy + ay * dt;
-  const x = p.x + ((p.vx + vx) * dt) / 2;
+  let x = p.x + ((p.vx + vx) * dt) / 2;
   let y = p.y + ((p.vy + vy) * dt) / 2;
   let { contact } = p;
   const surface = floor - p.launch.radius;
-  if (y >= surface) {
+  let remaining = dt;
+  if (!contact?.sliding && y >= surface) {
+    // Solve the crossing within this step. The remaining time belongs
+    // to the rebound or slide, even on the first frame showing contact.
+    const gap = Math.max(0, surface - p.y);
+    const speed = Math.sqrt(p.vy ** 2 + 2 * ay * gap);
+    const hit = gap ? (2 * gap) / (p.vy + speed) : 0;
+    remaining = dt - hit;
+    vx = p.vx + ax * hit;
+    x = p.x + ((p.vx + vx) * hit) / 2;
+    vy = -speed * material.restitution;
+    contact = {
+      count: (contact?.count ?? 0) + 1,
+      first: contact?.first ?? from + 1000 * hit,
+      // Quench rebounds that would peak in less than 12 ms.
+      sliding: -vy <= gravity * 0.012,
+    };
+    if (!contact.sliding) {
+      vx *= material.skid;
+      x += vx * remaining;
+      y = surface + (vy + (gravity * remaining) / 2) * remaining;
+      vy += gravity * remaining;
+    }
+  }
+  if (contact?.sliding) {
     y = surface;
-    if (!contact?.sliding) {
-      // [LAW:no-ambient-temporal-coupling] Solve for the crossing inside
-      // this step. A fractional draw reports the same first contact time.
-      const gap = Math.max(0, surface - p.y);
-      const speed = Math.sqrt(p.vy ** 2 + 2 * ay * gap);
-      const hit = gap ? from + (2000 * gap) / (p.vy + speed) : from;
-      // After a rebound shorter than 12 ms to its apex, the next motion is a skid.
-      contact = {
-        count: (contact?.count ?? 0) + 1,
-        first: contact?.first ?? hit,
-        sliding: speed * material.restitution <= gravity * 0.012,
-      };
-      if (!contact.sliding) {
-        vy = -speed * material.restitution;
-        vx *= material.skid;
-      }
-    }
-    if (contact.sliding) {
-      vy = 0;
-      vx *= Math.exp(-material.slideDamping * dt);
-      if (Math.abs(vx) < 1) vx = 0;
-    }
+    vy = 0;
+    const start = p.contact?.sliding ? p.vx : vx;
+    vx = start * Math.exp(-material.slideDamping * remaining);
+    if (Math.abs(vx) < 1) vx = 0;
+    x = (p.contact?.sliding ? p.x : x) + ((start + vx) * remaining) / 2;
   }
   const flare = Math.max(force.flare, p.flare * Math.exp(-dt * 10));
   const age = to - p.launch.at;
@@ -112,4 +120,41 @@ export function advance(
     flare,
     heat: heat(age, fraction, contact?.count ?? 0, flare),
   };
+}
+
+export interface Impulse {
+  readonly at: number;
+  readonly swarm: Launch["swarm"];
+  readonly vx: number;
+  readonly vy: number;
+}
+
+// [LAW:single-enforcer] Each interval owns impulses in (from, to].
+// Split just this particle's flight at the instant its velocity changes.
+export function fly(
+  p: Particle,
+  from: number,
+  to: number,
+  force: Force,
+  world: World,
+  hits: readonly Impulse[],
+) {
+  let cursor = Math.max(p.launch.at, from);
+  for (const hit of hits) {
+    if (
+      hit.at <= from ||
+      hit.at > to ||
+      hit.at < cursor ||
+      hit.swarm !== p.launch.swarm
+    )
+      continue;
+    p = advance(p, cursor, hit.at, force, world);
+    const contact =
+      p.contact?.sliding && hit.vy < 0
+        ? { ...p.contact, sliding: false }
+        : p.contact;
+    p = { ...p, vx: p.vx + hit.vx, vy: p.vy + hit.vy, contact };
+    cursor = hit.at;
+  }
+  return advance(p, cursor, to, force, world);
 }

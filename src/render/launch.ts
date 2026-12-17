@@ -2,9 +2,14 @@ import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
 import { coolingMs, type Cue } from "./choreography.js";
 import { center, type Point, type Rect } from "./picture.js";
 
+// [LAW:one-source-of-truth] Each placement can shed two distinct swarms
+// during one switch. Replaying the event can reconstruct the fitted cues.
+export const swarmOf = ({ kind, section }: Cue) =>
+  section.key === null ? kind : (`${kind}/${section.key}` as const);
+
 // Fitted pixels, elapsed milliseconds and pixels per second.
 export interface Launch extends Point {
-  readonly cue: Cue;
+  readonly swarm: ReturnType<typeof swarmOf>;
   readonly at: number;
   readonly vx: number;
   readonly vy: number;
@@ -44,7 +49,7 @@ function fragment(cue: Cue, index: number, tile: Rect, bias: number) {
   const angle = (draw("angle") - 0.5) * 2.6 + bias * 0.55;
   const downward = draw("down") < kind.down;
   return {
-    cue,
+    swarm: swarmOf(cue),
     mass: kind.mass,
     radius: Math.min(tile.w / 2, tile.h / 2, between("size", kind.radius)),
     lifetime: coolingMs * between("life", kind.life),
@@ -74,11 +79,9 @@ export function tiles(cue: Cue) {
   return pieces;
 }
 
-// A switch has a shared strike. At startup each section lands at the
-// middle of its first occupied span, even when the label wraps.
-function sites(cue: Cue, strike?: Point) {
+function sites(cue: Cue) {
+  const { origin } = cue;
   return tiles(cue).map((tile) => {
-    const origin = strike ?? center(cue.section.boxes[0]!);
     const { x, y } = center(tile);
     const dx = x - origin.x;
     return { tile, x, y, dx, distance: Math.hypot(dx, y - origin.y) };
@@ -86,9 +89,9 @@ function sites(cue: Cue, strike?: Point) {
 }
 
 // [LAW:one-source-of-truth] A tile and the fragment it releases share
-// one transfer time. Group the front into bands a few milliseconds apart.
-export function movingFront(cue: Cue, strike?: Point): ReleasedTile[] {
-  const front = sites(cue, strike);
+// one transfer time. Even the farthest section gets its full break.
+export function movingFront(cue: Cue): ReleasedTile[] {
+  const front = sites(cue);
   let near = Infinity,
     far = 0;
   for (const { distance } of front) {
@@ -96,7 +99,6 @@ export function movingFront(cue: Cue, strike?: Point): ReleasedTile[] {
     far = Math.max(far, distance);
   }
   const span = cue.end - cue.impact;
-  const bands = Math.max(1, Math.ceil(span / 8));
   return front.map(({ tile, distance, x, y, dx }, index) => {
     const fraction = far === near ? 0 : (distance - near) / (far - near);
     return {
@@ -104,16 +106,15 @@ export function movingFront(cue: Cue, strike?: Point): ReleasedTile[] {
       tile,
       x,
       y,
-      at: cue.impact + (span * Math.round(fraction * bands)) / bands,
+      at: cue.impact + span * fraction,
     };
   });
 }
 
 // [LAW:composability] A landing throws fewer pieces, all from the
 // occupied tile nearest the strike. They obey the same forces in flight.
-export function pointBurst(cue: Cue, strike?: Point): Launch[] {
-  const pieces = sites(cue, strike);
-  if (!pieces.length) return [];
+export function pointBurst(cue: Cue): Launch[] {
+  const pieces = sites(cue);
   const hit = pieces.reduce((a, b) => (a.distance <= b.distance ? a : b));
   return Array.from({ length: Math.ceil(pieces.length / 6) }, (_, index) => ({
     ...fragment(cue, index, hit.tile, 0),

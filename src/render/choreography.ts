@@ -26,6 +26,7 @@ interface Beat {
 export interface Cue extends Beat {
   readonly kind: "exit" | "enter";
   readonly section: Section;
+  readonly origin: Point;
   readonly seed: number;
   readonly fromRate: number;
   readonly toRate: number;
@@ -132,10 +133,11 @@ function cuePace(kind: Cue["kind"], seed: number, first: number, last: number) {
     const { from, to } = motion[kind];
     return from + (to - from) * t;
   };
-  return (section: Section, beat: Beat): Cue => ({
+  return (section: Section, beat: Beat, origin: Point): Cue => ({
     ...beat,
     kind,
     section,
+    origin,
     seed: sectionSeed(seed, section),
     fromRate: rate(beat.start),
     toRate: rate(beat.end),
@@ -146,6 +148,7 @@ function cues(
   kind: Cue["kind"],
   beats: Map<Section, Beat>,
   seed: number,
+  origin: Point,
 ): Cue[] {
   const times = [...beats.values()];
   const paced = cuePace(
@@ -154,7 +157,7 @@ function cues(
     Math.min(...times.map((b) => b.start)),
     Math.max(...times.map((b) => b.end)),
   );
-  return [...beats].map(([section, beat]) => paced(section, beat));
+  return [...beats].map(([section, beat]) => paced(section, beat, origin));
 }
 
 // [LAW:domain-language] Startup has no departing paint to clear. Every
@@ -181,7 +184,8 @@ export function assemble(sections: readonly Section[], seed: number) {
     held: [],
     duration: last.end,
     cues: current.map((section) =>
-      enter(section, beats.get(section.key) ?? last),
+      // Startup has no shared strike. Each section seats on its own first span.
+      enter(section, beats.get(section.key) ?? last, center(section.boxes[0]!)),
     ),
   });
 }
@@ -348,7 +352,10 @@ export function choreograph<U extends Units>(
     duration,
     origin,
     held,
-    cues: [...cues("exit", exits, seed), ...cues("enter", entrances, ~seed)],
+    cues: [
+      ...cues("exit", exits, seed, origin),
+      ...cues("enter", entrances, ~seed, origin),
+    ],
   };
 }
 
