@@ -269,12 +269,22 @@ export const startBarDaemon: StartBarDaemon = async ({ env }) => {
 
 // A scripted render, its signed click, and the daemon all read the clock
 // the case advances. Log I/O settles without spending animation time.
+// Its programs are the harness's default, the machine's with tmux answered as
+// no server, unless the case hands it a launcher over programs it scripted on
+// that same clock. Such a launcher replaces the answer for tmux too, and a
+// bar's session reports a pane, so its case scripts tmux.
 export const startHeldBarDaemon =
-  (makeClock: () => HeldClock & DaemonInputs["clock"]): StartBarDaemon =>
+  (
+    makeClock: () => HeldClock & DaemonInputs["clock"],
+    overrides: Pick<DaemonOverrides, "launcher"> = {},
+  ): StartBarDaemon =>
   async ({ env }) => {
     // A restarted daemon needs its own task-throw inbox.
     const clock = makeClock();
-    const daemon = startDaemon({ ...process.env, ...env }, { clock });
+    const daemon = startDaemon(
+      { ...process.env, ...env },
+      { ...overrides, clock },
+    );
     return {
       target: daemon,
       stop: daemon.stop,

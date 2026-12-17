@@ -1,4 +1,4 @@
-import { fakeSpawner, program, shell, exits, hangs, readsStdin } from "../../src/proc/spawner-fake";
+import { fakeSpawner, program, shell, exits, hangs, readsStdin, startedIn } from "../../src/proc/spawner-fake";
 import { turns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
 
@@ -14,6 +14,35 @@ describe("the fake spawner", () => {
     clock.advance(0);
     await turns();
     expect(spawner.spawned[0]!.ended).toEqual({ code: 0, signal: null });
+  });
+
+  // The later registration would serve every `git` under a match on the
+  // command alone.
+  test("a registration that names its directory serves the starts there, and a start in a directory nobody named is refused", async () => {
+    const clock = heldClock(new Date(0));
+    const spawner = fakeSpawner(clock);
+    spawner.program(startedIn("/one", program("git")), exits(0));
+    spawner.program(startedIn("/other", program("git")), exits(3));
+    const refused: Error[] = [];
+    for (const cwd of ["/one", "/other", "/neither"]) {
+      spawner
+        .spawn("git", ["status"], { cwd, stdio: ["pipe", "pipe", "pipe"] })
+        .once("error", (error) => refused.push(error));
+    }
+    clock.advance(0);
+    await turns();
+    expect(
+      spawner.spawned.map(({ options, pid, ended }) => ({
+        cwd: options.cwd,
+        started: pid !== undefined,
+        code: ended?.code,
+      })),
+    ).toEqual([
+      { cwd: "/one", started: true, code: 0 },
+      { cwd: "/other", started: true, code: 3 },
+      { cwd: "/neither", started: false, code: -2 },
+    ]);
+    expect(refused).toMatchObject([{ code: "ENOENT" }]);
   });
 
   test("a start is on record with its arguments, its pid and the signals it was sent", async () => {

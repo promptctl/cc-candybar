@@ -16,13 +16,28 @@ import { type Timekeeper } from "../../../src/time";
 import { systemTimekeeper } from "../system-clock";
 import { SourceRuns } from "../../../src/daemon/source-runs";
 
-export interface FakeLauncher {
-  readonly launcher: TestableLauncher;
+// The programs a test scripts, and the real launcher over them for whoever
+// owns the launches.
+export interface ScriptedPrograms {
   // Where a test says what each program does, and reads what was started.
   readonly spawner: FakeSpawner;
   // The programs the test's own launches started: the launcher's lifeline is
   // its own and is in `spawner.spawned`, where the whole record is.
   readonly started: () => readonly Spawn[];
+  // A daemon's launcher factory: the daemon calls it with the owner of its
+  // launches, which exists only once the daemon is being built.
+  readonly launcher: (owner: LaunchOwner) => TestableLauncher;
+  // Each owner a launcher was built for, oldest first, on record as the
+  // starts are: what its daemon handed over, the environment its children
+  // inherit from included.
+  readonly owners: readonly LaunchOwner[];
+}
+
+export interface FakeLauncher extends Pick<
+  ScriptedPrograms,
+  "spawner" | "started"
+> {
+  readonly launcher: TestableLauncher;
 }
 
 // A stream finishes its work on the next-tick queue, which a chain of resolved
@@ -44,21 +59,36 @@ const isLifeline = (s: Pick<Spawn, "bin" | "args">): boolean =>
 // The lifeline's `awk` is registered the way any program is, from the program
 // the launcher itself spawns it with: if the launcher changes how it starts the
 // lifeline, that spawn stops matching and fails in every case that launches.
-export function fakeLauncher(
-  clock: Timekeeper,
-  owner: LaunchOwner,
-): FakeLauncher {
+//
+// [LAW:no-ambient-temporal-coupling] Built from the clock alone, so a test
+// scripts its programs and holds their record before the daemon that launches
+// them exists. The launcher is built over the same spawner and clock when the
+// daemon hands over its owner.
+export function scriptedPrograms(clock: Timekeeper): ScriptedPrograms {
   const spawner = fakeSpawner(clock);
   spawner.program(
     (bin, args) => isLifeline({ bin, args }),
     readsStdin("until-end"),
   );
-  const launcher = createLauncher(owner, clock, spawner);
+  const owners: LaunchOwner[] = [];
   return {
-    launcher,
     spawner,
     started: () => spawner.spawned.filter((s) => !isLifeline(s)),
+    launcher: (owner) => {
+      owners.push(owner);
+      return createLauncher(owner, clock, spawner);
+    },
+    owners,
   };
+}
+
+// The launcher of an owner the caller already holds.
+export function fakeLauncher(
+  clock: Timekeeper,
+  owner: LaunchOwner,
+): FakeLauncher {
+  const { spawner, started, launcher } = scriptedPrograms(clock);
+  return { launcher: launcher(owner), spawner, started };
 }
 
 // A source-runs owner over the unscripted launcher, for owners whose runs a

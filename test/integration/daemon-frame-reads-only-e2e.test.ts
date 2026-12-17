@@ -10,10 +10,7 @@ import { exits, shell } from "../../src/proc/spawner-fake";
 import { textOf } from "../../src/render/frame";
 import { FEED_PERIODS } from "../../src/renderer/feeds";
 import { frameRequest, renderBody } from "../helpers/daemon-e2e";
-import {
-  fakeLauncher,
-  type FakeLauncher,
-} from "../../scripts/lib/draw-fixtures/fake-launcher";
+import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
 import {
   startDaemon,
@@ -53,26 +50,18 @@ test("a moving pane reads the same source until its host period refreshes it", a
     }`,
     );
 
-    let launcher: FakeLauncher | undefined;
+    const { started, spawner, launcher } = scriptedPrograms(clock);
     const matches = shell(COMMAND);
     const firstLaunch = Promise.withResolvers<void>();
-    daemon = startDaemon(isolated.env, {
-      clock,
-      launcher: (owner) => {
-        launcher = fakeLauncher(clock, owner);
-        launcher.spawner.program(
-          (bin, args) => {
-            const matched = matches(bin, args);
-            if (matched) firstLaunch.resolve();
-            return matched;
-          },
-          exits(0, `${FIRST}\n`),
-        );
-        return launcher.launcher;
+    spawner.program(
+      (bin, args) => {
+        const matched = matches(bin, args);
+        if (matched) firstLaunch.resolve();
+        return matched;
       },
-    });
-    if (launcher === undefined) throw new Error("the daemon built no launcher");
-    const { started, spawner } = launcher;
+      exits(0, `${FIRST}\n`),
+    );
+    daemon = startDaemon(isolated.env, { clock, launcher });
     const reads = () =>
       started().filter(({ bin, args }) => matches(bin, args)).length;
 
