@@ -60,17 +60,34 @@ export const readsStdin = (
   mode: NonNullable<Behaviour["stdin"]>,
 ): Behaviour => ({ ...hangs(), stdin: mode });
 
-export type Match = (bin: string, args: readonly string[]) => boolean;
+// [LAW:types-are-the-program] What a registration is asked of a start: its
+// program, its arguments, and the options it is started with. A program that
+// is told where to act by its working directory (a status read, a forge
+// lookup) names no directory in its arguments, so a registration for one
+// directory reads the options.
+export type Match = (
+  bin: string,
+  args: readonly string[],
+  options: SpawnOptions,
+) => boolean;
+// A match on the command alone holds wherever the program is started, so it is
+// asked without the options.
+type CommandMatch = (bin: string, args: readonly string[]) => boolean;
 // Any invocation of this program.
 export const program =
-  (name: string): Match =>
+  (name: string): CommandMatch =>
   (bin) =>
     bin === name;
 // `/bin/sh -c <command>`: the form every shell source launches.
 export const shell =
-  (command: string): Match =>
+  (command: string): CommandMatch =>
   (bin, args) =>
     bin === "/bin/sh" && args[0] === "-c" && args[1] === command;
+// A match narrowed to the starts in one directory.
+export const startedIn =
+  (cwd: string, match: Match): Match =>
+  (bin, args, options) =>
+    options.cwd === cwd && match(bin, args, options);
 
 // One start, as the test can inspect it.
 export interface Spawn {
@@ -126,8 +143,13 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
   const groups = new Map<number, Group>();
   let nextPid = 40_000;
 
-  const behaviourOf = (bin: string, args: readonly string[]) =>
-    [...registered].reverse().find((r) => r.match(bin, args))?.behaviour;
+  const behaviourOf = (
+    bin: string,
+    args: readonly string[],
+    options: SpawnOptions,
+  ) =>
+    [...registered].reverse().find((r) => r.match(bin, args, options))
+      ?.behaviour;
 
   const stdioPiped = (options: SpawnOptions, index: number): boolean => {
     const { stdio } = options;
@@ -140,7 +162,7 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
     args: readonly string[],
     options: SpawnOptions,
   ): SpawnedChild {
-    const behaviour = behaviourOf(bin, args);
+    const behaviour = behaviourOf(bin, args, options);
     const events = new EventEmitter();
     // A program writes to its streams whether or not they were piped: only a
     // piped one reaches the child, and the rest are dropped as written.

@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import {
-  fakeLauncher,
-  type FakeLauncher,
+  scriptedPrograms,
+  type ScriptedPrograms,
 } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { logLines } from "../../scripts/lib/daemon/log";
 import { SOURCE_PANE_CLOSED } from "../../src/bar-window/exit";
@@ -36,7 +36,7 @@ async function windowLane(
     // The session's statusline request, as Claude sends it from its pane.
     speak: () => Promise<unknown>;
     observed: Map<string, Events>;
-    followers: () => ReturnType<FakeLauncher["started"]>;
+    followers: () => ReturnType<ScriptedPrograms["started"]>;
     behave: (behaviour: Behaviour) => void;
   }) => Promise<void>,
 ) {
@@ -50,8 +50,9 @@ async function windowLane(
       `{ globals: { renderer: "web" }, segments: { mark: { template: 'mark' } }, root: { h: ['mark'] } }`,
     );
     const observed = new Map<string, Events>();
-    let launcher: FakeLauncher | undefined;
     const clock = daemonClock();
+    const { started, spawner, launcher } = scriptedPrograms(clock);
+    spawner.program((_bin, args) => isFollower(args), follower);
     daemon = startDaemon(isolated.env, {
       clock,
       nativeWindowSupported: true,
@@ -61,11 +62,7 @@ async function windowLane(
           return () => {};
         },
       }),
-      launcher: (owner) => {
-        launcher = fakeLauncher(clock, owner);
-        launcher.spawner.program((_bin, args) => isFollower(args), follower);
-        return launcher.launcher;
-      },
+      launcher,
     });
     const speak = () =>
       render(
@@ -84,10 +81,9 @@ async function windowLane(
       env: isolated.env,
       speak,
       observed,
-      followers: () =>
-        launcher!.started().filter((spawn) => isFollower(spawn.args)),
+      followers: () => started().filter((spawn) => isFollower(spawn.args)),
       behave: (behaviour) =>
-        launcher!.spawner.program((_bin, args) => isFollower(args), behaviour),
+        spawner.program((_bin, args) => isFollower(args), behaviour),
     });
   } finally {
     await daemon?.stop();
