@@ -25,6 +25,7 @@
 //      LOAD errors naming the new form — never silently reinterpreted.
 
 import { textOf } from "../../src/render/frame";
+import { atRest } from "../helpers/decor";
 import type { Frame } from "../../src/render/frame";
 import { linkUrls } from "../helpers/frame";
 import {
@@ -58,7 +59,7 @@ import {
   DEFAULT_DISTRIBUTION,
   DISTRIBUTIONS,
   SHADES,
-  VARIATIONS,
+  variationFor,
   textOn,
   type Address,
 } from "../../src/themes/decor";
@@ -1268,7 +1269,7 @@ describe("a menu's `distribution` option places its band", () => {
       palette,
       {
         kind: "bar",
-        decor: { variation: VARIATIONS["accent"], shade: SHADES["middle"] },
+        decor: { variation: variationFor("accent", atRest), shade: SHADES["middle"] },
         address,
       },
       ColorDepth.TRUECOLOR,
@@ -1565,7 +1566,7 @@ describe("a picker over a colour-valued domain paints what picking would apply",
       palette,
       {
         kind: "bar",
-        decor: { variation: VARIATIONS["accent"], shade: SHADES["middle"] },
+        decor: { variation: variationFor("accent", atRest), shade: SHADES["middle"] },
         address,
       },
       ColorDepth.TRUECOLOR,

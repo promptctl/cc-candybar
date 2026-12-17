@@ -21,6 +21,7 @@ import {
   stableAttachPreload,
 } from "./install";
 import { recordIfInstall, recordingFails } from "./install/record";
+import { processLaunchWorld, runLaunch } from "./agent-launch";
 import type { RecordWorld } from "./install/world";
 import { claudeSettingsFiles, detectClaudeConfigDir } from "./claude-settings";
 import {
@@ -59,7 +60,6 @@ import { nodeClientHint } from "./client-hint";
 import { runFrames } from "./frames-cli";
 import { runBarWindow } from "./bar-window";
 import { runBarPane } from "./bar-pane";
-import { runTmuxObserver } from "./daemon/tmux-server-observer";
 import { exitWith } from "./cli-plan";
 import { recordPlan, replayPlan } from "./recording-cli.js";
 import { replayRecording } from "./renderer/replay.js";
@@ -196,6 +196,10 @@ const SUBCOMMANDS = commandTable(
           "} { select-pane -t = ; send-keys -M }\n",
       );
     },
+    // Runs until the agent it starts exits, and exits with its status.
+    launch: async (args) => {
+      process.exit(await runLaunch(args, processLaunchWorld(commandWorld())));
+    },
     "url-handle": async (args) => {
       await runUrlHandle(args[0], commandWorld());
     },
@@ -231,9 +235,6 @@ const SUBCOMMANDS = commandTable(
     // Runs until the pane closes.
     "bar-window": async (args) => {
       process.exit(await runBarWindow(args, commandWorld()));
-    },
-    "tmux-observer": async (args) => {
-      await runTmuxObserver(commandWorld().launcher, args);
     },
     "bar-pane": async (args) => {
       process.exit(await runBarPane(args, commandWorld()));

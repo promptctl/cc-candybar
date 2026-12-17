@@ -1,9 +1,5 @@
-// [LAW:one-source-of-truth] Claude Code's statusline rows: how many rows of
-// its terminal Claude Code gives the statusline it prints, and where. Every
-// surface that draws the bar is bounded here, so a Claude Code release that
-// moves its footer is corrected in this file alone; its columns are the
-// agent's statusline reserve. Measured against Claude Code 2.1.332 in
-// fullscreen tmux; re-measure when a release moves it.
+// How many rows can fit in Claude Code 2.1.332. The actual row numbers
+// come from the printed statusline (printed-statusline.ts).
 //
 // A statusline command is not told whether Claude Code runs fullscreen, and
 // outside fullscreen its footer has more room, so the fullscreen account
@@ -13,6 +9,8 @@
 // clips the footer's bottom past that. The prompt box and the hint line share
 // the footer with the statusline, so of half the terminal the statusline goes
 // without the footer's one row and theirs.
+// Claude insets each terminal row on both sides.
+export const CLAUDE_STATUSLINE_INSET = 2;
 const PROMPT_BOX_ROWS = 3;
 const HINT_ROWS = 1;
 const UNSHOWN_ROWS = 1 + PROMPT_BOX_ROWS + HINT_ROWS;
@@ -21,19 +19,6 @@ const UNSHOWN_ROWS = 1 + PROMPT_BOX_ROWS + HINT_ROWS;
 // none in a terminal too short to hold it beside the prompt box.
 export function statuslineRows(termRows: number): number {
   return Math.max(0, Math.floor(termRows / 2) - UNSHOWN_ROWS);
-}
-
-// Where Claude Code draws a statusline `rows` tall in a terminal `termRows`
-// tall, counted from the terminal's top: right above the hint line, which
-// ends the footer on the terminal's last row, and no taller than the rows it
-// shows. Fullscreen anchors the footer there; a classic session's footer
-// reaches it once the transcript fills the terminal.
-export function statuslinePlace(
-  termRows: number,
-  rows: number,
-): { readonly top: number; readonly rows: number } {
-  const shown = Math.min(rows, statuslineRows(termRows));
-  return { top: termRows - HINT_ROWS - shown, rows: shown };
 }
 
 // [LAW:types-are-the-program] The rows Claude's pane and its strip hold

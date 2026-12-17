@@ -36,11 +36,28 @@ private final class TestTerminal {
         pose = folder.appendingPathComponent("fixture-terminal-pose.json")
         if FileManager.default.fileExists(atPath: pose.path) {
             try apply(JSONDecoder().decode(PlacementRequest.self, from: Data(contentsOf: pose)))
+        } else {
+            order(.visible)
         }
     }
     func place(_ request: PlacementRequest) throws {
         try apply(request)
         try JSONEncoder().encode(request).write(to: pose, options: .atomic)
+    }
+    // [LAW:one-source-of-truth] A visible fixture sits above ordinary apps
+    // and below the floating bar, including after a move or a GUI restart.
+    // The cover fixture needs both windows back at normal level.
+    private func order(_ state: PlacementRequest.State) {
+        switch state {
+        case .hidden:
+            target.orderOut(nil)
+            return
+        case .visible:
+            target.level = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue + 1)
+        case .covered:
+            target.level = .normal
+        }
+        target.orderFrontRegardless()
     }
     private func apply(_ request: PlacementRequest) throws {
         let box = NSRect(x: initial.minX + CGFloat(request.dx), y: initial.maxY + CGFloat(request.dy - request.rows * 16),
@@ -48,8 +65,7 @@ private final class TestTerminal {
         target.setFrame(box, display:true)
         try cover?.input.close()
         cover = nil
-        if request.state == .hidden { target.orderOut(nil) }
-        else { target.orderFrontRegardless() }
+        order(request.state)
         if request.state == .covered {
             let app = Process()
             app.executableURL = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("fixture-cover")
@@ -335,7 +351,7 @@ do {
 guard args.count == 5, args[1] == "renderer" else { exit(EX_USAGE) }
 let page = URL(fileURLWithPath: args[2])
 let visibleTerminal = FileManager.default.fileExists(atPath: page.deletingLastPathComponent().appendingPathComponent("fixture-terminal").path)
-if visibleTerminal { TestDisplay.requireIsolated() }
+if visibleTerminal { TestDisplay.requireOptIn() }
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 do {
@@ -345,11 +361,12 @@ do {
         guard let screen = NSScreen.screens.first else { throw LocationFailure("no test display") }
         let target = NSPanel(contentRect: NSRect(x: screen.frame.minX+8, y:screen.frame.maxY-620, width:1168, height:576),
                              styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
-        if FileManager.default.fileExists(atPath: page.deletingLastPathComponent().appendingPathComponent("fixture-terminal-frontmost").path) {
-            target.level = .floating
-        }
+        // The terminal supplies geometry only. Leave the desktop beneath
+        // the actual statusline visible and usable during the measurements.
+        target.backgroundColor = .clear
+        target.isOpaque = false
+        target.ignoresMouseEvents = true
         target.hidesOnDeactivate = false
-        target.orderFrontRegardless()
         terminal = try TestTerminal(target, folder: page.deletingLastPathComponent())
         peer = try RendererPeer(page: page, path:args[3], generation:args[4]) { _,_,report in
             FixtureTerminal(target,report)

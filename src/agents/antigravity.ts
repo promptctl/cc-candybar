@@ -25,6 +25,7 @@ import { rfc3339Ms } from "../utils/rfc3339.js";
 import { ABSENT, failed, ok, type Outcome } from "../utils/outcome.js";
 import type { HookContextWindow, HookRateWindow } from "../utils/claude.js";
 import { readContextWindow, readingOf, within } from "./hook-readers.js";
+import { sessionOfProcess } from "./launch.js";
 import {
   ANTIGRAVITY_TRANSCRIPT_FORMAT,
   antigravityText,
@@ -334,6 +335,8 @@ export const ANTIGRAVITY_PROMPT_DRIVER: PromptDriver = {
 // until a conversation id arrives on the same process; it spawns the
 // statusline client, so the client's parent is that process. A pending tick
 // that names no process names no session.
+const ANTIGRAVITY_PENDING_PREFIX = `${ANTIGRAVITY_AGENT}-pending-`;
+
 function antigravityIdentityOf(
   raw: Record<string, unknown>,
   parentPid: number | undefined,
@@ -346,7 +349,7 @@ function antigravityIdentityOf(
         "parse",
       )
     : ok({
-        rawId: `${ANTIGRAVITY_AGENT}-pending-${parentPid}`,
+        rawId: sessionOfProcess(ANTIGRAVITY_PENDING_PREFIX, parentPid),
         conversation: "pending",
       });
 }
@@ -400,11 +403,7 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
         facts: extractAntigravityFacts(raw),
       }),
     },
-    actions: {
-      kind: "pane",
-      driver: ANTIGRAVITY_PROMPT_DRIVER,
-      attachRelaunch: false,
-    },
+    actions: { kind: "pane", driver: ANTIGRAVITY_PROMPT_DRIVER },
     dataDirOf: (env, _hints, cwd) => detectAntigravityAppDataDir(env, cwd),
     transcripts: {
       format: ANTIGRAVITY_TRANSCRIPT_FORMAT,
@@ -430,5 +429,8 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
       startArgs: [],
       resumeArgs: ["--resume"],
       addDirFlag: "--add-dir",
+      // It takes no id to start under, and names the session its own
+      // process, so it cannot restart a session in place.
+      birth: { by: "process", prefix: ANTIGRAVITY_PENDING_PREFIX },
     },
   };

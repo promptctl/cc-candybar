@@ -8,10 +8,12 @@ import {
   windowMessageOf,
   type PanelAttachment,
   type PanelControl,
+  type PanelHandoff,
   type PanelInput,
   type PanelGeometry,
 } from "../bar-window/panel-protocol.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
+import { spawnErrored } from "../proc/launch.js";
 import {
   INHERIT_FROM_OWNER,
   type Channel,
@@ -29,7 +31,7 @@ export interface PanelPorts {
   input(event: PanelInput, current: () => boolean): void;
 }
 export interface WindowChannel extends Channel {
-  configure(session: string, command: GeometryCommand): void;
+  configure(session: string, command: GeometryCommand | PanelHandoff): void;
   panels(sessions: readonly string[]): void;
 }
 interface LaunchPeer {
@@ -42,15 +44,11 @@ interface LaunchPeer {
   observed(message: string): void;
   panel: PanelPorts;
 }
-const failure = (error: unknown): LaunchResult => ({
-  ok: false,
-  reason: "spawn-error",
-  error: "WebKit renderer: " + String(error),
-  stdout: "",
-  stderr: "",
-  exitCode: null,
-  signal: null,
-});
+const failure = (error: unknown): LaunchResult =>
+  spawnErrored({
+    kind: "failed",
+    message: "WebKit renderer: " + String(error),
+  });
 
 // [LAW:effects-at-boundaries] Stdio is the native control channel. The
 // supervisor sees the same ordered renderer byte stream it sees for Node.
@@ -155,6 +153,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           "panelAvailability",
           "panelState",
           "panelActivate",
+          "handoffEnded",
           "panelPointer",
           "attachedPress",
           "attachedHover",
@@ -226,6 +225,11 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             if (event.kind === "panelState" && event.state === "ready")
               failures.delete(event.session);
             panel.geometry(event);
+            break;
+          case "attachedPresented":
+          case "handoffEnded":
+          case "attachedPress":
+            panel.input(event, current);
             break;
           case "panelActivate":
             if (
@@ -326,6 +330,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       const attachment = attachments.get(session);
       if (!attachment || closing || finished) return;
       const source = { generation, session, attachment };
+      if ("direction" in command)
+        return control({ ...source, kind: "panelHandoff", handoff: command });
       control(
         command.kind === "clients"
           ? { ...source, kind: "panelClients", clients: command.clients }

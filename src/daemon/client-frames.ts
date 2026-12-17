@@ -11,6 +11,7 @@ import {
   parseResponse,
   type OwnerFacts,
   type Response,
+  type LaunchRequest,
   type PaneEnrollment,
   type SubscribeRequest,
 } from "./foundations/protocol";
@@ -63,7 +64,7 @@ export function openFrameStream(
   };
   return openStream(
     sockPath,
-    subscribe,
+    () => subscribe,
     (raw, wireBytes) => {
       const resp = parseResponse(raw);
       if (isRefusal(resp)) return resp;
@@ -74,9 +75,12 @@ export function openFrameStream(
   );
 }
 
+// A connection that holds open: a subscription, a pane's enrollment or a
+// launch. `opens` makes its one frame as it connects, so a caller that
+// reconnects says what the connection that reached the daemon carried.
 export function openStream(
   sockPath: string,
-  subscribe: SubscribeRequest | PaneEnrollment,
+  opens: () => SubscribeRequest | PaneEnrollment | LaunchRequest,
   read: (raw: unknown, wireBytes: number) => Refusal | null,
   onEnd: (end: StreamEnd) => void,
 ): FrameStream {
@@ -88,7 +92,7 @@ export function openStream(
     onEnd(why);
   };
   const sock = net.createConnection({ path: sockPath });
-  sock.once("connect", () => sock.write(encodeFrame(subscribe)));
+  sock.once("connect", () => sock.write(encodeFrame(opens())));
   sock.on(
     "data",
     makeFrameReader(

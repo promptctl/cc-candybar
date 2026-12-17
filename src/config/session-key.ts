@@ -9,6 +9,7 @@ import {
   EDIT_MODE_KEY,
   PLACEMENT_DRAFT_NS,
   isEditNamespaced,
+  isPreviewKey,
   isMenuStateKey,
   reservedNamespaceOf,
 } from "./reserved-names.js";
@@ -35,8 +36,8 @@ export function retiredSharedPick(key: string): string | undefined {
 //   but its own click arms it;
 // - viewer: which message the diagnostics viewer shows, which is the viewer's
 //   own and no menu's;
-// - record: the bar's own account of a click that failed, which no edit
-//   shapes, so none holds it and Back never restores it;
+// - record: the bar's own record of a click or animation. Back cannot
+//   replay a click and an open edit never holds it.
 // - pointer: what a click means on a surface that cannot deliver more than
 //   the plain one (src/config/click-mode.ts): the user's own, so no edit
 //   holds it, Back never restores it and undo never steps it;
@@ -73,6 +74,7 @@ export function sessionKeyKind(key: string): SessionKeyKind {
   if (key === DIAGNOSTICS_VIEWING) return { kind: "viewer" };
   if (
     key === CLICK_ERROR_KEY ||
+    isPreviewKey(key) ||
     key === SETTINGS_TRANSITION_KEY ||
     key === DEAL_TRANSITION_KEY
   )

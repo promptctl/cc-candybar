@@ -8,6 +8,7 @@ import {
 } from "../render/picture.js";
 import type { Section } from "../render/sections.js";
 import { measureBar } from "./geometry.js";
+import { motionContext } from "./paint.js";
 import { styleOf } from "./rows.js";
 import { sparks } from "./sparks.js";
 
@@ -21,7 +22,7 @@ export interface Projection {
 // [LAW:effects-at-boundaries] CanvasText and Canvas depend on the bar's
 // color scheme. The 2D context alone assumes a light page. Ask CSS for
 // both colors here, then use the same hex representation as xterm.
-function palette(bar: HTMLElement) {
+export function palette(bar: HTMLElement) {
   const canvas = bar.ownerDocument.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context)
@@ -39,15 +40,44 @@ function palette(bar: HTMLElement) {
   return { foreground: hex(color), background: hex(backgroundColor) };
 }
 
+// [LAW:one-source-of-truth] cloneNode leaves the bitmap blank. A meter
+// or activity light is part of the reading that breaks with the label.
+function copyDrawing(source: HTMLElement) {
+  const copy = source.cloneNode(true) as HTMLElement;
+  const canvases = source.querySelectorAll("canvas");
+  copy.querySelectorAll("canvas").forEach((canvas, i) => {
+    const original = canvases[i]!;
+    if (original.classList.contains("prism-wake")) return canvas.remove();
+    if (!canvas.width || !canvas.height) return;
+    const ink = motionContext(canvas);
+    if (!ink) throw Error("Cannot copy the live meter without a 2D canvas");
+    ink.drawImage(original, 0, 0);
+  });
+  return copy;
+}
+
 export function graphical(
   bar: HTMLElement,
   rows: Parameters<typeof pictureOf>[0],
 ): Projection | undefined {
   const picture = measureBar(bar, pictureOf(rows, palette(bar)));
   if (!picture) return;
-  const element = bar.cloneNode(true) as HTMLElement;
-  for (const canvas of element.querySelectorAll("canvas")) canvas.remove();
-  return { picture, element };
+  return { picture, element: copyDrawing(bar) };
+}
+
+// [LAW:single-enforcer] A moving join can already share a key with a
+// settled body. Only the body's arrival makes its controls live.
+export function settledBodies(frame: ImpactFrame) {
+  const settled = new Set<string | null>();
+  for (const { source, solid } of frame.faces) {
+    if (
+      source === "after" &&
+      solid.phase === "settled" &&
+      solid.section.glyphs.some((g) => g.part?.kind !== "join")
+    )
+      settled.add(solid.section.key);
+  }
+  return settled;
 }
 
 // CSS path() keeps a union of disjoint spans, with no cut through the air.
@@ -111,8 +141,8 @@ function letters(layer: HTMLElement, glyphs: readonly Glyph[]) {
 function faces(parent: HTMLElement, before: Projection, after: Projection) {
   const sources = { before: before.element, after: after.element };
   const resting = { before: plane(parent), after: plane(parent) };
-  resting.before.append(before.element.cloneNode(true));
-  resting.after.append(after.element.cloneNode(true));
+  resting.before.append(copyDrawing(before.element));
+  resting.after.append(copyDrawing(after.element));
   type Part =
     | { kind: "whole"; layer: HTMLElement }
     | {
@@ -144,7 +174,7 @@ function faces(parent: HTMLElement, before: Projection, after: Projection) {
             }
             if (part?.kind !== "whole") {
               const layer = plane(parent);
-              layer.append(sources[source].cloneNode(true));
+              layer.append(copyDrawing(sources[source]));
               layer.style.clipPath = clip(section.boxes);
               const first = section.boxes[0]!;
               layer.style.transformOrigin =
@@ -202,14 +232,32 @@ export function mountImpact(
     floor: view.y + view.h,
   });
   const root = plane(stage);
-  const paint = faces(plane(root), before, after);
+  const drawings = plane(root);
+  let paint = faces(drawings, before, after);
+  function refit(ms: number, next: Projection) {
+    change.refit(ms, next.picture);
+    if (!drawings.parentNode) return;
+    drawings.replaceChildren();
+    paint = faces(drawings, before, next);
+  }
   root.append(canvas);
-  function draw(frame: ImpactFrame) {
-    paint(frame);
+  function draw(frame: ImpactFrame, takeOver?: () => void) {
+    // [LAW:single-enforcer] The live host takes over once, while airborne
+    // light keeps cooling. A replay retains both drawings for seeking.
+    if (drawings.parentNode) {
+      if (takeOver && frame.whole === "after") {
+        drawings.remove();
+        takeOver();
+      } else paint(frame);
+    }
     air(frame);
   }
   return {
-    ...change,
+    get plan() {
+      return change.plan;
+    },
+    at: change.at,
+    refit,
     draw,
     remove: () => root.remove(),
   };

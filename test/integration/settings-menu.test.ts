@@ -409,7 +409,8 @@ describe("the menu's tabs lead its one line, one open at a time", () => {
       readonly children: readonly LayoutNode[];
     }): string[] =>
       line.children.flatMap((n: LayoutNode) => {
-        if (n.kind === "segment" && n.opens?.ref.key === TAB_KEY) {
+        if (n.kind === "container") return tabsOf(n);
+        if (n.opens?.ref.key === TAB_KEY) {
           for (const name of deepNames(n.opens.body)) note(name, n.name);
           return [n.name];
         }
@@ -596,7 +597,7 @@ describe("the menu in a config that declares no variables", () => {
     );
 
   test("loads, renders the door, and opens every disclosure without a ⚠", async () => {
-    const { config, render, click } = menuBar(BARE, EMPTY_DEFAULT);
+    const { config, render, click, clickWriting } = menuBar(BARE, EMPTY_DEFAULT);
     const keys = disclosureKeys(config);
     const first = textOf(render());
     expect(first).toContain(DOOR_GLYPH);
@@ -630,9 +631,19 @@ describe("the menu in a config that declares no variables", () => {
         frontier = true;
         break;
       }
+      // About temporarily replaces the tabs. Return once its branch is spent.
+      if (!frontier && textOf(render()).includes("About · Candybar")) {
+        await clickWriting(render(), `${SETTINGS_NS}about`, DISCLOSURE_CLOSED);
+        expect(textOf(render())).not.toContain("About · Candybar");
+        frontier = true;
+      }
     }
-    // The walk reached the menu's own disclosures, not just the door.
+    // The walk reached both views of the open door.
     expect([...opened].some((id) => id.startsWith(SETTINGS_ANCHOR))).toBe(true);
+    expect([...opened].some((id) => id.startsWith(TAB_KEY))).toBe(true);
+    expect(
+      [...opened].some((id) => id.startsWith(`${SETTINGS_NS}debug`)),
+    ).toBe(true);
     expect(opened.size).toBeGreaterThan(3);
   });
 

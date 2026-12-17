@@ -1,6 +1,7 @@
 import { eventually, testChanges } from "../helpers/test-end";
 import type { Behaviour } from "../../src/proc/spawner-fake";
 import type { SpawnedChild, Spawner } from "../../src/proc/spawner";
+import type { SpawnOptions } from "node:child_process";
 
 // A program a subject can start: what to hand `spawn`.
 export interface Program {
@@ -42,7 +43,10 @@ export function spawnerContract(name: string, make: () => Subject): void {
     afterEach(() => {
       // A hung child is ended by its group, as a launch ends it.
       for (const child of started.splice(0)) {
-        if (child.pid !== undefined) subject?.spawner.signalGroup(child.pid, "SIGKILL");
+        if (child.pid !== undefined) {
+          subject?.spawner.signalGroup(child.pid, "SIGKILL");
+          subject?.spawner.signalProcess(child.pid, "SIGKILL");
+        }
       }
     });
     let subject: Subject | undefined;
@@ -52,11 +56,15 @@ export function spawnerContract(name: string, make: () => Subject): void {
       return start(subject, subject.realise(behaviour));
     }
 
-    function start(s: Subject, program: Program): Watched {
-      const child = s.spawner.spawn(program.bin, program.args, {
+    function start(
+      s: Subject,
+      program: Program,
+      options: SpawnOptions = {
         detached: true,
         stdio: ["pipe", "pipe", "pipe"],
-      });
+      },
+    ): Watched {
+      const child = s.spawner.spawn(program.bin, program.args, options);
       started.push(child);
       const w: Watched = {
         child,
@@ -213,6 +221,28 @@ export function spawnerContract(name: string, make: () => Subject): void {
       expect(() => subject!.spawner.signalGroup(2_000_000_000, "SIGTERM")).not.toThrow();
       expect(subject.spawner.groupGone(2_000_000_000)).toBe(true);
       expect(subject.spawner.signalJob(2_000_000_000, "SIGTERM")).toBe(false);
+    });
+
+    test("a program started in its starter's group leads none, and a signal to it ends it, saying which", async () => {
+      subject = make();
+      const w = start(subject, subject.realise(hung()), {
+        detached: false,
+        stdio: "ignore",
+      });
+      await subject.advance?.(0);
+      const pid = w.child.pid!;
+      expect(w.exit).toBeNull();
+      expect(subject.spawner.signalJob(pid, 0)).toBe(false);
+      subject.spawner.signalProcess(pid, "SIGTERM");
+      await observed(w, "exit", () => w.exit !== null);
+      expect(w.exit).toEqual({ code: null, signal: "SIGTERM" });
+    });
+
+    test("a signal to a process that never was is no failure", () => {
+      subject = make();
+      expect(() =>
+        subject!.spawner.signalProcess(2_000_000_000, "SIGTERM"),
+      ).not.toThrow();
     });
 
     test("a program that does not exist has no pid, and says it is missing", async () => {

@@ -22,6 +22,12 @@ import {
 // `BACKSTOP_BOUNDS_READ` names.
 export const REQUEST_TIMEOUT_MS = 200;
 
+// A renderer-picker click waits through both phases of attachRelaunch.
+// The session's statusline keeps its own short request budget.
+export const PREPARE_ATTACH_MS = 16_000;
+export const RESTART_MS = 30_000;
+export const ATTACH_BUDGET_MS = PREPARE_ATTACH_MS + RESTART_MS;
+
 // [LAW:types-are-the-program] Whether the backstop still answers for a request
 // once its frame is read, by kind: the compiler names a kind added to the
 // protocol until it says. A kind it does not bound is held once read, answered
@@ -50,6 +56,9 @@ export const BACKSTOP_BOUNDS_READ: Readonly<Record<Request["kind"], boolean>> =
     shutdown: true,
     stats: true,
     click: false,
+    // A launch stands for its agent's whole life; its birth's turn is
+    // answered by nothing the client waits for.
+    launch: false,
     recording: false,
     debug: true,
   };

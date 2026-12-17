@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { recoil } from "../../src/render/response";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Files, Guide } from "../guide-api";
 import { openSession, type View } from "./session";
@@ -7,10 +8,13 @@ import { useHomepage, WindowBar } from "./homepage";
 import { Address, Project } from "./project";
 import { Pointer, useTour } from "./tour";
 import type { WorkspaceOptions } from "./terminal";
-import { Bar } from "./bar";
+import { ConsoleBar } from "./handoff";
 import type { openConsole } from "./console";
 import type { Player, Screen } from "./player";
 import { Engine, modelRequirement } from "./engine";
+
+// Afterglow's /health probe reports its state separately from the poll count.
+const recoveries = [{ name: "health", from: "running/503", to: "running/200", response: recoil }];
 
 interface Props extends WorkspaceOptions {
   player: Player;
@@ -34,6 +38,7 @@ export function Qwen({
   present,
 }: Props) {
   const site = useHomepage();
+  const [speed, setSpeed] = useState(1);
   const shell = useRef<ReturnType<typeof openConsole> | null>(null);
   const [folded, fold] = useState(false);
   const host = useRef<HTMLDivElement>(null);
@@ -108,6 +113,21 @@ export function Qwen({
   }, [site.home]);
   const yellow = site.home ? (site.hint ? "Hide hint" : "Show hint") : tour.control.label;
   const green = site.home ? "Exit full screen preview" : "Maximize preview";
+  const playback = (
+    <label className="switch-speed">
+      <span>Switch</span>
+      <select
+        aria-label="Renderer switch speed"
+        title="Renderer switch speed"
+        value={speed}
+        onChange={(event) => setSpeed(Number(event.target.value))}
+      >
+        <option value={1}>1×</option>
+        <option value={0.5}>½×</option>
+        <option value={0.25}>¼×</option>
+      </select>
+    </label>
+  );
   const navigate = (path: string) => session.current!.navigate(path);
   return (
     <dialog
@@ -181,6 +201,7 @@ export function Qwen({
             <Address page={view.page} navigate={navigate} />
           ) : (
             <>
+              {launched && playback}
               <span className="workspace-name">Qwen · Afterglow</span>
               <span className="model-note" role="status">
                 {launched && status}
@@ -201,7 +222,8 @@ export function Qwen({
             <div className={site.home ? "session-window floating" : "session-window"}>
               {site.home && (
                 <WindowBar name="terminal" fold={fold} folded={folded}>
-                  <span>Qwen · Afterglow</span>
+                  <span className="floating-name">Qwen · Afterglow</span>
+                  {playback}
                   <span className="model-note" role="status">
                     {status}
                   </span>
@@ -222,15 +244,11 @@ export function Qwen({
                     </p>
                   )}
                 </Target>
-                <div
-                  className={map?.display.window ? "bounds grid-links web-bar" : "bounds grid-links"}
-                  style={map?.style}
-                >
-                  {map && <Pointer>Candybar</Pointer>}
-                  {map && map.visible > 0 && !(site.home && folded) && (
-                    <Bar visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} />
-                  )}
-                </div>
+                {!(site.home && folded) && (
+                  <ConsoleBar map={map} player={player} speed={speed} responses={recoveries}>
+                    {map && <Pointer>Candybar</Pointer>}
+                  </ConsoleBar>
+                )}
               </div>
             </div>
           </div>

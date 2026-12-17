@@ -21,6 +21,7 @@ import {
 } from "./foundations/delivery.js";
 import { peerClosedPipe } from "../proc/pipe.js";
 import {
+  LAUNCH_HELD,
   PROTOCOL_VERSION,
   classifyInbound,
   makeFrameReader,
@@ -61,7 +62,9 @@ const OWES_NOTHING: Owed = { afterFlush: STAY_UP, settled: NOTHING_TO_SETTLE };
 //   verdict, the socket's one answer.
 // - `answered`: the socket's one answer is written: the reply (a refusal of
 //   a subscribe included), or the backstop's TIMEOUT.
-// - `streaming`: the session's subscription stands.
+// - `standing`: the connection stands for something until its peer closes
+//   it: a session's subscription, or a launched agent's life. `release` is
+//   what its close ends.
 // - `closed`: over, and nothing more is sent: the peer has gone, a url
 //   frame's click is done, or a stream was refused. `from` is the phase it ended in, so whether the
 //   deadline passed and whether a waiting client left stay readable.
@@ -71,7 +74,7 @@ type Open =
   | { readonly kind: "held" }
   | { readonly kind: "unattended"; readonly told: boolean }
   | { readonly kind: "answered"; readonly by: "reply" | "backstop" }
-  | { readonly kind: "streaming"; readonly unsubscribe: () => void };
+  | { readonly kind: "standing"; readonly release: () => void };
 type Phase = Open | { readonly kind: "closed"; readonly from: Open };
 
 // What happens to a connection, carrying the answer it would send.
@@ -91,7 +94,13 @@ type Event =
       readonly lane: Lane;
       readonly owner: PointerOwner | null;
     }
-  | { readonly kind: "attached"; readonly unsubscribe: () => void }
+  // `told` is what the connection says once it stands: a launch is told it is
+  // held, and a subscription's frames say it themselves.
+  | {
+      readonly kind: "attached";
+      readonly release: () => void;
+      readonly told: Reply | null;
+    }
   | { readonly kind: "close" };
 
 // What a step does besides moving the state.
@@ -111,15 +120,16 @@ type Act =
       readonly lane: Lane;
       readonly owner: PointerOwner | null;
     }
-  | { readonly kind: "unsubscribe"; readonly unsubscribe: () => void };
+  | { readonly kind: "release"; readonly release: () => void }
+  // Written without ending the connection, which stands on.
+  | { readonly kind: "tell"; readonly answer: Reply };
 
 type Step = readonly [Phase, Act];
 
-// A connection is in flight until it is over, or until it becomes a
-// subscription, which daemon-stats counts as one of `frameFeeds.subscribers`
-// instead.
+// A connection is in flight until it is over, or until it stands, which
+// daemon-stats counts as a subscriber or a launch instead.
 const inFlight = (p: Phase): boolean =>
-  p.kind !== "streaming" && p.kind !== "closed";
+  p.kind !== "standing" && p.kind !== "closed";
 
 // While the backstop is armed: an answer is owed under the deadline. `held`
 // and `unattended` are not armed: reading either disarms the backstop.
@@ -137,7 +147,7 @@ function lapsed(p: Phase): boolean {
     case "answering":
     case "held":
     case "unattended":
-    case "streaming":
+    case "standing":
       return false;
   }
 }
@@ -221,7 +231,7 @@ const STEP: {
       case "held":
       case "unattended":
       case "answered":
-      case "streaming":
+      case "standing":
       case "closed":
         return [p, NONE];
     }
@@ -245,7 +255,7 @@ const STEP: {
       case "awaiting":
       case "unattended":
       case "answered":
-      case "streaming":
+      case "standing":
         return [p, dropped(p, e.answer)];
     }
   },
@@ -273,7 +283,7 @@ const STEP: {
         ];
       case "awaiting":
       case "answered":
-      case "streaming":
+      case "standing":
       case "closed":
         return [p, dropped(p, e.answer)];
     }
@@ -290,7 +300,7 @@ const STEP: {
       case "answering":
       case "held":
         return [{ kind: "answered", by: "reply" }, write(e.answer)];
-      case "streaming":
+      case "standing":
         return [{ kind: "closed", from: p }, write(e.answer)];
       case "awaiting":
       case "unattended":
@@ -327,16 +337,22 @@ const STEP: {
         ],
   // The connection becomes the subscription only once it stands, so a
   // subscribe that throws stays answering, and is answered RENDER_FAILED.
+  // A launch is `held`, since nothing bounds its read, and stands the same
+  // way. One whose launcher hung up before it stood is released at once:
+  // its close is its end.
   attached: (p, e) =>
-    p.kind === "answering"
-      ? [{ kind: "streaming", unsubscribe: e.unsubscribe }, NONE]
-      : [p, { kind: "unsubscribe", unsubscribe: e.unsubscribe }],
+    p.kind === "answering" || p.kind === "held"
+      ? [
+          { kind: "standing", release: e.release },
+          e.told === null ? NONE : { kind: "tell", answer: e.told },
+        ]
+      : [p, { kind: "release", release: e.release }],
   close: (p) => {
     switch (p.kind) {
-      case "streaming":
+      case "standing":
         return [
           { kind: "closed", from: p },
-          { kind: "unsubscribe", unsubscribe: p.unsubscribe },
+          { kind: "release", release: p.release },
         ];
       case "awaiting":
       case "answering":
@@ -428,8 +444,11 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
         return attachPane(act.hello);
       case "attach":
         return attach(act.sessionId, act.lane, act.owner);
-      case "unsubscribe":
-        return act.unsubscribe();
+      case "release":
+        return act.release();
+      case "tell":
+        sock.write(act.answer.frame);
+        return;
       default: {
         const unperformed: never = act;
         throw new Error(`no act ${inspect(unperformed)}`);
@@ -509,6 +528,16 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
             return on({ kind: "replied", answer: r });
           case "pane-enroll":
             return on({ kind: "enroll", hello: r.hello });
+          // [LAW:single-enforcer] A launch stands on its connection as a
+          // subscription does: the close is its end.
+          // Told it is held, so its launcher knows the daemon took its
+          // birth rather than dropping before it read it.
+          case "launch":
+            return on({
+              kind: "attached",
+              release: r.release,
+              told: replyOf(LAUNCH_HELD),
+            });
           case "subscribe":
             return on({
               kind: "subscribe",
@@ -578,7 +607,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   // gets the newest one when its socket drains, never a backlog of stale ones.
   function attachPane(hello: PaneHello): void {
     const push = newestWins(sock);
-    const unsubscribe = daemon.enroll(hello, {
+    const release = daemon.enroll(hello, {
       disconnect: () => sock.destroy(),
       update: (placement, json, done) => {
         // The same coalesced write carries placement and the latest frame for
@@ -607,7 +636,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
           }),
         }),
     });
-    on({ kind: "attached", unsubscribe });
+    on({ kind: "attached", release, told: null });
   }
   function attach(
     sessionId: SessionId,
@@ -615,7 +644,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
     owner: PointerOwner | null,
   ): void {
     const push = newestWins(sock);
-    const unsubscribe = daemon.subscribe(sessionId, {
+    const release = daemon.subscribe(sessionId, {
       lane,
       owner,
       // [LAW:no-silent-failure] A frame that cannot be pushed (past the cap)
@@ -635,7 +664,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       drawing: () => true,
       display: { kind: "over-session" },
     });
-    on({ kind: "attached", unsubscribe });
+    on({ kind: "attached", release, told: null });
   }
 
   sock.on("data", makeFrameReader(receivedFrame, unparsed));

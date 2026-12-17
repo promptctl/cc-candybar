@@ -70,7 +70,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(first-1),"next lin!e");
       assert.equal(row(first-2),"❯ my draft");
       assert.equal(all().split("Boot ·").length,2);
-      const targets=hitMap(term,grid,narrow.display,first,new AbortController().signal);
+      const targets=hitMap(term,grid,narrow.display,first,()=>true);
       // [LAW:behavior-not-structure] A scrolled terminal still activates
       // the cell beside the prompt, even after the monitor repaints it.
       assert.equal(targets.style.top,first);
@@ -128,7 +128,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(reserved-1),"next lin!e");
       assert.ok(all().includes(trace));
       assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
-      const windowMap=hitMap(term,grid,web,reserved,new AbortController().signal);
+      const windowMap=hitMap(term,grid,web,reserved,()=>true);
       assert.equal(windowMap.cells,undefined);
       const refreshed={...web};
       const update=waitForFrame(display=>display===refreshed);
@@ -149,10 +149,15 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       await activate("🍫");
       await activate("look");
       await activate("renderer");
+      assert.equal(web.transitions,true);
+      assert.equal(web.destination,undefined);
       await activate("juiced statusline");
       const stream=await until("≤30 fps");
       assert.ok(!stream.window);
       assert.equal(web.current(),false);
+      assert.equal(web.destination,stream.lifetime);
+      assert.equal(stream.lifetime.aborted,false);
+      assert.equal(stream.transitions,true);
       assert.ok(stream.lines.length>narrow.display.lines.length,"the menu wraps");
       await activate("✖");
       const write=term.write.bind(term);
@@ -173,22 +178,49 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       healed.commit();
       assert.match(all(),/Test run finished\\n❯ my draft\\nnext lin!e/);
       assert.match(all(),/Tests · 4 pass · 0 fail/);
-      assert.ok(hitMap(term,grid,healed,line,new AbortController().signal).cells.boxes.size);
+      assert.ok(hitMap(term,grid,healed,line,()=>true).cells.boxes.size);
       assert.equal(buffer.cursorX,cursorBeforeSwitch);
       guide.showing(false);
       assert.equal(healed.current(),false);
+      assert.equal(healed.destination,undefined,"a hidden feed is not a renderer switch");
       guide.showing(true);
       const resumed=await until("4 pass");
       assert.ok(resumed.current() && !resumed.window);
       await activate("🍫");
       await activate("look");
       await activate("renderer");
-      await until(/WebKit window +Draw/);
+      const menu=await until(/WebKit window +Draw/);
+      // A delivered request does not prove it was displayed. Retire a real
+      // write, reverse again and give the obsolete parser its callback last.
+      let acknowledged=0;
+      const late={...menu,commit(){ acknowledged++;menu.commit() }};
+      flush=undefined;
+      term.write=(chunk,callback)=>{flush=()=>write(chunk,callback);term.write=write};
+      shell.draw({display:late,width:cols,time:null});
+      assert.ok(flush);
       await activate("WebKit window");
       const restoredBar=await draw();
       assert.ok(restoredBar.window,text(restoredBar));
       assert.equal(resumed.current(),false);
-      stream.commit(); // the previous write cannot reclaim the bar
+      assert.equal(resumed.destination,restoredBar.lifetime);
+      shell.draw({display:restoredBar,width:cols,time:null});
+      await activate("juiced statusline");
+      const reverse=await until("≤30 fps");
+      assert.equal(restoredBar.current(),false);
+      await activate("WebKit window");
+      const chosen=await draw();
+      assert.ok(chosen.window && chosen.current());
+      assert.equal(reverse.current(),false);
+      const final=waitForFrame(display=>display===chosen);
+      shell.draw({display:chosen,width:cols,time:null});
+      shell.draw({display:restoredBar,width:cols,time:null});
+      flush();
+      const footer=await final;
+      assert.equal(shell.committed,chosen);
+      assert.equal(acknowledged,0);
+      assert.equal(row(footer),"");
+      assert.equal(row(footer-1),"next lin!e");
+      assert.equal(buffer.cursorX,cursorBeforeSwitch);
       assert.ok((await draw()).window);
     } finally {
       shell.close();

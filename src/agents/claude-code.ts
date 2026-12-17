@@ -3,6 +3,7 @@
 // contract as Muse and Antigravity CLI, never a privileged branch in core code.
 
 import path from "path-browserify";
+import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import {
   CLAUDE_CONFIG_DIR_ENV,
   claudeConfigDir,
@@ -11,6 +12,7 @@ import {
 import { ok } from "../utils/outcome.js";
 import { CLAUDE_TRANSCRIPT_FORMAT } from "../utils/transcript-line.js";
 import { CLAUDE_PROMPT_DRIVER } from "../claude-input/prompt-screen.js";
+import { CLAUDE_RELAUNCH } from "./claude-code-relaunch.js";
 import {
   readContextWindow,
   readCostMetrics,
@@ -166,7 +168,7 @@ export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
 // and "Remote Control" hints render on their own right-aligned lines below
 // the bar and never overlap a statusline row. Measured against Claude Code
 // 2.1.332; re-measure if Claude Code's gutter changes.
-export const CLAUDE_STATUSLINE_RESERVE = 4;
+export const CLAUDE_STATUSLINE_RESERVE = 2 * CLAUDE_STATUSLINE_INSET;
 
 export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
   LaunchableAgent = {
@@ -187,7 +189,7 @@ export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
     privateFields: NO_PRIVATE_FIELDS,
     parse: (raw) => parseClaudeHook(raw),
   },
-  actions: { kind: "pane", driver: CLAUDE_PROMPT_DRIVER, attachRelaunch: true },
+  actions: { kind: "pane", driver: CLAUDE_PROMPT_DRIVER },
   // The host derives the client's `claudeConfigDir` hint from the same
   // environment, so the hint is this agent's data directory.
   dataDirOf: (_env, hints) => hints.claudeConfigDir,
@@ -208,12 +210,19 @@ export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
   contextWindow: 200_000,
   // `--resume` looks the session up among the transcripts of the directory
   // it was launched in, under the configuration directory it runs with, and
-  // does not restore the session's `--add-dir` directories.
+  // does not restore the session's `--add-dir` directories. `--session-id`
+  // starts a session under the id candybar chose, which must be a UUID.
   launch: {
     program: "claude",
     env: [],
     startArgs: [],
     resumeArgs: ["--resume"],
     addDirFlag: "--add-dir",
+    birth: {
+      by: "candybar",
+      idArgs: ["--session-id"],
+      idPattern: "^[\\da-fA-F]{8}(?:-[\\da-fA-F]{4}){3}-[\\da-fA-F]{12}$",
+      relaunch: CLAUDE_RELAUNCH,
+    },
   },
 };

@@ -3,6 +3,7 @@ import { SOURCE_PANE_CLOSED } from "./exit.js";
 import type { World } from "../host.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import { parseBarWindowArgv } from "./args.js";
+import { printedRows } from "../render/printed-statusline.js";
 import { WindowLayout } from "./layout.js";
 import { LayoutReads } from "./layout-reads.js";
 import { WindowIssues } from "./issues.js";
@@ -41,6 +42,7 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
   );
   const contentRows = observable.box(0);
   const tmuxRevision = observable.box(0);
+  let printed: ReturnType<typeof printedRows> = null;
   const attachment = observable.box(0);
   const geometry = observable.box<
     { clients: readonly Client[]; layout: PanelLayout } | undefined
@@ -76,12 +78,18 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
     open: () => !closed,
     read: async () => {
       const current = attachment.get();
+      const revision = tmuxRevision.get();
       const next = await layout.locate(
-        contentRows.get(),
+        contentRows.get() ? printed : null,
         target,
         new Map(observations),
       );
-      if (closed || current !== attachment.get()) return;
+      if (
+        closed ||
+        current !== attachment.get() ||
+        revision !== tmuxRevision.get()
+      )
+        return;
       target =
         next.selected ??
         next.clients.find(
@@ -129,6 +137,7 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
       runInAction(() => {
         switch (command.kind) {
           case "tmux":
+            printed = printedRows(command.footer ?? "");
             tmuxRevision.set(tmuxRevision.get() + 1);
             break;
           case "reset":

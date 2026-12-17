@@ -4,6 +4,7 @@
 import {
   SessionContinuity,
   continuityFacts,
+  type Arrival,
   type ProcessRecordSource,
 } from "../../src/daemon/session-continuity";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -28,19 +29,26 @@ const processes = (starts: Record<number, string | null>) => {
   return { continuity, reads, starts };
 };
 
-const none = (why: string) => ({ kind: "none", why });
-const continues = (session: typeof A) => ({ kind: "continues", session });
+const known: Arrival = { kind: "known" };
+const fresh = (why: Extract<Arrival, { kind: "fresh" }>["why"]): Arrival => ({
+  kind: "fresh",
+  why,
+});
+const continues = (session: typeof A): Arrival => ({
+  kind: "continues",
+  session,
+});
 
 test("a process that starts showing a session the host holds nothing of continues its last", () => {
   const { continuity, reads } = processes({ 7: "Mon" });
   expect(continuity.observe(A, processAt(7), true)).toEqual(
-    none("process-showed-none"),
+    fresh("process-showed-none"),
   );
   expect(continuity.observe(B, processAt(7), true)).toEqual(continues(A));
   // Every later request of the session is one lookup: the record is read
   // only when the process shows another session.
-  expect(continuity.observe(B, processAt(7), false)).toBeUndefined();
-  expect(continuity.observe(B, processAt(7), true)).toBeUndefined();
+  expect(continuity.observe(B, processAt(7), false)).toEqual(known);
+  expect(continuity.observe(B, processAt(7), true)).toEqual(known);
   expect(reads).toEqual([7, 7]);
 });
 
@@ -48,7 +56,7 @@ test("a session the host already holds something of continues nothing, and is wh
   const { continuity } = processes({ 7: "Mon" });
   continuity.observe(A, processAt(7), true);
   // `/resume` of a session kept from before.
-  expect(continuity.observe(B, processAt(7), false)).toBeUndefined();
+  expect(continuity.observe(B, processAt(7), false)).toEqual(known);
   expect(continuity.observe(sessionIdOf("c"), processAt(7), true)).toEqual(
     continues(B),
   );
@@ -72,7 +80,7 @@ test("another process's session is never continued", () => {
   const { continuity } = processes({ 7: "Mon", 8: "Mon" });
   continuity.observe(A, processAt(7), true);
   expect(continuity.observe(B, processAt(8), true)).toEqual(
-    none("process-showed-none"),
+    fresh("process-showed-none"),
   );
 });
 
@@ -81,7 +89,7 @@ test("a process id taken by a later process continues nothing of the one before"
   continuity.observe(A, processAt(7), true);
   starts[7] = "Tue";
   expect(continuity.observe(B, processAt(7), true)).toEqual(
-    none("process-id-reused"),
+    fresh("process-id-reused"),
   );
   // The later process is the one followed from here.
   expect(continuity.observe(sessionIdOf("c"), processAt(7), true)).toEqual(
@@ -108,8 +116,9 @@ test.each([
   (_, starts, source, why) => {
     const { continuity } = processes({ ...starts });
     continuity.observe(A, source, true);
+    expect(continuity.observe(A, source, false)).toEqual(known);
     expect(continuity.observe(sessionIdOf("c"), source, true)).toEqual(
-      none(why),
+      fresh(why),
     );
   },
 );
@@ -119,7 +128,7 @@ test("what the log says of a new session", () => {
     continuity: "continues",
     continues: "a",
   });
-  expect(continuityFacts({ kind: "none", why: "process-id-reused" })).toEqual({
+  expect(continuityFacts({ kind: "fresh", why: "process-id-reused" })).toEqual({
     continuity: "process-id-reused",
   });
 });

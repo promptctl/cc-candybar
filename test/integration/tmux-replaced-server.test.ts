@@ -133,7 +133,7 @@ describe("a hint's pane on a server that replaced its own", () => {
     const { first, second, launcher, accepted } = twoServers();
     const layoutOn = (hint: TmuxHint) => new WindowLayout(launcher, hint);
       expect(
-        await layoutOn(first).locate(1, undefined, new Map()),
+        await layoutOn(first).locate(null, undefined, new Map()),
       ).toMatchObject({
         closed: true,
         issue: expect.stringContaining(SERVER_REPLACED),
@@ -141,7 +141,7 @@ describe("a hint's pane on a server that replaced its own", () => {
       expect(accepted).toEqual([]);
     // The same layout on the server it is for reads the pane, not a closed one.
     expect(
-      await layoutOn(second).locate(1, undefined, new Map()),
+      await layoutOn(second).locate(null, undefined, new Map()),
     ).not.toHaveProperty("closed", true);
   });
 

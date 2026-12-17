@@ -3,6 +3,7 @@
 // returned, and answers the client with the one frame presented for it, in the
 // encoding the client asked for.
 
+import { inClaudePane, markStatusline } from "../render/printed-statusline.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -31,7 +32,7 @@ import type { SessionId } from "./foundations/session-id.js";
 import type { HeardPresent } from "./heard-frames.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
-import type { Continuity } from "./session-continuity.js";
+import type { Arrival } from "./session-continuity.js";
 import type { Rendered, Stated } from "./stated-troubles.js";
 
 interface Answering {
@@ -140,6 +141,14 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
 }
 
 type ContextNotice = Extract<Notification, { kind: "context" }>;
+// [LAW:single-enforcer] One startup decision for the first renderer, its
+// handoff and the request event. On the wire, no offer means no field.
+const ADMISSION: Record<Arrival["kind"], Pick<ContextNotice, "startup">> = {
+  known: {},
+  continues: {},
+  fresh: { startup: true },
+};
+
 type ContextNoticeOf = (
   facts: Pick<ContextNotice, "context" | "worldState">,
 ) => ContextNotice;
@@ -150,6 +159,65 @@ export type SelectedAfterContext = (
   result: HostTurn,
   contextNotice: ContextNoticeOf,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;
+
+// [LAW:no-ambient-temporal-coupling] How a new request reaches the collector,
+// for a statusline and a launch's birth alike: it is heard, so the session's
+// record is live, and then referenced until the returned release, so no sweep
+// retires the session while the request's turns run.
+export function requestedTurn(
+  collector: Pick<
+    Collector<CheckedRenderRequest>,
+    "requested" | "referenceSession"
+  >,
+  req: CheckedRenderRequest,
+  environment: SessionEnvironment,
+): () => void {
+  collector.requested(req, environment);
+  return collector.referenceSession(req.sighting.sessionId);
+}
+
+// [LAW:single-enforcer] Check for close in the mailbox slot. Teardown
+// could have begun closing the views while the context or draw waited.
+const unlessClosing =
+  (closing: AbortSignal, event: () => Notification) => (): Made =>
+    closing.aborted
+      ? failureOf(new DaemonClosing("render"))
+      : { kind: "event", event: event() };
+
+// [LAW:single-enforcer] A launch stops at the same context turn that
+// selects the renderer for a statusline's draw.
+export async function contextTurn(
+  host: RendererHost,
+  collector: Pick<Collector<CheckedRenderRequest>, "documentOf">,
+  closing: AbortSignal,
+  req: CheckedRenderRequest,
+  arrival: Arrival,
+  selectedAfterContext: SelectedAfterContext,
+): Promise<{ host: RendererHost; configured: HostTurn }> {
+  // [LAW:one-source-of-truth] A handoff reads live facts in the new
+  // renderer's slot, but the arrival belongs to the original request.
+  const contextNotice: ContextNoticeOf = (live) => ({
+    kind: "context",
+    ...live,
+    ...ADMISSION[arrival.kind],
+  });
+  const configured = await host.answer(
+    unlessClosing(closing, () =>
+      contextNotice({
+        context: req,
+        worldState: collector.documentOf(req.sighting.sessionId),
+      }),
+    ),
+  );
+  return !closing.aborted
+    ? selectedAfterContext(
+        req.sighting.sessionId,
+        host,
+        configured,
+        contextNotice,
+      )
+    : { host, configured };
+}
 
 export async function answerStatusline(
   host: RendererHost,
@@ -162,11 +230,11 @@ export async function answerStatusline(
   // The daemon's close, which refuses the request's turns.
   closing: AbortSignal,
   locate: Locate,
-  arrived: CheckedRenderRequest,
+  request: CheckedRenderRequest,
   environment: SessionEnvironment,
   id: RequestId,
-  request: {
-    readonly continuity?: Continuity;
+  arrival: Arrival,
+  recipient: {
     // When the client hangs up, on the monotonic clock; nothing for a client
     // that states no deadline.
     readonly clientEndsAt: number | null;
@@ -175,7 +243,7 @@ export async function answerStatusline(
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
 ): Promise<StatuslineAnswer> {
-  const { req, error: checkoutError } = located(arrived, locate);
+  const { req, error: checkoutError } = located(request, locate);
   const session = req.sighting.sessionId;
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
@@ -222,19 +290,10 @@ export async function answerStatusline(
   }
 
   async function answered(): Promise<StatuslineAnswer> {
-    // [LAW:single-enforcer] Each of the request's events is made as its slot
-    // comes, so its contents are read then, not when the request arrived, and
-    // none is made once the daemon's close has begun: the teardown is closing
-    // the views it would open or draw into.
-    const unlessClosing = (event: () => Notification) => (): Made =>
-      closing.aborted
-        ? failureOf(new DaemonClosing("render"))
-        : { kind: "event", event: event() };
-    const abandoned = (): boolean => !closing.aborted && request.gone();
-    collector.requested(req, environment);
-    // [LAW:no-ambient-temporal-coupling] The request references its session from its
-    // context to its answer, draw included, so no sweep retires it between.
-    const release = collector.referenceSession(session);
+    const abandoned = (): boolean => !closing.aborted && recipient.gone();
+    // The request references its session from its context to its answer,
+    // draw included.
+    const release = requestedTurn(collector, req, environment);
     let configured: HostTurn;
     // [LAW:types-are-the-program] Every present a turn returned, in its order,
     // is performed or refused: the first statusline frame for this request is
@@ -276,7 +335,11 @@ export async function answerStatusline(
     // reply has a recipient, and the frame it presents is the request's answer.
     // A draw that presents nothing, or threw, ends the request with its cause.
     const drawOnce = async (): Promise<Ending> => {
-      const draw = unlessClosing(() => ({ kind: "request", id, context: req }));
+      const draw = unlessClosing(closing, () => ({
+        kind: "request",
+        id,
+        context: req,
+      }));
       // [LAW:no-ambient-temporal-coupling] Admit the draw only while the reply
       // has a recipient. A closure or deadline can land while the mailbox is
       // serving something else.
@@ -307,34 +370,20 @@ export async function answerStatusline(
       // the session's view included, moves what the draw reads. The world state
       // is read when the context's slot comes up, not when the request arrives,
       // so an input that lands between the two cannot leave an older document.
-      // [LAW:single-enforcer] This arrival's continuity decides startup.
-      // A renderer handoff uses the same offer with its current live facts.
-      const fresh = request.continuity?.kind === "none";
-      const contextNotice: ContextNoticeOf = (live) => ({
-        kind: "context",
-        ...live,
-        ...(fresh && { startup: true as const }),
-      });
-      const context = unlessClosing(() =>
-        contextNotice({
-          context: req,
-          worldState: collector.documentOf(session),
-        }),
-      );
-      configured = await host.answer(context);
-      if (!closing.aborted) {
-        ({ host, configured } = await selectedAfterContext(
-          session,
-          host,
-          configured,
-          contextNotice,
-        ));
-      }
+      ({ host, configured } = await contextTurn(
+        host,
+        collector,
+        closing,
+        req,
+        arrival,
+        selectedAfterContext,
+      ));
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says
       // what the context was, whether or not a request turn runs after it.
       recorded(facts, configured);
-      if (fresh) noteFacts(facts, { terminalStartup: "eligible" });
+      if (ADMISSION[arrival.kind].startup)
+        noteFacts(facts, { terminalStartup: "eligible" });
       if (configured.kind === "threw") {
         noteFacts(facts, { renderer: host.name });
         return failed(
@@ -359,9 +408,9 @@ export async function answerStatusline(
       // session, including panes. Only the draw belongs to the connection that
       // asked for the reply.
       const leftUntilClient =
-        request.clientEndsAt === null
+        recipient.clientEndsAt === null
           ? "-"
-          : `${Math.round(request.clientEndsAt - clock.monotonic())}ms`;
+          : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
       noteFacts(facts, {
         deadline: `${req.deadline.kind}:${leftUntilClient}`,
       });
@@ -423,8 +472,11 @@ export async function answerStatusline(
     try {
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
+      const frame = publish(presented.frame, { renderer: host.name, session });
       resp = RENDER_ANSWERS[req.encoding](
-        publish(presented.frame, { renderer: host.name, session }),
+        req.encoding === "ansi" && inClaudePane(req)
+          ? markStatusline(frame, "poll")
+          : frame,
       );
     } catch (e) {
       const failure = failureOf(e);

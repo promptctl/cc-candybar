@@ -1,6 +1,7 @@
 import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import { sessionIdOf } from "../daemon/foundations/session-id.js";
 import { rendererPeer } from "../renderer-interface/line-peer.js";
+import { transitions } from "../render/frame.js";
 import { panelRows } from "../bar-window/panel-rows.js";
 import { type Instant, type Tick, type Readings } from "../utils/instant.js";
 import {
@@ -85,7 +86,13 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
             }
             for (const session of affected) {
               try {
-                ports.changed(session);
+                // Freeze the displayed rows before a refresh can restore the
+                // semantic DOM, even if the host control pipe is still busy.
+                ports.changed(
+                  session,
+                  result.subscriptions.lanes[sessionIdOf(session)]?.lane ===
+                    "statusline",
+                );
               } catch (error) {
                 ports.warn(
                   `Could not schedule panel ${session}: ${String(error)}`,
@@ -118,6 +125,8 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
       const anchor = last;
       const frame = draw?.frame;
       return {
+        transitions: frame?.[transitions] === true,
+        preview: draw?.preview,
         nextChangeMs:
           frame && readings
             ? Math.max(0, (frame.nextChange - readings.at) * 1000)

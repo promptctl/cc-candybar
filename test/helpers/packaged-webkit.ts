@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { until } from "../../scripts/lib/until";
 import { eventually } from "./test-end";
 import { sendDaemonRequest } from "./daemon-request";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
@@ -12,13 +11,10 @@ import {
   RUNTIME_MANIFEST,
 } from "../../src/install/renderer-asset";
 
-// [LAW:effects-at-boundaries] Leave desktop smoke tests out of local Jest,
-// even when reproducing CI with its capture paths and a prebuilt helper.
-// TestDisplay.swift also enforces isolation for standalone native launches.
-export const testOnHostedMac =
-  process.platform === "darwin" &&
-  process.env.GITHUB_ACTIONS === "true" &&
-  process.env.RUNNER_ENVIRONMENT === "github-hosted"
+// [LAW:effects-at-boundaries] Only pnpm test:webkit opts into covering the
+// desktop. TestDisplay.swift checks the same opt-in at native entry points.
+export const testWithVisiblePanels =
+  process.platform === "darwin" && process.env.CANDYBAR_VISIBLE_PANEL_TESTS === "1"
     ? test
     : test.skip;
 
@@ -61,8 +57,7 @@ function parseProbeReply(json: string): ProbeReply {
     throw new Error("the WebKit probe response has no request ID");
   if (typeof record.error === "string")
     return { id: record.id, kind: "error", error: record.error };
-  if (record.missing === true)
-    return { id: record.id, kind: "missing" };
+  if (record.missing === true) return { id: record.id, kind: "missing" };
   if (Object.prototype.hasOwnProperty.call(record, "value"))
     return { id: record.id, kind: "value", value: record.value };
   throw new Error("the WebKit probe response has no result");
@@ -124,19 +119,22 @@ export function stagePanel(root: string, extraProbe = "") {
       | "opener"
       | "child"
       | TestTerminalPlacement,
-    budgetMs = 5000,
   ): Promise<unknown> => {
     let value: unknown;
     const probeOperation =
-      typeof operation === "object" ? "placeTerminal" : operation ?? "opener";
+      typeof operation === "object" ? "placeTerminal" : (operation ?? "opener");
     // [LAW:effects-at-boundaries] The hidden child may suspend evaluation; run JavaScript reads in the opener and pass child-realm objects explicitly.
     const probeScript =
       probeOperation === "opener"
         ? `const opener=globalThis;const attachment=opener.testAttachments.get(marker)?.attachment;const window=Array.from(opener.testChildWindows.entries()).find(([id,child])=>!child.closed&&(id===attachment||child.document.body?.textContent.includes(marker)))?.[1];if(!window)return "__CANDYBAR_PROBE_MISSING__";const document=window.document;const webkit=window.webkit;const PointerEvent=window.PointerEvent;const MouseEvent=window.MouseEvent;const Event=window.Event;const getComputedStyle=window.getComputedStyle.bind(window);${script}`
         : probeOperation === "child"
           ? `const opener=window.opener;${script}`
-        : script;
-    await until(
+          : script;
+    // [LAW:no-ambient-temporal-coupling] The fixture answers when WebKit does,
+    // which a child's replacement after its content process ends can hold
+    // past any budget a test could name: both waits end at the answer or at
+    // the test's end.
+    await eventually(
       async () => {
         const request = path.join(assets, "probe.json"),
           reply = path.join(assets, "reply.json");
@@ -153,7 +151,7 @@ export function stagePanel(root: string, extraProbe = "") {
         );
         fs.renameSync(request + ".new", request);
         let result: ProbeReply | undefined;
-        await until(
+        await eventually(
           () => {
             if (!fs.existsSync(reply)) return false;
             const received = parseProbeReply(fs.readFileSync(reply, "utf8"));
@@ -167,10 +165,10 @@ export function stagePanel(root: string, extraProbe = "") {
             return true;
           },
           () => `the WebKit ${probeOperation} probe to answer ${marker}`,
-          budgetMs,
         );
         const response = result;
-        if (!response) throw new Error("the WebKit probe answered without a response");
+        if (!response)
+          throw new Error("the WebKit probe answered without a response");
         switch (response.kind) {
           case "error":
             throw new Error(response.error);
@@ -182,8 +180,8 @@ export function stagePanel(root: string, extraProbe = "") {
         }
         throw new Error("the WebKit probe returned an unsupported reply case");
       },
-      () => `an attached WebKit child for ${probeOperation} containing ${marker}`,
-      budgetMs + 5000,
+      () =>
+        `an attached WebKit child for ${probeOperation} containing ${marker}`,
     );
     return value;
   };

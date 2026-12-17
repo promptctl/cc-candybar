@@ -1,6 +1,14 @@
 import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
 import type { AgentLaunch } from "../../src/agents/types";
-import { resumeLineOf, type LaunchedSession } from "../../src/agents/launch";
+import {
+  freshLaunchOf,
+  launchableOf,
+  resumeLineOf,
+  type LaunchedSession,
+} from "../../src/agents/launch";
+import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
+import { shellCommandLine } from "../../src/agent-command";
+import { ok } from "../../src/utils/outcome";
 import { MUSE_AGENT_DEF } from "../../src/agents/muse";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
@@ -97,5 +105,46 @@ describe("the resume command of an agent's launch facts", () => {
   test("offers none for an agent cc-candybar cannot start", () => {
     expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", null))).toBeNull();
     expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", "s"))).toBeNull();
+  });
+});
+
+describe("what an agent's launch starts it with, and the session it names at birth", () => {
+  const place = { projectDir: "/p", addedDirs: ["/lib"] };
+
+  const CHOSEN = "0f6a1c2e-6b1d-4a7e-9c3b-2d5e8f4a1b6c";
+
+  test("Claude Code starts under the id candybar chose and names its launch, and its session is that id", () => {
+    const fresh = freshLaunchOf(CLAUDE_CODE_AGENT, place, "/c", CHOSEN, "launch-1");
+    expect(shellCommandLine(fresh.command)).toBe(
+      `cd /p && CLAUDE_CONFIG_DIR=/c CC_CANDYBAR_LAUNCH_ID=launch-1 claude --session-id ${CHOSEN} --add-dir /lib`,
+    );
+    expect(fresh.sessionOf(4242)).toBe(CHOSEN);
+  });
+
+  test("an agent that cannot start under the id candybar minted is refused before anything runs", () => {
+    expect(() =>
+      freshLaunchOf(CLAUDE_CODE_AGENT, place, "/c", "chosen-id", "launch-1"),
+    ).toThrow('claude does not start under the session id "chosen-id"');
+  });
+
+  test("Antigravity CLI starts afresh, and its session is the one its hook names by its process", () => {
+    const agy = launchableOf(ANTIGRAVITY_AGENT_DEF);
+    if (agy === null) throw new Error("Antigravity CLI states no launch");
+    const fresh = freshLaunchOf(
+      agy,
+      place,
+      "/a",
+      "chosen-id",
+      "launch-1",
+    );
+    expect(shellCommandLine(fresh.command)).toBe(
+      "cd /p && ANTIGRAVITY_APP_DATA_DIR=/a CC_CANDYBAR_LAUNCH_ID=launch-1 agy --add-dir /lib",
+    );
+    const sid = fresh.sessionOf(4242);
+    // The id the agent's own pending tick from that process names.
+    const parsed = ANTIGRAVITY_AGENT_DEF.hook.parse({ session_id: "" }, 4242);
+    expect(parsed.identity).toEqual(
+      ok({ rawId: sid, conversation: "pending" }),
+    );
   });
 });

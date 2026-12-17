@@ -104,8 +104,11 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment over Clau
     });
   visible(a);
   visible(b);
-  const locate = (preferred = a, rows = 2) =>
-    layout.locate(rows, preferred, observations);
+  const locate = (preferred = a, rows = 2, top = 23 - rows) =>
+    layout.locate(rows ? {via:"poll", top,rows} : null, preferred, observations);
+  // The same pane and panel size can appear at any transcript position.
+  expect((await locate(a, 2, 6)).layout).toMatchObject({placement:"inset",row:6,height:2});
+  expect((await locate(a, 2, 23)).layout.placement).toBe("hidden");
   expect((await locate()).selected).toEqual(a);
   hidden(a);
   expect((await locate()).selected).toEqual(b);
@@ -162,9 +165,8 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment over Clau
   attached = [];
   expect((await locate(b)).selected).toBeUndefined();
   attached = [b];
-  // Content taller than the statusline Claude Code shows in 24 rows is cut
-  // to the seven it shows.
-  expect((await locate(b, 50)).layout).toMatchObject({
+  // Claude printed seven rows even when the graphical menu can show more.
+  expect((await locate(b, 7)).layout).toMatchObject({
     placement: "inset",
     row: 16,
     height: 7,
@@ -172,7 +174,7 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment over Clau
   // A modal scrollbar occupies a text column inside the same tile, and the
   // statusline is drawn in the text columns.
   textColumns = 79;
-  expect((await locate(b, 50)).layout).toMatchObject({ width: 79, height: 7 });
+  expect((await locate(b, 7)).layout).toMatchObject({ width: 79, height: 7 });
   textColumns = 80;
   observations.set(clientKey(b), {
     kind: "availability",
@@ -181,7 +183,7 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment over Clau
     columns: 79,
     rows: 24,
   });
-  const outside = await locate(b, 50);
+  const outside = await locate(b, 7);
   expect(outside.layout.placement).toBe("hidden");
   expect(outside.issue).toMatch(/outside the terminal viewport/);
   visible(b);
@@ -208,7 +210,7 @@ test("closing the last source retires the follower when the tmux server exits", 
     },
     target,
   );
-  expect(await layout.locate(2, undefined, new Map())).toEqual({
+  expect(await layout.locate(null, undefined, new Map())).toEqual({
     clients: [],
     layout: { kind: "layout", placement: "hidden" },
     closed: true,

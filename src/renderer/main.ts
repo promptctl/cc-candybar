@@ -600,8 +600,13 @@ export function mainRenderer(
       parts.renderCache.prune(new Set(next.plan.configs.map(originKey)));
       pruneOwed = false;
     }
-    if (next !== observed || (event.kind === "context" && event.startup))
+    if (next !== observed || (event.kind === "context" && event.startup)) {
+      parts.worldStates.previews.discardMoved(
+        subscriptions.lanes,
+        next.plan.lanes,
+      );
       parts.worldStates.selectStartupLanes(next.plan.lanes);
+    }
     observed = next;
     subscriptions = next.plan;
   };
@@ -939,6 +944,8 @@ function build(
     windowFrame(parts, session, readings, pointer),
   );
   const verbCtx: DaemonVerbContext = {
+    preview: (session, id, rate) =>
+      worldStates.previews.play(session, id, rate),
     tick: () => time.tick,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),

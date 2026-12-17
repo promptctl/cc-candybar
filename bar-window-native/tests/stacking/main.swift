@@ -1,8 +1,8 @@
 import AppKit
 
-// Run with bar-window-native/check.sh --window-server. The fixture and both
-// helpers are nonactivating. No terminal, Accessibility grant or input is used.
-TestDisplay.requireIsolated()
+// Run with pnpm test:webkit. The fixture and both helpers are nonactivating.
+// No terminal, Accessibility grant or input is used.
+TestDisplay.requireOptIn()
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 

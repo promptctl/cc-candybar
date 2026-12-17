@@ -1,3 +1,4 @@
+import { overlaid } from "./proc/launcher.js";
 import { shellWord } from "./shell-word.js";
 
 // What starts a coding agent: the directory it starts in, its variables —
@@ -25,4 +26,14 @@ export function shellCommandLine(command: AgentCommand): string {
   );
   const words = [...set, ...[command.program, ...command.args].map(shellWord)];
   return `cd ${shellWord(command.dir)} && ${words.join(" ")}`;
+}
+
+// The environment a command runs in over the one it is started from: each
+// variable the command sets, set, and each it unsets, gone.
+// [LAW:single-enforcer] Applied by the launcher's one overlay rule.
+export function environmentOf(
+  command: Pick<AgentCommand, "env">,
+  base: Readonly<Record<string, string>>,
+): Record<string, string> {
+  return overlaid(base, command.env);
 }

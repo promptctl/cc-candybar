@@ -13,6 +13,7 @@ import {
   type PrState,
 } from "../../src/segments/git";
 import type { LaunchResult } from "../../src/proc/launcher";
+import { spawnErrored } from "../../src/proc/launch";
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
 
 const okResult = (stdout: string): LaunchResult => ({
@@ -23,7 +24,7 @@ const okResult = (stdout: string): LaunchResult => ({
 });
 
 const failResult = (
-  reason: "non-zero" | "spawn-error" | "timeout" | "signal" | "rate-limited",
+  reason: "non-zero" | "timeout" | "signal" | "rate-limited",
   stderr = "",
   error?: string,
 ): LaunchResult => ({
@@ -124,15 +125,41 @@ describe("classifyForgePr (github)", () => {
   });
 
   test("gh not installed (ENOENT spawn-error) → absent, not failed", () => {
-    expect(classify(failResult("spawn-error", "", "spawn gh ENOENT"))).toEqual({
+    expect(
+      classify(spawnErrored({ kind: "not-found", program: "gh" })),
+    ).toEqual({
       kind: "absent",
     });
+  });
+
+  test("a lookup in a directory that is gone (no-directory spawn-error) → absent", () => {
+    // A deleted checkout has no PR to show, as a missing CLI has none.
+    expect(
+      classify(
+        spawnErrored({
+          kind: "no-directory",
+          dir: "/gone",
+          problem: "does not exist",
+        }),
+      ),
+    ).toEqual({ kind: "absent" });
+  });
+
+  test("a lookup in a checkout that refuses entry (directory-denied spawn-error) → failed (visible)", () => {
+    // [LAW:no-silent-failure] A checkout that is there and cannot be entered
+    // is a permission problem the person can fix, never "no PR".
+    const r = classify(
+      spawnErrored({ kind: "directory-denied", dir: "/locked", code: "EACCES" }),
+    );
+    expect(r.kind).toBe("failed");
   });
 
   test("gh present but unlaunchable (EACCES spawn-error) → failed (visible)", () => {
     // [LAW:no-silent-failure] Only a MISSING binary is absent; a CLI that
     // exists but can't launch is a real failure, not "no PR".
-    const r = classify(failResult("spawn-error", "", "spawn gh EACCES"));
+    const r = classify(
+      spawnErrored({ kind: "not-runnable", program: "gh", code: "EACCES" }),
+    );
     expect(r.kind).toBe("failed");
     if (r.kind === "failed") expect(r.reason).toMatch(/gh pr view/);
   });

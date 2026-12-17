@@ -292,10 +292,7 @@ it("applies the bound directory and environment after command reuse, then overla
     expect(env.KEPT).toBeUndefined();
     const native = handed.find(({ bin }) => bin === process.execPath);
     expect(native?.cwd).toBe(scratch);
-    expect(native?.env).toStrictEqual({
-      KEEP: "supplied",
-      REMOVE: undefined,
-      ADD: "after",
-    });
+    // An unset variable is not handed to the child at all.
+    expect(native?.env).toStrictEqual({ KEEP: "supplied", ADD: "after" });
     expect(supplied).toEqual({ KEEP: "supplied", REMOVE: "before" });
   }));

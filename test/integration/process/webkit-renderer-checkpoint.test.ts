@@ -11,7 +11,7 @@ import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { paneSessionRecord } from "../../helpers/pane-session-record";
 import {
   stagePanelWithCover,
-  testOnHostedMac,
+  testWithVisiblePanels,
   windowStats,
   type TestTerminalPlacement,
 } from "../../helpers/packaged-webkit";
@@ -38,13 +38,13 @@ interface Geometry {
   terminalTop: number;
 }
 
-testOnHostedMac(
+testWithVisiblePanels(
   "the fitted window follows its terminal while a separate shell keeps receiving fresh status",
   async () => {
     const root = testDir("ccb-checkpoint-");
     const evidence = process.env.CANDYBAR_CHECKPOINT_DIR ?? root;
     fs.mkdirSync(evidence, { recursive: true });
-    const { bundle, assets, probe } = stagePanelWithCover(
+    const { bundle, probe } = stagePanelWithCover(
       root,
       sessionProbe("window-session") +
         "\nCandybarSession.captureWindowSession();",
@@ -384,9 +384,6 @@ testOnHostedMac(
       }, "bound WebKit reports unavailability");
       await status("GUI unavailable", { generation });
       expect(await owner("checkpoint-ssh")).toBe(remotePid);
-      // [LAW:verifiable-goals] The replacement needs a presentable surface
-      // for its recording. The normal-level cover check is already complete.
-      fs.writeFileSync(path.join(assets, "fixture-terminal-frontmost"), "");
       fs.renameSync(executable + ".held", executable);
       await eventually(async () => {
         try {

@@ -1,6 +1,8 @@
 #!/bin/sh
 # An unchanged helper keeps its Accessibility identity on updates.
 set -eu
+# Hash and compile the Swift sources in the same order on build and release hosts.
+export LC_ALL=C
 out="${1:?usage: build.sh <output-binary>}"
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$(dirname "$out")"

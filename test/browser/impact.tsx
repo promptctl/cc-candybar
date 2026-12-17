@@ -1,6 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
+import { windowRows } from "../../site/ui/presentation";
 import { Bar } from "../../site/ui/bar";
 import { openConsole } from "../../site/ui/console";
 import { Player } from "../../site/ui/player";
@@ -76,11 +77,7 @@ export async function fitted(
     );
     flushSync(() => root.render(<Bar display={display} player={player} />));
     const live = host.querySelector<HTMLElement>(".bar")!;
-    const projection = graphical(
-      live,
-      display.window.painted ??
-        display.lines.map((line) => ({ runs: line.flatMap((c) => c.runs) })),
-    );
+    const projection = graphical(live, windowRows(display));
     if (!projection) throw Error("Graphical fit failed");
     return {
       projection,
@@ -110,11 +107,9 @@ export async function fitted(
     (map) => {
       if (map?.display !== display) return;
       if (!map.cells) return ready.reject(Error("No displayed Juiced rows"));
-      const { project } = map.cells;
-      void project().then((projection) => {
-        if (projection)
-          ready.resolve({ visible: map.visible, project, projection });
-      }, ready.reject);
+      const projection = map.cells.project();
+      if (!projection) return ready.reject(Error("Juiced paint expired"));
+      ready.resolve({ visible: map.visible, project: map.cells.project, projection });
     },
   );
   shell.begin();
@@ -329,9 +324,8 @@ export async function probe(guide: Guide) {
   play(web, terminal, toJuiced);
   play(terminal, web, fromJuiced);
   if (!terminal.project) throw Error("Expected actual Juiced rows");
-  const pending = terminal.project();
   for (const endpoint of [web, other, terminal]) endpoint.remove();
-  if (await pending)
+  if (terminal.project())
     throw Error("Disposed terminal published an obsolete projection");
   stage.remove();
 }

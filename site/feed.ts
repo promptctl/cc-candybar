@@ -4,7 +4,8 @@ import { sameOrigins } from "./inspect";
 import type { ServedDaemon } from "../src/daemon/daemon";
 import type { Subscriber } from "../src/daemon/frame-feed";
 import type { SessionId } from "../src/daemon/foundations/session-id";
-import type { Response } from "../src/daemon/foundations/protocol";
+import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
+import type { OwnerFacts, Response } from "../src/daemon/foundations/protocol";
 import type { Frame } from "../src/render/frame";
 
 interface Picture {
@@ -18,6 +19,7 @@ export function followTerminal(
   daemon: Pick<ServedDaemon, "subscribe">,
   session: SessionId,
   changed: () => void,
+  report: (owner: OwnerFacts) => Promise<unknown>,
 ) {
   let active = true;
   let latest: Picture | Error | undefined;
@@ -44,10 +46,13 @@ export function followTerminal(
     else changed();
   }
 
+  // The browser can place controls over the actual cells. Its pointer
+  // belongs to this subscription for exactly as long as those cells do.
+  const id = crypto.randomUUID();
   const leave = daemon.subscribe(session, {
     sameCells: sameOrigins,
     lane: "statusline",
-    owner: null,
+    owner: { id, pointer: { gestures: WINDOW_GESTURES, hover: null } },
     drawing: () => active,
     display: { kind: "placed", shown: () => active },
     refused: ({ error }) => offer(new Error(error)),
@@ -86,6 +91,9 @@ export function followTerminal(
   });
 
   return {
+    async hover(action: string | null) {
+      if (active) await report({ id, gestures: [...WINDOW_GESTURES], hover: action });
+    },
     async read() {
       await ready;
       if (!active) return;

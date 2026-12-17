@@ -48,7 +48,9 @@ import {
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
-import { standIn, type Frame } from "../render/frame.js";
+import { partOf } from "../render/part.js";
+import { inClaudePane } from "../render/printed-statusline.js";
+import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
   renderWidth,
@@ -61,6 +63,8 @@ import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
 import type { WorldStates } from "./world-states.js";
 import { startupViewOf } from "./terminal-startup.js";
+import type { WindowPreview } from "../render/animation-examples.js";
+import { PACKAGE_VERSION } from "../version.js";
 import { isPending } from "../utils/outcome.js";
 import {
   declaredLane,
@@ -187,6 +191,7 @@ export function windowFrame(
   pointer: Pointer,
 ): {
   frame: Frame;
+  preview?: WindowPreview;
   sample?: SceneSample;
   commit(shown?: (events: readonly DaemonEvent[]) => void): void;
 } | null {
@@ -210,6 +215,7 @@ export function windowFrame(
     const order = parts.renderCache.presentations.nextOrder();
     return {
       frame: drawn.body,
+      preview: drawn.preview,
       sample,
       // The panel accepts the frame after this draw returns. A new clock
       // checkpoint can wake the feed, which reads the accepted frame's tick.
@@ -272,6 +278,20 @@ export function renderFrame(
         receipt,
         bar,
         handoff,
+        ...(declared.lane === "statusline" &&
+          inClaudePane(setup.req) && {
+            terminal: {
+              transitions: statusline[transitions] === true,
+              parts: statusline.rows.map((row) =>
+                row.runs.map((run) => {
+                  const part = partOf(run);
+                  return part?.kind === "body"
+                    ? { kind: part.kind, key: part.key }
+                    : (part ?? null);
+                }),
+              ),
+            },
+          }),
         displayedEvents: eventsShown,
       },
       evaluated,
@@ -903,7 +923,9 @@ export function drawRender(
   const projected = {
     ...inForceInputs(current),
     diagnostics: diagnosticsProjection(diagnostics),
-    drawing,
+    // [LAW:one-source-of-truth] About names the runtime drawing this bar.
+    // A configured renderer can still be waiting for its subscriber.
+    drawing: { ...drawing, renderer: drawnBy, version: PACKAGE_VERSION },
     feeds,
     ...pointerFacts(pointer, mode, sessionState.get(sessionId, HOVER_KEY)),
     ...instantFacts(document.builtins, at, view.registry.calendar),
@@ -1061,15 +1083,27 @@ export function drawRender(
     );
   const live = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
   const lane = RENDERERS[drawnBy].lane;
-  const { frame: body, change: startup } = parts.worldStates.sampleStartup(
+  const visible = lane !== null && feeds[lane].shown;
+  const preview = parts.worldStates.previews.draw(
     sessionId,
     live,
-    startupViewOf(drawing, current.transitions, {
-      visible: lane !== null && feeds[lane].shown,
-      covered: Boolean(panel),
-    }),
+    drawing,
+    lane,
+    !panel &&
+      ((drawing.by === "feed" && drawing.surface === "window") || visible),
     readings,
   );
+  const { frame: body, change: startup } = preview
+    ? { frame: preview.frame, change: undefined }
+    : parts.worldStates.sampleStartup(
+        sessionId,
+        live,
+        startupViewOf(drawing, current.transitions, {
+          visible,
+          covered: Boolean(panel),
+        }),
+        readings,
+      );
   const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its
   // plus-joined names. A still selection has no loop clock.
@@ -1168,7 +1202,7 @@ export function drawRender(
   // Some values age outside the template clock. Reproject them at the same
   // boundaries as a full draw, even when no host input arrives.
   const projectedUntil =
-    retain === true && sample && !panel
+    retain === true && sample && !panel && !preview
       ? Math.min(
           clickHold.kind === "held"
             ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S)
@@ -1198,7 +1232,8 @@ export function drawRender(
           }
         : undefined,
     drawn: {
-      body,
+      body: { ...body, [transitions]: current.transitions },
+      preview: preview?.window,
       viewerOpen: viewing !== null,
       diagnostics,
       geometry,
@@ -1220,6 +1255,7 @@ export function drawRender(
       // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
       transition: shown?.usesSessionClock && record ? record : undefined,
       startup,
+      acceptPreview: preview?.accept,
       target,
       frame: {
         config,
@@ -1400,6 +1436,7 @@ const alone = (warning: StandingWarning): Standing => ({
 // viewer, the draw's one diagnostic list, and the geometry.
 interface DrawnBar {
   readonly body: Frame;
+  readonly preview?: WindowPreview;
   readonly viewerOpen: boolean;
   readonly diagnostics: DiagnosticList;
   readonly geometry: DiagnosticGeometry;
@@ -1485,6 +1522,7 @@ export function deliver(
   const { candidate, clickShown } = delivery;
   const accepted = parts.renderCache.acceptFrame(delivery.order, candidate);
   if (accepted === null) return null;
+  candidate.acceptPreview?.();
   if (candidate.startup)
     parts.worldStates.acceptStartup(candidate.session, candidate.startup);
   if (clickShown !== null)

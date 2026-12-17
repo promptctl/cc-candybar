@@ -51,6 +51,7 @@ describe("the fake spawner", () => {
     spawner.program(shell("sleep 60"), hangs());
     const child = spawner.spawn("/bin/sh", ["-c", "sleep 60"], {
       cwd: "/tmp",
+      detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
     spawner.signalGroup(child.pid!, "SIGTERM");
@@ -71,6 +72,7 @@ describe("the fake spawner", () => {
     const spawner = fakeSpawner(clock);
     spawner.program(program("echo-input"), readsStdin("echo"));
     const child = spawner.spawn("echo-input", [], {
+      detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
     clock.advance(0);

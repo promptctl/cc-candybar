@@ -173,6 +173,16 @@ function launchDefinitionOf(f: Fence): LaunchableAgent {
     Array.isArray(v) && v.every((w) => typeof w === "string");
   const nameOrNull = (v: unknown): boolean =>
     v === null || typeof v === "string";
+  const birthShaped = (v: unknown): boolean => {
+    const birth = v as Record<string, unknown> | undefined;
+    return (
+      (birth?.by === "candybar" &&
+        words(birth.idArgs) &&
+        typeof birth.idPattern === "string" &&
+        birth.relaunch === null) ||
+      (birth?.by === "process" && typeof birth.prefix === "string")
+    );
+  };
   const wrong = Object.entries({
     sessionVariables:
       nameOrNull(vars?.sessionId) &&
@@ -186,6 +196,7 @@ function launchDefinitionOf(f: Fence): LaunchableAgent {
     "launch.resumeArgs":
       launch?.resumeArgs === null || words(launch?.resumeArgs),
     "launch.addDirFlag": nameOrNull(launch?.addDirFlag),
+    "launch.birth": birthShaped(launch?.birth),
   }).flatMap(([field, ok]) => (ok ? [] : [field]));
   if (wrong.length > 0)
     throw new Error(

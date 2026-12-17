@@ -19,18 +19,17 @@ export type ProcessRecordSource =
     }
   | { readonly kind: "none" };
 
-// [LAW:carrying-cost] Nothing says when a process ends, so the record is
-// bounded by count: past it the process heard longest ago goes, which is one
-// that has ended. A process still drawing is heard every tick, so it is never
-// the one.
+// [LAW:carrying-cost] The host doesn't see every process exit. Keep the
+// processes heard most recently, including one still drawing every tick.
 const MAX_PROCESSES = 256;
 
-// [LAW:types-are-the-program] Where a session new to the host came from: the
-// session its process was showing, or why the host ties it to none.
-export type Continuity =
+// [LAW:types-are-the-program] What the host knew before taking the request
+// up. Only a new session has a predecessor or a reason none could be found.
+export type Arrival =
+  | { readonly kind: "known" }
   | { readonly kind: "continues"; readonly session: SessionId }
   | {
-      readonly kind: "none";
+      readonly kind: "fresh";
       readonly why:
         | "process-not-reported"
         | "process-showed-none"
@@ -50,11 +49,11 @@ export type Continued =
 // [LAW:nothing-unseen] What the log says of a new session: what tied it, or
 // which fact was missing.
 export const continuityFacts = (
-  continuity: Continuity,
+  arrival: Exclude<Arrival, { kind: "known" }>,
 ): Readonly<Record<string, string>> =>
-  continuity.kind === "continues"
-    ? { continuity: "continues", continues: continuity.session }
-    : { continuity: continuity.why };
+  arrival.kind === "continues"
+    ? { continuity: arrival.kind, continues: arrival.session }
+    : { continuity: arrival.why };
 
 interface Shown {
   readonly session: SessionId;
@@ -72,36 +71,33 @@ export class SessionContinuity {
     private readonly startOf: (recordDir: string, pid: number) => string | null,
   ) {}
 
-  // [LAW:types-are-the-program] Determine whether a new session continues the
-  // previous session shown by the same Claude Code process, consuming the
-  // ProcessRecordSource already parsed by checkRenderRequest. Returns
-  // undefined when the session is not new or unchanged. A reused pid only
-  // continues when the process start timestamp matches.
+  // [LAW:one-source-of-truth] A known session can still be the next /clear's
+  // predecessor. Keep the process record current even on a resume.
   observe(
     session: SessionId,
     source: ProcessRecordSource,
     isNewSession: boolean,
-  ): Continuity | undefined {
+  ): Arrival {
     if (source.kind === "none")
       return isNewSession
-        ? { kind: "none", why: "process-not-reported" }
-        : undefined;
+        ? { kind: "fresh", why: "process-not-reported" }
+        : { kind: "known" };
     const { pid, recordDir } = source;
     const previous = this.shown.get(pid);
     // Steady state: no file read; keep an active process fresh in the LRU.
     if (previous?.session === session) {
       putNewest(this.shown, pid, previous);
-      return undefined;
+      return { kind: "known" };
     }
     const start = this.startOf(recordDir, pid);
     putNewest(this.shown, pid, { session, start });
     evictedPast(this.shown, MAX_PROCESSES);
-    if (!isNewSession) return undefined;
+    if (!isNewSession) return { kind: "known" };
     if (previous === undefined)
-      return { kind: "none", why: "process-showed-none" };
-    if (start === null) return { kind: "none", why: "process-has-no-record" };
+      return { kind: "fresh", why: "process-showed-none" };
+    if (start === null) return { kind: "fresh", why: "process-has-no-record" };
     return previous.start === start
       ? { kind: "continues", session: previous.session }
-      : { kind: "none", why: "process-id-reused" };
+      : { kind: "fresh", why: "process-id-reused" };
   }
 }

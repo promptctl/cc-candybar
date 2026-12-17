@@ -49,6 +49,7 @@ import {
   formatCommitAge,
 } from "./commit-age.js";
 import { FAN_SETTINGS } from "../themes/harmony-settings.js";
+import { HARMONY_NAMES } from "../themes/harmony.js";
 import { EFFECT_FLOOR, LOOP_NAMES } from "../themes/policy.js";
 import { formatTokenCount } from "./format-token-count.js";
 // [LAW:one-source-of-truth] The contrast floor coloured text is held to is the
@@ -664,9 +665,9 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     harmony: {
       group: "session-tools",
       description:
-        "Select the harmony fan, tune its spread, hue count and run, and step through effects.",
+        "Pick a harmony variation, tune the fan it lays over its points (spread, hues per point and run), and step through effects.",
       template: [
-        '{{ action "harmonyFan" "🌈" }}',
+        '{{ carousel "harmonyScheme" "harmonyFirstScheme" (printf "🌈 %s" .variation.effective) }}',
         ...(
           [
             ["harmonySpread", "", "°"],
@@ -1150,7 +1151,8 @@ export const RAW_DEFAULT_DSL_CONFIG = {
         [`${key}.up`, { set: key, min, max, by: step }],
       ]),
     ),
-    harmonyFan: { set: "variation", to: "fan" },
+    harmonyScheme: { set: "variation", from: HARMONY_NAMES },
+    harmonyFirstScheme: { set: "variation", to: HARMONY_NAMES[0]! },
     harmonyEffect: { set: "effect", from: [EFFECT_FLOOR, ...LOOP_NAMES] },
     harmonyClearEffect: { set: "effect", to: EFFECT_FLOOR },
     ...quickActions("").actions,

@@ -492,7 +492,7 @@ marks with 🧪 in the `🎼` control's list:
 ```
 
 ```error
-globals.variation must be one of: accent, duo, mono, alt, door-primary, door-secondary, door-alternate, start-primary, start-secondary, start-alternate, end-primary, end-secondary, end-alternate, ends-primary, ends-secondary, ends-alternate, harmony-analogous, harmony-split, harmony-triad, harmony-square, harmony-golden, harmony-arc, fan; got "accent-primary"
+globals.variation must be one of: accent, duo, mono, alt, door-primary, door-secondary, door-alternate, start-primary, start-secondary, start-alternate, end-primary, end-secondary, end-alternate, ends-primary, ends-secondary, ends-alternate, harmony-analogous, harmony-split, harmony-triad, harmony-square, harmony-golden, harmony-arc; got "accent-primary"
 ```
 
 ### The bar's shade

@@ -932,6 +932,7 @@ function statusline(r: Rig, configFile: string) {
       checked.req,
       TEST_ENVIRONMENT,
       ++id as RequestId,
+      { kind: "known" },
       { clientEndsAt: null, gone: () => false },
       facts,
       keepsHost,

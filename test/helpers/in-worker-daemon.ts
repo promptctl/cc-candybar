@@ -53,6 +53,7 @@ import { atTestEnd, quotedInFailure, untilTestEnds } from "./test-end";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
+import { fakeProbe } from "../../src/proc/process-probe-fake";
 
 // [LAW:effects-at-boundaries] No daemon a case builds reaches the network: its
 // price fetch answers the repository's pricing.json, the file the remote one
@@ -204,8 +205,8 @@ export function prepareDaemon(
         watchDirectory: watchDirectory ?? manualDirectoryWatches().open,
       }),
       tmuxObserver: () => ({
-        observe(_socket, events) {
-          events.lost("no tmux server in this fixture");
+        observe(_socket, _format, events) {
+          events.lost({ kind: "gone", reason: "no tmux server in this fixture" });
           return () => {};
         },
       }),
@@ -222,6 +223,8 @@ export function prepareDaemon(
         throw new Error(`a daemon under test asked to exit ${code}`);
       },
       rendererName: DEFAULT_RENDERER_NAME,
+      // No process runs until a case starts one.
+      probe: fakeProbe(),
       ...overrides,
       paths,
       daemonLog,

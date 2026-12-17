@@ -887,6 +887,65 @@ class OneRepo extends GitService {
   }
 }
 
+describe("a session whose agent ended", () => {
+  test("is retired at once, even while an open feed draws it, by the sweep's own retire", async () => {
+    const { owners, referenced } = handLanded();
+    const { collector, handedIn } = collectorOver(owners, {
+      watched: new Set([SID]),
+    });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.ended(SID);
+    expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
+    expect(referenced.size).toBe(0);
+    await drained();
+    expect(collector.stats()).toEqual({ sessions: 0, retiring: 0 });
+  });
+
+  test("lets the turns drawing it finish first, and is retired once, as the last one settles", () => {
+    const { owners } = handLanded();
+    const { collector, handedIn } = collectorOver(owners);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const first = collector.referenceSession(SID);
+    const second = collector.referenceSession(SID);
+    collector.ended(SID);
+    first();
+    expect(handedIn).toEqual([]);
+    second();
+    expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
+  });
+
+  test("a request after its end makes it live again, as after any retire", () => {
+    const { owners } = handLanded();
+    const { collector, clock, handedIn } = collectorOver(owners);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const turn = collector.referenceSession(SID);
+    collector.ended(SID);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    turn();
+    expect(handedIn).toEqual([]);
+    clock.advance(2 * SESSION_SWEEP_MS);
+    expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
+  });
+
+  test("a click on it while a turn draws it does not keep it", () => {
+    const { owners } = handLanded();
+    const { collector, handedIn } = collectorOver(owners);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const turn = collector.referenceSession(SID);
+    collector.ended(SID);
+    collector.clicked(SID);
+    turn();
+    expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
+  });
+
+  test("ending a session the collector never had names nothing", () => {
+    const { owners } = handLanded();
+    const { collector, handedIn } = collectorOver(owners);
+    collector.ended(SID);
+    expect(handedIn).toEqual([]);
+  });
+});
+
 describe("over the real repository owner", () => {
   let dir: string;
   beforeEach(() => {

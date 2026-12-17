@@ -15,7 +15,7 @@ import { fakeLauncher } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
 
 describe("clickLaunch", () => {
-  test("a program that cannot start fails with the spawn's own error", async () => {
+  test("a program that cannot start fails saying it does not exist", async () => {
     await expect(
       clickLaunch(
         clickLaunchVia(
@@ -36,7 +36,7 @@ describe("clickLaunch", () => {
       outcome: {
         kind: "failed",
         reason: expect.stringMatching(
-          /^opening https:\/\/example\.com failed \(.*ENOENT\)$/,
+          /^opening https:\/\/example\.com failed \(.*no-such-opener does not exist\)$/,
         ),
       },
     });

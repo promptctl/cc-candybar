@@ -110,12 +110,37 @@ export function openConsole(
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 
-  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first, lifetime) => {
+  // [LAW:no-ambient-temporal-coupling] xterm coalesces renders and can
+  // suspend them offscreen. Keep only the latest committed viewport for
+  // its next paint. Input, scroll and write receipts can continue meanwhile.
+  let pending: HitMap | undefined;
+  let displayed: HitMap | null = null;
+  function publish(map: HitMap | null) {
+    pending = undefined;
+    displayed = map;
+    present(map);
+  }
+  const rendered = terminal.onRender(({ start, end }) => {
+    if (!shell.committed) {
+      pending = undefined;
+      if (displayed?.cells) publish(null);
+      return;
+    }
+    if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
+    if (pending.display.current()) publish(pending);
+    else pending = undefined;
+  });
+  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first) => {
     if (display && follow) {
       follow = false;
       revealCursor();
     }
-    present(display ? hitMap(terminal, grid, display, first, lifetime) : null);
+    if (!display) return publish(null);
+    const map: HitMap = hitMap(terminal, grid, display, first, () => displayed === map);
+    if (!map.visible) return publish(map);
+    pending = map;
+    // WebKit needs a painted blank reservation too, when Juiced leaves.
+    terminal.refresh(map.top, map.top + map.visible - 1);
   });
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);
@@ -144,6 +169,9 @@ export function openConsole(
     },
     close() {
       observer.disconnect();
+      rendered.dispose();
+      displayed = null;
+      pending = undefined;
       terminal.textarea!.removeEventListener("focus", showPrompt);
       shell.close();
     },

@@ -81,6 +81,9 @@ const JS_LAUNCHER = "vendor/cc-extra/src/bun-attach.js";
 const TS_ENTRY = "src/index.ts";
 const TS_DEBUG_TYPES = "src/daemon/foundations/debug-types.ts";
 const RS_FOLLOW = "rust-client/src/follow.rs";
+const RS_LIFELINE = "rust-client/src/lifeline.rs";
+const RS_ATTACH_SESSION = "rust-client/src/attach_session.rs";
+const TS_ATTACH_RELAUNCH = "src/daemon/attach-relaunch.ts";
 // The URL handler app, the fourth runtime speaking the wire: one frame (the
 // header and the `url` kind, versioned by itself), the verdict it reads back,
 // and the socket path. The app derives the socket path (main.swift); every
@@ -134,7 +137,7 @@ const errorCodes = memberSet(
 // to spell is read wherever among them it lands.
 const followerCodes = memberSet(
   RS_FOLLOW,
-  /^fn classify\([\s\S]+?^fn next_retry_ms\([\s\S]+?^\}/m,
+  /^fn classify\([\s\S]+?^pub\(crate\) fn next_retry_ms\([\s\S]+?^\}/m,
   /"([A-Z_]+)"/g,
 );
 
@@ -401,6 +404,14 @@ const CHECKS = [
     label: "RECONNECT_MAX_MS",
     ts: num(TS_FRAME_FOLLOW, /export const RECONNECT_MAX_MS = ([\d\s*_]+);/),
     rust: num(RS_FOLLOW, /const RECONNECT_MAX_MS: u64 = ([\d\s*_]+);/),
+  },
+  {
+    label: "TELL_END_MS, in longest reconnect waits",
+    ts: num(
+      "src/agent-launch/index.ts",
+      /export const TELL_END_MS = RECONNECT_MAX_MS \* (\d+);/,
+    ),
+    rust: num(RS_LIFELINE, /const TELL_END_MS: u64 = RECONNECT_MAX_MS \* (\d+);/),
   },
   {
     label: "SWITCHED_OFF_RETRY_MS",
@@ -677,6 +688,72 @@ const CHECKS = [
     label: "heap cap over rss (multiplier)",
     ts: num(TS_LIMITS, /export const HEAP_CAP_OVER_RSS = ([\d\s*_]+);/),
     rust: num(RS_LAUNCH, /const HEAP_CAP_OVER_RSS: u64 = ([\d\s*_]+);/),
+  },
+  // A restarted agent is held as a launch by the native helper that started
+  // it. A frame the daemon reads differently is refused, and the session
+  // would linger after its agent exits until the sweep retires it.
+  {
+    label: "a launch's kind, as the relaunch helper holds one",
+    ts: lit(TS_PROTOCOL, /export interface LaunchRequest \{[\s\S]+?kind: "(\w+)";/),
+    rust: lit(RS_LIFELINE, /const LAUNCH_KIND: &str = "(\w+)";/),
+  },
+  {
+    label: "a hold's kind, as the relaunch helper sends one",
+    ts: lit(TS_PROTOCOL, /\| \{ kind: "(\w+)"; sessions: string\[\] \}/),
+    rust: lit(RS_LIFELINE, /const HOLD_KIND: &str = "(\w+)";/),
+  },
+  {
+    label: "a launch's keys, as the relaunch helper sends a hold",
+    ts: memberSet(
+      TS_PROTOCOL,
+      /export interface LaunchRequest \{[\s\S]+?\n {2}launched:/,
+      /^ {2}(\w+):/gm,
+    ),
+    rust: memberSet(RS_LIFELINE, /fn hold_frame\([\s\S]+?\n\}/, /^ {8}"(\w+)":/gm),
+  },
+  {
+    label: "a hold's keys, as the relaunch helper sends one",
+    ts: memberSet(
+      TS_PROTOCOL,
+      /\| \{ kind: "\w+"; sessions: string\[\] \}/,
+      /(\w+):/g,
+    ),
+    rust: memberSet(RS_LIFELINE, /(?<="launched": )\{[^}]+\}/, /"(\w+)":/g),
+  },
+  {
+    label: "a launch's ack key, as the relaunch helper reads it",
+    ts: lit(TS_PROTOCOL, /export const LAUNCH_HELD = \{ ok: true, (\w+): "\w+" \}/),
+    rust: lit(RS_LIFELINE, /const HELD_KEY: &str = "(\w+)";/),
+  },
+  {
+    label: "a launch's ack, as the relaunch helper reads it",
+    ts: lit(TS_PROTOCOL, /export const LAUNCH_HELD = \{ ok: true, \w+: "(\w+)" \}/),
+    rust: lit(RS_LIFELINE, /const HELD: &str = "(\w+)";/),
+  },
+  // The daemon and the prepared pane's helper agree on the handoff by its
+  // name, and on the plan it carries by its keys.
+  {
+    label: "the relaunch handoff's protocol name",
+    ts: lit(TS_ATTACH_RELAUNCH, /const NATIVE_HANDOFF = "([^"]+)";/),
+    rust: lit(RS_ATTACH_SESSION, /const CAPABILITY: &str = "([^"]+)";/),
+  },
+  {
+    label: "the relaunch plan's keys",
+    ts: memberSet(
+      TS_ATTACH_RELAUNCH,
+      /JSON\.stringify\(\{\n\s+agent:[\s\S]+?\n\s+\}\)/,
+      /^\s+(\w+)[:,]/gm,
+    ),
+    rust: memberSet(RS_ATTACH_SESSION, /struct Plan \{[\s\S]+?\n\}/, /^\s+(\w+):/gm),
+  },
+  {
+    label: "the relaunch helper's words on the handoff socket",
+    ts: memberSet(
+      TS_ATTACH_RELAUNCH,
+      /const HELPER_SAYS = \{[\s\S]+?\n\}/,
+      /^ {2}\w+: "(\w+)",/gm,
+    ),
+    rust: memberSet(RS_ATTACH_SESSION, /[\s\S]*/, /^const \w+: &\[u8\] = b"(\w+)\\n";/gm),
   },
 ];
 

@@ -69,6 +69,11 @@ export interface Row<Link = DrawnLink> {
   readonly runs: ReadonlyArray<Run<Link>>;
 }
 
+// [LAW:locality-or-seam] A local presenter can animate a change between
+// two drawings. Like placement identities, this permission survives link
+// publication in memory without changing the JSON frame protocol.
+export const transitions = Symbol.for("cc-candybar.frame.transitions");
+
 // [LAW:types-are-the-program] A drawn bar (brandon-doctor-v62x.tgp): its rows
 // and its motion. `moves` is a finite `nextChange`, what its cells and the
 // holds told to its draw say, never what the config asked for: a template's
@@ -91,7 +96,9 @@ interface FrameBody<Line> {
 
 // [LAW:types-are-the-program] The fitted picture retains placement
 // metadata in memory. JSON carries plain rows and writes Infinity as null.
-export type Frame<Link = DrawnLink> = FrameBody<WithParts<Row<Link>>>;
+export type Frame<Link = DrawnLink> = FrameBody<WithParts<Row<Link>>> & {
+  readonly [transitions]?: boolean;
+};
 export type WireFrame<Link = DrawnLink> = Omit<
   FrameBody<Row<Link>>,
   "nextChange"

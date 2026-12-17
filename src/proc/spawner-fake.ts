@@ -32,6 +32,9 @@ export interface Behaviour {
   // ends; `until-end` exits 0 when it ends, writing nothing. Absent, stdin is
   // never read.
   readonly stdin?: "echo" | "until-end";
+  // The OS refuses to start it, with this errno: a program found that cannot
+  // run (EACCES). It starts no process, as a missing program does.
+  readonly refuses?: string;
 }
 
 export const exits = (exitCode = 0, stdout = "", stderr = ""): Behaviour => ({
@@ -47,6 +50,11 @@ export const runsFor = (ms: number, behaviour: Behaviour): Behaviour => ({
 export const hangs = (): Behaviour => ({
   runsFor: Infinity,
   exitCode: 0,
+});
+export const cannotRun = (errnoCode = "EACCES"): Behaviour => ({
+  runsFor: 0,
+  exitCode: 0,
+  refuses: errnoCode,
 });
 export const floods = (bytes: number): Behaviour => ({
   ...hangs(),
@@ -140,6 +148,9 @@ const CHUNK = 64 * 1024;
 export function fakeSpawner(clock: Timekeeper): FakeSpawner {
   const registered: Array<{ match: Match; behaviour: Behaviour }> = [];
   const spawned: Spawn[] = [];
+  // Every running child by its pid; a group only for a child that leads one
+  // (started detached), as the OS keeps them.
+  const processes = new Map<number, Group>();
   const groups = new Map<number, Group>();
   let nextPid = 40_000;
 
@@ -214,13 +225,17 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
       ended: null,
     };
 
-    if (behaviour === undefined) {
+    if (behaviour === undefined || behaviour.refuses !== undefined) {
       // [LAW:no-silent-failure] Nothing registered it: it fails as a missing
-      // binary does, never as a program that quietly succeeded.
+      // binary does, never as a program that quietly succeeded. One the OS
+      // refuses fails the same way, with its own errno.
       spawned.push(record);
       clock.after(`fake spawn refusal ${bin}`, 0, () => {
         inn.destroy();
-        events.emit("error", errno("ENOENT", "spawn", bin));
+        events.emit(
+          "error",
+          errno(behaviour?.refuses ?? "ENOENT", "spawn", bin),
+        );
         for (const s of outputs) s.end().resume();
         record.ended = { code: -2, signal: null };
         events.emit("close", -2, null);
@@ -263,7 +278,7 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
     const ending = (code: number) =>
       clock.after(`fake exit ${bin}`, 0, () => finish(code, null));
 
-    groups.set(pid, {
+    const itself: Group = {
       refuses: false,
       ended: () => done,
       deliver: (sig) => {
@@ -271,7 +286,9 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
         if (done || behaviour.ignores?.includes(sig)) return;
         clock.after(`fake signal ${bin}`, 0, () => finish(null, sig));
       },
-    });
+    };
+    processes.set(pid, itself);
+    if (options.detached === true) groups.set(pid, itself);
 
     timers.push(
       clock.after(`fake output ${bin}`, 0, () => {
@@ -322,6 +339,10 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
       if (group === undefined || group.ended() || group.refuses) return false;
       if (sig !== 0) group.deliver(sig);
       return true;
+    },
+    signalProcess: (pid, sig) => {
+      const child = processes.get(pid);
+      if (child !== undefined && !child.ended()) child.deliver(sig);
     },
   };
 }

@@ -4,7 +4,7 @@
 // segment's session lookup all address the pane a client reported
 // (src/tmux-hint.ts); this is the one place that spells `tmux -S <socket>` for
 // a call that answers, its timeout, how a failure reads, and that a pane is
-// addressed only on the server its hint names. The observer's wake channel is
+// addressed only on the server its hint names. The observer's control client is
 // a process held open, not a call, and launches itself.
 
 import {
@@ -24,10 +24,6 @@ import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
 
 // How long one tmux command, or finding tmux on PATH, may take.
 const TMUX_BOUND = span(2000);
-
-// The host's named hook slots are internal. Window observers can distinguish
-// their installation and retirement from a user changing a geometry hook.
-export const serverObserverHookPrefix = "ccb_observer_";
 
 // `rate-limited`: launch.ts refused to spawn, so tmux never ran — a fact about
 // the caller's cadence, not about tmux. `gone`: the server this call addresses
@@ -62,9 +58,10 @@ const GUARD_MISS = "ccb-server-replaced";
 const guardMissed = (stderr: string): boolean =>
   stderr.trim() === `unknown command: ${GUARD_MISS}`;
 
-// The commands as tmux's own parser reads them: every word quoted, so a word
-// ending in `;` stays a word, and a `;` between commands separates them.
-const spelled = (commands: Commands): string =>
+// The commands as tmux's own parser reads them, on a command line or a control
+// client's input: every word quoted, so a word ending in `;` stays a word, and
+// a `;` between commands separates them.
+export const spelled = (commands: Commands): string =>
   commands.map((command) => command.map(singleQuoted).join(" ")).join(" ; ");
 
 // The commands as tmux reads them in argv, where an argument ending in `;`
@@ -101,14 +98,21 @@ function invocation(
   };
 }
 
-// Only tmux reporting this exact socket absent proves that its panes and
-// hooks are gone. Spawn errors and permission failures need recovery.
-export const saysServerGone = (stderr: string, socket: string): boolean =>
+// [LAW:single-enforcer] Only tmux refusing with this exact socket reported
+// absent proves that its panes are gone. Spawn errors and permission failures
+// need recovery. Every tmux the daemon runs is judged here: a call, and the
+// observer's control client as it ends.
+export const saysServerAbsent = (
+  result: LaunchResult,
+  socket: string,
+): boolean =>
+  !result.ok &&
+  result.reason === "non-zero" &&
   [
     `no server running on ${socket}`,
     `error connecting to ${socket} (No such file or directory)`,
     `error connecting to ${socket} (Connection refused)`,
-  ].includes(stderr.trim());
+  ].includes(result.stderr.trim());
 
 function tmuxRun(
   result: LaunchResult,
@@ -119,11 +123,10 @@ function tmuxRun(
   if (result.reason === "rate-limited") {
     return { kind: "rate-limited", reason: failureText(result) };
   }
-  const refused = result.reason === "non-zero";
-  const replaced = refused && guardMissed(result.stderr);
+  const replaced = result.reason === "non-zero" && guardMissed(result.stderr);
   const reason = `tmux ${name} failed (${replaced ? SERVER_REPLACED : failureText(result)})`;
   if (replaced) return { kind: "gone", why: "replaced", reason };
-  return refused && saysServerGone(result.stderr, socket)
+  return saysServerAbsent(result, socket)
     ? { kind: "gone", why: "absent", reason }
     : { kind: "failed", reason };
 }
@@ -182,8 +185,7 @@ export async function runTmuxIn(
 }
 
 // [LAW:single-enforcer] An invocation that acts on whichever server runs at a
-// socket: reading which that is, and the migration of what an earlier
-// server's settings left. It takes tmux's own argv, `;` and all. Nothing that
+// socket: reading which that is. It takes tmux's own argv, `;` and all. Nothing that
 // holds a pane's hint comes here (test/integration/module-ownership-lint.test.ts).
 export async function runTmuxAtSocket(
   launcher: Pick<Launcher, "launch">,
