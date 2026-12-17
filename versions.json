@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1166",
+      "ref": "refs/pull/1166/merge",
+      "sha": "e00a391e6ec3f84a0cd6aee8a574e383186a1008",
+      "timestamp": "2026-12-17T15:18:33.036Z",
+      "commits": [
+        {
+          "sha": "e00a391e6ec3f84a0cd6aee8a574e383186a1008",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:16:32-07:00",
+          "message": "Merge 678bf0bb292cad16a78ee22f54a198fc96469b70 into f5b0ef4e5e4938676712affc3e6f783fbbf3aa81\n"
+        },
+        {
+          "sha": "678bf0bb292cad16a78ee22f54a198fc96469b70",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T06:13:11-07:00",
+          "message": "feat(menu): open ⁈ About and replay animations on the live bar\n\nList the running version, renderer and available animation examples behind the open menu. Reuse fitted entrances and impact compositions for session-local playback, including slow motion and repeatable replays.\n\ncandybar-transitions-kfe1.z7q\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f5b0ef4e5e4938676712affc3e6f783fbbf3aa81",
