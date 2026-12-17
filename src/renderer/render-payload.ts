@@ -31,6 +31,7 @@ import {
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf } from "../agents/registry.js";
 import { relaunchOf, resumeLineOf } from "../agents/launch.js";
+import { candybarCommandOf } from "../package-layout.js";
 import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveName } from "../config/globals-fields.js";
@@ -288,6 +289,10 @@ export interface RenderPayloadOf<P>
   // Absent for an agent cc-candybar cannot start, and for a conversation its
   // agent cannot continue.
   readonly resumeCommand?: string;
+  // The `cc-candybar` of the client that drew this session, beside the bundle
+  // the client reports, so a `launch` starts the candybar this person
+  // installed. Absent when the request carries no client hint.
+  readonly candybarBin?: string;
   // The width the bar is drawn to (`renderWidth`): the client's measure less
   // the agent's statusline reserve.
   readonly term: { readonly cols: number };
@@ -354,6 +359,7 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
     layers: true,
     presetSave: true,
     resumeCommand: true,
+    candybarBin: true,
     term: true,
     session: true,
     today: true,
@@ -1045,6 +1051,7 @@ export function composePayload(
   // The supported hosts report POSIX paths. A backslash in one is data.
   const { home, location } = inputs;
   const resumeCommand = resumeLineOf(agentOf(sighting.agent), sighting);
+  const bundle = hints.client?.bundle;
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1088,6 +1095,7 @@ export function composePayload(
     ...settingCounts,
     ...(configPath !== null && { configPath }),
     ...(resumeCommand !== null && { resumeCommand }),
+    ...(bundle !== undefined && { candybarBin: candybarCommandOf(bundle) }),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),
     ...(speedPayload !== undefined && { speed: speedPayload }),

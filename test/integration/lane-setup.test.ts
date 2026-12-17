@@ -119,6 +119,7 @@ describe("tmux pane effects", () => {
         },
       }),
       run: missing,
+      launchAgent: missing,
       closing,
       log: (level, msg) => void logs.push(`${level} ${msg}`),
     });

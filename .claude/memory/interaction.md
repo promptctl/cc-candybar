@@ -76,6 +76,10 @@ The host signs every `cc-candybar://` link it publishes, because any web page ca
 
 The click is answered at once and the program runs after it. Its failure therefore can't be the click's error: it reaches the session's bar through the session's state when the program ends.
 
+## Launching an agent
+
+A launch click opens its window from the daemon, never from a program the bar runs. tmux starts a new window in its server's environment, not the caller's, so the session's environment travels as the window's own variables. What an agent leaves in its children (Claude Code's CLAUDECODE would make a Claude started there think it is nested) is unset by the window's command rather than left out, because the server's environment can carry it too when the server was started from inside an agent, and tmux's variables for a window can set but never unset. The window keeps itself only when the launch fails, so a launch the bar lost exits non-zero even when its agent ended well.
+
 ## A failed click's error
 
 A failed click's error shows for a few seconds of reruns, and after that until an answer has actually carried it to a client. With no refresh interval, Claude Code asks only on events, so a time limit alone could expire the error before anyone sees it. It counts as delivered only once an answer carrying it has been flushed successfully. The same hold rule serves every event-shaped error, such as a launched program's pipe cut or failing after its launch, each with its own hold length, so two errors can never disagree on when an event stops showing. A launched program's pipe event is the daemon's, held per what it met rather than joined with others, and counted while held so a flood moves no bar: one session's answer carrying it is what makes it seen, and the launcher keeps none of it. A failure that comes while the last is still owed joins it rather than replacing it, because a click's own failure and the failure of the run it started arrive apart and both must be seen. An act's failure with no session to show it on, or whose renderer has ended, is the daemon's, held on every bar like a pipe event.

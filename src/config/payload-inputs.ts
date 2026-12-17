@@ -14,6 +14,8 @@ import {
   LANELESS,
   LANE_NAMES,
   laneFeedVar,
+  LAUNCH_UNAVAILABLE,
+  NEEDS_LAUNCH,
   NEEDS_TMUX,
   RELAUNCH_PID_VAR,
   SLASH_UNAVAILABLE,
@@ -106,6 +108,10 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // the bundled default no config file.
   resume_command: { kind: "input", path: "resumeCommand", default: "" },
   config_path: { kind: "input", path: "configPath", default: "" },
+  // The `cc-candybar` of the client that drew this session
+  // (RenderPayload.candybarBin), "" for a session whose client reported no
+  // hint of itself: a `launch` needs it (LAUNCH_UNAVAILABLE).
+  candybar_bin: { kind: "input", path: "candybarBin", default: "" },
   // [LAW:one-source-of-truth] The value every setting and config-only global
   // renders with, whichever rung produced it — the theme, style and effect as
   // the view settles them, every other one as the daemon resolved it. A
@@ -236,6 +242,12 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   [SLASH_UNAVAILABLE]: {
     kind: "template",
     template: NEEDS_TMUX,
+  },
+  // Why a launch click cannot open a window here, declared beside the inputs
+  // for the same reason.
+  [LAUNCH_UNAVAILABLE]: {
+    kind: "template",
+    template: NEEDS_LAUNCH,
   },
 
   // What can draw this session's bar: whether the attach launcher follows its

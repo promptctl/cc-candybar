@@ -187,8 +187,13 @@ export async function runLaunch(
   const ended = await started.ended;
   handBack();
   // [LAW:no-silent-failure] Said only now, never over the agent's screen.
-  for (const line of await lifeline.close()) say(line);
-  return statusOf(ended);
+  const untold = await lifeline.close();
+  for (const line of untold) say(line);
+  // A launch is for an agent under the bar, so one the bar never saw or never
+  // heard end failed, however well the agent ended: its status says so, and a
+  // window that keeps a failed launch keeps these lines on screen.
+  const status = statusOf(ended);
+  return status === 0 && untold.length > 0 ? 1 : status;
 }
 
 type Birth = Omit<

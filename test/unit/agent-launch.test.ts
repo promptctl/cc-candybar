@@ -183,7 +183,8 @@ describe("cc-candybar launch", () => {
     // termination sent meanwhile reaches the pid the agent no longer holds.
     expect(l.signals.size).toBe(0);
     await l.advance(TELL_END_MS);
-    expect(await exited).toBe(0);
+    // No daemon ever held the launch, so it failed.
+    expect(await exited).toBe(1);
   });
 
   test("an agent candybar cannot start is refused, naming those it can", async () => {
@@ -347,7 +348,7 @@ describe("cc-candybar launch", () => {
     ]);
   });
 
-  test("a daemon never reached is said once the agent has exited, and its birth waits for the first connection that reaches one", async () => {
+  test("a daemon never reached is said once the agent has exited, fails the launch, and its birth waits for the first connection that reaches one", async () => {
     const l = launching();
     l.spawner.program(program("claude"), hangs());
     const exited = runLaunch(["claude-code"], l.world);
@@ -369,7 +370,8 @@ describe("cc-candybar launch", () => {
     const quiet = runLaunch(["claude-code"], never.world);
     await never.advance();
     await never.advance(TELL_END_MS);
-    expect(await quiet).toBe(0);
+    // The agent ended well and the bar never had it: the launch failed.
+    expect(await quiet).toBe(1);
     expect(never.said).toEqual([
       "cc-candybar launch: the daemon never took the launch, so the bar knew this session only from its own reports",
       "cc-candybar launch: the daemon could not be told the agent ended, so the bar may keep its session until it goes silent",

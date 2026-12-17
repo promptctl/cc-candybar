@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { readTextIfPresent } from "../utils/regular-text";
+import { candybarCommandIn } from "../package-layout.js";
 
 import platforms from "../../npm/platforms.json" with { type: "json" };
 
@@ -78,7 +79,7 @@ export function checkoutPackageClient(
     });
   }
   if (manifest?.name !== name || manifest.version !== version) return undefined;
-  const file = path.join(dir, "bin", "cc-candybar");
+  const file = candybarCommandIn(dir);
   return fs.lstatSync(file, { throwIfNoEntry: false }) === undefined
     ? undefined
     : file;

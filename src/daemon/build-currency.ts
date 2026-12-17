@@ -1,14 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-// [LAW:one-source-of-truth] THE root of the package or checkout a bundle runs
-// from: its grandparent, `<root>/dist/index.mjs` as published and built, and
-// `<root>/src/index.ts` run from source. Pass the bundle Node loaded, links
-// resolved; a global install's commands are links in a bin directory far from
-// the package.
-export function packageRootOf(bundlePath: string): string {
-  return path.dirname(path.dirname(bundlePath));
-}
-
+import { packageRootOf } from "../package-layout.js";
 // THE reading of "this bundle was built in a source checkout": it is a checkout
 // exactly when its package root holds `src`. The installer uses it to recognize
 // a source checkout.

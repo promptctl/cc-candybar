@@ -305,6 +305,7 @@ const SHOWN_BY_ITS_RENDERER = {
   open: true,
   run: true,
   "type-slash": true,
+  "launch-agent": true,
   [UNKNOWN_TAG]: false,
 } as const satisfies Record<Effect["kind"], boolean>;
 
@@ -906,6 +907,7 @@ export function rendererHost(
         case "copy":
         case "open":
         case "type-slash":
+        case "launch-agent":
           acts.push(effect);
           break;
         default:

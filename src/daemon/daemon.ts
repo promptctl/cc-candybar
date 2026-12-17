@@ -10,6 +10,7 @@ import type { ListedSessionFileStorage } from "./session-state-file.js";
 import { CURRENT_SETTINGS_SCHEMA } from "../renderer-interface/settings-schema.js";
 import type { DurableContext } from "../renderer-interface/request-context.js";
 import { Runs } from "./runs.js";
+import { openAgentWindow } from "./agent-window.js";
 import { locations, type DaemonPaths } from "./paths";
 import type { Host } from "../host";
 import type { DaemonLog } from "./log";
@@ -801,6 +802,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return programs(launcherIn(launcher, context));
     },
     run: (run) => runs.start(run),
+    launchAgent: (act) =>
+      openAgentWindow(
+        {
+          launcher,
+          environmentOf: (session) => sessionBook.environmentOf(session),
+        },
+        act,
+      ),
     // [LAW:single-enforcer] The pane queue reads the same phase as ingress
     // before any new operation reaches tmux.
     closing: () => !serving(),

@@ -179,6 +179,10 @@ export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
     projectDir: "CLAUDE_PROJECT_DIR",
     dataDir: CLAUDE_CONFIG_DIR_ENV,
   },
+  // A process Claude Code spawns inherits BUN_BE_BUN (which makes the binary
+  // plain Bun), CLAUDECODE (which marks a nested session), and
+  // CLAUDE_CODE_CHILD_SESSION (which disables transcript saving).
+  spawnedVariables: ["BUN_BE_BUN", "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION"],
   statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
   client: { kind: "child" },
   hook: {
