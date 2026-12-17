@@ -563,10 +563,14 @@ export type Response =
   // a meaningful diagnostic on VERSION_MISMATCH without parsing the human
   // message.
   // A TIMEOUT also carries `request`, the request's id: a TIMEOUT abandons
-  // the reply, not the work, and a render's or a click's event records the
-  // id where its outcome is told. Other kinds write no event, and nor does a
-  // request whose frame never arrived. A click's TIMEOUT is the exception to
-  // abandoning the reply and not the work: the click was refused unread.
+  // the reply, not the work, and the id is how its reader finds what the
+  // request became. A render's or a click's event records the id where its
+  // outcome is told, and so does the `recording` line of a command read after
+  // its TIMEOUT. A request of another kind records it nowhere, and one whose
+  // frame never arrived writes nothing. The kinds held once read, a click and
+  // a recording command (`BACKSTOP_BOUNDS_READ` in request-deadline.ts), are
+  // the exception to abandoning the reply and not the work: the daemon's
+  // TIMEOUT to one means the request was not carried out.
   | {
       ok: false;
       error: string;

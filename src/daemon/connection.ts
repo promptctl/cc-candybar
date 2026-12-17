@@ -215,8 +215,9 @@ const STEP: {
         return [{ kind: "answered", by: "backstop" }, write(e.answer)];
       // A deadline deferred before the frame was read still arrives in `held`
       // or `unattended`, and moves nothing: reading the frame disarmed the
-      // backstop (`armed`). A click's wait ends with its own outcome or its
-      // client, and a url frame's click runs however late its turn comes.
+      // backstop (`armed`). A held request's wait, a click's or a recording
+      // command's, ends with its own outcome or its client, and a url frame's
+      // click runs however late its turn comes.
       case "held":
       case "unattended":
       case "answered":
@@ -383,7 +384,8 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   // [LAW:no-ambient-temporal-coupling] A busy daemon runs its expired timers
   // before it reads the sockets that filled meanwhile, so the backstop answers
   // on the turn after: a frame already waiting on the socket is read first,
-  // and a click in it is never answered TIMEOUT for the daemon's own delay.
+  // and a request in it that is held once read (`BACKSTOP_BOUNDS_READ`) is
+  // never answered TIMEOUT for the daemon's own delay.
   // The deferred deadline is not cancelled: in a phase that is not armed the
   // phase table moves nothing for it.
   const clearBackstop = daemon.clock.after(

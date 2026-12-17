@@ -4,7 +4,11 @@
 // frame it reads only after the guard answered is told TIMEOUT and its action
 // does not run. A bar's click writes the file the link names, so a landed click
 // is a file written. The reader the answer reaches is `cc-candybar
-// url-handle`, whose message is read off the daemon's own answer.
+// url-handle`, whose message is read off the daemon's own answer. A recording
+// command is held by the same rule, so one whose frame is read only after the
+// guard answered is told TIMEOUT and is not carried out: given again, the
+// daemon starts its recording then, where it would say one was already
+// requested had the first run.
 
 import { reportingClock } from "../../src/daemon/task-throws";
 import fs from "node:fs";
@@ -14,6 +18,7 @@ import path from "node:path";
 
 import { interpretResponse } from "../../src/daemon/client-transport";
 import {
+  PROTOCOL_VERSION,
   URL_FRAME_KIND,
   URL_FRAME_VERSION,
   encodeFrame,
@@ -21,6 +26,7 @@ import {
   type Response,
   type UrlFrame,
 } from "../../src/daemon/foundations/protocol";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { REQUEST_TIMEOUT_MS } from "../../src/daemon/foundations/request-deadline";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import { urlHandlePlan } from "../../src/install/index";
@@ -28,13 +34,18 @@ import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { clickBody } from "../../scripts/lib/daemon/requests";
 import { click, linkTo, render } from "../helpers/daemon-e2e";
 import { loggedWhen } from "../helpers/logged-lines";
-import { clickEventOf, logLines } from "../../scripts/lib/daemon/log";
+import {
+  clickEventOf,
+  eventOfRequest,
+  logLines,
+} from "../../scripts/lib/daemon/log";
+import { sendDaemonRequest } from "../../scripts/lib/daemon/wire";
 import { heldClock } from "../helpers/held-clock";
 import { startDaemon } from "../helpers/in-worker-daemon";
 import { openedOn } from "../helpers/opened-connection";
 import { hearingEvents, holdable } from "../helpers/renderers";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
-import { eventually } from "../helpers/test-end";
+import { eventually, testDir } from "../helpers/test-end";
 import { fieldsOf } from "../../src/utils/logfmt";
 
 jest.setTimeout(30_000);
@@ -115,6 +126,59 @@ test("a click whose frame the daemon reads after the guard answered is told TIME
   } finally {
     await daemon.stop();
     bar.remove();
+  }
+});
+
+test("a recording command whose frame the daemon reads after the guard answered is told TIMEOUT and is not carried out; given again, it is", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-record-late");
+  const file = path.join(
+    fs.realpathSync(testDir("ccb-record-late-")),
+    "capture.jsonl",
+  );
+  const start = {
+    v: PROTOCOL_VERSION,
+    kind: "recording",
+    command: { action: "start", renderer: DEFAULT_RENDERER_NAME, file },
+  } satisfies Request;
+  const clock = heldClock(new Date(), reportingClock);
+  const daemon = startDaemon(env, { clock });
+  try {
+    const from = logLines(env).length;
+
+    // As the late click's: the guard's timer and its deferred turn run in the
+    // one advance, before the frame is read.
+    const opened = openedOn(daemon.connect());
+    opened.send(start);
+    clock.advance(REQUEST_TIMEOUT_MS + 1);
+    await opened.waitFor(
+      () => opened.received.length > 0,
+      "the command's answer",
+    );
+    const [answer] = opened.received;
+    expect(answer).toMatchObject({ ok: false, code: "TIMEOUT" });
+    const { request } = answer as Extract<Response, { code: "TIMEOUT" }>;
+
+    // The daemon then reads the frame, and says of the renderer the command
+    // named, under the id its TIMEOUT carried, that the command was not
+    // carried out, and why.
+    const lines = await loggedWhen(
+      env,
+      (all) => eventOfRequest("recording", all, from, request) !== undefined,
+      "the late command's recording event",
+    );
+    const event = fieldsOf(eventOfRequest("recording", lines, from, request)!);
+    expect(event.get("renderer")).toBe(start.command.renderer);
+    expect(event.get("outcome")).toBe("not-carried-out");
+    expect(event.get("reason")).toBe("its client was already told TIMEOUT");
+
+    // A recording that started is one the daemon holds, and the same command
+    // given again is told so. Told it starts one now, none was held.
+    expect(await sendDaemonRequest(daemon, start)).toEqual({
+      ok: true,
+      output: `Recording a fresh generation of renderer ${DEFAULT_RENDERER_NAME}\n`,
+    });
+  } finally {
+    await daemon.stop();
   }
 });
 
