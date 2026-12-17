@@ -37,14 +37,17 @@ Use the default scheduling policy and a host-driven request while the owner is d
 
 ## Reproduce
 
-The [WebKit panel lifetime workflow](../../.github/workflows/webkit-lifetime.yml) exercises these cases on a GitHub-hosted Mac. Even the background service check opens and covers windows. The native fixtures refuse to do that on a developer's desktop or a self-hosted runner.
-
-Download the observations for a workflow run by substituting its ID for `RUN_ID`.
+Run the WebKit panel lifetime suite locally on a Mac with an unlocked display, Xcode command line tools, Python 3, tmux and Google Chrome. Set `CHROME_BIN` if Chrome is installed elsewhere. The fixtures open and cover windows, so leave the display free during the run.
 
 ```sh
-gh run download RUN_ID -n webkit-lifetime -D lifetime
+pnpm install --frozen-lockfile
+pnpm test:webkit
 ```
+
+The command builds the bundle and helpers, checks panel lifetime, stacking and relay recovery, then runs the packaged renderer tests and replays their recordings in headless Chrome. Pull requests and the regular test commands leave the visible suite out.
+
+The command prints a fresh results directory before building. It keeps `lifetime/report.json` and `lifetime/trace.jsonl` there, alongside the [wheel metrics, window recording and live checkpoints](../../scripts/bench/visible-window/README.md#trace-the-production-wheel). Copy the results out of temporary storage to keep them between runs.
 
 The report contains power source, OS, commit, native and JavaScript identities, request latency, timer and animation counts. The trace retains individual requests and replies. Each case measures visible, fully covered, ordered out, detached/closed and reopened states. The covering panel is opaque and contains the target in WindowServer order. Reopening attaches the retained view to a fresh window. Each case then kills the peer and initializes a replacement. A host-side read of the native process suppression flag samples the GUI peer while idle, before the first terminal request wakes it. This flag describes the GUI process. WebContent has its own scheduler.
 
-The workflow requires an unlocked display and observed animation callbacks during visible phases. Check `dwell` and `detached` in `report.json` before comparing runs. These probes measure service and recovery. They cannot establish physical display refresh or end-to-end statusline latency.
+The probe requires observed animation callbacks during visible phases. Check `dwell` and `detached` in `report.json` before comparing runs. These probes measure service and recovery. They cannot establish physical display refresh or end-to-end statusline latency.

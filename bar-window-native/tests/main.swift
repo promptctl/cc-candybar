@@ -5,17 +5,13 @@ func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
     if !condition() { fputs("\(explanation)\n", stderr); exit(1) }
 }
 
-// Exercise the display decision without opening a window, even on CI.
-expect(!TestDisplay.isIsolated([:]), "A local desktop belongs to its user")
-expect(!TestDisplay.isIsolated(["CI": "true", "CANDYBAR_TEST_PANEL_BINARY": "/tmp/panel"]),
-       "A local workflow run cannot claim a desktop")
-expect(!TestDisplay.isIsolated(["GITHUB_ACTIONS": "true"]) &&
-       !TestDisplay.isIsolated(["RUNNER_ENVIRONMENT": "github-hosted"]),
-       "An incomplete runner environment must keep the display closed")
-expect(!TestDisplay.isIsolated(["GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "self-hosted"]),
-       "Self-hosted runners can share a desktop")
-expect(TestDisplay.isIsolated(["GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"]),
-       "A GitHub-hosted Mac has an isolated desktop")
+// Exercise the display decision without opening a window.
+expect(!TestDisplay.isEnabled([:]), "Ordinary runs must leave the desktop alone")
+expect(!TestDisplay.isEnabled(["CI": "true", "CANDYBAR_TEST_PANEL_BINARY": "/tmp/panel",
+                               "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"]),
+       "Runner metadata and a prebuilt helper cannot opt in to visible tests")
+expect(!TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "0"]), "A disabled opt-in stays off")
+expect(TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "1"]), "The local suite can open windows")
 
 let first = CGRect(x: -1000, y: 160, width: 9.5, height: 17)
 let view = CGRect(x: -1005, y: 159, width: 771, height: 410)
