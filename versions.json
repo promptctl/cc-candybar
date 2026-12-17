@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "de5fb4295e39be6db24ff05a08bef321b9dd9589",
-      "timestamp": "2026-12-17T11:07:49.297Z",
-      "commits": [
-        {
-          "sha": "de5fb4295e39be6db24ff05a08bef321b9dd9589",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T11:06:04Z",
-          "message": "chore(release): set `package.json` to 1.291.0\n\n## [1.291.0](https://github.com/promptctl/cc-candybar/compare/v1.290.0...v1.291.0) (2026-12-17)\n\n### Features\n\n* **window:** compose fitted rupture, landing and Juiced glyph effects ([#1158](https://github.com/promptctl/cc-candybar/issues/1158)) ([05f3d40](https://github.com/promptctl/cc-candybar/commit/05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1159",
       "ref": "refs/pull/1159/merge",
-      "sha": "69d619e86e50f55b40bc7b3329599f7e1a32d371",
-      "timestamp": "2026-12-17T11:07:20.603Z",
+      "sha": "b3ffc919bdfb3cb12a6f44f5331d797ca6cbd3e2",
+      "timestamp": "2026-12-17T11:09:53.979Z",
       "commits": [
         {
-          "sha": "69d619e86e50f55b40bc7b3329599f7e1a32d371",
+          "sha": "b3ffc919bdfb3cb12a6f44f5331d797ca6cbd3e2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T11:03:31Z",
-          "message": "Merge a0d3d7213037f44e18587bd3897905966f5f84e8 into 05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167\n"
+          "timestamp": "2026-12-17T11:06:19Z",
+          "message": "Merge df42f514a54befdef82f9ceddcf48dd5773d6dc8 into de5fb4295e39be6db24ff05a08bef321b9dd9589\n"
+        },
+        {
+          "sha": "df42f514a54befdef82f9ceddcf48dd5773d6dc8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:06:14-07:00",
+          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.eye"
         },
         {
           "sha": "a0d3d7213037f44e18587bd3897905966f5f84e8",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T03:37:32-07:00",
           "message": "test(ci): a file with no weight starts first on its job\n\nA file the weights table does not hold is dealt as the table's middle\nfile, and a job started it by that same number. A job's list is heaviest\nfirst, so a place by the middle weight is near the job's end by time: a\nfile that turned out long ran on alone there and added its whole length\nto a job that is cancelled at four minutes.\n\nAn entry now says whether the table holds its file (`inTable`), apart\nfrom the weight it carries, as it already says whether a time is held\n(`timed`). The start order puts the untimed files the table does not\nhold first, by path, then the files it holds heaviest first, and reads\nno weight of a file the table does not hold. A timed file keeps its\nplace.\n\nThe deal is unchanged: the weigher still gives such a file the table's\nmiddle weight, the deal reads only file and weight, and the weights\ntable and the gate's report are untouched. The sequencer's log line\ncounts the files with no weight from the same entries the start order\nreads.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "de5fb4295e39be6db24ff05a08bef321b9dd9589",
+      "timestamp": "2026-12-17T11:07:49.297Z",
+      "commits": [
+        {
+          "sha": "de5fb4295e39be6db24ff05a08bef321b9dd9589",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T11:06:04Z",
+          "message": "chore(release): set `package.json` to 1.291.0\n\n## [1.291.0](https://github.com/promptctl/cc-candybar/compare/v1.290.0...v1.291.0) (2026-12-17)\n\n### Features\n\n* **window:** compose fitted rupture, landing and Juiced glyph effects ([#1158](https://github.com/promptctl/cc-candybar/issues/1158)) ([05f3d40](https://github.com/promptctl/cc-candybar/commit/05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167))\n"
         }
       ]
     },
