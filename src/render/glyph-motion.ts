@@ -7,7 +7,7 @@ import {
   type GlyphCell,
   type GlyphTransition,
 } from "@promptctl/rich-js";
-import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
+import { draws, seedFraction } from "../utils/seed.js";
 import { assemble, type Cue, type Solid } from "./choreography.js";
 import type { Glyph } from "./picture.js";
 import type { Section } from "./sections.js";
@@ -39,7 +39,10 @@ interface GlyphSample {
   readonly seed: number;
 }
 
-type GlyphPaint = (sample: GlyphSample) => string[];
+// [LAW:types-are-the-program] A space can still carry fitted paper.
+// An erased cell leaves a hole in the surface.
+type Letter = string | null;
+type GlyphPaint = (sample: GlyphSample) => Letter[];
 // [LAW:one-type-per-behavior] Every cue direction supplies paint. A new
 // direction cannot silently inherit the erase.
 type GlyphMotion = Readonly<Record<Cue["kind"], GlyphPaint>>;
@@ -51,9 +54,11 @@ export function glyphEffect(
 ): GlyphPaint {
   return ({ cells, seconds, elapsed, seed }) => {
     const transition = make({ seconds, ease: EASES.linear }, seed);
-    return cells.map(
-      transition.effect({ cells, asciiOnly: false }).at(elapsed),
-    );
+    const paint = transition.effect({ cells, asciiOnly: false }).at(elapsed);
+    return cells.map((cell) => {
+      const text = paint(cell);
+      return text === cell.glyph || text.trim() ? text : null;
+    });
   };
 }
 
@@ -97,7 +102,7 @@ export function shadedCursor(paint: GlyphPaint): GlyphPaint {
         glyph.row !== start.row ||
         glyph.from !== column ||
         offset >= CURSOR_TRAIL.length ||
-        shown[i]!.trim()
+        shown[i] !== null
       )
         break;
       shown[i] = CURSOR_TRAIL.slice(offset, glyph.to - start.from).padEnd(
@@ -139,13 +144,14 @@ export const typeIn: GlyphAnimation = {
 export function paintGlyphs(
   motion: GlyphMotion,
   solids: readonly Solid[],
-): ReadonlyMap<Glyph["id"], string> {
-  const paint = new Map<Glyph["id"], string>();
+): ReadonlyMap<Glyph["id"], Letter> {
+  const paint = new Map<Glyph["id"], Letter>();
   for (const solid of solids) {
     const { glyphs } = solid.section;
     for (const glyph of glyphs) paint.set(glyph.id, glyph.text);
     if (solid.phase !== "moving") continue;
     const { cue, progress } = solid;
+    const draw = draws(cue.seed);
     const cells: FittedGlyphCell[] = glyphs
       .filter(labelCell)
       .map((slot, index) => ({
@@ -154,9 +160,7 @@ export function paintGlyphs(
         index,
         row: slot.row,
         col: slot.from,
-        seed: seedFraction(
-          mixSeed(keyedSeed(cue.seed, `${slot.row}:${slot.from}`)),
-        ),
+        seed: draw(`${slot.row}:${slot.from}`),
         anchor: undefined,
         boxFrame: undefined,
       }));

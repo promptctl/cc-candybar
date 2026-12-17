@@ -1,4 +1,4 @@
-import { draws, keyedSeed } from "../utils/seed.js";
+import { draws } from "../utils/seed.js";
 import type { Cue } from "./choreography.js";
 import { center, solid, type Point, type Rect, type Glyph } from "./picture.js";
 import { gap } from "./sections.js";
@@ -46,7 +46,7 @@ export const orbit: Approach = ({ home, span, phase, loft, wind }, t) => {
 // Choose once per placement. A new path consumes no other random choices.
 const paths = [rain, crossing, crosswind, orbit];
 export const varied = (cue: Cue) =>
-  paths[keyedSeed(cue.seed, "path") % paths.length]!;
+  paths[Math.floor(draws(cue.seed)("path") * paths.length)]!;
 
 export interface Gathering extends Point {
   readonly tail: Point;
@@ -57,7 +57,7 @@ export interface Gathering extends Point {
 
 export function gather(cue: Cue, approach: Approach) {
   const { start, impact, section, seed } = cue;
-  const wind = keyedSeed(seed, "wind") % 2 ? 1 : -1;
+  const wind = draws(seed)("wind") < 0.5 ? -1 : 1;
   const material = section.glyphs.filter(solid);
   const pieces = tiles(cue).map(({ tile, span }, index) => {
     const home = center(tile);

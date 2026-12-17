@@ -21,7 +21,7 @@ function identity(part: Part) {
 interface Props {
   display: Display;
   player: Player;
-  boxes?: HitMap["boxes"];
+  boxes?: NonNullable<HitMap["cells"]>["boxes"];
 }
 
 // [LAW:one-source-of-truth] The same controls handle touch, keyboard and

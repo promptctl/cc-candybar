@@ -46,8 +46,8 @@ export function attachShell(
   let queue = "";
   let screen: Screen | null = null;
   let painted: Screen["display"] | undefined;
-  // [LAW:single-enforcer] Only this write can say when its accepted
-  // buffer stops describing the rows a pending projection will copy.
+  // [LAW:single-enforcer] The shell owns the viewport. A scroll, a
+  // replacement write or disposal invalidates any pending row capture.
   let presentation: AbortController | undefined;
   let painting = false;
   let dirty = false;

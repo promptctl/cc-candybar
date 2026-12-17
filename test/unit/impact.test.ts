@@ -8,7 +8,14 @@ import {
   fromJuiced,
   fracture,
 } from "../../src/render/impact";
-import { crossing, crosswind, orbit, rain } from "../../src/render/approach";
+import {
+  crossing,
+  crosswind,
+  gather,
+  orbit,
+  rain,
+  varied,
+} from "../../src/render/approach";
 import { typeIn } from "../../src/render/glyph-motion";
 import { movingFront } from "../../src/render/launch";
 import { partKey } from "../../src/render/part";
@@ -37,6 +44,24 @@ function bar() {
 const start = bar(),
   end = bar();
 const options = { seed: 5, floor: 54, replace: new Set(["left"]) };
+
+test("each approach can arrive with either wind", () => {
+  const enter = impact(start, end, options).plan.cues.find(
+    (c) => c.kind === "enter",
+  )!;
+  const winds = new Map(
+    [rain, crossing, crosswind, orbit].map((p) => [p, new Set<number>()]),
+  );
+  for (let seed = 0; seed < 32; seed++) {
+    const cue = { ...enter, seed };
+    const approach = varied(cue);
+    gather(cue, (path, t) => {
+      winds.get(approach)!.add(path.wind);
+      return approach(path, t);
+    })((cue.start + cue.impact) / 2);
+  }
+  for (const wind of winds.values()) expect(wind).toEqual(new Set([-1, 1]));
+});
 
 test("a fracture gives up exactly the tile that flies away, wherever the hit lands", () => {
   for (const x of [0, 90]) {

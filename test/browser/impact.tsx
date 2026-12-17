@@ -98,7 +98,8 @@ export async function fitted(
   terminal.style.height = "100%";
   host.append(terminal);
   const ready = Promise.withResolvers<{
-    map: HitMap;
+    visible: number;
+    project: NonNullable<HitMap["cells"]>["project"];
     projection: Projection;
   }>();
   const shell = openConsole(
@@ -108,23 +109,23 @@ export async function fitted(
     () => {},
     (map) => {
       if (map?.display !== display) return;
-      if (!map.project) return ready.reject(Error("No displayed Juiced rows"));
-      void map.project().then((projection) => {
-        if (projection) ready.resolve({ map, projection });
+      if (!map.cells) return ready.reject(Error("No displayed Juiced rows"));
+      const { project } = map.cells;
+      void project().then((projection) => {
+        if (projection)
+          ready.resolve({ visible: map.visible, project, projection });
       }, ready.reject);
     },
   );
   shell.begin();
   shell.draw({ display, time: null, width }, false, width);
-  const { map, projection } = await ready.promise;
+  const { visible, project, projection } = await ready.promise;
   const rows = terminal.querySelector(".xterm-rows")!;
-  const live = rows.children[
-    rows.childElementCount - map.visible
-  ] as HTMLElement;
+  const live = rows.children[rows.childElementCount - visible] as HTMLElement;
   return {
     projection,
     live,
-    project: map.project!,
+    project,
     remove() {
       shell.close();
       host.remove();
@@ -172,7 +173,7 @@ function trace(
     if (paint.kind !== "letters") throw Error("Expected backspace");
     const { text } = paint;
     if (
-      text.get(glyph.id)!.trim() ||
+      text.get(glyph.id) !== null ||
       text.get(letters[0]!.id) !== letters[0]!.text
     )
       throw Error("Expected an erased cell beside the surviving label");

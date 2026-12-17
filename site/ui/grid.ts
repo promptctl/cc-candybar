@@ -11,7 +11,7 @@ import {
 
 // [LAW:one-source-of-truth] Read xterm's committed cell widths. A UTF-16
 // offset in a run is not a screen column (emoji, wide and combining text).
-export function hitMap(term: Terminal, grid: HTMLElement, display: Display, first: number, lifetime?: AbortSignal) {
+export function hitMap(term: Terminal, grid: HTMLElement, display: Display, first: number, lifetime: AbortSignal) {
   const buffer = term.buffer.active;
   const box = grid.getBoundingClientRect();
   const parent = grid.closest<HTMLElement>(".agent-shell")!;
@@ -104,15 +104,11 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   function measure() {
     return inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to));
   }
-  return {
-    display,
-    visible,
-    // Xterm reserves the window's rows. Only the DOM can measure that paint.
-    measure: display.window ? undefined : measure,
-    // [LAW:effects-at-boundaries] A write can finish a frame before xterm
-    // paints. Keep the real styled rows and fractional tracking together.
-    project: display.window || !visible || !lifetime ? undefined : () => new Promise<Projection | undefined>(resolve => {
-      if (lifetime.aborted) return resolve(undefined);
+  // [LAW:no-ambient-temporal-coupling] A write can finish a frame before
+  // xterm paints. Keep its styled rows and fractional tracking together.
+  function project() {
+    return new Promise<Projection | undefined>(resolve => {
+      if (lifetime.aborted || !visible) return resolve(undefined);
       const end = top + visible - 1;
       function expired() {
         pending.dispose();
@@ -132,8 +128,13 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
       });
       lifetime.addEventListener("abort", expired, { once: true });
       term.refresh(top, end);
-    }),
-    boxes: display.window ? undefined : boxes,
+    });
+  }
+  return {
+    display,
+    visible,
+    // [LAW:types-are-the-program] Reserved window rows have no xterm ink.
+    cells: display.window ? undefined : { measure, project, boxes },
     style: {
       // [LAW:one-source-of-truth] Both axes are relative to the pane's
       // content. Its viewport can scroll in either direction at large sizes.

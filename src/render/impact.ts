@@ -12,8 +12,8 @@ import {
   type ReleasedTile,
 } from "./launch.js";
 import { simulate } from "./particles.js";
-import type { Picture, Rect, Glyph } from "./picture.js";
-import { gap, type Section, type Replacement } from "./sections.js";
+import type { Picture, Rect } from "./picture.js";
+import { nearestGap, type Section, type Replacement } from "./sections.js";
 
 // [LAW:types-are-the-program] Transferring tiles must stay at their
 // release coordinates. A lettering effect owns glyphs, never a tile mask.
@@ -22,7 +22,7 @@ type Paint =
   | { readonly kind: "transfer"; readonly tiles: readonly Rect[] }
   | {
       readonly kind: "letters";
-      readonly text: ReadonlyMap<Glyph["id"], string>;
+      readonly text: ReturnType<typeof paintGlyphs>;
     };
 
 interface Surface {
@@ -101,13 +101,6 @@ export function lettering(
   });
 }
 
-function separation(a: Section, b: Section) {
-  let nearest = Infinity;
-  for (const p of a.boxes)
-    for (const q of b.boxes) nearest = Math.min(nearest, gap(p, q));
-  return nearest / a.boxes[0]!.h;
-}
-
 // A single impulse, with the peak displaced by less than two pixels.
 // Distance is in fitted row heights, so a wrapped neighbor responds too.
 export function recoil(age: number, distance: number, direct: boolean) {
@@ -179,8 +172,9 @@ export function impact(
     source: Face["source"],
     draw: ReturnType<Effect>["draw"],
   ) {
+    const height = section.boxes[0]!.h;
     const distances = new Map(
-      plan.cues.map((c) => [c, separation(section, c.section)]),
+      plan.cues.map((c) => [c, nearestGap(section.boxes, c.section) / height]),
     );
     sections.set(section, { source, draw, distances });
   }

@@ -1,4 +1,5 @@
 import { impact, type Face, type ImpactFrame } from "../render/impact.js";
+import type { paintGlyphs } from "../render/glyph-motion.js";
 import {
   pictureOf,
   type Picture,
@@ -74,11 +75,11 @@ function letters(layer: HTMLElement, glyphs: readonly Glyph[]) {
     line.append(slot);
     return { glyph, slot };
   });
-  return (text: ReadonlyMap<Glyph["id"], string>) => {
+  return (text: ReturnType<typeof paintGlyphs>) => {
     for (const { slot, glyph } of slots) {
-      const shown = text.get(glyph.id)!;
-      slot.hidden = !shown.trim() && shown !== glyph.text;
-      if (slot.textContent !== shown) slot.textContent = shown;
+      const shown = text.get(glyph.id);
+      slot.hidden = shown == null;
+      if (shown != null && slot.textContent !== shown) slot.textContent = shown;
     }
   };
 }
@@ -91,13 +92,17 @@ function faces(parent: HTMLElement, before: Projection, after: Projection) {
   const resting = { before: plane(parent), after: plane(parent) };
   resting.before.append(before.element.cloneNode(true));
   resting.after.append(after.element.cloneNode(true));
-  const moving = new Map<
-    Section,
-    { layer: HTMLElement; write?: ReturnType<typeof letters> }
-  >();
+  type Part =
+    | { kind: "whole"; layer: HTMLElement }
+    | {
+        kind: "letters";
+        layer: HTMLElement;
+        write: ReturnType<typeof letters>;
+      };
+  let moving = new Map<Section, Part>();
   return ({ faces, whole }: ImpactFrame) => {
     const regions: Record<Face["source"], Rect[]> = { before: [], after: [] };
-    const active = new Set<Section>();
+    const active = new Map<Section, Part>();
     if (!whole)
       for (const {
         source,
@@ -106,41 +111,47 @@ function faces(parent: HTMLElement, before: Projection, after: Projection) {
         shift,
         strain,
       } of faces) {
-        if (paint.kind === "transfer") {
-          for (const tile of paint.tiles) regions[source].push(tile);
-          continue;
-        }
-        const typing = paint.kind === "letters";
-        if (!typing && !shift && !strain) {
-          for (const box of section.boxes) regions[source].push(box);
-          continue;
-        }
-        active.add(section);
         let part = moving.get(section);
-        if (!part || !!part.write !== typing) {
-          part?.layer.remove();
-          const layer = plane(parent);
-          if (typing) part = { layer, write: letters(layer, section.glyphs) };
-          else {
-            layer.append(sources[source].cloneNode(true));
-            layer.style.clipPath = clip(section.boxes);
-            const first = section.boxes[0]!;
-            layer.style.transformOrigin = "0 " + (first.y + first.h / 2) + "px";
-            part = { layer };
-          }
-          moving.set(section, part);
+        switch (paint.kind) {
+          case "transfer":
+            for (const tile of paint.tiles) regions[source].push(tile);
+            continue;
+          case "whole":
+            if (!shift && !strain) {
+              for (const box of section.boxes) regions[source].push(box);
+              continue;
+            }
+            if (part?.kind !== "whole") {
+              const layer = plane(parent);
+              layer.append(sources[source].cloneNode(true));
+              layer.style.clipPath = clip(section.boxes);
+              const first = section.boxes[0]!;
+              layer.style.transformOrigin =
+                "0 " + (first.y + first.h / 2) + "px";
+              part = { kind: "whole", layer };
+            }
+            break;
+          case "letters":
+            if (part?.kind !== "letters") {
+              const layer = plane(parent);
+              part = {
+                kind: "letters",
+                layer,
+                write: letters(layer, section.glyphs),
+              };
+            }
+            part.write(paint.text);
+            break;
         }
-        if (paint.kind === "letters") part.write!(paint.text);
+        active.set(section, part);
         part.layer.style.transform =
           shift || strain
             ? `translateY(${shift}px) scaleY(${1 - 0.09 * strain})`
             : "";
       }
-    for (const [section, { layer }] of moving)
-      if (!active.has(section)) {
-        layer.remove();
-        moving.delete(section);
-      }
+    for (const [section, part] of moving)
+      if (active.get(section) !== part) part.layer.remove();
+    moving = active;
     for (const source of ["before", "after"] as const) {
       const layer = resting[source];
       layer.hidden = whole ? whole !== source : !regions[source].length;

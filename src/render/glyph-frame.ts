@@ -10,7 +10,7 @@ type Uncovered = "keep" | "clear";
 function paintRow<Link>(
   row: Frame<Link>["rows"][number],
   glyphs: readonly Glyph[],
-  paint: ReadonlyMap<Glyph["id"], string>,
+  paint: ReturnType<typeof paintGlyphs>,
   uncovered: Uncovered,
 ): Frame<Link>["rows"][number] {
   const runs: Array<Row<Link>["runs"][number]> = [];
@@ -24,8 +24,9 @@ function paintRow<Link>(
       glyph && glyph.offset < end;
       glyph = glyphs[++index]
     ) {
+      const letter = paint.get(glyph.id);
       const shown =
-        paint.get(glyph.id) ?? (uncovered === "keep" ? glyph.text : undefined);
+        letter === undefined && uncovered === "keep" ? glyph.text : letter;
       // A departed solid leaves unstyled space. Startup draws over the bar
       // and leaves all other runs, including blank actions, in place.
       const visible = shown !== undefined;
@@ -42,8 +43,7 @@ function paintRow<Link>(
 }
 
 // [LAW:one-source-of-truth] Start from the live frame, before either
-// encoder resolves its styles and links. A WebKit projection of the picture
-// keeps glyph identities, so it can use the same styled frame as ANSI.
+// encoder resolves its styles and links.
 export function glyphPicture<Link>(
   frame: Frame<Link>,
   motion: GlyphAnimation["glyphs"],

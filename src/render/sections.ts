@@ -26,6 +26,13 @@ export function gap(p: Box, q: Box) {
   );
 }
 
+export function nearestGap(from: readonly Box[], to: Section) {
+  let nearest = Infinity;
+  for (const p of from)
+    for (const q of to.boxes) nearest = Math.min(nearest, gap(p, q));
+  return nearest;
+}
+
 // [LAW:single-enforcer] On a fractional grid, 5 * width + width can exceed
 // 6 * width by a rounding error. Translating towards zero still carries
 // the original coordinate's precision.
