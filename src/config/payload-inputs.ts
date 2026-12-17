@@ -11,6 +11,7 @@ import type { VariableDecl } from "./dsl-types.js";
 import type { DiagnosticsProjection } from "../render/diagnostics.js";
 import {
   drawingVar,
+  LANELESS,
   LANE_NAMES,
   laneFeedVar,
   LAUNCH_UNAVAILABLE,
@@ -178,6 +179,16 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   [drawingVar("surface")]: {
     kind: "input",
     path: drawingVar("surface"),
+    default: "",
+  },
+  [drawingVar("renderer")]: {
+    kind: "input",
+    path: drawingVar("renderer"),
+    default: LANELESS,
+  },
+  [drawingVar("version")]: {
+    kind: "input",
+    path: drawingVar("version"),
     default: "",
   },
   [drawingVar("fps")]: {

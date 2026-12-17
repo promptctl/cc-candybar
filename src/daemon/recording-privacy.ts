@@ -789,6 +789,7 @@ const ANSWER = {
           receipt: holdsNoText,
           bar: frameProblem,
           handoff: frameProblem,
+          terminal: ofRuledInputs,
           displayedEvents: ofRuledInputs,
         },
         failed: { message: ofRuledInputs },

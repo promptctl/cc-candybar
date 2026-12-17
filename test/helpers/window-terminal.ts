@@ -1,3 +1,6 @@
+import { writeFileSync } from "node:fs";
+import { composeBar } from "../../src/render/frame";
+import { markStatusline } from "../../src/render/printed-statusline";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import { execFileSync, spawn } from "node:child_process";
@@ -43,6 +46,36 @@ export async function windowTerminal(
   // so the terminal is the one client that is not in control mode.
   const terminals = (format: string) =>
     tty("list-clients", "-f", "#{!=:#{client_control_mode},1}", "-F", format);
+  // [LAW:verifiable-goals] This private pane stands in for Claude. Its
+  // printed rows decide where the panel may sit, including after a resize.
+  const paintFooter = (rows = 1) => {
+    const labels = Array.from(
+      { length: rows },
+      (_, i) => "🍫  fixture " + (i + 1),
+    );
+    const [ttyName, count] = tty(
+      "display-message",
+      "-p",
+      "-t",
+      match[2]!,
+      "#{pane_tty} #{pane_height}",
+    ).split(" ");
+    const bar = markStatusline(
+      {
+        depth: "none",
+        rows: labels.map((text) => ({ kind: "bar", runs: [{ text }] })),
+        nextChange: Infinity,
+        motion: "still",
+        pending: [],
+      },
+      "poll",
+    );
+    const start = Number(count) - labels.length;
+    writeFileSync(
+      ttyName!,
+      "\x1b[2J\x1b[" + start + ";1H" + composeBar(bar) + "  hint",
+    );
+  };
   const sized = () =>
     terminals("#{client_width} #{client_height}") === width + " " + height;
   const attach = async () => {
@@ -71,6 +104,7 @@ export async function windowTerminal(
       },
       () => "private terminal attachment",
     );
+    paintFooter();
   };
   await attach();
   const resize = async (columns: number, rows: number) => {
@@ -88,6 +122,7 @@ export async function windowTerminal(
         " " +
         terminalError,
     );
+    paintFooter();
   };
   const detach = async () => {
     control = undefined;
@@ -108,6 +143,7 @@ export async function windowTerminal(
   };
   return {
     tty,
+    paintFooter,
     pane,
     hints,
     attach,

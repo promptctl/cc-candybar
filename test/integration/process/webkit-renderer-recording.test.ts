@@ -60,6 +60,7 @@ testWithVisiblePanels(
     // it, and Claude Code shows five statusline rows in 21, which the panel
     // lies over: the full Look menu must fit in those five rows’ 80px.
     tty("split-window", "-d", "-v", "-l", "13", "-t", pane, "sleep 900");
+    terminal.paintFooter();
     const columns = Number(
       tty("display-message", "-p", "-t", pane, "#{pane_width}"),
     );
@@ -232,6 +233,7 @@ testWithVisiblePanels(
         () => "the menu control " + label,
       );
     }
+    terminal.paintFooter(5);
     await mark(
       "fitted-menu",
       // [LAW:behavior-not-structure] Wait for Look's final controls and a

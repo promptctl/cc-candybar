@@ -3,11 +3,15 @@ import { Oklch } from "@promptctl/rich-js";
 import { ramp, motionContext } from "./paint.js";
 import {
   observeTrace,
-  revealSignal,
+  observeSignal,
+  type SignalChange,
   type FittedWebMotion,
 } from "../bar-window/motion.js";
 import { motionOf } from "../render/part.js";
 import type { PanelRun, Rect } from "../render/picture.js";
+import { strongest } from "../render/response.js";
+import { nearestGap } from "../render/sections.js";
+import { glowBrush } from "./sparks.js";
 import { TRACE_MS, traceCall } from "./tool-trace.js";
 
 const meter = ramp(
@@ -30,7 +34,7 @@ const wash = ramp(
 interface Track {
   reading: FittedWebMotion;
   background?: string;
-  wash?: { at: number; from?: string };
+  change?: SignalChange;
   boxes: Rect[];
   sent: number;
   fitted: number;
@@ -109,8 +113,9 @@ function illuminate(
 // leave the transition clock alone. Start with the observed colour, never a
 // placeholder, and let the new reading remain visible through the wash.
 function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
-  if (!track.wash) return false;
-  const phase = (now - track.wash.at) / 780;
+  const change = track.change;
+  if (change?.kind !== "wash") return false;
+  const phase = (now - change.at) / 780;
   if (phase >= 1) return false;
   for (const { x, y, w, h } of track.boxes) {
     ctx.save();
@@ -118,9 +123,9 @@ function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
     ctx.rect(x, y, w, h);
     ctx.clip();
     const seam = x + (w + 2 * h) * (1 - (1 - phase) ** 2) - h;
-    if (track.wash.from) {
+    if (change.from) {
       ctx.globalAlpha = 0.32 * (1 - phase);
-      ctx.fillStyle = track.wash.from;
+      ctx.fillStyle = change.from;
       ctx.fillRect(seam, y, w + h, h);
     }
     ctx.globalAlpha = 1 - phase;
@@ -142,6 +147,14 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   const media = win.matchMedia("(prefers-reduced-motion: reduce)");
   const ctx = motionContext(canvas)!;
   let tracks = new Map<string, Track>();
+  let brush: ReturnType<typeof glowBrush> | undefined;
+  // [LAW:one-source-of-truth] Recoil moves only the ink. Each span
+  // returns to its actual layout before measuring a new reading.
+  let respond: ((now?: number) => boolean) | undefined;
+  const still = () => {
+    respond?.();
+    respond = undefined;
+  };
   let cancel = () => {};
   // [LAW:no-ambient-temporal-coupling] Track completed calls independently
   // of visible origins. A menu can evict and then reveal the same placement.
@@ -155,13 +168,22 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
     if (paused || media.matches) {
+      still();
       for (const track of tracks.values()) {
-        track.wash = undefined;
+        track.change = undefined;
         track.sent = -Infinity;
       }
     }
     if (paused) return;
     let moving = false;
+    if (respond) {
+      if (respond(now)) moving = true;
+      else {
+        respond = undefined;
+        for (const track of tracks.values())
+          if (track.change?.kind === "hit") track.change = undefined;
+      }
+    }
     for (const track of tracks.values()) {
       if (illuminate(ctx, track, now, media.matches)) moving = true;
       if (!media.matches && reveal(ctx, track, now)) moving = true;
@@ -190,6 +212,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   // Read geometry once after a commit or reflow. Even an animated rich-js
   // background never requires measuring every letter on each display tick.
   function layout() {
+    still();
     const area = canvas.getBoundingClientRect();
     const scale = win.devicePixelRatio;
     const width = Math.ceil(area.width * scale),
@@ -197,17 +220,68 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    for (const track of tracks.values()) track.boxes = [];
+    const labels = new Map<string, { boxes: Rect[]; spans: HTMLElement[] }>();
     for (const el of host.querySelectorAll<HTMLElement>("[data-motion]")) {
-      const track = tracks.get(el.dataset.motion!);
-      if (!track) continue;
+      const key = el.dataset.motion!;
+      let label = labels.get(key);
+      if (!label) {
+        label = { boxes: [], spans: [] };
+        labels.set(key, label);
+      }
+      label.spans.push(el);
       const rect = el.getBoundingClientRect();
       const x = rect.left - area.left,
         y = rect.top - area.top;
-      const prev = track.boxes.at(-1);
+      const prev = label.boxes.at(-1);
       if (prev && prev.y === y && Math.abs(prev.x + prev.w - x) < 1)
         prev.w = rect.right - area.left - prev.x;
-      else track.boxes.push({ x, y, w: rect.width, h: rect.height });
+      else label.boxes.push({ x, y, w: rect.width, h: rect.height });
+    }
+    const hits = Array.from(tracks).flatMap(([key, track]) => {
+      track.boxes = labels.get(key)?.boxes ?? [];
+      return track.change?.kind === "hit" && track.boxes.length
+        ? [{ key, boxes: track.boxes, ...track.change }]
+        : [];
+    });
+    if (hits.length) {
+      const parts = Array.from(labels, ([key, label]) => ({
+        ...label,
+        sources: hits.map((hit) => ({
+          ...hit,
+          direct: key === hit.key,
+          distance: nearestGap(label.boxes, hit) / label.boxes[0]!.h,
+        })),
+      }));
+      respond = (now) => {
+        // Recoil has zero displacement at age zero. Its lifetime, not
+        // the amplitude of a single sample, owns the next wake.
+        const playing =
+          now !== undefined && hits.some((hit) => now - hit.at < hit.duration);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const { spans, boxes, sources } of parts) {
+          const { shift, light } =
+            now === undefined
+              ? { shift: 0, light: 0 }
+              : strongest(sources, (hit) =>
+                  hit.response(
+                    Math.max(0, now - hit.at),
+                    hit.distance,
+                    hit.direct,
+                  ),
+                );
+          for (const span of spans) {
+            span.style.position = shift ? "relative" : "";
+            span.style.top = shift ? shift + "px" : "";
+          }
+          if (light || shift) {
+            brush ??= glowBrush(ctx);
+            brush.illuminate(boxes, light, shift);
+          }
+        }
+        ctx.restore();
+        return playing;
+      };
     }
     draw(win.performance.now());
   }
@@ -240,22 +314,13 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           now,
           observed,
         );
-        const priorSignal = prior?.reading.signal;
-        const changed = revealSignal(priorSignal, signal);
-        const wash = changed
-          ? { at: now, from: prior?.background }
-          : signal.transitions &&
-              priorSignal &&
-              priorSignal.name === signal.signal?.name
-            ? prior?.wash
-            : undefined;
         const background = run.bg;
         next.set(signal.key, {
           reading: signal,
           fitted: now,
           boxes: [],
           sent,
-          wash,
+          change: observeSignal(prior, signal, now),
           background,
           start: prior && same ? prior.start : now,
           from:
@@ -279,6 +344,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     },
     close() {
       cancel();
+      still();
       resize.disconnect();
       doc.fonts.removeEventListener("loadingdone", layout);
       media.removeEventListener("change", layout);
@@ -290,8 +356,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
 export function MotionLayer({
   runs,
   surface,
+  lifetime,
 }: {
   runs: readonly PanelRun[];
+  lifetime?: AbortSignal;
   surface: Surface;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -305,8 +373,8 @@ export function MotionLayer({
       mounted.close();
       layer.current = null;
     };
-  }, [active, surface]);
-  useLayoutEffect(() => layer.current?.show(runs), [runs]);
+  }, [active, surface, lifetime]);
+  useLayoutEffect(() => layer.current?.show(runs), [runs, lifetime]);
   return active ? (
     <canvas
       aria-hidden="true"

@@ -22,9 +22,10 @@ const runtimeModules = {
   "src/utils/calendar.ts": "calendarIn",
 };
 
-export async function bundleRenderer(root: string) {
+export async function bundleRenderer(root: string, define: Record<string, string>) {
   const result = await build({
     absWorkingDir: root,
+    define,
     stdin: {
       contents: Object.entries(runtimeModules)
         .map(([module, name]) => `export { ${name} } from "./${module}";`)
@@ -82,7 +83,7 @@ export async function bundleRenderer(root: string) {
 // [LAW:single-enforcer] Node imports the same closed module a browser loads.
 // Esbuild's resolver sees dependencies before tree shaking and diagnoses
 // computed loads, including those in packages.
-export function portableRenderer(root: string): TsdownPlugin {
+export function portableRenderer(root: string, define: Record<string, string>): TsdownPlugin {
   const entries = new Set(
     Object.keys(runtimeModules).map((module) => path.join(root, module)),
   );
@@ -95,7 +96,7 @@ export function portableRenderer(root: string): TsdownPlugin {
   return {
     name: "cc-candybar:portable-renderer",
     async buildStart() {
-      const result = await bundleRenderer(root);
+      const result = await bundleRenderer(root, define);
       for (const input of Object.keys(result.metafile.inputs)) {
         if (input === "<stdin>") continue;
         this.addWatchFile(path.resolve(root, input));

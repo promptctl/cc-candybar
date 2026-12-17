@@ -81,6 +81,7 @@ test("a replacement owns nothing during the gap, then settles while both impacts
   expect(sample(plan, plan.duration)).toEqual({
     solids: landed.solids,
     aftermath: [],
+    nextSolid: Infinity,
   });
 });
 
@@ -95,7 +96,11 @@ test("empty start, exit only and a no-op have no phantom activity", () => {
   const stop = choreograph(full, empty, 71);
   expect(entrances(stop)).toHaveLength(0);
   expect(keysAt(stop, 0)).toEqual(["a", "b", "c"]);
-  expect(sample(stop, stop.duration)).toEqual({ solids: [], aftermath: [] });
+  expect(sample(stop, stop.duration)).toEqual({
+    solids: [],
+    aftermath: [],
+    nextSolid: Infinity,
+  });
   expect(choreograph(empty, empty, 71).duration).toBe(0);
   expect(choreograph(full, full, 71, new Set()).duration).toBe(0);
 });

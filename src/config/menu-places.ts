@@ -66,7 +66,12 @@ export const PLACE: Readonly<Record<SettingName, Place>> = perSetting(
 // look (`palette`), and, on a preset the user made, the click that deletes it
 // (`presetDelete`). A setting's row names the ones it shows; the menu draws
 // each.
-export type PreviewName = "layout" | "palette" | "presetDelete";
+export type PreviewName =
+  | "layout"
+  | "palette"
+  | "presetDelete"
+  | "startup"
+  | "switch";
 
 export const isSubmenu = (place: Place): place is SubmenuName =>
   Object.hasOwn(SUBMENUS, place);

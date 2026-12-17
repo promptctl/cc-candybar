@@ -48,6 +48,7 @@ interface Dependencies {
   edge: BarPaneEdge;
   clock: Pick<Timekeeper, "detach" | "monotonic">;
   log: DaemonLogger;
+  presenting?(): Iterable<SessionId>;
   windows(desired: ReadonlyMap<SessionId, WindowDemand>): void;
   subscribe(sid: SessionId, sub: Subscriber, replaces?: () => void): () => void;
   announce(): void;
@@ -227,10 +228,10 @@ export class DeclaredSurfaces {
   }
   reported(): void {
     const windows = new Map<SessionId, WindowDemand>();
-    for (const [sid, declared] of Object.entries(this.lanes) as Array<
-      [SessionId, DeclaredLane]
-    >) {
-      if (declared.lane !== "window") continue;
+    const sessions = new Set(this.deps.presenting?.());
+    for (const [sid, declared] of Object.entries(this.lanes))
+      if (declared.lane === "window") sessions.add(sid as SessionId);
+    for (const sid of sessions) {
       const reported = this.deps.paneOf(sid);
       const target: SessionPane =
         reported.kind === "pane" &&

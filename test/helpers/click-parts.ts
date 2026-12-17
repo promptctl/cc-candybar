@@ -4,6 +4,7 @@
 // the test hands in its own. A test that builds its daemon parts by hand spreads
 // these in.
 
+import { AnimationPreviews } from "../../src/renderer/animation-previews";
 import { wholeBar } from "../../src/config/view-level";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import {
@@ -147,6 +148,7 @@ export function clickParts(
     // No session renders here: no world state is held, and a session's
     // context is the one the rig's book holds.
     worldStates: {
+      previews: new AnimationPreviews(),
       sessions: () => [],
       selectStartupLanes: () => {},
       contextOf: (session: SessionId) =>

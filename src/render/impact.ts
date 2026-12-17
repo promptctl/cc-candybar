@@ -1,6 +1,15 @@
 import { gather, varied, type Approach, type Gathering } from "./approach.js";
-import { choreograph, sample, type Cue, type Solid } from "./choreography.js";
 import {
+  choreograph,
+  refitEntrances,
+  sample,
+  tap,
+  type Choreography,
+  type Cue,
+  type Solid,
+} from "./choreography.js";
+import {
+  hasLabel,
   paintGlyphs,
   scrambleIn,
   type GlyphAnimation,
@@ -13,7 +22,13 @@ import {
 } from "./launch.js";
 import { simulate } from "./particles.js";
 import type { Picture, Rect } from "./picture.js";
-import { nearestGap, type Section, type Replacement } from "./sections.js";
+import { recoil, responseOf, strongest, type Response } from "./response.js";
+import {
+  changingSections,
+  nearestGap,
+  type Section,
+  type Replacement,
+} from "./sections.js";
 
 // [LAW:types-are-the-program] Transferring tiles must stay at their
 // release coordinates. A lettering effect owns glyphs, never a tile mask.
@@ -101,23 +116,17 @@ export function lettering(
   });
 }
 
-// A single impulse, with the peak displaced by less than two pixels.
-// Distance is in fitted row heights, so a wrapped neighbor responds too.
-export function recoil(age: number, distance: number, direct: boolean) {
-  const reach = direct ? 1 : 0.45 * Math.exp(-distance / 1.7);
-  return {
-    shift: age >= 100 ? 0 : 1.7 * Math.sin((Math.PI * age) / 100) * reach,
-    light: age >= 860 ? 0 : reach * Math.exp(-age / 158),
-  };
-}
+export { recoil };
 
 export interface Composition {
+  readonly schedule: typeof choreograph<"pixels">;
   readonly exit: Effect;
   readonly enter: Effect;
-  readonly response: typeof recoil;
+  readonly response: Response;
 }
 
 export const shatter: Composition = {
+  schedule: choreograph,
   exit: fracture(),
   enter: landing(),
   response: recoil,
@@ -125,11 +134,66 @@ export const shatter: Composition = {
 export const toJuiced: Composition = { ...shatter, enter: lettering() };
 export const fromJuiced: Composition = { ...shatter, exit: lettering() };
 
+const still: Effect = () => ({ launches: [], draw: () => intact });
+
+// [LAW:composability] Excite one fitted label and its neighbours with
+// one component of a landing. No rupture, replacement or particle launch.
+export function responseOnly(component: "shift" | "light"): Composition {
+  const { response, duration } = responseOf(
+    component === "shift" ? ["recoil"] : ["flash", "reflection"],
+  );
+  return {
+    exit: still,
+    enter: still,
+    schedule(before, after, seed) {
+      const { incoming } = changingSections(before, after, "all");
+      const labels = incoming.filter(hasLabel);
+      const target = labels[Math.floor(labels.length / 2)] ?? incoming[0];
+      return target
+        ? tap(incoming, target, seed, duration)
+        : { held: [], cues: [], duration: 0 };
+    },
+    response,
+  };
+}
+
 export interface Face extends Surface {
   readonly solid: Solid;
   readonly source: "before" | "after";
   readonly shift: number;
   readonly light: number;
+}
+
+function prepare(plan: Choreography, effectOf: Effect) {
+  // [LAW:decomposition] Each fitted section has a single source drawing.
+  // Prepare the releases and distances once, even if a seek skips the break.
+  const sections = new Map<
+    Section,
+    {
+      source: Face["source"];
+      draw: ReturnType<Effect>["draw"];
+      distances: Map<Cue, number>;
+    }
+  >();
+  const launches: Launch[] = [];
+  function add(
+    section: Section,
+    source: Face["source"],
+    draw: ReturnType<Effect>["draw"],
+  ) {
+    const height = section.boxes[0]!.h;
+    const distances = new Map(
+      plan.cues.map((c) => [c, nearestGap(section.boxes, c.section) / height]),
+    );
+    sections.set(section, { source, draw, distances });
+  }
+  for (const cue of plan.cues) {
+    const effect = effectOf(cue);
+    add(cue.section, cue.kind === "exit" ? "before" : "after", effect.draw);
+    for (const launch of effect.launches) launches.push(launch);
+  }
+  for (const section of plan.held) add(section, "after", () => intact);
+  return { sections, plan, launches };
 }
 
 /** Compose two fitted pixel drawings over one physical floor.
@@ -155,58 +219,36 @@ export function impact(
     motion?: Composition;
   },
 ) {
-  const plan = choreograph(before, after, seed, replace);
-  // [LAW:decomposition] Each fitted section has a single source drawing.
-  // Prepare the releases and distances once, even if a seek skips the break.
-  const sections = new Map<
-    Section,
-    {
-      source: Face["source"];
-      draw: ReturnType<Effect>["draw"];
-      distances: Map<Cue, number>;
-    }
-  >();
-  const launches: Launch[] = [];
-  function prepare(
-    section: Section,
-    source: Face["source"],
-    draw: ReturnType<Effect>["draw"],
-  ) {
-    const height = section.boxes[0]!.h;
-    const distances = new Map(
-      plan.cues.map((c) => [c, nearestGap(section.boxes, c.section) / height]),
-    );
-    sections.set(section, { source, draw, distances });
+  const original = motion.schedule(before, after, seed, replace);
+  const { duration } = original;
+  // The departing picture is fixed. Its release front survives every
+  // reading from the live destination, including seeks through the break.
+  const exits = new Map(
+    original.cues
+      .filter((c) => c.kind === "exit")
+      .map((c) => [c, motion.exit(c)]),
+  );
+  const effectOf = (cue: Cue) =>
+    cue.kind === "exit" ? exits.get(cue)! : motion.enter(cue);
+  let fitted = prepare(original, effectOf);
+  const flight = simulate(fitted.launches, { floor });
+  function refit(ms: number, next: Picture<"pixels">) {
+    const { incoming, held } = changingSections(before, next, replace ?? "all");
+    const plan = refitEntrances(original, incoming, held);
+    fitted = prepare(plan, effectOf);
+    flight.reschedule(ms, fitted.launches);
   }
-  for (const cue of plan.cues) {
-    const effect = motion[cue.kind](cue);
-    prepare(cue.section, cue.kind === "exit" ? "before" : "after", effect.draw);
-    for (const launch of effect.launches) launches.push(launch);
-  }
-  for (const section of plan.held) prepare(section, "after", () => intact);
-  const flight = simulate(launches, { floor });
-  const { duration } = plan;
-  const lastEnd = Math.max(0, ...plan.cues.map((cue) => cue.end));
-
   function at(ms: number) {
-    const { solids, aftermath } = sample(plan, ms);
+    const { plan, sections } = fitted;
+    const { solids, aftermath, nextSolid } = sample(plan, ms);
     const { particles, done } = flight(ms);
     const faces: Face[] = solids.map((solid) => {
       const { section } = solid;
       const { source, draw, distances } = sections.get(section)!;
       const surface = solid.phase === "moving" ? draw(ms, solid) : intact;
-      let shift = 0,
-        light = 0;
-      for (const { cue, age } of aftermath) {
-        const distance = distances.get(cue)!;
-        const response = motion.response(
-          age,
-          distance,
-          section === cue.section,
-        );
-        if (Math.abs(response.shift) > Math.abs(shift)) shift = response.shift;
-        light = Math.max(light, response.light);
-      }
+      const { shift, light } = strongest(aftermath, ({ cue, age }) =>
+        motion.response(age, distances.get(cue)!, section === cue.section),
+      );
       // [LAW:one-source-of-truth] During transfer the mask and the
       // particle origins share fitted coordinates, even under another hit.
       return {
@@ -223,7 +265,9 @@ export function impact(
       ms <= 0 &&
       !plan.held.length &&
       plan.cues.some((cue) => cue.kind === "exit");
-    const settled = ms >= lastEnd && faces.every((f) => !f.shift && !f.light);
+    // The face is native again as soon as recoil stops. Reflected light
+    // can finish independently in the air above the live readings.
+    const settled = nextSolid === Infinity && faces.every((f) => !f.shift);
     const whole = initial
       ? ("before" as const)
       : settled
@@ -231,6 +275,12 @@ export function impact(
         : undefined;
     return { faces, whole, particles, done: ms >= duration && done };
   }
-  return { plan, at };
+  return {
+    get plan() {
+      return fitted.plan;
+    },
+    at,
+    refit,
+  };
 }
 export type ImpactFrame = ReturnType<ReturnType<typeof impact>["at"]>;

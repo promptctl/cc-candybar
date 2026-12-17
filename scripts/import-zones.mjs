@@ -29,6 +29,7 @@ const ZONE_ROWS = {
   "src/segments/": "shared",
   "src/utils/": "shared",
   "src/time.ts": "shared",
+  "src/version.ts": "shared",
   "src/claude-settings.ts": "shared",
   "src/agents/": "shared",
   "src/repository-cli.ts": "shared",

@@ -228,6 +228,29 @@ test.each([false, true])(
   },
 );
 
+test.each([
+  ['"failed" "healthy"', "one or more effects"],
+  ['"failed" "failed" "flash"', "two different states"],
+  ['"failed" "healthy" "shake"', 'Unknown webSignal effect "shake"'],
+])("bad recovery %s reports its mistake and leaves adjacent readings intact", (rule, message) => {
+  const rig = buildRig({
+    source: `{
+      segments: {
+        check: { template: '{{ webSignal "deploy" "failed" ${rule} }}Deploy' },
+        other: { template: "Server ready" },
+      },
+      root: { h: ["check", "other"] },
+    }`,
+  });
+  try {
+    const { frame, warnings } = rig.draw();
+    expect(textOf(frame)).toContain("Server ready");
+    expect(warnings).toContainEqual(expect.objectContaining({ kind: "segment", message: expect.stringContaining(message) }));
+  } finally {
+    rig.dispose();
+  }
+});
+
 test("the same fitted label follows its current owner and link", () => {
   const rig = buildRig({
     source: `{

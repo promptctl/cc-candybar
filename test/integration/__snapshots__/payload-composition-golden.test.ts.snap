@@ -187,7 +187,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "preset": true,
       "renderer": true,
       "shade": true,
+      "startupAnimation": true,
       "style": true,
+      "switchAnimation": true,
       "theme": true,
       "tmuxSpeed": true,
       "tmuxTransitions": true,
@@ -204,6 +206,12 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
       "effective": "middle",
+    },
+    "startupAnimation": {
+      "effective": "auto",
+    },
+    "switchAnimation": {
+      "effective": "letters",
     },
     "themeDefault": {
       "differs": true,
@@ -443,7 +451,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "preset": true,
       "renderer": true,
       "shade": true,
+      "startupAnimation": true,
       "style": true,
+      "switchAnimation": true,
       "theme": true,
       "tmuxSpeed": true,
       "tmuxTransitions": true,
@@ -460,6 +470,12 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
       "effective": "middle",
+    },
+    "startupAnimation": {
+      "effective": "auto",
+    },
+    "switchAnimation": {
+      "effective": "letters",
     },
     "themeDefault": {
       "differs": true,
@@ -699,7 +715,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "preset": true,
       "renderer": true,
       "shade": true,
+      "startupAnimation": true,
       "style": true,
+      "switchAnimation": true,
       "theme": true,
       "tmuxSpeed": true,
       "tmuxTransitions": true,
@@ -716,6 +734,12 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
       "effective": "middle",
+    },
+    "startupAnimation": {
+      "effective": "auto",
+    },
+    "switchAnimation": {
+      "effective": "letters",
     },
     "themeDefault": {
       "differs": true,
@@ -955,7 +979,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "preset": true,
       "renderer": true,
       "shade": true,
+      "startupAnimation": true,
       "style": true,
+      "switchAnimation": true,
       "theme": true,
       "tmuxSpeed": true,
       "tmuxTransitions": true,
@@ -972,6 +998,12 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
       "effective": "middle",
+    },
+    "startupAnimation": {
+      "effective": "auto",
+    },
+    "switchAnimation": {
+      "effective": "letters",
     },
     "themeDefault": {
       "differs": true,
@@ -1211,7 +1243,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "preset": true,
       "renderer": true,
       "shade": true,
+      "startupAnimation": true,
       "style": true,
+      "switchAnimation": true,
       "theme": true,
       "tmuxSpeed": true,
       "tmuxTransitions": true,
@@ -1228,6 +1262,12 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
       "effective": "middle",
+    },
+    "startupAnimation": {
+      "effective": "auto",
+    },
+    "switchAnimation": {
+      "effective": "letters",
     },
     "themeDefault": {
       "differs": true,
@@ -1467,7 +1507,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "preset": true,
       "renderer": true,
       "shade": true,
+      "startupAnimation": true,
       "style": true,
+      "switchAnimation": true,
       "theme": true,
       "tmuxSpeed": true,
       "tmuxTransitions": true,
@@ -1484,6 +1526,12 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
       "effective": "middle",
+    },
+    "startupAnimation": {
+      "effective": "auto",
+    },
+    "switchAnimation": {
+      "effective": "letters",
     },
     "themeDefault": {
       "differs": true,
@@ -1723,7 +1771,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "preset": true,
       "renderer": true,
       "shade": true,
+      "startupAnimation": true,
       "style": true,
+      "switchAnimation": true,
       "theme": true,
       "tmuxSpeed": true,
       "tmuxTransitions": true,
@@ -1740,6 +1790,12 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "session_id": "test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "shade": {
       "effective": "middle",
+    },
+    "startupAnimation": {
+      "effective": "auto",
+    },
+    "switchAnimation": {
+      "effective": "letters",
     },
     "themeDefault": {
       "differs": true,
@@ -1973,7 +2029,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "preset": true,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -1990,6 +2048,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,
@@ -2221,7 +2285,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "preset": false,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -2238,6 +2304,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,
@@ -2469,7 +2541,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "preset": true,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -2486,6 +2560,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,
@@ -2717,7 +2797,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "preset": true,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -2734,6 +2816,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,
@@ -2965,7 +3053,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "preset": false,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -2982,6 +3072,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,
@@ -3214,7 +3310,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "preset": true,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -3231,6 +3329,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,
@@ -3464,7 +3568,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "preset": true,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -3481,6 +3587,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,
@@ -3709,7 +3821,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "preset": true,
     "renderer": false,
     "shade": false,
+    "startupAnimation": false,
     "style": false,
+    "switchAnimation": false,
     "theme": false,
     "tmuxSpeed": false,
     "tmuxTransitions": false,
@@ -3726,6 +3840,12 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "session_id": "golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "shade": {
     "effective": "middle",
+  },
+  "startupAnimation": {
+    "effective": "auto",
+  },
+  "switchAnimation": {
+    "effective": "letters",
   },
   "term": {
     "cols": 116,

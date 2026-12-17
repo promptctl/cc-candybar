@@ -27,7 +27,7 @@ private final class RelatedPanel {
     private(set) var failed = false
     func stopPresenting() { failed = true; close() }
     init(_ source: WindowAttachPanel, configuration: WKWebViewConfiguration,
-         observe: @escaping ObserveTerminal, output: WindowControlOutput, toPage: @escaping (WindowWire) -> Void) {
+         observe: @escaping ObserveTerminal, output: WindowControlOutput, toPage: @escaping (WindowWire, @escaping () -> Void) -> Void) {
         self.source = source
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 24), configuration: configuration)
         placement = WindowPanel(related: web, observeTerminal: observe, emit: { event in
@@ -44,9 +44,9 @@ private final class RelatedPanel {
             }
             let message = WindowWire.panelState(WindowPanelState(generation: source.generation, attachment: source.attachment, session: source.session, state: state, reason: reason))
             output.send(message)
-            toPage(message)
-        }, metrics: { value in
-            toPage(.panelMetrics(WindowPanelMetrics(generation: source.generation, attachment: source.attachment, session: source.session, metrics: value)))
+            toPage(message, {})
+        }, metrics: { value, fitted in
+            toPage(.panelMetrics(WindowPanelMetrics(generation: source.generation, attachment: source.attachment, session: source.session, metrics: value)), fitted)
         })
     }
     func close() { placement.retire() }
@@ -118,8 +118,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard view === web, let source = opening, panels[source.attachment] == nil,
               action.request.url?.absoluteString == "about:blank", action.targetFrame == nil else { return nil }
-        let child = RelatedPanel(source, configuration: config, observe: observe, output: control) { [weak self] message in
-            self?.deliver(message, onError: { self?.lost(source, $0) }, {})
+        let child = RelatedPanel(source, configuration: config, observe: observe, output: control) { [weak self] message, done in
+            self?.deliver(message, onError: { self?.lost(source, $0) }, done)
         }
         child.web.navigationDelegate = self
         panels[source.attachment] = child
@@ -192,6 +192,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             case let .panelLayout(value):
                 try self.current(value.generation, value.session, value.attachment)?.placement.receive(.layout(value.layout))
                 done()
+            case let .panelHandoff(value):
+                guard let panel = self.current(value.generation, value.session, value.attachment) else { done(); return }
+                self.deliver(command, onError: { self.lost(panel.source, $0) }, done)
             case let .panelPointer(value):
                 guard let panel = self.current(value.generation, value.session, value.attachment) else { done(); return }
                 self.deliver(command, onError: { self.lost(panel.source, $0) }, done)
@@ -279,6 +282,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                         throw LocationFailure("Unexpected content height source")
                     }
                     panel.placement.contentPresented()
+                    control.send(event)
+                case let .handoffEnded(ended):
+                    guard current(ended.generation, ended.session, ended.attachment) === panel else { return }
                     control.send(event)
                 case let .panelActivate(input):
                     guard current(input.generation, input.session, input.attachment) === panel,

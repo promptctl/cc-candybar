@@ -1,9 +1,11 @@
+import { responseOf, type Component } from "../render/response.js";
+
 // [LAW:types-are-the-program] A known fraction and activity without a
 // denominator are different readings.
 export const RESULTS = ["pass", "fail", "warn", "returned"] as const;
 export type Result = (typeof RESULTS)[number];
 export interface WebMotion {
-  readonly signal?: { name: string; value: string };
+  readonly signal?: { name: string; value: string; on?: SignalResponse };
   readonly trace?: { id: string; target: string; result: Result };
   readonly light?:
     | { kind: "fill"; fraction: number }
@@ -35,6 +37,36 @@ export function revealSignal(
   after: FittedWebMotion,
 ): boolean {
   return after.transitions === true && signalChanged(before, after.signal);
+}
+
+// [LAW:composability] A binding describes a change to a named reading.
+// How the response lights the bar is independent of the observed values.
+export interface SignalResponse {
+  readonly from: string;
+  readonly to: string;
+  readonly effects: readonly Component[];
+}
+export type SignalChange = { at: number } & (
+  | { kind: "wash"; from?: string }
+  | ({ kind: "hit" } & ReturnType<typeof responseOf>)
+);
+
+export function observeSignal(
+  prior:
+    | { reading: FittedWebMotion; change?: SignalChange; background?: string }
+    | undefined,
+  after: FittedWebMotion,
+  now: number,
+): SignalChange | undefined {
+  const before = prior?.reading.signal;
+  const signal = after.signal;
+  if (!before || !signal || !after.transitions || before.name !== signal.name)
+    return;
+  if (!revealSignal(before, after)) return prior.change;
+  const { on } = signal;
+  return on && on.from === before.value && on.to === signal.value
+    ? { at: now, kind: "hit", ...responseOf(on.effects) }
+    : { at: now, kind: "wash", from: prior.background };
 }
 
 // [LAW:no-ambient-temporal-coupling] An observed call is consumed even when

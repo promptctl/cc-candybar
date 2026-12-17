@@ -456,6 +456,32 @@ describe("the config menu, reached from a user config whose root is one row", ()
   const undoUrl = (): string =>
     linksOf(r.render()).find((l) => l.text === "↶")!.url;
 
+  test("Look saves independent motions, resets one and restores it with Undo", async () => {
+    await showTab(r, "look");
+    const tap = async (label: string) => {
+      const link = linksOf(r.render()).find(l => l.text.trim() === label);
+      if (!link) throw Error(`Missing ${label} in ${textOf(r.render())}`);
+      await r.click(link.url);
+    };
+    await tap("startup");
+    expect(textOf(r.render())).toContain("Preview needs Juiced, Tmux Pane or WebKit");
+    await tap("Scramble · reverse");
+    await tap("switch");
+    await tap("Shatter & Assemble");
+    expect(textOf(r.render())).toContain("💾 save 2");
+    await r.click(saveUrl()!);
+    const saved = { startupAnimation: "reverseScramble", switchAnimation: "shatter" };
+    expect(durable.parsed().globals).toMatchObject(saved);
+    expect(saveUrl()).toBeUndefined();
+    const reset = writesTo(r.config, r.render(), "startupAnimation").find(isReset);
+    expect(reset).toBeDefined();
+    await r.click(reset!);
+    expect(durable.parsed().globals).not.toHaveProperty("startupAnimation");
+    expect(durable.parsed().globals).toMatchObject({ switchAnimation: "shatter" });
+    await r.click(undoUrl());
+    expect(durable.parsed().globals).toMatchObject(saved);
+  });
+
   test("revert is offered while the session level holds a pick, and not otherwise", async () => {
     expect(revertUrl()).toBeUndefined();
     await r.click(await wrapUrl());

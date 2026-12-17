@@ -1,12 +1,12 @@
 import type { Drawing, Lane, TerminalLane } from "../config/lanes.js";
 import { sample } from "../render/choreography.js";
 import type { Frame } from "../render/frame.js";
+import { hasLabel, type GlyphAnimation } from "../render/glyph-motion.js";
 import {
-  hasLabel,
-  scrambleIn,
-  typeIn,
-  type GlyphAnimation,
-} from "../render/glyph-motion.js";
+  AUTOMATIC,
+  type StartupAnimation,
+} from "../config/animation-settings.js";
+import { entrances } from "../render/animation-examples.js";
 import { glyphPicture } from "../render/glyph-frame.js";
 import type { Picture } from "../render/picture.js";
 import { changingSections } from "../render/sections.js";
@@ -14,24 +14,32 @@ import type { Readings, Tick } from "../utils/instant.js";
 
 const EMPTY: Picture<"cells"> = { units: "cells", lines: [] };
 
-// [LAW:one-source-of-truth] The lane selects an entrance. The timing
-// state holds only that lane, so it cannot disagree with the selection.
 type TerminalAnimations = Readonly<Record<TerminalLane, GlyphAnimation>>;
 const DEFAULT_ANIMATIONS: TerminalAnimations = {
-  statusline: scrambleIn,
-  pane: typeIn,
+  statusline: entrances[AUTOMATIC.statusline].motion,
+  pane: entrances[AUTOMATIC.pane].motion,
 };
+
+export function startupAnimations(
+  choice: StartupAnimation,
+): TerminalAnimations | null {
+  if (choice === "off") return null;
+  if (choice === "auto") return DEFAULT_ANIMATIONS;
+  const { motion } = entrances[choice];
+  return { statusline: motion, pane: motion };
+}
 
 // [LAW:types-are-the-program] Only a bound entrance can play. Only a
 // playing entrance owns a clock. A spent admission keeps neither.
-type Entrance = { readonly lane: TerminalLane } & (
+export type GlyphClock =
   | { readonly kind: "ready"; readonly seed: number }
   | {
       readonly kind: "playing";
       readonly start: Tick;
+      readonly animation: GlyphAnimation;
       readonly assembly: ReturnType<GlyphAnimation["schedule"]>;
-    }
-);
+    };
+type Entrance = { readonly lane: TerminalLane } & GlyphClock;
 export type Startup =
   | { readonly kind: "admitted"; readonly seed: number }
   | Entrance
@@ -102,7 +110,7 @@ export function drawStartup(
   frame: Frame,
   view: StartupView,
   readings: Readings,
-  animations: TerminalAnimations = DEFAULT_ANIMATIONS,
+  animations: TerminalAnimations | null = DEFAULT_ANIMATIONS,
 ): StartupDraw {
   if (
     startup.kind === "finished" ||
@@ -110,45 +118,69 @@ export function drawStartup(
     view === "passive"
   )
     return { frame };
-  if (view === "disabled") return finish(startup, frame, view);
+  if (view === "disabled" || !animations)
+    return finish(startup, frame, "disabled");
   if (view === "covered")
     return startup.kind === "playing"
       ? finish(startup, frame, "interrupted")
       : { frame };
 
   const { lane } = startup;
-  const animation = animations[lane];
+  const drawn = drawEntrance(animations[lane], startup, frame, readings, 1);
+  if (typeof drawn.next === "string") return finish(startup, frame, drawn.next);
+  return {
+    frame: drawn.frame,
+    change:
+      drawn.next === startup
+        ? undefined
+        : {
+            from: startup,
+            next: { ...drawn.next, lane },
+            event: "started",
+          },
+  };
+}
+
+// [LAW:composability] A fitted entrance can play on demand. Its caller
+// owns admission and commits the clock only when the frame reaches the bar.
+export function drawEntrance(
+  choice: GlyphAnimation,
+  clock: GlyphClock,
+  frame: Frame,
+  readings: Readings,
+  rate: number,
+): { frame: Frame; next: GlyphClock | "empty" | "settled" } {
+  // [LAW:no-ambient-temporal-coupling] The first accepted frame binds
+  // both paint and order. Later picks apply to the next event.
+  const animation = clock.kind === "playing" ? clock.animation : choice;
   const scene = glyphPicture(frame, animation.glyphs);
   const { incoming } = changingSections(EMPTY, scene.picture, "all");
   const labels = incoming.filter(hasLabel);
   // [LAW:no-ambient-temporal-coupling] A pending empty fit has no labels to
   // assemble. Let the ordinary data wake bring the first paint into view.
-  if (startup.kind === "ready" && labels.length === 0)
-    return frame.pending.length ? { frame } : finish(startup, frame, "empty");
+  if (clock.kind === "ready" && labels.length === 0)
+    return { frame, next: frame.pending.length ? clock : "empty" };
   const playing =
-    startup.kind === "playing"
-      ? startup
+    clock.kind === "playing"
+      ? clock
       : {
           kind: "playing" as const,
           start: readings.tick,
-          lane,
-          assembly: animation.schedule(labels, startup.seed),
+          animation,
+          assembly: animation.schedule(labels, clock.seed),
         };
-  const elapsed = (readings.tick - playing.start) * 1000;
-  const { solids } = sample(playing.assembly(labels), elapsed);
-  // [LAW:single-enforcer] The sampler decides when the last solid settles.
-  // Only a moving sample replaces the underlying bar's frame deadline.
-  if (!solids.some((solid) => solid.phase === "moving"))
-    return finish(startup, frame, "settled");
+  const elapsed = (readings.tick - playing.start) * 1000 * rate;
+  const { solids, nextSolid } = sample(playing.assembly(labels), elapsed);
+  if (nextSolid === Infinity) return { frame, next: "settled" };
   return {
     frame: {
-      ...scene.paint(solids, "keep"),
+      ...scene.paint(solids, labels),
       motion: "moves",
-      nextChange: readings.at,
+      nextChange: Math.min(
+        frame.nextChange,
+        readings.at + (nextSolid - elapsed) / (1000 * rate),
+      ),
     },
-    change:
-      startup.kind === "ready"
-        ? { from: startup, next: playing, event: "started" }
-        : undefined,
+    next: playing,
   };
 }

@@ -1,3 +1,39 @@
+## [1.298.1](https://github.com/promptctl/cc-candybar/compare/v1.298.0...v1.298.1) (2026-12-17)
+
+### Bug Fixes
+
+* **menu:** keep Debug controls live while previewing the bar ([#1168](https://github.com/promptctl/cc-candybar/issues/1168)) ([7ed8c67](https://github.com/promptctl/cc-candybar/commit/7ed8c67c08b71e357caae2188893372141f80aa8))
+
+## [1.298.0](https://github.com/promptctl/cc-candybar/compare/v1.297.0...v1.298.0) (2026-12-17)
+
+### Features
+
+* **motion:** choose entrances and switches and bind responses to readings ([#1167](https://github.com/promptctl/cc-candybar/issues/1167)) ([4dc750e](https://github.com/promptctl/cc-candybar/commit/4dc750ec36579a456b5d31bf96b1d201ed140381))
+
+## [1.297.0](https://github.com/promptctl/cc-candybar/compare/v1.296.0...v1.297.0) (2026-12-17)
+
+### Features
+
+* **menu:** open ⁈ About and replay animations on the live bar ([#1166](https://github.com/promptctl/cc-candybar/issues/1166)) ([80b480a](https://github.com/promptctl/cc-candybar/commit/80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd))
+
+## [1.296.0](https://github.com/promptctl/cc-candybar/compare/v1.295.0...v1.296.0) (2026-12-17)
+
+### Features
+
+* **motion:** switch the installed WebKit and Juiced bars in place ([#1165](https://github.com/promptctl/cc-candybar/issues/1165)) ([f5b0ef4](https://github.com/promptctl/cc-candybar/commit/f5b0ef4e5e4938676712affc3e6f783fbbf3aa81))
+
+## [1.295.0](https://github.com/promptctl/cc-candybar/compare/v1.294.0...v1.295.0) (2026-12-17)
+
+### Features
+
+* **motion:** keep controls live as each label settles ([#1164](https://github.com/promptctl/cc-candybar/issues/1164)) ([7bc4cf1](https://github.com/promptctl/cc-candybar/commit/7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990))
+
+## [1.294.0](https://github.com/promptctl/cc-candybar/compare/v1.293.0...v1.294.0) (2026-12-17)
+
+### Features
+
+* **site:** switch a running terminal between WebKit and Juiced in place ([#1161](https://github.com/promptctl/cc-candybar/issues/1161)) ([f079bd6](https://github.com/promptctl/cc-candybar/commit/f079bd6dc43a7b1b218c11e20a0e5d258a0cc308))
+
 ## [1.293.0](https://github.com/promptctl/cc-candybar/compare/v1.292.1...v1.293.0) (2026-12-17)
 
 ### Features

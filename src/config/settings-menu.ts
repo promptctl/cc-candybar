@@ -37,7 +37,14 @@
 //     not merely tidy.
 
 import { qualifiedLook } from "./placement-identity.js";
-import { shownVarOf } from "./globals-fields.js";
+import {
+  ABOUT_BUTTON,
+  OUTSIDE_ABOUT,
+  aboutMenu,
+  STARTUP_PREVIEW,
+  SWITCH_PREVIEW,
+} from "./about-menu.js";
+import { effectiveName, shownVarOf } from "./globals-fields.js";
 import { sharedMenuStateKey } from "./menu-keys.js";
 import { QUIET_TEXT } from "./quiet-text.js";
 import {
@@ -319,6 +326,8 @@ const submenuRef = (name: SubmenuName): DisclosureRef => {
 // under its list of options — each a row, open while the list is. The list
 // names the options; these show what the current one does to the bar.
 const PREVIEWS: Readonly<Record<PreviewName, UnresolvedSegmentDecl>> = {
+  startup: STARTUP_PREVIEW,
+  switch: SWITCH_PREVIEW,
   // `{{ layoutPreview }}` draws every row of the arrangement, one block per
   // segment, named, each block in the tint the bar's variation and shade deal
   // it — so it shows what a preset, a variation or a shade changes.
@@ -753,6 +762,7 @@ const CONFIRMS = [
 const disarms = (out: ReadonlyArray<(typeof CONFIRMS)[number]>): string[] =>
   out.map((c) => c.step.disarm);
 const DOOR_DISARMS = disarms(CONFIRMS);
+const ABOUT = aboutMenu(DOOR_DISARMS);
 const TAB_DISARMS = disarms(CONFIRMS.filter((c) => c.place !== "door"));
 
 // [LAW:dataflow-not-control-flow] Every control takes one place in the tree,
@@ -1005,9 +1015,10 @@ function expandAnchor(
 // soft-wraps at the bar's width like any row, and an open tab's body drops
 // below the whole line, wrapped or not.
 function doorBody(): ContainerNode {
-  return {
+  const controls: ContainerNode = {
     kind: "container",
     direction: "horizontal",
+    when: OUTSIDE_ABOUT,
     children: [
       seg(BACK_SEG),
       ...TABS.map(({ member }) =>
@@ -1021,6 +1032,11 @@ function doorBody(): ContainerNode {
       seg(EDIT_SEG),
       disclosureNode(SAVE_SEG, SAVE_MENU_REF, SAVE_MENU_BODY, "drop"),
     ],
+  };
+  return {
+    kind: "container",
+    direction: "horizontal",
+    children: [controls, ABOUT.body],
   };
 }
 
@@ -1044,6 +1060,7 @@ interface MenuArtifacts {
 function settingsArtifacts(doorGlyph: string): MenuArtifacts {
   const artifacts: MenuArtifacts = {
     variables: {
+      ...ABOUT.variables,
       [SETTINGS_ANCHOR]: disclosureStateVar(SETTINGS_ANCHOR, DISCLOSURE_CLOSED),
       [DIAGNOSTICS_VIEWING]: {
         kind: "state",
@@ -1057,6 +1074,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       },
     },
     actions: {
+      ...ABOUT.actions,
       [DOOR_TOGGLE]: disclosureCycleAction(SETTINGS_ANCHOR, SETTINGS_OPEN),
       [DIAGNOSTICS_VIEWING]: {
         set: DIAGNOSTICS_VIEWING,
@@ -1106,25 +1124,16 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       },
     },
     segments: {
-      // [LAW:one-source-of-truth] ONE symbol per state, unlike the labelled toggles
-      // below, which are a word plus the ▸/▾ that gates it. The door has no
-      // label to gate: it is a glyph, so a second glyph beside it would be the
-      // only thing on the bar that spells its state twice. The door's glyph
-      // names what it opens, `✖` names what the click does.
-      //
-      // Two displays through the same `[closed, member]` cycle every other
-      // disclosure binds: the shape did not change, only the values. Open,
-      // the ✖ is red as this depth draws it on the pressed state, the
-      // theme's own error red wherever one reads (`errorRedOn`). It never
-      // slides lightness: a slid red stops reading as red, and the ✖ must be
-      // red on every theme. Closed,
-      // the author's glyph keeps the cell's own text.
+      ...ABOUT.segments,
+      // [LAW:one-source-of-truth] The door's glyph becomes ✖ when open.
+      // Keep ⁈ beside it in the same segment so any placement moves both.
+      // Only the close action takes the theme's readable error red.
       [SETTINGS_ANCHOR]: {
         when: OUTSIDE_ARRANGE,
         template:
           `{{ $door := ${disclosureTriggerCall(SETTINGS_ANCHOR, templateLiteral(doorGlyph), templateLiteral(DOOR_CLOSE_GLYPH))} }}` +
           `{{ if ${disclosureTerm(SETTINGS_REF)} }}` +
-          `{{ fg (errorRedOn (bgOf)) $door }}` +
+          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_BUTTON}` +
           `{{ else }}{{ $door }}{{ end }}` +
           DIAGNOSTICS_INDICATOR,
       },
@@ -1311,7 +1320,7 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     // a value the file holds at a layer the reset clears (brandon-menu-ia-q30.nk8).
     artifacts.variables[controlResettable(c.name)] = {
       kind: "input",
-      path: `resettable.${c.name}`,
+      path: `resettable.${effectiveName(c.name)}`,
       type: "boolean",
       default: false,
     };

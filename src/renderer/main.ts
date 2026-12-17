@@ -32,6 +32,7 @@ import { TurnTime } from "./turn-time.js";
 import { TurnLog } from "./turn-log.js";
 import { runEach } from "../utils/run-each.js";
 import { FEED_PERIODS, Feeds } from "./feeds.js";
+import type { SwitchAnimation } from "../config/animation-settings.js";
 import type { DeclaredLane } from "../config/lanes.js";
 import {
   noteFacts,
@@ -122,6 +123,7 @@ type Stores = Readonly<Record<StoreWrite["store"], HeldStore>>;
 export function mainRenderer(
   parts: MainRendererParts,
   stores: Stores,
+  attach?: AttachedDisplay["attach"],
 ): Renderer {
   const { time, turnLog, feeds, menuIdle } = parts;
   // [LAW:single-enforcer] What each present's frame records once it reached
@@ -498,6 +500,9 @@ export function mainRenderer(
       equals: compareStructural,
     },
   );
+  let observed:
+    | { animations: ReadonlyMap<SessionId, SwitchAnimation> }
+    | undefined;
   const laneDeclaration = computed(
     () => {
       // [LAW:one-source-of-truth] Named by the same open views: a session whose
@@ -505,6 +510,7 @@ export function mainRenderer(
       // from the view, or from the last returned plan for a draft whose
       // committed config is not held.
       const lanes: Record<SessionId, DeclaredLane> = {};
+      const animations = new Map<SessionId, SwitchAnimation>();
       const unprepared = new Map<string, RenderOrigin>();
       for (const session of Object.keys(sources.get()) as SessionId[]) {
         const editing = parts.edits.draft(session) !== null;
@@ -524,15 +530,22 @@ export function mainRenderer(
             // this derivation produced, so the read returns this derivation's
             // own earlier output.
             const held = subscriptions.lanes[session];
-            if (held !== undefined) lanes[session] = held;
+            if (held !== undefined) {
+              lanes[session] = held;
+              const animation = observed?.animations.get(session);
+              if (animation) animations.set(session, animation);
+            }
             continue;
           }
           committed = { settings: parts.edits.committed, state };
         }
         const declared = viewLanes(parts, session, committed);
-        if (declared !== null) lanes[session] = declared;
+        if (declared !== null) {
+          lanes[session] = declared.declaration;
+          animations.set(session, declared.animation);
+        }
       }
-      return { lanes, unprepared: [...unprepared.values()] };
+      return { lanes, animations, unprepared: [...unprepared.values()] };
     },
     { equals: compareStructural },
   );
@@ -564,7 +577,7 @@ export function mainRenderer(
   // [LAW:carrying-cost] Keep this observed until the views close. A draw
   // that only moves its next wake does not rewalk views or origins.
   const declaration = new Kept("renderer subscriptions", () => {
-    const { lanes, unprepared } = laneDeclaration.get();
+    const { lanes, unprepared, animations } = laneDeclaration.get();
     return {
       plan: {
         sources: sources.get(),
@@ -574,9 +587,16 @@ export function mainRenderer(
         configSelections: configSelections.get(),
       },
       unprepared,
+      animations,
     };
   });
-  let observed: ReturnType<typeof declaration.read> | undefined;
+  // [LAW:no-ambient-temporal-coupling] A single click can choose both
+  // renderer and motion. The old drawing predates that choice.
+  attach?.(
+    (session, readings, pointer) =>
+      windowFrame(parts, session, readings, pointer),
+    (session) => observed?.animations.get(session),
+  );
   // [LAW:no-ambient-temporal-coupling] An offered delivery still needs
   // pruning if collection throws and the next turn retains the same origins.
   let pruneOwed = false;
@@ -600,8 +620,13 @@ export function mainRenderer(
       parts.renderCache.prune(new Set(next.plan.configs.map(originKey)));
       pruneOwed = false;
     }
-    if (next !== observed || (event.kind === "context" && event.startup))
+    if (next !== observed || (event.kind === "context" && event.startup)) {
+      parts.worldStates.previews.discardMoved(
+        subscriptions.lanes,
+        next.plan.lanes,
+      );
       parts.worldStates.selectStartupLanes(next.plan.lanes);
+    }
     observed = next;
     subscriptions = next.plan;
   };
@@ -744,8 +769,9 @@ export type WindowReader = (
   readings: Parameters<typeof windowFrame>[2],
   pointer: Parameters<typeof windowFrame>[3],
 ) => ReturnType<typeof windowFrame>;
+export type SwitchChoice = (session: SessionId) => SwitchAnimation | undefined;
 export interface AttachedDisplay extends LocalDisplay {
-  readonly attach: (read: WindowReader) => void;
+  readonly attach: (read: WindowReader, choice: SwitchChoice) => void;
 }
 
 export function mainRendererOf(
@@ -935,10 +961,12 @@ function build(
     settingsTransactions: booted.settingsTransactions,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
-  display?.attach((session, readings, pointer) =>
-    windowFrame(parts, session, readings, pointer),
-  );
   const verbCtx: DaemonVerbContext = {
+    preview: (session, request) => {
+      worldStates.previews.play(session, request);
+      // Replay is a new interaction even when every menu value is unchanged.
+      feeds.wake(session, "interaction", time.tick);
+    },
     tick: () => time.tick,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
@@ -1053,6 +1081,7 @@ function build(
       navigation: navigationHistory,
       edit: edits,
     },
+    display?.attach,
   );
 }
 

@@ -11,7 +11,7 @@ import { declaredVariables, templateActionRefs, templateHelperCalls } from "../s
 import { isPlainObject } from "../src/config/loader/validate-core";
 import { valueReads } from "../src/config/loader/value-reads";
 import type { LocalDisplay } from "../src/dsl/render";
-import type { Frame, Run } from "../src/render/frame";
+import { transitions, type Frame, type Run } from "../src/render/frame";
 import type { Cell, Fragment, Plugin, Reading } from "./guide-api";
 import { loadSnapshot } from "../src/config/dsl-loader";
 import { describe, guideSnapshot } from "./preview";
@@ -42,6 +42,7 @@ function observation(run: FittedRun) {
 // placements. A change to an inspected setting also merits a new picture.
 export function sameOrigins(before: Frame<string>, after: Frame<string>) {
   return (
+    before[transitions] === after[transitions] &&
     before.rows.length === after.rows.length &&
     before.rows.every(({ runs }, y) => {
       const next = after.rows[y]!.runs;

@@ -370,6 +370,7 @@ export function testVerbContext(
     },
     // No draw here lists a diagnostic, so a copy-diagnostic click is refused.
     diagnosticCopy: () => undefined,
+    preview: () => {},
   });
 }
 

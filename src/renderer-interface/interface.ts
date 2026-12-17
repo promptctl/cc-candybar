@@ -674,10 +674,29 @@ export type FeedFrame<Body = WireFrame> =
       readonly receipt: EffectId;
       readonly bar: Body;
       readonly handoff: Body | null;
+      // Only Claude's attached terminal needs a presentation in a panel.
+      // Keep fitted placement alongside the signed runs without exposing it
+      // on the public frame or encoding it into the user's links.
+      readonly terminal?: TerminalFit;
       // The bar and its statusline handoff share the draw's diagnostics.
       readonly displayedEvents?: readonly DaemonEvent[];
     }
   | { readonly kind: "failed"; readonly message: string };
+
+export interface TerminalFit {
+  readonly transitions: boolean;
+  readonly parts: ReadonlyArray<
+    ReadonlyArray<
+      | { readonly kind: "body"; readonly key: string }
+      | {
+          readonly kind: "join";
+          readonly left?: string;
+          readonly right?: string;
+        }
+      | null
+    >
+  >;
+}
 
 // A frame a feed drew, for the session's subscribers.
 // [LAW:decomposition] Every frame a feed draws is pushed: whether one changed

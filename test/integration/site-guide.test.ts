@@ -30,6 +30,25 @@ test("the guide honors reduced motion for each display until its own switch is s
   `);
 });
 
+test("Juiced reports hover for the life of the mounted terminal", () => {
+  return probeGuide(`
+    guide.apply(JSON.stringify({
+      globals: {renderer:"juiced",juicedTransitions:false},
+      segments:{ reading:{ template:'{{ printf "hover=[%s]" .hover }}' } },
+      root:{ h:["reading"] },
+    }), "qwen");
+    const first = await until("hover=[]");
+    first.commit();
+    await guide.hover("act");
+    const over = await until("hover=[act]");
+    over.commit();
+    guide.showing(false);
+    guide.showing(true);
+    const restored = await until("hover=[]");
+    assert.ok(restored.current() && !over.current());
+  `);
+});
+
 test("a visitor can compare sessions, edit and export the running guide's configuration", () => {
   return probeGuide(`
       const click = async (display, name) => {

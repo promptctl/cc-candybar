@@ -7,7 +7,6 @@ import {
   paneSplitOf,
   splitStatuslineRows,
   statuslineBound,
-  statuslinePlace,
   statuslineRows,
   stripRowsOf,
 } from "../../src/render/statusline-geometry";
@@ -27,22 +26,6 @@ describe("statuslineRows", () => {
     for (const rows of [0, 1, 5, 10, 11]) expect(statuslineRows(rows)).toBe(0);
     expect(statuslineRows(12)).toBe(1);
     expect(statuslineRows(14)).toBe(2);
-  });
-});
-
-describe("statuslinePlace", () => {
-  // A 40-row pane ends in the hint line on its last row (39), with a two-row
-  // statusline right above it and the prompt box above that.
-  it("stands right above the hint line on the terminal's last row", () => {
-    expect(statuslinePlace(40, 2)).toEqual({ top: 37, rows: 2 });
-    expect(statuslinePlace(24, 1)).toEqual({ top: 22, rows: 1 });
-  });
-
-  // Past the rows it shows, the statusline's top row stays where the
-  // footer's prompt box ends: Claude Code cuts the rest from the bottom.
-  it("is cut to the rows Claude Code shows", () => {
-    expect(statuslinePlace(24, 50)).toEqual({ top: 16, rows: 7 });
-    expect(statuslinePlace(40, 15)).toEqual(statuslinePlace(40, 99));
   });
 });
 

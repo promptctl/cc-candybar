@@ -1,3 +1,4 @@
+import { controls } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
 import type { LiveSource } from "../activity";
@@ -12,6 +13,8 @@ export interface Screen {
 // visitor changes recipes. Publish a clock reading with its own frame, coalesce
 // redraws, and never replace a new session with an old session's answer.
 export class Player {
+  readonly controls = controls();
+  readonly failures = new EventTarget();
   private width = 100;
   private generation = 0;
   private time?: Playback | null;
@@ -59,8 +62,11 @@ export class Player {
     return notices;
   }
 
-  hover(action: string | null) {
-    this.guide.hover(action);
+  hover(display: Display, action: string | null) {
+    if (!display.current()) return;
+    void this.guide.hover(action)?.catch(error => {
+      if (display.current()) this.failed(error);
+    });
   }
 
   follow(display: Display, { url, internal, label }: NonNullable<Cell["link"]>) {
@@ -78,7 +84,9 @@ export class Player {
       (refused) => {
         if (refused) this.tell(refused, true);
         if (generation !== this.generation) return;
-        if (!refused) this.tell("Activated " + label);
+        // A switch can report a destination failure before its click
+        // returns. The old display cannot replace that notice with success.
+        if (!refused && display.current()) this.tell("Activated " + label);
         this.refresh();
       },
       (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),
@@ -86,6 +94,7 @@ export class Player {
   }
 
   failed(error: unknown) {
+    this.failures.dispatchEvent(new Event("error"));
     this.tell("Bar update failed. " + diagnosticMessage(error), true);
   }
 
@@ -110,13 +119,14 @@ export class Player {
     const size = { width, rows: 40 };
     try {
       const display = await this.guide.render(size);
-      if (!this.visible || generation !== this.generation || !display.current()) return;
+      if (!this.visible || generation !== this.generation || width !== this.width || !display.current()) return;
       this.show({ display, width, time });
       if (this.lastSource && display.source !== this.lastSource)
         this.tell("The preview file changed. Your download includes the saved settings.");
       this.lastSource = display.source;
     } catch (e) {
-      if (this.visible && generation === this.generation) this.failed(e);
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      if (this.visible && generation === this.generation && width === this.width) this.failed(e);
     }
   }
 }

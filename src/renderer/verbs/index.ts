@@ -47,6 +47,8 @@ import {
 } from "../../config/layer-role";
 import {
   supportsHarmonySettings,
+  isAnimationPick,
+  supportsAnimationSettings,
   isHarmonySetting,
 } from "../../renderer-interface/settings-schema.js";
 import type { SessionStateRW } from "../../renderer-interface/session-state";
@@ -239,11 +241,18 @@ import type { ActsOnTheirWay } from "../acts";
 import { dealSettings } from "../deal-settings";
 import { type SessionId } from "../../daemon/foundations/session-id";
 import type { IdleSpan } from "../menu-idle";
+import type { PreviewRequest } from "../animation-previews.js";
 import { throwAll } from "../../utils/run-each";
+import {
+  LOOK_PREVIEW,
+  PREVIEW_PICK,
+  PREVIEW_RATE,
+} from "../../config/reserved-names.js";
 
 // What the daemon hands everything that writes a session's state: a click's
 // verb, and the idle close of its menus (`closeIdleMenus`).
 export interface DaemonContext {
+  readonly preview: (session: SessionId, request: PreviewRequest) => void;
   readonly sessionState: SessionStateRW;
   // [LAW:one-source-of-truth] The snapshot the host handed in for an origin:
   // what a click reads and writes its layers from. One not held throws,
@@ -821,6 +830,10 @@ function proveSettingPicks(
   for (const { key, value } of writes) {
     // [LAW:single-enforcer] Check the entire journal before any file or pick
     // leaves the renderer, including a compound click, undo or draft save.
+    if (!supportsAnimationSettings(ctx.settingsSchema) && isAnimationPick(key))
+      throw new BadVerbArgs(
+        `${verb}: update the host to commit animation setting "${key}". This click was not applied`,
+      );
     if (!supportsHarmonySettings(ctx.settingsSchema) && isHarmonySetting(key))
       throw new BadVerbArgs(
         `${verb}: update the host to commit harmony setting "${key}"; this click was not applied`,
@@ -2377,6 +2390,10 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
+  // [LAW:no-ambient-temporal-coupling] Replay writes the same choice again.
+  // The click requests playback even when the selected value hasn't moved.
+  const preview = journal.writes(sid).get(PREVIEW_PICK);
+  const look = journal.writes(sid).get(LOOK_PREVIEW);
   const received = receipt?.received;
   const observation =
     receipt && origin !== null && ctx.observeSettings
@@ -2471,6 +2488,13 @@ function journaled<C extends DaemonContext>(
       failed.push(e);
     }
     throwAll(failed);
+    if (preview)
+      ctx.preview(sid, {
+        target: "debug",
+        id: preview,
+        speed: pick(PREVIEW_RATE),
+      });
+    if (look) ctx.preview(sid, { target: "bar", id: look });
     if (
       received !== undefined &&
       (ctx.settingsChanged || observe) &&

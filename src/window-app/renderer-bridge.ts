@@ -13,7 +13,7 @@ type PageEvent =
   | Extract<PeerEvent, { kind: "contentHeight" }>;
 type PanelUpdate = Extract<
   PageCommand,
-  { kind: "panelMetrics" | "panelPointer" | "panelState" }
+  { kind: "panelMetrics" | "panelPointer" | "panelState" | "panelHandoff" }
 >;
 interface AttachedView {
   dispose(): void;
@@ -69,6 +69,7 @@ export class RendererBridge {
       return;
     }
     if (
+      message.kind === "panelHandoff" ||
       message.kind === "panelMetrics" ||
       message.kind === "panelPointer" ||
       message.kind === "panelState"

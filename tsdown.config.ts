@@ -55,7 +55,7 @@ export default defineConfig([{
 	// URL handler copy can run without node_modules.
 	noExternal: [/./],
 	define,
-	plugins: [sourceDigestPlugin(), portableRenderer(ROOT), parseWorker(ROOT), {
+	plugins: [sourceDigestPlugin(), portableRenderer(ROOT, define), parseWorker(ROOT), {
 		name: 'cc-candybar:one-staged-bundle',
 		// [LAW:single-enforcer] Install stages dist/index.mjs as the one bundle
 		// (src/install/index.ts), so a code chunk split beside it would be

@@ -37,6 +37,7 @@ import {
 import {
   THEME_DEFAULT_FIELDS,
   type ThemeDefaultField,
+  effectiveName,
 } from "../config/globals-fields.js";
 import { isPresetGlobalsField } from "../config/loader/globals.js";
 import {
@@ -52,7 +53,7 @@ import { BUNDLED_PRESETS } from "./bundled-presets.js";
 import {
   SETTINGS,
   SETTING_PROJECTIONS,
-  perSetting,
+  resettableSettings,
   type ConfigOnlyField,
   type SettingName,
   type SettingProjection,
@@ -88,7 +89,8 @@ function spelled(
   e: EffectiveGlobals,
   name: SettingName | ConfigOnlyField,
 ): string | null {
-  const value: string | number | boolean | Selection<unknown> = e[name];
+  const value: string | number | boolean | Selection<unknown> =
+    e[effectiveName(name)];
   switch (typeof value) {
     case "boolean":
       return value ? BOOLEAN_TRUE : BOOLEAN_FALSE;
@@ -649,10 +651,8 @@ export function settingCounts(
 ): SettingCounts {
   const drafts = settingDrafts(config, sessionPick);
   const drafted = new Set(drafts.map((d) => d.configKey));
-  const resettable = perSetting(
-    (name) =>
-      drafted.has(SETTINGS[name].configKey) ||
-      fileHeld.has(SETTINGS[name].configKey),
+  const resettable = resettableSettings(
+    (key) => drafted.has(key) || fileHeld.has(key),
   );
   const themeDefault = themeDefaultSave(config, sessionPick);
   return {

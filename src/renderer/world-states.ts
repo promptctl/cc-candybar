@@ -12,13 +12,16 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
 import type { Subscriptions } from "../renderer-interface/interface.js";
 import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
+import type { StartupAnimation } from "../config/animation-settings.js";
 import type { TerminalLane } from "../config/lanes.js";
 import type { Frame } from "../render/frame.js";
 import type { Readings } from "../utils/instant.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { textHash } from "../utils/seed.js";
+import { AnimationPreviews } from "./animation-previews.js";
 import {
   drawStartup,
+  startupAnimations,
   selectStartup,
   type Startup,
   type StartupChange,
@@ -48,6 +51,7 @@ interface LiveSession {
 }
 
 export class WorldStates {
+  readonly previews = new AnimationPreviews();
   private readonly live = observable.map<SessionId, LiveSession>(undefined, {
     deep: false,
   });
@@ -104,9 +108,12 @@ export class WorldStates {
     frame: Frame,
     view: StartupView,
     readings: Readings,
+    choice: StartupAnimation,
   ): { frame: Frame; change?: StartupChange } {
     const startup = this.startups.get(session);
-    return startup ? drawStartup(startup, frame, view, readings) : { frame };
+    return startup
+      ? drawStartup(startup, frame, view, readings, startupAnimations(choice))
+      : { frame };
   }
 
   // [LAW:effects-at-boundaries] A receipt can advance only the admission
@@ -168,6 +175,7 @@ export class WorldStates {
   }
 
   drop(session: SessionId): void {
+    this.previews.drop(session);
     this.startups.delete(session);
     runInAction(() => this.live.delete(session));
   }

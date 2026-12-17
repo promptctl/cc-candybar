@@ -1,6 +1,7 @@
 import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import { sessionIdOf } from "../daemon/foundations/session-id.js";
 import { rendererPeer } from "../renderer-interface/line-peer.js";
+import { transitions } from "../render/frame.js";
 import { panelRows } from "../bar-window/panel-rows.js";
 import { type Instant, type Tick, type Readings } from "../utils/instant.js";
 import {
@@ -13,7 +14,11 @@ import type { DrawnLink } from "../render/drawn-link.js";
 import { actionTarget } from "../render/drawn-link.js";
 import { originKey } from "../config-hint.js";
 import { sessionOfEvent } from "../renderer-interface/interface.js";
-import { mainRendererOf, type WindowReader } from "./main.js";
+import {
+  mainRendererOf,
+  type WindowReader,
+  type SwitchChoice,
+} from "./main.js";
 
 const actionOf = (link: DrawnLink) =>
   typeof link === "object" && link.kind === "action"
@@ -23,13 +28,15 @@ const actionOf = (link: DrawnLink) =>
 export const windowEngineOf: WindowEngineFactory = (ports) => {
   const origins = new Map<string, string>();
   let read: WindowReader | undefined;
+  let choice: SwitchChoice;
   let last: (Readings & { local: number }) | undefined;
   const receive = rendererPeer({
     ...ports,
     build: (boot) => {
       const built = mainRendererOf(boot, {
-        attach(view) {
+        attach(view, animation) {
           read = view;
+          choice = animation;
         },
       });
       if (built.kind === "refused") return built;
@@ -85,7 +92,15 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
             }
             for (const session of affected) {
               try {
-                ports.changed(session);
+                // Freeze the displayed rows before a refresh can restore the
+                // semantic DOM, even if the host control pipe is still busy.
+                ports.changed(
+                  session,
+                  result.subscriptions.lanes[sessionIdOf(session)]?.lane ===
+                    "statusline"
+                    ? choice(sessionIdOf(session))
+                    : undefined,
+                );
               } catch (error) {
                 ports.warn(
                   `Could not schedule panel ${session}: ${String(error)}`,
@@ -118,6 +133,9 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
       const anchor = last;
       const frame = draw?.frame;
       return {
+        transitions: frame?.[transitions] === true,
+        preview: draw?.preview,
+        switchAnimation: choice(sessionIdOf(session)),
         nextChangeMs:
           frame && readings
             ? Math.max(0, (frame.nextChange - readings.at) * 1000)

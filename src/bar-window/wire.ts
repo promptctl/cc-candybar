@@ -12,7 +12,9 @@ export type GeometryCommand = Exclude<NativeCommand, { kind: "frame" }>;
 // What the host tells a follower over its stdin.
 export type HostCommand =
   // What the follower lays out from may have moved on its tmux server.
-  { readonly kind: "tmux" } | { readonly kind: "reset" } | PanelGeometry;
+  | { readonly kind: "tmux"; readonly footer?: string }
+  | { readonly kind: "reset" }
+  | PanelGeometry;
 
 // What a follower tells the host over its stdout: that it found Claude's
 // pane, or the window's issue, "" for none.
@@ -29,7 +31,10 @@ export function readHostCommand(line: string): HostCommand {
   const message = readMessage(line);
   switch (message.kind) {
     case "tmux":
-      return { kind: "tmux" };
+      return {
+        kind: "tmux",
+        footer: typeof message.footer === "string" ? message.footer : undefined,
+      };
     case "reset":
       return { kind: "reset" };
     case "contentHeight":

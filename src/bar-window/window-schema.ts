@@ -28,6 +28,9 @@ export const windowRecords = {
       underline: { enum: ["single", "double", "curly", "dotted", "dashed"] },
       underlineColor: text,
       action: text,
+      body: text,
+      left: text,
+      right: text,
     },
   },
   Row: {
@@ -102,6 +105,15 @@ export const windowRecords = {
       target: text,
     },
   },
+  Handoff: {
+    properties: {
+      seed: integer,
+      direction: { enum: ["hold", "juiced", "web", "cancel"] },
+    },
+    optionalProperties: { frame: ref("Frame") },
+  },
+  PanelHandoff: { properties: { ...source, handoff: ref("Handoff") } },
+  HandoffEnded: { properties: { ...source, seed: integer, reason: text } },
   PanelPointer: {
     properties: { ...source, action: { ...text, nullable: true } },
   },
@@ -132,6 +144,8 @@ export const windowMessages = {
   contentHeight: "ContentHeight",
   panelClients: "PanelClients",
   panelLayout: "PanelLayout",
+  panelHandoff: "PanelHandoff",
+  handoffEnded: "HandoffEnded",
   panelAvailability: "PanelAvailability",
   panelState: "PanelState",
   panelMetrics: "PanelMetrics",
