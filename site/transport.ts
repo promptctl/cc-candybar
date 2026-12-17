@@ -532,6 +532,7 @@ async function display(size: Size) {
     ansi: () => composeBar(drawn),
     commit: () => { if (currentView()) view.commit(page.daemon.acknowledgeDisplayed); },
     window: {
+      preview: view.preview,
       get painted() { return painted; },
       nextChangeMs: () => (drawn.nextChange - instantAt(page.world.clock))*1000,
       sample() {

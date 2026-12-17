@@ -126,6 +126,7 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
       const frame = draw?.frame;
       return {
         transitions: frame?.[transitions] === true,
+        preview: draw?.preview,
         nextChangeMs:
           frame && readings
             ? Math.max(0, (frame.nextChange - readings.at) * 1000)

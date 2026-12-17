@@ -1,5 +1,6 @@
 import { installedHandoff } from "./handoff.js";
 import { MotionLayer } from "./motion.js";
+import { useWindowPreview } from "./preview.js";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { observable, runInAction } from "mobx";
@@ -120,10 +121,12 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         cancelTick = nothing;
       }
       let frozen = false;
+      let lifetime = new AbortController();
       // [LAW:single-enforcer] A sampled bar uses document-wide named CSS
       // canvases. Keep that palette and its accepted text together until
       // the panel leaves, even after the owner has retired the session.
       function freeze() {
+        lifetime.abort();
         frozen = true;
         cancelAnimation();
       }
@@ -220,6 +223,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             animate(displayed.nextChangeMs);
           }
         }, [result]);
+        useWindowPreview(
+          panelReady ? lifetime.signal : undefined,
+          result.view?.preview,
+          () => ({
+            bar,
+            rows: result.view!.rows,
+          }),
+        );
         return result.view ? (
           <>
             <FrameRows
@@ -361,6 +372,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             const { direction } = event.handoff;
             if (direction === "hold" || direction === "juiced") freeze();
             else if (frozen) {
+              lifetime = new AbortController();
               frozen = false;
               schedule();
             }

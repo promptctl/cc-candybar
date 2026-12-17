@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { ABOUT_TOGGLE } from "../../src/config/about-menu";
 import { TABS } from "../../src/config/menu-places";
 import { EDIT_TOGGLE_ACTION } from "../../src/config/loader/edit-mode";
 import {
@@ -75,7 +76,7 @@ interface Walked {
 }
 
 // What leaves the part of the menu a walk is in: the door, any tab (opening
-// another closes this one), the close of a tab's body, back, and arrange,
+// another closes this one), About, the close of a tab’s body, back and arrange,
 // which trades the tabs for its own toolbar.
 // [LAW:one-source-of-truth] Each pattern is built from the action names the
 // menu declares, so a rename moves the walk with it.
@@ -83,7 +84,10 @@ const literal = (text: string): string =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const stepping = (actions: readonly string[]): RegExp =>
   new RegExp(`^step (${actions.map(literal).join("|")}) `);
-const LEAVES_THE_LINE = stepping(TABS.map(({ member }) => tabToggle(member)));
+const LEAVES_THE_LINE = stepping([
+  ABOUT_TOGGLE,
+  ...TABS.map(({ member }) => tabToggle(member)),
+]);
 const LEAVES_A_TAB = new RegExp(
   [
     stepping([DOOR_TOGGLE, EDIT_TOGGLE_ACTION]).source,
@@ -151,6 +155,10 @@ async function walk(bar: Bar): Promise<Walked> {
       await follow(next);
     }
   };
+  // About replaces the line. Visit it and come back through the same button.
+  const about = stepping([ABOUT_TOGGLE]);
+  await follow(drawn(about)!);
+  await follow(drawn(about)!);
   await crawl(LEAVES_THE_LINE);
   for (const { member } of TABS) {
     // The way to a tab from wherever the last part left the bar: out of the

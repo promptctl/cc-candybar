@@ -42,11 +42,6 @@ export async function switchRenderers(guide: Guide) {
     const refusal = await guide.activate(action.url);
     if (refusal) throw Error(refusal);
   }
-  for (const label of ["🍫", "look", "renderer"]) {
-    const display = await draw();
-    display.commit();
-    await choose(display, label);
-  }
 
   const host = document.createElement("div");
   host.className = "lab";
@@ -97,6 +92,26 @@ export async function switchRenderers(guide: Guide) {
     shell.write("Arrival board\n" + "completed\n".repeat(30));
     shell.begin();
     let current = await show();
+    async function pick(label: string) {
+      await choose(current.display, label);
+      current = await show();
+    }
+    // [LAW:behavior-not-structure] Exercise the menu against a running
+    // console. A preview gets a single inert drawing of the closed bar.
+    for (const label of ["🍫", "⁈", "Debug", "Shatter"]) await pick(label);
+    const bar = links.querySelector<HTMLElement>(".bar")!;
+    const preview = bar.nextElementSibling as HTMLElement;
+    if (!preview?.inert || !preview.textContent?.includes("Oslo") ||
+        preview.textContent.includes("Debug") || getComputedStyle(bar).opacity !== "0")
+      throw Error("Debug did not replace the menu with a preview of the live bar");
+    current = await show();
+    if (current.display.window?.preview || !preview.isConnected)
+      throw Error("A fresh reading replayed or cancelled the preview");
+    while (preview.isConnected) await nextFrame();
+    if (!current.display.window || getComputedStyle(bar).opacity !== "1" ||
+        !bar.textContent?.includes("Runway 22 ready"))
+      throw Error("The live window did not regain its bar after Debug");
+    for (const label of ["🍫", "look", "renderer"]) await pick(label);
     if (!current.display.window || current.visible < 3) throw Error("Expected a wrapped WebKit menu");
     await nextFrame();
     for (const name of ["juiced statusline  ", "WebKit window  "]) {

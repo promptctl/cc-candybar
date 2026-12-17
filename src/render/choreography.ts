@@ -182,6 +182,29 @@ export function assemble(sections: readonly Section[], seed: number) {
   });
 }
 
+// [LAW:composability] A tap on a settled label can excite its neighbours
+// without replacing any material. Its first sample can be at rest even
+// though the response is still to come. Keep the cue for that full beat.
+export function tap(
+  sections: readonly Section[],
+  target: Section,
+  seed: number,
+  duration: number,
+): Choreography {
+  const enter = cuePace("enter", seed, 0, duration);
+  return {
+    held: sections.filter((s) => s !== target),
+    duration,
+    cues: [
+      enter(
+        target,
+        { start: 0, impact: 0, end: duration },
+        center(target.boxes[0]!),
+      ),
+    ],
+  };
+}
+
 // [LAW:one-source-of-truth] Each intersection gives both a clearance
 // dependency and a candidate point of impact. A very wide surface can cover
 // many labels. Its whole width must clear, but the strike is still local.

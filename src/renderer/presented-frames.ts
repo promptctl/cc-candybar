@@ -52,6 +52,7 @@ export interface FrameCandidate {
   readonly cadence: DrawingCadence;
   readonly transition?: SettingsTransition;
   readonly startup?: StartupChange;
+  readonly acceptPreview?: () => void;
   readonly frame: FrameObservation;
 }
 
