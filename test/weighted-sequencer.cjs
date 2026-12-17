@@ -3,8 +3,8 @@
 // path into shards of equal count, and starts by file size wherever it holds
 // no time for a file. Its record of times is a cache, which no CI checkout
 // has. So equal counts are several-fold unequal work, and a small file that
-// runs long starts last and ends its job late. Both go by weight here
-// (scripts/lib/shard-weights.cjs).
+// runs long starts last and ends its job late. Both go by the committed table
+// of weights here (scripts/lib/shard-weights.cjs).
 //
 // That every file runs in exactly one shard was Jest's to hold and is this
 // deal's now. The gate's report checks it on every run
@@ -14,22 +14,22 @@ const fs = require("node:fs");
 
 const Sequencer = require("@jest/test-sequencer").default;
 
-const { WEIGHTS_FILE, deal, parseWeights, startOrder, weigher } = require("../scripts/lib/shard-weights.cjs");
+const { WEIGHTS_FILE, deal, parseWeights, startOrder, weighing } = require("../scripts/lib/shard-weights.cjs");
 const { fileOf } = require("../scripts/lib/test-records.cjs");
 
-const weights = parseWeights(fs.readFileSync(WEIGHTS_FILE, "utf8"));
-const weightOf = weigher(weights);
+const weighingOf = weighing(parseWeights(fs.readFileSync(WEIGHTS_FILE, "utf8")));
 
 /** @typedef {Parameters<Sequencer["shard"]>[0][number]} Test */
 
 /**
- * A test as the deal and the start order take it. Its file is named as the
- * records name it, which is how the table is keyed.
+ * A test as the deal and the start order take it: its file, with what the
+ * table says of it. Its file is named as the records name it, which is how
+ * the table is keyed.
  * @param {Test} test
  */
 const weighed = (test) => {
   const file = fileOf(test.context.config.rootDir, test.path);
-  return { file, weight: weightOf(file), test };
+  return { file, ...weighingOf(file), test };
 };
 
 /** @param {ReadonlyArray<{ weight: number }>} entries */
@@ -50,18 +50,19 @@ class WeightedSequencer extends Sequencer {
     process.stderr.write(
       `Dealt by recorded time: shard ${shardIndex} of ${shardCount} runs ${mine.length} of ${entries.length} files, ` +
         `${seconds(mine)} of ${seconds(entries)} by weight; ` +
-        `${entries.filter(({ file }) => !weights.has(file)).length} of the ${entries.length} have no weight\n`,
+        `${entries.filter((entry) => !entry.inTable).length} of the ${entries.length} have no weight\n`,
     );
     return mine.map(({ test }) => test);
   }
 
   /**
-   * Jest's own order: a file that failed last time first, then by the times
-   * its cache holds. Where it holds no time for a file it goes by the file's
-   * size, and only that is replaced: those files start heaviest first, in the
-   * places Jest gave them. A CI job holds no time for any file, so it starts
-   * every file heaviest first, and the one that sets its end starts at its
-   * beginning.
+   * Jest's own order: a file that failed last time before one that did not,
+   * then a file its cache holds no time for before one it holds a time for,
+   * then the larger of two files it holds no time for and the longer of two
+   * it does. Only the files it holds no time for move, within the places Jest
+   * gave them: the ones the table does not hold go first and keep Jest's order
+   * by size, and the ones it holds follow, heaviest first (`startOrder` says
+   * why). A CI job holds no time for any file, so that is its whole order.
    *
    * Jest's sort leaves on each test the time it holds for it, and nothing
    * where it holds none, so the tests are read after it.

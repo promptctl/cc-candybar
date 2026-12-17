@@ -22,6 +22,7 @@
 // structural (one segment = one strip item), not a function of matching
 // backgrounds.
 
+import type { FanSettings } from "../themes/harmony-settings.js";
 import { LANES, RENDERERS, type Renderer } from "../config/lanes.js";
 import type { WebMotion } from "../bar-window/motion.js";
 import { RichText } from "@promptctl/rich-js";
@@ -73,7 +74,6 @@ import {
   type Region,
   type ShadeName,
   type VariationName,
-  type Variation,
 } from "../themes/decor.js";
 import {
   fragmentsToCells,
@@ -613,7 +613,7 @@ export interface NodeType<K extends NodeKind> {
   region(
     node: Extract<CompiledNode, { kind: K }>,
     placed: Region,
-    fan: () => Variation,
+    knobs: () => FanSettings,
   ): Region;
 }
 
@@ -803,13 +803,13 @@ const OPEN_LEAD: Record<
 const segmentType: NodeType<"segment"> = {
   // [LAW:dataflow-not-control-flow] Read per render, as `theme` is: a
   // configure pick lands on the next frame.
-  region: (node, placed, fan) =>
+  region: (node, placed, knobs) =>
     wornRegion(
       placed,
       placementWear(
         node.shownSettings.variation,
         node.shownSettings.shade,
-        fan,
+        knobs,
       ),
     ),
   compile(node, cctx) {

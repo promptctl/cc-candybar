@@ -228,7 +228,7 @@ export function Qwen({
                 >
                   {map && <Pointer>Candybar</Pointer>}
                   {map && map.visible > 0 && !(site.home && folded) && (
-                    <Bar visible={map.visible} display={map.display} boxes={map.boxes} player={player} />
+                    <Bar visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} />
                   )}
                 </div>
               </div>

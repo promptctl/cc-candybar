@@ -1,4 +1,5 @@
 import { decorRole } from "../../src/themes/harmony";
+import { atRest } from "../helpers/decor";
 // [LAW:verifiable-goals] candybar-render-ai7.1: the colour function. Each
 // `describe` is one line of the ticket's Done-when, pinned as a property over
 // generated tree SHAPES (test/helpers/seeded-trees.ts), not over hand-picked
@@ -26,7 +27,7 @@ import {
   stateCell,
 } from "../../src/render/band-style";
 import {
-  VARIATIONS,
+  variationFor,
   SHADES,
   DECOR_HUES,
   KEYSTONE_HUE,
@@ -97,7 +98,7 @@ const placed = (decor: Decor, address: Address): DecorEntry =>
 // about placement, which no variation or shade changes; the per-variation and
 // per-shade facts have their own describes.
 const TWO_STEP: Decor = {
-  variation: VARIATIONS["duo"],
+  variation: variationFor("duo", atRest),
   shade: SHADES[floorOf("shade")],
 };
 const decorWith = (variation: Variation): Decor => ({ ...TWO_STEP, variation });
@@ -214,7 +215,7 @@ describe("the shade dial", () => {
   });
 
   test("every variation steps only through decorative hues, closed and open, and the default reaches the keystone hue", () => {
-    for (const { hues, open } of Object.values(VARIATIONS)) {
+    for (const { hues, open } of VARIATION_NAMES.map((name) => variationFor(name, atRest))) {
       expect(hues.length).toBeGreaterThan(0);
       for (const hue of [...hues, ...open]) {
         expect(decorRole(DRACULA, hue)).toMatch(/^(primary|secondary|accent)(-|$)/);
@@ -223,20 +224,20 @@ describe("the shade dial", () => {
     expect(DECOR_HUES).toContain(KEYSTONE_HUE);
     // The bundled default (brandon-theme-picker-bgw.7g6) wears the accent on
     // its second row, so an open trigger can stand among accent cells.
-    expect(VARIATIONS["accent"].hues).toContain(KEYSTONE_HUE);
+    expect(variationFor("accent", atRest).hues).toContain(KEYSTONE_HUE);
     // A tuning (brandon-menus-sjhy.4fi) keeps the accent for its keystones:
     // no depth of a menu it opens wears it.
     const tunings = VARIATION_NAMES.filter(
-      (name) => VARIATIONS[name].keystones.length > 0,
+      (name) => variationFor(name, atRest).keystones.length > 0,
     );
     expect(tunings.length).toBeGreaterThan(0);
     for (const name of tunings)
-      expect([name, VARIATIONS[name].open]).not.toContain(KEYSTONE_HUE);
+      expect([name, variationFor(name, atRest).open]).not.toContain(KEYSTONE_HUE);
   });
 
   test("a keystone wears the accent at the shade its place deals it, read off its authored place in its line; every other cell wears the row's hue", () => {
     const under = (name: VariationName): Decor => ({
-      variation: VARIATIONS[name],
+      variation: variationFor(name, atRest),
       shade: SHADES.middle,
     });
     const hues = (name: VariationName, r: number, count: number): DecorHue[] =>
@@ -431,7 +432,7 @@ describe("a dial window at a depth", () => {
         for (const shade of SHADE_NAMES) {
           for (const name of ["accent", "duo", "alt"] as const) {
             const decor: Decor = {
-              variation: VARIATIONS[name],
+              variation: variationFor(name, atRest),
               shade: SHADES[shade],
             };
             const sampled = vocabularyOf(palette, decor, drawnAt);
@@ -525,7 +526,7 @@ describe("the colour is its role at a shade, as the palette names it", () => {
     for (const name of listThemePalettes()) {
       const palette = getThemePalette(name);
       for (const shade of SHADE_NAMES) {
-        const entries = VARIATIONS.duo.hues.flatMap((hue) =>
+        const entries = variationFor("duo", atRest).hues.flatMap((hue) =>
           SHADES[shade].tones.map((tone) => ({ hue, shade: tone })),
         );
         for (const entry of entries) {
@@ -800,7 +801,7 @@ describe("the colour is its role at a shade, as the palette names it", () => {
 
   test("row n wears step n of every variation, and a one-step variation is uniform", () => {
     for (const name of VARIATION_NAMES) {
-      const decor = decorWith(VARIATIONS[name]);
+      const decor = decorWith(variationFor(name, atRest));
       const steps: readonly string[] = decor.variation.hues;
       // The middle cell of three: no keystone place, so the row's stepped hue.
       const hues = [0, 1, 2, 3, 4, 5, 6, 7].map(
@@ -814,7 +815,7 @@ describe("the colour is its role at a shade, as the palette names it", () => {
     // The shade is the variation's business nowhere: the cell alone picks it.
     for (const name of VARIATION_NAMES) {
       expect(
-        placed(decorWith(VARIATIONS[name]), [row(1, 2), cell(3, 6)]).shade,
+        placed(decorWith(variationFor(name, atRest)), [row(1, 2), cell(3, 6)]).shade,
       ).toBe("base");
     }
   });
@@ -825,8 +826,8 @@ describe("the colour is its role at a shade, as the palette names it", () => {
         (i) => placed(decorWith(variation), [row(r, 2), cell(i, 8)]).hue,
       );
     for (const name of ["accent", "duo", "mono"] as const) {
-      const { hues } = VARIATIONS[name];
-      expect([name, along(VARIATIONS[name], 0)]).toEqual([
+      const { hues } = variationFor(name, atRest);
+      expect([name, along(variationFor(name, atRest), 0)]).toEqual([
         name,
         Array(8).fill(hues[0]),
       ]);
@@ -835,18 +836,18 @@ describe("the colour is its role at a shade, as the palette names it", () => {
     // per shade — and each row starts on its own step, so rows still differ.
     const S = "secondary";
     const A = "accent";
-    expect(along(VARIATIONS.alt, 0)).toEqual([S, S, S, A, A, A, S, S]);
-    expect(along(VARIATIONS.alt, 1)).toEqual([A, A, A, S, S, S, A, A]);
+    expect(along(variationFor("alt", atRest), 0)).toEqual([S, S, S, A, A, A, S, S]);
+    expect(along(variationFor("alt", atRest), 1)).toEqual([A, A, A, S, S, S, A, A]);
     // Never a hue change at every cell: within a run, neighbours share a hue
     // and differ by shade.
     const shades = [0, 1, 2].map(
-      (i) => placed(decorWith(VARIATIONS.alt), [row(0, 2), cell(i, 8)]).shade,
+      (i) => placed(decorWith(variationFor("alt", atRest)), [row(0, 2), cell(i, 8)]).shade,
     );
     expect(new Set(shades).size).toBe(3);
   });
 
   test("alt's run counts leaves: a group's cells turn the hue as the row's own cells do", () => {
-    const alt = decorWith(VARIATIONS.alt);
+    const alt = decorWith(variationFor("alt", atRest));
     // A group at place 1 holding places 1 to 3: its last leaf is the row's
     // fourth cell, past the first run of three.
     const grouped = [1, 2, 3].map(
@@ -871,12 +872,12 @@ describe("the colour is its role at a shade, as the palette names it", () => {
     for (const name of VARIATION_NAMES) {
       for (const shade of SHADE_NAMES) {
         const decor: Decor = {
-          variation: VARIATIONS[name],
+          variation: variationFor(name, atRest),
           shade: SHADES[shade],
         };
         const hue =
-          VARIATIONS[name].keystones.length === 0
-            ? VARIATIONS[name].hues[0]
+          variationFor(name, atRest).keystones.length === 0
+            ? variationFor(name, atRest).hues[0]
             : KEYSTONE_HUE;
         expect(placed(decor, [])).toEqual({
           hue,
@@ -890,7 +891,7 @@ describe("the colour is its role at a shade, as the palette names it", () => {
     for (const name of VARIATION_NAMES) {
       for (const shade of SHADE_NAMES) {
         const decor: Decor = {
-          variation: VARIATIONS[name],
+          variation: variationFor(name, atRest),
           shade: SHADES[shade],
         };
         for (const address of [
@@ -908,7 +909,7 @@ describe("the colour is its role at a shade, as the palette names it", () => {
             shade,
             { decor, depth: 0 },
           ]);
-          expect(hueOf(disclosure)).toBe(VARIATIONS[name].open[0]);
+          expect(hueOf(disclosure)).toBe(variationFor(name, atRest).open[0]);
         }
       }
     }
@@ -962,7 +963,7 @@ describe("where a row turns hue", () => {
   test.each(VARIATION_NAMES)(
     "under %s, two cells side by side are drawn alike only where neither has a rung of its own ladder drawn as neither of its neighbours and the later one's whole ladder draws as the earlier's colour; a cell keeps its hue, leaves the tone its place deals only where a cell across a turn, or a cell before it that the rule moved, was drawn like it, is drawn apart from an open trigger's pressed shade wherever its ladder has a rung apart from both neighbours and the press, falls back onto it only where the cell across has no such rung either, and leaves its window only where no tone of it stands apart from all it keeps off",
     (name) => {
-      const variation = VARIATIONS[name];
+      const variation = variationFor(name, atRest);
       const wrong: string[] = [];
       const seen = {
         turns: 0,
@@ -1184,7 +1185,7 @@ describe("where a row turns hue", () => {
         getThemePalette(theme)!,
         DEFAULT_DSL_CONFIG.styles![style]!,
       );
-      const decor: Decor = { variation: VARIATIONS.alt, shade: SHADES[shade] };
+      const decor: Decor = { variation: variationFor("alt", atRest), shade: SHADES[shade] };
       const line = Array.from({ length: 7 }, (_, i) =>
         decorEntryFor(
           palette,
@@ -1406,8 +1407,8 @@ describe("depth steps along the lineage", () => {
     );
     // The shipped rows open as the bar did before the tunings; a tuning as
     // its name says.
-    expect(VARIATIONS.accent.open).toEqual(today);
-    expect(VARIATIONS["ends-alternate"].open).toEqual(["primary", "secondary"]);
+    expect(variationFor("accent", atRest).open).toEqual(today);
+    expect(variationFor("ends-alternate", atRest).open).toEqual(["primary", "secondary"]);
   });
 });
 
@@ -1415,7 +1416,7 @@ describe("a band item is placed by its step", () => {
   test("a picker's option wears what a segment at its step wears, text and all, so one menu's items read alike", () => {
     for (const shade of ["middle", "muted"] as const) {
       const decor: Decor = {
-        variation: VARIATIONS["ends-primary"],
+        variation: variationFor("ends-primary", atRest),
         shade: SHADES[shade],
       };
       const disclosure: Disclosure = { decor, depth: 0 };

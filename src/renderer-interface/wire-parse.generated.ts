@@ -1373,9 +1373,12 @@ const C296 = w.oneOf(
 );
 const C297 = w.oneOf(
   "accent",
-  "duo",
-  "mono",
-  "alt",
+  "harmony-arc",
+  "harmony-analogous",
+  "harmony-split",
+  "harmony-triad",
+  "harmony-square",
+  "harmony-golden",
   "start-secondary",
   "start-primary",
   "start-alternate",
@@ -1388,13 +1391,9 @@ const C297 = w.oneOf(
   "ends-secondary",
   "ends-primary",
   "ends-alternate",
-  "harmony-analogous",
-  "harmony-split",
-  "harmony-triad",
-  "harmony-square",
-  "harmony-golden",
-  "harmony-arc",
-  "fan",
+  "duo",
+  "mono",
+  "alt",
 );
 const C298 = w.oneOf(
   "muted",

@@ -39,6 +39,7 @@
 // [LAW:one-source-of-truth] The one sweep: audits/seam-sweep.audit.ts holds it
 // under every look a user can pick, with one rule and one reader.
 
+import { atRest } from "./decor";
 import {
   ColorDepth,
   compositedColor,
@@ -59,7 +60,7 @@ import { resolvedStyle } from "../../src/render/rich-theme";
 import {
   DECOR_HUES,
   SHADES,
-  VARIATIONS,
+  variationFor,
   bandFor,
   hueOf,
   decorEntryColour,
@@ -314,7 +315,7 @@ export function sweepSeams(
   const counts = { renders: 0, seams: 0, authored: 0, flat: 0, pressed: 0 };
   for (const look of looks) {
     const decor: Decor = {
-      variation: VARIATIONS[look.variation],
+      variation: variationFor(look.variation, atRest),
       shade: SHADES[look.shade],
     };
     for (const depth of depths) {

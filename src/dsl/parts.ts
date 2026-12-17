@@ -19,6 +19,7 @@ import type { LayerIdentities } from "../config/config-snapshot.js";
 // reads a projection part is one — a body reads its segment's colours, and its
 // lead and trail read whether the body opened.
 
+import type { FanSettings } from "../themes/harmony-settings.js";
 import type { WebMotion } from "../bar-window/motion.js";
 import { disposeSymbol } from "../utils/dispose-symbol.js";
 import {
@@ -108,7 +109,6 @@ import {
   sameRegion,
   type Disclosure,
   type Region,
-  type Variation,
 } from "../themes/decor.js";
 import {
   layoutRows,
@@ -240,6 +240,12 @@ function unwrap<T>(answer: Answer<T>): T {
 // [LAW:one-type-per-behavior] A value no template computes, read as a part is.
 const always = <T>(value: T): Derived<T> => ({ read: () => value });
 
+const sameKnobs = sameBy<FanSettings>({
+  harmonySpread: is,
+  harmonyCount: is,
+  harmonyRun: is,
+});
+
 const sameLook = sameBy<RenderLook>({
   basePalette: is,
   palette: is,
@@ -274,7 +280,13 @@ export class ViewParts {
     deep: false,
     equals: (a, b) => a !== undefined && b !== undefined && sameLook(a, b),
   });
-  private readonly fan = observable.box<Variation>(undefined, { deep: false });
+  // [LAW:one-source-of-truth] The draw's harmony knobs, compared by value so
+  // a draw that leaves them alone changes nothing that reads them. Published
+  // with the look, which the layout reads first.
+  private readonly knobs = observable.box<FanSettings | undefined>(undefined, {
+    deep: false,
+    equals: (a, b) => a !== undefined && b !== undefined && sameKnobs(a, b),
+  });
   private readonly layout: Derived<PreviewRows>;
   // [LAW:no-ambient-temporal-coupling] A globals rule is evaluated before the
   // draw resolves its look — the look is what the rules decide — so while one
@@ -401,7 +413,7 @@ export class ViewParts {
                   wear: placementWear(
                     settings.variation,
                     settings.shade,
-                    () => this.fan.get()!,
+                    () => this.knobs.get()!,
                   ),
                 },
               ];
@@ -672,14 +684,14 @@ export class ViewParts {
   // The look the draw resolved, before its walk.
   publishLook(
     look: RenderLook,
-    fan: Variation,
+    knobs: FanSettings,
     theme?: string,
     style?: string,
     effect?: string,
   ): void {
     runInAction(() => {
       this.look.set(look);
-      this.fan.set(fan);
+      this.knobs.set(knobs);
       this.ruledNames.theme = theme;
       this.ruledNames.style = style;
       this.ruledNames.effect = effect;
