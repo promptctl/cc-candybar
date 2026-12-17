@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1163",
-      "ref": "refs/pull/1163/merge",
-      "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
-      "timestamp": "2026-12-17T12:34:49.703Z",
-      "commits": [
-        {
-          "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:31:36-07:00",
-          "message": "Merge 20017a39b7500ad6741f2aabb8d63b76deb70eb4 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
-        },
-        {
-          "sha": "20017a39b7500ad6741f2aabb8d63b76deb70eb4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:30:50-07:00",
-          "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1161",
       "ref": "refs/pull/1161/merge",
-      "sha": "debd0a5696a96e199fea07b8b0c00527161cb780",
-      "timestamp": "2026-12-17T12:23:11.036Z",
+      "sha": "f04ba46f562e4f1a68deac0cf690ee3f45e5b0a0",
+      "timestamp": "2026-12-17T12:37:28.591Z",
       "commits": [
         {
-          "sha": "debd0a5696a96e199fea07b8b0c00527161cb780",
+          "sha": "f04ba46f562e4f1a68deac0cf690ee3f45e5b0a0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T12:20:02Z",
-          "message": "Merge be6b60f362be38d8bbdee663986acc4d488f1c43 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
+          "timestamp": "2026-12-17T05:34:41-07:00",
+          "message": "Merge bf8224b868cf0c54d8961e963b736c669e7331e0 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
+        },
+        {
+          "sha": "bf8224b868cf0c54d8961e963b736c669e7331e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:34:31-07:00",
+          "message": "test(site): keep the latest painted viewport when changing switch speed\n"
         },
         {
           "sha": "be6b60f362be38d8bbdee663986acc4d488f1c43",
@@ -98,6 +83,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T04:29:47-07:00",
           "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1163",
+      "ref": "refs/pull/1163/merge",
+      "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
+      "timestamp": "2026-12-17T12:34:49.703Z",
+      "commits": [
+        {
+          "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:31:36-07:00",
+          "message": "Merge 20017a39b7500ad6741f2aabb8d63b76deb70eb4 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
+        },
+        {
+          "sha": "20017a39b7500ad6741f2aabb8d63b76deb70eb4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:30:50-07:00",
+          "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
         }
       ]
     },
