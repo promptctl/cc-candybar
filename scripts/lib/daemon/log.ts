@@ -19,20 +19,36 @@ export const renderEventsOf = (
 ): string[] =>
   lines.filter((l) => l.includes(`] render sid=${valueOf(sessionId)} `));
 
-// Whether a log line is a click's event.
-export const isClickEvent = (line: string): boolean =>
-  line.includes("] click ");
+// [LAW:one-source-of-truth] Whether a log line is an event of one kind: the
+// kind is the word after the line's level.
+const isEvent = (kind: string, line: string): boolean =>
+  line.includes(`] ${kind} `);
 
-// The click event a request's id names, which a TIMEOUT carries back, among the
-// lines from `from` on: ids restart with each daemon, and a log outlives it.
-export const clickEventOf = (
+// Whether a log line is a click's event.
+export const isClickEvent = (line: string): boolean => isEvent("click", line);
+
+// [LAW:one-type-per-behavior] The event of one kind that a request's id names,
+// which a TIMEOUT carries back, among the lines from `from` on: ids restart
+// with each daemon, and a log outlives it. One finder for every kind whose
+// event carries `req`, the kind being a value.
+export const eventOfRequest = (
+  kind: string,
   lines: readonly string[],
   from: number,
   request: RequestId,
 ): string | undefined =>
   lines
     .slice(from)
-    .find((l) => isClickEvent(l) && fieldsOf(l).get("req") === String(request));
+    .find(
+      (l) => isEvent(kind, l) && fieldsOf(l).get("req") === String(request),
+    );
+
+// The click event a request's id names.
+export const clickEventOf = (
+  lines: readonly string[],
+  from: number,
+  request: RequestId,
+): string | undefined => eventOfRequest("click", lines, from, request);
 
 // [LAW:one-source-of-truth] A render event whose answer its client took, as
 // the event says: a backstop's TIMEOUT or a client that left leaves an

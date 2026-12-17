@@ -40,7 +40,7 @@ import {
 } from "../../segments/git";
 
 // How long one git read may take.
-const GIT_BOUND = span(2000);
+export const GIT_BOUND = span(2000);
 // How long one forge CLI query may take.
 const FORGE_BOUND = span(5000);
 
