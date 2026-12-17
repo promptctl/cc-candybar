@@ -11,7 +11,8 @@ import {
   mountImpact,
   type Projection,
 } from "../../src/window-app/impact";
-import { fromJuiced, shatter, toJuiced } from "../../src/render/impact";
+import { shatter } from "../../src/render/impact";
+import { transitions } from "../../src/render/animations";
 import { pointBurst } from "../../src/render/launch";
 import { center } from "../../src/render/picture";
 import { simulate } from "../../src/render/particles";
@@ -286,6 +287,8 @@ export async function probe(guide: Guide) {
   const web = await fitted(guide, 32, "web", false);
   const other = await fitted(guide, 32, "web", true);
   const view = { x: 0, y: -110, w: 920, h: 400 };
+  const scrambleIn = transitions.scrambleIn.motion;
+  const backspaceOut = transitions.backspaceOut.motion;
   function play(before: typeof web, after: typeof web, motion: typeof shatter) {
     const change = mountImpact(
       stage,
@@ -298,7 +301,7 @@ export async function probe(guide: Guide) {
     const frame = change.at(change.plan.cues[0]!.impact + 32);
     change.draw(frame);
     if (!frame.particles.length) throw Error("No fragments in flight");
-    if (motion === fromJuiced) {
+    if (motion === backspaceOut) {
       trace(change, canvas);
       cursor(change, stage);
     }
@@ -321,8 +324,8 @@ export async function probe(guide: Guide) {
   }
   play(web, other, shatter);
   const terminal = await fitted(guide, 32, "juiced", false);
-  play(web, terminal, toJuiced);
-  play(terminal, web, fromJuiced);
+  play(web, terminal, scrambleIn);
+  play(terminal, web, backspaceOut);
   if (!terminal.project) throw Error("Expected actual Juiced rows");
   for (const endpoint of [web, other, terminal]) endpoint.remove();
   if (terminal.project())

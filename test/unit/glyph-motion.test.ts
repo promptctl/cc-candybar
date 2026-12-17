@@ -11,25 +11,27 @@ import { panelRows } from "../../src/bar-window/panel-rows";
 import { choreograph, sample } from "../../src/render/choreography";
 import { composeBar, textOf } from "../../src/render/frame";
 import {
-  scrambleIn,
-  typeIn,
   glyphEffect,
   paintGlyphs,
   type GlyphAnimation,
 } from "../../src/render/glyph-motion";
+import { entrances } from "../../src/render/animations";
 import { glyphPicture } from "../../src/render/glyph-frame";
 import { partKey } from "../../src/render/part";
 import { inPixels } from "../../src/render/picture";
 import {
   drawStartup,
   selectStartup,
-  startupAnimations,
+  startupViewOf,
   type Startup,
 } from "../../src/renderer/terminal-startup";
 import { instantOf, tickFromMilliseconds } from "../../src/utils/instant";
 import { barOf } from "../helpers/drawn-frame";
 
-const juicedPicture = (frame: ReturnType<typeof barOf>) =>
+const scrambleIn = entrances.scramble.motion;
+const typeIn = entrances.typeIn.motion;
+
+const cellPicture = (frame: ReturnType<typeof barOf>) =>
   glyphPicture(frame, scrambleIn.glyphs);
 const pixels = (scene: ReturnType<typeof glyphPicture>) =>
   inPixels(scene.picture, ({ box }) => ({
@@ -39,7 +41,7 @@ const pixels = (scene: ReturnType<typeof glyphPicture>) =>
     h: box.h * 18,
   }));
 
-test("the projected Juiced handoff keeps styled runs, dividers and terminal columns through the scramble", () => {
+test("the projected ANSI handoff keeps styled runs, dividers and terminal columns through the scramble", () => {
   const link = "https://example.org/cells";
   const label = { kind: "body", key: "badge-a" } as const;
   const join = { kind: "join", left: label.key, right: "badge-b" } as const;
@@ -59,8 +61,8 @@ test("the projected Juiced handoff keeps styled runs, dividers and terminal colu
       { text: "界", attrs: ["bold"], [partKey]: label },
     ],
   );
-  const incoming = juicedPicture(final);
-  const outgoing = juicedPicture(barOf());
+  const incoming = cellPicture(final);
+  const outgoing = cellPicture(barOf());
   const plan = choreograph(pixels(outgoing), pixels(incoming), 8);
   const ready = Math.max(...plan.cues.map((cue) => cue.start));
   const moving = incoming.paint(sample(plan, ready).solids);
@@ -91,13 +93,13 @@ test("the projected Juiced handoff keeps styled runs, dividers and terminal colu
 test("backspace shades its cleared tail and a changing endcap can leave beside a held label", () => {
   const label = { kind: "body", key: "letter" } as const;
   const endcap = { kind: "join", left: label.key } as const;
-  const before = juicedPicture(
+  const before = cellPicture(
     barOf([
       { text: "one 👩‍💻two", bg: "#235412", [partKey]: label },
       { text: "\ue0b0", fg: "#235412", [partKey]: endcap },
     ]),
   );
-  const empty = juicedPicture(barOf());
+  const empty = cellPicture(barOf());
   const departure = choreograph(before.picture, empty.picture, 42);
   const [cue] = departure.cues;
   const backspacing = before.paint(
@@ -113,7 +115,7 @@ test("backspace shades its cleared tail and a changing endcap can leave beside a
     /^ +$/,
   );
 
-  const after = juicedPicture(
+  const after = cellPicture(
     barOf([{ text: "one 👩‍💻two", bg: "#235412", [partKey]: label }]),
   );
   const endcapOnly = choreograph(before.picture, after.picture, 42, new Set());
@@ -128,8 +130,8 @@ test("backspace shades its cleared tail and a changing endcap can leave beside a
 });
 
 test("a single wide glyph gives its columns to the cursor before clearing", () => {
-  const wide = juicedPicture(barOf([{ text: "👩‍💻" }]));
-  const empty = juicedPicture(barOf());
+  const wide = cellPicture(barOf([{ text: "👩‍💻" }]));
+  const empty = cellPicture(barOf());
   const plan = choreograph(wide.picture, empty.picture, 13);
   const [exit] = plan.cues;
   expect(textOf(wide.paint(sample(plan, exit!.end - 1).solids))).toBe("█▓");
@@ -137,8 +139,8 @@ test("a single wide glyph gives its columns to the cursor before clearing", () =
 });
 
 test("the backspace cursor crosses spaces erased between letters", () => {
-  const before = juicedPicture(barOf([{ text: "A  B" }]));
-  const empty = juicedPicture(barOf());
+  const before = cellPicture(barOf([{ text: "A  B" }]));
+  const empty = cellPicture(barOf());
   const [cue] = choreograph(before.picture, empty.picture, 13).cues;
   const frame = before.paint([
     { phase: "moving", section: cue!.section, cue: cue!, progress: 0.5 },
@@ -147,8 +149,8 @@ test("the backspace cursor crosses spaces erased between letters", () => {
 });
 
 test("backspace removes paper even at an originally blank column", () => {
-  const before = juicedPicture(barOf([{ text: "CANDY BAR", bg: "#235412" }]));
-  const empty = juicedPicture(barOf());
+  const before = cellPicture(barOf([{ text: "CANDY BAR", bg: "#235412" }]));
+  const empty = cellPicture(barOf());
   const cue = choreograph(before.picture, empty.picture, 13).cues[0]!;
   const space = cue.section.glyphs.find((g) => g.text === " ")!;
   const read = (progress: number) =>
@@ -183,30 +185,59 @@ const bar = (...labels: string[]) =>
     })),
   );
 
+test("Auto scrambles in reading order and the saved typeIn choice still types the last label first", () => {
+  const body = bar("First label", "Last label");
+  function sample(startupAnimation: "auto" | "scramble" | "typeIn") {
+    const view = startupViewOf(
+      "ansi",
+      { transitions: true, startupAnimation },
+      false,
+    );
+    const first = drawStartup(ready, body, view, at(0));
+    const middle = drawStartup(first.change!.next, body, view, at(650));
+    return [textOf(first.frame), textOf(middle.frame)];
+  }
+  const automatic = sample("auto");
+  expect(automatic).toEqual(sample("scramble"));
+  expect(automatic[1]).toMatch(/^First label/);
+  expect(automatic[1]).not.toContain("Last label");
+  const reverse = sample("typeIn");
+  expect(reverse[1]).toMatch(/█.*Last label$/);
+});
+
 test("an entrance in flight keeps its cursor and the next one takes the new paint", () => {
   const body = bar("An incoming label with room for the cursor");
-  const first = drawStartup(ready, body, "visible", at(0), startupAnimations("typeIn"));
-  const changed = startupAnimations("scramble");
-  const playing = drawStartup(first.change!.next, body, "visible", at(200), changed);
+  const first = drawStartup(ready, body, typeIn, at(0));
+  const playing = drawStartup(first.change!.next, body, scrambleIn, at(200));
   expect(textOf(playing.frame)).toContain("█▓▒░");
-  const next = drawStartup(ready, body, "visible", at(300), changed);
+  const next = drawStartup(ready, body, scrambleIn, at(300));
   expect(textOf(next.frame)).not.toContain("█▓▒░");
   expect(next.frame.motion).toBe("moves");
 });
 
 test("startup waits for a pending fit and late labels use its existing deadline", () => {
   const pending = { ...bar(), pending: ["reading"] };
-  expect(drawStartup(ready, pending, "visible", at(0))).toEqual({
+  expect(drawStartup(ready, pending, scrambleIn, at(0))).toEqual({
     frame: pending,
   });
-  const first = drawStartup(ready, bar("A fitted label"), "visible", at(900));
+  const first = drawStartup(ready, bar("A fitted label"), scrambleIn, at(900));
   expect(first.change?.event).toBe("started");
   expect(textOf(first.frame)).not.toBe("A fitted label");
   const updated = bar("A fitted label", "A later label");
-  const playing = drawStartup(first.change!.next, updated, "visible", at(1020));
+  const playing = drawStartup(
+    first.change!.next,
+    updated,
+    scrambleIn,
+    at(1020),
+  );
   expect(playing.frame.motion).toBe("moves");
   expect(textOf(playing.frame)).not.toContain("A later label");
-  const settled = drawStartup(first.change!.next, updated, "visible", at(1450));
+  const settled = drawStartup(
+    first.change!.next,
+    updated,
+    scrambleIn,
+    at(1450),
+  );
   expect(settled.change?.event).toBe("settled");
   expect(settled.frame).toBe(updated);
   expect(settled.frame.nextChange).toBe(Infinity);
@@ -214,11 +245,11 @@ test("startup waits for a pending fit and late labels use its existing deadline"
 
 test("an empty fit settles directly once its sources have answered", () => {
   const empty = bar();
-  const observed = drawStartup(ready, empty, "visible", at(0));
+  const observed = drawStartup(ready, empty, scrambleIn, at(0));
   expect(observed.change?.event).toBe("empty");
   const later = bar("Shown after startup");
   expect(
-    drawStartup(observed.change!.next, later, "visible", at(100)).frame,
+    drawStartup(observed.change!.next, later, scrambleIn, at(100)).frame,
   ).toBe(later);
 });
 
@@ -240,9 +271,9 @@ test("a fitted blank, divider and blank action stay in place during startup", ()
   };
   const row = bar("One label").rows[0]!;
   const body = barOf([...row.runs, blank, divider, action]);
-  const first = drawStartup(ready, body, "visible", at(0));
+  const first = drawStartup(ready, body, scrambleIn, at(0));
   expect(first.frame.rows[0]?.runs.slice(-3)).toEqual([blank, divider, action]);
-  const settled = drawStartup(first.change!.next, body, "visible", at(550));
+  const settled = drawStartup(first.change!.next, body, scrambleIn, at(550));
   expect(settled.change?.event).toBe("settled");
   expect(settled.frame).toBe(body);
 });
@@ -251,12 +282,12 @@ test("covering an active startup ends it without replay on uncover", () => {
   const body = bar("First", "Second");
   const waiting = drawStartup(ready, body, "covered", at(0));
   expect(waiting).toEqual({ frame: body });
-  const first = drawStartup(ready, body, "visible", at(120));
+  const first = drawStartup(ready, body, scrambleIn, at(120));
   expect(first.change?.event).toBe("started");
   const covered = drawStartup(first.change!.next, bar(), "covered", at(200));
   expect(covered.change?.event).toBe("interrupted");
   expect(
-    drawStartup(covered.change!.next, body, "visible", at(300)).frame,
+    drawStartup(covered.change!.next, body, scrambleIn, at(300)).frame,
   ).toBe(body);
 });
 
@@ -265,7 +296,7 @@ test("a first disabled presentation spends this session's startup", () => {
   const observed = drawStartup(ready, body, "disabled", at(0));
   expect(observed.change?.event).toBe("disabled");
   expect(
-    drawStartup(observed.change!.next, body, "visible", at(50)).frame,
+    drawStartup(observed.change!.next, body, scrambleIn, at(50)).frame,
   ).toBe(body);
 });
 
@@ -274,11 +305,7 @@ test("the same erase can run without a cursor", () => {
     ...scrambleIn.glyphs,
     exit: glyphEffect(backspace),
   });
-  const [cue] = choreograph(
-    scene.picture,
-    juicedPicture(bar()).picture,
-    13,
-  ).cues;
+  const [cue] = choreograph(scene.picture, cellPicture(bar()).picture, 13).cues;
   const frame = scene.paint([
     { phase: "moving", section: cue!.section, cue: cue!, progress: 0.75 },
   ]);
@@ -290,25 +317,17 @@ const play = (
   body = bar("First label", "Last label"),
   lane: "pane" | "statusline" = "statusline",
 ) => {
-  const entrances = { statusline: animation, pane: animation };
   let state: Startup = { ...ready, lane };
   return (ms: number, live = body) => {
-    const { frame, change } = drawStartup(
-      state,
-      live,
-      "visible",
-      at(ms),
-      entrances,
-    );
+    const { frame, change } = drawStartup(state, live, animation, at(ms));
     if (change) state = change.next;
     return frame;
   };
 };
 
-test.each(["statusline", "pane"] as const)(
-  "%s keeps the first control live through a silent interval and wakes on the original cue",
-  (lane) => {
-    const animation = lane === "statusline" ? scrambleIn : typeIn;
+test.each([scrambleIn, typeIn])(
+  "the first control stays live in both terminals through a silent interval and wakes on the original cue %#",
+  (animation) => {
     const control = (key: string, text: string) => ({
       text,
       [partKey]: { kind: "body" as const, key },
@@ -342,7 +361,6 @@ test.each(["statusline", "pane"] as const)(
         },
       },
       body("12"),
-      lane,
     );
     const publish = publishingFrames(TEST_SIGNER);
     draw(0);
@@ -356,24 +374,22 @@ test.each(["statusline", "pane"] as const)(
     expect(
       held.rows.flatMap((row) => row.runs.filter((run) => run.link)),
     ).toHaveLength(1);
-    if (lane === "statusline") {
-      const ansi = asStatusText(composeBar(held))!;
-      expect(ansi).toContain(link);
-      const plain = decodeAnsi(ansi).plain.split("\n");
-      expect(plain).toHaveLength(2);
-      expect(cellLen(plain[1]!)).toBe(4);
-      expect(plain[1]).toMatch(/23$/);
-      expect(plain.join("")).not.toMatch(/[界↗]/);
-    } else {
-      const press = (column: number) =>
-        touchOf(hitMapOf(held), 2, {
-          kind: "press",
-          at: { column, row: 2 },
-          gesture: { button: "left", modifiers: new Set() },
-        });
-      expect(press(2)?.press?.link).toBeUndefined();
-      expect(press(3)).toEqual({ hover: "now", press: { link } });
-    }
+    const ansi = asStatusText(composeBar(held))!;
+    expect(ansi).toContain(link);
+    const plain = decodeAnsi(ansi).plain.split("\n");
+    expect(plain).toHaveLength(2);
+    expect(cellLen(plain[1]!)).toBe(4);
+    expect(plain[1]).toMatch(/23$/);
+    expect(plain.join("")).not.toMatch(/[界↗]/);
+
+    const press = (column: number) =>
+      touchOf(hitMapOf(held), 2, {
+        kind: "press",
+        at: { column, row: 2 },
+        gesture: { button: "left", modifiers: new Set() },
+      });
+    expect(press(2)?.press?.link).toBeUndefined();
+    expect(press(3)).toEqual({ hover: "now", press: { link } });
     expect(draw(949).nextChange).toBeCloseTo(0.95);
     expect(draw(950).nextChange).toBeCloseTo(0.95);
     expect(draw(1080).nextChange).toBeCloseTo(1.08);

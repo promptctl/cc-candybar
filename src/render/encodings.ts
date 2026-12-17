@@ -17,12 +17,15 @@ export type RenderEncoding = (typeof RENDER_ENCODINGS)[number];
 // and a page.
 export type FeedEncoding = RenderEncoding | "hit-mapped";
 
-// [LAW:one-source-of-truth] Whether a frame in this encoding says where a
-// pointer can act on it. Only a follower whose frames do may own the session's
-// pointer, since the hover it reports is the action it found there.
-export const SAYS_WHERE_POINTER_ACTS: Readonly<Record<FeedEncoding, boolean>> =
-  {
-    ansi: false,
-    "hit-mapped": true,
-    frame: true,
-  };
+// [LAW:decomposition] A hit map tells the follower where its pointer
+// can act. It changes neither the ANSI drawing nor its animations.
+export const FEED_ENCODINGS = {
+  ansi: { renderer: "ansi", pointer: false },
+  "hit-mapped": { renderer: "ansi", pointer: true },
+  frame: { renderer: "webkit", pointer: true },
+} as const satisfies Record<
+  FeedEncoding,
+  { renderer: string; pointer: boolean }
+>;
+export type AnimationRenderer =
+  (typeof FEED_ENCODINGS)[FeedEncoding]["renderer"];

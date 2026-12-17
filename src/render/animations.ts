@@ -1,14 +1,22 @@
 import {
   ENTRANCES,
+  SWITCH_CHOICES,
+  entranceName,
+  switchName,
+  type StartupAnimation,
   type SwitchAnimation,
 } from "../config/animation-settings.js";
 import { keyedBy } from "../config/keyed-by.js";
-import { scrambleIn, typeIn, type GlyphAnimation } from "./glyph-motion.js";
+import type { AnimationRenderer } from "./encodings.js";
 import {
-  fromJuiced,
+  glyphPaints,
+  labelOrders,
+  type GlyphAnimation,
+} from "./glyph-motion.js";
+import {
+  lettering,
   responseOnly,
   shatter,
-  toJuiced,
   type Composition,
 } from "./impact.js";
 
@@ -30,25 +38,37 @@ type Group = { readonly label: string } & (
     }
 );
 
-// [LAW:composability] The four entrances are two orders and two paints.
-const orders = { forward: scrambleIn.schedule, reverse: typeIn.schedule };
-const paints = { scramble: scrambleIn.glyphs, typeIn: typeIn.glyphs };
+// [LAW:composability] A cell animation can play directly in ANSI or
+// on WebKit's fitted rows. Only WebKit can also move the pixels.
 export const entrances = keyedBy(ENTRANCES).record((id) => {
   const { label, order, paint } = ENTRANCES[id];
   return {
-    label:
-      id === "scramble"
-        ? "Juiced · Scramble"
-        : id === "typeIn"
-          ? "Tmux Pane · Type In"
-          : label,
-    motion: { schedule: orders[order], glyphs: paints[paint] },
+    label,
+    motion: { schedule: labelOrders[order], glyphs: glyphPaints[paint] },
   };
 });
 
-export function switchMotion(choice: SwitchAnimation, intoTerminal: boolean) {
-  if (choice === "off") return;
-  return choice === "shatter" ? shatter : intoTerminal ? toJuiced : fromJuiced;
+export function startupMotion(choice: StartupAnimation) {
+  const id = entranceName(choice);
+  return id && entrances[id].motion;
+}
+
+const letters = lettering(glyphPaints.scramble);
+export const transitions = {
+  shatter: { label: SWITCH_CHOICES.shatter.label, motion: shatter },
+  scrambleIn: {
+    label: "Shatter → Scramble",
+    motion: { ...shatter, enter: letters },
+  },
+  backspaceOut: {
+    label: "Backspace → Assemble",
+    motion: { ...shatter, exit: letters },
+  },
+};
+
+export function switchMotion(to: AnimationRenderer, choice?: SwitchAnimation) {
+  const id = switchName(to, choice);
+  return id && transitions[id].motion;
 }
 
 export const ANIMATION_GROUPS: readonly Group[] = [
@@ -60,11 +80,7 @@ export const ANIMATION_GROUPS: readonly Group[] = [
   {
     label: "Transitions",
     kind: "impact",
-    examples: {
-      shatter: { label: "Shatter & Assemble", motion: shatter },
-      toJuiced: { label: "Enter Juiced", motion: toJuiced },
-      fromJuiced: { label: "Leave Juiced", motion: fromJuiced },
-    },
+    examples: transitions,
   },
   {
     label: "Effects",

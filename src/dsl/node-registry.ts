@@ -23,7 +23,11 @@
 // backgrounds.
 
 import type { FanSettings } from "../themes/harmony-settings.js";
-import { LANES, RENDERERS, type Renderer } from "../config/lanes.js";
+import {
+  animationRendererOf,
+  RENDERERS,
+  type Renderer,
+} from "../config/lanes.js";
 import type { WebMotion } from "../bar-window/motion.js";
 import { RichText } from "@promptctl/rich-js";
 import type { ColorDepth, Palette, Style } from "@promptctl/rich-js";
@@ -409,7 +413,9 @@ export function returnedBy(
   // Pushed terminal cells read the very same observation in their frame.
   const { lane } = RENDERERS[renderer];
   const observation =
-    lane && LANES[lane].encoding !== "frame" ? placement?.motion : undefined;
+    lane && animationRendererOf(lane) === "ansi"
+      ? placement?.motion
+      : undefined;
   return {
     drawing: !placement
       ? null

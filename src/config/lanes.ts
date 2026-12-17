@@ -1,7 +1,8 @@
 // The pushed displays. The ordinary statusline also draws on request.
 
 import {
-  SAYS_WHERE_POINTER_ACTS,
+  FEED_ENCODINGS,
+  type AnimationRenderer,
   type FeedEncoding,
 } from "../render/encodings.js";
 import { keyedBy } from "./keyed-by.js";
@@ -156,6 +157,11 @@ export const { names: RENDERER_NAMES, record: perRenderer } =
 export const isPolled = (renderer: Renderer): boolean =>
   RENDERERS[renderer].lane === null;
 
+// [LAW:one-source-of-truth] The feed determines which animations can
+// play, even when WebKit executes a terminal draw. Polls have no feed.
+export const animationRendererOf = (lane: Lane): AnimationRenderer =>
+  FEED_ENCODINGS[LANES[lane].encoding].renderer;
+
 // [LAW:one-source-of-truth] The guide hosts its own displays. The picker,
 // defaults and help all use the surfaces the host can actually present.
 declare const __CANDYBAR_PAGE__: { readonly transitions: boolean };
@@ -247,7 +253,7 @@ export type DeclaredLane =
 // pointer: only one whose frames say where a pointer can act, since the hover
 // it reports is the action it found there.
 export const ownsPointer = (lane: Lane): boolean =>
-  SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
+  FEED_ENCODINGS[LANES[lane].encoding].pointer;
 
 // [LAW:one-source-of-truth] The animation rate for a visible surface. The feed and
 // the spinner share this cadence. A click that changes the session view can
@@ -276,6 +282,24 @@ export type LaneFeeds = Readonly<Record<Lane, LaneFeed>>;
 export type Drawing =
   | { readonly by: "request"; readonly client: SightingRole }
   | { readonly by: "feed"; readonly fps: number; readonly surface?: "window" };
+
+// [LAW:single-enforcer] Only the visible owner can advance an animation.
+// A terminal feed can keep running underneath the local window.
+export function visibleAnimationRenderer(
+  display: Renderer,
+  drawing: Drawing,
+  feeds: LaneFeeds,
+): AnimationRenderer | undefined {
+  const { lane } = RENDERERS[display];
+  if (lane === null || drawing.by === "request") return;
+  const renderer = animationRendererOf(lane);
+  if (renderer === "webkit")
+    return drawing.surface === "window" ? renderer : undefined;
+  return drawing.surface !== "window" && feeds[lane].shown
+    ? renderer
+    : undefined;
+}
+
 // [LAW:one-source-of-truth] Whether a render runs the session's effects: only
 // where the bar moves. While a lane draws the session, the lane is where it
 // moves, so Claude Code's statusline shows the bar without them: polled

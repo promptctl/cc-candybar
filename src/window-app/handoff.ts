@@ -1,7 +1,7 @@
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 import type { SwitchAnimation } from "../config/animation-settings.js";
-import { switchMotion } from "../render/animation-examples.js";
+import { switchMotion } from "../render/animations.js";
 import { graphical, mountImpact, settledBodies } from "./impact.js";
 import { terminalDrawing, type CellSize } from "./terminal.js";
 import { nextAnimationSchedule } from "./animation-scheduler.js";
@@ -130,7 +130,10 @@ export function installedHandoff(
         draw(playing, ms);
         return;
       }
-      const selected = switchMotion(switchAnimation ?? "letters", intoTerminal);
+      const selected = switchMotion(
+        intoTerminal ? "ansi" : "webkit",
+        switchAnimation,
+      );
       if (!selected) return finish("motion disabled");
       const before = intoTerminal ? web() : terminal;
       if (!before) return finish("unmeasured source");

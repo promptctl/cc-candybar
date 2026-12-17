@@ -56,7 +56,7 @@ test("the published plugins bind recovery to the deployment or the health readin
     `,
   ));
 
-test("a Juiced recording keeps the fit and timing of its entrance and leaves live actions in the session", () =>
+test("an ANSI recording keeps the fit and timing of its entrance and leaves live actions in the session", () =>
   probeGuide(`
     const { stripVTControlCharacters } = await import("node:util");
     const source = {
@@ -73,7 +73,9 @@ test("a Juiced recording keeps the fit and timing of its entrance and leaves liv
     assert.deepEqual(schedule(typed), schedule(scrambled));
     const cells = rows => rows.map(row => row.runs.map(run => run.text).join("")).join("\\r\\n");
     for (const rate of [0.25, 0.5, 1]) {
-      const data = new TextDecoder().decode(typed.recording(rate).bytes);
+      const recording = typed.recording(rate);
+      assert.equal(recording.filename, "ansi-forwardTypeIn-813.cast");
+      const data = new TextDecoder().decode(recording.bytes);
       const [header, ...frames] = data.trim().split("\\n").map(line => JSON.parse(line));
       assert.equal(header.version, 2);
       assert.equal(header.width, size.width);

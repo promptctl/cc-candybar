@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import type { WindowPreview } from "../render/animation-examples.js";
+import type { WindowPreview } from "../render/animations.js";
 import { clip, graphical, mountImpact } from "./impact.js";
 
 type Rows = Parameters<typeof graphical>[1];

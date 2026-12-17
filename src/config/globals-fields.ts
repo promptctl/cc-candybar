@@ -85,6 +85,7 @@ import { FAN_SETTINGS } from "../themes/harmony-settings.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
 import {
   ANIMATION_KEYS,
+  DEFAULT_SWITCH,
   STARTUP_CHOICES,
   SWITCH_CHOICES,
 } from "./animation-settings.js";
@@ -711,7 +712,7 @@ export const GLOBAL_FIELDS = {
   switchAnimation: {
     ...enumSetting(
       keyedBy(SWITCH_CHOICES).names,
-      "letters",
+      DEFAULT_SWITCH,
       control("switch", "look", { line: 4, previews: ["switch"] }),
       {
         optionDomain: "switchAnimations",

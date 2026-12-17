@@ -1453,7 +1453,7 @@ const C307 = w.oneOf(
   "reverseScramble",
   "forwardTypeIn",
 );
-const C308 = w.oneOf("off", "letters", "shatter");
+const C308 = w.oneOf("off", "shatter", "letters");
 const C309 = new Set(["rows", "when", "distribution"]);
 const C310 = new Set([
   "kind",

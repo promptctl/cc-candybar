@@ -1,6 +1,6 @@
 import { Timeline } from "@promptctl/rich-js";
 import type { SwitchAnimation } from "../../src/config/animation-settings";
-import { switchMotion } from "../../src/render/animation-examples";
+import { switchMotion } from "../../src/render/animations";
 import type { Choreography } from "../../src/render/choreography";
 import type { Impulse, Particle } from "../../src/render/metal";
 import { mountImpact } from "../../src/window-app/impact";
@@ -9,9 +9,9 @@ import type { Entrance } from "../guide-api";
 import type { Fit } from "./motion-fit";
 
 export const EVENTS = {
-  startup: "Juiced startup",
-  juiced: "WebKit → Juiced",
-  web: "Juiced → WebKit",
+  startup: "ANSI startup",
+  ansi: "WebKit → ANSI",
+  webkit: "ANSI → WebKit",
 };
 export type EventName = keyof typeof EVENTS;
 export interface Sequence {
@@ -31,7 +31,7 @@ export function mount(
   impulseAt?: number,
 ): Sequence {
   function direct() {
-    const picture = event === "web" ? fit.web : fit.juiced;
+    const picture = event === "startup" ? fit.ansi : fit[event];
     stage.replaceChildren(picture.element);
     return {
       plan: { duration: 0, held: [], cues: [] },
@@ -53,10 +53,10 @@ export function mount(
     };
   }
 
-  const intoTerminal = event === "juiced";
-  const motion = switchMotion(choice, intoTerminal);
+  const motion = switchMotion(event, choice);
   if (!motion) return direct();
-  const [before, after] = intoTerminal ? [fit.web, fit.juiced] : [fit.juiced, fit.web];
+  const before = event === "ansi" ? fit.webkit : fit.ansi;
+  const after = fit[event];
   const view = { x: 0, y: -100, w: fit.size.w, h: fit.size.h + 100 };
   const attach = (impulses?: Impulse[]) => mountImpact(stage, before, after, view, { motion, seed, impulses });
   let change = attach();
