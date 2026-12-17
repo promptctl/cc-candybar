@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
-      "timestamp": "2026-12-17T15:42:01.736Z",
-      "commits": [
-        {
-          "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T15:37:48Z",
-          "message": "chore(release): set `package.json` to 1.297.0\n\n## [1.297.0](https://github.com/promptctl/cc-candybar/compare/v1.296.0...v1.297.0) (2026-12-17)\n\n### Features\n\n* **menu:** open ⁈ About and replay animations on the live bar ([#1166](https://github.com/promptctl/cc-candybar/issues/1166)) ([80b480a](https://github.com/promptctl/cc-candybar/commit/80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1167",
       "ref": "refs/pull/1167/merge",
-      "sha": "8c74d6296529d7b1c86ff4bcac2520222813e692",
-      "timestamp": "2026-12-17T15:39:00.075Z",
+      "sha": "bca9aff964844baa120a3f51a43abd11b504f537",
+      "timestamp": "2026-12-17T15:43:52.238Z",
       "commits": [
         {
-          "sha": "8c74d6296529d7b1c86ff4bcac2520222813e692",
+          "sha": "bca9aff964844baa120a3f51a43abd11b504f537",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T15:37:05Z",
-          "message": "Merge ca25590632b88df87d99872421c14d07499b77fa into 80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd\n"
+          "timestamp": "2026-12-17T15:42:16Z",
+          "message": "Merge e4b6d1c8eaa61554b76b0759f43296c5704edbfc into e67bc97668c315d2f36a661783169e5edd5081f7\n"
+        },
+        {
+          "sha": "e4b6d1c8eaa61554b76b0759f43296c5704edbfc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:42:03-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-motion-settings\n"
         },
         {
           "sha": "ca25590632b88df87d99872421c14d07499b77fa",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T08:16:01-07:00",
           "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
+      "timestamp": "2026-12-17T15:42:01.736Z",
+      "commits": [
+        {
+          "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T15:37:48Z",
+          "message": "chore(release): set `package.json` to 1.297.0\n\n## [1.297.0](https://github.com/promptctl/cc-candybar/compare/v1.296.0...v1.297.0) (2026-12-17)\n\n### Features\n\n* **menu:** open ⁈ About and replay animations on the live bar ([#1166](https://github.com/promptctl/cc-candybar/issues/1166)) ([80b480a](https://github.com/promptctl/cc-candybar/commit/80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd))\n"
         }
       ]
     },
