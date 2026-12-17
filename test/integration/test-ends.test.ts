@@ -138,6 +138,20 @@ test("a log two daemons of one case wrote is said once, each message at warn or 
   expect(failure).not.toContain("and a line under it");
 });
 
+// The case's own timeout cuts its render off wherever the runner has got to:
+// before the first ask is answered, or many asks in. Either way the render is
+// stopped by its test's end, and says so in the render helper's words.
+test("a held bar's render that never settles is stopped at its test's end, named as a wait is, with the render helper's message", () => {
+  const { status, failure } = verdict(
+    "daemon",
+    "a held bar whose value stays pending a render that never settles fails at its test's end",
+  );
+  expect(status).toBe("failed");
+  expect(failure).toMatch(
+    /the bar's render for \S+: still waiting when the test "[^"]+" ended: stopped by its caller's end; what the daemon logged across its asks:/,
+  );
+});
+
 // A failed teardown leaves jest no verdict per test, so the file's own says it.
 test("what a cut-off body registers once its test has ended is named against that test, not the one running", () => {
   expect(file("late")).toMatchObject({

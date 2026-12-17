@@ -137,12 +137,26 @@ export interface Bar extends BarSession {
   stop(): Promise<void>;
 }
 
+/** What a bar's requests wait on, which the clock its daemon runs on decides. */
+interface BarWaits {
+  // One request of the bar's, its asks again included, run in the lifetime
+  // its daemon gives it: `run` is handed that lifetime's end, which comes once
+  // `ms` have passed on the daemon's clock, and `what` names the request to
+  // whatever else can end it sooner.
+  request<T>(
+    what: string,
+    ms: number,
+    run: (end: AbortSignal) => Promise<T>,
+  ): Promise<T>;
+  log: WaitForLog;
+}
+
 /** The daemon a bar draws on, and how it goes. */
 interface BarDaemon {
   readonly target: DaemonTarget;
-  // [LAW:effects-at-boundaries] A held daemon supplies the lifetime of its
-  // requests and how log writes settle on that same clock.
-  readonly waits?: { end(ms: number): AbortSignal; log: WaitForLog };
+  // [LAW:effects-at-boundaries] A held daemon supplies the lifetime each of
+  // its requests runs in and how log writes settle, on that same clock.
+  readonly waits?: BarWaits;
   stop(): void | Promise<void>;
 }
 
@@ -160,8 +174,8 @@ const outsideThePool: AcquireSlot = async () => ({ release: () => {} });
 // then report where it stopped. Each invocation owns its own deadline.
 const TOOL_TIMEOUT_MS = 12_000;
 
-const TOOL_WAITS: NonNullable<BarDaemon["waits"]> = {
-  end: (ms) => AbortSignal.timeout(ms),
+const TOOL_WAITS: BarWaits = {
+  request: (_what, ms, run) => run(AbortSignal.timeout(ms)),
   log: (reached, what) => until(reached, what, REPLY_BUDGET_MS),
 };
 
@@ -282,26 +296,32 @@ export async function startBar(
           truecolor: null,
         }),
       };
-      const frame = await renderFrame(
-        daemon.target,
-        {
-          env,
-          hookData: {
-            ...barHook(
-              opts.cwd,
-              path.join(scratch, "transcript.jsonl"),
-              endpointOf(daemon.target).now(),
-            ),
-            session_id: sessionId,
-          },
-          args: ["cc-candybar", "--config", configPath],
-          cwd: opts.cwd,
-          termCols: size.width,
-          termRows: size.rows,
-        },
-        REPLY_BUDGET_MS,
-        (daemon.waits ?? TOOL_WAITS).log,
-        (daemon.waits ?? TOOL_WAITS).end(TOOL_TIMEOUT_MS),
+      const { target, waits = TOOL_WAITS } = daemon;
+      const frame = await waits.request(
+        `the bar's render for ${sessionId}`,
+        TOOL_TIMEOUT_MS,
+        (end) =>
+          renderFrame(
+            target,
+            {
+              env,
+              hookData: {
+                ...barHook(
+                  opts.cwd,
+                  path.join(scratch, "transcript.jsonl"),
+                  endpointOf(target).now(),
+                ),
+                session_id: sessionId,
+              },
+              args: ["cc-candybar", "--config", configPath],
+              cwd: opts.cwd,
+              termCols: size.width,
+              termRows: size.rows,
+            },
+            REPLY_BUDGET_MS,
+            waits.log,
+            end,
+          ),
       );
       last = frame;
       return frame;
@@ -343,10 +363,11 @@ export async function startBar(
           rendered: await render(),
         };
       }
-      const answer = await sendClick(
-        daemon.target,
-        hit.url,
-        (daemon.waits ?? TOOL_WAITS).end(TOOL_TIMEOUT_MS),
+      const { target, waits = TOOL_WAITS } = daemon;
+      const answer = await waits.request(
+        `the answer to the bar's click on ${JSON.stringify(hit.text)}`,
+        TOOL_TIMEOUT_MS,
+        (end) => sendClick(target, hit.url, end),
       );
       return {
         refused: answer.ok ? null : saidOf(answer),

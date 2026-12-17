@@ -312,7 +312,23 @@ function heldBarDaemon(
     target: daemon,
     stop: daemon.stop,
     waits: {
-      end: (ms) => timeoutSignal(clock, "scripted bar request", ms),
+      // [LAW:no-ambient-temporal-coupling] A request ends at the held clock's
+      // timeout or at its test's end, whichever is first. The timeout passes
+      // only if the case advances the clock that far, and a case inside its
+      // render advances nothing, so a render that never settles is stopped by
+      // its test's end: the render helper then says what the daemon logged
+      // across its asks, and the end names the request as any wait it stopped.
+      request: (what, ms, run) =>
+        untilTestEnds(
+          (ended) =>
+            run(
+              AbortSignal.any([
+                ended,
+                timeoutSignal(clock, "scripted bar request", ms),
+              ]),
+            ),
+          what,
+        ),
       log: (reached, what) =>
         untilTestEnds(async (end) => {
           while (!(await reached())) {

@@ -7,14 +7,20 @@ import { hangs } from "../../../src/proc/spawner-fake";
 import { textOf } from "../../../src/render/frame";
 import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
 import { scriptedPrograms } from "../../../scripts/lib/draw-fixtures/fake-launcher";
+import { startBar, type Bar } from "../../../scripts/lib/drive-bar";
 import { configFlag, renderBody } from "../../helpers/daemon-e2e";
 import { heldClock } from "../../helpers/held-clock";
-import { frameOf, startDaemon } from "../../helpers/in-worker-daemon";
+import {
+  frameOf,
+  startDaemon,
+  startScriptedBarDaemon,
+} from "../../helpers/in-worker-daemon";
 import {
   answersWithNoRemote,
   scriptedCheckout,
   type Answers,
 } from "../../helpers/scripted-checkout";
+import { WORKER_SHELL } from "../../helpers/session-environment";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { testDir } from "../../helpers/test-end";
 
@@ -114,4 +120,29 @@ test("a case that fails with two daemons of its own writing one log", async () =
   second.daemon.log("info", "the second daemon's note\n    and a line under it");
   second.daemon.log("warn", "the second daemon's warning");
   throw new Error("the case's own failure");
+});
+
+// The status read never answers and nothing moves the clock to its bound, so
+// every frame the bar is given draws its git values pending, and its render
+// asks again for as long as it is let.
+describe("a held bar whose value stays pending", () => {
+  let bar: Bar;
+  // Started here, so a slow start spends the hook's time and none of the
+  // case's own timeout, which is all its render has.
+  beforeAll(async () => {
+    const programs = scriptedPrograms(heldClock(new Date(), reportingClock));
+    const cwd = scriptedCheckout(programs.spawner, testDir("ccb-ends-bar-"), {
+      ...answersWithNoRemote("main"),
+      status: hangs(),
+    });
+    bar = await startBar(
+      { width: 120, rows: 40, config: null, cwd, ssh: false, shell: WORKER_SHELL },
+      startScriptedBarDaemon(programs),
+    );
+  });
+  afterAll(() => bar.stop());
+
+  test("a render that never settles fails at its test's end", async () => {
+    await bar.render();
+  }, 1_000);
 });
