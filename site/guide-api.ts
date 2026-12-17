@@ -45,7 +45,8 @@ export interface Fragment {
 }
 export interface Display {
   readonly switching: AbortSignal;
-  readonly transitions: boolean;
+  // An unfitted diagnostic or a wire-only frame has no local motion.
+  readonly transitions: boolean | undefined;
   current(): boolean;
   beginWrite?(): void;
   commit(): void;

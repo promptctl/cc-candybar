@@ -240,9 +240,11 @@ export function Qwen({
                     </p>
                   )}
                 </Target>
-                <ConsoleBar map={site.home && folded ? null : map} player={player} speed={speed}>
-                  {map && <Pointer>Candybar</Pointer>}
-                </ConsoleBar>
+                {!(site.home && folded) && (
+                  <ConsoleBar map={map} player={player} speed={speed}>
+                    {map && <Pointer>Candybar</Pointer>}
+                  </ConsoleBar>
+                )}
               </div>
             </div>
           </div>

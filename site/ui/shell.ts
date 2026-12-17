@@ -26,9 +26,7 @@ export function attachShell(
   interrupt: () => void,
   measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
   resize: (cols: number) => void,
-  present: (
-    display: Screen["display"] | undefined, first: number, lifetime: AbortSignal, written: boolean,
-  ) => void | Promise<void>,
+  present: (display: Screen["display"] | undefined, first: number) => void,
 ) {
   const prompt = new Prompt();
   const tty = new Tty(terminal.cols, terminal.rows, 8, {
@@ -48,21 +46,16 @@ export function attachShell(
   let queue = "";
   let screen: Screen | null = null;
   let painted: Screen["display"] | undefined;
-  // [LAW:single-enforcer] The shell owns the viewport. A scroll, a
-  // replacement write or disposal invalidates any pending row capture.
-  let presentation: AbortController | undefined;
   let painting = false;
   let dirty = false;
   let cursorRow = 0;
   let rowsAfterCursor = 0;
   const up = (n: number) => (n ? "\x1b[" + n + "A" : "");
-  function position(written = false) {
+  function position() {
     if (painting || closed) return;
     const buffer = terminal.buffer.active;
     const first = buffer.cursorY + rowsAfterCursor + 1;
-    presentation?.abort();
-    presentation = new AbortController();
-    return present(painted?.current() ? painted : undefined, first, presentation.signal, written);
+    present(painted?.current() ? painted : undefined, first);
   }
 
   // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
@@ -74,7 +67,6 @@ export function attachShell(
       dirty = true;
       return;
     }
-    presentation?.abort();
     painting = true;
     const erase = "\r" + up(cursorRow) + "\x1b[J";
     if (tty.col !== terminal.cols) opening = wrapOpening(opening.text);
@@ -97,7 +89,7 @@ export function attachShell(
     // [LAW:no-ambient-temporal-coupling] Qwen can print while the renderer
     // is changing. Reserve the old rows under its frozen drawing until
     // the new bar can supply its own height.
-    const reserved = screen?.display.switching.aborted ? screen.display : undefined;
+    const reserved = screen?.width === cols && screen.display.switching.aborted ? screen.display : undefined;
     const status = (bar ?? reserved)?.lines.length ?? 0;
     const edit = prompt.layout(tty, rows - status);
     cursorRow = edit.row;
@@ -117,16 +109,8 @@ export function attachShell(
       if (bar?.current() && !bar.window) bar.commit();
       painted = bar;
       painting = false;
-      const rendered = position(true);
-      // [LAW:single-enforcer] Coalesce writes until the host has actually
-      // painted these rows. A busy feed cannot starve the first drawing.
-      if (rendered) {
-        painting = true;
-        void rendered.then(() => {
-          painting = false;
-          if (dirty) paint();
-        });
-      } else if (dirty) paint();
+      position();
+      if (dirty) paint();
     }
     bar?.beginWrite?.();
     terminal.write(frame, () => {
@@ -144,7 +128,7 @@ export function attachShell(
       terminal.write(pad + caret, commit);
     });
   }
-  terminal.onScroll(() => position());
+  terminal.onScroll(position);
 
   function write(text: string, tone: Tone = "normal") {
     for (const line of text.split("\n")) {
@@ -209,7 +193,6 @@ export function attachShell(
     paint,
     close() {
       closed = true;
-      presentation?.abort();
       terminal.dispose();
     },
   };

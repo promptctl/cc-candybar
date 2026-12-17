@@ -3,6 +3,12 @@ import { cssColors } from "../../src/window-app/rows";
 import type { Player } from "./player";
 import type { Display } from "../guide-api";
 
+// [LAW:one-source-of-truth] Until a display sample commits, the spans
+// still carry the colors and text of the original fitted runs.
+export function windowRows(display: Display) {
+  return display.window?.painted ?? display.lines.map(line => ({ runs: line.flatMap(cell => cell.runs) }));
+}
+
 // [LAW:one-source-of-truth] A sampled view owns paint only. New text or
 // different run boundaries require the renderer to fit a fresh set of targets.
 export function presentWindow(bar: HTMLElement, view: NonNullable<Display["window"]>, player: Player) {

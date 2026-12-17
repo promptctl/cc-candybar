@@ -1,6 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
+import { windowRows } from "../../site/ui/presentation";
 import { Bar } from "../../site/ui/bar";
 import { openConsole } from "../../site/ui/console";
 import { Player } from "../../site/ui/player";
@@ -76,11 +77,7 @@ export async function fitted(
     );
     flushSync(() => root.render(<Bar display={display} player={player} />));
     const live = host.querySelector<HTMLElement>(".bar")!;
-    const projection = graphical(
-      live,
-      display.window.painted ??
-        display.lines.map((line) => ({ runs: line.flatMap((c) => c.runs) })),
-    );
+    const projection = graphical(live, windowRows(display));
     if (!projection) throw Error("Graphical fit failed");
     return {
       projection,
@@ -99,7 +96,7 @@ export async function fitted(
   host.append(terminal);
   const ready = Promise.withResolvers<{
     visible: number;
-    painted: HitMap["painted"];
+    project: NonNullable<HitMap["cells"]>["project"];
     projection: Projection;
   }>();
   const shell = openConsole(
@@ -110,18 +107,20 @@ export async function fitted(
     (map) => {
       if (map?.display !== display) return;
       if (!map.cells) return ready.reject(Error("No displayed Juiced rows"));
-      ready.resolve({ visible: map.visible, painted: map.painted, projection: map.cells.project() });
+      const projection = map.cells.project();
+      if (!projection) return ready.reject(Error("Juiced paint expired"));
+      ready.resolve({ visible: map.visible, project: map.cells.project, projection });
     },
   );
   shell.begin();
   shell.draw({ display, time: null, width }, false, width);
-  const { visible, painted, projection } = await ready.promise;
+  const { visible, project, projection } = await ready.promise;
   const rows = terminal.querySelector(".xterm-rows")!;
   const live = rows.children[rows.childElementCount - visible] as HTMLElement;
   return {
     projection,
     live,
-    painted,
+    project,
     remove() {
       shell.close();
       host.remove();
@@ -324,10 +323,9 @@ export async function probe(guide: Guide) {
   const terminal = await fitted(guide, 32, "juiced", false);
   play(web, terminal, toJuiced);
   play(terminal, web, fromJuiced);
-  if (!terminal.painted) throw Error("Expected actual Juiced rows");
-  const pending = terminal.painted();
+  if (!terminal.project) throw Error("Expected actual Juiced rows");
   for (const endpoint of [web, other, terminal]) endpoint.remove();
-  if (await pending)
+  if (terminal.project())
     throw Error("Disposed terminal published an obsolete projection");
   stage.remove();
 }

@@ -53,7 +53,9 @@ export async function switchRenderers(guide: Guide) {
   const player = new Player(guide, () => {}, message => { problem = message; });
   let speed = 0.25;
   let shown: HitMap | null = null;
+  let superseded: Display | undefined;
   function present(map: HitMap | null) {
+    if (superseded && map?.display === superseded) throw Error("Presented a superseded terminal write");
     shown = map;
     flushSync(() => root.render(
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
@@ -73,11 +75,14 @@ export async function switchRenderers(guide: Guide) {
   const native = (map: HitMap) => map.cells
     ? Array.from(rows.children).slice(-map.visible)
     : Array.from(links.querySelectorAll(".line"));
+  async function displayed(display: Display) {
+    while (shown?.display !== display) await nextFrame();
+    return shown;
+  }
   async function show() {
     const display = await draw();
     shell.draw({ display, time: null, width }, false, width);
-    while (shown?.display !== display) await nextFrame();
-    return shown;
+    return displayed(display);
   }
 
   try {
@@ -128,6 +133,29 @@ export async function switchRenderers(guide: Guide) {
     current = await show();
     if (!current.cells || current.display.transitions || stage() || links.inert)
       throw Error("Disabled transitions must hand over directly");
+
+    // [LAW:no-ambient-temporal-coupling] Hold browser paint while two
+    // terminal writes finish. Only the last viewport can be presented.
+    const resume = Promise.withResolvers<void>();
+    const schedule = window.requestAnimationFrame;
+    window.requestAnimationFrame = callback => schedule(t => {
+      void resume.promise.then(() => callback(t));
+    });
+    async function deliver() {
+      const written = Promise.withResolvers<void>();
+      const display = { ...current.display, commit: () => written.resolve() };
+      shell.draw({ display, time: null, width }, false, width);
+      await written.promise;
+      return display;
+    }
+    superseded = await deliver();
+    shell.write("Gate reopened");
+    const last = await deliver();
+    window.requestAnimationFrame = schedule;
+    resume.resolve();
+    await displayed(last);
+    if (!rows.textContent!.includes("Gate reopened") || current.cells.project())
+      throw Error("Late paint lost the transcript or left the old capture active");
   } finally {
     shell.close();
     root.unmount();

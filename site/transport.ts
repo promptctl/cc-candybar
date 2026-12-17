@@ -481,7 +481,7 @@ async function display(size: Size) {
     const lines = cells(drawn, owner);
     return {
       lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView,
-      switching: surface.switching.signal, transitions: drawn[transitions] ?? false,
+      switching: surface.switching.signal, transitions: drawn[transitions],
     };
   };
   if (surface.terminal) {

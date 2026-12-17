@@ -1,21 +1,21 @@
 import { Timeline } from "@promptctl/rich-js";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { fromJuiced, toJuiced, type Composition } from "../../src/render/impact";
+import { fromJuiced, toJuiced } from "../../src/render/impact";
 import { inPixels } from "../../src/render/picture";
 import { graphical, mountImpact, type Projection } from "../../src/window-app/impact";
 import { Bar } from "./bar";
 import type { HitMap } from "./grid";
 import type { Player } from "./player";
+import { windowRows } from "./presentation";
 
 // [LAW:one-source-of-truth] Both the drawing and the material occupy the
 // same pane coordinates. A wrap can put the two first rows at different heights.
-function capture(links: HTMLElement, map: HitMap): Projection {
-  const { display, cells, style } = map;
-  const drawing = cells ? cells.project() : graphical(
-    links.querySelector<HTMLElement>(".bar")!,
-    display.window!.painted ?? display.lines.map(line => ({ runs: line.flatMap(cell => cell.runs) })),
-  );
-  if (!drawing) throw Error("The displayed bar changed during capture.");
+function capture(links: HTMLElement, map: HitMap): Projection | undefined {
+  const { style } = map;
+  const drawing = map.cells
+    ? map.cells.project()
+    : graphical(links.querySelector<HTMLElement>(".bar")!, windowRows(map.display));
+  if (!drawing) return;
   const element = links.cloneNode(false) as HTMLElement;
   element.append(drawing.element);
   const picture = inPixels(drawing.picture, ({ box }) => ({
@@ -29,7 +29,6 @@ function capture(links: HTMLElement, map: HitMap): Projection {
 function presentHandoff(
   links: HTMLElement,
   failed: (cause: unknown) => void,
-  motions: { web: Composition; juiced: Composition } = { web: fromJuiced, juiced: toJuiced },
 ) {
   const pane = links.closest<HTMLElement>(".agent-shell")!;
   const doc = pane.ownerDocument;
@@ -44,6 +43,7 @@ function presentHandoff(
 
   function reveal() {
     pane.removeAttribute("data-switching");
+    pane.style.removeProperty("--footer-height");
     links.inert = false;
   }
   function stop() {
@@ -62,6 +62,8 @@ function presentHandoff(
     if (doc.hidden || !map.visible) return;
     try {
       const drawing = capture(links, map);
+      if (!drawing) return;
+      pane.style.setProperty("--footer-height", map.style.height + "px");
       pending = { drawing, map };
       stage.append(drawing.element);
       pane.append(stage);
@@ -76,29 +78,22 @@ function presentHandoff(
     if (!pending || !map.display.current()) return;
     const before = pending;
     pending = undefined;
-    if (!map.visible || !!before.map.cells === !!map.cells ||
+    if (!map.visible || before.map.renderer === map.renderer ||
         !before.map.display.transitions || !map.display.transitions || reduce.matches || doc.hidden)
       return stop();
     const after = capture(links, map);
+    if (!after) return stop();
     const view = { x: pane.scrollLeft, y: pane.scrollTop, w: pane.clientWidth, h: pane.clientHeight };
     const change = mountImpact(stage, before.drawing, after, view, {
-      motion: map.cells ? motions.juiced : motions.web,
+      motion: map.renderer === "juiced" ? toJuiced : fromJuiced,
       seed: win.crypto.getRandomValues(new Uint32Array(1))[0]!,
     });
     stage.style.fontSize = map.style.fontSize + "px";
     const start = Timeline.at(clock, win.performance.now());
-    let released = false;
     function draw(elapsed: number) {
       try {
         const frame = change.at(elapsed);
-        if (!released && frame.whole === "after") {
-          // [LAW:single-enforcer] The live bar owns the latest readings
-          // and controls. Leave only the sparks above it until they cool.
-          change.release();
-          reveal();
-          released = true;
-        }
-        change.draw(frame);
+        change.draw(frame, reveal);
         if (frame.done) stop();
         else request = win.requestAnimationFrame(() => draw(Timeline.at(clock, win.performance.now()) - start));
       } catch (error) {
@@ -123,6 +118,7 @@ function presentHandoff(
     // [LAW:no-ambient-temporal-coupling] Listen on the layout that has
     // actually mounted. A newer render request may never reach this pane.
     presented(map: HitMap) {
+      if (links.inert) pane.style.setProperty("--footer-height", map.style.height + "px");
       const { switching } = map.display;
       const leave = () => freeze(map);
       switching.addEventListener("abort", leave, { once: true });
@@ -157,10 +153,10 @@ export function ConsoleBar({ map, player, speed, children }: {
       presenter.current = null;
     };
   }, [player]);
-  useLayoutEffect(() => presenter.current?.speed(speed), [speed, player]);
+  useLayoutEffect(() => presenter.current!.speed(speed), [speed, player]);
   useLayoutEffect(() => {
     if (!map) return;
-    return presenter.current?.presented(map);
+    return presenter.current!.presented(map);
   }, [map]);
   return (
     <div

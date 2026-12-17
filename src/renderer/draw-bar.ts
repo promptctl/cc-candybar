@@ -72,7 +72,6 @@ import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingCadence,
   drawingRenderer,
-  PAGE_HOST,
   RENDERERS,
   MOVING_FPS,
   feedsFact,
@@ -1199,7 +1198,7 @@ export function drawRender(
           }
         : undefined,
     drawn: {
-      body: PAGE_HOST ? { ...body, [transitions]: current.transitions } : body,
+      body: { ...body, [transitions]: current.transitions },
       viewerOpen: viewing !== null,
       diagnostics,
       geometry,

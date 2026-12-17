@@ -220,15 +220,20 @@ export function mountImpact(
   const drawings = plane(root);
   const paint = faces(drawings, before, after);
   root.append(canvas);
-  function draw(frame: ImpactFrame) {
-    // Once native paint has taken over only the cooling material remains.
-    if (drawings.parentNode) paint(frame);
+  function draw(frame: ImpactFrame, takeOver?: () => void) {
+    // [LAW:single-enforcer] The live host takes over once, while airborne
+    // light keeps cooling. A replay retains both drawings for seeking.
+    if (drawings.parentNode) {
+      if (takeOver && frame.whole === "after") {
+        drawings.remove();
+        takeOver();
+      } else paint(frame);
+    }
     air(frame);
   }
   return {
     ...change,
     draw,
-    release: () => drawings.remove(),
     remove: () => root.remove(),
   };
 }

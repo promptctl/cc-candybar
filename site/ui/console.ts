@@ -110,20 +110,32 @@ export function openConsole(
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 
-  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first, lifetime, written) => {
+  // [LAW:no-ambient-temporal-coupling] xterm coalesces renders and can
+  // suspend them offscreen. Keep only the latest committed viewport for
+  // its next paint. Input, scroll and write receipts can continue meanwhile.
+  let pending: HitMap | undefined;
+  let displayed: HitMap | null = null;
+  function publish(map: HitMap | null) {
+    pending = undefined;
+    displayed = map;
+    present(map);
+  }
+  const rendered = terminal.onRender(({ start, end }) => {
+    if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
+    if (pending.display.current()) publish(pending);
+    else pending = undefined;
+  });
+  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first) => {
     if (display && follow) {
       follow = false;
       revealCursor();
     }
-    if (!display) return present(null);
-    const map = hitMap(terminal, grid, display, first, lifetime);
-    pane.style.setProperty("--footer-height", map.style.height + "px");
-    // A window also needs its blank reservation painted before it can
-    // take over from Juiced. Sampled WebKit colors need no terminal write.
-    if (!written || !map.visible) return present(map);
-    return map.painted().then(done => {
-      if (done && display.current()) present(map);
-    });
+    if (!display) return publish(null);
+    const map: HitMap = hitMap(terminal, grid, display, first, () => displayed === map);
+    if (!map.visible) return publish(map);
+    pending = map;
+    // WebKit needs a painted blank reservation too, when Juiced leaves.
+    terminal.refresh(map.top, map.top + map.visible - 1);
   });
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);
@@ -152,7 +164,9 @@ export function openConsole(
     },
     close() {
       observer.disconnect();
-      pane.style.removeProperty("--footer-height");
+      rendered.dispose();
+      displayed = null;
+      pending = undefined;
       terminal.textarea!.removeEventListener("focus", showPrompt);
       shell.close();
     },
