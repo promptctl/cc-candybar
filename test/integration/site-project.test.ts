@@ -1,0 +1,666 @@
+import { probeGuide } from "../helpers/pages-site";
+
+jest.setTimeout(60_000);
+
+test("one xterm keeps a multiline draft, caret and live actions through overlapping logs and reflow", () => {
+  return probeGuide(`
+    import xterm from "@xterm/xterm";
+    import unicode from "@xterm/addon-unicode-graphemes";
+    import { tsImport } from "tsx/esm/api";
+    const { attachShell }=await tsImport("./site/ui/shell.ts",import.meta.url);
+    const { hitMap }=await tsImport("./site/ui/grid.ts",import.meta.url);
+    guide.installPlugin("service",examples.plugins.service);
+    guide.apply(examples.recipes.qwen,"qwen");
+    const term=new xterm.Terminal({allowProposedApi:true,cols:80,rows:18});
+    term.loadAddon(new unicode.UnicodeGraphemesAddon());
+    const pane={clientLeft:1,clientTop:1,scrollLeft:4,scrollTop:6,getBoundingClientRect:()=>({left:10,top:10})};
+    const grid={
+      getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:term.rows}),
+      closest:()=>pane
+    };
+    // Exercise the exported ANSI representation against real xterm cells.
+    const drawn=async width=>{
+      const {window, ...display}=await guide.render({width,rows:18});
+      return {display,width,time:null};
+    };
+    const wide=await drawn(80),narrow=await drawn(36);
+    let cols=80, rows=18, painted, resize, opening;
+    const commands=[];
+    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},(_,initial)=>{
+      opening=initial;
+      return {cols,rows};
+    },
+      width=>{resize=width},(display,first)=>painted?.(display,first));
+    const buffer=term.buffer.active;
+    const row=y=>buffer.getLine(buffer.baseY+y).translateToString(true).replaceAll("\\u00a0"," ");
+    const all=()=>Array.from({length:term.rows},(_,i)=>row(i)).join("\\n");
+    const waitForFrame=(test)=>new Promise(resolve=>{
+      painted=(display,first)=>{if(test(display,first)) resolve(first)};
+    });
+    try {
+      shell.draw(wide);
+      shell.write("Doors open in an hour. Nobody can get tickets.", "heading");
+      shell.write("Incident");
+      const loaded=waitForFrame(display=>display===wide.display);
+      shell.begin();
+      const initial=await loaded;
+      assert.equal(initial+wide.display.lines.length,term.rows,"the opening bar rests at the bottom");
+      assert.equal(buffer.baseY,0,"the opening does not create blank scrollback");
+      assert.equal(opening,3,"ticket, incident and prompt");
+      const printed=waitForFrame(()=>all().includes("next lin!e"));
+      // All of this arrives before xterm completes the first repaint.
+      term.input("my draft");
+      term.input("\\x1b\\r");
+      term.input("next line");
+      term.input("\\x1b[D");
+      shell.write("WARN  Boot");
+      shell.write("Qwen ready");
+      term.input("!");
+      await printed;
+      assert.match(all(),/Incident\\nWARN  Boot\\nQwen ready\\n❯ my draft\\nnext lin!e/);
+      assert.equal(buffer.cursorX,9);
+      assert.deepEqual(commands,[]);
+      const reflowed=waitForFrame(display=>display===narrow.display);
+      cols=36;
+      shell.draw(narrow);
+      const first=await reflowed;
+      assert.equal(first+narrow.display.lines.length,term.rows);
+      assert.equal(resize,36);
+      assert.equal(opening,4,"the opening ticket now occupies two rows");
+      assert.equal(row(first-1),"next lin!e");
+      assert.equal(row(first-2),"❯ my draft");
+      assert.equal(all().split("Boot ·").length,2);
+      const targets=hitMap(term,grid,narrow.display,first);
+      // [LAW:behavior-not-structure] A scrolled terminal still activates
+      // the cell beside the prompt, even after the monitor repaints it.
+      assert.equal(targets.style.top,first);
+      assert.equal(targets.style.left,0);
+      const boot=narrow.display.lines.flat().find(cell=>cell.link?.label.startsWith("Boot"));
+      const {left,top,width}=targets.boxes.get(boot);
+      assert.equal(buffer.getLine(buffer.baseY+first+top).translateToString(false,left,left+width)
+        .replaceAll("\\u00a0"," ").trim(),boot.link.label);
+      const done=waitForFrame(()=>all().includes("Response"));
+      term.input("\\r");
+      shell.write("Response");
+      await done;
+      assert.deepEqual(commands,["my draft\\nnext lin!e"]);
+      const recalled=waitForFrame(()=>all().split("next lin!e").length===3);
+      term.input("\\x1b[A");
+      await recalled;
+      assert.equal(all().split("Boot ·").length,2);
+      const taller=waitForFrame(display=>display===narrow.display && term.rows===31);
+      rows=31;
+      shell.paint();
+      const last=await taller;
+      assert.equal(last+narrow.display.lines.length,term.rows);
+      assert.equal(row(last-1),"next lin!e");
+      assert.match(all(),/WARN  Boot\\nQwen ready/);
+      // A short floating terminal pushes part of the transcript into
+      // scrollback. Restoring the workspace must bring that history back.
+      const trace=Array.from({length:22},(_,i)=>"request "+i).join("\\n");
+      const logged=waitForFrame(()=>all().includes("request 21"));
+      shell.write(trace);
+      await logged;
+      const resizeRows=async height=>{
+        const resized=waitForFrame(display=>display===narrow.display && term.rows===height);
+        rows=height;
+        shell.paint();
+        return await resized;
+      };
+      const previousBase=buffer.baseY;
+      await resizeRows(14);
+      assert.ok(buffer.baseY>previousBase);
+      const restored=await resizeRows(31);
+      assert.equal(buffer.baseY,previousBase,"toggling the preview adds no history");
+      assert.ok(all().includes(trace),"older and newer output stay together");
+      assert.equal(row(restored-1),"next lin!e");
+      const extended=waitForFrame((_,first)=>row(first-1)==="more");
+      term.input("\\x1b\\r");term.input("more");await extended;
+      const shrunk=waitForFrame((_,first)=>row(first-1)==="next lin!e");
+      term.input("\\x15");term.input("\\x1b[A");
+      await shrunk;
+      assert.ok(all().includes(trace));
+      assert.equal(buffer.baseY,previousBase,"draft edits preserve the transcript");
+      const web=await guide.render({width:cols,rows});
+      const visible=waitForFrame(display=>display===web);
+      shell.draw({width:cols,display:web,time:null});
+      const reserved=await visible;
+      assert.equal(row(reserved-1),"next lin!e");
+      assert.ok(all().includes(trace));
+      assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
+      const windowMap=hitMap(term,grid,web,reserved);
+      assert.equal(windowMap.boxes,undefined);
+      assert.equal(windowMap.measure,undefined);
+      const refreshed={...web};
+      const update=waitForFrame(display=>display===refreshed);
+      shell.draw({width:cols,display:refreshed,time:null});
+      assert.equal(await update,reserved);
+      assert.equal(buffer.baseY,previousBase);
+
+      // Hold a real ANSI write while the service and menu change. The
+      // old grid must not acquire the new frame's actions, even on resize.
+      const cursorBeforeSwitch=buffer.cursorX;
+      size.width=cols;
+      const activate=async label=>{
+        const picture=await until(label);
+        const action=picture.lines.flat().find(cell=>cell.link?.label.includes(label));
+        assert.ok(action, "missing " + label + " in " + text(picture));
+        assert.equal(await guide.activate(action.link.url),null);
+      };
+      await activate("🍫");
+      await activate("look");
+      await activate("renderer");
+      await activate("juiced statusline");
+      const stream=await until("≤30 fps");
+      assert.ok(!stream.window);
+      assert.equal(web.current(),false);
+      assert.ok(stream.lines.length>narrow.display.lines.length,"the menu wraps");
+      await activate("✖");
+      const write=term.write.bind(term);
+      let flush;
+      term.write=(chunk,callback)=>{flush=()=>write(chunk,callback);term.write=write};
+      shell.draw({display:stream,width:cols,time:null});
+      assert.ok(flush);
+      shell.write("Test run finished");
+      const project={state:"running",warnings:0,errors:0,passed:4,failed:0,status:200,probes:2,failures:1,detail:""};
+      guide.setData("service",JSON.stringify(project));
+      const healed=await until("4 pass");
+      assert.ok(healed.fragments.flat().some(part=>part.reading?.name==="plugins.service.tests"));
+      shell.draw({display:healed,width:cols,time:null});
+      assert.doesNotMatch(all(),/4 pass/);
+      const arrived=waitForFrame(display=>display===healed);
+      flush();
+      const line=await arrived;
+      healed.commit();
+      assert.match(all(),/Test run finished\\n❯ my draft\\nnext lin!e/);
+      assert.match(all(),/Tests · 4 pass · 0 fail/);
+      assert.ok(hitMap(term,grid,healed,line).boxes.size);
+      assert.equal(buffer.cursorX,cursorBeforeSwitch);
+      guide.showing(false);
+      assert.equal(healed.current(),false);
+      guide.showing(true);
+      const resumed=await until("4 pass");
+      assert.ok(resumed.current() && !resumed.window);
+      await activate("🍫");
+      await activate("look");
+      await activate("renderer");
+      await until(/WebKit window +Draw/);
+      await activate("WebKit window");
+      const restoredBar=await draw();
+      assert.ok(restoredBar.window,text(restoredBar));
+      assert.equal(resumed.current(),false);
+      stream.commit(); // the previous write cannot reclaim the bar
+      assert.ok((await draw()).window);
+    } finally {
+      shell.close();
+    }
+  `);
+});
+
+test("the exported supervisor keeps controls and startup evidence when its port is taken", () => {
+  return probeGuide(`
+    import { spawn, execFile } from "node:child_process";
+    import { createServer } from "node:net";
+    import { once } from "node:events";
+    import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    import { join } from "node:path";
+    import { promisify } from "node:util";
+    import { createInterface } from "node:readline";
+    guide.installPlugin("service",examples.plugins.service);
+    guide.apply(examples.recipes.qwen,"qwen");
+    const kit=unzipSync(new Uint8Array(guide.download().bytes));
+    const cwd=mkdtempSync(join(tmpdir(),"ccb-afterglow-"));
+    const prefix="plugins/service/";
+    for (const [path, bytes] of Object.entries(kit))
+      if (path.startsWith(prefix)) writeFileSync(join(cwd,path.slice(prefix.length)),bytes);
+    const child=spawn(process.execPath,["serve.mjs"],{cwd,stdio:["ignore","pipe","inherit"]});
+    const conflict=createServer();
+    const control=cmd=>promisify(execFile)(process.execPath,["control.mjs",cmd],{cwd,timeout:4000});
+    const read=()=>JSON.parse(readFileSync(join(cwd,"service.json"),"utf8"));
+    const log=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+    async function waitFor(pattern) {
+      for (;;) {
+        const {value,done}=await log.next();
+        if (done) throw Error("Supervisor exited before "+pattern);
+        if (pattern.test(value)) return value;
+      }
+    }
+    try {
+      const url=(await waitFor(/^Open http/)).split(" ")[1];
+      assert.equal((await fetch(url)).status,200);
+      await assert.rejects(promisify(execFile)(process.execPath,["serve.mjs"],{cwd,timeout:4000}),/already running/);
+      await control("stop");
+      assert.equal(read().state,"stopped");
+      conflict.listen(Number(new URL(url).port),"127.0.0.1");
+      await once(conflict,"listening");
+      await control("start");
+      const failed=read();
+      assert.equal(failed.state,"failed");
+      assert.equal(failed.errors,1);
+      assert.equal(failed.probes,0);
+      await control("logs");
+      assert.match(await waitFor(/^ERROR/),/EADDRINUSE/);
+      await new Promise(resolve=>conflict.close(resolve));
+      await control("start");
+      assert.equal(read().state,"running");
+      assert.equal(read().errors,0);
+      const probe=await fetch(new URL("/health?check=1",url));
+      assert.equal(probe.status,503);
+      assert.match(probe.headers.get("content-type"),/^application[/]json/);
+      await control("server");
+      await waitFor(/^GET .*check=1.*503$/);
+    } finally {
+      if(conflict.listening) conflict.close();
+      if(child.exitCode===null && child.signalCode===null) {
+        const closed=once(child,"close");
+        child.kill();
+        await closed;
+      }
+      rmSync(cwd,{recursive:true,force:true});
+    }
+  `);
+});
+
+test("a stopped Qwen worker loses the draft, retains reported usage and cannot finish over the next turn", () => {
+  return probeGuide(`
+    import { tsImport } from "tsx/esm/api";
+    const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
+    const { Engine, modelRequirement } = await tsImport("./site/ui/engine.ts",import.meta.url);
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
+    guide.apply(examples.recipes.qwen,"qwen");
+    const workers=[];
+    const gpu={requestAdapter:async()=>null};
+    Object.defineProperty(globalThis,"navigator",{value:{gpu},configurable:true});
+    assert.match(await modelRequirement(),/Requires WebGPU/);
+    const features=new Set();
+    gpu.requestAdapter=async()=>({features});
+    assert.match(await modelRequirement(),/shader-f16/);
+    features.add("shader-f16");
+    const requirement=await modelRequirement();
+    assert.equal(requirement,"");
+    globalThis.Worker=class {
+      constructor(){workers.push(this)}
+      postMessage(request){this.request=request}
+      terminate(){this.stopped=true}
+      send(data){this.onmessage({data})}
+      done(content){this.send({type:"done",content,input:43,output:7})}
+    };
+    let run,stop,view;
+    const output=[];
+    const session=openSession(guide,examples.plugins.service,v=>view=v,p=>new Engine(p,()=>requirement));
+    session.attach((execute,interrupt)=>{
+      run=execute;
+      stop=interrupt;
+      return {columns:36,begin(){},close(){},write(text){output.push(text)}};
+    });
+    assert.match(output.join("\\n"),/hour\\.\\nNobody/);
+    const first=view.source;
+    const activate=async label=>{
+      const f=await until(label);
+      const link=f.lines.flat().find(c=>c.link?.label.includes(label))?.link;
+      assert.ok(link,"no control for "+label+" on "+text(f));
+      assert.equal(await guide.activate(link.url),null);
+    };
+    await activate("🍫");
+    await activate("look");
+    // Deal shares its gate with fades. The default window must spin on
+    // first use without requiring a visitor to discover that dependency.
+    const look=text(await until("transitions"));
+    assert.match(look,/☑ WebKit window transitions/);
+    assert.match(look,/☑ juiced statusline transitions/);
+    assert.doesNotMatch(look,/(native statusline|tmux pane) (speed|transitions)/);
+    await activate("renderer");
+    const picker=await until("WebKit window");
+    assert.match(text(picker),/local display/);
+    assert.doesNotMatch(text(picker),/native statusline|tmux pane|needs an attached/);
+    await activate("✖");
+    await activate("Context");
+    assert.match(output.at(-1),/No usage reported.*4,096/);
+    await activate("Idle");
+    assert.match(output.at(-1),/No tools/);
+    assert.equal(workers.length,0);
+    const parts=(await draw()).fragments.flat();
+    const model=parts.find(f=>f.reading?.name==="model").reading.explain();
+    assert.deepEqual(Object.keys(model.files), guide.describe(model.config).plugins);
+    const agentReading=parts.find(f=>f.reading?.name==="plugins.service.agent");
+    const exported=agentReading.reading.explain();
+    assert.equal(exported.isolated,false);
+    assert.match(exported.config,/"activity"/);
+    // [LAW:behavior-not-structure] A cancelled launch can try again
+    // without replacing the project being monitored.
+    const loading=session.load();
+    workers[0].send({type:"loading",progress:0.37});
+    assert.equal(view.progress,"Loading 37%");
+    const loaded=await until("Loading 37%");
+    assert.deepEqual(motion(loaded,"Loading").light,{kind:"fill",fraction:.37});
+    assert.equal(motion(loaded,"Context").light.fraction,0);
+    loaded.commit();
+    assert.equal(motion(await draw(),"Loading").light.fraction,.37);
+    assert.equal(view.loaded,false);
+    await activate("🍫");
+    await activate("look");
+    await activate("renderer");
+    await activate("juiced statusline");
+    const pushed=await until("≤30 fps");
+    assert.ok(!pushed.window);
+    assert.match(text(pushed),/███░░░░░ Loading 37%/);
+    assert.match(pushed.ansi(),/Loading 37%/);
+    pushed.commit();
+    await activate("Stop Qwen");
+    await loading;
+    assert.ok(workers[0].stopped);
+    await until("Interrupted");
+    await activate("WebKit window");
+    assert.ok((await draw()).window);
+    await activate("✖");
+    assert.equal(motion(await until("Interrupted"),"Interrupted")?.light,undefined);
+    assert.equal(view.loaded,false);
+    assert.equal(view.progress,"");
+    const resume=session.load();
+    assert.equal(workers[1].request.type,"load");
+    workers[1].send({type:"ready"});
+    await resume;
+    assert.equal(view.loaded,true);
+    assert.equal(motion(await until("Ready"),"Ready")?.light,undefined);
+    assert.equal(view.progress,"");
+    assert.equal(view.source,first);
+    await activate("Server running");
+    const pending=run("Change the page");
+    const old=workers[1];
+    assert.match(old.request.user,/Routes.*GET .tickets.*Change the page/s);
+    old.done("EDIT");
+    assert.equal(motion(await until("Editing"),"Editing").light.kind,"flow");
+    old.send({type:"chunk",text:"<main>partial"});
+    assert.equal(view.draft,"<main>partial");
+    await activate("🍫");
+    await activate("look");
+    await activate("renderer");
+    await activate("juiced statusline");
+    await until("≤30 fps");
+    await activate("✖");
+    const active=await until(/[⠀-⣿] Editing/);
+    assert.match(text(active),/[⠀-⣿] Editing/);
+    const usage=active.current;
+    active.commit();
+    assert.equal(view.draft,"<main>partial");
+    assert.equal(workers.length,2);
+    await activate("Editing");
+    assert.match(output.at(-1),/Edit index.html.*pending/);
+    await activate("Tests ·");
+    await activate("Run tests");
+    assert.match(output.at(-1),/FAIL  Ticket link/);
+    await activate("/health");
+    assert.match(output.at(-1),/503 .*degraded/);
+    await activate("tokens");
+    assert.match(output.at(-1),/43 . 4,096.*50 tokens.*43 input . 7 output/s);
+    const zip=unzipSync(new Uint8Array(guide.download().bytes));
+    assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
+    assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
+    await activate("Stop Qwen");
+    await assert.rejects(pending,/Interrupted/);
+    assert.ok(old.stopped);
+    assert.equal(view.draft,undefined);
+    assert.equal(view.previous,undefined);
+    assert.equal(view.page.body,first);
+    await activate("Edit interrupted");
+    assert.match(output.at(-1),/interrupted before a result/);
+    assert.ok(usage(),"recording activity at the same width keeps the feed");
+    await activate("🍫");
+    await activate("look");
+    await activate("renderer");
+    await until(/WebKit window +Draw/);
+    await activate("WebKit window");
+    await activate("✖");
+    const follow=run("Try again");
+    old.done("<html>stale</html>");
+    stop();
+    await assert.rejects(follow,/Interrupted/);
+    assert.equal(view.source,first);
+    const idle=text(await until("50 tokens"));
+    assert.doesNotMatch(idle,/✓ Edit/);
+    await activate("Context");
+    assert.match(output.at(-1),/50 tokens/);
+    const rejected=run("Edit that does not produce HTML");
+    const next=workers.at(-1);
+    next.done("EDIT");
+    await until("Editing");
+    next.done("no HTML");
+    await assert.rejects(rejected,/did not return/);
+    await activate("150 tokens");
+    assert.match(output.at(-1),/43 . 4,096.*150 tokens.*3 reported calls.*129 input . 21 output/s);
+    assert.equal(workers.length,4);
+    session.close();
+  `);
+});
+
+test("the project serves the saved editor, probes before xterm loads and exports the last complete edit", () => {
+  return probeGuide(`
+    import { tsImport } from "tsx/esm/api";
+    const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
+    const { route, Service } = await import("./examples/plugins/service/app.mjs");
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
+    guide.apply(examples.recipes.qwen, "qwen");
+    const files=examples.plugins.service;
+    const original=files["index.html"];
+    const repaired=original.replace('/book','./tickets?seat=4#pay');
+    let proposed, view, run, choice="EDIT";
+    const output=[];
+    const session=openSession(guide,files,next=>view=next,()=>({
+      stop() {},
+      async infer(request, preview) {
+        if (preview) {
+          const saved=view.source;
+          preview("<main>partial");
+          assert.equal(view.draft,"<main>partial");
+          assert.equal(view.source,saved);
+          if (view.page) assert.equal(view.page.body,saved);
+        }
+        return {type:"done",content:request.grammar?choice:proposed,input:100,output:5};
+      },
+    }));
+    assert.equal(view.page.body,original);
+    assert.equal(view.source,original);
+    const baseline=await until("/health 503");
+    const initial=text(baseline);
+    const signals=frame=>Object.fromEntries(frame.fragments.flat().flatMap(part=>{
+      const change=part.reading?.motion?.signal;
+      return change?[[change.name,change.value]]:[];
+    }));
+    const failing=signals(baseline);
+    assert.equal(failing.tests,"2/2");
+    assert.equal(failing.health,"running/503");
+    assert.match(initial,/Server running/);
+    assert.match(initial,/1 warn/);
+    assert.match(initial,/2 pass · 2 fail/);
+    // [LAW:behavior-not-structure] At the large-font width, Tests and
+    // Context must fit beside the readings they describe.
+    size.width = 96;
+    const fitted = await until("0 tokens");
+    size.width = 120;
+    assert.match(text(fitted),/WebKit/);
+    assert.doesNotMatch(text(fitted),/polled/);
+    fitted.commit();
+    assert.equal(fitted.lines.length, 2, text(fitted));
+    const rows = fitted.lines.map(line => text({ lines: [line] }));
+    assert.match(rows[0], /Server running.*Boot · 1 warn.*Tests · 2 pass · 2 fail/);
+    assert.match(rows[1], /health 503.*0 tokens.*Context 0/);
+    await until(/503 · (?!1\\/1 )([0-9]+)\\/\\1 failed/);
+    assert.deepEqual(signals(await draw()),failing);
+    const brokenZip = unzipSync(new Uint8Array(guide.download().bytes));
+    assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),original);
+    session.navigate("/book");
+    assert.equal(view.page.status,404);
+    session.attach(execute=>{
+      run=execute;
+      return { columns:96, begin(){}, close(){}, write(line){output.push(line)}, submit:execute };
+    });
+    assert.match(output.join("\\n"),/hour\\. Nobody/);
+    const action=async(label)=>{
+      const frame=await until(label);
+      const link=frame.lines.flat().find(c=>c.link?.label.includes(label))?.link;
+      assert.ok(link,"Expected action "+label+" on "+text(frame));
+      assert.equal(await guide.activate(link.url),null);
+      return link;
+    };
+    const monitored = new Service(original,"");
+    const priorResults=monitored.results;
+    assert.match(monitored.control("results"),/FAIL  Ticket link/);
+    assert.equal(priorResults,monitored.results);
+    await action("Tests ·");
+    assert.match(output.at(-1),/Latest test results.*FAIL  Ticket link/s);
+    await action("Run tests");
+    assert.match(output.at(-1),/Test · index.html.*FAIL  Ticket link/s);
+    const before=monitored.snapshot();
+    assert.match(monitored.control("probe"),/503 .*degraded/);
+    assert.equal(monitored.probes,before.probes+1);
+    assert.equal(monitored.failures,before.failures+1);
+    await action("/health");
+    assert.match(output.at(-1),/503 .*degraded/);
+    await action("Server running");
+    assert.match(output.at(-1),/Routes.*GET .tickets.*Recent requests.*GET .book → 404/s);
+    await action("Restart");
+    assert.equal(view.page.body,original);
+    await action("Server running");
+    await action("Stop server");
+    assert.equal(view.page,null);
+    await until("/health offline");
+    await action("/health");
+    assert.match(output.at(-1),/No response · server stopped/);
+    await action("Server stopped");
+    await action("Start server");
+    assert.equal(view.page.body,original);
+    await until("/health 503");
+    proposed='<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>';
+    await run("Remove all links");
+    const broken=await until("Server failed");
+    assert.equal(signals(broken).server,"failed");
+    const crash=text(broken);
+    assert.match(crash,/1 err/);
+    assert.equal(view.page,null);
+    await action("/health");
+    assert.match(output.at(-1),/No response · server failed/);
+    await action("Server failed");
+    assert.match(output.at(-1),/ERROR/);
+    await action("Start server");
+    assert.match(output.at(-1),/Startup aborted/);
+    const logs=await action("Boot");
+    assert.match(output.at(-1),/ERROR/);
+    await action("Undo index.html");
+    assert.equal(view.previous,undefined);
+    assert.match(output.at(-1),/Restored index.html.*FAIL/s);
+    assert.equal(strFromU8(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/index.html"]),original);
+    assert.equal(view.page.body,original);
+    const restored=text(await until("/health 503"));
+    assert.doesNotMatch(restored,/Undo index.html/);
+    assert.match(restored,/2 pass · 2 fail/);
+    proposed=repaired;
+    await run("Repair the link");
+    assert.equal(view.source,repaired);
+    assert.equal(view.page.body,repaired);
+    assert.equal(view.draft,undefined);
+    const green=await until("/health 200");
+    assert.match(text(green),/Boot · Clean.*4 pass · 0 fail/);
+    assert.deepEqual(signals(green),{server:"running",boot:"0/0",tests:"4/0",health:"running/200"});
+    await action("/health");
+    assert.match(output.at(-1),/200 .*ready/);
+    await action("Tests ·");
+    assert.doesNotMatch(output.at(-1),/FAIL/);
+    await action("Run tests");
+    assert.equal(output.at(-1).split("PASS").length-1,4);
+    await until("✓ Edit");
+    assert.match(text(await until("420 tokens")),/100\\/4,096/);
+    await action("Context");
+    assert.match(output.at(-1),/100 . 4,096.*420 tokens.*4 reported calls.*400 input . 20 output/s);
+    const bundle = unzipSync(new Uint8Array(guide.download().bytes));
+    assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
+    assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);
+    assert.equal(strFromU8(bundle["plugins/service/app.mjs"]),example("plugins/service/app.mjs"));
+    assert.equal(strFromU8(bundle["plugins/service/html.mjs"]),example("plugins/service/html.mjs"));
+    session.navigate(route("./tickets?seat=4#pay"));
+    assert.equal(view.page.status,200);
+    assert.match(view.page.body,/Box office open/);
+    await action("Boot");
+    assert.match(output.at(-1),/INFO.*Listening/);
+    assert.doesNotMatch(output.at(-1),/WARN|ERROR/);
+    await action("✓ Edit");
+    assert.match(output.at(-1),/Edit index.html.*returned.*Saved index.html/s);
+    await action("Undo index.html");
+    assert.deepEqual(signals(await until("/health 503")),failing);
+    proposed=original.replace("<h1>Afterglow</h1>","");
+    await run("Remove the event name");
+    assert.equal(signals(await until("1 pass · 3 fail")).boot,"2/0");
+    proposed=repaired.replace("<h1>Afterglow</h1>","");
+    await run("Fix just the ticket link");
+    const partial=signals(await until("2 pass · 2 fail"));
+    assert.equal(partial.tests,"2/2");
+    assert.equal(partial.health,"running/503");
+    assert.equal(partial.boot,"1/0");
+    proposed=original;
+    await run("Restore the initial site");
+    await until("Boot · 1 warn");
+    choice="TEST"; proposed="Some checks failed.";
+    await run("Check the site");
+    const failedTool=await until("✓ Test · fail");
+    const evidence=motion(failedTool,"✓ Test").trace;
+    assert.equal(evidence.target,"tests");
+    assert.equal(evidence.result,"fail");
+    assert.equal(motion(failedTool,"Tests ·").signal.name,evidence.target);
+    await action("/health");
+    assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"manual checks don't originate calls");
+    await action("✓ Test");
+    assert.match(output.at(-1),/Test index.html.*returned.*FAIL  Ticket link/s);
+    choice="SOURCE"; proposed="This is a homepage.";
+    await run("Read the file");
+    assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
+    await action("✓ Read");
+    assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
+    choice="EDIT"; proposed="<main>partial";
+    await assert.rejects(run("Make an incomplete edit"), /complete HTML page/);
+    assert.equal(view.source,original);
+    assert.equal(strFromU8(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/index.html"]),original);
+    proposed='<!doctype html><body>Missing stylesheet</body>';
+    await assert.rejects(run("Remove the stylesheet"), /complete HTML page/);
+    assert.equal(view.source,original);
+    proposed=original+'<p class="';
+    await assert.rejects(run("Add a paragraph"), /complete HTML page/);
+    assert.equal(view.page.body,original);
+    session.close();
+    guide.apply(examples.recipes.qwen,"qwen");
+    const fresh = openSession(guide,files,next=>view=next,()=>({stop(){}}));
+    assert.ok(await guide.activate(logs.url));
+    assert.doesNotMatch(text(await until("/health 503")),/Undo index.html/);
+    fresh.close();
+
+    const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');
+    assert.equal(decoy.get("/health").status,503);
+    assert.equal(decoy.get(decoy.app.href).status,404);
+    const nav=new Service(repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),'');
+    assert.equal(nav.get("/health").status,200);
+    assert.ok(nav.results.every(test=>test.passed));
+
+    // An aggregate scans the whole Claude projects directory. A fresh live
+    // source must be empty even if another session was just billing tokens.
+    const totals = "{root:{h:['model','today']}}";
+    guide.apply(totals, 64);
+    assert.ok(!text(await until("tokens")).includes("(0 tokens)"));
+    guide.apply(totals, "claude");
+    assert.ok(text(await until("tokens")).includes("(0 tokens)"));
+    guide.record([{ at: Date.now(), kind:"response", message:"m", request:"r", calls:[], model:"claude-sonnet-4-6",
+      usage:{ input_tokens:33,output_tokens:11,cache_read_input_tokens:0,cache_creation_input_tokens:0 } }]);
+    await until("44 tokens");
+    guide.apply(totals, "qwen");
+    assert.ok(text(await until("tokens")).includes("(0 tokens)"));
+
+    guide.apply(examples.recipes.claude, "claude");
+    guide.record([{ at: Date.now(), kind:"response", calls: [{id:"a",name:"Grep"}], model:"claude-sonnet-4-6" }]);
+    const observed = text(await until("Grep"));
+    assert.doesNotMatch(observed, /Qwen|Test|Read|Opus/);
+    guide.record([{ at: Date.now(), kind:"result", ids:["a"] }]);
+    await until("✓ Grep");
+    guide.apply(examples.recipes.claude, "claude");
+    assert.doesNotMatch(text(await draw()), /Grep/);
+    guide.apply(examples.recipes.session, 0);
+    assert.doesNotMatch(text(await until("Opus")), /Qwen|Grep/);
+  `);
+});
