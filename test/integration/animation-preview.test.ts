@@ -60,8 +60,9 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
     return current;
   }
   let bar = await frame();
-  const plain = textOf(bar);
-  expect(plain).toContain("Cranberry");
+  const body = (out: typeof bar) =>
+    textOf({ ...out, rows: out.rows.filter((row) => row.kind === "bar") });
+  expect(body(bar)).toContain("Cranberry");
   async function click(label: string, accept = true) {
     const target = linksOf(bar).find((l) => l.text.includes(label));
     if (!target) throw Error(`No "${label}" on ${textOf(bar)}`);
@@ -79,42 +80,43 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
     );
     bar = await frame(0.04, accept);
   }
-  const open = async () => {
-    await click("🍫");
-    await click("⁈");
-    expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
-    expect(textOf(bar)).toContain("juiced statusline");
-    await click("Debug");
-    expect(textOf(bar)).toContain("need WebKit");
-    expect(textOf(bar)).not.toContain("Shatter");
-  };
-  await open();
+  await click("🍫");
+  await click("⁈");
+  expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
+  expect(textOf(bar)).toContain("juiced statusline");
+  await click("Debug");
+  expect(textOf(bar)).toContain("need WebKit");
+  expect(textOf(bar)).not.toContain("Shatter");
+  const plain = body(bar);
   await click("Scramble", false);
-  const rejected = textOf(bar);
-  expect(rejected).not.toMatch(/Cranberry|⁈|Debug/);
+  const rejected = body(bar);
+  expect(rejected).not.toContain("Cranberry");
+  expect(textOf(bar)).toContain("Debug ▾");
   const first = await frame(0.06);
-  expect(textOf(first)).toBe(rejected);
-  const halfway = textOf(await advance(10));
+  expect(body(first)).toBe(rejected);
+  const halfway = body(await advance(10));
   expect(halfway).not.toBe(plain);
   bar = await settle();
-  expect(textOf(bar)).toBe(plain);
+  expect(body(bar)).toBe(plain);
 
   // Identical input and seed, sampled at the same animation instant.
   for (const [speed, delay] of [
     ["½×", 2],
     ["¼×", 4],
   ] as const) {
-    await open();
     await click(speed);
     await click("Replay last");
-    expect(textOf(bar)).toBe(rejected);
-    expect(textOf(await advance(10 * delay))).toBe(halfway);
+    expect(body(bar)).toBe(rejected);
+    expect(textOf(bar)).toContain("Tmux Pane · Type In");
+    expect(body(await advance(10 * delay))).toBe(halfway);
     bar = await settle();
-    expect(textOf(bar)).toBe(plain);
+    expect(body(bar)).toBe(plain);
   }
-  await open();
+  await click("Scramble");
+  expect(body(bar)).toBe(rejected);
   await click("Type In");
-  expect(textOf(bar)).toMatch(/[█▓▒░]/);
+  expect(body(bar)).toMatch(/[█▓▒░]/);
+  expect(textOf(bar)).toContain("↻ Replay last");
   // An external switch can take the bar away between two samples.
   // Returning to Juiced must not resume the abandoned animation.
   for (const renderer of ["native", "juiced"]) {
@@ -126,5 +128,18 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
       }),
     );
   }
-  expect(textOf(await frame(0.04))).toBe(plain);
+  bar = await frame(0.04);
+  expect(body(bar)).toBe(plain);
+
+  // Step past the ordinary two-minute timeout with a sample outstanding.
+  // Debug is still usable. Collapsing it re-arms expiry for About.
+  await click("Type In");
+  bar = await frame(121);
+  expect(textOf(bar)).toContain("↻ Replay last");
+  await click("Replay last");
+  expect(body(bar)).toMatch(/[█▓▒░]/);
+  await click("Debug");
+  expect(textOf(bar)).toContain("Debug ▸");
+  expect(body(bar)).not.toMatch(/[█▓▒░]/);
+  expect(textOf(await frame(121))).not.toContain("⁈");
 });

@@ -83,6 +83,7 @@ export const PREVIEW_RATES = [
 ] as const;
 
 export interface WindowPreview {
+  readonly barRows: readonly number[];
   readonly seed: number;
   readonly rate: number;
   readonly motion: Composition;

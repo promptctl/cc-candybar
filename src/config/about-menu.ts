@@ -25,6 +25,7 @@ import {
 } from "./disclosure.js";
 import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
 import {
+  DEBUG_KEY as DEBUG,
   LOOK_PREVIEW,
   PREVIEW_PICK,
   PREVIEW_RATE,
@@ -33,7 +34,6 @@ import {
 
 const ABOUT = `${SETTINGS_NS}about`;
 export const ABOUT_TOGGLE = `${ABOUT}.toggle`;
-const DEBUG = `${SETTINGS_NS}debug`;
 const about: DisclosureRef = {
   key: ABOUT,
   variable: ABOUT,
@@ -87,7 +87,7 @@ export const SWITCH_PREVIEW = {
 // [LAW:locality-or-seam] The open door carries the switch, so both views
 // keep the same two targets. Its ordinary tabs stay where the user left them.
 export function aboutMenu(disarm: readonly string[]) {
-  const close = `${DEBUG}.close`;
+  const close = `${LOOK_PREVIEW}.close`;
   const variables: Record<string, VariableDecl> = {
     [ABOUT]: {
       ...disclosureStateVar(ABOUT, DISCLOSURE_CLOSED),
@@ -124,14 +124,12 @@ export function aboutMenu(disarm: readonly string[]) {
     const available = group.kind === "impact" ? windowed : animated;
     const choices = Object.entries(group.examples).map(([id, { label }]) => {
       const play = `${DEBUG}.play.${id}`;
-      const pick = `${DEBUG}.pick.${id}`;
-      actions[pick] = { set: PREVIEW_PICK, to: id };
-      actions[play] = { do: [pick, close] };
+      actions[play] = { set: PREVIEW_PICK, to: id };
       const look = lookPick(id);
       actions[look + ".select"] = { set: LOOK_PREVIEW, to: id };
       actions[look] = { do: [look + ".select", close] };
       replay.push(
-        `{{ if and ${available} (eq .${PREVIEW_PICK} "${id}") }}${action(play, "↻ Replay last")} {{ end }}`,
+        `{{ if and ${available} (eq .${PREVIEW_PICK} "${id}") }}  ${action(play, "↻ Replay last")}{{ end }}`,
       );
       return action(play, label);
     });
@@ -152,7 +150,7 @@ export function aboutMenu(disarm: readonly string[]) {
     children: [
       cell(
         "animations",
-        `Animations · ${replay.join("")}${rates.join("  ")}`,
+        `Animations · ${rates.join("  ")}${replay.join("")}`,
         `{{ ${animated} }}`,
       ),
       ...groups,

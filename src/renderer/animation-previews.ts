@@ -12,9 +12,18 @@ import type { Readings } from "../utils/instant.js";
 import { textHash } from "../utils/seed.js";
 import { drawEntrance, type GlyphClock } from "./terminal-startup.js";
 
-type Preview =
-  | { kind: "impact"; playback: WindowPreview }
-  | { kind: "glyph"; motion: GlyphAnimation; clock: GlyphClock; rate: number };
+export type PreviewRequest =
+  | {
+      readonly target: "debug";
+      readonly id: string;
+      readonly speed: string | null;
+    }
+  | { readonly target: "bar"; readonly id: string };
+
+type Preview = { readonly target: PreviewRequest["target"] } & (
+  | { kind: "impact"; playback: Omit<WindowPreview, "barRows"> }
+  | { kind: "glyph"; motion: GlyphAnimation; clock: GlyphClock; rate: number }
+);
 
 interface PreviewDraw {
   readonly frame: Frame;
@@ -27,20 +36,28 @@ interface PreviewDraw {
 export class AnimationPreviews {
   private readonly active = new Map<SessionId, Preview>();
 
-  play(session: SessionId, id: string, speed: string | null): void {
+  play(session: SessionId, request: PreviewRequest): void {
+    const { id, target } = request;
     const group = ANIMATION_GROUPS.find((g) => Object.hasOwn(g.examples, id));
     if (!group) throw new Error(`Unknown animation example "${id}"`);
-    const rate = (PREVIEW_RATES.find((r) => r.id === speed) ?? PREVIEW_RATES[0])
-      .rate;
+    const rate =
+      target === "debug"
+        ? (
+            PREVIEW_RATES.find((r) => r.id === request.speed) ??
+            PREVIEW_RATES[0]
+          ).rate
+        : 1;
     const seed = textHash(session);
     this.active.set(
       session,
       group.kind === "impact"
         ? {
+            target,
             kind: "impact",
             playback: { motion: group.examples[id]!.motion, seed, rate },
           }
         : {
+            target,
             kind: "glyph",
             motion: group.examples[id]!.motion,
             clock: { kind: "ready", seed },
@@ -67,33 +84,46 @@ export class AnimationPreviews {
     frame: Frame,
     drawing: Drawing,
     lane: Lane | null,
-    visible: boolean,
+    view: { debugging: boolean; visible: boolean },
     readings: Readings,
   ): PreviewDraw | undefined {
     const request = this.active.get(session);
     if (!request || drawing.by === "request") return;
     const window = drawing.surface === "window";
     // A terminal feed may still be serving the handoff line under WebKit.
-    if (window !== (lane === "window") || !visible) return;
+    if (window !== (lane === "window") || !view.visible) return;
     const accept = (next?: Preview) => () => {
       if (this.active.get(session) !== request) return;
       if (next) this.active.set(session, next);
       else this.active.delete(session);
     };
-    if (!frame.rows.length || frame.rows.some((row) => row.kind === "menu"))
-      return { frame, accept: accept() };
+    // [LAW:one-source-of-truth] The fit decides which physical rows
+    // belong to the bar, including wraps. The controls stay live in place.
+    const barRows = frame.rows.flatMap((row, i) =>
+      row.kind === "bar" ? [i] : [],
+    );
+    const here =
+      request.target === "debug"
+        ? view.debugging
+        : !frame.rows.some((row) => row.kind === "menu");
+    if (!here || !barRows.length) return { frame, accept: accept() };
     if (request.kind === "impact")
       return {
         frame,
-        window: window ? request.playback : undefined,
+        window: window ? { ...request.playback, barRows } : undefined,
         accept: accept(),
       };
 
     const { motion, clock, rate } = request;
-    const drawn = drawEntrance(motion, clock, frame, readings, rate);
+    const bar = { ...frame, rows: barRows.map((i) => frame.rows[i]!) };
+    const drawn = drawEntrance(motion, clock, bar, readings, rate);
     const next = drawn.next;
+    const rows = frame.rows.slice();
+    barRows.forEach((index, i) => {
+      rows[index] = drawn.frame.rows[i]!;
+    });
     return {
-      frame: drawn.frame,
+      frame: { ...drawn.frame, rows },
       accept:
         next === clock
           ? undefined

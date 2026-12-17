@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import type { WindowPreview } from "../render/animation-examples.js";
-import { graphical, mountImpact } from "./impact.js";
+import { clip, graphical, mountImpact } from "./impact.js";
 
 type Rows = Parameters<typeof graphical>[1];
 
-// [LAW:effects-at-boundaries] The host has already fitted the closed bar.
-// Both ends of a preview are that same bar. Only the inert picture moves,
-// while the original retains its controls, layout and incoming readings.
+// [LAW:effects-at-boundaries] The live controls and the moving picture
+// share the fitted coordinates. Only bar rows supply material to the
+// animation. Keep their original offsets even when the controls wrap.
 function play(
   bar: HTMLElement,
   rows: Rows,
@@ -15,27 +15,43 @@ function play(
 ) {
   const doc = bar.ownerDocument;
   const win = doc.defaultView!;
-  const picture = graphical(bar, rows);
-  if (!picture)
+  const original = graphical(bar, rows);
+  if (!original)
     throw Error("Cannot measure the displayed bar for animation preview");
   const bounds = bar.getBoundingClientRect();
+  const moving = new Set(preview.barRows);
+  const regions = Array.from(bar.querySelectorAll("[data-row]"), (row) => {
+    const box = row.getBoundingClientRect();
+    return { x: 0, y: box.top - bounds.top, w: bounds.width, h: box.height };
+  });
+  const { element, picture } = original;
+  element.querySelectorAll<HTMLElement>("[data-row]").forEach((row, i) => {
+    if (moving.has(i)) return;
+    row.style.height = regions[i]!.h + "px";
+    row.replaceChildren();
+  });
+  const body = {
+    element,
+    picture: {
+      ...picture,
+      lines: preview.barRows.map((i) => picture.lines[i]!),
+    },
+  };
   const stage = doc.createElement("div");
   stage.inert = true;
   stage.setAttribute("aria-hidden", "true");
   stage.style.cssText = "position:absolute;pointer-events:none;top:0;left:0";
   stage.style.font = win.getComputedStyle(bar).font;
-  // [LAW:one-source-of-truth] The native panel can still be as tall as
-  // the picker. The particle floor belongs to the fitted rows, even while
-  // the window is resizing to those rows.
-  const last = bar.querySelectorAll("[data-row]").item(rows.length - 1);
-  const bottom = last.getBoundingClientRect().bottom;
+  // Neither sparks nor the cooling light can cover a menu control.
+  stage.style.clipPath = clip(regions.filter((_, i) => moving.has(i)));
+  const last = regions[preview.barRows.at(-1)!]!;
   const area = {
     x: 0,
     y: 0,
     w: bounds.width,
-    h: Math.min(bounds.bottom, bottom) - bounds.top,
+    h: Math.min(bounds.height, last.y + last.h),
   };
-  const change = mountImpact(stage, picture, picture, area, preview);
+  const change = mountImpact(stage, body, body, area, preview);
   bar.after(stage);
   const anchor = stage.getBoundingClientRect();
   Object.assign(stage.style, {
@@ -44,7 +60,13 @@ function play(
     width: bounds.width + "px",
     height: area.h + "px",
   });
-  const opacity = bar.style.opacity;
+  // With the menu closed the whole live bar remains a pointer target.
+  const controls = regions.filter((_, i) => !moving.has(i));
+  const mask = controls.length ? "clipPath" : "opacity";
+  const previous = bar.style[mask];
+  const reveal = () => {
+    bar.style[mask] = previous;
+  };
   let cancel = () => {};
   const { signal } = life;
   const stop = () => life.abort();
@@ -52,7 +74,7 @@ function play(
     "abort",
     () => {
       cancel();
-      bar.style.opacity = opacity;
+      reveal();
       stage.remove();
     },
     { once: true },
@@ -65,9 +87,7 @@ function play(
     try {
       const frame = change.at(Math.max(0, now - start) * preview.rate);
       if (frame.done) return stop();
-      change.draw(frame, () => {
-        bar.style.opacity = opacity;
-      });
+      change.draw(frame, reveal);
       // WebKit can display a ready native panel from a hidden child page.
       if (doc.hidden) {
         const timer = win.setTimeout(() => draw(win.performance.now()), 16);
@@ -81,7 +101,7 @@ function play(
       throw error;
     }
   }
-  bar.style.opacity = "0";
+  bar.style[mask] = controls.length ? clip(controls) : "0";
   draw(start);
 }
 
