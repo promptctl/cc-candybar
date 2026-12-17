@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1171",
+      "ref": "refs/pull/1171/merge",
+      "sha": "681acb51aebec39137aeef3ccb963e2ec81854dd",
+      "timestamp": "2026-12-17T17:57:02.458Z",
+      "commits": [
+        {
+          "sha": "681acb51aebec39137aeef3ccb963e2ec81854dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T10:55:25-07:00",
+          "message": "Merge fd39728053caf6ee9f6e8965fb95169628eee942 into a50213e133fcc435aeaf40bec4a9031123d2909b\n"
+        },
+        {
+          "sha": "fd39728053caf6ee9f6e8965fb95169628eee942",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T10:54:59-07:00",
+          "message": "fix(motion): share ANSI animations across Juiced and Tmux Pane\n\nSelect motion by the drawing and retain lane identity only for delivery. Resolve the same recipes for startup, handoff, previews and recordings.\n\nLit: candybar-animation-j1pc.x25\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a50213e133fcc435aeaf40bec4a9031123d2909b",
