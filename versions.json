@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1116",
+      "ref": "refs/pull/1116/merge",
+      "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
+      "timestamp": "2026-12-17T00:56:10.183Z",
+      "commits": [
+        {
+          "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T00:54:08Z",
+          "message": "Merge 41190d8d5f3f603de39e7c05f853859b6d79d38f into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+        },
+        {
+          "sha": "41190d8d5f3f603de39e7c05f853859b6d79d38f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:11:48-07:00",
+          "message": "refactor(render): a request's context and draw events share one closing check\n"
+        },
+        {
+          "sha": "78cc3309c9bfde97240f32b0b35a8f4137f4ef7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:05:39-07:00",
+          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1144",
       "ref": "refs/pull/1144/merge",
       "sha": "c928b8df0f46027e138b3ebe0de843707d177703",
@@ -169,35 +198,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:11:25-07:00",
           "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1116",
-      "ref": "refs/pull/1116/merge",
-      "sha": "7fc9e571b12a20af6860938a44640dff03858a12",
-      "timestamp": "2026-12-16T18:57:04.153Z",
-      "commits": [
-        {
-          "sha": "7fc9e571b12a20af6860938a44640dff03858a12",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:55:39Z",
-          "message": "Merge d3750d3d36efc0bf9101fd05d425b67fde5b879f into 8c650a4d7a29560891aaf50ed0052970225e7dc9\n"
-        },
-        {
-          "sha": "d3750d3d36efc0bf9101fd05d425b67fde5b879f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:11:48-07:00",
-          "message": "refactor(render): a request's context and draw events share one closing check\n"
-        },
-        {
-          "sha": "13fa74b378a4f973929246cb826a46c1ca72adb5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:05:39-07:00",
-          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
         }
       ]
     },
