@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1153",
+      "ref": "refs/pull/1153/merge",
+      "sha": "894636d2827b9837d620c44d7ddce89d8979bfcc",
+      "timestamp": "2026-12-17T06:05:23.133Z",
+      "commits": [
+        {
+          "sha": "894636d2827b9837d620c44d7ddce89d8979bfcc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T06:03:18Z",
+          "message": "Merge 364be64464b6577ab3e1b930396d77d64b02e068 into 95c10ce26f6ceabb449b5b03bbe389c5ffdb1314\n"
+        },
+        {
+          "sha": "364be64464b6577ab3e1b930396d77d64b02e068",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T23:03:05-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ehk-glyph-compositions\n"
+        },
+        {
+          "sha": "15b86a7d7760a83cee924ed26f6374540175977c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:57:08-07:00",
+          "message": "feat(render): compose a cursor-led tmux entrance from Juiced glyph motion\n\nTime placements once, sample their current fit and keep the clock on accepted deliveries. Compose a reverse stagger with row-wise typing in the pane. Juiced keeps its reading-order scramble and shaded backspace.\n\ncandybar-transitions-kfe1.ehk\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1149",
       "ref": "refs/pull/1149/merge",
       "sha": "d195d3307a864ef270c918bd86937e38b5354bde",
@@ -56,28 +85,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T22:57:27-07:00",
           "message": "fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run (#1151)\n\n* fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run\n\n`cc-candybar record start` was refused as `daemon busy (request exceeded\n200ms)` for a command the daemon had read and was carrying out.\n\nThe connection's backstop answers TIMEOUT 200 ms after a connection opens.\nWhether it still answers once a request's frame is read is a table by kind,\nand the table bounded `recording`, while the recording client gives the round\ntrip five seconds because a recording can queue behind a turn, replace a\nprocess or publish a file. Two statements of how long the command may take\ndisagreed, and the shorter one won.\n\n`recording` joins `click` as a kind held once read, so the connection holds a\nread recording command in the phase that exists for this and answers it with\nits own outcome. The client's budget is then the one statement of how long it\nmay take.\n\nThe recording reply also read nothing of whether its client had been told\nTIMEOUT, so a frame read after the backstop answered was carried out with its\nanswer going nowhere. It now reads that fact as it starts and does not carry\nsuch a command out. The daemon's TIMEOUT answer to a recording command\ntherefore means what it means to a click: no complete frame of it was read\nbefore the backstop answered, it did not run, and it can be given again.\n\nThe client's own clock running out says no such thing, and `record` prints\n`daemon busy` for both. That wording is unchanged here.\n\n* fix(daemon): a recording command not carried out says so in the daemon's log\n\nA recording command read after its client was told TIMEOUT is not carried\nout, and the one trace of that was the connection's `answer dropped: the\nclient was already told TIMEOUT`. That line reads the same for a late reply\nwhose request did run, so the log could not show which had happened.\n\nThe recording reply now writes one `recording` line where it returns without\ncarrying the command out, under the request's accepted id, which the TIMEOUT\nanswer carried:\n\n    recording req=<id> outcome=not-carried-out reason=\"its client was already told TIMEOUT\"\n\nThe late-frame proof waits on that line for the id read off its TIMEOUT\nanswer, in place of the generic drop line. The second command's output is\nstill the assertion that decides.\n\nThe connection's four cases for a request held once read run for a click and\nfor a recording command from one block, so a recording frame already waiting\non the socket when the backstop's timer fires is pinned as read and not\nanswered TIMEOUT. The separate recording block is gone.\n\nTwo sentences said the record command prints the same words for the daemon's\nTIMEOUT answer and for its own clock running out. It does not: the message\ninside `daemon busy (...)` differs. They are deleted. The comment on the\ntimeout response names the recording reply as its third maker, and the\nheld-clock line in the testing memory excepts a request held once read.\n\n* fix(daemon): a recording command not carried out names its renderer in the log\n\nA recording command whose frame is read after its client was told TIMEOUT\nis not carried out, and the reply says so in the daemon's log. That line\nwas the one `recording` line that did not start with `renderer`, so a\nsearch by renderer missed it.\n\n- The recording reply parses the command first, then reads `timedOut()`\n  once, before the command is carried out. The line gains `renderer` as\n  its first field, from the parsed command: nothing an untrusted request\n  says is logged as fact before it is parsed. A malformed command read\n  late is answered BAD_REQUEST and writes no `recording` line.\n- The comment on the TIMEOUT response in the protocol says what holds for\n  both kinds held once read, and that the `recording` line of a command\n  read after its TIMEOUT records the request's id.\n- The test library has one finder for the event a request's id names,\n  taking the event's kind. `clickEventOf` is defined through it, and the\n  recording case calls it for `recording` in place of its inline copy,\n  and asserts the line's `renderer` is the renderer the command named."
-        }
-      ]
-    },
-    {
-      "version": "pr-1153",
-      "ref": "refs/pull/1153/merge",
-      "sha": "df87533031263ad261427c1326b581dc6287bb35",
-      "timestamp": "2026-12-17T05:59:34.309Z",
-      "commits": [
-        {
-          "sha": "df87533031263ad261427c1326b581dc6287bb35",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:57:39-07:00",
-          "message": "Merge 15b86a7d7760a83cee924ed26f6374540175977c into 26b535eca8beeb87b750d2569f607b79a329ed44\n"
-        },
-        {
-          "sha": "15b86a7d7760a83cee924ed26f6374540175977c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:57:08-07:00",
-          "message": "feat(render): compose a cursor-led tmux entrance from Juiced glyph motion\n\nTime placements once, sample their current fit and keep the clock on accepted deliveries. Compose a reverse stagger with row-wise typing in the pane. Juiced keeps its reading-order scramble and shaded backspace.\n\ncandybar-transitions-kfe1.ehk\n"
         }
       ]
     },
