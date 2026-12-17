@@ -4,15 +4,22 @@
     {
       "version": "pr-1148",
       "ref": "refs/pull/1148/merge",
-      "sha": "5846568562fed81a8f0338f3ff03990df5e07327",
-      "timestamp": "2026-12-17T03:38:55.200Z",
+      "sha": "c6c094cc5a6e9dd90241f02cb6e56a63c3520da4",
+      "timestamp": "2026-12-17T04:05:09.700Z",
       "commits": [
         {
-          "sha": "5846568562fed81a8f0338f3ff03990df5e07327",
+          "sha": "c6c094cc5a6e9dd90241f02cb6e56a63c3520da4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T20:37:30-07:00",
-          "message": "Merge d6997736f744cbfb3539f3c2f976851df1d4847a into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+          "timestamp": "2026-12-17T04:04:00Z",
+          "message": "Merge c48fd58f6f36208cdf7459531b406691c4a815f8 into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+        },
+        {
+          "sha": "c48fd58f6f36208cdf7459531b406691c4a815f8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:03:47-07:00",
+          "message": "docs(site): the Pages site helper's header says what the test files share\n\nThe header read as a claim that every build of the site by a test goes\nthrough this module, and the dev server's case starts site/build.mjs --serve\nitself. It now names what the module is: what the Pages site's test files\nshare, each once.\n"
         },
         {
           "sha": "d6997736f744cbfb3539f3c2f976851df1d4847a",
