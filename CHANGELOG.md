@@ -1,3 +1,9 @@
+## [1.291.0](https://github.com/promptctl/cc-candybar/compare/v1.290.0...v1.291.0) (2026-12-17)
+
+### Features
+
+* **window:** compose fitted rupture, landing and Juiced glyph effects ([#1158](https://github.com/promptctl/cc-candybar/issues/1158)) ([05f3d40](https://github.com/promptctl/cc-candybar/commit/05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167))
+
 ## [1.290.0](https://github.com/promptctl/cc-candybar/compare/v1.289.1...v1.290.0) (2026-12-17)
 
 ### Features
