@@ -1,3 +1,9 @@
+## [1.292.0](https://github.com/promptctl/cc-candybar/compare/v1.291.0...v1.292.0) (2026-12-17)
+
+### Features
+
+* **themes:** the harmony knobs shape every harmony variation ([#1134](https://github.com/promptctl/cc-candybar/issues/1134)) ([aac3840](https://github.com/promptctl/cc-candybar/commit/aac38407b966ae36251854d2802469096f26e5a6))
+
 ## [1.291.0](https://github.com/promptctl/cc-candybar/compare/v1.290.0...v1.291.0) (2026-12-17)
 
 ### Features
