@@ -4,6 +4,10 @@
 // what the bar wears and what the setting can hold, and asking for a pick.
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import {
+  drawnGlobals,
+  resolveEffectiveGlobals,
+} from "../../src/config/effective-globals";
 import { placementSettingKey } from "../../src/config/edit-chrome";
 import { settingTable, placementFold } from "../../src/config/setting-table";
 import { staleWarnings } from "../../src/dsl/stale-warnings";
@@ -43,6 +47,40 @@ const sizeRow = () => {
   if (row === undefined) throw new Error(`no row for ${SIZE}`);
   return row;
 };
+
+test("a handoff moves the stale speed warning with the fallback the frame uses", () => {
+  const picks = new Map([
+    ["nativeSpeed", "7x"],
+    ["tmuxSpeed", "9x"],
+    ["padding", "99"],
+  ]);
+  const settings = resolveEffectiveGlobals(
+    CONFIG,
+    (key) => picks.get(key) ?? null,
+    () => false,
+  );
+  const draw = (renderer: "native" | "tmux") => {
+    const { animationSpeed, stalePicks } = drawnGlobals(settings, renderer);
+    return {
+      animationSpeed,
+      warnings: stalePicks.map(({ row, name, raw }) => [row.key, name, raw]),
+    };
+  };
+  expect(draw("native")).toEqual({
+    animationSpeed: "1x",
+    warnings: [
+      ["padding", "padding", "99"],
+      ["nativeSpeed", "animationSpeed", "7x"],
+    ],
+  });
+  expect(draw("tmux")).toEqual({
+    animationSpeed: "5x",
+    warnings: [
+      ["padding", "padding", "99"],
+      ["tmuxSpeed", "animationSpeed", "9x"],
+    ],
+  });
+});
 
 describe("a pick read through its setting's parse", () => {
   test("is unset, held, or stale with the spelling it holds", () => {

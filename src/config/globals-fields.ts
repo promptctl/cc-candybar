@@ -535,8 +535,8 @@ export type KeyFor<N extends FamilyName, R extends Renderer> = Extract<
   MemberOf<N>,
   { renderer: R }
 >["key"];
-const MEMBERS = FAMILY_NAMES.flatMap((family) =>
-  PER_RENDERER[family].fields.map((field: Member) => ({ ...field, family })),
+const MEMBERS = FAMILY_NAMES.flatMap<Member>(
+  (name) => PER_RENDERER[name].fields,
 );
 
 // [LAW:types-are-the-program] exception: fromEntries forgets the link
@@ -547,13 +547,6 @@ const MEMBER_ROWS = Object.fromEntries(
 
 export function isMemberField(key: string): key is MemberField {
   return Object.hasOwn(MEMBER_ROWS, key);
-}
-
-// [LAW:one-source-of-truth] A stale pick can explain a frame only if
-// its setting contributed to the draw. Look up the name the walk received.
-export function settingOnDraw(name: SettingName, renderer: Renderer) {
-  if (!isMemberField(name)) return name;
-  return MEMBERS.find((m) => m.key === name && m.renderer === renderer)?.family;
 }
 
 export const HIDDEN_MEMBERS: ReadonlySet<string> = new Set(

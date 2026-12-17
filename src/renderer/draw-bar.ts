@@ -968,7 +968,6 @@ export function drawRender(
       {
         ...worn,
         display: parts.display,
-        decidedBy: settled.decidedBy,
         frameClock: clock,
         settingsHold: shown ?? undefined,
         settingsAnimation: parts.settingsAnimation,

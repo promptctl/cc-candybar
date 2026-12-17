@@ -25,7 +25,7 @@ import type { FamilyName } from "../../../src/config/globals-fields";
 // memory across the frames it draws, so it is the session's own.
 export type RenderSelection = Omit<
   DrawSelection,
-  FamilyName | "drawingRenderer" | "effects"
+  FamilyName | "drawingRenderer" | "effects" | "stalePicks"
 > &
   Partial<Pick<DrawSelection, "drawingRenderer">> & {
     readonly effects?: SessionEffects<RenderedLine>;

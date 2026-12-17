@@ -49,6 +49,7 @@ import {
 import { QUALIFIED_LOOK } from "../config/placement-identity.js";
 import type {
   DrawnGlobals,
+  DrawSetting,
   inForceInputs,
 } from "../config/effective-globals.js";
 import type { Checkout } from "../utils/git-root.js";
@@ -119,12 +120,9 @@ import {
   settingTable,
   type PlacementRow,
 } from "../config/setting-table.js";
-import { SETTING_NAMES } from "../config/setting-projections.js";
 import {
   type FamilyName,
   type MemberField,
-  settingOnDraw,
-  type SettingName,
   type ValuedField,
 } from "../config/globals-fields.js";
 import { RENDERERS } from "../config/lanes.js";
@@ -1261,14 +1259,14 @@ export interface LocalDisplay {
 // [LAW:one-source-of-truth] Pick the resolved fields and their provenance
 // together so a stale warning can name what the frame actually wears.
 // [LAW:types-are-the-program] The walk can only use the renderer's own
-// values. Each control still has its own input for picks and diagnostics.
+// values and only the stale picks that decided this draw.
 export type DrawSelection = Pick<
   DrawnGlobals,
   | Exclude<ValuedField, MemberField>
   | FamilyName
   | "drawingRenderer"
   | "preset"
-  | "decidedBy"
+  | "stalePicks"
 > & {
   readonly display?: LocalDisplay;
   readonly settingsAnimation?: boolean;
@@ -1738,15 +1736,10 @@ export function drawDsl(
     : armed()
       ? "can-move"
       : "still";
-  // [LAW:one-source-of-truth] The picks that decided this frame and that
-  // their settings cannot hold: each globals setting's fold answer, and each
-  // drawn placement's.
-  const table = settingTable(config);
-  const worn = (setting: SettingName): string | undefined => {
-    const name = settingOnDraw(setting, selection.drawingRenderer);
+  // [LAW:one-source-of-truth] Only the picks that decided this frame
+  // reach the walk. Each warning names the fallback the bar actually wears.
+  const worn = (name: DrawSetting): string => {
     switch (name) {
-      case undefined:
-        return undefined;
       case "theme":
         return theme.name;
       case "style":
@@ -1760,14 +1753,11 @@ export function drawDsl(
     }
   };
   const stale: StalePick[] = [
-    ...SETTING_NAMES.flatMap((name) => {
-      const decided = selection.decidedBy[name];
-      if (decided.kind !== "stale") return [];
-      const wears = worn(name);
-      return wears === undefined
-        ? []
-        : [{ row: table.globals[name], raw: decided.raw, wears }];
-    }),
+    ...selection.stalePicks.map(({ row, raw, name }) => ({
+      row,
+      raw,
+      wears: worn(name),
+    })),
     ...drawnSlots.flatMap((row) => {
       const folded = placementFold(row, registry.held(row.key));
       return folded.decidedBy.kind === "stale"

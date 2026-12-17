@@ -226,7 +226,7 @@ export function observeTransition(
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
   if (!animate && raw === null && rawDeal === null) {
-    record.push(["reel", "none"]);
+    noteFacts(record, { reel: "none" });
     return undefined;
   }
   const id = originKey(origin);
