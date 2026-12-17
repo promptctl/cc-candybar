@@ -107,6 +107,7 @@ export const solid = ({ ink, paper, box }: Glyph): boolean =>
 // [LAW:carrying-cost] Expand fitted runs only for a consumer of geometry.
 export function pictureOf<R extends PaintedRun>(
   rows: ReadonlyArray<{ readonly runs: readonly R[] }>,
+  palette?: Palette,
 ): Picture<"cells", R> {
   return pictureOfCells(
     rows.map(({ runs }, row) => {
@@ -125,6 +126,7 @@ export function pictureOf<R extends PaintedRun>(
       }
       return line;
     }),
+    palette,
   );
 }
 

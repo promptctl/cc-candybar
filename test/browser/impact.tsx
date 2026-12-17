@@ -242,6 +242,43 @@ function cursor(change: ReturnType<typeof mountImpact>, stage: HTMLElement) {
   swatch.remove();
 }
 
+function checkPalette(stage: HTMLElement) {
+  const bar = document.createElement("div");
+  bar.style.colorScheme = "dark";
+  const row = document.createElement("div");
+  row.dataset.row = "";
+  row.style.cssText = "color:CanvasText;background-color:Canvas";
+  row.textContent = "AB";
+  bar.append(row);
+  stage.append(bar);
+  const drawing = graphical(bar, [
+    {
+      runs: [
+        { text: "A", bg: "#0156db" },
+        { text: "B", attrs: ["reverse"] },
+      ],
+    },
+  ]);
+  if (!drawing) throw Error("Could not measure system colors");
+  const [normal, reverse] = drawing.picture.lines[0]!;
+  const swatch = document.createElement("span");
+  swatch.style.color = normal!.foreground;
+  swatch.style.backgroundColor = reverse!.foreground;
+  stage.append(swatch);
+  const actual = getComputedStyle(swatch);
+  const expected = getComputedStyle(row);
+  if (
+    !normal!.foreground.startsWith("#") ||
+    !reverse!.foreground.startsWith("#") ||
+    normal!.foreground !== reverse!.paper ||
+    actual.color !== expected.color ||
+    actual.backgroundColor !== expected.backgroundColor
+  )
+    throw Error("System colors did not follow the dark bar");
+  bar.remove();
+  swatch.remove();
+}
+
 export async function probe(guide: Guide) {
   guide.scenario.pause();
   await document.fonts.load("17px Powerline", "\ue0b0");
@@ -250,6 +287,7 @@ export async function probe(guide: Guide) {
   stage.style.cssText =
     "top:110px;width:900px;height:300px;font:17px/24px Powerline,Menlo,Consolas,monospace";
   document.body.append(stage);
+  checkPalette(stage);
   const web = await fitted(guide, 32, "web", false);
   const other = await fitted(guide, 32, "web", true);
   const view = { x: 0, y: -110, w: 920, h: 400 };

@@ -156,6 +156,13 @@ test("backspace removes paper even at an originally blank column", () => {
     ]).get(space.id);
   expect(read(0)).toBe(" ");
   expect(read(0.99)).toBeNull();
+  const clear = before.paint([
+    { phase: "moving", section: cue.section, cue, progress: 0.99 },
+  ]);
+  expect(clear.rows[0]!.runs).toEqual([
+    { text: "█▓▒░", bg: "#235412" },
+    { text: "     " },
+  ]);
 });
 
 const ready = {

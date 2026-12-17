@@ -29,7 +29,7 @@ function paintRow<Link>(
         letter === undefined && uncovered === "keep" ? glyph.text : letter;
       // A departed solid leaves unstyled space. Startup draws over the bar
       // and leaves all other runs, including blank actions, in place.
-      const visible = shown !== undefined;
+      const visible = shown != null;
       const text = shown ?? " ".repeat(glyph.to - glyph.from);
       const last = pieces.at(-1);
       if (last?.visible === visible) last.text += text;

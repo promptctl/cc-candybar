@@ -171,7 +171,17 @@ export function paintGlyphs(
       elapsed: progress * seconds,
       seed: seedFraction(cue.seed),
     });
-    for (const { index, slot } of cells) paint.set(slot.id, shown[index]!);
+    // [LAW:one-source-of-truth] A pending keystroke still owns its paper
+    // and action. Backspace releases both, including on blank columns.
+    for (const [index, text] of shown.entries()) {
+      const { slot } = cells[index]!;
+      paint.set(
+        slot.id,
+        text === null && cue.kind === "enter"
+          ? " ".repeat(slot.to - slot.from)
+          : text,
+      );
+    }
   }
   return paint;
 }

@@ -40,11 +40,9 @@ export function incandescence(heat: number) {
   return metal[i]!.mix(metal[i + 1]!, level - i);
 }
 
-// [LAW:single-enforcer] Only resolved hex colors go through rich-js.
-// Leave a system color for the browser if the theme supplies no paper.
+// With no paper to reflect the light, keep the fitted ink.
 export function reflection(foreground: string, paper?: string) {
-  if (!paper?.startsWith("#")) return foreground;
-  if (!foreground.startsWith("#")) return paper;
+  if (!paper) return foreground;
   return ink(
     Oklch.fromRgba(parseHexColor(paper)).mix(
       Oklch.fromRgba(parseHexColor(foreground)),

@@ -46,6 +46,5 @@ test("reflected light keeps the fitted paper and mixes resolved colors perceptua
   const reflected = reflection("#ffffff", "#000000");
   expect(reflected).toMatch(/^oklch\(/);
   expect(parseFloat(reflected.slice(6))).toBeCloseTo(1 / 3);
-  expect(reflection("CanvasText")).toBe("CanvasText");
-  expect(reflection("CanvasText", "#0156db")).toBe("#0156db");
+  expect(reflection("#0156db")).toBe("#0156db");
 });
