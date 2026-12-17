@@ -1711,7 +1711,7 @@ describe("a statusline request for a bar a lane draws", () => {
 
   test("a rejected Juiced offer leaves startup ready for the first accepted frame", async () => {
     const t = renderer();
-    const context = wheeling("juiced", { juicedTransitions: true, effect: "none" });
+    const context = wheeling("juiced", { effect: "none" });
     answered(await configure(t, context, true));
     answered(await followFeed(t.r));
     const events = () =>
