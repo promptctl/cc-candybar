@@ -1,4 +1,4 @@
-import path from "node:path";
+import path from "path-browserify";
 
 // Where things sit in a cc-candybar package: as published, as an install
 // stages it, and as a source checkout builds it. Read by the client, the
