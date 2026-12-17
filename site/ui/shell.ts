@@ -90,7 +90,8 @@ export function attachShell(
     // [LAW:no-ambient-temporal-coupling] Qwen can print while the renderer
     // is changing. Reserve the old rows under its frozen drawing until
     // the new bar can supply its own height.
-    const reserved = screen?.width === cols && screen.display.switching.aborted ? screen.display : undefined;
+    const destination = screen?.display.destination;
+    const reserved = screen?.width === cols && destination && !destination.aborted ? screen.display : undefined;
     const status = (bar ?? reserved)?.lines.length ?? 0;
     const edit = prompt.layout(tty, rows - status);
     cursorRow = edit.row;
@@ -184,6 +185,7 @@ export function attachShell(
       paint();
     },
     draw(next: Screen | null, reflow = false) {
+      if (next && !next.display.current()) return;
       screen = next;
       if (
         !reflow &&

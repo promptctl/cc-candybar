@@ -1,4 +1,4 @@
-import { motionOf } from "../render/part.js";
+import { bodyOf } from "../render/part.js";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { glyphs } from "./paint.js";
 import { isUnderlined, runColors, type PanelRun } from "../render/picture.js";
@@ -84,7 +84,7 @@ function Row({
         <span
           key={keys[x]}
           data-run={x}
-          data-motion={motionOf(run)?.key}
+          data-motion={bodyOf(run)}
           data-action={run.action}
           role={run.clickable ? "button" : undefined}
           className={run.attrs.join(" ")}

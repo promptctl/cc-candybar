@@ -30,6 +30,7 @@ import { DEFAULT_RENDERER_NAME } from "../src/daemon/foundations/renderer-name";
 import {
   PROTOCOL_VERSION,
   type ClickRequest,
+  type PointerRequest,
   type ReaderRenderRequest,
   type Response,
 } from "../src/daemon/foundations/protocol";
@@ -58,7 +59,7 @@ import {
   updateRepo,
   type RepoState,
 } from "./world";
-import type { Guide, Meter, Playback } from "./guide-api";
+import type { Display, Guide, Meter, Playback } from "./guide-api";
 import { cells, changeRow, describe, download, inspectConfig, segments, themes } from "./preview";
 import { publishingFrames } from "../src/daemon/foundations/frame-publication";
 import { linkSignerOver } from "../src/click/link-signer";
@@ -143,11 +144,18 @@ function preview(configDir = CLAUDE_DIR) {
   const paths = daemonPaths(host);
   const adapters = productionAdapters(paths, world.log, world.clock);
   let read: WindowReader;
-  let surface = { terminal: false, switching: new AbortController() };
+  const open = (terminal: boolean) => ({
+    terminal, lifetime: new AbortController(), destination: undefined as AbortSignal | undefined,
+    hover: null as string | null,
+  });
+  let surface = open(false);
   let visible = true;
   let feed: ReturnType<typeof followTerminal> | undefined;
   function detach(terminal = surface.terminal) {
-    surface = { terminal, switching: new AbortController() };
+    const prior = surface;
+    surface = open(terminal);
+    if (prior.terminal !== terminal) prior.destination = surface.lifetime.signal;
+    prior.lifetime.abort();
     feed?.close();
     feed = undefined;
   }
@@ -165,7 +173,6 @@ function preview(configDir = CLAUDE_DIR) {
           // [LAW:single-enforcer] Only this declaration changes renderer.
           // Let the presenter retain the visible rows before closing the
           // feed, even if agent output reaches the terminal before the bar.
-          surface.switching.abort();
           detach(terminal);
           notify();
         } else if (!surface.terminal && (event.kind === "world-state" ||
@@ -206,12 +213,31 @@ function preview(configDir = CLAUDE_DIR) {
       visible = shown;
       if (!visible) detach();
     },
-    follow(session: ReturnType<typeof sessionIdOf>) {
+    async terminal(session: ReturnType<typeof sessionIdOf>) {
       if (!visible) throw new Error("This terminal is hidden.");
-      return feed ??= followTerminal(pageDaemon, session, notify);
+      const reader = feed ??= followTerminal(pageDaemon, session, notify, owner =>
+        daemon({ v: PROTOCOL_VERSION, kind: "pointer", sessionId: session, owner }));
+      try {
+        return await reader.read();
+      } catch (error) {
+        // A refused subscription cannot publish a recovery. The next
+        // draw can acquire a fresh reader for this same renderer.
+        if (reader === feed) {
+          reader.close();
+          feed = undefined;
+          surface.hover = null;
+        }
+        throw error;
+      }
+    },
+    hover(action: string | null): void | Promise<void> {
+      if (surface.hover === action) return;
+      surface.hover = action;
+      if (surface.terminal) return feed?.hover(action);
+      notify();
     },
     publish, read: (...args: Parameters<WindowReader>) => read(...args),
-    submitted: undefined as {key:string; width: number; ready:Promise<void>} | undefined, hover: null as string | null,
+    submitted: undefined as {key:string; width: number; ready:Promise<void>} | undefined,
   };
 }
 
@@ -368,7 +394,7 @@ function hookData(): ClaudeHookData {
 }
 
 async function daemon(
-  request: ReaderRenderRequest | ClickRequest,
+  request: ReaderRenderRequest | ClickRequest | PointerRequest,
 ): Promise<Extract<Response, { ok: true }>> {
   // In the page there is no socket, so no reply timer to have fired, and the
   // answer in hand is the one the page draws.
@@ -477,26 +503,33 @@ async function display(size: Size) {
   if (page !== current) throw new Error("This guide session has closed.");
   const surface = page.surface;
   const currentView = () => page === current && page.surface === surface;
-  const picture = (drawn: ReturnType<typeof page.publish>) => {
+  function picture(
+    drawn: ReturnType<typeof page.publish>,
+    presentation: Pick<Display, "ansi" | "beginWrite" | "commit" | "window">,
+  ): Display {
     const source = currentConfig();
     const lines = cells(drawn, owner);
     return {
       lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView,
-      switching: surface.switching.signal, transitions: drawn[transitions],
+      lifetime: surface.lifetime.signal, transitions: drawn[transitions],
+      get destination() { return surface.destination; },
+      ...presentation,
     };
-  };
-  if (surface.terminal) {
-    const frame = await page.follow(session).read();
-    if (!frame || !currentView()) throw new Error("This terminal feed has closed.");
-    return { ...picture(frame.cells), ansi: frame.ansi, beginWrite: frame.beginWrite, commit: frame.commit };
   }
-  const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: page.hover});
+  if (surface.terminal) {
+    const frame = await page.terminal(session);
+    surface.lifetime.signal.throwIfAborted();
+    if (!frame) throw new Error("This terminal feed has closed.");
+    return picture(frame.cells, { ansi: frame.ansi, beginWrite: frame.beginWrite, commit: frame.commit });
+  }
+  const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: surface.hover});
   if (!view) throw new Error("The browser renderer has no session to display.");
   const drawn = page.publish(view.frame, {renderer: DEFAULT_RENDERER_NAME, session});
   // [LAW:no-ambient-temporal-coupling] Inspect replaces the DOM controls
   // without changing the view. Its first paint still belongs to this draw.
   let painted: ReturnType<typeof panelRows> | undefined;
-  return { ...picture(drawn), ansi: () => composeBar(drawn),
+  return picture(drawn, {
+    ansi: () => composeBar(drawn),
     commit: () => { if (currentView()) view.commit(page.daemon.acknowledgeDisplayed); },
     window: {
       get painted() { return painted; },
@@ -508,11 +541,11 @@ async function display(size: Size) {
         if (!next) return;
         const rows = panelRows(next);
         return { rows, nextChangeMs: (next.nextChange-at)*1000, commit() {
-          painted = rows;
+          if (currentView()) painted = rows;
         } };
       },
-    }
-  };
+    },
+  });
 }
 
 // ── The player ──
@@ -603,9 +636,7 @@ export const guide: Guide = {
     current.showing(visible);
   },
   hover(action) {
-    if (current.surface.terminal || current.hover === action) return;
-    current.hover = action;
-    notify();
+    return current.hover(action);
   },
   landscape: __LANDSCAPE__,
   duration: DURATION,

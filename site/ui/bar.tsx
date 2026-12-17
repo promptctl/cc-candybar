@@ -1,12 +1,14 @@
 import { useMemo, useContext, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
-import { motionOf } from "../../src/render/part";
+import { bodyOf } from "../../src/render/part";
+import type { SignalResponse } from "../../src/bar-window/motion";
 import { MotionLayer } from "../../src/window-app/motion";
 import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
 import type { MouseEvent } from "react";
 import type { Cell, Display, Fragment } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
 import type { HitMap } from "./grid";
+import { available, binding, useSettled } from "./controls";
 import { Picker } from "./inspect";
 import { presentWindow } from "./presentation";
 import type { Player } from "./player";
@@ -21,6 +23,7 @@ function identity(part: Part) {
 interface Props {
   display: Display;
   player: Player;
+  responses?: readonly SignalResponse[];
   boxes?: NonNullable<HitMap["cells"]>["boxes"];
 }
 
@@ -34,7 +37,9 @@ function Line({
   clipped,
   highlight,
   mark,
+  settled,
 }: Props & {
+  settled: ReturnType<typeof useSettled>;
   line: readonly Part[];
   clipped: boolean;
   highlight: string;
@@ -49,13 +54,14 @@ function Line({
       {line.map((part, x) => {
         const { link, reading, runs } = part;
         const style = boxes?.get(part);
+        const enabled = !clipped && available(settled, part);
         if (boxes && !style?.width) return null;
         const content = boxes
           ? null
           : runs.map((run, i) => (
               <span
                 data-ink=""
-                data-motion={motionOf(run)?.key}
+                data-motion={bodyOf(run)}
                 key={i}
                 className={run.attrs.join(" ")}
                 style={styleOf(run)}
@@ -67,7 +73,8 @@ function Line({
           const { key, name, id } = reading;
           return (
             <button
-              key={"inspect/" + keys[x] + "/" + key}
+              key={JSON.stringify(["inspect", keys[x], key, enabled])}
+              disabled={!enabled}
               type="button"
               style={style}
               data-pick={name}
@@ -105,7 +112,8 @@ function Line({
           }
           return (
             <button
-              key={JSON.stringify(["action", keys[x], identity(part), link.url, link.gestures])}
+              key={JSON.stringify(["action", keys[x], binding(part), enabled])}
+              disabled={!enabled}
               type="button"
               style={style}
               title={link.description}
@@ -127,8 +135,9 @@ function Line({
   );
 }
 
-export function Bar({ display, player, boxes, visible = Infinity }: Props & { visible?: number }) {
+export function Bar({ display, player, boxes, responses, visible = Infinity }: Props & { visible?: number }) {
   const pick = useContext(Picker);
+  const settled = useSettled(player);
   const [highlight, mark] = useState("");
   const bar = useRef<HTMLDivElement>(null);
   const wake = useRef<HTMLCanvasElement>(null);
@@ -136,11 +145,11 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
   // A menu can move under a stationary pointer without a leave event.
   function hover() {
     const button =
-      bar.current?.querySelector<HTMLElement>("button[data-action]:hover:not([inert] *)") ??
-      bar.current?.querySelector<HTMLElement>("button[data-action]:focus-visible");
-    player.hover(button?.dataset.action ?? null);
+      bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:hover:not([inert] *)") ??
+      bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:focus-visible:not([inert] *)");
+    player.hover(display, button?.dataset.action ?? null);
   }
-  useLayoutEffect(hover, [display, visible, pick]);
+  useLayoutEffect(hover, [display, visible, pick, settled]);
   const picking = !!pick;
   const trail = !!display.window && !picking;
   useLayoutEffect(() => {
@@ -150,12 +159,8 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
   useLayoutEffect(() => {
     if (!boxes && display.current()) display.commit();
   }, [display, boxes]);
-  useLayoutEffect(() => () => player.hover(null), [player, picking]);
-  useLayoutEffect(() => {
-    const view = display.window;
-    if (!view) return;
-    return presentWindow(bar.current!, view, player);
-  }, [display, player, picking]);
+  useLayoutEffect(() => () => player.hover(display, null), [player, display.lifetime, picking]);
+  useLayoutEffect(() => presentWindow(bar.current!, display, player), [display, player, picking]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
   const runs = useMemo(
     () => lines.slice(0, visible).flatMap((line) => line.flatMap((part) => part.runs)),
@@ -179,10 +184,10 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
       role="group"
     >
       {lines.map((line, y) => (
-        <Line clipped={y >= visible} key={keys[y]} {...{ display, line, player, boxes, highlight, mark }} />
+        <Line clipped={y >= visible} key={keys[y]} {...{ display, line, player, boxes, highlight, mark, settled }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
-      {display.window && <MotionLayer surface="page" runs={runs} />}
+      {display.window && <MotionLayer surface="page" runs={runs} responses={responses} />}
     </div>
   );
 }

@@ -44,7 +44,10 @@ export interface Fragment {
   runs: Cell["runs"];
 }
 export interface Display {
-  readonly switching: AbortSignal;
+  readonly lifetime: AbortSignal;
+  // Only a renderer choice names a destination. A detached viewport,
+  // hidden tab or replaced session also ends the current lifetime.
+  readonly destination: AbortSignal | undefined;
   // An unfitted diagnostic or a wire-only frame has no local motion.
   readonly transitions: boolean | undefined;
   current(): boolean;
@@ -108,6 +111,6 @@ export interface Guide {
   render(size: { width: number; rows: number }): Promise<Display>;
   bindActions(actions: ReadonlyMap<string, () => void>): () => void;
   showing(visible: boolean): void;
-  hover(action: string | null): void;
+  hover(action: string | null): void | Promise<void>;
   activate(url: string): Promise<string | null>;
 }

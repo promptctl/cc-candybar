@@ -1,3 +1,4 @@
+import { cellLen } from "@promptctl/rich-js";
 import { nextAnimationSchedule } from "../../src/window-app/animation-scheduler";
 import { cssColors } from "../../src/window-app/rows";
 import type { Player } from "./player";
@@ -9,18 +10,30 @@ export function windowRows(display: Display) {
   return display.window?.painted ?? display.lines.map(line => ({ runs: line.flatMap(cell => cell.runs) }));
 }
 
-// [LAW:one-source-of-truth] A sampled view owns paint only. New text or
-// different run boundaries require the renderer to fit a fresh set of targets.
-export function presentWindow(bar: HTMLElement, view: NonNullable<Display["window"]>, player: Player) {
+// [LAW:one-source-of-truth] A sampled view can turn a spinner inside an
+// existing run. Only a new draw can change the fitted targets.
+export function presentWindow(bar: HTMLElement, display: Display, player: Player) {
+  if (!display.window || !display.current()) return;
+  const view = display.window;
   const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]"));
+  const fitted = display.lines.flatMap(line => line.flatMap(cell => cell.runs));
 
+  if (fitted.length !== spans.length) return player.refresh();
   function paint(rows: NonNullable<typeof view.painted>) {
     const runs = rows.flatMap((row) => row.runs);
-    if (runs.length !== spans.length || runs.some((run, i) => run.text !== spans[i]!.textContent))
-      return false;
+    if (runs.length !== fitted.length) return false;
+    for (const [i, run] of runs.entries()) {
+      const base = fitted[i]!;
+      if (run.text === base.text) continue;
+      // The sampler owns ink. Accessible names and signed links still
+      // belong to the fitted reading.
+      if (base.clickable || run.clickable || cellLen(run.text) !== cellLen(base.text)) return false;
+    }
     runs.forEach((run, i) => {
       const { color, backgroundColor } = cssColors(run);
-      const { style } = spans[i]!;
+      const span = spans[i]!;
+      if (span.textContent !== run.text) span.textContent = run.text;
+      const { style } = span;
       style.setProperty("--fg", color);
       style.setProperty("--bg", backgroundColor);
     });
@@ -28,7 +41,9 @@ export function presentWindow(bar: HTMLElement, view: NonNullable<Display["windo
     return true;
   }
   let cancel = () => {};
+  let mounted = true;
   function tick() {
+    if (!mounted || !display.current()) return;
     let frame;
     try {
       frame = view.sample();
@@ -42,13 +57,14 @@ export function presentWindow(bar: HTMLElement, view: NonNullable<Display["windo
   }
   function schedule(delay: number) {
     const when = nextAnimationSchedule(!document.hidden, document.visibilityState, delay);
-    function display() {
+    function request() {
+      if (!mounted || !display.current()) return;
       const id = requestAnimationFrame(tick);
       cancel = () => cancelAnimationFrame(id);
     }
-    if (when.kind === "frame") display();
+    if (when.kind === "frame") request();
     if (when.kind === "timer") {
-      const timer = window.setTimeout(display, when.delayMs);
+      const timer = window.setTimeout(request, when.delayMs);
       cancel = () => clearTimeout(timer);
     }
   }
@@ -56,10 +72,17 @@ export function presentWindow(bar: HTMLElement, view: NonNullable<Display["windo
     cancel();
     if (!document.hidden) player.refresh();
   }
-  if (view.painted && !paint(view.painted)) return player.refresh();
+  // React can keep a span across readings with the same original text.
+  // Its last sampled glyph may differ from this display's first frame.
+  if (view.painted) {
+    if (!paint(view.painted)) return player.refresh();
+  } else spans.forEach((span, i) => {
+    if (span.textContent !== fitted[i]!.text) span.textContent = fitted[i]!.text;
+  });
   document.addEventListener("visibilitychange", visible);
   schedule(view.nextChangeMs());
   return () => {
+    mounted = false;
     cancel();
     document.removeEventListener("visibilitychange", visible);
     // The next view may reuse these nodes with a different base colour.

@@ -2,16 +2,15 @@ import type { Frame, Row } from "./frame.js";
 import type { Solid } from "./choreography.js";
 import { paintGlyphs, type GlyphAnimation } from "./glyph-motion.js";
 import { pictureOf, type Glyph } from "./picture.js";
+import type { Section } from "./sections.js";
 
 // [LAW:single-enforcer] Keep each original run boundary. Equal looks do not
 // authorize joining across a styled Unicode cluster or independently bound link.
-type Uncovered = "keep" | "clear";
-
 function paintRow<Link>(
   row: Frame<Link>["rows"][number],
   glyphs: readonly Glyph[],
   paint: ReturnType<typeof paintGlyphs>,
-  uncovered: Uncovered,
+  participants: ReadonlySet<Glyph["id"]> | undefined,
 ): Frame<Link>["rows"][number] {
   const runs: Array<Row<Link>["runs"][number]> = [];
   let index = 0;
@@ -25,12 +24,15 @@ function paintRow<Link>(
       glyph = glyphs[++index]
     ) {
       const letter = paint.get(glyph.id);
+      // [LAW:effects-at-boundaries] Claude trims each line and drops empty
+      // ones, even in a colorless terminal. A blank Braille cell reserves
+      // the future label's columns without publishing its action early.
+      const pending = letter === undefined && participants?.has(glyph.id);
       const shown =
-        letter === undefined && uncovered === "keep" ? glyph.text : letter;
-      // A departed solid leaves unstyled space. Startup draws over the bar
-      // and leaves all other runs, including blank actions, in place.
+        letter === undefined && participants && !pending ? glyph.text : letter;
       const visible = shown != null;
-      const text = shown ?? " ".repeat(glyph.to - glyph.from);
+      const text =
+        shown ?? (pending ? "\u2800" : " ").repeat(glyph.to - glyph.from);
       const last = pieces.at(-1);
       if (last?.visible === visible) last.text += text;
       else pieces.push({ visible, text });
@@ -53,13 +55,16 @@ export function glyphPicture<Link>(
     picture,
     paint(
       solids: readonly Solid[],
-      uncovered: Uncovered = "clear",
+      participants?: readonly Section[],
     ): Frame<Link> {
       const paint = paintGlyphs(motion, solids);
+      const covered =
+        participants &&
+        new Set(participants.flatMap((s) => s.glyphs.map((g) => g.id)));
       return {
         ...frame,
         rows: frame.rows.map((row, i) =>
-          paintRow(row, picture.lines[i]!, paint, uncovered),
+          paintRow(row, picture.lines[i]!, paint, covered),
         ),
       };
     },

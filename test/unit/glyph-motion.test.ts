@@ -1,5 +1,5 @@
 import { asStatusText } from "../../vendor/cc-extra/src/statusline-push.js";
-import { actionAt } from "../../src/bar-pane/hit-test";
+import { actionAt, touchOf } from "../../src/bar-pane/hit-test";
 import { paint } from "../../src/bar-pane/paint";
 import { VERB_COPY } from "../../src/click/wire";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
@@ -292,6 +292,83 @@ const play = (
     return frame;
   };
 };
+
+test.each(["statusline", "pane"] as const)(
+  "%s keeps the first control live through a silent interval and wakes on the original cue",
+  (lane) => {
+    const animation = lane === "statusline" ? scrambleIn : typeIn;
+    const control = (key: string, text: string) => ({
+      text,
+      [partKey]: { kind: "body" as const, key },
+      link: actionTarget([{ verb: VERB_COPY, args: [text] }], undefined, {
+        name: key,
+        gestures: {},
+      }),
+    });
+    const body = (value: string) =>
+      barOf(
+        [control("later", "↗")],
+        [control("later", "界"), control("now", value)],
+      );
+    const draw = play(
+      {
+        ...animation,
+        schedule: (sections, seed) => {
+          const fit = animation.schedule(sections, seed);
+          return (current) => {
+            const plan = fit(current);
+            return {
+              ...plan,
+              duration: 1300,
+              cues: plan.cues.map((cue) =>
+                cue.section.key === "later"
+                  ? { ...cue, start: 950, impact: 1300, end: 1300 }
+                  : { ...cue, impact: 350, end: 350 },
+              ),
+            };
+          };
+        },
+      },
+      body("12"),
+      lane,
+    );
+    const publish = publishingFrames(TEST_SIGNER);
+    draw(0);
+    expect(draw(350).nextChange).toBeCloseTo(0.95);
+    const updated = body("23");
+    expect(draw(400, { ...updated, nextChange: 0.45 }).nextChange).toBe(0.45);
+    const held = publish(draw(610, updated));
+    expect(held.nextChange).toBeCloseTo(0.95);
+    const link = held.rows[1]!.runs.at(-1)!.link!;
+    expect(TEST_SIGNER.openLink(link)).toMatchObject({ kind: "ok" });
+    expect(
+      held.rows.flatMap((row) => row.runs.filter((run) => run.link)),
+    ).toHaveLength(1);
+    if (lane === "statusline") {
+      const ansi = asStatusText(composeBar(held))!;
+      expect(ansi).toContain(link);
+      const plain = decodeAnsi(ansi).plain.split("\n");
+      expect(plain).toHaveLength(2);
+      expect(cellLen(plain[1]!)).toBe(4);
+      expect(plain[1]).toMatch(/23$/);
+      expect(plain.join("")).not.toMatch(/[界↗]/);
+    } else {
+      const press = (column: number) =>
+        touchOf(hitMapOf(held), 2, {
+          kind: "press",
+          at: { column, row: 2 },
+          gesture: { button: "left", modifiers: new Set() },
+        });
+      expect(press(2)?.press?.link).toBeUndefined();
+      expect(press(3)).toEqual({ hover: "now", press: { link } });
+    }
+    expect(draw(949).nextChange).toBeCloseTo(0.95);
+    expect(draw(950).nextChange).toBeCloseTo(0.95);
+    expect(draw(1080).nextChange).toBeCloseTo(1.08);
+    expect(draw(1300, updated)).toBe(updated);
+    expect(draw(1400).nextChange).toBe(Infinity);
+  },
+);
 
 test("reversing the stagger and changing the glyphs are independent choices", () => {
   for (const { glyphs } of [scrambleIn, typeIn]) {

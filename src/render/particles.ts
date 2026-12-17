@@ -132,26 +132,45 @@ export function simulate(
   }: SimulationOptions,
 ) {
   const world = { floor, gravity, material };
-  const births = launches.toSorted((a, b) => a.at - b.at);
-  const end = births.reduce(
-    (last, p) => Math.max(last, coldAt(p, material)),
-    0,
-  );
+  const latest = (ordered: readonly Launch[]) =>
+    ordered.reduce((last, p) => Math.max(last, coldAt(p, material)), 0);
+  let births = launches.toSorted((a, b) => a.at - b.at);
+  let end = latest(births);
   const initial: State = { now: -Infinity, next: 0, particles: [] };
   let state = initial;
 
   // [LAW:no-silent-failure] An impulse names material in flight at its instant.
   const hits = impulses.toSorted((a, b) => a.at - b.at);
-  for (const hit of hits) {
-    if (
-      !births.some(
-        (p) =>
-          p.swarm === hit.swarm &&
-          p.at <= hit.at &&
-          coldAt(p, material) > hit.at,
+  function checkImpulses(schedule: readonly Launch[]) {
+    for (const hit of hits) {
+      if (
+        !schedule.some(
+          (p) =>
+            p.swarm === hit.swarm &&
+            p.at <= hit.at &&
+            coldAt(p, material) > hit.at,
+        )
       )
-    )
-      throw new Error(`No live swarm for ${hit.swarm} at ${hit.at} ms`);
+        throw new Error(`No live swarm for ${hit.swarm} at ${hit.at} ms`);
+    }
+  }
+  checkImpulses(births);
+
+  // [LAW:no-ambient-temporal-coupling] The next contact can move with
+  // its label. Material already released keeps its position and momentum.
+  function reschedule(at: number, releases: readonly Launch[]) {
+    const upcoming = releases
+      .filter((p) => p.at > at)
+      .sort((a, b) => a.at - b.at);
+    const keep = births.findIndex((p) => p.at > at);
+    if (keep === -1 && !upcoming.length) return;
+    const schedule = births
+      .slice(0, keep === -1 ? births.length : keep)
+      .concat(upcoming);
+    checkImpulses(schedule);
+    births = schedule;
+    end = latest(births);
+    if (state.now > at) state = initial;
   }
 
   function step({ now, next, particles }: State, to: number): State {
@@ -173,7 +192,7 @@ export function simulate(
   // Skip idle spans. Only full steps survive the current draw, so neither
   // the display cadence nor a distant birth moves another swarm's contacts.
   const stepMs = 8;
-  return (elapsed: number) => {
+  function at(elapsed: number) {
     let steps = 0;
     if (!births.length || elapsed >= end)
       return { particles: initial.particles, done: true, steps };
@@ -197,5 +216,6 @@ export function simulate(
       };
     }
     return { particles: state.particles, done: false, steps };
-  };
+  }
+  return Object.assign(at, { reschedule });
 }

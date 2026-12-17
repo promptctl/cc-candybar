@@ -7,6 +7,7 @@ import { download } from "./download";
 import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
+import { available, binding, useSettled } from "./controls";
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
@@ -236,9 +237,10 @@ function Inspector({
   font?: number;
   setFont: (n: number | undefined) => void;
 }) {
-  const links =
-    display?.lines.flatMap((line) => line.flatMap((cell) => (cell.link ? [cell.link] : []))) ?? [];
-  const keys = useKeys(links.map((link) => link.url));
+  const settled = useSettled(player);
+  const links = display?.lines.flatMap(line => line.flatMap(cell =>
+    cell.link && available(settled, cell) ? [{ key: binding(cell), link: cell.link }] : [])) ?? [];
+  const keys = useKeys(links.map(({key}) => key));
   return (
     <>
       <div className="tools">
@@ -288,8 +290,8 @@ function Inspector({
           Each button runs the same action as the bar above. Menu changes stay in this preview. Actions that
           need a local machine show a description.
         </p>
-        {links.map((link, i) => (
-          <div className="destination" key={keys[i]}>
+        {links.map(({link, key}, i) => (
+          <div className="destination" key={key + "/" + keys[i]}>
             <button onClick={() => display && player.follow(display, link)}>{link.label || "Space"}</button>
             <span>{link.description}</span>
           </div>

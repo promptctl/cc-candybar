@@ -6,6 +6,8 @@ import { openConsole } from "../../site/ui/console";
 import type { HitMap } from "../../site/ui/grid";
 import { ConsoleBar } from "../../site/ui/handoff";
 import { Player } from "../../site/ui/player";
+import { Picker, type Selection } from "../../site/ui/inspect";
+import { presentWindow } from "../../site/ui/presentation";
 
 const nextFrame = () => new Promise(requestAnimationFrame);
 
@@ -29,7 +31,7 @@ export async function switchRenderers(guide: Guide) {
     segments: {
       station: { template: "Oslo" },
       status: { template: '{{ webMeter 3 5 }}{{ link "https://example.org/" "Runway 22 ready" }}' },
-      now: { template: "Northbound · Boarding" },
+      now: { template: '{{ printf "%v tokens" .session.tokens }}' },
     },
     root: { h: [{ seg: "station", id: "a" }, "status", "now", { seg: "station", id: "b" }] },
   }), "qwen");
@@ -53,6 +55,8 @@ export async function switchRenderers(guide: Guide) {
   let problem = "";
   const player = new Player(guide, () => {}, message => { problem = message; });
   let speed = 0.25;
+  let picking = false;
+  const picks: Selection[] = [];
   let shown: HitMap | null = null;
   function present(map: HitMap | null) {
     shown = map;
@@ -62,7 +66,9 @@ export async function switchRenderers(guide: Guide) {
     flushSync(() => root.render(
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
         <div className="shell-host" />
-        <ConsoleBar map={shown} player={player} speed={speed} />
+        <Picker.Provider value={picking ? choice => picks.push(choice) : null}>
+          <ConsoleBar map={shown} player={player} speed={speed} />
+        </Picker.Provider>
       </div>,
     ));
     if (problem) throw Error(problem);
@@ -132,14 +138,76 @@ export async function switchRenderers(guide: Guide) {
         speed = 0.5;
         render();
       }
-      while (links.inert) await nextFrame();
+      const air = held.querySelector(":scope > div > canvas")!;
+      // Change a real session reading during the same event. The moving
+      // face and the signed controls have to be drawn from the updated bar.
+      const turn = current.cells ? 1 : 2;
+      const usage = { input_tokens: 23, output_tokens: 9, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+      guide.record([{ at: Date.now(), kind: "response", usage, calls: [{ id: "t" + turn, name: "Test" }],
+        message: "m" + turn, request: "r" + turn }]);
+      guide.record([{ at: Date.now(), kind: "result", ids: ["t" + turn] }]);
+      const tokens = turn * 32 + " tokens";
+      for (;;) {
+        current = await show();
+        if (current.display.lines.flat().flatMap(c => c.runs).map(r => r.text).join("").includes(tokens)) break;
+        if (performance.now() - start > 1800) throw Error("Missing live " + tokens);
+      }
+      if (!air.isConnected || !held.textContent?.replaceAll("\u00a0"," ").includes(tokens))
+        throw Error("An incoming reading missed the original event " + tokens);
+      while (pane.hasAttribute("data-switching") && !links.querySelector("button:enabled")) await nextFrame();
+      const first = links.querySelector<HTMLButtonElement>("button:enabled");
+      if (!first || !links.querySelector("button:disabled") || !held.isConnected ||
+          !air.isConnected || links.inert || getComputedStyle(first).visibility !== "visible")
+        throw Error("The first settled control was blocked by another label");
+      first.focus({preventScroll:true});
+      if (document.activeElement !== first) throw Error("Settled button did not receive keyboard focus");
+      first.blur();
+      while (pane.hasAttribute("data-switching")) await nextFrame();
       if (!held.isConnected || !held.querySelector("canvas") || held.querySelector(".grid-links") ||
           getComputedStyle(rows).clipPath !== "none" || !ink(native(current)).includes("Oslo") ||
-          !links.querySelector('[aria-label="Runway 22 ready"]') || performance.now() - start < 2000)
+          !links.querySelector('[aria-label="Runway 22 ready"]') || links.querySelector("button:disabled") || performance.now() - start < 2000)
         throw Error("Live readings and controls did not take over under the sparks");
+      // The label's real target and its Inspect fragment refer to the
+      // same placement even while the cooling material crosses both.
+      const runway = links.querySelector<HTMLButtonElement>('[aria-label="Runway 22 ready"]')!;
+      runway.scrollIntoView({ block: "center", inline: "center" });
+      const box = runway.getBoundingClientRect();
+      picking = true;
+      render();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      const inspect = hit?.closest<HTMLButtonElement>("button[data-pick]");
+      if (!held.isConnected || !inspect?.matches(":enabled") || !links.contains(inspect))
+        throw Error("Missing inspected placement under the sparks at " + [box.x,box.y,innerWidth,innerHeight] + " in " + current.renderer + " on " + hit?.outerHTML.slice(0,140));
+      inspect.click();
+      if (picks.at(-1)?.name !== "status") throw Error("Inspected a neighboring placement");
+      picking = false;
+      render();
       while (stage()) await nextFrame();
       if (problem) throw Error(problem);
     }
+    // Hold the graphical painter after it has requested a tick. The
+    // renderer changes before React has replaced the original controls.
+    const web = current.display;
+    const schedulePaint = window.requestAnimationFrame;
+    let late!: FrameRequestCallback;
+    let sampled = 0;
+    window.requestAnimationFrame = callback => { late = callback; return 0; };
+    const closePaint = presentWindow(links, {
+      ...web,
+      window: { painted: web.window!.painted, nextChangeMs: () => 0, sample: () => { sampled++; return undefined; } },
+    }, player);
+    window.requestAnimationFrame = schedulePaint;
+    await choose(web, "juiced statusline  ");
+    late(performance.now());
+    closePaint?.();
+    if (sampled || web.current()) throw Error("Retired graphical paint ran after the switch");
+    if (!stage()) throw Error("A pending graphical tick prevented a switch");
+    const turn = await draw();
+    await choose(turn, "WebKit window  ");
+    current = await show();
+    if (!current.display.window || links.inert || stage() || !links.querySelector("button:enabled"))
+      throw Error("A reversal before the terminal arrived left the bar covered");
+
     await choose(current.display, "juiced statusline transitions");
     current = await show();
     await choose(current.display, "juiced statusline  ");

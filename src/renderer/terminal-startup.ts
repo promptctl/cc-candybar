@@ -135,16 +135,16 @@ export function drawStartup(
           assembly: animation.schedule(labels, startup.seed),
         };
   const elapsed = (readings.tick - playing.start) * 1000;
-  const { solids } = sample(playing.assembly(labels), elapsed);
-  // [LAW:single-enforcer] The sampler decides when the last solid settles.
-  // Only a moving sample replaces the underlying bar's frame deadline.
-  if (!solids.some((solid) => solid.phase === "moving"))
-    return finish(startup, frame, "settled");
+  const { solids, nextSolid } = sample(playing.assembly(labels), elapsed);
+  if (nextSolid === Infinity) return finish(startup, frame, "settled");
   return {
     frame: {
-      ...scene.paint(solids, "keep"),
+      ...scene.paint(solids, labels),
       motion: "moves",
-      nextChange: readings.at,
+      nextChange: Math.min(
+        frame.nextChange,
+        readings.at + (nextSolid - elapsed) / 1000,
+      ),
     },
     change:
       startup.kind === "ready"

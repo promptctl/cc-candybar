@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { bodyOf } from "../src/render/part";
 import { panelRows } from "../src/bar-window/panel-rows";
 import { describeLink, linkStretches, effectsOf } from "../src/click/read";
 import { VERB_RUN, isBarLink } from "../src/click/wire";
@@ -149,18 +150,25 @@ function describeAction(url:string,text:string,session:string) {
 
 export function cells(frame: Frame, session: string): Cell[][] {
   return panelRows(frame).map((row, y) =>
-    linkStretches(frame.rows[y]!).map(({ start, end, url, text }) => ({
-      link:
-        url === undefined
-          ? undefined
-          : {
-              url,
-              gestures: frame.rows[y]!.runs[start]!.region?.gestures,
-              label: text.trim(),
-              internal: isBarLink(url),
-              description: describeAction(url, text.trim(), session),
-            },
-      runs: row.runs.slice(start, end),
-    })),
+    linkStretches(frame.rows[y]!).flatMap(({ start, end, url, text }) => {
+      const runs = row.runs.slice(start, end);
+      if (url === undefined) return [{ runs }];
+      // A single signed link can span independently arriving placements.
+      // Preserve its binding on each actual body, with all its styled runs.
+      const parts: Cell[] = [];
+      for (let first = 0; first < runs.length; ) {
+        const key = bodyOf(runs[first]!);
+        let next = first + 1;
+        while (next < runs.length && bodyOf(runs[next]!) === key) next++;
+        const part = runs.slice(first, next);
+        const label = first === 0 && next === runs.length ? text.trim() : part.map(r => r.text).join("").trim();
+        parts.push({ runs: part, link: {
+          url, gestures: frame.rows[y]!.runs[start + first]!.region?.gestures, label,
+          internal: isBarLink(url), description: describeAction(url, label, session),
+        } });
+        first = next;
+      }
+      return parts;
+    }),
   );
 }

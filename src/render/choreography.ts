@@ -351,6 +351,41 @@ export function choreograph<U extends Units>(
   };
 }
 
+// [LAW:one-source-of-truth] An accepted switch assigns its beats once.
+// A new reading can change which glyphs occupy a placement or add a
+// placement at the last beat. Neither one starts the wave over.
+export function refitEntrances(
+  original: Choreography,
+  incoming: readonly Section[],
+  held: readonly Section[],
+): Choreography {
+  const departures = original.cues.filter((c) => c.kind === "exit");
+  const beats = new Map(
+    original.cues
+      .filter((c) => c.kind === "enter")
+      .map((c) => [c.section.key, c]),
+  );
+  let last: Cue | undefined;
+  for (const cue of beats.values()) if (!last || cue.end > last.end) last = cue;
+  if (!last)
+    return { ...original, cues: departures, held: [...held, ...incoming] };
+  const fallback = last;
+  const arrivals = incoming.map((section) => {
+    const beat = beats.get(section.key) ?? {
+      ...fallback,
+      seed: sectionSeed(fallback.seed, section),
+    };
+    // Reflow can put a word across a departing span that did not block
+    // it before. Keep its landing time and shorten only the approach.
+    let start = beat.start;
+    for (const old of departures)
+      if (old.end > start && intersection(old.section, section))
+        start = old.end;
+    return { ...beat, section, start };
+  });
+  return { ...original, cues: [...departures, ...arrivals], held };
+}
+
 export type Solid =
   | { readonly phase: "waiting" | "settled"; readonly section: Section }
   | {
@@ -385,17 +420,22 @@ export function sample(plan: Choreography, elapsed: number) {
     section,
   }));
   const aftermath: Array<{ cue: Cue; age: number }> = [];
+  // [LAW:one-source-of-truth] A pause ends at the next cue. Cooling
+  // belongs to the material, so it cannot wake a glyph-only animation.
+  let nextSolid = Infinity;
   for (const cue of plan.cues) {
     if (elapsed >= cue.impact && elapsed < plan.duration)
       aftermath.push({ cue, age: elapsed - cue.impact });
     if (elapsed < cue.start) {
+      nextSolid = Math.min(nextSolid, cue.start);
       if (motion[cue.kind].rest === "waiting")
         solids.push({ phase: "waiting", section: cue.section });
     } else if (elapsed < cue.end) {
+      nextSolid = elapsed;
       solids.push(moving(cue, elapsed));
     } else if (motion[cue.kind].rest === "settled") {
       solids.push({ phase: "settled", section: cue.section });
     }
   }
-  return { solids, aftermath };
+  return { solids, aftermath, nextSolid };
 }

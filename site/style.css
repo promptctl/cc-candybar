@@ -375,7 +375,11 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .shell-host .xterm{contain:size}
 /* Keep the prompt and transcript live underneath the flying material. */
 .agent-shell[data-switching] .shell-host .xterm-rows{clip-path:inset(0 0 var(--footer-height) 0)}
-.agent-shell[data-switching]>.grid-links{visibility:hidden}
+.agent-shell[data-switching]>.grid-links{visibility:hidden;z-index:6}
+/* Keep the real controls above the inert drawing. Their moving copies
+   supply ink until the last label stops recoiling. */
+.agent-shell[data-switching]>.grid-links:not([inert]) button:enabled{visibility:visible}
+.agent-shell[data-switching]>.grid-links button [data-ink]{visibility:hidden}
 .renderer-switch{position:absolute;inset:0;z-index:5;pointer-events:none}
 .renderer-switch .grid-links{pointer-events:none}
 /* Anchor the label in the visible pane. Fixed-width cell buttons keep their pixel offsets. */
